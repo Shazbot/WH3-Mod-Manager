@@ -1,7 +1,7 @@
 import bs from "binary-search";
 import type { PackedFile } from "../packFileTypes";
 import { normalizePackFilePathKey } from "../utility/packFilePathUtils";
-import { collator } from "../utility/packFileSorting";
+import { comparePackedFileNames } from "../utility/packFileSorting";
 
 export const getUnitViewerAssetCandidates = (normalizedPath: string) => {
   const withoutExtension = normalizedPath.replace(/\.(png|webp|jpe?g)$/i, "");
@@ -23,7 +23,7 @@ export const findUnitViewerAssetFiles = (
   for (const [path, candidates] of candidatesByAsset) {
     for (const candidate of candidates) {
       // Keep the existing binary-search preference, including when normalized duplicates exist.
-      const index = bs(packedFiles, candidate, (file, name) => collator.compare(file.name, name));
+      const index = bs(packedFiles, candidate, (file, name) => comparePackedFileNames(file.name, name));
       if (index >= 0) {
         matches.set(path, packedFiles[index].name);
         break;

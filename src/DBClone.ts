@@ -35,6 +35,7 @@ import { canUseVanillaDbCacheForPack, fillVanillaTablesFromCache } from "./vanil
 import { getVanillaPackIndex } from "./vanillaPackIndex/store";
 import { describeDBCloneSaveError, writeDBClonePackAtomically } from "./utility/dbCloneSave";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
+import { comparePackedFileNames } from "./utility/packFileSorting";
 
 const shouldIgnoreDBCloneTable = (tableName: string) =>
   isDBCloneTableIgnored(tableName) || tablesToIgnore.includes(tableName);
@@ -2004,7 +2005,7 @@ export async function executeDBDuplication(
     }
 
     const sortedToSave = toSave.toSorted((firstPf, secondPf) => {
-      return firstPf.name.localeCompare(secondPf.name);
+      return comparePackedFileNames(firstPf.name, secondPf.name);
     });
     if (isCanceled()) {
       report("canceled", "Canceled");

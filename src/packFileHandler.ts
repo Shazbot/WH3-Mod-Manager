@@ -22,7 +22,7 @@ export interface PackedFileIndexScan {
   /**
    * The rules file's name exactly as the pack stores it.
    *
-   * Reading one file back out of a pack finds it by binary search under a case-sensitive collator,
+   * Reading one file back out of a pack finds it by binary search in case-sensitive byte order,
    * so looking it up by the canonical lowercase spelling would silently miss a pack that wrote the
    * path in any other casing.
    */

@@ -2,7 +2,7 @@ import { diff } from "deep-object-diff";
 import { getDBVersion, getDBVersionByTableName } from "../packFileSerializer";
 import { Pack, PackTableCollision, PackedFile } from "../packFileTypes";
 import { getDBName, parseLiveDBTablePath } from "../utility/packFileHelpers";
-import { collator } from "../utility/packFileSorting";
+import { comparePackedFileNames } from "../utility/packFileSorting";
 import * as fs from "fs";
 import appData from "../appData";
 
@@ -251,7 +251,7 @@ export function findPackTableCollisionsBetweenPacksOptimized(
       continue;
     }
 
-    const compared = collator.compare(dbNameOne, dbNameTwo);
+    const compared = comparePackedFileNames(dbNameOne, dbNameTwo);
     switch (compared) {
       case -1:
         i++;

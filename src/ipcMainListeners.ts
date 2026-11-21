@@ -431,7 +431,7 @@ import {
   LOAD_ORDER_RULES_PACKED_FILE_PATH,
   parseLoadOrderRulesFile,
 } from "./utility/loadOrderRulesFile";
-import { collator } from "./utility/packFileSorting";
+import { collator, comparePackedFileNames } from "./utility/packFileSorting";
 import { buildGameLaunchArguments, launchGame, resolveGameLaunchPlan } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
@@ -956,7 +956,7 @@ const decodePackedAssetText = (buffer: Buffer) => {
 };
 const findPackedFileCaseInsensitive = (pack: Pack, fileName: string) => {
   const normalizedTarget = normalizePackFilePathKey(fileName);
-  const exactIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => collator.compare(a.name, b));
+  const exactIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => comparePackedFileNames(a.name, b));
   if (exactIndex >= 0) return pack.packedFiles[exactIndex];
   return pack.packedFiles.find((packedFile) => normalizePackFilePathKey(packedFile.name) === normalizedTarget);
 };
@@ -7628,7 +7628,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       });
       // Sort files by name (as done in DBClone.ts)
       const sortedFilesToSave = filesToSave.toSorted((firstPf, secondPf) => {
-        return firstPf.name.localeCompare(secondPf.name);
+        return comparePackedFileNames(firstPf.name, secondPf.name);
       });
       // Try to replace the existing pack
       let savePath = packPath;
@@ -7741,7 +7741,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         });
         // Sort files by name (as done in DBClone.ts)
         const sortedFilesToSave = filesToSave.toSorted((firstPf, secondPf) => {
-          return firstPf.name.localeCompare(secondPf.name);
+          return comparePackedFileNames(firstPf.name, secondPf.name);
         });
         // Write the pack with unsaved files appended/overwritten (as done in DBClone.ts)
         await writePack(sortedFilesToSave, savePath, pack, useFastAppendMode, [], deletedPaths);

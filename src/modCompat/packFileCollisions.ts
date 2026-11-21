@@ -1,7 +1,7 @@
 import appData from "../appData";
 import { PackFileCollision, Pack, PackedFile } from "../packFileTypes";
 import { vanillaPackNames } from "../supportedGames";
-import { collator } from "../utility/packFileSorting";
+import { comparePackedFileNames } from "../utility/packFileSorting";
 import { diff } from "deep-object-diff";
 import * as fs from "fs";
 
@@ -64,7 +64,7 @@ export function findPackFileCollisionsBetweenPacksOptimized(pack: Pack, packTwo:
       continue;
     }
 
-    const compared = collator.compare(packFile.name, packTwoFile.name);
+    const compared = comparePackedFileNames(packFile.name, packTwoFile.name);
     switch (compared) {
       case -1:
         i++;

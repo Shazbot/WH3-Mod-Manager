@@ -1,5 +1,6 @@
 import { DBFileName, FileToFileReference, Pack, PackedFile } from "../packFileTypes";
-import { binarySearchIncludes } from "../utility/packFileSorting";
+import bs from "binary-search";
+import { comparePackedFileNames } from "../utility/packFileSorting";
 import appData from "../appData";
 
 const packFileToFileReferences: Record<string, Record<DBFileName, FileToFileReference[]>> = {};
@@ -52,12 +53,12 @@ export function appendToFileToFileRegistry(pack: Pack, packFile: PackedFile, ref
   // console.log("packFile:", packFile.name, "referencedFiles:", referencedFiles);
   let packedFilesNames = lowercasedPackedFileNamesByPack.get(pack);
   if (!packedFilesNames) {
-    packedFilesNames = pack.packedFiles.map((pF) => pF.name.toLowerCase());
+    packedFilesNames = pack.packedFiles.map((pF) => pF.name.toLowerCase()).sort(comparePackedFileNames);
     lowercasedPackedFileNamesByPack.set(pack, packedFilesNames);
   }
   // console.log(packedFilesNames);
   for (const referencedFile of referencedFiles) {
-    if (!binarySearchIncludes(packedFilesNames, referencedFile)) {
+    if (bs(packedFilesNames, referencedFile, comparePackedFileNames) < 0) {
       packFileToFileReferences[pack.name] = packFileToFileReferences[pack.name] || {};
 
       if (

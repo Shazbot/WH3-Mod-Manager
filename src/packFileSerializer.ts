@@ -40,7 +40,7 @@ import deepClone from "clone-deep";
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
 import { getSavesFolderPath } from "./gameSaves";
 import * as fs from "fs";
-import { collator } from "./utility/packFileSorting";
+import { comparePackedFileNames } from "./utility/packFileSorting";
 import bs from "binary-search";
 import {
   decompressPackedPayload as decompressPackedPayloadCore,
@@ -1135,7 +1135,7 @@ export const writePackStream = async (
         ]
       : packFiles;
     allPackFiles.sort((firstPf, secondPf) => {
-      return firstPf.name.localeCompare(secondPf.name);
+      return comparePackedFileNames(firstPf.name, secondPf.name);
     });
     // Use existing dependency packs if not provided
     const finalDependencyPacks =
@@ -1274,7 +1274,7 @@ const writePackSorted = async (
   packType: PackType = "mod",
 ) => {
   ensurePackFilesReadyForWrite(packFiles);
-  packFiles.sort((firstPackFile, secondPackFile) => firstPackFile.name.localeCompare(secondPackFile.name));
+  packFiles.sort((firstPackFile, secondPackFile) => comparePackedFileNames(firstPackFile.name, secondPackFile.name));
   await writeRawPack(
     path,
     packFiles.map((packFile) => ({
@@ -1348,7 +1348,7 @@ export const writePackLegacy = async (
         ]
       : packFiles;
     allPackFiles.sort((firstPf, secondPf) => {
-      return firstPf.name.localeCompare(secondPf.name);
+      return comparePackedFileNames(firstPf.name, secondPf.name);
     });
     // Use existing dependency packs if not provided
     const finalDependencyPacks =
@@ -1833,7 +1833,7 @@ export const readPackedFileBuffersFromIndex = async (
     const requestMatches: Array<{ fileName: string; fileIndex: number; packedFile: PackedFile }> = [];
     const uniqueMatches = new Map<number, { fileIndex: number; packedFile: PackedFile }>();
     for (const fileName of fileNames) {
-      const fileIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => collator.compare(a.name, b));
+      const fileIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => comparePackedFileNames(a.name, b));
       if (fileIndex < 0) continue;
       const packedFile = pack.packedFiles[fileIndex];
       requestMatches.push({ fileName, fileIndex, packedFile });
@@ -1983,7 +1983,9 @@ export const readFromExistingPack = async (
     if (packReadingOptions.filesToRead && packReadingOptions.filesToRead.length > 0) {
       for (const fileToRead of packReadingOptions.filesToRead) {
         // console.log("FIND", fileToRead);
-        const indexOfFileToRead = bs(pack_files, fileToRead, (a: PackedFile, b: string) => collator.compare(a.name, b));
+        const indexOfFileToRead = bs(pack_files, fileToRead, (a: PackedFile, b: string) =>
+          comparePackedFileNames(a.name, b),
+        );
         if (indexOfFileToRead >= 0) {
           // console.log("FOUND", fileToRead);
           const packedFileToRead = pack_files[indexOfFileToRead];
@@ -2301,7 +2303,7 @@ export const readPack = async (
     (!packReadingOptions.filesToRead || packReadingOptions.filesToRead.length === 0);
   if (canReturnCachedIndex) {
     const packedFiles = cachedVanillaPackIndex.packedFiles;
-    if (!packReadingOptions.skipSorting) packedFiles.sort((a, b) => collator.compare(a.name, b.name));
+    if (!packReadingOptions.skipSorting) packedFiles.sort((a, b) => comparePackedFileNames(a.name, b.name));
     console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     return {
       name: nodePath.basename(modPath),
@@ -2354,7 +2356,7 @@ export const readPack = async (
         rememberVanillaPackIndex(modPath, size, lastChangedLocal, pack_files, packHeader, dependencyPacks);
       }
     }
-    if (!packReadingOptions.skipSorting) pack_files.sort((a, b) => collator.compare(a.name, b.name));
+    if (!packReadingOptions.skipSorting) pack_files.sort((a, b) => comparePackedFileNames(a.name, b.name));
     // Early return if no additional processing needed
     if (
       !packReadingOptions.readScripts &&
@@ -2440,7 +2442,9 @@ export const readPack = async (
     if (packReadingOptions.filesToRead && packReadingOptions.filesToRead.length > 0) {
       for (const fileToRead of packReadingOptions.filesToRead) {
         // console.log("FIND", fileToRead);
-        const indexOfFileToRead = bs(pack_files, fileToRead, (a: PackedFile, b: string) => collator.compare(a.name, b));
+        const indexOfFileToRead = bs(pack_files, fileToRead, (a: PackedFile, b: string) =>
+          comparePackedFileNames(a.name, b),
+        );
         if (indexOfFileToRead >= 0) {
           // console.log("FOUND", fileToRead);
           const packedFileToRead = pack_files[indexOfFileToRead];
