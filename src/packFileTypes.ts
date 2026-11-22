@@ -125,6 +125,7 @@ export interface ScriptListenerCollision {
   valueTwo: ScriptListener;
   firstPackName: string;
   secondPackName?: string;
+  hasRemoveListener?: boolean;
 }
 
 export interface FileAnalysisError {

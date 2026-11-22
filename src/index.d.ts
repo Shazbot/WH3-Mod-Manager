@@ -365,6 +365,8 @@ declare global {
     isVisualsSortByCultureEnabled: boolean;
     /** Hide repeated variant files in the Visuals Lord and Hero culture groups. */
     isVisualsHideDuplicatesEnabled: boolean;
+    isCompatHidingSameSizeFiles: boolean;
+    isCompatShowingOnlyRemovedListeners: boolean;
     /** Visuals split viewer layout; undefined follows the window shape. */
     visualsSplitOrientation?: "columns" | "rows";
     /** Share of the Visuals split given to the preview pane, 0.15–0.85. */
@@ -526,6 +528,8 @@ declare global {
     | "hiddenMainWindowTabs"
     | "isVisualsSortByCultureEnabled"
     | "isVisualsHideDuplicatesEnabled"
+    | "isCompatHidingSameSizeFiles"
+    | "isCompatShowingOnlyRemovedListeners"
     | "visualsSplitOrientation"
     | "visualsSplitRatio"
     | "visualsTreeSplitRatio"

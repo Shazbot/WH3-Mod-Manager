@@ -106,6 +106,8 @@ const initialState = {
   hiddenMainWindowTabs: [],
   isVisualsSortByCultureEnabled: true,
   isVisualsHideDuplicatesEnabled: true,
+  isCompatHidingSameSizeFiles: true,
+  isCompatShowingOnlyRemovedListeners: true,
   visualsSplitOrientation: undefined,
   visualsSplitRatio: 0.5,
   visualsTreeSplitRatio: 0.7,

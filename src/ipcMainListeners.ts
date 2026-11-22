@@ -6704,7 +6704,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       tablesToRead,
     };
   };
-  const COMPAT_CHECK_CACHE_VERSION = 1;
+  const COMPAT_CHECK_CACHE_VERSION = 2;
   interface CompatCheckCacheEntry {
     signatureHash: string;
     createdAt: number;

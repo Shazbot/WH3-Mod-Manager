@@ -1309,6 +1309,10 @@ const appSlice = createSlice({
         fromConfigAppState.isVisualsSortByCultureEnabled ?? state.isVisualsSortByCultureEnabled;
       state.isVisualsHideDuplicatesEnabled =
         fromConfigAppState.isVisualsHideDuplicatesEnabled ?? state.isVisualsHideDuplicatesEnabled;
+      state.isCompatHidingSameSizeFiles =
+        fromConfigAppState.isCompatHidingSameSizeFiles ?? state.isCompatHidingSameSizeFiles;
+      state.isCompatShowingOnlyRemovedListeners =
+        fromConfigAppState.isCompatShowingOnlyRemovedListeners ?? state.isCompatShowingOnlyRemovedListeners;
       state.visualsSplitOrientation = fromConfigAppState.visualsSplitOrientation ?? state.visualsSplitOrientation;
       state.visualsSplitRatio = fromConfigAppState.visualsSplitRatio ?? state.visualsSplitRatio;
       state.visualsTreeSplitRatio = fromConfigAppState.visualsTreeSplitRatio ?? state.visualsTreeSplitRatio;
@@ -1746,6 +1750,12 @@ const appSlice = createSlice({
     },
     toggleIsVisualsSortByCultureEnabled: (state: AppState) => {
       state.isVisualsSortByCultureEnabled = !state.isVisualsSortByCultureEnabled;
+    },
+    toggleIsCompatHidingSameSizeFiles: (state: AppState) => {
+      state.isCompatHidingSameSizeFiles = !state.isCompatHidingSameSizeFiles;
+    },
+    toggleIsCompatShowingOnlyRemovedListeners: (state: AppState) => {
+      state.isCompatShowingOnlyRemovedListeners = !state.isCompatShowingOnlyRemovedListeners;
     },
     toggleIsVisualsHideDuplicatesEnabled: (state: AppState) => {
       state.isVisualsHideDuplicatesEnabled = !state.isVisualsHideDuplicatesEnabled;
@@ -2239,6 +2249,8 @@ export const {
   toggleIsModListCategoryViewEnabled,
   toggleIsVisualsSortByCultureEnabled,
   toggleIsVisualsHideDuplicatesEnabled,
+  toggleIsCompatHidingSameSizeFiles,
+  toggleIsCompatShowingOnlyRemovedListeners,
   setVisualsSplitOrientation,
   setVisualsSplitRatio,
   setVisualsTreeSplitRatio,

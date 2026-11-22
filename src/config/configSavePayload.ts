@@ -146,6 +146,8 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       hiddenMainWindowTabs: appState.hiddenMainWindowTabs,
       isVisualsSortByCultureEnabled: appState.isVisualsSortByCultureEnabled,
       isVisualsHideDuplicatesEnabled: appState.isVisualsHideDuplicatesEnabled,
+      isCompatHidingSameSizeFiles: appState.isCompatHidingSameSizeFiles,
+      isCompatShowingOnlyRemovedListeners: appState.isCompatShowingOnlyRemovedListeners,
       visualsSplitOrientation: appState.visualsSplitOrientation,
       visualsSplitRatio: appState.visualsSplitRatio,
       visualsTreeSplitRatio: appState.visualsTreeSplitRatio,

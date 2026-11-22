@@ -168,6 +168,8 @@ const withDefaults = (config: AppConfig): AppConfig => {
     hiddenMainWindowTabs: config.hiddenMainWindowTabs ?? [],
     isVisualsSortByCultureEnabled: config.isVisualsSortByCultureEnabled ?? true,
     isVisualsHideDuplicatesEnabled: config.isVisualsHideDuplicatesEnabled ?? true,
+    isCompatHidingSameSizeFiles: config.isCompatHidingSameSizeFiles ?? true,
+    isCompatShowingOnlyRemovedListeners: config.isCompatShowingOnlyRemovedListeners ?? true,
     visualsSplitOrientation:
       config.visualsSplitOrientation === "columns" || config.visualsSplitOrientation === "rows"
         ? config.visualsSplitOrientation

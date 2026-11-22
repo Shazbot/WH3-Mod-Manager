@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from "../hooks";
 import { Modal } from "../flowbite/components/Modal/index";
 import { Spinner, Tabs } from "../flowbite";
 import { Tooltip } from "flowbite-react";
+import { HiChevronDown } from "react-icons/hi";
 import CompatConflictCard from "./CompatConflictCard";
 import CompatCollapsibleSection from "./CompatCollapsibleSection";
 import { compareModNames, sortByNameAndLoadOrder } from "../modSortingHelpers";
@@ -19,7 +20,12 @@ import {
   ScriptListenerCollision,
   UniqueIdsCollision,
 } from "../packFileTypes";
-import { setPackCollisions, setPackCollisionsCheckProgress } from "../appSlice";
+import {
+  setPackCollisions,
+  setPackCollisionsCheckProgress,
+  toggleIsCompatHidingSameSizeFiles,
+  toggleIsCompatShowingOnlyRemovedListeners,
+} from "../appSlice";
 import { formatCompatReport, formatCompatReportHtml } from "../modCompat/compatReportExport";
 import groupBy from "object.groupby";
 import { useLocalizations } from "../localizationContext";
@@ -51,6 +57,8 @@ const CompatScreen = memo(() => {
   const dispatch = useAppDispatch();
   const packCollisions = useAppSelector((state) => state.app.packCollisions);
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
+  const isCompatHidingSameSizeFiles = useAppSelector((state) => state.app.isCompatHidingSameSizeFiles);
+  const isCompatShowingOnlyRemovedListeners = useAppSelector((state) => state.app.isCompatShowingOnlyRemovedListeners);
   const packCollisionsCheckProgress = useAppSelector((state) => state.app.packCollisionsCheckProgress);
   const sortedMods = sortByNameAndLoadOrder(mods);
   const enabledMods = sortedMods.filter((iterMod) => iterMod.isEnabled);
@@ -63,6 +71,19 @@ const CompatScreen = memo(() => {
   /** The collisions in state when a check was requested, so its arrival can be told from a stale one. */
   const awaitedCollisionsRef = React.useRef<PackCollisions | null>(null);
   const [isExportingReport, setIsExportingReport] = React.useState(false);
+  const [isOptionsMenuOpen, setIsOptionsMenuOpen] = React.useState(false);
+  const optionsMenuRef = React.useRef<HTMLDivElement>(null);
+
+  // A hand-rolled popover: flowbite's Dropdown rendered its menu in the button row inside this modal
+  // and pushed the export buttons around instead of floating over them.
+  useEffect(() => {
+    if (!isOptionsMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!optionsMenuRef.current?.contains(event.target as Node)) setIsOptionsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [isOptionsMenuOpen]);
 
   /** Writes either a canonical JSON report for diffs or a standalone HTML report for people. */
   const exportReport = useCallback(
@@ -168,7 +189,10 @@ const CompatScreen = memo(() => {
   // File and table collisions are emitted in both directions by the scanner. Keep the raw data for
   // exports, but use one record per real conflict in the interactive view.
   const displayPackFileCollisions = collapsePackFileCollisions(packCollisions.packFileCollisions).filter(
-    (collision) => isPackInCompatScope(collision.firstPackName) && isPackInCompatScope(collision.secondPackName),
+    (collision) =>
+      isPackInCompatScope(collision.firstPackName) &&
+      isPackInCompatScope(collision.secondPackName) &&
+      !(isCompatHidingSameSizeFiles && collision.areSameSize),
   );
   const displayPackTableCollisions = collapsePackTableCollisions(packCollisions.packTableCollisions).filter(
     (collision) => isPackInCompatScope(collision.firstPackName) && isPackInCompatScope(collision.secondPackName),
@@ -300,7 +324,9 @@ const CompatScreen = memo(() => {
     }
 
     groupedScriptListenerCollisions[packName] = groupedScriptListenerCollisions[packName] || {};
-    groupedScriptListenerCollisions[packName] = scriptListenerCollisions;
+    groupedScriptListenerCollisions[packName] = isCompatShowingOnlyRemovedListeners
+      ? scriptListenerCollisions.filter((collision) => collision.hasRemoveListener)
+      : scriptListenerCollisions;
 
     if (useEnabledModsOnly) {
       for (const scriptListenerCollision of groupedScriptListenerCollisions[packName]) {
@@ -346,6 +372,76 @@ const CompatScreen = memo(() => {
     (acc, curr) => acc + Object.values(curr).reduce((acc2, curr2) => acc2 + Object.values(curr2).length, 0),
     0,
   );
+
+  const fileErrorGroupDefs = [
+    { key: "script", title: localized.scriptFiles, matches: (fileName: string) => fileName.endsWith(".lua") },
+    { key: "xml", title: localized.xmlFiles, matches: (fileName: string) => !fileName.endsWith(".lua") },
+  ];
+  const fileErrorGroups = fileErrorGroupDefs
+    .map((groupDef) => {
+      let count = 0;
+      const sections = Object.keys(groupedPackFileAnalysisErrors)
+        .filter((packName) => selectedModFilter === "" || packName === selectedModFilter)
+        .sort((firstPackName, secondPackName) => {
+          const firstPackIndex = sortedMods.indexOf(sortedMods.find((iterMod) => iterMod.name == firstPackName) as Mod);
+          const secondPackIndex = sortedMods.indexOf(
+            sortedMods.find((iterMod) => iterMod.name == secondPackName) as Mod,
+          );
+          return firstPackIndex - secondPackIndex;
+        })
+        .map((packName) => {
+          const packFileNames = Object.keys(groupedPackFileAnalysisErrors[packName]).filter(groupDef.matches);
+          if (packFileNames.length == 0) return null;
+          const packFileToErrors = groupedPackFileAnalysisErrors[packName];
+          return (
+            <CompatCollapsibleSection key={packName} title={packName}>
+              {packFileNames.map((packFileName) => {
+                const errors = packFileToErrors[packFileName];
+                count += errors.length;
+                return errors.map((error) => {
+                  const packName = error.packName;
+                  const packFileName = error.packFileName;
+                  const msg = error.msg;
+
+                  return (
+                    <React.Fragment key={packName + packFileName + msg}>
+                      <div className="ml-4 font-normal">
+                        <span className="make-tooltip-inline">
+                          <Tooltip
+                            style="light"
+                            content={
+                              <>
+                                <p>{localized.packFileName}</p>
+                              </>
+                            }
+                          >
+                            <span className="text-center w-full">{packFileName}</span>
+                          </Tooltip>
+                        </span>
+                      </div>
+
+                      <div className="ml-16">
+                        <div className="mb-4">
+                          <div>{msg}</div>
+                          {error.lineNum && (
+                            <div>
+                              {localized.line} {error.lineNum}
+                              {error.colNum && `, ${localized.column} ${error.colNum}`}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                });
+              })}
+            </CompatCollapsibleSection>
+          );
+        })
+        .filter((section) => section !== null);
+      return { key: groupDef.key, title: groupDef.title, count, sections };
+    })
+    .filter((group) => group.sections.length > 0);
 
   const groupedMissingFileRefs: Record<PackName, Record<DBFileName, FileToFileReference[]>> = {};
   for (const [packName, missingFileRefs] of Object.entries(packCollisions.missingFileRefs)) {
@@ -430,6 +526,44 @@ const CompatScreen = memo(() => {
           <Modal.Header>{localized.modCompatibility}</Modal.Header>
           <Modal.Body>
             <div className="flex justify-end gap-2 mb-2">
+              <div className="relative" ref={optionsMenuRef}>
+                <button
+                  onClick={() => setIsOptionsMenuOpen(!isOptionsMenuOpen)}
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs bg-gray-600 hover:bg-gray-500 text-white font-medium rounded-lg transition-colors duration-200"
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={isOptionsMenuOpen}
+                >
+                  {localized.compatOptions}
+                  <HiChevronDown className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {isOptionsMenuOpen && (
+                  <div className="absolute right-0 top-full z-20 mt-1 min-w-[18em] rounded-lg border border-gray-600 bg-white py-1 text-sm text-gray-700 shadow-lg dark:bg-gray-700 dark:text-gray-200">
+                    <div className="px-4 py-2 font-semibold">{localized.files}</div>
+                    <label className="flex cursor-pointer items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600">
+                      <input
+                        type="checkbox"
+                        checked={isCompatHidingSameSizeFiles}
+                        onChange={() => dispatch(toggleIsCompatHidingSameSizeFiles())}
+                      />
+                      <span className="ml-2">{localized.compatHideSameSizeFiles}</span>
+                    </label>
+                    <div className="my-1 h-px bg-gray-100 dark:bg-gray-600" />
+                    <div className="px-4 py-2 font-semibold">{localized.duplicateListenerNames}</div>
+                    <label
+                      className="flex cursor-pointer items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600"
+                      title={localized.compatHasRemoveListenerHelp}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isCompatShowingOnlyRemovedListeners}
+                        onChange={() => dispatch(toggleIsCompatShowingOnlyRemovedListeners())}
+                      />
+                      <span className="ml-2">{localized.compatHasRemoveListener}</span>
+                    </label>
+                  </div>
+                )}
+              </div>
               <button
                 onClick={() => void exportReport("json")}
                 disabled={isExportingReport}
@@ -1021,67 +1155,11 @@ const CompatScreen = memo(() => {
                     </p>
                   )}
                   <div className="space-y-2 text-lg">
-                    {Object.keys(groupedPackFileAnalysisErrors)
-                      .filter((packName) => selectedModFilter === "" || packName === selectedModFilter)
-                      .sort((firstPackName, secondPackName) => {
-                        const firstPackIndex = sortedMods.indexOf(
-                          sortedMods.find((iterMod) => iterMod.name == firstPackName) as Mod,
-                        );
-                        const secondPackIndex = sortedMods.indexOf(
-                          sortedMods.find((iterMod) => iterMod.name == secondPackName) as Mod,
-                        );
-
-                        return firstPackIndex - secondPackIndex;
-                      })
-                      .map((packName) => {
-                        const packFileToErrors = groupedPackFileAnalysisErrors[packName];
-
-                        return (
-                          <CompatCollapsibleSection key={packName} title={packName}>
-                            {Object.keys(packFileToErrors).map((packFileName) => {
-                              const errors = packFileToErrors[packFileName];
-                              return errors.map((error) => {
-                                const packName = error.packName;
-                                const packFileName = error.packFileName;
-                                const msg = error.msg;
-
-                                const fragment = (
-                                  <React.Fragment key={packName + packFileName + msg}>
-                                    <div className="ml-4 font-normal">
-                                      <span className="make-tooltip-inline">
-                                        <Tooltip
-                                          style="light"
-                                          content={
-                                            <>
-                                              <p>{localized.packFileName}</p>
-                                            </>
-                                          }
-                                        >
-                                          <span className="text-center w-full">{packFileName}</span>
-                                        </Tooltip>
-                                      </span>
-                                    </div>
-
-                                    <div className="ml-16">
-                                      <div className="mb-4">
-                                        <div>{msg}</div>
-                                        {error.lineNum && (
-                                          <div>
-                                            {localized.line} {error.lineNum}
-                                            {error.colNum && `, ${localized.column} ${error.colNum}`}
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </React.Fragment>
-                                );
-
-                                return fragment;
-                              });
-                            })}
-                          </CompatCollapsibleSection>
-                        );
-                      })}
+                    {fileErrorGroups.map((group) => (
+                      <CompatCollapsibleSection key={group.key} title={group.title} count={group.count}>
+                        <div className="space-y-2">{group.sections}</div>
+                      </CompatCollapsibleSection>
+                    ))}
                   </div>
                 </div>
               </Tabs.Item>

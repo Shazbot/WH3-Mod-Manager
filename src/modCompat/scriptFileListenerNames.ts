@@ -5,7 +5,10 @@ import { collator } from "../utility/packFileSorting";
 
 export const packToScriptFilesWithListeners: Record<string, Record<DBFileName, ScriptListener[]>> = {};
 
+const removedListenerNames = new Set<string>();
+
 export const emptyPackToScriptFilesWithListeners = () => {
+  removedListenerNames.clear();
   for (const packName of Object.keys(packToScriptFilesWithListeners)) {
     delete packToScriptFilesWithListeners[packName];
   }
@@ -25,6 +28,7 @@ export function processDuplicateListenerNamesInSameTable(
         value: scriptListeners[i],
         valueTwo: scriptListeners[i + 1],
         firstPackName: packName,
+        hasRemoveListener: removedListenerNames.has(scriptListeners[i].value),
       } as ScriptListenerCollision;
       if (
         !scriptListenerCollisions[packName].find(
@@ -86,6 +90,7 @@ export function processPackToScriptFilesWithListeners() {
                 valueTwo: scriptListenersToSearchOther[i],
                 firstPackName: packName,
                 secondPackName: packTWoName,
+                hasRemoveListener: removedListenerNames.has(scriptListenersToSearch[i].value),
               } as ScriptListenerCollision;
               if (
                 !scriptListenerCollisions[packName].find(
@@ -111,6 +116,10 @@ export function processPackToScriptFilesWithListeners() {
 
 export function appendToAddListenerRegistry(pack: Pack, packFileName: string, scriptText: string) {
   if (appData.currentGame != "wh3") return;
+
+  for (const removed of scriptText.matchAll(/core:remove_listener\s*\(\s*['"]\s*([^'"]+?)\s*['"]\s*\)/g)) {
+    if (removed[1]) removedListenerNames.add(removed[1]);
+  }
 
   const matchListenerName = /core:add_listener\s*\(\s*['"]\s*([^'"]+)\s*['"]\s*,/g;
 
