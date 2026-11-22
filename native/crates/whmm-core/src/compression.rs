@@ -1,0 +1,275 @@
+//! Port of `decompressPackedPayload` (src/packCore/compression.ts). The search order, offsets and cap
+//! semantics mirror the TypeScript implementation exactly; keep them in sync.
+use std::fmt;
+use std::io::Read;
+
+use flate2::{Decompress, FlushDecompress, Status};
+
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+const LZ4_MAGIC: [u8; 4] = [0x04, 0x22, 0x4d, 0x18];
+
+/// Carries the last codec error message (what the TS version reports after "Failed to decompress...").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecompressError(pub String);
+
+impl fmt::Display for DecompressError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DecompressError {}
+
+enum CodecError {
+    Oversize,
+    Other(String),
+}
+
+fn oversize_message(max: usize) -> String {
+    format!("decompressed payload exceeds {max} bytes")
+}
+
+/// Reads at most `max + 1` bytes; more than `max` is an oversize error.
+fn read_capped(mut reader: impl Read, max: usize) -> Result<Vec<u8>, CodecError> {
+    let mut out = Vec::new();
+    let limit = (max as u64).saturating_add(1);
+    reader
+        .by_ref()
+        .take(limit)
+        .read_to_end(&mut out)
+        .map_err(|e| CodecError::Other(e.to_string()))?;
+    if out.len() > max {
+        return Err(CodecError::Oversize);
+    }
+    Ok(out)
+}
+
+/// Node's zlib output chunk size. Its sync loop only stops at the end of a frame when the last output
+/// chunk was not full, so a total that is a multiple of this size makes it start decoding the next frame.
+const NODE_CHUNK: usize = 16 * 1024;
+
+/// Mirrors Node's `zstdDecompressSync`: decodes the first frame (plus following frames only in the
+/// chunk-boundary quirk above), ignores other trailing bytes, and returns whatever was produced when the
+/// input ends mid-frame (no error for truncation). Node rejects `maxOutputLength` below 1.
+fn zstd_decode(payload: &[u8], max: usize) -> Result<Vec<u8>, CodecError> {
+    use zstd::stream::raw::{Decoder, Operation};
+    if max == 0 {
+        return Err(CodecError::Other("maxOutputLength must be >= 1".to_string()));
+    }
+    let mut decoder = Decoder::new().map_err(|e| CodecError::Other(e.to_string()))?;
+    let mut out: Vec<u8> = Vec::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    let mut pos = 0usize;
+    loop {
+        let status = decoder
+            .run_on_buffers(&payload[pos..], &mut chunk)
+            .map_err(|e| CodecError::Other(e.to_string()))?;
+        pos += status.bytes_read;
+        out.extend_from_slice(&chunk[..status.bytes_written]);
+        if out.len() > max {
+            return Err(CodecError::Oversize);
+        }
+        if status.remaining == 0 {
+            if out.is_empty() || out.len() % NODE_CHUNK != 0 || pos >= payload.len() {
+                return Ok(out);
+            }
+            decoder.reinit().map_err(|e| CodecError::Other(e.to_string()))?;
+        } else if status.bytes_read == 0 && status.bytes_written == 0 {
+            return Ok(out);
+        }
+    }
+}
+
+fn lz4_decode(payload: &[u8], max: usize) -> Result<Vec<u8>, CodecError> {
+    read_capped(lz4_flex::frame::FrameDecoder::new(payload), max)
+}
+
+fn inflate(payload: &[u8], zlib_header: bool, max: usize) -> Result<Vec<u8>, CodecError> {
+    if max == 0 {
+        return Err(CodecError::Other("maxOutputLength must be >= 1".to_string()));
+    }
+    let mut d = Decompress::new(zlib_header);
+    let mut out: Vec<u8> = Vec::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        let in_before = d.total_in();
+        let out_before = d.total_out();
+        let status = d
+            .decompress(&payload[in_before as usize..], &mut chunk, FlushDecompress::None)
+            .map_err(|e| CodecError::Other(e.to_string()))?;
+        let consumed = d.total_in() - in_before;
+        let produced = (d.total_out() - out_before) as usize;
+        out.extend_from_slice(&chunk[..produced]);
+        if out.len() > max {
+            return Err(CodecError::Oversize);
+        }
+        if status == Status::StreamEnd {
+            return Ok(out);
+        }
+        if consumed == 0 && produced == 0 {
+            return Err(CodecError::Other("unexpected end of file".to_string()));
+        }
+    }
+}
+
+fn msg(e: CodecError, max: usize) -> String {
+    match e {
+        CodecError::Oversize => oversize_message(max),
+        CodecError::Other(m) => m,
+    }
+}
+
+/// Decompresses a CA pack payload, trying zstd, LZ4 frame, magicless zstd, then raw/zlib inflate at
+/// several offsets. Output longer than `max_output` is an error; output equal to it is allowed.
+pub fn decompress_packed_payload(input: &[u8], max_output: usize) -> Result<Vec<u8>, DecompressError> {
+    let len = input.len();
+    let mut offsets: Vec<usize> = Vec::new();
+    let mut zstd_offsets: Vec<usize> = Vec::new();
+    let mut lz4_offsets: Vec<usize> = Vec::new();
+    let add = |offsets: &mut Vec<usize>, o: usize| {
+        if o < len && !offsets.contains(&o) {
+            offsets.push(o);
+        }
+    };
+    add(&mut offsets, 4);
+    add(&mut offsets, 0);
+    if len >= 4 {
+        for index in 0..=(len - 4).min(32) {
+            let head = &input[index..index + 4];
+            if head == ZSTD_MAGIC {
+                add(&mut offsets, index);
+                zstd_offsets.push(index);
+            }
+            if head == LZ4_MAGIC {
+                add(&mut offsets, index);
+                lz4_offsets.push(index);
+            }
+        }
+    }
+    add(&mut offsets, 8);
+    add(&mut offsets, 12);
+    add(&mut offsets, 16);
+
+    let mut last_error: Option<String> = None;
+    let mut oversized: Vec<usize> = Vec::new();
+
+    for &offset in &offsets {
+        let payload = &input[offset..];
+        if payload.len() < 4 || payload[..4] != ZSTD_MAGIC {
+            continue;
+        }
+        match zstd_decode(payload, max_output) {
+            Ok(v) => return Ok(v),
+            Err(e) => {
+                if matches!(e, CodecError::Oversize) {
+                    oversized.push(offset);
+                }
+                last_error = Some(msg(e, max_output));
+            }
+        }
+    }
+    for &offset in &offsets {
+        let payload = &input[offset..];
+        if payload.len() < 4 || payload[..4] != LZ4_MAGIC {
+            continue;
+        }
+        match lz4_decode(payload, max_output) {
+            Ok(v) => return Ok(v),
+            Err(e) => last_error = Some(msg(e, max_output)),
+        }
+    }
+    for &offset in &offsets {
+        if zstd_offsets.contains(&offset) || lz4_offsets.contains(&offset) || oversized.contains(&offset) {
+            continue;
+        }
+        let payload = &input[offset..];
+        if payload.len() < 4 {
+            continue;
+        }
+        match zstd_decode(payload, max_output) {
+            Ok(v) => return Ok(v),
+            Err(e) => last_error = Some(msg(e, max_output)),
+        }
+    }
+    for &offset in &offsets {
+        let payload = &input[offset..];
+        if payload.len() < 2 {
+            continue;
+        }
+        if let Ok(v) = inflate(payload, false, max_output) {
+            return Ok(v);
+        }
+        match inflate(payload, true, max_output) {
+            Ok(v) => return Ok(v),
+            Err(e) => last_error = Some(msg(e, max_output)),
+        }
+    }
+    Err(DecompressError(last_error.unwrap_or_else(|| "undefined".to_string())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::io::Write;
+
+    fn compress(kind: u8, data: &[u8]) -> Vec<u8> {
+        match kind {
+            0 => zstd::encode_all(data, 3).unwrap(),
+            1 => {
+                let mut e = lz4_flex::frame::FrameEncoder::new(Vec::new());
+                e.write_all(data).unwrap();
+                e.finish().unwrap()
+            }
+            2 => {
+                let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+                e.write_all(data).unwrap();
+                e.finish().unwrap()
+            }
+            _ => {
+                let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+                e.write_all(data).unwrap();
+                e.finish().unwrap()
+            }
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn round_trip(data in proptest::collection::vec(any::<u8>(), 1..4096), kind in 0u8..4,
+                      prefix in proptest::sample::select(vec![0usize, 4, 8, 16]),
+                      prefix_bytes in proptest::collection::vec(any::<u8>(), 16)) {
+            // Inflate has no magic, and offset 4 is tried first, so arbitrary data there can decode
+            // spuriously (inherent to the algorithm, same in TS). Use a 4-byte prefix or zero padding.
+            let prefix = if kind >= 2 { prefix.max(4) } else { prefix };
+            let mut payload = if kind >= 2 && prefix != 4 { vec![0u8; prefix] } else { prefix_bytes[..prefix].to_vec() };
+            payload.extend(compress(kind, &data));
+            let out = decompress_packed_payload(&payload, data.len()).unwrap();
+            prop_assert_eq!(out, data);
+        }
+
+        #[test]
+        fn arbitrary_bytes_never_panic(data in proptest::collection::vec(any::<u8>(), 0..2048), cap in 0usize..4096) {
+            if let Ok(out) = decompress_packed_payload(&data, cap) {
+                prop_assert!(out.len() <= cap);
+            }
+        }
+    }
+
+    #[test]
+    fn cap_boundaries() {
+        let data = vec![7u8; 1000];
+        for kind in 0..4 {
+            let c = compress(kind, &data);
+            assert!(decompress_packed_payload(&c, 1000).is_ok(), "kind {kind}");
+            assert!(decompress_packed_payload(&c, 999).is_err(), "kind {kind}");
+        }
+    }
+
+    #[test]
+    fn empty_and_tiny_fail() {
+        assert!(decompress_packed_payload(&[], 10).is_err());
+        assert!(decompress_packed_payload(&[1], 10).is_err());
+        assert!(decompress_packed_payload(&[1, 2, 3], 10).is_err());
+    }
+}

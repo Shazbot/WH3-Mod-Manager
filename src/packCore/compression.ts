@@ -1,5 +1,9 @@
 import * as zlib from "node:zlib";
+import { getNativeBinding, getNativeMode, type NativeBinding } from "../native/loader";
 import { DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES } from "./types";
+
+/** Payloads smaller than this are decoded on the calling thread; larger ones go to the libuv pool. */
+export const NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES = 64 * 1024;
 
 const zstdFrameMagic = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 const lz4FrameMagic = Buffer.from([0x04, 0x22, 0x4d, 0x18]);
@@ -46,8 +50,8 @@ const tryZlibDecompress = (payload: Buffer, maxOutputBytes: number): Buffer => {
   }
 };
 
-/** Decompresses supported CA pack payload frames, loading native codecs only when needed. */
-export const decompressPackedPayload = async (
+/** TypeScript implementation (zlib + lz4-napi). Reference for the native port. */
+export const decompressPackedPayloadTs = async (
   buffer: Buffer,
   context?: string,
   maxOutputBytes = DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
@@ -137,4 +141,63 @@ export const decompressPackedPayload = async (
       lastError instanceof Error ? lastError.message : String(lastError)
     }`,
   );
+};
+
+const failureMessage = (context: string | undefined, reason: string): string =>
+  `Failed to decompress packed payload${context ? ` (${context})` : ""}: ${reason}`;
+
+/** Rust implementation; failures are wrapped into the same message shape as the TS path. */
+export const decompressPackedPayloadNative = async (
+  binding: NativeBinding,
+  buffer: Buffer,
+  context: string | undefined,
+  maxOutputBytes: number,
+): Promise<Buffer> => {
+  try {
+    return buffer.length < NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES
+      ? binding.decompressPackedPayloadSync(buffer, maxOutputBytes)
+      : await binding.decompressPackedPayloadAsync(buffer, maxOutputBytes);
+  } catch (error) {
+    throw new Error(failureMessage(context, error instanceof Error ? error.message : String(error)));
+  }
+};
+
+const settle = async (run: () => Promise<Buffer>): Promise<{ ok: true; value: Buffer } | { ok: false; error: unknown }> => {
+  try {
+    return { ok: true, value: await run() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+};
+
+const firstDifference = (a: Buffer, b: Buffer): number => {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return i;
+  return a.length === b.length ? -1 : n;
+};
+
+/** Decompresses supported CA pack payload frames. Uses the Rust implementation when available (WHMM_NATIVE). */
+export const decompressPackedPayload = async (
+  buffer: Buffer,
+  context?: string,
+  maxOutputBytes = DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+): Promise<Buffer> => {
+  if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 0) {
+    throw new Error(`maxOutputBytes must be a non-negative safe integer, got ${maxOutputBytes}`);
+  }
+  const binding = getNativeBinding();
+  if (!binding) return decompressPackedPayloadTs(buffer, context, maxOutputBytes);
+  if (getNativeMode() !== "compare") return decompressPackedPayloadNative(binding, buffer, context, maxOutputBytes);
+
+  const ts = await settle(() => decompressPackedPayloadTs(buffer, context, maxOutputBytes));
+  const native = await settle(() => decompressPackedPayloadNative(binding, buffer, context, maxOutputBytes));
+  const label = `context=${context ?? "-"} size=${buffer.length}`;
+  if (ts.ok && native.ok) {
+    const diff = firstDifference(ts.value, native.value);
+    if (diff !== -1) console.warn(`[native] decompress mismatch (${label}): outputs differ at offset ${diff}`);
+  } else if (ts.ok !== native.ok) {
+    console.warn(`[native] decompress mismatch (${label}): ${ts.ok ? "native" : "ts"} failed`);
+  }
+  if (!ts.ok) throw ts.error;
+  return ts.value;
 };

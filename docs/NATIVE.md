@@ -39,3 +39,12 @@ Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `V
 ## Exported functions
 
 - `nativeVersion`, `echoBuffer`, `sleepTask`/`CancelToken`, `panicForTest` (M0).
+- `decompressPackedPayloadSync(buf, maxOutputBytes)` / `decompressPackedPayloadAsync(...)` (M1): port of `decompressPackedPayload`, `whmm-core/src/compression.rs`. Errors carry only the last codec message; the TS wrapper adds `Failed to decompress packed payload (<context>): `.
+
+## decompressPackedPayload
+
+`src/packCore/compression.ts`: `decompressPackedPayloadTs` is the reference, `decompressPackedPayloadNative` the Rust path (sync binding below `NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES` = 64 KiB, libuv pool otherwise), `decompressPackedPayload` validates the cap then picks: no binding (incl. `WHMM_NATIVE=off`) uses TS, `on` uses native, `compare` runs both, `console.warn`s on any mismatch (context, size, which side failed, first differing offset) and returns or throws the TS result. `UnsupportedPackCodecError` is TS-only; Rust always has LZ4 (`lz4_flex`).
+
+Rust mirrors Node's zstd quirks: first frame only, trailing bytes ignored, truncated input returns the partial output, a total output that is an exact multiple of 16 KiB continues into the next frame, and `maxOutputBytes = 0` fails for zstd and inflate (Node needs `maxOutputLength >= 1`). Raw/zlib inflate needs a stream end ("unexpected end of file" otherwise). Caps are enforced while decoding (`max + 1` bytes read at most).
+
+Tests: `test/packCore/compression.node.test.ts` (characterisation, differential, seeded fuzz), opt-in `compressionFidelity.node.test.ts` (`WHMM_FIDELITY=1`, `WHMM_GAME_DATA`, `WHMM_FIDELITY_PACKS=db.pack,local_en.pack|all`). Benchmark: `scripts/benchmark-native-decompress.mjs`, results in `native/BENCHMARKS.md`.

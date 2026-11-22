@@ -15,6 +15,8 @@ export interface NativeBinding {
   echoBuffer(buf: Buffer): Buffer;
   sleepTask(ms: number, token: NativeCancelToken): Promise<boolean>;
   panicForTest(): string;
+  decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
+  decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
   CancelToken: new () => NativeCancelToken;
 }
 
