@@ -22,6 +22,7 @@
     "src/automation/**/*.ts",
     "src/cli/**/*.ts",
     "src/mcp/**/*.ts",
+    "src/native/**/*.ts",
     "src/packCore/**/*.ts",
     "src/packFileTypes.ts",
     "src/schema.ts",

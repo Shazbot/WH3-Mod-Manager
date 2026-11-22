@@ -12,6 +12,7 @@ import appData from "./appData";
 import windowStateKeeper from "electron-window-state";
 import * as nodePath from "path";
 import { isMainThread } from "worker_threads";
+import { formatNativeStatus, getNativeStatus } from "./native";
 import electronLog from "electron-log/main";
 import i18n, { getLocaleDirectory } from "./configs/i18next.config";
 import { globSync } from "glob";
@@ -783,6 +784,15 @@ exec ${quoteForShell(process.execPath)}
         }),
       );
     }
+
+    // Native addon smoke check (non-blocking; failure means the TypeScript fallback is used).
+    setImmediate(() => {
+      try {
+        console.log(formatNativeStatus(getNativeStatus()));
+      } catch (error) {
+        console.log("[native] smoke check failed", error);
+      }
+    });
 
     createWindow();
     startAppControlServer(() => windows.mainWindow, cleanupWorkshopStagingAfterGameExit);

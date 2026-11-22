@@ -1,0 +1,84 @@
+// No electron import: shared by the Electron main process and the headless CLI/MCP.
+import * as fs from "node:fs";
+import * as nodePath from "node:path";
+import { createRequire } from "node:module";
+
+export type NativeMode = "off" | "on" | "compare";
+
+export interface NativeCancelToken {
+  cancel(): void;
+  readonly cancelled: boolean;
+}
+
+export interface NativeBinding {
+  nativeVersion(): string;
+  echoBuffer(buf: Buffer): Buffer;
+  sleepTask(ms: number, token: NativeCancelToken): Promise<boolean>;
+  panicForTest(): string;
+  CancelToken: new () => NativeCancelToken;
+}
+
+const FILE_NAME = `whmm_node.${process.platform}-${process.arch}-msvc.node`;
+
+declare const __non_webpack_require__: NodeJS.Require | undefined;
+
+// Not written as `process.env.X`: the vitest transform inlines that form, which would freeze the mode.
+const env = process.env;
+
+export const getNativeMode = (): NativeMode => {
+  const value = env.WHMM_NATIVE?.trim().toLowerCase();
+  return value === "off" || value === "compare" ? value : "on";
+};
+
+export const getNativeCandidates = (): string[] => {
+  const configured = env.WHMM_NATIVE_PATH?.trim();
+  return [
+    configured,
+    // Next to the bundle: .webpack/main/native, headless/cli/native
+    nodePath.join(__dirname, "native", FILE_NAME),
+    // Packaged CLI (headless/native) and dist/native, one level above the bundle
+    nodePath.join(__dirname, "..", "native", FILE_NAME),
+    // Development: repo checkout (src/native -> repo root, or dist/cli -> repo root)
+    nodePath.join(__dirname, "..", "..", "native", "whmm-node-pkg", FILE_NAME),
+    nodePath.join(process.cwd(), "native", "whmm-node-pkg", FILE_NAME),
+  ].filter((candidate): candidate is string => !!candidate);
+};
+
+const loadModule = (file: string): unknown => {
+  // Must not be bundled by webpack/esbuild.
+  const req: NodeJS.Require =
+    typeof __non_webpack_require__ === "function" ? __non_webpack_require__ : createRequire(__filename);
+  return req(file);
+};
+
+let memo: { binding: NativeBinding | undefined; reason?: string; path?: string } | undefined;
+
+const load = () => {
+  if (memo) return memo;
+  if (getNativeMode() === "off") return (memo = { binding: undefined, reason: "disabled by WHMM_NATIVE=off" });
+  const candidates = getNativeCandidates();
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found) {
+    const reason = `binary not found (checked ${candidates.join(" | ")})`;
+    console.warn(`[native] unavailable: ${reason}`);
+    return (memo = { binding: undefined, reason });
+  }
+  try {
+    return (memo = { binding: loadModule(found) as NativeBinding, path: found });
+  } catch (error) {
+    const reason = `failed to load ${found}: ${error instanceof Error ? error.message : String(error)}`;
+    console.warn(`[native] unavailable: ${reason}`);
+    return (memo = { binding: undefined, reason });
+  }
+};
+
+/** Memoised. undefined means "use the TypeScript fallback". */
+export const getNativeBinding = (): NativeBinding | undefined => load().binding;
+
+export const getNativeUnavailableReason = (): string | undefined => load().reason;
+export const getNativePath = (): string | undefined => load().path;
+
+/** Test hook. */
+export const resetNativeBindingForTests = (): void => {
+  memo = undefined;
+};

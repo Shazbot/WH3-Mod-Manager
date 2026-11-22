@@ -23,6 +23,8 @@ Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, be
 .\whmm-cli.exe pack info 'D:\mods\example.pack' --format json
 ```
 
+The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded.
+
 Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. Install dependencies with Windows Node.js for that architecture before packaging so its optional LZ4 package and rebuilt zstd binding match the target. Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
 
 Globs match complete internal paths. `*.dds` matches only root-level files; use `**/*.dds` to find DDS files in nested folders too. Quote glob patterns so your shell passes them to the CLI unchanged. Use forward slashes in patterns even when the returned pack paths contain backslashes.

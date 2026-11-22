@@ -1,0 +1,19 @@
+//! Pure Rust core for WHMM. No Node/napi dependency so it stays unit-testable on its own.
+#![forbid(unsafe_code)]
+
+/// Crate version, reported by the Node addon as `nativeVersion()`.
+pub fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_is_semver_like() {
+        let v = version();
+        assert!(!v.is_empty());
+        assert_eq!(v.split('.').count(), 3);
+    }
+}

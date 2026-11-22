@@ -105,6 +105,7 @@ module.exports = {
           from: "./scripts/out/vanilla-pack-compression-by-extension.csv",
           to: "../scripts/out/vanilla-pack-compression-by-extension.csv",
         },
+        { from: "./native/whmm-node-pkg/*.node", to: "native/[name][ext]" },
         { from: "./node_modules/binary-file", to: "../node_modules/binary-file" },
         { from: "./node_modules/denodeify", to: "../node_modules/denodeify" },
         {

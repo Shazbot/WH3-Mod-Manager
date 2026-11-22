@@ -160,6 +160,11 @@ async function buildHeadlessBundle(headlessStage) {
   );
 }
 
+async function stageWhmmNative(headlessStage) {
+  const source = path.join(projectRoot, "native", "whmm-node-pkg", "whmm_node.win32-x64-msvc.node");
+  await copyFile(source, path.join(headlessStage, "native", path.basename(source)), "whmm native addon", "Run yarn build:native before packaging.");
+}
+
 async function stageNativeCodecs(headlessStage, archInfo) {
   const nodeModules = path.join(headlessStage, "node_modules");
   const windowsInstallHint =
@@ -289,6 +294,7 @@ async function packageWindowsCli({ platform, arch, outputPaths }) {
     const headlessStage = path.join(workDirectory, "headless");
     await buildHeadlessBundle(headlessStage);
     await stageNativeCodecs(headlessStage, archInfo);
+    await stageWhmmNative(headlessStage);
     const launcherPath = await buildLauncher(path.join(workDirectory, "launcher-build"), archInfo);
 
     for (const outputPath of outputPaths) {

@@ -15,6 +15,7 @@
   },
   "include": [
     "src/packCore/**/*.ts",
+    "src/native/**/*.ts",
     "src/packFileTypes.ts",
     "src/utility/packFileIndex.ts",
     "src/utility/packFilePathUtils.ts"

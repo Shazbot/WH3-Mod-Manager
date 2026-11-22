@@ -22,6 +22,13 @@ module.exports = {
       from: {},
       to: { path: "^electron$" },
     },
+    {
+      name: "renderer-no-native",
+      comment: "src/native loads a Node addon; it must never enter a renderer bundle.",
+      severity: "error",
+      from: {},
+      to: { path: "^src/native/" },
+    },
   ],
   options: { ...baseOptions, tsPreCompilationDeps: false },
 };

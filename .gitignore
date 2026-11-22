@@ -116,3 +116,7 @@ native-patches
 /.codebase-memory/
 # dependency-cruiser HTML report
 /dependency-report/
+
+# Rust native addon
+native/target/
+native/whmm-node-pkg/*.node

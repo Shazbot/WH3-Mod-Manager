@@ -43,6 +43,7 @@ Before exploring code for these areas, read the matching doc in `docs/`:
 - `FLOWS.md`: node-graph flows: format, node catalogue, manual vs launch execution, adding a node type.
 - `CACHES.md`: every disk and memory cache: location, key, invalidation, adding a cache.
 - `WH3_ASSET_HOST.md`: WH3AssetHost pipe protocol, optimize/check modes, versioning.
+- `NATIVE.md`: Rust napi addon in `native/`: layout, build, loader, WHMM_NATIVE modes, adding a function, packaging.
 - `HEADLESS.md`: headless CLI and MCP pack tools.
 - `NATIVE_PATCHES.md`: native patch manifests, flow templates, launch behaviour.
 - `REACT_COMPILER.md`: React Compiler setup, what stops a component compiling and how to fix it, opt-outs, `yarn check:react-compiler`.

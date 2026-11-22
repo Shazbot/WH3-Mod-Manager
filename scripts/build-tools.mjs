@@ -28,11 +28,23 @@ const copySchemas = async () => {
   await fs.writeFile(path.join(schemaDirectory, "schema_wh3.json.zst"), schema);
 };
 
+const copyNative = async () => {
+  const nativeDirectory = path.join(projectRoot, "native", "whmm-node-pkg");
+  const files = (await fs.readdir(nativeDirectory)).filter((name) => name.endsWith(".node"));
+  // Next to each bundle (dist/cli/native, dist/mcp/native); the loader also checks dist/native.
+  for (const target of ["native", "cli/native", "mcp/native"]) {
+    await fs.mkdir(path.join(outputDirectory, target), { recursive: true });
+    for (const name of files) await fs.copyFile(path.join(nativeDirectory, name), path.join(outputDirectory, target, name));
+  }
+};
+
 if (process.argv.includes("--watch")) {
   const buildContext = await context(buildOptions);
   await buildContext.watch();
   await copySchemas();
+  await copyNative();
 } else {
   await build(buildOptions);
   await copySchemas();
+  await copyNative();
 }

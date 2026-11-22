@@ -10,6 +10,7 @@ import {
   type AutomationContext,
 } from "../automation/registry";
 import { AutomationError, automationErrorFromUnknown } from "../automation/errors";
+import { formatNativeStatus, getNativeStatus } from "../native";
 import { createCliProgressReporter, defaultCliCacheDirectory, formatAffectedChecklist } from "./feedback";
 
 const rootHelp = `Usage:
@@ -39,6 +40,7 @@ const rootHelp = `Usage:
   whmm unit resolve <packPath> [<query>] [--paths-from <file>] [--search-by key|text|variant|mesh] [--match exact|contains]
   whmm unit resolve --input <jsonFile>
   whmm app status
+  whmm native status
   whmm mods list [--enabled-only]
   whmm presets list
   whmm presets show --preset <name>
@@ -806,6 +808,11 @@ export const main = async (argv = process.argv.slice(2), io: CliIo = defaultIo):
     noCache = Boolean(parsed.values["no-cache"]);
     if (parsed.values.help || command.length === 0 || command.includes("help")) {
       printHelp(io, command);
+      return 0;
+    }
+    if (command[0] === "native" && command[1] === "status" && command.length === 2) {
+      const status = getNativeStatus();
+      io.stdout(format === "json" ? `${JSON.stringify(status, null, 2)}\n` : `${formatNativeStatus(status)}\n`);
       return 0;
     }
     if (format !== "json" && format !== "text" && format !== "checklist")
