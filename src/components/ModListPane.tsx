@@ -78,6 +78,8 @@ type ModListPaneProps = {
   onEnabledRightClick: () => void;
   loadOrderIndexByModName: Map<string, number>;
   loadOrderModName: string | undefined;
+  /** The mod whose context menu is open, highlighted while the menu stays up. */
+  contextMenuModName: string | undefined;
   activeLoadOrderPosition: number;
   isLoadOrderPlacementMode: boolean;
   recentlyReorderedModNames: Set<string>;
@@ -124,6 +126,7 @@ const ModListPane = memo(
     onEnabledRightClick,
     loadOrderIndexByModName,
     loadOrderModName,
+    contextMenuModName,
     activeLoadOrderPosition,
     isLoadOrderPlacementMode,
     recentlyReorderedModNames,
@@ -263,6 +266,7 @@ const ModListPane = memo(
                 activeLoadOrderPosition,
                 isLoadOrderPlacementMode,
                 isLoadOrderPlacementSource: row.mod.name === loadOrderModName,
+                isContextMenuTarget: row.mod.name === contextMenuModName,
                 isRecentlyReordered: recentlyReorderedModNames.has(row.mod.name),
                 sortingType,
                 canReorder,

@@ -919,6 +919,7 @@ const ModRows = memo((props: ModRowsProps) => {
     onEnabledRightClick,
     density: modListDensity,
     loadOrderModName,
+    contextMenuModName: isDropdownOpen ? contextMenuMod?.name : undefined,
     activeLoadOrderPosition,
     recentlyReorderedModNames,
     callbacks,

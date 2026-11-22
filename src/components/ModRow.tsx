@@ -59,6 +59,8 @@ type ModRowProps = {
   activeLoadOrderPosition: number;
   isLoadOrderPlacementMode: boolean;
   isLoadOrderPlacementSource: boolean;
+  /** The row's context menu is open. */
+  isContextMenuTarget: boolean;
   isRecentlyReordered: boolean;
   style: CSSProperties;
   gridClass: string;
@@ -231,6 +233,7 @@ const ModRow = ({
   activeLoadOrderPosition,
   isLoadOrderPlacementMode,
   isLoadOrderPlacementSource,
+  isContextMenuTarget,
   isRecentlyReordered,
   sortingType,
   canReorder,
@@ -324,7 +327,7 @@ const ModRow = ({
       className={`relative grid row-div-paddings ${isCompact ? "row-div-paddings-compact" : ""} ${
         isLoadOrderPlacementMode ? "" : "row-hover-highlight"
       } ${gridClass} ${
-        isLoadOrderPlacementSource ? "row-bg-color-manually" : ""
+        isLoadOrderPlacementSource || isContextMenuTarget ? "row-bg-color-manually" : ""
       } ${isRecentlyReordered ? "recently-reordered-row" : ""}`}
       key={mod.name}
       onMouseEnter={(e) => onRowHoverStart(e)}
