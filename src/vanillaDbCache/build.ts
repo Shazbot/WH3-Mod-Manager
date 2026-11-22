@@ -261,13 +261,8 @@ export const buildVanillaDbCacheFromTables = (
     });
   }
 
-  const meta: VanillaDbCacheMeta = {
-    game: identity.game,
+  const meta = createVanillaDbCacheMeta(identity, {
     payloadBytes: payloadCursor,
-    dbPackPath: identity.dbPackPath,
-    dbPackSize: identity.dbPackSize,
-    dbPackMtimeMs: identity.dbPackMtimeMs,
-    schemaHash: identity.schemaHash,
     pool: {
       offset: 0,
       length: pool.bytes.length,
@@ -282,6 +277,26 @@ export const buildVanillaDbCacheFromTables = (
       }),
     },
     tables,
+  });
+
+  const bytes = assembleVanillaDbCacheBytes(meta, sections);
+  return { bytes, meta, skipped };
+};
+
+/** The metadata: build-dependent parts plus the identity fields, set only when present. */
+export const createVanillaDbCacheMeta = (
+  identity: VanillaDbCacheIdentity,
+  built: Pick<VanillaDbCacheMeta, "payloadBytes" | "pool" | "tables">,
+): VanillaDbCacheMeta => {
+  const meta: VanillaDbCacheMeta = {
+    game: identity.game,
+    payloadBytes: built.payloadBytes,
+    dbPackPath: identity.dbPackPath,
+    dbPackSize: identity.dbPackSize,
+    dbPackMtimeMs: identity.dbPackMtimeMs,
+    schemaHash: identity.schemaHash,
+    pool: built.pool,
+    tables: built.tables,
   };
   if (identity.dbPackMtimeNs !== undefined) meta.dbPackMtimeNs = identity.dbPackMtimeNs;
   if (identity.dbPackCtimeNs !== undefined) meta.dbPackCtimeNs = identity.dbPackCtimeNs;
@@ -289,7 +304,14 @@ export const buildVanillaDbCacheFromTables = (
   if (identity.dbPackIno !== undefined) meta.dbPackIno = identity.dbPackIno;
   if (identity.sourceFormat !== undefined) meta.sourceFormat = identity.sourceFormat;
   if (identity.decoderRevision !== undefined) meta.decoderRevision = identity.decoderRevision;
+  return meta;
+};
 
+/** Frames a payload: header, gzipped metadata block, then the payload sections in order. */
+export const assembleVanillaDbCacheBytes = (
+  meta: VanillaDbCacheMeta,
+  sections: readonly Uint8Array[],
+): Uint8Array => {
   const metaJson = encodeVanillaDbCacheMetaBlock(meta);
   const header = encodeVanillaDbCacheHeader(metaJson.length);
   const payloadBytes = sections.reduce((total, section) => total + section.length, 0);
@@ -302,6 +324,5 @@ export const buildVanillaDbCacheFromTables = (
     bytes.set(section, offset);
     offset += section.length;
   }
-
-  return { bytes, meta, skipped };
+  return bytes;
 };

@@ -167,11 +167,6 @@ const scanEntry = (entry: TestEntry, query: string, caseSensitive: boolean) => {
   return scanTextForMatches(decodePackedTextBuffer(entry.logical), matcher).length;
 };
 
-const WANTED = (name: string) => {
-  const lower = name.replace(/\//g, "\\").toLowerCase();
-  return /\.(lua|txt|xml|json|rigid_model_v2)$/.test(lower);
-};
-
 describe.skipIf(!binding)("native search pre-filter", () => {
   const entries = buildEntries();
   const names = new Map<string, number>();

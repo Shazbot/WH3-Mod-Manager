@@ -76,6 +76,14 @@ export interface NativePrefilterResult {
   uncertain: number;
 }
 
+export interface NativeVanillaDbBuildResult {
+  /** `VanillaDbCacheMeta` without the identity fields. */
+  metaJson: string;
+  payload: Buffer;
+  skipped: Array<{ packedFilePath: string; reason: string }>;
+  tableCount: number;
+}
+
 export interface NativeBinding {
   nativeVersion(): string;
   echoBuffer(buf: Buffer): Buffer;
@@ -95,7 +103,21 @@ export interface NativeBinding {
     options: NativePrefilterOptions,
     token?: NativeCancelToken,
   ): Promise<NativePrefilterResult>;
-  NativeSchema: { load(path: string): NativeSchemaHandle };
+  NativeSchema: { load(path: string): NativeSchemaHandle; fromJson(json: string): NativeSchemaHandle };
+  buildVanillaDbCacheNative(
+    dbPackPath: string,
+    game: string,
+    orderedEntries: Array<{ index: number; name: string; dbName: string }>,
+    schema: NativeSchemaHandle,
+    threads?: number,
+    token?: NativeCancelToken,
+  ): Promise<NativeVanillaDbBuildResult>;
+  buildVanillaLocCacheNative(
+    game: string,
+    packs: Array<{ path: string; entries: string[] }>,
+    threads?: number,
+    token?: NativeCancelToken,
+  ): Promise<{ bytes: Buffer; count: number }>;
   parseDbTableJson(buf: Buffer, schemaJson: string): string;
   parseDbTableWithSchemaJson(
     buf: Buffer,

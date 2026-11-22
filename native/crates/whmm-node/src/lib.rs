@@ -558,6 +558,12 @@ impl NativeSchema {
         guarded(|| Schema::load_zst(&path).map(|s| Self { inner: Arc::new(s) }).map_err(db_err))
     }
 
+    /// Schema from raw (uncompressed) JSON. Used by tests with a minimal schema.
+    #[napi(factory)]
+    pub fn from_json(json: String) -> Result<Self> {
+        guarded(|| Schema::from_json_bytes(json.as_bytes()).map(|s| Self { inner: Arc::new(s) }).map_err(db_err))
+    }
+
     #[napi]
     pub fn table_names(&self) -> Result<Vec<String>> {
         guarded(|| Ok(self.inner.table_names().to_vec()))
@@ -653,5 +659,151 @@ pub fn count_db_table_cells_with_schema(buf: Buffer, schema: &NativeSchema, tabl
     guarded(|| {
         let (parsed, _) = db::parse_with_schema(buf.as_ref(), &schema.inner, &table, None, None).map_err(db_err)?;
         Ok(parsed.rows.iter().map(Vec::len).sum::<usize>() as f64)
+    })
+}
+
+// ---- Vanilla DB / LOC cache builders (M6) ----
+
+use whmm_core::vanilla_db_cache::{build_vanilla_db_cache, BuildError, BuildOutput, EntrySpec};
+use whmm_core::vanilla_loc_cache::{build_vanilla_loc_cache, LocBuildError, LocBuildOutput, LocPackSpec};
+
+#[napi(object)]
+pub struct VanillaDbEntryInput {
+    /// Index into the pack's entries.
+    pub index: u32,
+    pub name: String,
+    pub db_name: String,
+}
+
+#[napi(object)]
+pub struct VanillaDbSkipped {
+    pub packed_file_path: String,
+    pub reason: String,
+}
+
+#[napi(object)]
+pub struct VanillaDbBuildOutput {
+    /// `{ payloadBytes, pool, tables }`: `VanillaDbCacheMeta` without the identity fields.
+    pub meta_json: String,
+    /// Everything after the metadata block.
+    pub payload: Buffer,
+    pub skipped: Vec<VanillaDbSkipped>,
+    pub table_count: u32,
+}
+
+pub struct VanillaDbBuildTask {
+    path: String,
+    game: PackGame,
+    entries: Vec<EntrySpec>,
+    schema: Arc<Schema>,
+    threads: Option<usize>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Task for VanillaDbBuildTask {
+    type Output = BuildOutput;
+    type JsValue = VanillaDbBuildOutput;
+
+    fn compute(&mut self) -> Result<BuildOutput> {
+        guarded(|| {
+            build_vanilla_db_cache(&self.path, self.game, &self.entries, &self.schema, self.threads, &self.cancel).map_err(|e| match e {
+                BuildError::Canceled => Error::new(Status::Cancelled, "Vanilla DB cache build canceled"),
+                BuildError::Failed(m) => Error::new(Status::GenericFailure, m),
+            })
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: BuildOutput) -> Result<VanillaDbBuildOutput> {
+        Ok(VanillaDbBuildOutput {
+            meta_json: output.meta_json,
+            payload: Buffer::from(output.payload),
+            skipped: output.skipped.into_iter().map(|(p, r)| VanillaDbSkipped { packed_file_path: p, reason: r }).collect(),
+            table_count: output.table_count as u32,
+        })
+    }
+}
+
+/// Parses the given db.pack entries (already ordered by TypeScript) and encodes the `WDBC` content.
+/// Rejects with `Vanilla DB cache build canceled` when `token` is cancelled.
+#[napi]
+pub fn build_vanilla_db_cache_native(
+    db_pack_path: String,
+    game: String,
+    ordered_entries: Vec<VanillaDbEntryInput>,
+    schema: &NativeSchema,
+    threads: Option<u32>,
+    token: Option<&CancelToken>,
+) -> Result<AsyncTask<VanillaDbBuildTask>> {
+    guarded(|| {
+        let game = PackGame::from_id(&game)
+            .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unsupported pack game: {game}")))?;
+        let entries = ordered_entries
+            .into_iter()
+            .map(|e| EntrySpec { index: e.index as usize, name: e.name, db_name: e.db_name })
+            .collect();
+        let cancel = token.map(|t| t.flag.clone()).unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+        Ok(AsyncTask::new(VanillaDbBuildTask {
+            path: db_pack_path,
+            game,
+            entries,
+            schema: schema.inner.clone(),
+            threads: threads.map(|t| (t as usize).max(1)),
+            cancel,
+        }))
+    })
+}
+
+#[napi(object)]
+pub struct VanillaLocPackInput {
+    pub path: String,
+    /// Loc entry names in read order.
+    pub entries: Vec<String>,
+}
+
+#[napi(object)]
+pub struct VanillaLocBuildOutput {
+    pub bytes: Buffer,
+    pub count: u32,
+}
+
+pub struct VanillaLocBuildTask {
+    game: PackGame,
+    packs: Vec<LocPackSpec>,
+    threads: Option<usize>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Task for VanillaLocBuildTask {
+    type Output = LocBuildOutput;
+    type JsValue = VanillaLocBuildOutput;
+
+    fn compute(&mut self) -> Result<LocBuildOutput> {
+        guarded(|| {
+            build_vanilla_loc_cache(self.game, &self.packs, self.threads, &self.cancel).map_err(|e| match e {
+                LocBuildError::Canceled => Error::new(Status::Cancelled, "Vanilla loc cache build canceled"),
+                LocBuildError::Failed(m) => Error::new(Status::GenericFailure, m),
+            })
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: LocBuildOutput) -> Result<VanillaLocBuildOutput> {
+        Ok(VanillaLocBuildOutput { bytes: Buffer::from(output.bytes), count: output.count as u32 })
+    }
+}
+
+/// Reads the given loc entries of each pack (in pack order) and builds the whole `WLCC` file.
+#[napi]
+pub fn build_vanilla_loc_cache_native(
+    game: String,
+    packs: Vec<VanillaLocPackInput>,
+    threads: Option<u32>,
+    token: Option<&CancelToken>,
+) -> Result<AsyncTask<VanillaLocBuildTask>> {
+    guarded(|| {
+        let game = PackGame::from_id(&game)
+            .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unsupported pack game: {game}")))?;
+        let packs = packs.into_iter().map(|p| LocPackSpec { path: p.path, entries: p.entries }).collect();
+        let cancel = token.map(|t| t.flag.clone()).unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+        Ok(AsyncTask::new(VanillaLocBuildTask { game, packs, threads: threads.map(|t| (t as usize).max(1)), cancel }))
     })
 }

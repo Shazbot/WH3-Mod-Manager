@@ -55,6 +55,8 @@ export function benchmarkCompressionRanges(
 /** Schema owned by Rust (M4), loaded from `schema_<game>.json.zst`. */
 export class NativeSchema {
   static load(path: string): NativeSchema;
+  /** Schema from raw (uncompressed) JSON. */
+  static fromJson(json: string): NativeSchema;
   tableNames(): string[];
   /** Version numbers, newest first; null for an unknown table. */
   versions(table: string): number[] | null;
@@ -106,3 +108,40 @@ export function prefilterSearchPack(
   options: PrefilterOptionsInput,
   token?: CancelToken,
 ): Promise<PrefilterOutput>;
+/** Vanilla DB cache (M6): one db.pack entry, already ordered by TypeScript (ICU collation). */
+export interface VanillaDbEntryInput {
+  /** Index into the pack's entries. */
+  index: number;
+  name: string;
+  /** `parseDBTablePath(name).dbName`. */
+  dbName: string;
+}
+export interface VanillaDbBuildOutput {
+  /** `{ payloadBytes, pool, tables }`: `VanillaDbCacheMeta` without the identity fields. */
+  metaJson: string;
+  /** Everything after the gzipped metadata block (pool, checkpoints, columns). */
+  payload: Buffer;
+  skipped: Array<{ packedFilePath: string; reason: string }>;
+  tableCount: number;
+}
+/** Rejects with `Vanilla DB cache build canceled` when `token` is cancelled. */
+export function buildVanillaDbCacheNative(
+  dbPackPath: string,
+  game: string,
+  orderedEntries: VanillaDbEntryInput[],
+  schema: NativeSchema,
+  threads?: number,
+  token?: CancelToken,
+): Promise<VanillaDbBuildOutput>;
+export interface VanillaLocPackInput {
+  path: string;
+  /** Loc entry names in read order. */
+  entries: string[];
+}
+/** Builds the whole `WLCC` file. Rejects with `Vanilla loc cache build canceled` when `token` is cancelled. */
+export function buildVanillaLocCacheNative(
+  game: string,
+  packs: VanillaLocPackInput[],
+  threads?: number,
+  token?: CancelToken,
+): Promise<{ bytes: Buffer; count: number }>;

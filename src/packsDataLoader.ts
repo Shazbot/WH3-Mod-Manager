@@ -163,6 +163,7 @@ export const getVanillaLocLookup = async (vanillaPackPaths: string[]): Promise<R
       decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
       orderFingerprint: exactPackSet.orderFingerprint,
       readEntries: () => readExactVanillaLocEntries(exactPackSet),
+      packSet: exactPackSet,
     });
   } catch (error) {
     console.log("vanilla loc cache: exact source unavailable", error);

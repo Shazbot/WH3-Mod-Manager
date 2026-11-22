@@ -3,8 +3,10 @@ import * as fs from "fs";
 import * as nodePath from "path";
 
 import { publishCacheFiles } from "../vanillaCacheFiles";
-import { VanillaLocSourceReadCanceled } from "./exactSource";
-import { buildVanillaLocCacheBytes, type VanillaLocCacheEntry } from "./build";
+import { VanillaLocSourceReadCanceled, type ExactVanillaLocPackSet } from "./exactSource";
+import { type VanillaLocCacheEntry } from "./build";
+import { buildVanillaLocCacheExact } from "./nativeBuild";
+import { getNativeBinding, getNativeMode } from "../native/loader";
 import { createFileSource, openVanillaLocCache, type VanillaLocCacheReader } from "./read";
 import { getVanillaLocCacheFileName, getVanillaLocCacheIdentity, getVanillaLocCachePackSetKey } from "./identity";
 export { getVanillaLocCacheIdentity } from "./identity";
@@ -106,6 +108,8 @@ export interface VanillaLocCacheRequest {
   packPaths: readonly string[];
   /** Reads every loc entry out of those packs. Only called when the cache has to be built. */
   readEntries: () => Promise<Iterable<VanillaLocCacheEntry>> | Iterable<VanillaLocCacheEntry>;
+  /** The exact pack set `readEntries` reads. When given, Rust may build the file instead (`WHMM_NATIVE`). */
+  packSet?: ExactVanillaLocPackSet;
   /** Checked after input reads and staging, immediately before publication. */
   shouldCancel?: () => boolean;
   /** Source proof persisted in the stamp so headless consumers can reject legacy-built caches. */
@@ -163,11 +167,15 @@ export const openOrBuildVanillaLocCache = async (
 
     try {
       if (request.shouldCancel?.()) return undefined;
-      const entries = await request.readEntries();
-      if (request.shouldCancel?.() || getVanillaLocCacheIdentity(request.game, request.packPaths) !== identity) {
-        return undefined;
-      }
-      const bytes = buildVanillaLocCacheBytes(entries);
+      const isCancelled = () =>
+        !!request.shouldCancel?.() || getVanillaLocCacheIdentity(request.game, request.packPaths) !== identity;
+      const bytes = await buildVanillaLocCacheExact(request.packSet, {
+        mode: getNativeMode(),
+        binding: getNativeBinding(),
+        readEntries: request.readEntries,
+        isCancelled,
+      });
+      if (!bytes || isCancelled()) return undefined;
       const filePath = cacheFilePath(request.userDataPath, request.game, packSetKey);
       const stamp = stampPath(request.userDataPath, request.game, packSetKey);
       const contentSha256 = crypto.createHash("sha256").update(bytes).digest("hex");

@@ -72,3 +72,14 @@ Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed
 | models4.pack | zzqqxx_absent_query | 4655 | 4655 | 2158 | 547 | 0 | 547 | 0 |
 
 Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim2.pack`: its 4963 small text files sit scattered in a 717 MiB pack, the read cost dominates and the pre-filter shares one file handle across its threads, so the parallel reads barely overlap. The time is wall time of the whole stage; the pre-filter also removes the per-file `setImmediate` yields and the per-file Buffer allocations from the main process.
+
+## Vanilla DB and loc cache builders (Milestone 6)
+
+`node scripts/benchmark-native-vanilla-caches.mjs [data dir] [runs]`. Builds the real WH3 `WDBC` (every table of `db.pack`) and `WLCC` (`local_en.pack`) in memory, TypeScript against Rust, median of 3 after a warm-up, ms. Windows, release build, warm OS cache, 12 hardware threads (Rust pool of 8). The TypeScript DB path is the production one (`readPayload` + `parseDbTable` + `buildVanillaDbCacheFromTables`, including the gzip of the metadata block); the Rust DB path includes the same TypeScript framing (JSON parse of the metadata, gzip, concatenation). The loc path reads, parses and builds in both.
+
+| Cache | Size | Contents | TS ms | Rust ms | Speedup | Byte-identical |
+| --- | --- | --- | --- | --- | --- | --- |
+| WDBC (db.pack) | 13.5 MiB | 1603 tables, 966078 rows, 1 skipped | 9298 | 1422 | 6.5x | true |
+| WLCC (local_en.pack) | 21.1 MiB | 248 loc files | 1764 | 925 | 1.9x | true |
+
+Both files are byte-identical to the TypeScript output (`test/vanillaDbCache/nativeBuildFidelity.node.test.ts`). The DB build also keeps the main thread free: the TypeScript path decodes 99 MiB of tables on it, the Rust path runs in a libuv task.

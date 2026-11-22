@@ -9,12 +9,11 @@ import { DBVersion, Pack, PackedFile, SCHEMA_FIELD_TYPE, SchemaField } from "../
 import { getCanonicalFileIdentity } from "../vanillaCacheIdentity";
 import { getSchemaFilePath, getSchemaForGame } from "../schema";
 import { SupportedGames, gameToPackWithDBTablesName } from "../supportedGames";
-import { parseDBTablePath, resolveParsedDBVersion } from "../utility/packFileHelpers";
-import { collator } from "../utility/packFileSorting";
-import { parseDbTable, readDbTablePreamble, readPackIndex, readPayload } from "../packCore";
+import { parseDBTablePath } from "../utility/packFileHelpers";
+import { readPackIndex } from "../packCore";
+import { getNativeBinding, getNativeMode } from "../native/loader";
 import { publishCacheFiles } from "../vanillaCacheFiles";
-import { buildVanillaDbCacheFromTables, type VanillaDbCacheBuildTable } from "./build";
-import { isEncodableCellType } from "./cellFields";
+import { buildVanillaDbCacheExact, selectVanillaDbTableEntries } from "./exactBuild";
 import { createCacheBuildGeneration } from "./buildGeneration";
 import {
   VANILLA_DB_CACHE_DECODER_REVISION,
@@ -170,60 +169,28 @@ const buildCacheFile = async (
   reportBuildProgress(identity, context, "indexing", 5);
   const pack = readPackIndex(identity.dbPackPath, { game: identity.game });
   if (!context.isCurrent() || !isSourceStillCurrent()) return "cancelled";
-  const tableEntries = pack.entries
-    .filter((entry) => parseDBTablePath(entry.name) != undefined)
-    .sort((first, second) => collator.compare(first.name, second.name));
+  const tableEntries = selectVanillaDbTableEntries(pack);
   if (tableEntries.length === 0) {
     console.log("vanilla db cache: no db tables in the pack, nothing to build");
     return "empty";
   }
 
   reportBuildProgress(identity, context, "parsing", 20);
-  const dbVersionsForGame = await getSchemaForGame(identity.game);
-  const tables: VanillaDbCacheBuildTable[] = [];
-  const skippedDuringParse: Array<{ packedFilePath: string; reason: string }> = [];
-  for (const entry of tableEntries) {
-    if (!context.isCurrent()) return "cancelled";
-    const parsedPath = parseDBTablePath(entry.name);
-    if (!parsedPath) continue;
-    try {
-      const payload = await readPayload(pack, entry, { game: identity.game });
-      if (!context.isCurrent()) return "cancelled";
-      const preamble = readDbTablePreamble(payload);
-      const schema = resolveParsedDBVersion(preamble.version, dbVersionsForGame[parsedPath.dbName]);
-      if (!schema) {
-        skippedDuringParse.push({ packedFilePath: entry.name, reason: "no matching schema" });
-        continue;
-      }
-      const unsupported = schema.fields.find((field) => !isEncodableCellType(field.field_type));
-      if (unsupported) {
-        skippedDuringParse.push({
-          packedFilePath: entry.name,
-          reason: `unsupported field type ${unsupported.field_type}`,
-        });
-        continue;
-      }
-      const parsed = parseDbTable(payload, schema, { game: identity.game });
-      tables.push({
-        packedFilePath: entry.name,
-        schema: parsed.schema,
-        rows: parsed.rows.map((row) => row.cells.map((cell) => cell.fields)),
-        packedFileVersion: parsed.preamble.version,
-        guid: parsed.preamble.guid,
-      });
-    } catch (error) {
-      skippedDuringParse.push({
-        packedFilePath: entry.name,
-        reason: error instanceof Error ? `parse failed: ${error.message}` : "parse failed",
-      });
-    }
-  }
-  if (!context.isCurrent() || !isSourceStillCurrent()) return "cancelled";
-
-  reportBuildProgress(identity, context, "encoding", 65);
-  const builtCache = buildVanillaDbCacheFromTables(tables, identity);
+  const builtCache = await buildVanillaDbCacheExact(
+    { game: identity.game, dbPackPath: identity.dbPackPath, pack, entries: tableEntries, identity },
+    {
+      isCurrent: context.isCurrent,
+      isSourceStillCurrent,
+      onParsed: () => reportBuildProgress(identity, context, "encoding", 65),
+      mode: getNativeMode(),
+      binding: getNativeBinding(),
+      getDbVersions: () => getSchemaForGame(identity.game),
+      schemaPath: getSchemaFilePath(identity.game),
+    },
+  );
+  if (!builtCache) return "cancelled";
   const { bytes, meta } = builtCache;
-  const skipped = [...skippedDuringParse, ...builtCache.skipped];
+  const skipped = builtCache.skipped;
   if (!context.isCurrent()) return "cancelled";
 
   // This is the one failure known to be deterministic: the reader rejected bytes straight from the

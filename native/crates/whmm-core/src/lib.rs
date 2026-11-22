@@ -6,6 +6,8 @@ pub mod compression;
 pub mod db;
 pub mod pack;
 pub mod search_prefilter;
+pub mod vanilla_db_cache;
+pub mod vanilla_loc_cache;
 
 /// Crate version, reported by the Node addon as `nativeVersion()`.
 pub fn version() -> &'static str {

@@ -9154,6 +9154,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             orderFingerprint: exactPackSet.orderFingerprint,
             shouldCancel: () => cancelState.canceled,
             readEntries: () => readExactVanillaLocEntries(exactPackSet, { shouldCancel: () => cancelState.canceled }),
+            packSet: exactPackSet,
           });
         } catch (error) {
           if (!cancelState.canceled) console.log("vanilla loc cache: exact source unavailable", error);
