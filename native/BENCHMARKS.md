@@ -51,3 +51,24 @@ Roughly 4x on UI-sized files with many entries; about 1.9x on the model pack, wh
 | 3019 | 503 | 2299 | 7219 |
 
 Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed tables to JS costs more than it saves (JSON.parse alone makes it 2.4x slower than TS). A JS-facing native parse would never pay off; the codec only helps Rust-side consumers (global search, vanilla cache builders) that keep rows in Rust and return results. Production stays on TS.
+
+## Global search pre-filter (Milestone 5)
+
+`node scripts/benchmark-native-search-prefilter.mjs [pack ...]` (set `WHMM_BENCH_QUERIES=a,b,c` to change the queries). Case-insensitive literal search over every text and rigid model file (at most 32 MiB each) of vanilla packs, read-only. "TS only" reads, decompresses, decodes and scans every wanted file one after another through the packCore readers, as `searchPackFiles` does. "Rust pre-filter" is `prefilterSearchPack` (12 hardware threads, default pool of 8); "TS on candidates" scans only the files it did not rule out. Median of 3 after a warm-up, ms. Windows, release build, warm OS cache. Match counts of both paths were checked to be equal. "hellebron" is a rare query (68 and 22 matches), "zzqqxx_absent_query" matches nothing.
+
+| Pack | Query | Wanted files | Claimed no match | TS only | Rust pre-filter | TS on candidates | Total with pre-filter | Matches |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| data_script.pack | faction | 2258 | 1809 | 334 | 70 | 95 | 165 | 6944 |
+| data_script.pack | hellebron | 2258 | 2240 | 281 | 67 | 12 | 79 | 68 |
+| data_script.pack | zzqqxx_absent_query | 2258 | 2258 | 259 | 69 | 0 | 69 | 0 |
+| data.pack | faction | 1918 | 1663 | 219 | 47 | 65 | 112 | 1523 |
+| data.pack | hellebron | 1918 | 1918 | 208 | 54 | 0 | 54 | 0 |
+| data.pack | zzqqxx_absent_query | 1918 | 1918 | 200 | 57 | 0 | 57 | 0 |
+| anim2.pack | faction | 4963 | 4963 | 513 | 382 | 0 | 382 | 0 |
+| anim2.pack | hellebron | 4963 | 4961 | 487 | 409 | 1 | 410 | 22 |
+| anim2.pack | zzqqxx_absent_query | 4963 | 4963 | 482 | 425 | 0 | 425 | 0 |
+| models4.pack (2678 rigid, 200 MiB) | faction | 4655 | 4653 | 2076 | 502 | 1 | 503 | 10 |
+| models4.pack | hellebron | 4655 | 4655 | 2091 | 474 | 0 | 474 | 0 |
+| models4.pack | zzqqxx_absent_query | 4655 | 4655 | 2158 | 547 | 0 | 547 | 0 |
+
+Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim2.pack`: its 4963 small text files sit scattered in a 717 MiB pack, the read cost dominates and the pre-filter shares one file handle across its threads, so the parallel reads barely overlap. The time is wall time of the whole stage; the pre-filter also removes the per-file `setImmediate` yields and the per-file Buffer allocations from the main process.

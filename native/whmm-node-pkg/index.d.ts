@@ -83,3 +83,26 @@ export function rewriteDbTableWithSchema(
 export function rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
 /** Benchmark hook: parse in Rust and return only the cell count. */
 export function countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchema, table: string): number;
+/** Global search pre-filter (M5) options; `game` is a pack game id such as "wh3". */
+export interface PrefilterOptionsInput {
+  game: string;
+  query: string;
+  caseSensitive: boolean;
+  text: boolean;
+  rigid: boolean;
+  maxFileBytes: number;
+  /** Normalized (lower case, backslash) names to restrict to; omitted means every wanted file. */
+  onlyNames?: string[];
+}
+export interface PrefilterOutput {
+  /** Entry names that certainly contain no match. */
+  noMatch: string[];
+  evaluated: number;
+  uncertain: number;
+}
+/** Rejects with `Search prefilter canceled` when `token` is cancelled. */
+export function prefilterSearchPack(
+  packPath: string,
+  options: PrefilterOptionsInput,
+  token?: CancelToken,
+): Promise<PrefilterOutput>;

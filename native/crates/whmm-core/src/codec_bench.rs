@@ -75,19 +75,19 @@ pub fn default_threads() -> usize {
 }
 
 /// Counting semaphore over bytes. A request above the budget waits for an empty pool and then runs alone.
-struct ByteBudget {
+pub(crate) struct ByteBudget {
     budget: u64,
     in_use: Mutex<u64>,
     freed: Condvar,
 }
 
 impl ByteBudget {
-    fn new(budget: u64) -> Self {
+    pub(crate) fn new(budget: u64) -> Self {
         Self { budget, in_use: Mutex::new(0), freed: Condvar::new() }
     }
 
     /// `false` when canceled while waiting.
-    fn acquire(&self, bytes: u64, cancel: &AtomicBool) -> bool {
+    pub(crate) fn acquire(&self, bytes: u64, cancel: &AtomicBool) -> bool {
         let mut in_use = self.in_use.lock().unwrap_or_else(|e| e.into_inner());
         loop {
             if cancel.load(Ordering::Relaxed) {
@@ -102,7 +102,7 @@ impl ByteBudget {
         }
     }
 
-    fn release(&self, bytes: u64) {
+    pub(crate) fn release(&self, bytes: u64) {
         let mut in_use = self.in_use.lock().unwrap_or_else(|e| e.into_inner());
         *in_use = in_use.saturating_sub(bytes);
         self.freed.notify_all();

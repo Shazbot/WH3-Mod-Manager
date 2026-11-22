@@ -470,6 +470,73 @@ pub fn benchmark_compression_ranges(
     })
 }
 
+// ---- Global search pre-filter (M5) ----
+
+use whmm_core::search_prefilter::{normalize_name, prefilter_pack, PrefilterError, PrefilterOptions, PrefilterResult};
+
+#[napi(object)]
+pub struct PrefilterOptionsInput {
+    pub game: String,
+    pub query: String,
+    pub case_sensitive: bool,
+    pub text: bool,
+    pub rigid: bool,
+    pub max_file_bytes: f64,
+    pub only_names: Option<Vec<String>>,
+}
+
+#[napi(object)]
+pub struct PrefilterOutput {
+    pub no_match: Vec<String>,
+    pub evaluated: u32,
+    pub uncertain: u32,
+}
+
+pub struct PrefilterTask {
+    path: String,
+    opts: PrefilterOptions,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Task for PrefilterTask {
+    type Output = PrefilterResult;
+    type JsValue = PrefilterOutput;
+
+    fn compute(&mut self) -> Result<PrefilterResult> {
+        guarded(|| {
+            prefilter_pack(&self.path, &self.opts, &self.cancel).map_err(|e| match e {
+                PrefilterError::Canceled => Error::new(Status::Cancelled, "Search prefilter canceled"),
+                PrefilterError::Open(m) | PrefilterError::Setup(m) => Error::new(Status::GenericFailure, m),
+            })
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: PrefilterResult) -> Result<PrefilterOutput> {
+        Ok(PrefilterOutput { no_match: output.no_match, evaluated: output.evaluated, uncertain: output.uncertain })
+    }
+}
+
+/// Names of wanted files in `pack_path` that certainly contain no match for a literal query. Anything
+/// not listed must still be scanned by TypeScript.
+#[napi]
+pub fn prefilter_search_pack(
+    pack_path: String,
+    options: PrefilterOptionsInput,
+    token: Option<&CancelToken>,
+) -> Result<AsyncTask<PrefilterTask>> {
+    guarded(|| {
+        let game = PackGame::from_id(&options.game)
+            .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unsupported pack game: {}", options.game)))?;
+        let mut opts = PrefilterOptions::new(game, options.query.encode_utf16().collect(), options.case_sensitive);
+        opts.text = options.text;
+        opts.rigid = options.rigid;
+        opts.max_file_bytes = limit_arg(Some(options.max_file_bytes), 0, "maxFileBytes")?;
+        opts.only_names = options.only_names.map(|names| names.iter().map(|n| normalize_name(n)).collect());
+        let cancel = token.map(|t| t.flag.clone()).unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+        Ok(AsyncTask::new(PrefilterTask { path: pack_path, opts, cancel }))
+    })
+}
+
 // ---- DB/LOC codec (M4). Test and benchmark surface; not used by production callers. ----
 
 use whmm_core::db::{self, DbError, DbVersion, Schema};

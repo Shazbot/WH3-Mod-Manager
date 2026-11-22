@@ -7,7 +7,8 @@ import { isTextPackedFilePath } from "../utility/packFileViewing";
 import { createSearchMatcher, type SearchMatcher } from "./matcher";
 import { getSearchTargetKey, resolveSearchTargets, type GlobalSearchCatalog, type GlobalSearchTarget } from "./plan";
 import { searchPackDb, searchPackLoc, type PackLocVisitor } from "./searchDb";
-import { searchPackFiles, type PackedFileBufferVisitor } from "./searchFiles";
+import type { PackPrefilter } from "./nativePrefilter";
+import { searchPackFiles, type PackedFileBufferVisitor, type PackFilesPrefilter } from "./searchFiles";
 import type { SearchEngineContext } from "./engineTypes";
 import { MAX_GLOBAL_SEARCH_QUERY_LENGTH } from "./types";
 import type {
@@ -34,6 +35,10 @@ export interface GlobalSearchRunDeps {
   searchVanillaDb: (options: VanillaSearchOptions) => Promise<VanillaSearchResult | undefined>;
   getVanillaLocReader: () => Promise<VanillaLocCacheReader | undefined>;
   forEachPackedFileBuffer: PackedFileBufferVisitor;
+  /** Optional native pre-filter (see docs/NATIVE.md); `undefined` result means nothing can be skipped. */
+  prefilterPackFiles?: PackPrefilter;
+  /** `WHMM_NATIVE=compare`: read every file anyway and warn on a wrong "no match" claim. */
+  prefilterCompare?: boolean;
   readPackRegistered: (packPath: string, options: SearchPackReadingOptions) => Promise<Pack>;
   forEachPackLocEntry: PackLocVisitor;
   isCanceled: () => boolean;
@@ -309,6 +314,15 @@ const searchVanillaLocTarget = async (
   return stopped ?? (state.deps.isCanceled() ? "canceled" : "complete");
 };
 
+const prefilterFor = (state: RunState, onlyNames?: ReadonlySet<string>): PackFilesPrefilter | undefined =>
+  state.deps.prefilterPackFiles
+    ? {
+        run: state.deps.prefilterPackFiles,
+        onlyNames: onlyNames ? [...onlyNames] : undefined,
+        compare: state.deps.prefilterCompare,
+      }
+    : undefined;
+
 const searchVanillaFilesTarget = async (
   state: RunState,
   target: GlobalSearchTarget,
@@ -349,7 +363,12 @@ const searchVanillaFilesTarget = async (
         options,
       );
     try {
-      const status = await searchPackFiles(packPath, context, visitFiles);
+      const status = await searchPackFiles(
+        packPath,
+        context,
+        visitFiles,
+        prefilterFor(state, files),
+      );
       if (status !== "complete") return status;
     } catch (error) {
       context.addWarning(
@@ -387,7 +406,7 @@ const searchPackTarget = async (state: RunState, target: GlobalSearchTarget, con
   }
   if (target.kinds.includes("text") || target.kinds.includes("rigidModel")) {
     try {
-      return await searchPackFiles(packPath, context, state.deps.forEachPackedFileBuffer);
+      return await searchPackFiles(packPath, context, state.deps.forEachPackedFileBuffer, prefilterFor(state));
     } catch (error) {
       context.addWarning(
         `${context.packLabel}: could not read pack (${error instanceof Error ? error.message : String(error)}).`,
