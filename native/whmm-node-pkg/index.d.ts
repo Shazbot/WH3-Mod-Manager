@@ -166,3 +166,66 @@ export interface XmlCheckOutput {
 }
 /** Port of the parsing/validation in `appendToFileChecksRegistry` (fast-xml-parser 4.5.7). Parallel; sync. */
 export function checkXmlFiles(files: XmlFileInput[]): XmlCheckOutput[];
+export interface EsfMobileDependentsReport {
+  beliefsRemoved: number;
+  mapsRemoved: number;
+}
+/** Report of `removeFactionsFromStartposFile`: the fields of the TS `RemoveFactionsFromStartposReport`. */
+export interface EsfRemoveFactionsReport {
+  requested: string[];
+  removedKeys: string[];
+  absentKeys: string[];
+  factionsBefore: number;
+  factionsAfter: number;
+  charactersRemoved: number;
+  mobilesRemoved: number;
+  unitsRemoved: number;
+  postsRemoved: number;
+  mobileDependents: EsfMobileDependentsReport;
+  relationshipsRemoved: number;
+  pairsRemoved: number;
+  indexedLists: Record<string, number>;
+  factionIdFieldsRemapped: number;
+  stancesRemoved: number;
+  managersRemoved: number;
+  inactiveTargetsWithoutManager: number[];
+  historicalMapsRemoved: number;
+  beliefsRemoved: number;
+  familyRemoved: number;
+  namesRemoved: number;
+  componentsRemoved: number;
+  mobileReferencesRemoved: number;
+  dependentReferencesRemoved: number;
+  ownershipRowsRemoved: number;
+  regionReferencesTransferred: number;
+  regionOwnerIdsRemapped: number;
+  provinceOwnerIdsRemapped: number;
+  factionKeyedRows: { removed: number; remapped: number };
+  caiSettlementReferences: { ownersRemapped: number; garrisonReferencesCleared: number; regionGroupArraysRemapped: number };
+  caiMilitaryForceBuildingSlotsRemoved: number;
+  caiTechnologiesRemoved: number;
+  transfers: Record<string, string>;
+  keptRegionOwners: string[];
+}
+/**
+ * `removeFactionsFromStartpos` (M9): reads `inputPath`, writes `outputPath`, no large buffer crosses into JS.
+ * Rejects with the TypeScript error text. `transfers` is read in JavaScript key order.
+ */
+export function removeFactionsFromStartposFile(
+  inputPath: string,
+  outputPath: string,
+  keys: string[],
+  options: { keepRegionOwners: boolean; transfers?: Record<string, string> },
+): Promise<EsfRemoveFactionsReport>;
+export interface EsfRoundTripResult {
+  wasCompressed: boolean;
+  recordCount: number;
+  innerBytes: number;
+  outerBytes: number;
+}
+/** Test hook: open, rebuild the tree unchanged, write the inner file and the repacked outer file. */
+export function roundTripEsfFile(
+  inputPath: string,
+  innerOutputPath: string,
+  outerOutputPath: string,
+): Promise<EsfRoundTripResult>;

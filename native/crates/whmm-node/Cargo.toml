@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 whmm-core = { path = "../whmm-core" }
+whmm-esf = { path = "../whmm-esf" }
 napi = { version = "3", default-features = false, features = ["napi6"] }
 napi-derive = "3"
 

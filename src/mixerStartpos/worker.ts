@@ -1,21 +1,13 @@
-// Forked by getTrimmedMixerStartpos (webpack entry "mixerStartposWorker"). The edit peaks around 3.2 GB, so it
-// cannot run in the main process or a renderer.
-import * as fs from "fs";
-import { removeFactionsFromStartpos } from "../../tools/esf/src/edit/removeFactionsFromStartpos";
+// Forked by getTrimmedMixerStartpos (webpack entry "mixerStartposWorker"). The TypeScript edit peaks around 3.2 GB,
+// so it cannot run in the main process or a renderer; the Rust port (src/native) is used when it is available.
+import { removeStartposFactions } from "./removal";
 import type { MixerStartposWorkerRequest, MixerStartposWorkerResponse } from "./types";
 
 process.once("message", async (request: MixerStartposWorkerRequest) => {
   let response: MixerStartposWorkerResponse;
   try {
-    const { buffer, report } = await removeFactionsFromStartpos(fs.readFileSync(request.inputPath), request.keys, {
-      keepRegionOwners: true,
-    });
-    fs.writeFileSync(request.outputPath, buffer);
-    response = {
-      ok: true,
-      removedCount: report.removedKeys.length,
-      keptRegionOwners: report.keptRegionOwners,
-    };
+    const { removedCount, keptRegionOwners } = await removeStartposFactions(request);
+    response = { ok: true, removedCount, keptRegionOwners };
   } catch (error) {
     response = { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

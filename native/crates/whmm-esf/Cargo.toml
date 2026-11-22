@@ -1,0 +1,11 @@
+[package]
+name = "whmm-esf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Pinned: byte-identical LZMA streams need the exact encoder @napi-rs/lzma 1.5.3 ships
+# (lzma-rust2 0.25.0, features std/encoder/xz/optimization, see docs/NATIVE.md "Mixer startpos").
+lzma-rust2 = { version = "=0.25.0", default-features = false, features = ["std", "encoder", "xz", "optimization"] }

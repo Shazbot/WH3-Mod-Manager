@@ -126,3 +126,17 @@ The earlier uncontrolled numbers (ovn_albion TS 6726 vs native 10053 ms) were no
 Temporary instrumentation (3 rounds, removed again), ms, native / TS: `ovn_albion` copy of uncompressed entries 1289, 1268, 1482 / 799, 1421, 1099 (varies as much within a path as between); final prefix write + truncate + fsync 2293, 2141, 2074 / 2489, 1756, 1728; native compress+verify summed 740 ms (wall of the in-order writer waiting on the pipeline: 10 ms), reads of originals 90 ms. `ui3`: native compress summed 490 ms over 4 concurrent tasks, writer wait 155 ms, total 1100 vs TS 1500-1700. `models4`: fsync tail 1150-1300 vs 1900-2100, copy about 430 for both. So concurrent reads do not measurably slow `copyRange`; the large fixed cost on big packs is the destination fsync and the raw copy, which the pipeline cannot reduce.
 
 Per-call native compress+verify vs TS (475 vs 373 ms on `ovn_albion`'s 105 MB, sequential, one file after another in one process): Rust side on 16 MiB of mixed data, release: LZ4 compress 8.9 ms + streaming verify 5.4 ms, zstd compress 13.2 ms + verify 3.3 ms. The verify is cheaper than a `read_to_end` decode (8.1 ms), `Buffer` input is borrowed (no copy), and the frame is returned as one `Buffer::from(Vec)`. No avoidable copy was found; the measured gap is within the noise of that sequential, cache-order dependent comparison.
+
+## Mixer startpos faction removal (M9)
+
+Windows, release addon, vanilla `wh3_main_combi` `startpos.esf` (9.4 MB packed, 65 MB inner, 1,138,208 records, 560 factions), read-only; outputs in a temp dir. Each implementation runs in its own child process (`node --max-old-space-size=8192`), wall time is the whole `removeFactionsFromStartpos` (read input, edit, verify, recompress, write output), peak RSS is `process.resourceUsage().maxRSS` of that child (Windows peak working set). `test/esfNativeFidelity.node.test.ts` (`WHMM_FIDELITY=1`); outputs are byte-identical and the reports deep-equal in both scenarios.
+
+| scenario | factions | TS time / peak RSS | native time / peak RSS |
+| --- | --- | --- | --- |
+| keep-owners: 98 keys requested (150 free + 6 region owners, pruned to the removable set), 92 removed, 6 kept | 560 -> 468 | 51.9 s / 1800 MB | 13.4 s / 565 MB |
+| transfer: 1 region owner with a transfer + 39 free keys | 560 -> 520 | 38.5 s / 2340 MB | 13.3 s / 572 MB |
+
+Roughly 3-4x faster and a third of the memory on the vanilla file. The 3.2 GB peak and ~2 min in the Mixer worker come from Mixer's own, larger startpos (not measurable here); the ratio is what carries over. The single-run TS numbers vary with V8 GC timing (the same edit measured 40 s / 2.2 GB in a vitest worker). Stage A only (unchanged tree, write, LZMA repack with stream check): native 3.9 s vs TS 7.4 s, in-process, including a 400 ms LZMA decode and a 2.0 s preset-0 encode in Rust.
+
+Rust-side phases for the keep-owners run (release, `examples` harness since removed): decompress 0.4 s, tree 0.9 s, edit about 4.5 s (about ten streaming walks of the 65 MB inner file plus the tree edits), write 0.4 s, verify about 3.7 s (second tree plus the structural walks), repack about 2 s.
+

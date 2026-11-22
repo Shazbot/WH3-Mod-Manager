@@ -22,6 +22,8 @@ materialised into `EsfNode`s. Everything under `src/extract` instead streams
 over the buffer with `walkCaabNodes`, which is the supported way to read node
 data.
 
+`removeFactionsFromStartpos` (the Mixer start option's faction removal) also has a byte-identical Rust port in `native/crates/whmm-esf`, used by `src/mixerStartpos/worker.ts` when the native addon is loaded (`docs/NATIVE.md`, "Mixer startpos faction removal"). This TypeScript version stays the reference and the fallback: keep the two in step, and regenerate the golden files (`WHMM_WRITE_ESF_FIXTURES=1`) when removal behavior changes.
+
 ## Build
 
 `dist/` is generated and git-ignored, so build before running any CLI:

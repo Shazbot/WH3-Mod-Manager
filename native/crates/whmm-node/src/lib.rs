@@ -898,3 +898,227 @@ pub fn check_xml_files(files: Vec<XmlFileInput>) -> Result<Vec<XmlCheckOutput>> 
         Ok(check_files(&inputs).into_iter().map(xml_output).collect())
     })
 }
+
+// ---- ESF startpos faction removal (M9). ----
+
+#[napi(object)]
+pub struct MobileDependentsReport {
+    pub beliefs_removed: u32,
+    pub maps_removed: u32,
+}
+
+#[napi(object)]
+pub struct FactionKeyedRowsReport {
+    pub removed: u32,
+    pub remapped: u32,
+}
+
+#[napi(object)]
+pub struct CaiSettlementReferencesReport {
+    pub owners_remapped: u32,
+    pub garrison_references_cleared: u32,
+    pub region_group_arrays_remapped: u32,
+}
+
+/// `RemoveFactionsFromStartposReport`: everything `removeFactions` returns plus `keptRegionOwners`.
+#[napi(object)]
+pub struct RemoveFactionsFromStartposReport {
+    pub requested: Vec<String>,
+    pub removed_keys: Vec<String>,
+    pub absent_keys: Vec<String>,
+    pub factions_before: u32,
+    pub factions_after: u32,
+    pub characters_removed: u32,
+    pub mobiles_removed: u32,
+    pub units_removed: u32,
+    pub posts_removed: u32,
+    pub mobile_dependents: MobileDependentsReport,
+    pub relationships_removed: u32,
+    pub pairs_removed: u32,
+    pub indexed_lists: std::collections::HashMap<String, u32>,
+    pub faction_id_fields_remapped: u32,
+    pub stances_removed: u32,
+    pub managers_removed: u32,
+    pub inactive_targets_without_manager: Vec<i64>,
+    pub historical_maps_removed: u32,
+    pub beliefs_removed: u32,
+    pub family_removed: u32,
+    pub names_removed: u32,
+    pub components_removed: u32,
+    pub mobile_references_removed: u32,
+    pub dependent_references_removed: u32,
+    pub ownership_rows_removed: u32,
+    pub region_references_transferred: u32,
+    pub region_owner_ids_remapped: u32,
+    pub province_owner_ids_remapped: u32,
+    pub faction_keyed_rows: FactionKeyedRowsReport,
+    pub cai_settlement_references: CaiSettlementReferencesReport,
+    pub cai_military_force_building_slots_removed: u32,
+    pub cai_technologies_removed: u32,
+    pub transfers: std::collections::HashMap<String, String>,
+    pub kept_region_owners: Vec<String>,
+}
+
+fn count(n: usize) -> u32 {
+    n.min(u32::MAX as usize) as u32
+}
+
+fn to_js_report(r: whmm_esf::edit::startpos::StartposReport) -> RemoveFactionsFromStartposReport {
+    let report = r.report;
+    RemoveFactionsFromStartposReport {
+        requested: report.requested,
+        removed_keys: report.removed_keys,
+        absent_keys: report.absent_keys,
+        factions_before: count(report.factions_before),
+        factions_after: count(report.factions_after),
+        characters_removed: count(report.characters_removed),
+        mobiles_removed: count(report.mobiles_removed),
+        units_removed: count(report.units_removed),
+        posts_removed: count(report.posts_removed),
+        mobile_dependents: MobileDependentsReport {
+            beliefs_removed: count(report.mobile_dependents.beliefs_removed),
+            maps_removed: count(report.mobile_dependents.maps_removed),
+        },
+        relationships_removed: count(report.relationships_removed),
+        pairs_removed: count(report.pairs_removed),
+        indexed_lists: report.indexed_lists.into_iter().map(|(k, v)| (k, count(v))).collect(),
+        faction_id_fields_remapped: count(report.faction_id_fields_remapped),
+        stances_removed: count(report.stances_removed),
+        managers_removed: count(report.managers_removed),
+        inactive_targets_without_manager: report.inactive_targets_without_manager,
+        historical_maps_removed: count(report.historical_maps_removed),
+        beliefs_removed: count(report.beliefs_removed),
+        family_removed: count(report.family_removed),
+        names_removed: count(report.names_removed),
+        components_removed: count(report.components_removed),
+        mobile_references_removed: count(report.mobile_references_removed),
+        dependent_references_removed: count(report.dependent_references_removed),
+        ownership_rows_removed: count(report.ownership_rows_removed),
+        region_references_transferred: count(report.region_references_transferred),
+        region_owner_ids_remapped: count(report.region_owner_ids_remapped),
+        province_owner_ids_remapped: count(report.province_owner_ids_remapped),
+        faction_keyed_rows: FactionKeyedRowsReport {
+            removed: count(report.faction_keyed_rows.removed),
+            remapped: count(report.faction_keyed_rows.remapped),
+        },
+        cai_settlement_references: CaiSettlementReferencesReport {
+            owners_remapped: count(report.cai_settlement_references.owners_remapped),
+            garrison_references_cleared: count(report.cai_settlement_references.garrison_references_cleared),
+            region_group_arrays_remapped: count(report.cai_settlement_references.region_group_arrays_remapped),
+        },
+        cai_military_force_building_slots_removed: count(report.cai_military_force_building_slots_removed),
+        cai_technologies_removed: count(report.cai_technologies_removed),
+        transfers: report.transfers.into_iter().collect(),
+        kept_region_owners: r.kept_region_owners,
+    }
+}
+
+pub struct RemoveFactionsTask {
+    input_path: String,
+    output_path: String,
+    keys: Vec<String>,
+    keep_region_owners: bool,
+    transfers: Vec<(String, String)>,
+}
+
+fn io_error(what: &str, path: &str, e: std::io::Error) -> Error {
+    Error::new(Status::GenericFailure, format!("{what} {path}: {e}"))
+}
+
+impl Task for RemoveFactionsTask {
+    type Output = whmm_esf::edit::startpos::StartposReport;
+    type JsValue = RemoveFactionsFromStartposReport;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        guarded(|| {
+            let outer = std::fs::read(&self.input_path).map_err(|e| io_error("Failed to read", &self.input_path, e))?;
+            let options = whmm_esf::edit::startpos::StartposOptions {
+                keep_region_owners: self.keep_region_owners,
+                transfers: self.transfers.clone(),
+            };
+            let (buffer, report) =
+                whmm_esf::edit::startpos::remove_factions_from_startpos(&outer, &self.keys, &options, &mut |_| {})
+                    .map_err(|e| Error::new(Status::GenericFailure, e.0))?;
+            drop(outer);
+            std::fs::write(&self.output_path, &buffer).map_err(|e| io_error("Failed to write", &self.output_path, e))?;
+            Ok(report)
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(to_js_report(output))
+    }
+}
+
+/// Port of `removeFactionsFromStartpos` that reads `inputPath` and writes `outputPath` itself, so the large
+/// buffers never cross into JS. `options.transfers` is read in JavaScript key order.
+#[napi]
+pub fn remove_factions_from_startpos_file(
+    input_path: String,
+    output_path: String,
+    keys: Vec<String>,
+    options: Object,
+) -> Result<AsyncTask<RemoveFactionsTask>> {
+    guarded(|| {
+        let keep_region_owners = options.get::<bool>("keepRegionOwners")?.unwrap_or(false);
+        let mut transfers = Vec::new();
+        if let Some(object) = options.get::<Object>("transfers")? {
+            for key in Object::keys(&object)? {
+                let value = object.get::<String>(&key)?.unwrap_or_default();
+                transfers.push((key, value));
+            }
+        }
+        Ok(AsyncTask::new(RemoveFactionsTask { input_path, output_path, keys, keep_region_owners, transfers }))
+    })
+}
+
+#[napi(object)]
+pub struct EsfRoundTripResult {
+    pub was_compressed: bool,
+    pub record_count: u32,
+    pub inner_bytes: f64,
+    pub outer_bytes: f64,
+}
+
+pub struct RoundTripTask {
+    input_path: String,
+    inner_output_path: String,
+    outer_output_path: String,
+}
+
+impl Task for RoundTripTask {
+    type Output = EsfRoundTripResult;
+    type JsValue = EsfRoundTripResult;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        guarded(|| {
+            let outer = std::fs::read(&self.input_path).map_err(|e| io_error("Failed to read", &self.input_path, e))?;
+            let trip = whmm_esf::roundtrip::round_trip(&outer).map_err(|e| Error::new(Status::GenericFailure, e.0))?;
+            std::fs::write(&self.inner_output_path, &trip.inner)
+                .map_err(|e| io_error("Failed to write", &self.inner_output_path, e))?;
+            std::fs::write(&self.outer_output_path, &trip.outer)
+                .map_err(|e| io_error("Failed to write", &self.outer_output_path, e))?;
+            Ok(EsfRoundTripResult {
+                was_compressed: trip.was_compressed,
+                record_count: count(trip.record_count),
+                inner_bytes: trip.inner.len() as f64,
+                outer_bytes: trip.outer.len() as f64,
+            })
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+/// Stage A of the ESF port: open `inputPath`, rebuild the tree unchanged and write the inner file and the
+/// repacked outer file. Test hook for the byte-identity checks against the TypeScript codec.
+#[napi]
+pub fn round_trip_esf_file(
+    input_path: String,
+    inner_output_path: String,
+    outer_output_path: String,
+) -> AsyncTask<RoundTripTask> {
+    AsyncTask::new(RoundTripTask { input_path, inner_output_path, outer_output_path })
+}
