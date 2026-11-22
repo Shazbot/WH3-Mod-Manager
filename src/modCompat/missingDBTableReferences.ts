@@ -7,7 +7,7 @@ import optionalNontextFields from "../../schema/optional_nontext_fields.json";
 import additionalFieldKeysOrig from "../../schema/additional_field_keys.json"; // startpos and other keys that the game is tolerant of not existing
 import { parseLiveDBTablePath } from "../utility/packFileHelpers";
 import { binarySearchIncludes, insertIntoPresortedArray } from "../utility/packFileSorting";
-import { appendScriptToFileChecksRegistry, appendToFileChecksRegistry } from "./fileSyntaxChecks";
+import { appendScriptToFileChecksRegistry, appendToFileChecksRegistry, prefetchXmlFileChecks, shouldCheckXmlFile } from "./fileSyntaxChecks";
 import { appendToAddListenerRegistry } from "./scriptFileListenerNames";
 import { appendToUniqueIdKeysRegistry } from "./uniqueDBTableIndices";
 import equals from "fast-deep-equal";
@@ -47,6 +47,7 @@ export function findPackTableReferencesOptimized(packsData: Pack[], onPackChecke
     const refOriginSignatures = new Set<string>();
     const isVanillaPack = vanillaPackNames.has(pack.name);
 
+    prefetchXmlFileChecks(pack);
     for (const packFile of pack.packedFiles) {
       let wasTextAnalyzed = false;
       if (packFile.name.endsWith(".lua") && packFile.text) {
@@ -55,13 +56,7 @@ export function findPackTableReferencesOptimized(packsData: Pack[], onPackChecke
         wasTextAnalyzed = true;
       }
 
-      if (
-        (packFile.name.endsWith(".xml") ||
-          packFile.name.endsWith(".xml.material") ||
-          packFile.name.endsWith(".variantmeshdefinition") ||
-          packFile.name.endsWith(".wsmodel")) &&
-        packFile.text
-      ) {
+      if (shouldCheckXmlFile(packFile)) {
         appendToFileChecksRegistry(pack, packFile);
         wasTextAnalyzed = true;
       }

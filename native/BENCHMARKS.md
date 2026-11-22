@@ -83,3 +83,14 @@ Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim
 | WLCC (local_en.pack) | 21.1 MiB | 248 loc files | 1764 | 925 | 1.9x | true |
 
 Both files are byte-identical to the TypeScript output (`test/vanillaDbCache/nativeBuildFidelity.node.test.ts`). The DB build also keeps the main thread free: the TypeScript path decodes 99 MiB of tables on it, the Rust path runs in a libuv task.
+
+## XML checks (M7)
+
+`WHMM_FIDELITY=1` run of `test/modCompat/nativeXmlCheckFidelity.node.test.ts` on the 14 profiling mods (the same pack set as `profileMissingRefs.node.test.ts`), Windows, release addon. `findPackTableReferencesOptimized` wall time over all 14 mods plus vanilla packs, two runs each, JS (`WHMM_NATIVE=off`) vs native:
+
+| path | run 1 | run 2 |
+| --- | --- | --- |
+| JS (fast-xml-parser) | 6618 ms | 6599 ms |
+| native `checkXmlFiles` | 2546 ms | 2868 ms |
+
+Vanilla corpus (271 packs, 49,037 xml-ish files, 560 M chars, decoded like `readPack`): JS reference 15,470 ms, native 2,610 ms for the checks alone (includes marshalling the strings into Rust). Zero mismatches in both runs; 203 mod files with validator errors, 1,778 missing file refs and 612 `console.log` lines identical.

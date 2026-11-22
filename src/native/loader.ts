@@ -84,6 +84,17 @@ export interface NativeVanillaDbBuildResult {
   tableCount: number;
 }
 
+export interface NativeXmlFileInput {
+  kind: string;
+  text: string;
+}
+export interface NativeXmlCheckResult {
+  values?: string[];
+  error?: { code: string; msg: string; line: number; col?: number };
+  /** The JS validator would throw: run the JavaScript path for this file. */
+  fallback?: boolean;
+}
+
 export interface NativeBinding {
   nativeVersion(): string;
   echoBuffer(buf: Buffer): Buffer;
@@ -137,6 +148,7 @@ export interface NativeBinding {
   ): Buffer;
   rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
   countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchemaHandle, table: string): number;
+  checkXmlFiles(files: NativeXmlFileInput[]): NativeXmlCheckResult[];
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
 }

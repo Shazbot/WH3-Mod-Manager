@@ -145,3 +145,22 @@ export function buildVanillaLocCacheNative(
   threads?: number,
   token?: CancelToken,
 ): Promise<{ bytes: Buffer; count: number }>;
+export interface XmlFileInput {
+  /** `vmd`, `wsmodel`, `material` or `xml`. */
+  kind: string;
+  text: string;
+}
+export interface XmlCheckError {
+  code: string;
+  msg: string;
+  line: number;
+  col?: number;
+}
+export interface XmlCheckOutput {
+  values?: string[];
+  error?: XmlCheckError;
+  /** The JS validator would throw (TypeError) for this file: run the JavaScript path. */
+  fallback?: boolean;
+}
+/** Port of the parsing/validation in `appendToFileChecksRegistry` (fast-xml-parser 4.5.7). Parallel; sync. */
+export function checkXmlFiles(files: XmlFileInput[]): XmlCheckOutput[];

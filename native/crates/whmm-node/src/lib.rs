@@ -807,3 +807,53 @@ pub fn build_vanilla_loc_cache_native(
         Ok(AsyncTask::new(VanillaLocBuildTask { game, packs, threads: threads.map(|t| (t as usize).max(1)), cancel }))
     })
 }
+
+// ---- XML checks for the mod compat check (M7) ----
+
+use whmm_core::xml_check::{check_files, FileCheck, Kind as XmlKind};
+
+#[napi(object)]
+pub struct XmlFileInput {
+    pub kind: String,
+    pub text: Utf16String,
+}
+
+#[napi(object)]
+pub struct XmlCheckErrorOutput {
+    pub code: String,
+    pub msg: Utf16String,
+    pub line: u32,
+    pub col: Option<u32>,
+}
+
+#[napi(object)]
+pub struct XmlCheckOutput {
+    pub values: Option<Vec<Utf16String>>,
+    pub error: Option<XmlCheckErrorOutput>,
+    /// The JS validator would throw for this file: run the JavaScript path.
+    pub fallback: Option<bool>,
+}
+
+fn xml_output(r: FileCheck) -> XmlCheckOutput {
+    XmlCheckOutput {
+        values: r.values.map(|v| v.into_iter().map(Utf16String::from).collect()),
+        error: r.error.map(|e| XmlCheckErrorOutput { code: e.code.to_string(), msg: e.msg.into(), line: e.line, col: e.col }),
+        fallback: r.fallback.then_some(true),
+    }
+}
+
+/// Port of `appendToFileChecksRegistry`'s parsing and validation. Files run in parallel on rayon's pool.
+#[napi]
+pub fn check_xml_files(files: Vec<XmlFileInput>) -> Result<Vec<XmlCheckOutput>> {
+    guarded(|| {
+        let mut kinds = Vec::with_capacity(files.len());
+        for f in &files {
+            kinds.push(
+                XmlKind::from_name(&f.kind)
+                    .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unknown XML check kind: {}", f.kind)))?,
+            );
+        }
+        let inputs: Vec<(XmlKind, &[u16])> = kinds.iter().zip(&files).map(|(k, f)| (*k, &f.text[..])).collect();
+        Ok(check_files(&inputs).into_iter().map(xml_output).collect())
+    })
+}
