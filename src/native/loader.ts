@@ -2,12 +2,28 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { createRequire } from "node:module";
+import type { CorePack } from "../packCore/types";
 
 export type NativeMode = "off" | "on" | "compare";
 
 export interface NativeCancelToken {
   cancel(): void;
   readonly cancelled: boolean;
+}
+
+/** Rust-owned read-only pack handle (M2). Mirrors `NativePackReader` in whmm-node. */
+export interface NativePackReaderHandle {
+  readonly entryCount: number;
+  readonly fileSize: number;
+  toCorePack(): CorePack;
+  readRaw(index: number): Buffer;
+  readPayload(index: number, maxLogicalPayloadBytes?: number): Promise<Buffer>;
+  close(): void;
+}
+
+export interface NativePackReaderClass {
+  open(path: string, game: string, maxIndexBytes?: number): NativePackReaderHandle;
+  openAsync(path: string, game: string, maxIndexBytes?: number): Promise<NativePackReaderHandle>;
 }
 
 export interface NativeBinding {
@@ -18,6 +34,7 @@ export interface NativeBinding {
   decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
   decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
   CancelToken: new () => NativeCancelToken;
+  NativePackReader: NativePackReaderClass;
 }
 
 const FILE_NAME = `whmm_node.${process.platform}-${process.arch}-msvc.node`;

@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod compression;
+pub mod pack;
 
 /// Crate version, reported by the Node addon as `nativeVersion()`.
 pub fn version() -> &'static str {

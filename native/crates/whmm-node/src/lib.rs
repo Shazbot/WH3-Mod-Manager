@@ -139,3 +139,204 @@ impl Task for DecompressTask {
 pub fn decompress_packed_payload_async(buf: Buffer, max_output_bytes: f64) -> AsyncTask<DecompressTask> {
     AsyncTask::new(DecompressTask { buf, max: max_output_bytes })
 }
+
+// ---- Pack reader (M2). Read-only; not used by production callers yet. ----
+
+use std::sync::Mutex;
+
+use whmm_core::pack::{
+    PackGame, PackIndex, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+};
+
+fn js_number(value: f64) -> String {
+    if value.is_infinite() {
+        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
+    }
+    format!("{value}")
+}
+
+/// Mirrors the TS `Number.isSafeInteger(x) && x >= 0` option checks.
+fn limit_arg(value: Option<f64>, default: u64, label: &str) -> Result<u64> {
+    let Some(v) = value else { return Ok(default) };
+    if !(v >= 0.0 && v.fract() == 0.0 && v <= 9007199254740991.0) {
+        return Err(Error::new(
+            Status::InvalidArg,
+            format!("{label} must be a non-negative safe integer, got {}", js_number(v)),
+        ));
+    }
+    Ok(v as u64)
+}
+
+fn pack_err(e: whmm_core::pack::PackError) -> Error {
+    Error::new(Status::GenericFailure, e.0)
+}
+
+fn open_reader(path: &str, game: &str, max_index_bytes: Option<f64>) -> Result<PackReader> {
+    let max = limit_arg(max_index_bytes, DEFAULT_MAX_INDEX_BYTES, "maxIndexBytes")?;
+    let game = PackGame::from_id(game)
+        .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unsupported pack game: {game}")))?;
+    PackReader::open(path, game, max).map_err(pack_err)
+}
+
+/// Read-only pack handle owned by Rust. Reads are positional, so they can overlap freely.
+#[napi]
+pub struct NativePackReader {
+    inner: Mutex<Option<Arc<PackReader>>>,
+    path: String,
+}
+
+impl NativePackReader {
+    fn wrap(reader: PackReader) -> Self {
+        Self { path: reader.index().path.clone(), inner: Mutex::new(Some(Arc::new(reader))) }
+    }
+
+    fn get(&self) -> Result<Arc<PackReader>> {
+        self.inner
+            .lock()
+            .map_err(|_| Error::new(Status::GenericFailure, "pack reader lock poisoned"))?
+            .clone()
+            .ok_or_else(|| Error::new(Status::GenericFailure, format!("Pack reader is closed for {}", self.path)))
+    }
+}
+
+#[napi]
+impl NativePackReader {
+    #[napi(factory)]
+    pub fn open(path: String, game: String, max_index_bytes: Option<f64>) -> Result<Self> {
+        guarded(|| open_reader(&path, &game, max_index_bytes).map(Self::wrap))
+    }
+
+    #[napi]
+    pub fn open_async(path: String, game: String, max_index_bytes: Option<f64>) -> AsyncTask<OpenPackTask> {
+        AsyncTask::new(OpenPackTask { path, game, max_index_bytes })
+    }
+
+    #[napi(getter)]
+    pub fn entry_count(&self) -> Result<u32> {
+        guarded(|| Ok(self.get()?.index().entries.len() as u32))
+    }
+
+    #[napi(getter)]
+    pub fn file_size(&self) -> Result<f64> {
+        guarded(|| Ok(self.get()?.index().file_size as f64))
+    }
+
+    /// Plain object shaped like TS `CorePack`.
+    #[napi]
+    pub fn to_core_pack<'env>(&self, env: &'env Env) -> Result<Object<'env>> {
+        guarded(|| core_pack_object(env, self.get()?.index()))
+    }
+
+    #[napi]
+    pub fn read_raw(&self, index: u32) -> Result<Buffer> {
+        guarded(|| {
+            let reader = self.get()?;
+            reader.read_raw(index as usize).map(Buffer::from).map_err(pack_err)
+        })
+    }
+
+    /// Resolves with the logical (decompressed when needed) payload.
+    #[napi]
+    pub fn read_payload(
+        &self,
+        index: u32,
+        max_logical_payload_bytes: Option<f64>,
+    ) -> Result<AsyncTask<ReadPayloadTask>> {
+        guarded(|| {
+            let reader = self.get()?;
+            let max = limit_arg(
+                max_logical_payload_bytes,
+                DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+                "maxLogicalPayloadBytes",
+            )?;
+            Ok(AsyncTask::new(ReadPayloadTask { reader, index: index as usize, max }))
+        })
+    }
+
+    /// Idempotent. In-flight reads keep their own reference; the file closes when the last one ends.
+    #[napi]
+    pub fn close(&self) -> Result<()> {
+        guarded(|| {
+            if let Ok(mut guard) = self.inner.lock() {
+                guard.take();
+            }
+            Ok(())
+        })
+    }
+}
+
+pub struct OpenPackTask {
+    path: String,
+    game: String,
+    max_index_bytes: Option<f64>,
+}
+
+impl Task for OpenPackTask {
+    type Output = PackReader;
+    type JsValue = NativePackReader;
+
+    fn compute(&mut self) -> Result<PackReader> {
+        guarded(|| open_reader(&self.path, &self.game, self.max_index_bytes))
+    }
+
+    fn resolve(&mut self, _env: Env, output: PackReader) -> Result<NativePackReader> {
+        Ok(NativePackReader::wrap(output))
+    }
+}
+
+pub struct ReadPayloadTask {
+    reader: Arc<PackReader>,
+    index: usize,
+    max: u64,
+}
+
+impl Task for ReadPayloadTask {
+    type Output = Vec<u8>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        guarded(|| self.reader.read_payload(self.index, self.max).map_err(pack_err))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Vec<u8>) -> Result<Buffer> {
+        Ok(Buffer::from(output))
+    }
+}
+
+fn core_pack_object<'env>(env: &'env Env, index: &PackIndex) -> Result<Object<'env>> {
+    let h = &index.header;
+    let mut header = Object::new(env)?;
+    header.set("signature", Buffer::from(h.signature.to_vec()))?;
+    header.set("byteMask", h.byte_mask)?;
+    header.set("refFileCount", h.ref_file_count)?;
+    header.set("dependencyIndexSize", h.dependency_index_size)?;
+    header.set("fileCount", h.file_count)?;
+    header.set("fileIndexSize", h.file_index_size)?;
+    header.set("headerBuffer", Buffer::from(h.header_buffer.to_vec()))?;
+    header.set("rawHeader", Buffer::from(h.raw_header.to_vec()))?;
+
+    let mut entries = env.create_array(index.entries.len() as u32)?;
+    for (i, e) in index.entries.iter().enumerate() {
+        let mut obj = Object::new(env)?;
+        obj.set("name", e.name.as_str())?;
+        obj.set("file_size", e.file_size)?;
+        obj.set("start_pos", e.start_pos as f64)?;
+        obj.set("is_compressed", e.is_compressed)?;
+        if let Some(hash) = e.file_name_hash {
+            obj.set("file_name_hash", hash)?;
+        }
+        entries.set(i as u32, obj)?;
+    }
+
+    let mut out = Object::new(env)?;
+    out.set("path", index.path.as_str())?;
+    out.set("game", index.game.id())?;
+    out.set("fileSize", index.file_size as f64)?;
+    out.set("dataStart", index.data_start as f64)?;
+    out.set("header", header)?;
+    out.set("dependencyBytes", Buffer::from(index.dependency_bytes.clone()))?;
+    out.set("dependencies", index.dependencies.clone())?;
+    out.set("entries", entries)?;
+    out.set("trailingBytes", Buffer::from(index.trailing_bytes.clone()))?;
+    Ok(out)
+}

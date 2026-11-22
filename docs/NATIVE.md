@@ -39,6 +39,7 @@ Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `V
 ## Exported functions
 
 - `nativeVersion`, `echoBuffer`, `sleepTask`/`CancelToken`, `panicForTest` (M0).
+- `NativePackReader` (M2): see "Pack reader" below.
 - `decompressPackedPayloadSync(buf, maxOutputBytes)` / `decompressPackedPayloadAsync(...)` (M1): port of `decompressPackedPayload`, `whmm-core/src/compression.rs`. Errors carry only the last codec message; the TS wrapper adds `Failed to decompress packed payload (<context>): `.
 
 ## decompressPackedPayload
@@ -48,3 +49,13 @@ Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `V
 Rust mirrors Node's zstd quirks: first frame only, trailing bytes ignored, truncated input returns the partial output, a total output that is an exact multiple of 16 KiB continues into the next frame, and `maxOutputBytes = 0` fails for zstd and inflate (Node needs `maxOutputLength >= 1`). Raw/zlib inflate needs a stream end ("unexpected end of file" otherwise). Caps are enforced while decoding (`max + 1` bytes read at most).
 
 Tests: `test/packCore/compression.node.test.ts` (characterisation, differential, seeded fuzz), opt-in `compressionFidelity.node.test.ts` (`WHMM_FIDELITY=1`, `WHMM_GAME_DATA`, `WHMM_FIDELITY_PACKS=db.pack,local_en.pack|all`). Benchmark: `scripts/benchmark-native-decompress.mjs`, results in `native/BENCHMARKS.md`.
+
+## Pack reader (M2)
+
+`whmm-core/src/pack.rs` is a read-only port of `readPackIndex`, `readRawPayload` and `readPayload` (`src/packCore/packFile.ts`, `src/utility/packFileIndex.ts`). Validation order and `Invalid pack <path>: ...` messages are identical, including the unprefixed `Invalid packed-file compression flag N at P`, ascii signature decoding (high bit stripped) and lossy UTF-8 names. `PackGame` mirrors `packGameToHeader` / `packGameSupportsCompression`; add a game in both places. `PackReader` owns a `File` and the `PackIndex` and reads positionally (`seek_read` / `read_at`), so concurrent reads share no cursor. std's `File::open` uses FILE_SHARE_READ|WRITE|DELETE, so an open reader does not block mod updates or deletion.
+
+`NativePackReader` (napi class, `whmm-node`): `open(path, game, maxIndexBytes?)`, `openAsync(...)`, getters `entryCount`/`fileSize`, `toCorePack()` (plain `CorePack` object), `readRaw(i)` (sync), `readPayload(i, maxLogicalPayloadBytes?)` (always a libuv task) and `close()`. After `close()` every member throws `Pack reader is closed for <resolved path>`; in-flight reads keep their own reference. Rust resolves `path` with `std::path::absolute` (matches `path.resolve` for normal Windows paths).
+
+TS: `src/packCore/nativePackReader.ts` exports `readPackIndexNative` and `openNativePackReader` (undefined without the binding). **No production code uses them.** Tests: `test/packCore/packReader.node.test.ts` (differential vs TS, seeded mutations, close semantics), opt-in `packReaderFidelity.node.test.ts` (`WHMM_FIDELITY=1`; every vanilla pack index, payload sha256 for `WHMM_FIDELITY_PACKS`). Benchmark: `scripts/benchmark-native-pack-index.mjs`, results in `native/BENCHMARKS.md`: marshalling the whole index to JS (`toCorePack`) is slower than the TS parse, so do not swap `readPackIndex`.
+
+M3 plan: a Rust batch job opens `PackReader`s itself (via `whmm-core`, no napi), walks `index().entries` and calls `read_payload` on worker threads, and returns only results (hashes, parsed rows) to JS. JS then never materialises the entry list; `toCorePack()` stays a test and fallback hook.
