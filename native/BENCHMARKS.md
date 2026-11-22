@@ -41,3 +41,13 @@ Conclusion: do not swap `readPackIndex` in production. TS already indexes the la
 | terrain_camp_models.pack (13 MiB) | 0 | 33 | 31 | 30 |
 
 Roughly 4x on UI-sized files with many entries; about 1.9x on the model pack, which is dominated by a few large files. One thread in Rust matches the TS path (which already overlaps two codec calls on the libuv pool), so the gain is the parallelism. Fidelity (`test/compressionAnalysis/nativeBenchFidelity.node.test.ts`): 0 size mismatches and 0 decision changes over the five packs above. Sizes only match because `Cargo.lock` pins libzstd 1.5.6; with the default zstd 0.13.5 (libzstd 1.5.7) zstd sizes differed by up to 137 bytes on 1 MB inputs.
+
+## DB codec (Milestone 4)
+
+`node scripts/build-pack-core.mjs && node scripts/benchmark-native-db-codec.mjs [data dir]`. Every wh3 table of vanilla `db.pack` that TypeScript parses (1603 tables, 966078 rows, 99 MiB of payload; one table has no bundled schema), whole pack per run, median of 5 after a warm-up, ms. Windows, release build, payloads preloaded in memory. "Rust parse only" returns just the cell count, so nothing crosses the boundary; the JSON column is the `ParsedDbTable`-shaped document (712 MiB for this pack).
+
+| TS `parseDbTable` | Rust parse only | Rust parse to JSON string | Rust parse + `JSON.parse` |
+| --- | --- | --- | --- |
+| 3019 | 503 | 2299 | 7219 |
+
+Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed tables to JS costs more than it saves (JSON.parse alone makes it 2.4x slower than TS). A JS-facing native parse would never pay off; the codec only helps Rust-side consumers (global search, vanilla cache builders) that keep rows in Rust and return results. Production stays on TS.

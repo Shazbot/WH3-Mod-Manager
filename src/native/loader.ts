@@ -52,6 +52,13 @@ export interface NativePackReaderClass {
   openAsync(path: string, game: string, maxIndexBytes?: number): Promise<NativePackReaderHandle>;
 }
 
+/** Rust-owned schema (M4). Mirrors `NativeSchema` in whmm-node. */
+export interface NativeSchemaHandle {
+  tableNames(): string[];
+  versions(table: string): number[] | null;
+  selectVersion(table: string, version?: number | null): number | null;
+}
+
 export interface NativeBinding {
   nativeVersion(): string;
   echoBuffer(buf: Buffer): Buffer;
@@ -66,6 +73,26 @@ export interface NativeBinding {
     onProgress?: (completed: number, total: number, lastJobId: number) => void,
     token?: NativeCancelToken,
   ): Promise<NativeBenchResult[]>;
+  NativeSchema: { load(path: string): NativeSchemaHandle };
+  parseDbTableJson(buf: Buffer, schemaJson: string): string;
+  parseDbTableWithSchemaJson(
+    buf: Buffer,
+    schema: NativeSchemaHandle,
+    table: string,
+    version?: number | null,
+    label?: string | null,
+  ): string;
+  parseLocTableJson(buf: Buffer): string;
+  rewriteDbTableNative(buf: Buffer, schemaJson: string, patchesJson: string): Buffer;
+  rewriteDbTableWithSchema(
+    buf: Buffer,
+    schema: NativeSchemaHandle,
+    table: string,
+    version: number | null | undefined,
+    patchesJson: string,
+  ): Buffer;
+  rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
+  countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchemaHandle, table: string): number;
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
 }

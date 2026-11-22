@@ -1,0 +1,302 @@
+//! JSON bridge used by the Node addon: `ParsedDbTable`-shaped output and patch values in.
+//! Encodings: buffers are base64, I64 a decimal string, F32/F64 numbers (non-finite values the
+//! strings "NaN"/"Infinity"/"-Infinity"), StringU16 a string, or `{ "u16": [code units] }` when it
+//! is not valid UTF-16.
+use std::fmt::Write;
+
+use serde_json::Value;
+
+use super::codec::*;
+use super::{err, DbError, DbVersion, FieldType, Schema};
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub fn base64_encode(bytes: &[u8], out: &mut String) {
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        out.push(B64[(n >> 18) as usize & 63] as char);
+        out.push(B64[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { B64[n as usize & 63] as char } else { '=' });
+    }
+}
+
+fn push_str(s: &str, out: &mut String) {
+    // serde_json escapes exactly like JSON.stringify for valid Unicode.
+    out.push_str(&serde_json::to_string(s).expect("string serializes"));
+}
+
+fn push_f64(v: f64, out: &mut String) {
+    if v.is_nan() {
+        out.push_str("\"NaN\"");
+    } else if v.is_infinite() {
+        out.push_str(if v > 0.0 { "\"Infinity\"" } else { "\"-Infinity\"" });
+    } else {
+        out.push_str(&serde_json::to_string(&v).expect("finite float serializes"));
+    }
+}
+
+fn push_b64(bytes: &[u8], out: &mut String) {
+    out.push('"');
+    base64_encode(bytes, out);
+    out.push('"');
+}
+
+/// Appends the `Field[]` array TypeScript's `parseTypeBufferExact` produces for `value`.
+fn push_fields(value: &CellValue, out: &mut String) {
+    let typed = |out: &mut String, ty: &str| {
+        let _ = write!(out, "{{\"type\":\"{ty}\",\"val\":");
+    };
+    out.push('[');
+    match value {
+        CellValue::Boolean(v) => {
+            typed(out, "UInt8");
+            let _ = write!(out, "{v}}}");
+        }
+        CellValue::I16(v) => {
+            typed(out, "I16");
+            let _ = write!(out, "{v}}}");
+        }
+        CellValue::I32(v) => {
+            typed(out, "I32");
+            let _ = write!(out, "{v}}}");
+        }
+        CellValue::I64(v) => {
+            typed(out, "I64");
+            let _ = write!(out, "\"{v}\"}}");
+        }
+        CellValue::F32(v) => {
+            typed(out, "F32");
+            push_f64(f64::from(*v), out);
+            out.push('}');
+        }
+        CellValue::F64(v) => {
+            typed(out, "F64");
+            push_f64(*v, out);
+            out.push('}');
+        }
+        CellValue::StringU8(s) => push_u8_pair(s, out),
+        CellValue::OptionalStringU8(opt) => {
+            typed(out, "Int8");
+            match opt {
+                None => out.push_str("0}"),
+                Some(s) => {
+                    out.push_str("1},");
+                    push_u8_pair(s, out);
+                }
+            }
+        }
+        CellValue::StringU16(units) => {
+            typed(out, "String");
+            push_u16(units, out);
+            out.push('}');
+        }
+    }
+    out.push(']');
+}
+
+fn push_u8_pair(s: &str, out: &mut String) {
+    let _ = write!(out, "{{\"type\":\"Int16\",\"val\":{}}},{{\"type\":\"String\",\"val\":", s.len());
+    push_str(s, out);
+    out.push('}');
+}
+
+fn push_u16(units: &[u16], out: &mut String) {
+    match String::from_utf16(units) {
+        Ok(s) => push_str(&s, out),
+        Err(_) => {
+            out.push_str("{\"u16\":[");
+            for (i, u) in units.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                let _ = write!(out, "{u}");
+            }
+            out.push_str("]}");
+        }
+    }
+}
+
+/// One JSON document shaped like TS `ParsedDbTable` (schema reduced to `version` and
+/// `fields[].{name, field_type, is_key}`).
+pub fn parsed_table_to_json(src: &[u8], table: &ParsedTable, schema: &DbVersion) -> String {
+    let p = &table.preamble;
+    let mut out = String::with_capacity(src.len() * 4 + 256);
+    out.push_str("{\"preamble\":{");
+    if let Some(guid) = &p.guid {
+        out.push_str("\"guid\":");
+        push_str(guid, &mut out);
+        out.push(',');
+    }
+    if let Some(version) = p.version {
+        let _ = write!(out, "\"version\":{version},");
+    }
+    out.push_str("\"bytes\":");
+    push_b64(&src[..p.bytes_len], &mut out);
+    let _ = write!(out, ",\"rowCount\":{},\"rowCountBytes\":", p.row_count);
+    push_b64(&src[p.row_count_range()], &mut out);
+    let _ = write!(out, ",\"dataPosition\":{}}},\"schema\":{{\"version\":{},\"fields\":[", p.data_position(), schema.version);
+    for (i, f) in schema.fields.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"name\":");
+        push_str(&f.name, &mut out);
+        out.push_str(",\"field_type\":");
+        push_str(f.field_type.name(), &mut out);
+        let _ = write!(out, ",\"is_key\":{}}}", f.is_key);
+    }
+    out.push_str("]},\"rows\":[");
+    for (r, row) in table.rows.iter().enumerate() {
+        if r > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"cells\":[");
+        for (c, cell) in row.iter().enumerate() {
+            if c > 0 {
+                out.push(',');
+            }
+            let _ = write!(out, "{{\"fieldIndex\":{},\"fields\":", cell.field_index);
+            push_fields(&cell.value, &mut out);
+            out.push_str(",\"bytes\":");
+            push_b64(&src[cell.range.clone()], &mut out);
+            out.push('}');
+        }
+        out.push_str("]}");
+    }
+    out.push_str("],\"trailingBytes\":");
+    push_b64(&src[table.trailing.clone()], &mut out);
+    out.push('}');
+    out
+}
+
+fn parse_f64_json(v: &Value, what: &str) -> Result<f64, DbError> {
+    match v {
+        Value::Number(n) => Ok(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => match s.as_str() {
+            "NaN" => Ok(f64::NAN),
+            "Infinity" => Ok(f64::INFINITY),
+            "-Infinity" => Ok(f64::NEG_INFINITY),
+            _ => err(format!("Invalid {what} value {s}")),
+        },
+        _ => err(format!("Invalid {what} value")),
+    }
+}
+
+fn parse_int_json(v: &Value, ty: &str, min: i64, max: i64) -> Result<i64, DbError> {
+    let n = v.as_i64().ok_or_else(|| DbError(format!("Invalid {ty} value {v}")))?;
+    if n < min || n > max {
+        return err(format!("{ty} value {n} is out of range"));
+    }
+    Ok(n)
+}
+
+fn string_json(v: &Value, ty: &str) -> Result<String, DbError> {
+    v.as_str().map(str::to_string).ok_or_else(|| DbError(format!("Invalid {ty} value")))
+}
+
+/// Decodes a patch value (the output encodings above) for a field of type `ty`.
+pub fn cell_value_from_json(ty: &FieldType, v: &Value) -> Result<CellValue, DbError> {
+    let name = ty.name();
+    Ok(match ty {
+        FieldType::Boolean => CellValue::Boolean(parse_int_json(v, name, 0, 255)? as u8),
+        FieldType::I16 => CellValue::I16(parse_int_json(v, name, i16::MIN.into(), i16::MAX.into())? as i16),
+        FieldType::I32 | FieldType::ColourRGB => {
+            CellValue::I32(parse_int_json(v, name, i32::MIN.into(), i32::MAX.into())? as i32)
+        }
+        FieldType::I64 => CellValue::I64(
+            v.as_str().and_then(|s| s.parse::<i64>().ok()).ok_or_else(|| DbError(format!("Invalid {name} value {v}")))?,
+        ),
+        FieldType::F32 => CellValue::F32(parse_f64_json(v, name)? as f32),
+        FieldType::F64 => CellValue::F64(parse_f64_json(v, name)?),
+        FieldType::StringU8 => CellValue::StringU8(string_json(v, name)?),
+        FieldType::OptionalStringU8 => {
+            CellValue::OptionalStringU8(if v.is_null() { None } else { Some(string_json(v, name)?) })
+        }
+        FieldType::StringU16 => match v {
+            Value::String(s) => CellValue::StringU16(s.encode_utf16().collect()),
+            Value::Object(o) => {
+                let arr = o.get("u16").and_then(Value::as_array).ok_or_else(|| DbError("Invalid StringU16 value".into()))?;
+                let units = arr
+                    .iter()
+                    .map(|u| u.as_u64().filter(|n| *n <= 0xffff).map(|n| n as u16))
+                    .collect::<Option<Vec<u16>>>()
+                    .ok_or_else(|| DbError("Invalid StringU16 value".into()))?;
+                CellValue::StringU16(units)
+            }
+            _ => return err("Invalid StringU16 value"),
+        },
+        FieldType::Unknown(n) => return err(format!("Unsupported DB field type {n}")),
+    })
+}
+
+/// Decodes `[{rowIndex, fieldIndex, value}]`. Patches whose indices are out of range are kept
+/// (value decoding is skipped with a placeholder) so `patch_cells` reports the TypeScript error.
+pub fn patches_from_json(json: &str, schema: &DbVersion) -> Result<Vec<CellPatch>, DbError> {
+    let items: Vec<Value> = serde_json::from_str(json).map_err(|e| DbError(format!("Invalid patches JSON: {e}")))?;
+    let mut out = Vec::with_capacity(items.len());
+    for item in &items {
+        let num = |key: &str| item.get(key).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let (row_index, field_index) = (num("rowIndex"), num("fieldIndex"));
+        let in_range = field_index.fract() == 0.0 && field_index >= 0.0 && field_index < schema.fields.len() as f64;
+        let value = if in_range {
+            cell_value_from_json(&schema.fields[field_index as usize].field_type, item.get("value").unwrap_or(&Value::Null))?
+        } else {
+            CellValue::Boolean(0)
+        };
+        out.push(CellPatch { row_index, field_index, value });
+    }
+    Ok(out)
+}
+
+/// Which stage of `loadPackedTable` failed; only used to apply its message wrappers.
+fn wrap(label: Option<&str>, what: &str, e: DbError) -> DbError {
+    match label {
+        Some(path) => DbError(format!("Invalid {what} {path}: {}", e.0)),
+        None => e,
+    }
+}
+
+/// `loadPackedTable` for a DB table: schema checks, preamble, version selection, parse.
+/// `label` (the packed path) adds the `Invalid DB preamble/table <path>: ` wrappers.
+/// `version` overrides the preamble version for selection (the parse still checks the preamble).
+pub fn parse_with_schema<'a>(
+    buf: &[u8],
+    schema: &'a Schema,
+    table: &str,
+    version: Option<i32>,
+    label: Option<&str>,
+) -> Result<(ParsedTable, &'a DbVersion), DbError> {
+    if schema.table_names().is_empty() {
+        return err("Bundled WH3 DB schema is unavailable");
+    }
+    if schema.versions(table).is_none_or(<[DbVersion]>::is_empty) {
+        return err(format!("No bundled schema exists for table {table}"));
+    }
+    let preamble = read_preamble(buf).map_err(|e| wrap(label, "DB preamble", e))?;
+    let wanted = version.or(preamble.version);
+    let chosen = schema.select_version(table, wanted).ok_or_else(|| super::selection_error(schema, table, wanted))?;
+    let parsed = parse_db_table_ctx(buf, chosen, Some("wh3")).map_err(|e| wrap(label, "DB table", e))?;
+    Ok((parsed, chosen))
+}
+
+pub fn parse_db_table_to_json(buf: &[u8], schema: &DbVersion) -> Result<String, DbError> {
+    let table = parse_db_table(buf, schema)?;
+    Ok(parsed_table_to_json(buf, &table, schema))
+}
+
+pub fn parse_loc_table_to_json(buf: &[u8]) -> Result<String, DbError> {
+    let table = parse_loc_table(buf)?;
+    Ok(parsed_table_to_json(buf, &table, &loc_version()))
+}
+
+pub fn rewrite_db_table_patched(buf: &[u8], schema: &DbVersion, patches_json: &str) -> Result<Vec<u8>, DbError> {
+    let table = parse_db_table(buf, schema)?;
+    patch_cells(buf, &table, schema, &patches_from_json(patches_json, schema)?)
+}
+
+pub fn rewrite_loc_table_patched(buf: &[u8], patches_json: &str) -> Result<Vec<u8>, DbError> {
+    let schema = loc_version();
+    let table = parse_loc_table(buf)?;
+    patch_cells(buf, &table, &schema, &patches_from_json(patches_json, &schema)?)
+}

@@ -52,3 +52,34 @@ export function benchmarkCompressionRanges(
   onProgress?: (completed: number, total: number, lastJobId: number) => void,
   token?: CancelToken,
 ): Promise<BenchJobOutput[]>;
+/** Schema owned by Rust (M4), loaded from `schema_<game>.json.zst`. */
+export class NativeSchema {
+  static load(path: string): NativeSchema;
+  tableNames(): string[];
+  /** Version numbers, newest first; null for an unknown table. */
+  versions(table: string): number[] | null;
+  /** `loadPackedTable` selection: exact `version`, or the version 0 entry when omitted. null when none. */
+  selectVersion(table: string, version?: number | null): number | null;
+}
+/** Returns a JSON string shaped like TS `ParsedDbTable` (see docs/NATIVE.md for the value encodings). */
+export function parseDbTableJson(buf: Buffer, schemaJson: string): string;
+export function parseDbTableWithSchemaJson(
+  buf: Buffer,
+  schema: NativeSchema,
+  table: string,
+  version?: number | null,
+  label?: string | null,
+): string;
+export function parseLocTableJson(buf: Buffer): string;
+/** `patchesJson` is `JSON.stringify([{ rowIndex, fieldIndex, value }])`. */
+export function rewriteDbTableNative(buf: Buffer, schemaJson: string, patchesJson: string): Buffer;
+export function rewriteDbTableWithSchema(
+  buf: Buffer,
+  schema: NativeSchema,
+  table: string,
+  version: number | null | undefined,
+  patchesJson: string,
+): Buffer;
+export function rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
+/** Benchmark hook: parse in Rust and return only the cell count. */
+export function countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchema, table: string): number;

@@ -3,6 +3,7 @@
 
 pub mod codec_bench;
 pub mod compression;
+pub mod db;
 pub mod pack;
 
 /// Crate version, reported by the Node addon as `nativeVersion()`.

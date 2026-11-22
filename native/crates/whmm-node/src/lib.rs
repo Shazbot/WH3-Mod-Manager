@@ -469,3 +469,122 @@ pub fn benchmark_compression_ranges(
         Ok(AsyncTask::new(BenchTask { path: pack_path, jobs: parsed, opts, cancel, progress }))
     })
 }
+
+// ---- DB/LOC codec (M4). Test and benchmark surface; not used by production callers. ----
+
+use whmm_core::db::{self, DbError, DbVersion, Schema};
+
+fn db_err(e: DbError) -> Error {
+    Error::new(Status::GenericFailure, e.0)
+}
+
+/// WH3 (or any game) schema loaded from `schema_<game>.json.zst`, owned by Rust.
+#[napi]
+pub struct NativeSchema {
+    inner: Arc<Schema>,
+}
+
+#[napi]
+impl NativeSchema {
+    #[napi(factory)]
+    pub fn load(path: String) -> Result<Self> {
+        guarded(|| Schema::load_zst(&path).map(|s| Self { inner: Arc::new(s) }).map_err(db_err))
+    }
+
+    #[napi]
+    pub fn table_names(&self) -> Result<Vec<String>> {
+        guarded(|| Ok(self.inner.table_names().to_vec()))
+    }
+
+    /// Version numbers newest first, or null when the table is unknown.
+    #[napi]
+    pub fn versions(&self, table: String) -> Result<Option<Vec<i32>>> {
+        guarded(|| Ok(self.inner.versions(&table).map(|v| v.iter().map(|x| x.version).collect())))
+    }
+
+    /// `loadPackedTable` selection: exact `version`, or the version 0 entry when omitted.
+    #[napi]
+    pub fn select_version(&self, table: String, version: Option<i32>) -> Result<Option<i32>> {
+        guarded(|| Ok(self.inner.select_version(&table, version).map(|v| v.version)))
+    }
+}
+
+fn schema_from_json(json: &str) -> Result<DbVersion> {
+    DbVersion::from_json(json).map_err(db_err)
+}
+
+/// Parses a DB table under an explicit `DBVersion` JSON. Returns a `ParsedDbTable`-shaped JSON string.
+#[napi]
+pub fn parse_db_table_json(buf: Buffer, schema_json: String) -> Result<String> {
+    guarded(|| db::parse_db_table_to_json(buf.as_ref(), &schema_from_json(&schema_json)?).map_err(db_err))
+}
+
+/// Like `parseDbTableJson`, but selects the version from `schema` like `loadPackedTable`.
+/// `label` (packed path) adds its `Invalid DB preamble/table <path>: ` message prefixes.
+#[napi]
+pub fn parse_db_table_with_schema_json(
+    buf: Buffer,
+    schema: &NativeSchema,
+    table: String,
+    version: Option<i32>,
+    label: Option<String>,
+) -> Result<String> {
+    guarded(|| {
+        let (parsed, chosen) =
+            db::parse_with_schema(buf.as_ref(), &schema.inner, &table, version, label.as_deref()).map_err(db_err)?;
+        Ok(db::parsed_table_to_json(buf.as_ref(), &parsed, chosen))
+    })
+}
+
+#[napi]
+pub fn parse_loc_table_json(buf: Buffer) -> Result<String> {
+    guarded(|| db::parse_loc_table_to_json(buf.as_ref()).map_err(db_err))
+}
+
+/// `patchDbTableCells`: `patches_json` is `[{rowIndex, fieldIndex, value}]` using the JSON value encodings.
+#[napi]
+pub fn rewrite_db_table_native<'env>(
+    env: &'env Env,
+    buf: Buffer,
+    schema_json: String,
+    patches_json: String,
+) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::rewrite_db_table_patched(buf.as_ref(), &schema_from_json(&schema_json)?, &patches_json).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+#[napi]
+pub fn rewrite_db_table_with_schema<'env>(
+    env: &'env Env,
+    buf: Buffer,
+    schema: &NativeSchema,
+    table: String,
+    version: Option<i32>,
+    patches_json: String,
+) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let (parsed, chosen) = db::parse_with_schema(buf.as_ref(), &schema.inner, &table, version, None).map_err(db_err)?;
+        let patches = db::patches_from_json(&patches_json, chosen).map_err(db_err)?;
+        let out = db::patch_cells(buf.as_ref(), &parsed, chosen, &patches).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+#[napi]
+pub fn rewrite_loc_table_native<'env>(env: &'env Env, buf: Buffer, patches_json: String) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::rewrite_loc_table_patched(buf.as_ref(), &patches_json).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+/// Benchmark hook: parses with version selection and returns only the cell count (nothing is marshalled).
+#[napi]
+pub fn count_db_table_cells_with_schema(buf: Buffer, schema: &NativeSchema, table: String) -> Result<f64> {
+    guarded(|| {
+        let (parsed, _) = db::parse_with_schema(buf.as_ref(), &schema.inner, &table, None, None).map_err(db_err)?;
+        Ok(parsed.rows.iter().map(Vec::len).sum::<usize>() as f64)
+    })
+}
