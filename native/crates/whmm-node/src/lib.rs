@@ -140,6 +140,47 @@ pub fn decompress_packed_payload_async(buf: Buffer, max_output_bytes: f64) -> As
     AsyncTask::new(DecompressTask { buf, max: max_output_bytes })
 }
 
+pub struct CompressPayloadTask {
+    buf: Buffer,
+    zstd: bool,
+    level: i32,
+}
+
+impl Task for CompressPayloadTask {
+    type Output = Vec<u8>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        guarded(|| {
+            let codec = if self.zstd {
+                whmm_core::codec_bench::FrameCodec::Zstd
+            } else {
+                whmm_core::codec_bench::FrameCodec::Lz4
+            };
+            whmm_core::codec_bench::compress_frame(self.buf.as_ref(), codec, self.level)
+                .map_err(|e| Error::new(Status::GenericFailure, e))
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Vec<u8>) -> Result<Buffer> {
+        Ok(Buffer::from(output))
+    }
+}
+
+/// Compresses to the `lz4-napi` / `@mongodb-js/zstd` frame and verifies the round trip (M8).
+/// A mismatch rejects with `WHMM_ROUND_TRIP_MISMATCH`.
+#[napi]
+pub fn compress_payload(buf: Buffer, codec: String, zstd_level: i32) -> Result<AsyncTask<CompressPayloadTask>> {
+    guarded(|| {
+        let zstd = match codec.as_str() {
+            "LZ4" => false,
+            "ZSTD" => true,
+            other => return Err(Error::new(Status::InvalidArg, format!("unknown codec {other}"))),
+        };
+        Ok(AsyncTask::new(CompressPayloadTask { buf, zstd, level: zstd_level }))
+    })
+}
+
 // ---- Pack reader (M2). Read-only; not used by production callers yet. ----
 
 use std::sync::Mutex;

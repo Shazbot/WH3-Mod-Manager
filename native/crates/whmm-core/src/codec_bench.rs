@@ -152,6 +152,41 @@ fn lz4_frame_compress(data: &[u8], cancel: &AtomicBool) -> Result<Result<Vec<u8>
     Ok(encoder.finish().map_err(|e| e.to_string()))
 }
 
+/// Error text of `compress_frame` when the round trip is not byte-identical (TS builds the final message).
+pub const ROUND_TRIP_MISMATCH: &str = "WHMM_ROUND_TRIP_MISMATCH";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameCodec {
+    Lz4,
+    Zstd,
+}
+
+/// Compresses `data` to the exact frame `lz4-napi` `compressFrame` / `@mongodb-js/zstd` `compress(data, level)`
+/// produce, then decompresses and compares. A mismatch is `Err(ROUND_TRIP_MISMATCH)`.
+pub fn compress_frame(data: &[u8], codec: FrameCodec, zstd_level: i32) -> Result<Vec<u8>, String> {
+    let cancel = AtomicBool::new(false);
+    let compressed = match codec {
+        FrameCodec::Lz4 => match lz4_frame_compress(data, &cancel) {
+            Ok(r) => r?,
+            Err(Canceled) => return Err("canceled".into()),
+        },
+        FrameCodec::Zstd => zstd::bulk::compress(data, zstd_level).map_err(|e| e.to_string())?,
+    };
+    let verdict = match codec {
+        FrameCodec::Lz4 => compare_stream(lz4_flex::frame::FrameDecoder::new(&compressed[..]), data, &cancel),
+        FrameCodec::Zstd => {
+            let decoder = zstd::stream::read::Decoder::new(&compressed[..]).map_err(|e| e.to_string())?;
+            compare_stream(decoder, data, &cancel)
+        }
+    };
+    match verdict {
+        Ok(Ok(())) => Ok(compressed),
+        Ok(Err(e)) if e == MISMATCH => Err(ROUND_TRIP_MISMATCH.to_string()),
+        Ok(Err(e)) => Err(e),
+        Err(Canceled) => Err("canceled".into()),
+    }
+}
+
 fn bench_lz4(data: &[u8], cancel: &AtomicBool) -> Result<CodecOutcome, Canceled> {
     let compressed = match lz4_frame_compress(data, cancel)? {
         Ok(c) => c,
@@ -284,6 +319,50 @@ mod tests {
         let mut f = File::create(&path).unwrap();
         f.write_all(data).unwrap();
         path.to_string_lossy().into_owned()
+    }
+
+    /// Same generator as `scripts/gen-compress-frame-fixture.mjs`.
+    fn mixed_input(n: usize) -> Vec<u8> {
+        let mut s: u32 = 0x12345678;
+        (0..n)
+            .map(|i| match (i / 4096) % 3 {
+                0 => ((i * 7) & 0xff) as u8,
+                1 => {
+                    s ^= s << 13;
+                    s ^= s >> 17;
+                    s ^= s << 5;
+                    (s & 0xff) as u8
+                }
+                _ => b"abcdefgh"[i % 8],
+            })
+            .collect()
+    }
+
+    fn fnv64(data: &[u8]) -> u64 {
+        data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
+    }
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect()
+    }
+
+    #[test]
+    fn compress_frame_matches_lz4_napi_and_mongodb_zstd_fixtures() {
+        let fixture = include_str!("compress_frame_fixture.txt");
+        let mut checked = 0;
+        for line in fixture.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+            let f: Vec<&str> = line.split(' ').collect();
+            let n: usize = f[2].parse().unwrap();
+            let codec = if f[1] == "LZ4" { FrameCodec::Lz4 } else { FrameCodec::Zstd };
+            let frame = compress_frame(&mixed_input(n), codec, 3).unwrap();
+            assert_eq!(frame.len().to_string(), f[3], "{} {} length", f[0], f[1]);
+            assert_eq!(format!("{:016x}", fnv64(&frame)), f[4], "{} {} hash", f[0], f[1]);
+            if let Some(hex) = f.get(5) {
+                assert_eq!(frame, unhex(hex), "{} {} bytes", f[0], f[1]);
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 8);
     }
 
     fn pseudo_random(len: usize, mut seed: u64) -> Vec<u8> {

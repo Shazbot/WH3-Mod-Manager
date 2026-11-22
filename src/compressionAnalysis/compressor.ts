@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
+import * as os from "node:os";
 import { randomBytes } from "node:crypto";
 import {
   createDefaultCompressionCodecs,
@@ -10,7 +11,12 @@ import {
   type CompressionCodecs,
 } from "./analyzer";
 import type { CompressionAnalysisProgress, CompressionPackAnalysis, CompressPackResponse } from "./types";
-import { passesCompressionThreshold, passesRigidModelV2CompressionThreshold } from "./policy";
+import {
+  passesCompressionThreshold,
+  passesRigidModelV2CompressionThreshold,
+  ZSTD_COMPRESSION_LEVEL,
+} from "./policy";
+import { getNativeBinding, getNativeMode } from "../native/loader";
 
 const COPY_CHUNK_BYTES = 8 * 1024 * 1024;
 
@@ -31,7 +37,21 @@ export interface CompressPackOptions {
    * The default remains true for the manual compression action.
    */
   createBackup?: boolean;
+  /**
+   * Test hook: replaces the native `compressPayload` used by the parallel pipeline. Ignored when `codecs`
+   * are injected (injected codecs always select the sequential TypeScript loop).
+   */
+  nativeCompress?: (data: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number) => Promise<Buffer>;
 }
+
+/** `compressPayload` rejects with this text when the Rust round trip is not byte-identical. */
+const NATIVE_ROUND_TRIP_MISMATCH = "WHMM_ROUND_TRIP_MISMATCH";
+/** Upper bound for entries compressed concurrently (the libuv pool has 4 threads by default and also serves reads). */
+const MAX_PIPELINE_ENTRIES = 4;
+/** Upper bound for bytes of originals held by in-flight pipeline entries. One larger entry still runs alone. */
+const PIPELINE_BYTE_BUDGET = 512 * 1024 * 1024;
+
+let warnedNativeCompressFailure = false;
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -193,6 +213,166 @@ const replaceWithoutPersistentBackup = async (
   }
 };
 
+
+interface PipelineContext {
+  source: fs.promises.FileHandle;
+  destination: fs.promises.FileHandle;
+  entries: ReturnType<typeof parsePFH5Index>;
+  analysis: CompressionPackAnalysis;
+  includeRigidModelV2: boolean;
+  index: Buffer;
+  dataStart: number;
+  packPath: string;
+  options: CompressPackOptions;
+  codecs: CompressionCodecs;
+  nativeCompress: (data: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number) => Promise<Buffer>;
+  compare: boolean;
+}
+
+const tsCompressFrame = async (
+  codecs: CompressionCodecs,
+  name: string,
+  codec: "LZ4" | "ZSTD",
+  original: Buffer,
+): Promise<Buffer> => {
+  const frame = Buffer.from(codec === "LZ4" ? await codecs.lz4Compress(original) : await codecs.zstdCompress(original));
+  const decompressed = Buffer.from(
+    codec === "LZ4" ? await codecs.lz4Decompress(frame) : await codecs.zstdDecompress(frame),
+  );
+  if (!decompressed.equals(original)) throw new Error(`${name}: compression round trip was not byte-identical`);
+  return frame;
+};
+
+/** Produces the compressed frame (round trip verified) for one entry, natively when possible. */
+const produceFrame = async (
+  ctx: PipelineContext,
+  name: string,
+  codec: "LZ4" | "ZSTD",
+  original: Buffer,
+): Promise<Buffer> => {
+  let nativeFrame: Buffer | undefined;
+  try {
+    nativeFrame = Buffer.from(await ctx.nativeCompress(original, codec, ZSTD_COMPRESSION_LEVEL));
+  } catch (error) {
+    if (errorMessage(error).includes(NATIVE_ROUND_TRIP_MISMATCH)) {
+      throw new Error(`${name}: compression round trip was not byte-identical`);
+    }
+    if (!warnedNativeCompressFailure) {
+      warnedNativeCompressFailure = true;
+      console.warn(`Native compression failed, using the TypeScript codecs: ${errorMessage(error)}`);
+    }
+  }
+  if (nativeFrame && !ctx.compare) return nativeFrame;
+  const tsFrame = await tsCompressFrame(ctx.codecs, name, codec, original);
+  if (nativeFrame && !nativeFrame.equals(tsFrame)) {
+    console.warn(
+      `Native ${codec} frame differs from the TypeScript frame for ${name} (native ${nativeFrame.length} bytes, TypeScript ${tsFrame.length} bytes)`,
+    );
+  }
+  return tsFrame;
+};
+
+/**
+ * Ordered, bounded pipeline: up to `N` eligible entries are read and compressed concurrently, while one
+ * in-order writer copies uncompressed entries, patches the index and writes payloads at the same positions as
+ * the sequential loop. The reported error is the one of the earliest failing entry; later in-flight failures
+ * are discarded. Rust compression cannot be interrupted, so after a failure or abort the pipeline stops
+ * scheduling and waits for in-flight tasks (at most `N`) to settle before the caller closes the files.
+ */
+const runNativePipeline = async (
+  ctx: PipelineContext,
+): Promise<{ outputPosition: number; compressedFileCount: number }> => {
+  const { entries, analysis, options, source, destination } = ctx;
+  const maxInFlight = Math.max(1, Math.min(MAX_PIPELINE_ENTRIES, os.availableParallelism() - 1));
+  const eligible = (entryIndex: number): boolean => {
+    const entry = entries[entryIndex];
+    const result = analysis.fileResults[entryIndex];
+    return (
+      !entry.isCompressed &&
+      result.status === "accepted" &&
+      (!result.isRigidModelV2 || ctx.includeRigidModelV2) &&
+      !!result.selectedCodec
+    );
+  };
+
+  const jobs = new Map<number, Promise<{ original: Buffer; frame: Buffer }>>();
+  const settled: Promise<unknown>[] = [];
+  let inFlight = 0;
+  let inFlightBytes = 0;
+  let nextToSchedule = 0;
+  let stopped = false;
+
+  const pump = (): void => {
+    while (!stopped && !options.signal?.aborted) {
+      while (nextToSchedule < entries.length && !eligible(nextToSchedule)) nextToSchedule++;
+      if (nextToSchedule >= entries.length) return;
+      const entryIndex = nextToSchedule;
+      const entry = entries[entryIndex];
+      if (inFlight > 0 && (inFlight >= maxInFlight || inFlightBytes + entry.fileSize > PIPELINE_BYTE_BUDGET)) return;
+      nextToSchedule++;
+      inFlight++;
+      inFlightBytes += entry.fileSize;
+      const codec = analysis.fileResults[entryIndex].selectedCodec as "LZ4" | "ZSTD";
+      const job = (async () => {
+        const original = await readAll(source, entry.fileSize, entry.payloadOffset, options.signal);
+        throwIfAborted(options.signal);
+        return { original, frame: await produceFrame(ctx, entry.name, codec, original) };
+      })();
+      // The writer awaits in order; a failure of a later entry must not surface as an unhandled rejection.
+      settled.push(job.catch(() => undefined));
+      jobs.set(entryIndex, job);
+    }
+  };
+
+  let outputPosition = ctx.dataStart;
+  let compressedFileCount = 0;
+  try {
+    for (const [entryIndex, entry] of entries.entries()) {
+      throwIfAborted(options.signal);
+      pump();
+      reportProgress(options, {
+        phase: "file",
+        packIndex: 0,
+        packCount: 1,
+        fileIndex: entryIndex,
+        fileCount: entries.length,
+        packPath: ctx.packPath,
+        packName: nodePath.basename(ctx.packPath),
+        fileName: entry.name,
+      });
+      const result = analysis.fileResults[entryIndex];
+      if (!eligible(entryIndex)) {
+        await copyRange(source, destination, entry.payloadOffset, outputPosition, entry.fileSize, options.signal);
+        outputPosition += entry.fileSize;
+        continue;
+      }
+
+      const job = jobs.get(entryIndex);
+      if (!job) throw new Error(`${entry.name}: compression pipeline did not schedule the entry`);
+      const { original, frame } = await job;
+      jobs.delete(entryIndex);
+      inFlight--;
+      inFlightBytes -= entry.fileSize;
+      pump();
+      throwIfAborted(options.signal);
+      const compressed = wrapCompressedPayload(original.length, frame);
+      const stillEligible = result.isRigidModelV2
+        ? result.selectedCodec === "LZ4" && passesRigidModelV2CompressionThreshold(original.length, compressed.length)
+        : passesCompressionThreshold(original.length, compressed.length);
+      if (!stillEligible) throw new Error(`${entry.name}: compression no longer meets the safety threshold`);
+      ctx.index.writeUInt32LE(compressed.length, entry.fileSizeIndexOffset);
+      ctx.index.writeUInt8(1, entry.compressionFlagIndexOffset);
+      await writeAll(destination, compressed, outputPosition, options.signal);
+      outputPosition += compressed.length;
+      compressedFileCount++;
+    }
+  } finally {
+    stopped = true;
+    await Promise.all(settled);
+  }
+  return { outputPosition, compressedFileCount };
+};
+
 /**
  * Rewrites one analyzed PFH5 pack. The original index bytes are retained and only the file sizes
  * and compression flags are patched, preserving hashes and any other pack metadata byte-for-byte.
@@ -252,53 +432,74 @@ export const compressAnalyzedPack = async (
 
     let outputPosition = header.dataStart;
     let compressedFileCount = 0;
-    for (const [entryIndex, entry] of entries.entries()) {
-      throwIfAborted(options.signal);
-      reportProgress(options, {
-        phase: "file",
-        packIndex: 0,
-        packCount: 1,
-        fileIndex: entryIndex,
-        fileCount: entries.length,
+    const nativeCompress =
+      !options.codecs && getNativeMode() !== "off"
+        ? (options.nativeCompress ?? getNativeBinding()?.compressPayload)
+        : undefined;
+    if (nativeCompress) {
+      ({ outputPosition, compressedFileCount } = await runNativePipeline({
+        source,
+        destination,
+        entries,
+        analysis,
+        includeRigidModelV2,
+        index,
+        dataStart: header.dataStart,
         packPath,
-        packName: nodePath.basename(packPath),
-        fileName: entry.name,
-      });
-      const result = analysis.fileResults[entryIndex];
-      const shouldCompress =
-        !entry.isCompressed &&
-        result.status === "accepted" &&
-        (!result.isRigidModelV2 || includeRigidModelV2) &&
-        !!result.selectedCodec;
-      if (!shouldCompress) {
-        await copyRange(source, destination, entry.payloadOffset, outputPosition, entry.fileSize, options.signal);
-        outputPosition += entry.fileSize;
-        continue;
-      }
+        options,
+        codecs,
+        nativeCompress,
+        compare: getNativeMode() === "compare",
+      }));
+    } else {
+      for (const [entryIndex, entry] of entries.entries()) {
+        throwIfAborted(options.signal);
+        reportProgress(options, {
+          phase: "file",
+          packIndex: 0,
+          packCount: 1,
+          fileIndex: entryIndex,
+          fileCount: entries.length,
+          packPath,
+          packName: nodePath.basename(packPath),
+          fileName: entry.name,
+        });
+        const result = analysis.fileResults[entryIndex];
+        const shouldCompress =
+          !entry.isCompressed &&
+          result.status === "accepted" &&
+          (!result.isRigidModelV2 || includeRigidModelV2) &&
+          !!result.selectedCodec;
+        if (!shouldCompress) {
+          await copyRange(source, destination, entry.payloadOffset, outputPosition, entry.fileSize, options.signal);
+          outputPosition += entry.fileSize;
+          continue;
+        }
 
-      const original = await readAll(source, entry.fileSize, entry.payloadOffset, options.signal);
-      const compressedFrame = Buffer.from(
-        result.selectedCodec === "LZ4" ? await codecs.lz4Compress(original) : await codecs.zstdCompress(original),
-      );
-      throwIfAborted(options.signal);
-      const decompressed = Buffer.from(
-        result.selectedCodec === "LZ4"
-          ? await codecs.lz4Decompress(compressedFrame)
-          : await codecs.zstdDecompress(compressedFrame),
-      );
-      throwIfAborted(options.signal);
-      if (!decompressed.equals(original))
-        throw new Error(`${entry.name}: compression round trip was not byte-identical`);
-      const compressed = wrapCompressedPayload(original.length, compressedFrame);
-      const stillEligible = result.isRigidModelV2
-        ? result.selectedCodec === "LZ4" && passesRigidModelV2CompressionThreshold(original.length, compressed.length)
-        : passesCompressionThreshold(original.length, compressed.length);
-      if (!stillEligible) throw new Error(`${entry.name}: compression no longer meets the safety threshold`);
-      index.writeUInt32LE(compressed.length, entry.fileSizeIndexOffset);
-      index.writeUInt8(1, entry.compressionFlagIndexOffset);
-      await writeAll(destination, compressed, outputPosition, options.signal);
-      outputPosition += compressed.length;
-      compressedFileCount++;
+        const original = await readAll(source, entry.fileSize, entry.payloadOffset, options.signal);
+        const compressedFrame = Buffer.from(
+          result.selectedCodec === "LZ4" ? await codecs.lz4Compress(original) : await codecs.zstdCompress(original),
+        );
+        throwIfAborted(options.signal);
+        const decompressed = Buffer.from(
+          result.selectedCodec === "LZ4"
+            ? await codecs.lz4Decompress(compressedFrame)
+            : await codecs.zstdDecompress(compressedFrame),
+        );
+        throwIfAborted(options.signal);
+        if (!decompressed.equals(original))
+          throw new Error(`${entry.name}: compression round trip was not byte-identical`);
+        const compressed = wrapCompressedPayload(original.length, compressedFrame);
+        const stillEligible = result.isRigidModelV2
+          ? result.selectedCodec === "LZ4" && passesRigidModelV2CompressionThreshold(original.length, compressed.length)
+          : passesCompressionThreshold(original.length, compressed.length);
+        if (!stillEligible) throw new Error(`${entry.name}: compression no longer meets the safety threshold`);
+        index.writeUInt32LE(compressed.length, entry.fileSizeIndexOffset);
+        index.writeUInt8(1, entry.compressionFlagIndexOffset);
+        await writeAll(destination, compressed, outputPosition, options.signal);
+        outputPosition += compressed.length;
+        compressedFileCount++;
+      }
     }
     reportProgress(options, {
       phase: "file",

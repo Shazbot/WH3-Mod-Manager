@@ -110,3 +110,19 @@ Hoisted the per-column decisions of the DB reference loop in `findPackTableRefer
 | pack loop, vanilla (phase run) | 398 | 242 |
 
 The fidelity test's own alternating runs gave oracle 2647 / 2567 ms against new 2108 / 2177 ms.
+
+## compressAnalyzedPack: native pipeline (M8)
+
+Controlled run, Windows, release addon. Each run starts from a fresh `copyFileSync` of the real pack into a temp dir (output also in a temp dir, deleted after each run); 5 alternating rounds (TS first in even rounds, native first in odd ones); whole `compressAnalyzedPack` wall time in ms. TS = injected default codecs (sequential loop). **Outputs are byte-identical** (fidelity test: same bytes and `compressedFileCount` for all three packs).
+
+| pack | size -> output | files compressed | TS median (min/max) | native median (min/max) |
+| --- | --- | --- | --- | --- |
+| ui3.pack | 103 -> 16 MiB | 873 | 1553 (1486/1587) | 1090 (1082/1183) |
+| models4.pack | 203 -> 168 MiB | 99 | 2207 (1182/2774) | 2281 (1243/2709) |
+| ovn_albion.pack (workshop mod) | 585 -> 551 MiB | 131 | 4840 (4476/5592) | 4430 (4280/5482) |
+
+The earlier uncontrolled numbers (ovn_albion TS 6726 vs native 10053 ms) were noise: that test reused the same output path, so later runs also paid for replacing an existing file, and file-cache state differed per run. Models4 and ovn_albion are I/O dominated: the spread within one path (1182-2774 ms) is larger than the TS/native difference, so native is "no slower", not faster, there.
+
+Temporary instrumentation (3 rounds, removed again), ms, native / TS: `ovn_albion` copy of uncompressed entries 1289, 1268, 1482 / 799, 1421, 1099 (varies as much within a path as between); final prefix write + truncate + fsync 2293, 2141, 2074 / 2489, 1756, 1728; native compress+verify summed 740 ms (wall of the in-order writer waiting on the pipeline: 10 ms), reads of originals 90 ms. `ui3`: native compress summed 490 ms over 4 concurrent tasks, writer wait 155 ms, total 1100 vs TS 1500-1700. `models4`: fsync tail 1150-1300 vs 1900-2100, copy about 430 for both. So concurrent reads do not measurably slow `copyRange`; the large fixed cost on big packs is the destination fsync and the raw copy, which the pipeline cannot reduce.
+
+Per-call native compress+verify vs TS (475 vs 373 ms on `ovn_albion`'s 105 MB, sequential, one file after another in one process): Rust side on 16 MiB of mixed data, release: LZ4 compress 8.9 ms + streaming verify 5.4 ms, zstd compress 13.2 ms + verify 3.3 ms. The verify is cheaper than a `read_to_end` decode (8.1 ms), `Buffer` input is borrowed (no copy), and the frame is returned as one `Buffer::from(Vec)`. No avoidable copy was found; the measured gap is within the noise of that sequential, cache-order dependent comparison.

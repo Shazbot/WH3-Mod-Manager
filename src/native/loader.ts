@@ -102,6 +102,7 @@ export interface NativeBinding {
   panicForTest(): string;
   decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
   decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
+  compressPayload(buf: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number): Promise<Buffer>;
   benchmarkCompressionRanges(
     packPath: string,
     jobs: NativeBenchJob[],

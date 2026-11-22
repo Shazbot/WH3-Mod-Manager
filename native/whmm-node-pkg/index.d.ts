@@ -10,6 +10,8 @@ export function sleepTask(ms: number, token: CancelToken): Promise<boolean>;
 export function panicForTest(): string;
 export function decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
 export function decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
+/** M8: lz4-napi / @mongodb-js/zstd compatible frame, round trip verified. Rejects with `WHMM_ROUND_TRIP_MISMATCH` on mismatch. */
+export function compressPayload(buf: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number): Promise<Buffer>;
 /** Read-only pack handle (M2). Throws `Pack reader is closed for <path>` after `close()`. */
 export class NativePackReader {
   static open(path: string, game: string, maxIndexBytes?: number): NativePackReader;
