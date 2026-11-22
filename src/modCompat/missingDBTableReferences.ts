@@ -29,6 +29,64 @@ export const refSorting = (a: DBRefOrigin, b: DBRefOrigin): number => {
   return a.originFileSuffix.localeCompare(b.originFileSuffix);
 };
 
+const lengthPrefixed = (...parts: string[]) => parts.map((part) => `${part.length}:${part}`).join("");
+
+interface ReferenceColumn {
+  index: number;
+  dbField: DBField;
+  isOwnKey: boolean;
+  isReference: boolean;
+  dbNameReferenceTo: string;
+  dbFieldNameReferenceTo: string;
+  targetIsVanilla: boolean;
+  malformedTarget?: unknown;
+  // filled on first use, exactly where the unhoisted loop first created them
+  ownKeys?: Set<string>;
+  refValues?: string[];
+  refKeys?: Set<string>;
+  origins?: DBRefOrigin[];
+  seenOriginValues?: Set<string>;
+}
+
+/** The per-column decisions of the DB reference loop, made once per table. Columns that do nothing are left out. */
+function planReferenceColumns(
+  dbName: string,
+  dbversion: { fields: DBField[] },
+  columnCount: number,
+  isVanillaPack: boolean,
+  tablesToReferenceFieldNames: Record<string, string[]>,
+  tablesAndDBFieldsThatReference: Record<string, Record<string, string[]>>,
+  vanillaDBFileNames: Set<string>,
+) {
+  const columns: ReferenceColumn[] = [];
+  const ownKeyNames = tablesToReferenceFieldNames[dbName];
+  // don't build refs for vanilla Packs
+  const referenceTargets = isVanillaPack ? undefined : tablesAndDBFieldsThatReference[dbName];
+  for (let j = 0; j < columnCount; j++) {
+    const dbField = dbversion.fields[j];
+    const isOwnKey = !!ownKeyNames && ownKeyNames.includes(dbField.name);
+    const target = referenceTargets && referenceTargets[dbField.name];
+    if (!isOwnKey && !target) continue;
+    const column: ReferenceColumn = {
+      index: j,
+      dbField,
+      isOwnKey,
+      isReference: !!target,
+      dbNameReferenceTo: "",
+      dbFieldNameReferenceTo: "",
+      targetIsVanilla: false,
+    };
+    if (target) {
+      if (Array.isArray(target)) {
+        [column.dbNameReferenceTo, column.dbFieldNameReferenceTo] = target;
+        column.targetIsVanilla = vanillaDBFileNames.has(column.dbNameReferenceTo);
+      } else column.malformedTarget = target;
+    }
+    columns.push(column);
+  }
+  return columns;
+}
+
 export function findPackTableReferencesOptimized(packsData: Pack[], onPackChecked?: OnPackChecked) {
   const packsTableReferences: Record<string, PackTableReferences> = {};
   const allOwnKeys: Record<DBFileName, Record<string, Set<string>>> = {};
@@ -44,7 +102,7 @@ export function findPackTableReferencesOptimized(packsData: Pack[], onPackChecke
     const packTableReferences: PackTableReferences = { ownKeys: {}, refs: {}, refOrigins: {} };
     packsTableReferences[pack.name] = packTableReferences;
     const refKeySets: Record<DBFileName, Record<string, Set<string>>> = {};
-    const refOriginSignatures = new Set<string>();
+    const refOriginSignatures = new Map<string, Set<string>>();
     const isVanillaPack = vanillaPackNames.has(pack.name);
 
     prefetchXmlFileChecks(pack);
@@ -84,72 +142,117 @@ export function findPackTableReferencesOptimized(packsData: Pack[], onPackChecke
 
         appendToUniqueIdKeysRegistry(pack, packFile.name, dbName, dbversion, chunkedSchemaIntoRows);
 
-        for (let i = 0; i < chunkedSchemaIntoRows.length; i++) {
-          for (let j = 0; j < chunkedSchemaIntoRows[i].length; j++) {
-            const dbField = dbversion.fields[j];
-            if (tablesToReferenceFieldNames[dbName] && tablesToReferenceFieldNames[dbName].includes(dbField.name)) {
-              const resolvedKeyValue = resolveKeyValue(dbField.field_type, chunkedSchemaIntoRows[i][j].fields);
+        if (chunkedSchemaIntoRows.length > 0) {
+          const columns = planReferenceColumns(
+            dbName,
+            dbversion,
+            chunkedSchemaIntoRows[0].length,
+            isVanillaPack,
+            tablesToReferenceFieldNames,
+            tablesAndDBFieldsThatReference,
+            vanillaDBFileNames,
+          );
+          for (let i = 0; i < chunkedSchemaIntoRows.length; i++) {
+            const row = chunkedSchemaIntoRows[i];
+            for (let k = 0; k < columns.length; k++) {
+              const column = columns[k];
+              const dbField = column.dbField;
+              const cellFields = row[column.index].fields;
+              let resolvedKeyValue: string | undefined;
 
-              if (resolvedKeyValue != "") {
-                allOwnKeys[dbName] = allOwnKeys[dbName] || {};
-                allOwnKeys[dbName][dbField.name] = allOwnKeys[dbName][dbField.name] || new Set();
-                allOwnKeys[dbName][dbField.name].add(resolvedKeyValue);
+              if (column.isOwnKey) {
+                // not in a try/catch on purpose: a throw here aborts the rest of the table
+                resolvedKeyValue = resolveKeyValue(dbField.field_type, cellFields);
+
+                if (resolvedKeyValue != "") {
+                  let ownKeys = column.ownKeys;
+                  if (!ownKeys) {
+                    allOwnKeys[dbName] = allOwnKeys[dbName] || {};
+                    allOwnKeys[dbName][dbField.name] = allOwnKeys[dbName][dbField.name] || new Set();
+                    ownKeys = column.ownKeys = allOwnKeys[dbName][dbField.name];
+                  }
+                  ownKeys.add(resolvedKeyValue);
+                }
               }
-            }
 
-            if (
-              // don't build refs for vanilla Packs
-              !isVanillaPack &&
-              tablesAndDBFieldsThatReference[dbName] &&
-              tablesAndDBFieldsThatReference[dbName][dbField.name]
-            ) {
-              const [dbNameReferenceTo, dbFieldNameReferenceTo] = tablesAndDBFieldsThatReference[dbName][dbField.name];
-              packTableReferences.refs[dbNameReferenceTo] = packTableReferences.refs[dbNameReferenceTo] || {};
-              packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo] =
-                packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo] || [];
+              if (column.isReference) {
+                // a non-array entry (an Object.prototype name) used to throw on destructuring, at this point
+                if (column.malformedTarget) {
+                  const [,] = column.malformedTarget as unknown as unknown[];
+                }
+                const dbNameReferenceTo = column.dbNameReferenceTo;
+                const dbFieldNameReferenceTo = column.dbFieldNameReferenceTo;
+                let refValues = column.refValues;
+                if (!refValues) {
+                  packTableReferences.refs[dbNameReferenceTo] = packTableReferences.refs[dbNameReferenceTo] || {};
+                  packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo] =
+                    packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo] || [];
+                  refValues = column.refValues = packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo];
+                }
 
-              let resolvedKeyValue = "";
-              try {
-                resolvedKeyValue = resolveKeyValue(dbField.field_type, chunkedSchemaIntoRows[i][j].fields);
-              } catch (e) {
-                console.log(dbField);
-                console.log(pack.name, packFile.name, dbName, dbField.name, chunkedSchemaIntoRows[i][j].fields);
-                continue;
-                // throw e;
-              }
+                if (resolvedKeyValue === undefined) {
+                  try {
+                    resolvedKeyValue = resolveKeyValue(dbField.field_type, cellFields);
+                  } catch (e) {
+                    console.log(dbField);
+                    console.log(pack.name, packFile.name, dbName, dbField.name, cellFields);
+                    continue;
+                    // throw e;
+                  }
+                }
 
-              if (resolvedKeyValue != "")
-                if (vanillaDBFileNames.has(dbNameReferenceTo)) {
-                  // if it's an Assembly Kit table ignore it
-                  refKeySets[dbNameReferenceTo] = refKeySets[dbNameReferenceTo] || {};
-                  refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo] =
-                    refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo] || new Set();
-                  const refKeys = refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo];
+                // if the target is an Assembly Kit table ignore it
+                if (resolvedKeyValue != "" && column.targetIsVanilla) {
+                  let refKeys = column.refKeys;
+                  if (!refKeys) {
+                    refKeySets[dbNameReferenceTo] = refKeySets[dbNameReferenceTo] || {};
+                    refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo] =
+                      refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo] || new Set();
+                    refKeys = column.refKeys = refKeySets[dbNameReferenceTo][dbFieldNameReferenceTo];
+                  }
                   if (!refKeys.has(resolvedKeyValue)) {
                     refKeys.add(resolvedKeyValue);
-                    packTableReferences.refs[dbNameReferenceTo][dbFieldNameReferenceTo].push(resolvedKeyValue);
+                    refValues.push(resolvedKeyValue);
                   }
 
-                  const newRefOrigin = {
-                    originDBFileName: dbName,
-                    targetDBFileName: dbNameReferenceTo,
-                    value: resolvedKeyValue,
-                    originFieldName: dbField.name,
-                    targetFieldName: dbFieldNameReferenceTo,
-                    originFileSuffix: packFile.name,
-                  };
-
-                  packTableReferences.refOrigins[dbNameReferenceTo] =
-                    packTableReferences.refOrigins[dbNameReferenceTo] || [];
-
-                  const refOriginSignature = JSON.stringify(newRefOrigin);
-                  if (!refOriginSignatures.has(refOriginSignature)) {
-                    refOriginSignatures.add(refOriginSignature);
-                    packTableReferences.refOrigins[dbNameReferenceTo].push(newRefOrigin);
+                  let origins = column.origins;
+                  if (!origins) {
+                    packTableReferences.refOrigins[dbNameReferenceTo] =
+                      packTableReferences.refOrigins[dbNameReferenceTo] || [];
+                    origins = column.origins = packTableReferences.refOrigins[dbNameReferenceTo];
                   }
-                } else {
-                  // console.log("NOT IN VANILLA PACKS:", dbNameReferenceTo);
+
+                  let seenValues = column.seenOriginValues;
+                  if (!seenValues) {
+                    // Everything in a DBRefOrigin but `value` is constant for a column, so the dedupe key is the
+                    // column plus the value. Length prefixes keep the column key injective.
+                    const originKey = lengthPrefixed(
+                      dbName,
+                      dbNameReferenceTo,
+                      dbField.name,
+                      dbFieldNameReferenceTo,
+                      packFile.name,
+                    );
+                    seenValues = refOriginSignatures.get(originKey);
+                    if (!seenValues) {
+                      seenValues = new Set();
+                      refOriginSignatures.set(originKey, seenValues);
+                    }
+                    column.seenOriginValues = seenValues;
+                  }
+                  if (!seenValues.has(resolvedKeyValue)) {
+                    seenValues.add(resolvedKeyValue);
+                    origins.push({
+                      originDBFileName: dbName,
+                      targetDBFileName: dbNameReferenceTo,
+                      value: resolvedKeyValue,
+                      originFieldName: dbField.name,
+                      targetFieldName: dbFieldNameReferenceTo,
+                      originFileSuffix: packFile.name,
+                    });
+                  }
                 }
+              }
             }
           }
         }

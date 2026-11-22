@@ -94,3 +94,19 @@ Both files are byte-identical to the TypeScript output (`test/vanillaDbCache/nat
 | native `checkXmlFiles` | 2546 ms | 2868 ms |
 
 Vanilla corpus (271 packs, 49,037 xml-ish files, 560 M chars, decoded like `readPack`): JS reference 15,470 ms, native 2,610 ms for the checks alone (includes marshalling the strings into Rust). Zero mismatches in both runs; 203 mod files with validator errors, 1,778 missing file refs and 612 `console.log` lines identical.
+
+## TS: DB reference loop
+
+Hoisted the per-column decisions of the DB reference loop in `findPackTableReferencesOptimized` out of the row loop (own-key and reference membership, target, `vanillaDBFileNames.has`), resolve each cell at most once, cache the lazily created containers per column, and dedupe `refOrigins` with a per-column `Set` of values instead of `JSON.stringify` per origin. Output is identical to the frozen oracle (`test/helpers/missingRefsReference.ts`): `WHMM_FIDELITY=1` `test/modCompat/missingRefsLoopFidelity.node.test.ts` on the 14 profiling mods plus vanilla compares the return value, 612 `console.log` calls and the unique-id and analysis-error registries, all equal.
+
+`WHMM_PROFILE=1` `test/modCompat/profileMissingRefs.node.test.ts`, Windows, release addon, `findPackTableReferencesOptimized` (excl. loading), ms:
+
+| measure | before | after |
+| --- | --- | --- |
+| cold | 2751 | 2018 |
+| warm #1 / #2 | 2766 / 2602 | 1806 / 2037 |
+| table work only (no lua/xml text), two runs | 1202, 1138 | 524, 524 |
+| pack loop, 14 mods (phase run) | 2173 | 1639 |
+| pack loop, vanilla (phase run) | 398 | 242 |
+
+The fidelity test's own alternating runs gave oracle 2647 / 2567 ms against new 2108 / 2177 ms.
