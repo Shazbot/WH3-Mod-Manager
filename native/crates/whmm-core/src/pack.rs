@@ -155,24 +155,43 @@ impl ReadAt for [u8] {
     }
 }
 
-/// `readExactly`: loops until `length` bytes or a zero-byte read (`short read at offset N`).
-fn read_exactly<R: ReadAt + ?Sized>(src: &R, length: u64, position: u64, label: &str) -> Result<Vec<u8>, PackError> {
-    let len = usize::try_from(length).map_err(|_| PackError(format!("Invalid pack {label}: payload too large")))?;
-    let mut out = vec![0u8; len];
+/// Why `read_full` failed.
+#[derive(Debug)]
+pub enum ReadFailure {
+    Io(String),
+    /// End of file after `done` bytes.
+    Short { done: usize },
+}
+
+/// Fills a `length` byte buffer from `position`, looping over partial reads.
+pub fn read_full<R: ReadAt + ?Sized>(src: &R, length: usize, position: u64) -> Result<Vec<u8>, ReadFailure> {
+    let mut out = vec![0u8; length];
     let mut done = 0usize;
-    while done < len {
+    while done < length {
         let count = loop {
             match src.read_at(&mut out[done..], position + done as u64) {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                other => break other.map_err(|e| PackError(e.to_string()))?,
+                other => break other.map_err(|e| ReadFailure::Io(e.to_string()))?,
             }
         };
         if count == 0 {
-            return fail(label, format!("short read at offset {}", position + done as u64));
+            return Err(ReadFailure::Short { done });
         }
         done += count;
     }
     Ok(out)
+}
+
+/// `readExactly`: loops until `length` bytes or a zero-byte read (`short read at offset N`).
+fn read_exactly<R: ReadAt + ?Sized>(src: &R, length: u64, position: u64, label: &str) -> Result<Vec<u8>, PackError> {
+    let len = usize::try_from(length).map_err(|_| PackError(format!("Invalid pack {label}: payload too large")))?;
+    read_full(src, len, position).map_err(|e| match e {
+        ReadFailure::Io(message) => PackError(message),
+        ReadFailure::Short { done } => PackError(format!(
+            "Invalid pack {label}: short read at offset {}",
+            position + done as u64
+        )),
+    })
 }
 
 fn i32_at(b: &[u8], at: usize) -> i32 {

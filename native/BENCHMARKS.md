@@ -27,3 +27,17 @@ Event-loop delay (`monitorEventLoopDelay`, 1 ms resolution) is not a meaningful 
 All payloads of `db.pack` (1604 entries, sequential, median of 3): TS `openRawPackReadSession().readPayload` 188 ms (527 MiB/s), Rust `NativePackReader.readPayload` 221 ms (450 MiB/s). One libuv round trip per entry outweighs the faster decode for small entries.
 
 Conclusion: do not swap `readPackIndex` in production. TS already indexes the largest vanilla packs in 40 to 55 ms; the Rust parse is only about 1.3x faster and building the JS object graph costs 6 to 9x more than TS parsing. The reader pays off only when the index stays in Rust (M3 batch job) and just results cross the boundary.
+
+## Compression analysis (Milestone 3)
+
+`node scripts/benchmark-native-compression-analysis.mjs [pack ...]`. Wall time of `analyzeCompressionPacks` on one vanilla pack at a time (read-only, in-memory cache cleared per run): sequential TypeScript (lz4-napi + `@mongodb-js/zstd` on the libuv pool) versus the Rust batch benchmark with the default thread count (min(cores - 1, 8) = 8 on this 12-thread machine) and with `WHMM_NATIVE_THREADS=1`. Median of 3 after a warm-up run, ms. Windows, release build, warm OS cache. Each mode produced identical accepted/error counts.
+
+| Pack | Files benchmarked | TS | Native (8 threads) | Native (1 thread) |
+| --- | --- | --- | --- | --- |
+| ui3.pack (103 MiB) | 873 | 1206 | 297 | 774 |
+| models4.pack (203 MiB) | 176 | 660 | 356 | 654 |
+| vfx_models.pack (43 MiB) | 25 | 138 | 97 | 142 |
+| 0_hero_skills.pack (2 MiB) | 232 | 57 | 10 | 18 |
+| terrain_camp_models.pack (13 MiB) | 0 | 33 | 31 | 30 |
+
+Roughly 4x on UI-sized files with many entries; about 1.9x on the model pack, which is dominated by a few large files. One thread in Rust matches the TS path (which already overlaps two codec calls on the libuv pool), so the gain is the parallelism. Fidelity (`test/compressionAnalysis/nativeBenchFidelity.node.test.ts`): 0 size mismatches and 0 decision changes over the five packs above. Sizes only match because `Cargo.lock` pins libzstd 1.5.6; with the default zstd 0.13.5 (libzstd 1.5.7) zstd sizes differed by up to 137 bytes on 1 MB inputs.

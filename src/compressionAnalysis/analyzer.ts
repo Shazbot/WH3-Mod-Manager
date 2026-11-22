@@ -12,6 +12,8 @@ import {
   passesRigidModelV2CompressionThreshold,
   ZSTD_COMPRESSION_LEVEL,
 } from "./policy";
+import { getNativeBenchThreads, getNativeBinding, getNativeMode } from "../native/loader";
+import type { NativeBenchJob, NativeBenchOutcome, NativeBenchResult, NativeBinding } from "../native/loader";
 import { createEmptyMethodStats, parseVanillaCompressionCsv, vanillaRecordIsAllNone } from "./vanillaGuardrail";
 import type {
   CompressionAnalysisOverall,
@@ -321,6 +323,9 @@ interface CompressionAnalysisCache {
 }
 
 const compressionAnalysisCacheByPath = new Map<string, CompressionAnalysisCache>();
+
+/** Test hook: forget every in-memory analysis result. */
+export const clearCompressionAnalysisCacheForTests = (): void => compressionAnalysisCacheByPath.clear();
 type IdentityFunction = (...args: never[]) => unknown;
 
 const functionIds = new WeakMap<IdentityFunction, number>();
@@ -677,6 +682,340 @@ interface AnalyzePackContext {
   configurationIdentity: string;
 }
 
+interface EntryClassification {
+  extension: string;
+  isRigidModelV2: boolean;
+  vanillaRecord: VanillaCompressionExtensionRecord | undefined;
+  threshold: number | undefined;
+  /** Why the entry is never benchmarked; undefined means it is testable (before the result cache). */
+  skipReason?: CompressionFileAnalysis["skipReason"];
+}
+
+/** Pure per-entry classification shared by the analysis loop and the native prefetch. Order matters. */
+const classifyEntry = (
+  entry: PFH5IndexEntry,
+  records: Map<string, VanillaCompressionExtensionRecord>,
+): EntryClassification => {
+  const extension = extensionFor(entry.name);
+  const isRigidModelV2 = extension === ".rigid_model_v2";
+  const vanillaRecord = records.get(extension);
+  const threshold = isRigidModelV2 ? undefined : getCompressionEligibilityThreshold(entry.fileSize);
+  const base = { extension, isRigidModelV2, vanillaRecord, threshold };
+  if (entry.isCompressed) return { ...base, skipReason: "alreadyCompressed" };
+  if (ALWAYS_SKIP_EXTENSIONS.has(extension)) return { ...base, skipReason: "guardrailNeverCompress" };
+  if (vanillaRecordIsAllNone(vanillaRecord)) return { ...base, skipReason: "vanillaExtensionIs100PercentNone" };
+  if (isRigidModelV2 && entry.fileSize < RIGID_MODEL_V2_MINIMUM_BYTES) {
+    return { ...base, skipReason: "belowRigidModelMinimumSize" };
+  }
+  if (!isRigidModelV2 && threshold === undefined) return { ...base, skipReason: "belowMinimumSize" };
+  return base;
+};
+
+type CodecBenchmarks = Partial<Record<CompressionCodec, CompressionCodecResult>>;
+
+/** Where per-file codec benchmarks come from: sequential TypeScript, or results prefetched by Rust. */
+interface BenchmarkExecutor {
+  /** One large-file sample. A read failure is reported as the codec's error result. */
+  benchmarkSample(
+    entry: PFH5IndexEntry,
+    codec: CompressionCodec,
+    sampleOffset: number,
+  ): Promise<{ benchmark: CompressionCodecResult; length: number }>;
+  /** The whole payload with every codec in `codecList`. */
+  benchmarkFull(
+    entry: PFH5IndexEntry,
+    codecList: CompressionCodec[],
+  ): Promise<{ benchmarks: CodecBenchmarks } | { readError: string }>;
+}
+
+const createSequentialExecutor = (
+  reader: PackReader,
+  codecs: CompressionCodecs,
+  options: CompressionAnalysisOptions,
+): BenchmarkExecutor => ({
+  benchmarkSample: async (entry, codec, sampleOffset) => {
+    try {
+      const sample = await reader.read(entry.payloadOffset + sampleOffset, LARGE_FILE_SAMPLE_BYTES);
+      return { benchmark: await benchmarkCodec(codec, sample, codecs, options), length: sample.length };
+    } catch (error) {
+      if (error instanceof CompressionAnalysisCanceled) throw error;
+      return { benchmark: makeCodecResult(codec, error), length: 0 };
+    }
+  },
+  benchmarkFull: async (entry, codecList) => {
+    let data: Buffer;
+    try {
+      data = await reader.read(entry.payloadOffset, entry.fileSize);
+    } catch (error) {
+      return { readError: asErrorMessage(error) };
+    }
+    const benchmarks: CodecBenchmarks = {};
+    for (const codec of codecList) {
+      benchmarks[codec] = await benchmarkCodec(codec, data, codecs, options);
+    }
+    return { benchmarks };
+  },
+});
+
+const largeFileSampleOffsets = (fileSize: number): number[] => [
+  0,
+  Math.floor((fileSize - LARGE_FILE_SAMPLE_BYTES) / 2),
+  fileSize - LARGE_FILE_SAMPLE_BYTES,
+];
+
+/** Aggregates the three samples per codec and decides whether the samples pass the threshold. */
+const aggregateLargeFileSamples = async (
+  entry: PFH5IndexEntry,
+  codecList: CompressionCodec[],
+  isRigidModelV2: boolean,
+  threshold: number | undefined,
+  executor: BenchmarkExecutor,
+  options: CompressionAnalysisOptions,
+) => {
+  const sampleOffsets = largeFileSampleOffsets(entry.fileSize);
+  const sampled = {} as CodecBenchmarks;
+  for (const codec of codecList) {
+    let compressedFrameBytes = 0;
+    let originalBytes = 0;
+    let failure: CompressionCodecResult | undefined;
+    for (const sampleOffset of sampleOffsets) {
+      checkCanceled(options);
+      const { benchmark, length } = await executor.benchmarkSample(entry, codec, sampleOffset);
+      if (benchmark.error || benchmark.compressedBytes === undefined) {
+        failure = benchmark;
+        break;
+      }
+      // Each sample benchmark includes the four-byte game header, but the final
+      // large-file payload has only one such header.
+      compressedFrameBytes += benchmark.compressedBytes - PACK_COMPRESSION_HEADER_BYTES;
+      originalBytes += length;
+    }
+    sampled[codec] = failure || {
+      codec,
+      compressedBytes: compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES,
+      ratioPercent: compressionRatioPercent(compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES, originalBytes),
+      ratio: compressionRatio(compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES, originalBytes),
+    };
+  }
+  const sampledResults = codecList.map((codec) => sampled[codec]!);
+  const hasSamplePass = sampledResults.some((result) => {
+    if (result.error || result.ratioPercent === undefined || result.compressedBytes === undefined) return false;
+    return isRigidModelV2
+      ? passesRigidModelV2CompressionThreshold(LARGE_FILE_SAMPLE_BYTES * sampleOffsets.length, result.compressedBytes)
+      : result.ratioPercent < threshold!;
+  });
+  return { sampled, sampledResults, hasSamplePass };
+};
+
+// ---- Native (Rust) batch benchmarking ----
+
+const nativeCodecResult = (
+  codec: CompressionCodec,
+  outcome: NativeBenchOutcome | undefined,
+  originalBytes: number,
+): CompressionCodecResult => {
+  if (!outcome) return makeCodecResult(codec, "native benchmark returned no result");
+  if (outcome.error !== undefined || outcome.compressedLen === undefined) {
+    return makeCodecResult(codec, outcome.error ?? "native benchmark returned no size");
+  }
+  const compressedBytes = outcome.compressedLen + PACK_COMPRESSION_HEADER_BYTES;
+  return {
+    codec,
+    compressedBytes,
+    ratioPercent: compressionRatioPercent(compressedBytes, originalBytes),
+    ratio: compressionRatio(compressedBytes, originalBytes),
+  };
+};
+
+const nativeResultKey = (entry: PFH5IndexEntry, sampleOffset?: number): string =>
+  sampleOffset === undefined ? `${entry.index}:full` : `${entry.index}:sample:${sampleOffset}`;
+
+/** Serves benchmarks from prefetched native results; anything missing falls back to `fallback`. */
+const createPrefetchedExecutor = (
+  results: Map<string, NativeBenchResult>,
+  fallback: BenchmarkExecutor,
+): BenchmarkExecutor => ({
+  benchmarkSample: async (entry, codec, sampleOffset) => {
+    const result = results.get(nativeResultKey(entry, sampleOffset));
+    if (!result) return fallback.benchmarkSample(entry, codec, sampleOffset);
+    if (result.readError !== undefined) return { benchmark: makeCodecResult(codec, result.readError), length: 0 };
+    return {
+      benchmark: nativeCodecResult(codec, codec === "LZ4" ? result.lz4 : result.zstd, LARGE_FILE_SAMPLE_BYTES),
+      length: LARGE_FILE_SAMPLE_BYTES,
+    };
+  },
+  benchmarkFull: async (entry, codecList) => {
+    const result = results.get(nativeResultKey(entry));
+    if (!result) return fallback.benchmarkFull(entry, codecList);
+    if (result.readError !== undefined) return { readError: result.readError };
+    const benchmarks: CodecBenchmarks = {};
+    for (const codec of codecList) {
+      benchmarks[codec] = nativeCodecResult(codec, codec === "LZ4" ? result.lz4 : result.zstd, entry.fileSize);
+    }
+    return { benchmarks };
+  },
+});
+
+const describeCodecDifference = (native: CompressionCodecResult, reference: CompressionCodecResult): string | undefined => {
+  if (Boolean(native.error) !== Boolean(reference.error)) {
+    return `error ${JSON.stringify(native.error)} (native) vs ${JSON.stringify(reference.error)} (ts)`;
+  }
+  if (native.compressedBytes !== reference.compressedBytes) {
+    return `compressedBytes ${native.compressedBytes} (native) vs ${reference.compressedBytes} (ts)`;
+  }
+  return undefined;
+};
+
+/** `WHMM_NATIVE=compare`: runs both executors, warns on any difference and returns the TypeScript results. */
+const createComparingExecutor = (
+  reference: BenchmarkExecutor,
+  native: BenchmarkExecutor,
+  packPath: string,
+): BenchmarkExecutor => {
+  const warn = (entry: PFH5IndexEntry, what: string, difference: string) =>
+    console.warn(`[native] compression benchmark mismatch in ${packPath} for ${entry.name} (${what}): ${difference}`);
+  return {
+    benchmarkSample: async (entry, codec, sampleOffset) => {
+      const expected = await reference.benchmarkSample(entry, codec, sampleOffset);
+      const actual = await native.benchmarkSample(entry, codec, sampleOffset);
+      const difference = describeCodecDifference(actual.benchmark, expected.benchmark);
+      if (difference) warn(entry, `${codec} sample @${sampleOffset}`, difference);
+      return expected;
+    },
+    benchmarkFull: async (entry, codecList) => {
+      const expected = await reference.benchmarkFull(entry, codecList);
+      const actual = await native.benchmarkFull(entry, codecList);
+      if ("readError" in expected || "readError" in actual) {
+        if ("readError" in expected !== "readError" in actual) warn(entry, "full", "read outcome differs");
+        return expected;
+      }
+      for (const codec of codecList) {
+        const difference = describeCodecDifference(actual.benchmarks[codec]!, expected.benchmarks[codec]!);
+        if (difference) warn(entry, `${codec} full`, difference);
+      }
+      return expected;
+    },
+  };
+};
+
+interface NativeJobMeta {
+  entryPosition: number;
+  key: string;
+}
+
+/**
+ * Runs the Rust benchmark rounds for every file the sequential loop would benchmark. Round A covers
+ * normal files and large-file samples; round B the full payload of large files whose samples pass.
+ * Pure with respect to the pack state: classification is shared with the loop (`classifyEntry`).
+ */
+const prefetchNativeBenchmarks = async (
+  binding: NativeBinding,
+  packPath: string,
+  entries: PFH5IndexEntry[],
+  context: AnalyzePackContext,
+  options: CompressionAnalysisOptions,
+  fallback: BenchmarkExecutor,
+): Promise<Map<string, NativeBenchResult>> => {
+  const results = new Map<string, NativeBenchResult>();
+  const jobsA: NativeBenchJob[] = [];
+  const metaA: NativeJobMeta[] = [];
+  const largeEntries: Array<{ entry: PFH5IndexEntry; position: number; classification: EntryClassification }> = [];
+  for (const [position, entry] of entries.entries()) {
+    const classification = classifyEntry(entry, context.records);
+    if (classification.skipReason) continue;
+    if (context.cache?.results.has(compressionEntryIdentity(entry, context.configurationIdentity))) continue;
+    const codecs = classification.isRigidModelV2 ? "LZ4" : "LZ4+ZSTD";
+    if (entry.fileSize > LARGE_FILE_SAMPLE_THRESHOLD_BYTES) {
+      largeEntries.push({ entry, position, classification });
+      for (const offset of largeFileSampleOffsets(entry.fileSize)) {
+        jobsA.push({ id: jobsA.length, offset: entry.payloadOffset + offset, length: LARGE_FILE_SAMPLE_BYTES, codecs });
+        metaA.push({ entryPosition: position, key: nativeResultKey(entry, offset) });
+      }
+    } else {
+      jobsA.push({ id: jobsA.length, offset: entry.payloadOffset, length: entry.fileSize, codecs });
+      metaA.push({ entryPosition: position, key: nativeResultKey(entry) });
+    }
+  }
+  if (jobsA.length === 0) return results;
+
+  const token = new binding.CancelToken();
+  let active = true;
+  const poll = setInterval(() => {
+    if (options.isCanceled?.()) token.cancel();
+  }, 100);
+  const runRound = async (jobs: NativeBenchJob[], metas: NativeJobMeta[]) => {
+    const onProgress = (_completed: number, _total: number, lastJobId: number) => {
+      const meta = metas[lastJobId];
+      if (!active || !meta) return;
+      report(options, {
+        phase: "file",
+        packIndex: context.packIndex,
+        packCount: context.packCount,
+        fileIndex: meta.entryPosition,
+        fileCount: entries.length,
+        packPath,
+        packName: nodePath.basename(packPath),
+        fileName: entries[meta.entryPosition].name,
+        testedCount: 0,
+        skippedCount: 0,
+        errorCount: 0,
+        acceptedCount: 0,
+      });
+    };
+    const output = await binding.benchmarkCompressionRanges(
+      packPath,
+      jobs,
+      { zstdLevel: ZSTD_COMPRESSION_LEVEL, threads: getNativeBenchThreads() },
+      onProgress,
+      token,
+    );
+    for (const result of output) results.set(metas[result.id].key, result);
+  };
+
+  try {
+    await runRound(jobsA, metaA);
+    checkCanceled(options);
+
+    // Same aggregation and threshold code as the apply phase decides which large files need a full run.
+    const lookup = createPrefetchedExecutor(results, fallback);
+    const jobsB: NativeBenchJob[] = [];
+    const metaB: NativeJobMeta[] = [];
+    for (const { entry, position, classification } of largeEntries) {
+      const codecList: CompressionCodec[] = classification.isRigidModelV2 ? ["LZ4"] : ["LZ4", "ZSTD"];
+      const { hasSamplePass } = await aggregateLargeFileSamples(
+        entry,
+        codecList,
+        classification.isRigidModelV2,
+        classification.threshold,
+        lookup,
+        options,
+      );
+      if (!hasSamplePass) continue;
+      jobsB.push({
+        id: jobsB.length,
+        offset: entry.payloadOffset,
+        length: entry.fileSize,
+        codecs: classification.isRigidModelV2 ? "LZ4" : "LZ4+ZSTD",
+      });
+      metaB.push({ entryPosition: position, key: nativeResultKey(entry) });
+    }
+    if (jobsB.length > 0) await runRound(jobsB, metaB);
+    return results;
+  } catch (error) {
+    if (token.cancelled || options.isCanceled?.()) throw new CompressionAnalysisCanceled();
+    throw error;
+  } finally {
+    active = false;
+    clearInterval(poll);
+  }
+};
+
+/** The native path needs a real file and the stock codecs; injected readers/codecs keep the sequential path. */
+const getNativeBenchmarkBinding = (options: CompressionAnalysisOptions): NativeBinding | undefined => {
+  if (options.codecs || options.readRange || options.getPackSize) return undefined;
+  return getNativeBinding();
+};
+
 const analyzeOnePack = async (
   packPath: string,
   options: CompressionAnalysisOptions,
@@ -692,6 +1031,21 @@ const analyzeOnePack = async (
     const indexStart = PFH5_HEADER_BYTES + header.dependencyIndexSize;
     const index = await reader.read(indexStart, header.packedFileIndexSize);
     const entries = parsePFH5Index(index, header);
+    const sequential = createSequentialExecutor(reader, context.codecs, options);
+    let executor = sequential;
+    const nativeBinding = getNativeBenchmarkBinding(options);
+    if (nativeBinding) {
+      try {
+        const prefetched = createPrefetchedExecutor(
+          await prefetchNativeBenchmarks(nativeBinding, packPath, entries, context, options, sequential),
+          sequential,
+        );
+        executor = getNativeMode() === "compare" ? createComparingExecutor(sequential, prefetched, packPath) : prefetched;
+      } catch (error) {
+        if (error instanceof CompressionAnalysisCanceled) throw error;
+        console.warn(`[native] compression benchmark failed, using TypeScript: ${asErrorMessage(error)}`);
+      }
+    }
     const existing = createEmptyMethodStats();
     const fileResults: CompressionFileAnalysis[] = [];
     const warnings: string[] = [];
@@ -760,8 +1114,8 @@ const analyzeOnePack = async (
       pack.existingCounts[existingMethod]++;
       pack.existingStoredBytes[existingMethod] += entry.fileSize;
 
-      const extension = extensionFor(entry.name);
-      const isRigidModelV2 = extension === ".rigid_model_v2";
+      const classification = classifyEntry(entry, context.records);
+      const { extension, isRigidModelV2, vanillaRecord, threshold } = classification;
       const file: CompressionFileAnalysis = {
         fileName: entry.name,
         extension,
@@ -773,15 +1127,14 @@ const analyzeOnePack = async (
       fileResults.push(file);
 
       // Existing compressed payloads are intentionally not decompressed or recompressed.
-      if (entry.isCompressed) {
+      if (classification.skipReason === "alreadyCompressed") {
         file.skipReason = "alreadyCompressed";
         pack.skippedCount++;
         continue;
       }
       file.originalBytes = entry.fileSize;
-      const vanillaRecord = context.records.get(extension);
       file.noVanillaPrecedent = !vanillaRecord;
-      if (ALWAYS_SKIP_EXTENSIONS.has(extension)) {
+      if (classification.skipReason === "guardrailNeverCompress") {
         file.skipReason = "guardrailNeverCompress";
         pack.skippedCount++;
         continue;
@@ -791,19 +1144,8 @@ const analyzeOnePack = async (
         file.warning = warning;
         appendUnique(warnings, warning);
       }
-      if (vanillaRecordIsAllNone(vanillaRecord)) {
-        file.skipReason = "vanillaExtensionIs100PercentNone";
-        pack.skippedCount++;
-        continue;
-      }
-      const threshold = isRigidModelV2 ? undefined : getCompressionEligibilityThreshold(entry.fileSize);
-      if (isRigidModelV2 && entry.fileSize < RIGID_MODEL_V2_MINIMUM_BYTES) {
-        file.skipReason = "belowRigidModelMinimumSize";
-        pack.skippedCount++;
-        continue;
-      }
-      if (!isRigidModelV2 && threshold === undefined) {
-        file.skipReason = "belowMinimumSize";
+      if (classification.skipReason) {
+        file.skipReason = classification.skipReason;
         pack.skippedCount++;
         continue;
       }
@@ -816,56 +1158,18 @@ const analyzeOnePack = async (
         applyCachedCompressionResult(pack, file, cached, warnings);
         continue;
       }
-      const benchmarks: Partial<Record<CompressionCodec, CompressionCodecResult>> = {};
+      let benchmarks: Partial<Record<CompressionCodec, CompressionCodecResult>> = {};
       if (entry.fileSize > LARGE_FILE_SAMPLE_THRESHOLD_BYTES) {
-        const sampleOffsets = [
-          0,
-          Math.floor((entry.fileSize - LARGE_FILE_SAMPLE_BYTES) / 2),
-          entry.fileSize - LARGE_FILE_SAMPLE_BYTES,
-        ];
-        const sampled = {} as Partial<Record<CompressionCodec, CompressionCodecResult>>;
-        for (const codec of codecList) {
-          let compressedFrameBytes = 0;
-          let originalBytes = 0;
-          let failure: CompressionCodecResult | undefined;
-          for (const sampleOffset of sampleOffsets) {
-            checkCanceled(options);
-            try {
-              const sample = await reader.read(entry.payloadOffset + sampleOffset, LARGE_FILE_SAMPLE_BYTES);
-              const benchmark = await benchmarkCodec(codec, sample, context.codecs, options);
-              if (benchmark.error || benchmark.compressedBytes === undefined) {
-                failure = benchmark;
-                break;
-              }
-              // Each sample benchmark includes the four-byte game header, but the final
-              // large-file payload has only one such header.
-              compressedFrameBytes += benchmark.compressedBytes - PACK_COMPRESSION_HEADER_BYTES;
-              originalBytes += sample.length;
-            } catch (error) {
-              if (error instanceof CompressionAnalysisCanceled) throw error;
-              failure = makeCodecResult(codec, error);
-              break;
-            }
-          }
-          sampled[codec] = failure || {
-            codec,
-            compressedBytes: compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES,
-            ratioPercent: compressionRatioPercent(compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES, originalBytes),
-            ratio: compressionRatio(compressedFrameBytes + PACK_COMPRESSION_HEADER_BYTES, originalBytes),
-          };
-        }
-        const sampledResults = codecList.map((codec) => sampled[codec]!);
+        const { sampledResults, sampled, hasSamplePass } = await aggregateLargeFileSamples(
+          entry,
+          codecList,
+          isRigidModelV2,
+          threshold,
+          executor,
+          options,
+        );
         file.lz4 = sampled.LZ4;
         file.zstd = sampled.ZSTD;
-        const hasSamplePass = sampledResults.some((result) => {
-          if (result.error || result.ratioPercent === undefined || result.compressedBytes === undefined) return false;
-          return isRigidModelV2
-            ? passesRigidModelV2CompressionThreshold(
-                LARGE_FILE_SAMPLE_BYTES * sampleOffsets.length,
-                result.compressedBytes,
-              )
-            : result.ratioPercent < threshold!;
-        });
         if (!hasSamplePass) {
           addCodecWarning(file, sampledResults);
           if (sampledResults.some((result) => !result.error)) {
@@ -888,32 +1192,15 @@ const analyzeOnePack = async (
           }
           continue;
         }
-        let data: Buffer;
-        try {
-          data = await reader.read(entry.payloadOffset, entry.fileSize);
-        } catch (error) {
-          file.status = "error";
-          file.error = `Could not read payload: ${asErrorMessage(error)}`;
-          pack.errorCount++;
-          continue;
-        }
-        for (const codec of codecList) {
-          benchmarks[codec] = await benchmarkCodec(codec, data, context.codecs, options);
-        }
-      } else {
-        let data: Buffer;
-        try {
-          data = await reader.read(entry.payloadOffset, entry.fileSize);
-        } catch (error) {
-          file.status = "error";
-          file.error = `Could not read payload: ${asErrorMessage(error)}`;
-          pack.errorCount++;
-          continue;
-        }
-        for (const codec of codecList) {
-          benchmarks[codec] = await benchmarkCodec(codec, data, context.codecs, options);
-        }
       }
+      const full = await executor.benchmarkFull(entry, codecList);
+      if ("readError" in full) {
+        file.status = "error";
+        file.error = `Could not read payload: ${full.readError}`;
+        pack.errorCount++;
+        continue;
+      }
+      benchmarks = full.benchmarks;
 
       file.lz4 = benchmarks.LZ4;
       file.zstd = benchmarks.ZSTD;

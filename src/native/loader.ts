@@ -21,6 +21,32 @@ export interface NativePackReaderHandle {
   close(): void;
 }
 
+export interface NativeBenchJob {
+  id: number;
+  offset: number;
+  length: number;
+  codecs: "LZ4" | "LZ4+ZSTD";
+}
+
+export interface NativeBenchOptions {
+  threads?: number;
+  byteBudget?: number;
+  zstdLevel: number;
+}
+
+export interface NativeBenchOutcome {
+  /** Codec frame length without the 4 byte pack header. */
+  compressedLen?: number;
+  error?: string;
+}
+
+export interface NativeBenchResult {
+  id: number;
+  readError?: string;
+  lz4?: NativeBenchOutcome;
+  zstd?: NativeBenchOutcome;
+}
+
 export interface NativePackReaderClass {
   open(path: string, game: string, maxIndexBytes?: number): NativePackReaderHandle;
   openAsync(path: string, game: string, maxIndexBytes?: number): Promise<NativePackReaderHandle>;
@@ -33,6 +59,13 @@ export interface NativeBinding {
   panicForTest(): string;
   decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
   decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
+  benchmarkCompressionRanges(
+    packPath: string,
+    jobs: NativeBenchJob[],
+    options: NativeBenchOptions,
+    onProgress?: (completed: number, total: number, lastJobId: number) => void,
+    token?: NativeCancelToken,
+  ): Promise<NativeBenchResult[]>;
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
 }
@@ -47,6 +80,12 @@ const env = process.env;
 export const getNativeMode = (): NativeMode => {
   const value = env.WHMM_NATIVE?.trim().toLowerCase();
   return value === "off" || value === "compare" ? value : "on";
+};
+
+/** `WHMM_NATIVE_THREADS`: worker threads for the Rust compression benchmark; unset means the Rust default. */
+export const getNativeBenchThreads = (): number | undefined => {
+  const value = Number.parseInt(env.WHMM_NATIVE_THREADS ?? "", 10);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
 };
 
 export const getNativeCandidates = (): string[] => {

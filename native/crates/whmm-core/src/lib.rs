@@ -1,6 +1,7 @@
 //! Pure Rust core for WHMM. No Node/napi dependency so it stays unit-testable on its own.
 #![forbid(unsafe_code)]
 
+pub mod codec_bench;
 pub mod compression;
 pub mod pack;
 

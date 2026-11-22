@@ -340,3 +340,132 @@ fn core_pack_object<'env>(env: &'env Env, index: &PackIndex) -> Result<Object<'e
     out.set("trailingBytes", Buffer::from(index.trailing_bytes.clone()))?;
     Ok(out)
 }
+
+// ---- Codec benchmarking (M3) ----
+
+use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
+use whmm_core::codec_bench::{
+    benchmark_ranges, BenchError, BenchJob, BenchOptions, CodecOutcome, CodecSet, JobResult, DEFAULT_BYTE_BUDGET,
+};
+
+type ProgressArgs = FnArgs<(u32, u32, u32)>;
+type ProgressFn = ThreadsafeFunction<ProgressArgs, (), ProgressArgs, Status, false, true>;
+
+#[napi(object)]
+pub struct BenchJobInput {
+    pub id: u32,
+    pub offset: f64,
+    pub length: f64,
+    /// `"LZ4"` or `"LZ4+ZSTD"`.
+    pub codecs: String,
+}
+
+#[napi(object)]
+pub struct BenchOptionsInput {
+    pub threads: Option<u32>,
+    pub byte_budget: Option<f64>,
+    pub zstd_level: i32,
+}
+
+#[napi(object)]
+pub struct CodecBenchOutcome {
+    /// Codec frame length, without the 4 byte pack header.
+    pub compressed_len: Option<f64>,
+    pub error: Option<String>,
+}
+
+#[napi(object)]
+pub struct BenchJobOutput {
+    pub id: u32,
+    pub read_error: Option<String>,
+    pub lz4: Option<CodecBenchOutcome>,
+    pub zstd: Option<CodecBenchOutcome>,
+}
+
+fn outcome_out(o: Option<CodecOutcome>) -> Option<CodecBenchOutcome> {
+    o.map(|o| match o {
+        CodecOutcome::Compressed(n) => CodecBenchOutcome { compressed_len: Some(n as f64), error: None },
+        CodecOutcome::Failed(e) => CodecBenchOutcome { compressed_len: None, error: Some(e) },
+    })
+}
+
+fn job_out(r: JobResult) -> BenchJobOutput {
+    BenchJobOutput { id: r.id, read_error: r.read_error, lz4: outcome_out(r.lz4), zstd: outcome_out(r.zstd) }
+}
+
+pub struct BenchTask {
+    path: String,
+    jobs: Vec<BenchJob>,
+    opts: BenchOptions,
+    cancel: Arc<AtomicBool>,
+    progress: Option<ProgressFn>,
+}
+
+impl Task for BenchTask {
+    type Output = Vec<JobResult>;
+    type JsValue = Vec<BenchJobOutput>;
+
+    fn compute(&mut self) -> Result<Vec<JobResult>> {
+        guarded(|| {
+            // Throttle to ~20 calls/s; a non-blocking call never stalls a worker.
+            let started = Instant::now();
+            let last_ms = std::sync::atomic::AtomicU64::new(0);
+            let progress = self.progress.as_ref();
+            let callback = |completed: u32, total: u32, id: u32| {
+                let Some(tsfn) = progress else { return };
+                let now = started.elapsed().as_millis() as u64;
+                let previous = last_ms.load(Ordering::Relaxed);
+                if completed != total && now.saturating_sub(previous) < 50 && previous != 0 {
+                    return;
+                }
+                if last_ms.compare_exchange(previous, now.max(1), Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                    tsfn.call(FnArgs::from((completed, total, id)), ThreadsafeFunctionCallMode::NonBlocking);
+                }
+            };
+            benchmark_ranges(&self.path, &self.jobs, &self.opts, &callback, &self.cancel).map_err(|e| match e {
+                BenchError::Canceled => Error::new(Status::Cancelled, "Compression benchmark canceled"),
+                BenchError::Setup(m) => Error::new(Status::GenericFailure, m),
+            })
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Vec<JobResult>) -> Result<Vec<BenchJobOutput>> {
+        Ok(output.into_iter().map(job_out).collect())
+    }
+}
+
+/// Benchmarks byte ranges of one file in parallel on a dedicated pool. Rejects with a
+/// `Compression benchmark canceled` error when `token` is cancelled.
+#[napi]
+pub fn benchmark_compression_ranges(
+    pack_path: String,
+    jobs: Vec<BenchJobInput>,
+    options: BenchOptionsInput,
+    on_progress: Option<Function<ProgressArgs, ()>>,
+    token: Option<&CancelToken>,
+) -> Result<AsyncTask<BenchTask>> {
+    guarded(|| {
+        let mut parsed = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            let offset = limit_arg(Some(job.offset), 0, "offset")?;
+            let length = limit_arg(Some(job.length), 0, "length")?;
+            let codecs = match job.codecs.as_str() {
+                "LZ4" => CodecSet::Lz4,
+                "LZ4+ZSTD" => CodecSet::Lz4Zstd,
+                other => return Err(Error::new(Status::InvalidArg, format!("Unknown codec set: {other}"))),
+            };
+            parsed.push(BenchJob { id: job.id, offset, length, codecs });
+        }
+        let opts = BenchOptions {
+            threads: options.threads.map(|t| (t as usize).max(1)),
+            byte_budget: limit_arg(options.byte_budget, DEFAULT_BYTE_BUDGET, "byteBudget")?,
+            zstd_level: options.zstd_level,
+        };
+        let progress: Option<ProgressFn> = match on_progress {
+            Some(f) => Some(f.build_threadsafe_function::<ProgressArgs>().callee_handled::<false>().weak::<true>().build()?),
+            None => None,
+        };
+        let cancel = token.map(|t| t.flag.clone()).unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+        Ok(AsyncTask::new(BenchTask { path: pack_path, jobs: parsed, opts, cancel, progress }))
+    })
+}
