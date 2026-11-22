@@ -62,11 +62,15 @@ import {
   gameStopSchema,
   modsListSchema,
   modsSetSchema,
+  presetsGetSchema,
+  presetsListSchema,
   runAppStatus,
   runGameLaunch,
   runGameStop,
   runModsList,
   runModsSet,
+  runPresetsGet,
+  runPresetsList,
 } from "./appControl";
 import { prepareReferenceEnvironment, resolveReferenceAsset } from "./references";
 import { FilesystemPolicy, normalizeInternalPackPath } from "./filesystem";
@@ -277,6 +281,8 @@ export const operationSchemas = {
   rigid_patch: rigidPatchSchema,
   app_status: appStatusSchema,
   mods_list: modsListSchema,
+  presets_list: presetsListSchema,
+  presets_get: presetsGetSchema,
   mods_set: modsSetSchema,
   game_launch: gameLaunchSchema,
   game_stop: gameStopSchema,
@@ -1396,6 +1402,8 @@ export const operationRegistry: OperationRegistry = {
   rigid_patch: { schema: operationSchemas.rigid_patch, execute: runRigidPatch },
   app_status: { schema: operationSchemas.app_status, execute: runAppStatus },
   mods_list: { schema: operationSchemas.mods_list, execute: runModsList },
+  presets_list: { schema: operationSchemas.presets_list, execute: runPresetsList },
+  presets_get: { schema: operationSchemas.presets_get, execute: runPresetsGet },
   mods_set: { schema: operationSchemas.mods_set, execute: runModsSet },
   game_launch: { schema: operationSchemas.game_launch, execute: runGameLaunch },
   game_stop: { schema: operationSchemas.game_stop, execute: runGameStop },

@@ -12,6 +12,8 @@ import {
   type AppControlErrorCode,
   type AppControlMethod,
   type AppControlModsResult,
+  type AppControlPresetDetail,
+  type AppControlPresetsResult,
   type AppControlResponse,
   type AppControlStatus,
 } from "../appControl/protocol";
@@ -40,6 +42,10 @@ const selectionInputs = {
 export const appStatusSchema = z.object({ operation: z.literal("app_status") }).strict();
 export const modsListSchema = z
   .object({ operation: z.literal("mods_list"), enabledOnly: z.boolean().default(false), ...appInputs })
+  .strict();
+export const presetsListSchema = z.object({ operation: z.literal("presets_list"), ...appInputs }).strict();
+export const presetsGetSchema = z
+  .object({ operation: z.literal("presets_get"), preset: z.string().min(1), ...appInputs })
   .strict();
 export const modsSetSchema = z
   .object({ operation: z.literal("mods_set"), ...selectionInputs, dryRun: z.boolean().default(false), ...appInputs })
@@ -354,6 +360,21 @@ export const runModsList = async (request: z.output<typeof modsListSchema>, cont
     data: { ...data, mods: request.enabledOnly ? data.mods.filter((mod) => mod.isEnabled) : data.mods, startedApp },
     diagnostics: [],
   };
+};
+
+export const runPresetsList = async (request: z.output<typeof presetsListSchema>, context: AutomationContext) => {
+  const { result, startedApp } = await requestApp("listPresets", {}, appOptions(request), context);
+  return { data: { ...(result as AppControlPresetsResult), startedApp }, diagnostics: [] };
+};
+
+export const runPresetsGet = async (request: z.output<typeof presetsGetSchema>, context: AutomationContext) => {
+  const { result, startedApp } = await requestApp(
+    "listPresets",
+    { preset: request.preset },
+    appOptions(request),
+    context,
+  );
+  return { data: { ...(result as AppControlPresetDetail), startedApp }, diagnostics: [] };
 };
 
 export const runModsSet = async (request: z.output<typeof modsSetSchema>, context: AutomationContext) => {

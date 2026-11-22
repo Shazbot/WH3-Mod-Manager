@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { ControlError, planSelection, resolveMods, startGameOptions } from "../src/appControl/modSelection";
+import {
+  ControlError,
+  describePreset,
+  describePresets,
+  planSelection,
+  resolveMods,
+  startGameOptions,
+} from "../src/appControl/modSelection";
 import initialState from "../src/initialAppState";
 
 const createMod = (name: string, overrides: Partial<Mod> = {}): Mod => ({
@@ -159,5 +166,73 @@ describe("app control mod selection", () => {
     const state = createState(mods);
     expect(startGameOptions(state, { luaSocket: true }).isLuaSocketEnabled).toBe(true);
     expect(startGameOptions(state).isLuaSocketEnabled).toBe(false);
+  });
+
+  describe("preset queries", () => {
+    const presetMods = [
+      createMod("alpha.pack", { humanName: "Alpha", author: "Ann", categories: ["gameplay"], isInData: true }),
+      createMod("beta.pack"),
+      createMod("core.pack"),
+    ];
+    const presets = [
+      {
+        name: "Campaign",
+        version: 3,
+        mods: [
+          { name: "beta.pack", loadOrder: 0 },
+          { name: "alpha.pack" },
+          { name: "off.pack", isEnabled: false },
+          { name: "gone.pack" },
+        ],
+      },
+      { name: "Empty", mods: [] },
+    ];
+    const state = createState(presetMods, {
+      presets,
+      alwaysEnabledModNames: ["core.pack"],
+      lastSelectedPreset: presets[0],
+    });
+
+    it("summarizes each preset with counts and the last selected one", () => {
+      expect(describePresets(state)).toEqual({
+        game: "wh3",
+        presets: [
+          { name: "Campaign", version: 3, modCount: 4, enabledCount: 3, missingCount: 2, isLastSelected: true },
+          { name: "Empty", modCount: 0, enabledCount: 0, missingCount: 0, isLastSelected: false },
+        ],
+      });
+    });
+
+    it("describes entries in preset order with paths for installed mods only", () => {
+      const detail = describePreset(state, "Campaign");
+      expect(detail).toMatchObject({ name: "Campaign", version: 3, isLastSelected: true });
+      expect(detail.enabledMods).toEqual(expect.arrayContaining(["alpha.pack", "beta.pack", "core.pack"]));
+      expect(detail.enabledMods[0]).toBe("beta.pack");
+      expect(detail.mods.map((mod) => mod.name)).toEqual(["beta.pack", "alpha.pack", "off.pack", "gone.pack"]);
+      const [beta, alpha, off, gone] = detail.mods;
+      expect(beta).toMatchObject({
+        isInstalled: true,
+        hasManualLoadOrder: true,
+        path: "C:/mods/beta.pack",
+        loadOrder: 0,
+      });
+      expect(alpha).toMatchObject({
+        isEnabled: true,
+        path: "C:/mods/alpha.pack",
+        humanName: "Alpha",
+        author: "Ann",
+        categories: ["gameplay"],
+        isInData: true,
+        hasManualLoadOrder: false,
+      });
+      expect(alpha.loadOrder).toBe(detail.enabledMods.indexOf("alpha.pack"));
+      expect(off).toMatchObject({ isEnabled: false, isInstalled: false });
+      expect(gone).toMatchObject({ isEnabled: true, isInstalled: false });
+      expect(gone).not.toHaveProperty("path");
+    });
+
+    it("rejects an unknown preset", () => {
+      expect(() => describePreset(state, "Nope")).toThrow("Unknown preset: Nope");
+    });
   });
 });

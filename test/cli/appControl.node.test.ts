@@ -203,6 +203,15 @@ describeUnix("CLI app control", () => {
     expect((await run(["game", "stop", "--restart"])).exitCode).toBe(2);
   });
 
+  it("sends listPresets for presets show and rejects mod flags on presets list", async () => {
+    const requests = await serveReplies([() => ({ ok: true, result: { game: "wh3", name: "P", mods: [] } })]);
+    const { exitCode, envelope } = await run(["presets", "show", "--preset", "P", "--no-start-app"]);
+    expect(exitCode).toBe(0);
+    expect(requests[0]).toMatchObject({ method: "listPresets", params: { preset: "P" } });
+    expect(envelope.data).toMatchObject({ name: "P", startedApp: false });
+    expect((await run(["presets", "list", "--enable", "x"])).exitCode).toBe(2);
+  });
+
   it("rejects control flags on other commands and invalid combinations", async () => {
     expect((await run(["pack", "info", "x.pack", "--only", "a"])).exitCode).toBe(2);
     expect((await run(["mods", "list", "--temporary"])).exitCode).toBe(2);

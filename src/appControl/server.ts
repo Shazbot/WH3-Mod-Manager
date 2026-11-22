@@ -156,13 +156,14 @@ export const startAppControlServer = (
         `Protocol version ${String(request?.v)} is not supported; the app speaks version ${APP_CONTROL_PROTOCOL_VERSION}. Use a matching CLI.`,
       );
     if (request.method === "status") return { v: APP_CONTROL_PROTOCOL_VERSION, id, ok: true, result: status() };
-    if (!["listMods", "setMods", "launch", "stopGame"].includes(request.method))
+    if (!["listMods", "listPresets", "setMods", "launch", "stopGame"].includes(request.method))
       return failure(id, "INVALID_ARGUMENT", `Unknown method: ${String(request.method)}`);
     if (!appData.isAppControlEnabled)
       return failure(id, "DISABLED", "Command-line control is turned off in WHMM's options.");
     const window = mainWindowIfReady();
     if (!window) return failure(id, "NOT_READY", "WHMM is still loading.");
-    if (request.method === "listMods" || request.method === "setMods") return forward(window, request);
+    if (request.method === "listMods" || request.method === "listPresets" || request.method === "setMods")
+      return forward(window, request);
 
     if (isGameLaunchInProgress() || isGameRequestBusy)
       return failure(id, "CONFLICT", "A game launch or stop is already in progress.");

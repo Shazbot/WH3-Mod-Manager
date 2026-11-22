@@ -40,6 +40,8 @@ const bypassAutomationCaches = new Set<OperationName>([
   "rigid_patch",
   "app_status",
   "mods_list",
+  "presets_list",
+  "presets_get",
   "mods_set",
   "game_launch",
   "game_stop",

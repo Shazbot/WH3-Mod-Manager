@@ -9,7 +9,7 @@ export const APP_CONTROL_PROTOCOL_VERSION = 1;
 /** Written by packaged apps into their user data folder (%APPDATA%/wh3mm on Windows) so the CLI can start them. */
 export const APP_CONTROL_INFO_FILE_NAME = "app-control.json";
 
-export type AppControlMethod = "status" | "listMods" | "setMods" | "launch" | "stopGame";
+export type AppControlMethod = "status" | "listMods" | "listPresets" | "setMods" | "launch" | "stopGame";
 
 /** Which mods to enable. Identifiers match a pack name (with or without .pack), Workshop ID, or unique display name. */
 export interface AppControlModSelection {
@@ -115,6 +115,52 @@ export interface AppControlModsResult {
   enabledMods: string[];
   mods: AppControlModSummary[];
   presets: string[];
+}
+
+export interface AppControlPresetSummary {
+  name: string;
+  version?: number;
+  modCount: number;
+  enabledCount: number;
+  /** Entries with no installed mod. */
+  missingCount: number;
+  isLastSelected: boolean;
+}
+
+export interface AppControlPresetsResult {
+  game: string;
+  presets: AppControlPresetSummary[];
+}
+
+export interface AppControlPresetMod {
+  /** Pack file name. */
+  name: string;
+  /** Enabled in the preset. */
+  isEnabled: boolean;
+  isInstalled: boolean;
+  /** The preset entry has a manual load order position. */
+  hasManualLoadOrder: boolean;
+  /** Absolute path of the pack on disk; installed mods only. */
+  path?: string;
+  humanName?: string;
+  workshopId?: string;
+  author?: string;
+  categories?: string[];
+  source?: string;
+  isInData?: boolean;
+  /** Zero-based position in `enabledMods`; mods that load only. */
+  loadOrder?: number;
+}
+
+export interface AppControlPresetDetail {
+  game: string;
+  name: string;
+  version?: number;
+  isLastSelected: boolean;
+  /** Load order if the preset were applied now, including always-enabled mods. */
+  enabledMods: string[];
+  /** One per preset entry, in preset order. */
+  mods: AppControlPresetMod[];
 }
 
 export interface AppControlSelectionResult {

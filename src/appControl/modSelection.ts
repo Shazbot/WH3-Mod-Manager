@@ -2,7 +2,14 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 import appReducer, { disableAllMods, selectPreset, setAreModsEnabled, setLeadingModLoadOrder } from "../appSlice";
 import { getEnabledMods, isModAlwaysEnabled } from "../modsHelpers";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
-import type { AppControlErrorCode, AppControlLaunchOptions, AppControlModSelection } from "./protocol";
+import { isPresetModEnabled } from "../config/presetEntries";
+import type {
+  AppControlErrorCode,
+  AppControlLaunchOptions,
+  AppControlModSelection,
+  AppControlPresetDetail,
+  AppControlPresetsResult,
+} from "./protocol";
 
 /** Mod selection for the control pipe, kept free of the store so it can be tested on plain state. */
 export class ControlError extends Error {
@@ -120,6 +127,62 @@ export const planSelection = (appState: AppState, params: AppControlModSelection
         beforeOrder.filter((name) => afterSet.has(name)).join("\n"),
     },
     enabledMods: after,
+  };
+};
+
+const isLastSelected = (appState: AppState, name: string) => appState.lastSelectedPreset?.name === name;
+
+/** One summary per saved preset. */
+export const describePresets = (appState: AppState): AppControlPresetsResult => {
+  const installed = new Set(appState.currentPreset.mods.map((mod) => mod.name));
+  return {
+    game: appState.currentGame,
+    presets: appState.presets.map((preset) => ({
+      name: preset.name,
+      ...(preset.version !== undefined ? { version: preset.version } : {}),
+      modCount: preset.mods.length,
+      enabledCount: preset.mods.filter(isPresetModEnabled).length,
+      missingCount: preset.mods.filter((entry) => !installed.has(entry.name)).length,
+      isLastSelected: isLastSelected(appState, preset.name),
+    })),
+  };
+};
+
+/** One preset in detail; `enabledMods` is the load order `planSelection` gives when applying it. */
+export const describePreset = (appState: AppState, name: string): AppControlPresetDetail => {
+  const preset = appState.presets.find((candidate) => candidate.name === name);
+  // planSelection throws the unknown preset error, with the preset names.
+  const { enabledMods } = planSelection(appState, { preset: name });
+  if (!preset) throw new ControlError("VALIDATION", `Unknown preset: ${name}`);
+  const positions = new Map(enabledMods.map((modName, index) => [modName, index]));
+  const installed = new Map(appState.currentPreset.mods.map((mod) => [mod.name, mod]));
+  return {
+    game: appState.currentGame,
+    name: preset.name,
+    ...(preset.version !== undefined ? { version: preset.version } : {}),
+    isLastSelected: isLastSelected(appState, preset.name),
+    enabledMods,
+    mods: preset.mods.map((entry) => {
+      const mod = installed.get(entry.name);
+      const base = {
+        name: entry.name,
+        isEnabled: isPresetModEnabled(entry),
+        hasManualLoadOrder: entry.loadOrder != null,
+      };
+      if (!mod) return { ...base, isInstalled: false };
+      return {
+        ...base,
+        isInstalled: true,
+        path: mod.path,
+        humanName: mod.humanName,
+        workshopId: mod.workshopId,
+        author: mod.author,
+        categories: mod.categories,
+        ...(mod.sourceKind ? { source: mod.sourceKind } : {}),
+        isInData: Boolean(mod.isInData),
+        ...(positions.has(entry.name) ? { loadOrder: positions.get(entry.name) } : {}),
+      };
+    }),
   };
 };
 

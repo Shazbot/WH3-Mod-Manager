@@ -188,7 +188,7 @@ describe("WH3 MCP stdio server", () => {
     const session = await connect({ allowGameControl: true });
     try {
       const listed = await session.client.listTools();
-      expect(listed.tools).toHaveLength(29);
+      expect(listed.tools).toHaveLength(31);
       expect(listed.tools.some((tool) => tool.name === "game_stop")).toBe(true);
       expect(listed.tools.find((tool) => tool.name === "game_launch")?.inputSchema).toMatchObject({
         properties: { temporary: { type: "boolean" }, only: { type: "array" } },
@@ -202,8 +202,8 @@ describe("WH3 MCP stdio server", () => {
     const session = await connect();
     try {
       const listed = await session.client.listTools();
-      expect(listed.tools).toHaveLength(26);
-      expect(listed.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["app_status", "mods_list"]));
+      expect(listed.tools).toHaveLength(28);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["app_status", "mods_list", "presets_list", "presets_get"]));
       expect(listed.tools.some((tool) => ["mods_set", "game_launch", "game_stop"].includes(tool.name))).toBe(false);
       expect(listed.tools.find((tool) => tool.name === "pack_extract")?.inputSchema).toMatchObject({
         type: "object",

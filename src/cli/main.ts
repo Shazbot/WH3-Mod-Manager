@@ -40,6 +40,8 @@ const rootHelp = `Usage:
   whmm unit resolve --input <jsonFile>
   whmm app status
   whmm mods list [--enabled-only]
+  whmm presets list
+  whmm presets show --preset <name>
   whmm mods set [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--dry-run]
   whmm game launch [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--temporary]
     [--continue | --save <name>] [--skip-intros] [--script-logging] [--lua-socket] [--auto-start-battle | --auto-start-campaign]
@@ -105,7 +107,7 @@ Flags:
   --cache-memory-mib <1..1024> Cache memory budget (default 128)
   --no-cache           Disable all automation caches
   --cache-stats        Write cache statistics to stderr
-  --preset <name>      Apply a saved WHMM preset before other mod changes
+  --preset <name>      Apply a saved WHMM preset before other mod changes (presets show: the preset to describe)
   --only <mod>         Enable exactly these mods, disabling the rest (repeatable)
   --enable <mod>       Enable a mod (repeatable). Mods match pack name, Workshop ID, or display name
   --disable <mod>      Disable a mod (repeatable)
@@ -265,7 +267,7 @@ const ensurePositionals = (command: readonly string[], min: number, max = min): 
   }
 };
 
-/** `app status`, `mods list|set`, `game launch`: requests to the running WHMM app. */
+/** `app status`, `mods list|set`, `presets list|show`, `game launch`: requests to the running WHMM app. */
 const buildAppControlRequest = (
   command: readonly string[],
   values: CliValues,
@@ -279,17 +281,23 @@ const buildAppControlRequest = (
       ? "app_status"
       : group === "mods" && action === "list"
         ? "mods_list"
-        : group === "mods" && action === "set"
-          ? "mods_set"
-          : group === "game" && (action === "launch" || action === "relaunch")
-            ? "game_launch"
-            : group === "game" && action === "stop"
-              ? "game_stop"
-              : undefined;
+        : group === "presets" && action === "list"
+          ? "presets_list"
+          : group === "presets" && action === "show"
+            ? "presets_get"
+            : group === "mods" && action === "set"
+              ? "mods_set"
+              : group === "game" && (action === "launch" || action === "relaunch")
+                ? "game_launch"
+                : group === "game" && action === "stop"
+                  ? "game_stop"
+                  : undefined;
   if (!operation) throw new AutomationError("INVALID_ARGUMENT", `Unknown command: ${command.join(" ")}`);
   const allowed: Record<string, readonly string[]> = {
     app_status: [],
     mods_list: ["enabled-only"],
+    presets_list: [],
+    presets_get: ["preset"],
     mods_set: ["preset", "only", "enable", "disable", "order", "dry-run"],
     game_launch: [
       "preset",
@@ -315,7 +323,13 @@ const buildAppControlRequest = (
     game_stop: ["stop-timeout"],
   };
   const startFlags = ["no-start-app", "start-timeout", "app-path"];
-  for (const flag of [...allowed.game_launch, ...allowed.mods_set, ...allowed.mods_list, ...startFlags]) {
+  for (const flag of [
+    ...allowed.game_launch,
+    ...allowed.mods_set,
+    ...allowed.mods_list,
+    ...allowed.presets_get,
+    ...startFlags,
+  ]) {
     const isAllowed = allowed[operation].includes(flag) || (operation !== "app_status" && startFlags.includes(flag));
     if (values[flag as keyof CliValues] !== undefined && !isAllowed)
       throw new AutomationError("INVALID_ARGUMENT", `--${flag} is not used by ${group} ${action}`);
@@ -362,7 +376,8 @@ const buildRequest = async (
   const extra = await readInput(values.input, context);
   const common: Record<string, unknown> = { ...extra };
   const [group, action, first, second, third] = command;
-  if (group === "app" || group === "mods" || group === "game") return buildAppControlRequest(command, values, common);
+  if (group === "app" || group === "mods" || group === "game" || group === "presets")
+    return buildAppControlRequest(command, values, common);
   const appControlFlags = [
     "preset",
     "only",
@@ -389,7 +404,7 @@ const buildRequest = async (
   ] as const;
   const misplaced = appControlFlags.filter((flag) => values[flag] !== undefined);
   if (misplaced.length)
-    throw new AutomationError("INVALID_ARGUMENT", `--${misplaced[0]} requires an app, mods, or game command`);
+    throw new AutomationError("INVALID_ARGUMENT", `--${misplaced[0]} requires an app, mods, presets, or game command`);
   const assetUsers = group === "asset" && action === "users";
   const affectedDiff =
     group === "pack" && action === "diff" && Boolean(values["affected-units"] || extra.affectedUnits);

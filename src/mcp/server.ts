@@ -58,6 +58,10 @@ const descriptions: Record<OperationName, string> = {
     "Report whether the WHMM app is running, its current game, whether the game is running, and whether a launch is in progress.",
   mods_list:
     "List the mods in the running WHMM app with enabled state, load order, Workshop ID, and saved preset names. Starts WHMM unless startApp is false.",
+  presets_list:
+    "List the saved mod presets in the running WHMM app with mod count, enabled count, missing (not installed) count, and which was last selected. Read-only. Starts WHMM unless startApp is false.",
+  presets_get:
+    "Describe one saved preset in the running WHMM app: enabledMods (load order if applied now, including always-enabled mods) and every preset entry in order with enabled state, installed state, on-disk pack path, display name, Workshop ID, author, categories, and source. Read-only. Starts WHMM unless startApp is false.",
   mods_set:
     "Change which mods are enabled in the running WHMM app: apply a preset, enable exactly a set (only), enable/disable mods by pack name, Workshop ID, or display name, or set the load order (order: listed mods are enabled and load first in that sequence; other manual positions are cleared). Returns enabledMods in load order. Saves like a UI change; use dryRun to preview.",
   game_launch:

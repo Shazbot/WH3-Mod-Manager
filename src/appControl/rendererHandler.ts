@@ -1,7 +1,7 @@
 import store from "../store";
 import { createOnGameStartPreset } from "../appSlice";
 import { isModAlwaysEnabled } from "../modsHelpers";
-import { ControlError, enabledNames, planSelection, startGameOptions } from "./modSelection";
+import { ControlError, describePreset, describePresets, enabledNames, planSelection, startGameOptions } from "./modSelection";
 import {
   APP_CONTROL_PROTOCOL_VERSION,
   type AppControlLaunchParams,
@@ -123,6 +123,10 @@ const handle = (request: AppControlRequest): unknown => {
   switch (request.method) {
     case "listMods":
       return listMods();
+    case "listPresets":
+      return typeof params.preset === "string"
+        ? describePreset(store.getState().app, params.preset)
+        : describePresets(store.getState().app);
     case "setMods":
       return setMods(params as AppControlSetModsParams);
     case "launch":
