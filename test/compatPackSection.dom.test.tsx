@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import CompatCollapsibleSection from "../src/components/CompatCollapsibleSection";
 
 describe("CompatCollapsibleSection", () => {
-  it("starts collapsed and can be opened", () => {
+  it("starts collapsed, mounts its body only once opened", async () => {
     render(
       <CompatCollapsibleSection title="example.pack">
         <span>diagnostic result</span>
@@ -14,11 +14,11 @@ describe("CompatCollapsibleSection", () => {
 
     const details = screen.getByText("example.pack").closest("details") as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect(screen.queryByText("diagnostic result")).not.toBeVisible();
+    expect(screen.queryByText("diagnostic result")).toBeNull();
 
     fireEvent.click(screen.getByText("example.pack"));
 
     expect(details.open).toBe(true);
-    expect(screen.getByText("diagnostic result")).toBeVisible();
+    expect(await screen.findByText("diagnostic result")).toBeVisible();
   });
 });

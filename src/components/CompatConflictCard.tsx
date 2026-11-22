@@ -73,7 +73,9 @@ const CompatConflictCard = ({
   );
 
   return (
-    <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800/50">
+    // content-visibility lets the browser skip layout and paint for off-screen cards; an open Files
+    // section can hold thousands of them.
+    <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs [content-visibility:auto] [contain-intrinsic-size:auto_200px] dark:border-gray-700 dark:bg-gray-800/50">
       <div className="border-b border-gray-200 px-3 py-2.5 dark:border-gray-700">
         {headingLabel && (
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
