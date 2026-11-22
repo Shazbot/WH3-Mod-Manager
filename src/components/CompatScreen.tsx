@@ -491,7 +491,7 @@ const CompatScreen = memo(() => {
                 </select>
               </label>
             </div>
-            <Tabs.Group style="underline">
+            <Tabs.Group style="underline" renderActiveOnly>
               <Tabs.Item active={true} title={`${localized.files} (${numPackFileCollisions})`}>
                 <div className="leading-relaxed dark:text-gray-300 relative">
                   {filteredDisplayPackFileCollisions.length == 0 ? (

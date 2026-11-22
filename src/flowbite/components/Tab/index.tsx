@@ -28,6 +28,8 @@ export type TabItemStatus = "active" | "notActive";
 
 export interface TabsProps extends PropsWithChildren<Omit<ComponentProps<"div">, "className" | "style">> {
   style?: keyof TabStyles;
+  /** Mount only the active panel's children; inactive panels are unmounted and lose their state. */
+  renderActiveOnly?: boolean;
 }
 
 interface TabEventProps {
@@ -38,7 +40,7 @@ interface TabKeyboardEventProps extends TabEventProps {
   event: KeyboardEvent<HTMLButtonElement>;
 }
 
-export const TabsComponent: FC<TabsProps> = ({ children, style = "default", ...rest }) => {
+export const TabsComponent: FC<TabsProps> = ({ children, style = "default", renderActiveOnly = false, ...rest }) => {
   const theme = useTheme().theme.tab;
   const theirProps = excludeClassName(rest);
 
@@ -139,7 +141,7 @@ export const TabsComponent: FC<TabsProps> = ({ children, style = "default", ...r
             role="tabpanel"
             tabIndex={0}
           >
-            {tab.children}
+            {(!renderActiveOnly || index === activeTab) && tab.children}
           </div>
         ))}
       </div>
