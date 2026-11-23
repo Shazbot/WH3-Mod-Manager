@@ -1,0 +1,14 @@
+[package]
+name = "whmm-compat"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+whmm-core = { path = "../whmm-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+rayon = "1"
+log = "0.4"

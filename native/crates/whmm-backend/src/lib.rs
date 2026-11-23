@@ -4,6 +4,7 @@
 mod backend;
 pub mod bindings;
 pub mod commands;
+mod compat;
 mod error;
 pub mod events;
 pub mod log_bridge;

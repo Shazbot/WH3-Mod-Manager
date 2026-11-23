@@ -8,7 +8,7 @@ fn schema(types: &[FieldType]) -> DbVersion {
         fields: types
             .iter()
             .enumerate()
-            .map(|(i, t)| DbField { name: format!("f{i}"), field_type: t.clone(), is_key: i == 0 })
+            .map(|(i, t)| DbField { name: format!("f{i}"), field_type: t.clone(), is_key: i == 0, is_reference: None })
             .collect(),
     }
 }

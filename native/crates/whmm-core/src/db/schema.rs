@@ -82,6 +82,9 @@ pub struct DbField {
     pub field_type: FieldType,
     #[serde(default)]
     pub is_key: bool,
+    /// `[table, field]` of the referenced key (the table name without the `_tables` suffix), when the field is a reference.
+    #[serde(default)]
+    pub is_reference: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

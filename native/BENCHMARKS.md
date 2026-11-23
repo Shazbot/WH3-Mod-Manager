@@ -208,3 +208,17 @@ The index opens in about the same time because both sides are dominated by zstd 
 | full_moon per pack batches incl. pool start-up (the study loop) | 1.47 s |
 
 full_moon builds a full syntax tree with trivia, so it is about 2x slower than luaparse per thread and scales only about 4x on 12 threads (allocation heavy). End to end the gain over luaparse is about 2x wall clock, not an order of magnitude; the main motivation for it would be getting the work off the JS thread, not speed.
+
+## Compat check engine (S1b-1)
+
+`WHMM_FIDELITY=1 vitest test/modCompat/compatRustParity.node.test.ts` (add `WHMM_COMPAT_VANILLA_SCRIPTS=1` for the vanilla option). The 14 profiling mods (9.8 GB of pack files, mostly audio that is only indexed; 12,900 XML-ish and 370 Lua files) plus 240 vanilla packs; TypeScript is `loadCompatPacks` (index + tables + scripts of the mods, vanilla index and the referenced vanilla tables) plus `getCompatData` (the nested checks, native XML prefetch included); Rust is one `compat_check` command through the real addon (loading, every check, JSON, headless transport; no table reference resolution on either side of the comparison below). Cold is the first run in the process, warm the second. Windows, 12 threads.
+
+| Scenario | TS load | TS checks | TS total | Rust total |
+| --- | --- | --- | --- | --- |
+| Default, cold | 2.8 to 3.8 s | 2.4 to 3.0 s | 5.3 to 6.3 s | 2.0 to 2.2 s |
+| Default, warm | 2.6 to 2.8 s | 2.2 to 2.6 s | 4.9 to 5.4 s | 2.2 to 2.4 s |
+| Vanilla scripts + XML, cold | 2.6 s + 5.9 s vanilla text | 8.4 s | 16.9 s | 6.7 s |
+| Vanilla scripts + XML, warm | 2.7 s + 7.1 s vanilla text | 5.8 s | 15.6 s | 6.0 s |
+
+TS load includes parsing the vanilla tables the references need (about 1.3 s of that is the `db.pack` read); `getCompatData` in TS has the reference resolution (S1b-2) in it, Rust does not yet, so the comparison slightly favours Rust. Rust phase trace (`WHMM_COMPAT_TRACE=1`, default scenario): open packs 70 ms, per-pack tables + text analysis 1.6 to 1.9 s (the slowest pack, `ovn_araby`, spends 470 ms on a batch of 140 large XML files and 950 ms in all; the others are 15 to 210 ms), vanilla tables 25 ms, registries and unique ids 20 ms, file reference filter 40 ms, file collisions 35 ms, table collisions 60 ms. The wall time is the slowest pack's XML batch, not the thread count. Serving the vanilla numeric-id tables from the WDBC cache instead of `db.pack` saves nothing visible here (6 small tables).
+

@@ -235,7 +235,7 @@ fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&
 
 /// The LOC schema (`LocFields` in `src/packFileTypes.ts`): key and text StringU16, tooltip Boolean.
 pub fn loc_version() -> DbVersion {
-    let field = |name: &str, field_type: FieldType| DbField { name: name.to_string(), field_type, is_key: true };
+    let field = |name: &str, field_type: FieldType| DbField { name: name.to_string(), field_type, is_key: true, is_reference: None };
     DbVersion {
         version: 1,
         fields: vec![field("key", FieldType::StringU16), field("text", FieldType::StringU16), field("tooltip", FieldType::Boolean)],

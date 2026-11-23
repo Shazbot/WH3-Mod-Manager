@@ -445,3 +445,109 @@ mod vanilla_pack_cache_tests {
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 }
+
+mod compat_tests {
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::{json, Value};
+
+    use crate::{Backend, EventSink};
+
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<(String, String)>>);
+
+    impl EventSink for Recorder {
+        fn emit(&self, name: &str, payload_json: String) {
+            self.0.lock().unwrap().push((name.to_string(), payload_json));
+        }
+    }
+
+    fn pack_bytes(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        let mut index = Vec::new();
+        for (name, payload) in files {
+            index.extend_from_slice(&(payload.len() as i32).to_le_bytes());
+            index.push(0);
+            index.extend_from_slice(name.as_bytes());
+            index.push(0);
+        }
+        let mut out = b"PFH5".to_vec();
+        for n in [3i32, 0, 0, files.len() as i32, index.len() as i32] {
+            out.extend_from_slice(&n.to_le_bytes());
+        }
+        out.extend_from_slice(&[0xff, 0xff, 0xff, 0x7f]);
+        out.extend_from_slice(&index);
+        for (_, payload) in files {
+            out.extend_from_slice(payload);
+        }
+        out
+    }
+
+    fn setup(tag: &str) -> (std::path::PathBuf, Vec<String>, String) {
+        let dir = std::env::temp_dir().join(format!("whmm-backend-compat-{}-{tag}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut paths = Vec::new();
+        for name in ["a.pack", "b.pack"] {
+            let path = dir.join(name);
+            std::fs::write(&path, pack_bytes(&[("shared.txt", vec![1, 2]), ("ui\\bad.xml", b"<a><b></a>".to_vec())])).unwrap();
+            paths.push(path.to_string_lossy().into_owned());
+        }
+        let schema = dir.join("schema.json.zst");
+        let json = br#"{"definitions":{}}"#;
+        std::fs::write(&schema, whmm_core::zstd_codec::compress(json, 3).unwrap()).unwrap();
+        (dir, paths, schema.to_string_lossy().into_owned())
+    }
+
+    #[tokio::test]
+    async fn compat_check_round_trip_with_progress_events() {
+        let rec = Arc::new(Recorder::default());
+        let backend = Backend::new("t", rec.clone());
+        let (dir, paths, schema) = setup("ok");
+        let args = json!({ "modPackPaths": paths, "vanillaPackPaths": [], "game": "wh3", "schemaPath": schema });
+        let out = backend.call("compat_check", &args.to_string(), Some("c1")).await.unwrap();
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["packFileCollisions"].as_array().unwrap().len(), 4); // shared.txt and bad.xml, both directions
+        assert_eq!(v["packFileAnalysisErrors"]["a.pack"]["ui\\bad.xml"][0]["lineNum"], 1);
+        assert_eq!(v["missingTableReferences"], json!({}));
+        assert_eq!(v["xmlFallbackFiles"], json!([]));
+        let events = rec.0.lock().unwrap();
+        assert!(events.iter().all(|(name, _)| name == "compat_progress"));
+        let last: Value = serde_json::from_str(&events.last().unwrap().1).unwrap();
+        assert_eq!(last["type"], "TableKeys");
+        assert_eq!(last["requestId"], "c1");
+        assert_eq!(last["maxIndex"], 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn compat_check_argument_errors_and_cancel() {
+        let backend = Backend::new("t", Arc::new(Recorder::default()));
+        let (dir, paths, schema) = setup("err");
+        let call = |args: Value| {
+            let backend = backend.clone();
+            async move { backend.call("compat_check", &args.to_string(), None).await }
+        };
+        let e = call(json!({ "modPackPaths": [], "vanillaPackPaths": [], "game": "nope", "schemaPath": schema })).await.unwrap_err();
+        assert_eq!(e.code, "INVALID_ARGS");
+        let e = call(json!({ "modPackPaths": [], "vanillaPackPaths": [], "game": "wh3" })).await.unwrap_err();
+        assert_eq!(e.code, "INVALID_ARGS");
+        assert!(e.message.contains("schemaPath"));
+        let e = call(json!({ "modPackPaths": ["Z:\\missing.pack"], "vanillaPackPaths": [], "game": "wh3", "schemaPath": schema })).await.unwrap_err();
+        assert_eq!(e.code, "INTERNAL");
+        assert!(e.message.contains("not found"));
+        // Already cancelled by the time the engine starts checking.
+        let args = json!({ "modPackPaths": paths, "vanillaPackPaths": [], "game": "wh3", "schemaPath": schema });
+        let running = {
+            let backend = backend.clone();
+            let args = args.to_string();
+            tokio::spawn(async move { backend.call("compat_check", &args, Some("cancel-me")).await })
+        };
+        backend.cancel("cancel-me");
+        let result = running.await.unwrap();
+        // The cancel may land before or after the (tiny) check finishes; either way no panic and a valid outcome.
+        match result {
+            Ok(_) => {}
+            Err(e) => assert_eq!(e.code, "CANCELLED"),
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

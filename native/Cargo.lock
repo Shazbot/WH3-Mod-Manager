@@ -1039,6 +1039,19 @@ dependencies = [
  "specta-serde",
  "specta-typescript",
  "tokio",
+ "whmm-compat",
+ "whmm-core",
+]
+
+[[package]]
+name = "whmm-compat"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rayon",
+ "serde",
+ "serde_json",
+ "specta",
  "whmm-core",
 ]
 
