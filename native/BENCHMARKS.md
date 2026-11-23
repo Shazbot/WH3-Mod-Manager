@@ -75,7 +75,7 @@ Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim
 
 ## Vanilla DB and loc cache builders (Milestone 6)
 
-`node scripts/benchmark-native-vanilla-caches.mjs [data dir] [runs]`. Builds the real WH3 `WDBC` (every table of `db.pack`) and `WLCC` (`local_en.pack`) in memory, TypeScript against Rust, median of 3 after a warm-up, ms. Windows, release build, warm OS cache, 12 hardware threads (Rust pool of 8). The TypeScript DB path is the production one (`readPayload` + `parseDbTable` + `buildVanillaDbCacheFromTables`, including the gzip of the metadata block); the Rust DB path includes the same TypeScript framing (JSON parse of the metadata, gzip, concatenation). The loc path reads, parses and builds in both.
+(Historical: the script was removed together with the TypeScript builders it compared against.) `node scripts/benchmark-native-vanilla-caches.mjs [data dir] [runs]`. Builds the real WH3 `WDBC` (every table of `db.pack`) and `WLCC` (`local_en.pack`) in memory, TypeScript against Rust, median of 3 after a warm-up, ms. Windows, release build, warm OS cache, 12 hardware threads (Rust pool of 8). The TypeScript DB path is the production one (`readPayload` + `parseDbTable` + `buildVanillaDbCacheFromTables`, including the gzip of the metadata block); the Rust DB path includes the same TypeScript framing (JSON parse of the metadata, gzip, concatenation). The loc path reads, parses and builds in both.
 
 | Cache | Size | Contents | TS ms | Rust ms | Speedup | Byte-identical |
 | --- | --- | --- | --- | --- | --- | --- |

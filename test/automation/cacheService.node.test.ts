@@ -20,7 +20,7 @@ import {
 } from "../../src/packCore";
 import { LocVersion, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { getCanonicalFileIdentity } from "../../src/vanillaCacheIdentity";
-import { buildVanillaDbCacheFromTables } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCacheFromTables } from "../helpers/tsVanillaCacheBuilders";
 import { createFileSource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import {
   VANILLA_DB_CACHE_DECODER_REVISION,
@@ -32,8 +32,9 @@ import {
   VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT,
   VANILLA_LOC_UNKNOWN_ROW_INDEX,
 } from "../../src/vanillaLocCache/format";
-import { buildVanillaLocCacheBytes } from "../../src/vanillaLocCache/build";
-import { indexExactVanillaLocPackSet, readExactVanillaLocEntries } from "../../src/vanillaLocCache/exactSource";
+import { getNativeBinding, requireNativeBinding } from "../../src/native/loader";
+import { buildVanillaLocCacheBytesNative } from "../../src/vanillaLocCache/nativeBuild";
+import { indexExactVanillaLocPackSet } from "../../src/vanillaLocCache/exactSource";
 import { getVanillaLocCacheFilePath, getVanillaLocCacheIdentity } from "../../src/vanillaLocCache/identity";
 import { getSchemaFilePath, getSchemaForGame } from "../../src/schema";
 
@@ -170,6 +171,9 @@ const makeGuiDbCache = (packPath: string, directory: string, includeTarget = tru
   return path.join(directory, "vanilla-db-cache-wh3.bin");
 };
 
+// The persistent caches are built by the native addon only; without it the service reads from the sources.
+const nativeAvailable = !!getNativeBinding();
+
 describe("automation cache service", () => {
   it("uses the default schema file identity in source tests and caps readers at eight", async () => {
     const root = workspace();
@@ -296,7 +300,7 @@ describe("automation cache service", () => {
     }
   });
 
-  it("returns immutable typed rows and persists a cold request as a one-table cache", async () => {
+  it.skipIf(!nativeAvailable)("returns immutable typed rows and persists a cold request as a one-table cache", async () => {
     const root = workspace();
     const packPath = path.join(root, "db.pack");
     const cacheDir = path.join(root, "cache");
@@ -405,7 +409,7 @@ describe("automation cache service", () => {
     expect(fs.existsSync(cacheDir)).toBe(false);
   });
 
-  it("persists managed raw LOC with an identity stamp and reopens it in a fresh service", async () => {
+  it.skipIf(!nativeAvailable)("persists managed raw LOC with an identity stamp and reopens it in a fresh service", async () => {
     const root = workspace();
     const packPath = path.join(root, "local.pack");
     const cacheDir = path.join(root, "cache");
@@ -649,7 +653,7 @@ describe("automation cache service", () => {
     expect(cache.stats().entries.typedTables).toBe(3);
   });
 
-  it("reopens a managed table cache when the pack stores its path with forward slashes", async () => {
+  it.skipIf(!nativeAvailable)("reopens a managed table cache when the pack stores its path with forward slashes", async () => {
     const root = workspace();
     const packPath = path.join(root, "slash-path.pack");
     const cacheDir = path.join(root, "cache");
@@ -680,7 +684,7 @@ describe("automation cache service", () => {
     expect(second.stats().sourceFallbacks).toBe(0);
   });
 
-  it("uses per-file LOC views without a DB schema and exposes exact raw provenance under a pinned lease", async () => {
+  it.skipIf(!nativeAvailable)("uses per-file LOC views without a DB schema and exposes exact raw provenance under a pinned lease", async () => {
     const root = workspace();
     const firstPack = path.join(root, "local_a.pack");
     const secondPack = path.join(root, "local_b.pack");
@@ -728,7 +732,7 @@ describe("automation cache service", () => {
     expect(cache.stats().readerCount).toBe(0);
   });
 
-  it("normalizes away no-LOC packs for GUI LOC cache reuse, then includes them when they gain LOC files", async () => {
+  it.skipIf(!nativeAvailable)("normalizes away no-LOC packs for GUI LOC cache reuse, then includes them when they gain LOC files", async () => {
     const root = workspace();
     const dbPack = path.join(root, "db.pack");
     const locPack = path.join(root, "local_en.pack");
@@ -742,8 +746,7 @@ describe("automation cache service", () => {
     );
 
     const guiPackSet = indexExactVanillaLocPackSet([locPack], "wh3", "gui");
-    const guiEntries = await readExactVanillaLocEntries(guiPackSet);
-    const guiBytes = buildVanillaLocCacheBytes(guiEntries);
+    const guiBytes = await buildVanillaLocCacheBytesNative(requireNativeBinding("cacheService test"), guiPackSet);
     const guiFile = getVanillaLocCacheFilePath(guiDir, "wh3", [locPack]);
     fs.writeFileSync(guiFile, guiBytes);
     fs.writeFileSync(
@@ -795,7 +798,7 @@ describe("automation cache service", () => {
     expect(cache.stats().misses.locReaders).toBe(2);
   });
 
-  it("keeps cache writes inside write roots and warns once when they are denied", async () => {
+  it.skipIf(!nativeAvailable)("keeps cache writes inside write roots and warns once when they are denied", async () => {
     const root = workspace();
     const packPath = path.join(root, "db.pack");
     const cacheDir = path.join(root, "cache");
@@ -1005,7 +1008,7 @@ describe("automation cache service", () => {
     }
   });
 
-  it("propagates cancellation from LOC enumeration and releases its reader lease", async () => {
+  it.skipIf(!nativeAvailable)("propagates cancellation from LOC enumeration and releases its reader lease", async () => {
     const root = workspace();
     const packPath = path.join(root, "local.pack");
     await writeRawPack(

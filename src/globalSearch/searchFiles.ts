@@ -22,8 +22,6 @@ export interface PackFilesPrefilter {
   run: PackPrefilter;
   /** Normalized names the visitor is restricted to (vanilla winning files). */
   onlyNames?: readonly string[];
-  /** Read every file anyway and warn when a file claimed to have no match produced a result. */
-  compare?: boolean;
 }
 
 export const searchPackFiles = async (
@@ -52,15 +50,9 @@ export const searchPackFiles = async (
           onlyNames: prefilter.onlyNames,
         })
       : undefined;
-  const skipUnread = noMatch !== undefined && !prefilter?.compare;
-  const warnIfClaimed = (name: string, matchCount: number) => {
-    if (noMatch?.has(name) && matchCount > 0) {
-      console.warn(`global search prefilter: ${packPath}: ${name} was claimed to have no match but has ${matchCount}`);
-    }
-  };
   await forEachPackedFileBuffer(
     packPath,
-    skipUnread
+    noMatch
       ? (name) => {
           if (!isWanted(name)) return false;
           if (!noMatch.has(name)) return true;
@@ -75,7 +67,6 @@ export const searchPackFiles = async (
       const isRigid = isRigidModelPath(lowerName);
       if (isRigid) {
         const scan = scanBytesForMatches(buffer, context.matcher, { maxMatches: context.maxResultsPerFile });
-        warnIfClaimed(packedFile.name, scan.length);
         if (scan.truncated) context.markTruncated();
         for (const match of scan) {
           const result: GlobalSearchRigidModelResult = {
@@ -100,7 +91,6 @@ export const searchPackFiles = async (
         const scan = scanTextForMatches(decodePackedTextBuffer(buffer), context.matcher, {
           maxMatches: context.maxResultsPerFile,
         });
-        warnIfClaimed(packedFile.name, scan.length);
         if (scan.truncated) context.markTruncated();
         for (const match of scan) {
           const result: GlobalSearchTextResult = {

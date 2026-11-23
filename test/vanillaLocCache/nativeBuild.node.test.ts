@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as crypto from "crypto";
 import * as fs from "fs";
 import * as nodePath from "path";
 import * as os from "os";
 
-import { getNativeBinding } from "../../src/native/loader";
-import { buildVanillaLocCacheBytes } from "../../src/vanillaLocCache/build";
-import { indexExactVanillaLocPackSet, readExactVanillaLocEntries } from "../../src/vanillaLocCache/exactSource";
+import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { indexExactVanillaLocPackSet } from "../../src/vanillaLocCache/exactSource";
 import { buildVanillaLocCacheBytesNative, buildVanillaLocCacheExact } from "../../src/vanillaLocCache/nativeBuild";
 import { createMemorySource, openVanillaLocCache } from "../../src/vanillaLocCache/read";
 import { locTable, writePack } from "../helpers/vanillaCacheSynthetic";
+import { ASTRAL, BMP_HIGH, dumpLocCache, writeLocPacks } from "../helpers/vanillaLocCacheFixtures";
+import goldens from "../fixtures/vanillaCacheGoldens.json";
 
 const binding = getNativeBinding();
+const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
 
 let directory: string;
 beforeEach(() => {
@@ -18,118 +21,78 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
 
-const ASTRAL = "\u{1F600}";
-const BMP_HIGH = "\uFF61";
-
-const manyRows = (prefix: string, count: number) =>
-  Array.from({ length: count }, (_, i) => [`${prefix}_prefix_${String(Math.floor(i / 3)).padStart(4, "0")}_${i}`, `v${i}`] as const);
-
-const writePacks = async (extraEntries: Array<{ name: string; buffer: Buffer }> = []) => {
-  const first = await writePack(directory, "local_en.pack", [
-    {
-      name: "text\\db\\b_first.loc",
-      buffer: locTable([
-        ["shared_key", "first"],
-        ["only_first", ""],
-        ["", "dropped: empty key"],
-        ["unicode_ключ_日本", "値 ✓ ñ"],
-        [`astral_${ASTRAL}`, "astral"],
-        [`bmp_${BMP_HIGH}`, "bmp"],
-        ...manyRows("many", 200),
-      ]),
-    },
-    { name: "text\\db\\a_second.loc", buffer: locTable([["shared_key", "second wins in-pack order"], ["only_second", "x"]]) },
-    { name: "text\\db\\empty.loc", buffer: locTable([]) },
-    { name: "text\\notes.txt", buffer: Buffer.from("not a loc") },
-    ...extraEntries,
-  ]);
-  const second = await writePack(directory, "local_de.pack", [
-    {
-      name: "text\\db\\z_override.loc",
-      buffer: locTable([["shared_key", "override"], ["only_first", "overridden"], [`astral_${ASTRAL}`, ""], ["new_key", "n"]]),
-    },
-  ]);
-  return [first, second];
-};
-
 describe.skipIf(!binding)("native vanilla LOC cache build", () => {
+  // Goldens: the output of the former TypeScript builder (`buildVanillaLocCacheBytes`) on these inputs.
   for (const order of ["gui", "packIndex"] as const) {
-    it(`is byte-identical to the TypeScript build (${order} order)`, async () => {
-      const packSet = indexExactVanillaLocPackSet(await writePacks(), "wh3", order);
-      const entries = await readExactVanillaLocEntries(packSet);
-      const expected = buildVanillaLocCacheBytes(entries);
+    it(`is byte-identical to the frozen TypeScript golden (${order} order)`, async () => {
+      const packSet = indexExactVanillaLocPackSet(await writeLocPacks(directory), "wh3", order);
       const actual = await buildVanillaLocCacheBytesNative(binding!, packSet);
-      expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+      // The raw bytes embed the temp pack path (source labels), so the golden pins the decoded entries.
+      const dump = dumpLocCache(actual, fs.realpathSync.native(directory));
+      expect(JSON.parse(dump).count).toBe(goldens.loc[order].count);
+      expect(sha256(Buffer.from(dump))).toBe(goldens.loc[order].dumpSha256);
 
       const reader = openVanillaLocCache(createMemorySource(actual));
       expect(reader).toBeDefined();
-      const reference = openVanillaLocCache(createMemorySource(expected))!;
-      for (const key of ["shared_key", "only_first", "only_second", "new_key", "unicode_ключ_日本", `astral_${ASTRAL}`, `bmp_${BMP_HIGH}`, "many_prefix_0001_4", ""]) {
-        expect(reader!.get(key)).toEqual(reference.get(key));
-      }
       expect(reader!.get("shared_key")).toBe("override");
       expect(reader!.get("only_second")).toBe("x");
+      expect(reader!.get("only_first")).toBe("overridden");
+      expect(reader!.get("new_key")).toBe("n");
+      expect(reader!.get("unicode_ключ_日本")).toBe("値 ✓ ñ");
+      expect(reader!.get(`astral_${ASTRAL}`)).toBe("");
+      expect(reader!.get(`bmp_${BMP_HIGH}`)).toBe("bmp");
+      expect(reader!.get("many_prefix_0001_4")).toBe("v4");
+      expect(reader!.get("")).toBeUndefined();
       reader!.close();
-      reference.close();
     });
   }
 
   it("handles an empty pack set and packs without loc entries", async () => {
     const empty = await writePack(directory, "empty.pack", [{ name: "text\\x.txt", buffer: Buffer.from("x") }]);
     const packSet = indexExactVanillaLocPackSet([empty], "wh3", "gui");
-    const expected = buildVanillaLocCacheBytes(await readExactVanillaLocEntries(packSet));
     const actual = await buildVanillaLocCacheBytesNative(binding!, packSet);
-    expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+    expect(sha256(actual)).toBe(goldens.loc.noLocEntries.sha256);
+    expect(actual.length).toBe(goldens.loc.noLocEntries.length);
     const none = indexExactVanillaLocPackSet([], "wh3", "gui");
     const noneActual = await buildVanillaLocCacheBytesNative(binding!, none);
-    expect(Buffer.from(noneActual).equals(Buffer.from(buildVanillaLocCacheBytes([])))).toBe(true);
+    expect(sha256(noneActual)).toBe(goldens.loc.noPacks.sha256);
   });
 
-  it("falls back to TypeScript for a lone surrogate, and honours off and compare modes", async () => {
-    const packs = await writePacks([{ name: "text\\db\\surrogate.loc", buffer: locTable([["lone", [0xd800]]]) }]);
+  it("rejects a lone surrogate instead of falling back, and builds through the runtime wrapper", async () => {
+    const packs = await writeLocPacks(directory, [
+      { name: "text\\db\\surrogate.loc", buffer: locTable([["lone", [0xd800]]]) },
+    ]);
     const packSet = indexExactVanillaLocPackSet(packs, "wh3", "gui");
-    const readEntries = () => readExactVanillaLocEntries(packSet);
-    const runtime = { binding, readEntries, isCancelled: () => false };
-    const warn = console.warn;
-    console.warn = () => undefined;
-    try {
-      await expect(buildVanillaLocCacheExact(packSet, { ...runtime, mode: "on" })).rejects.toThrow(
-        "Vanilla loc cache strings must contain well-formed UTF-16",
-      );
-    } finally {
-      console.warn = warn;
-    }
+    await expect(buildVanillaLocCacheExact(packSet, { isCancelled: () => false })).rejects.toThrow();
 
-    const good = indexExactVanillaLocPackSet(await writePacks(), "wh3", "gui");
-    const goodRuntime = { binding, readEntries: () => readExactVanillaLocEntries(good), isCancelled: () => false };
-    const expected = buildVanillaLocCacheBytes(await readExactVanillaLocEntries(good));
-    const warnings: unknown[][] = [];
-    console.warn = (...args: unknown[]) => void warnings.push(args);
-    try {
-      for (const mode of ["on", "off", "compare"] as const) {
-        const bytes = await buildVanillaLocCacheExact(good, { ...goodRuntime, mode });
-        expect(Buffer.from(bytes!).equals(Buffer.from(expected))).toBe(true);
-      }
-      // Without a pack set only TypeScript can build.
-      const withoutPackSet = await buildVanillaLocCacheExact(undefined, { ...goodRuntime, mode: "on" });
-      expect(Buffer.from(withoutPackSet!).equals(Buffer.from(expected))).toBe(true);
-      expect(warnings).toEqual([]);
-    } finally {
-      console.warn = warn;
-    }
+    const good = indexExactVanillaLocPackSet(await writeLocPacks(nodePath.join(directory, "second")), "wh3", "gui");
+    const bytes = await buildVanillaLocCacheExact(good, { isCancelled: () => false });
+    const dump = dumpLocCache(bytes!, fs.realpathSync.native(nodePath.join(directory, "second")));
+    expect(sha256(Buffer.from(dump))).toBe(goldens.loc.gui.dumpSha256);
   });
 
   it("rejects when cancelled", async () => {
-    const packSet = indexExactVanillaLocPackSet(await writePacks(), "wh3", "gui");
+    const packSet = indexExactVanillaLocPackSet(await writeLocPacks(directory), "wh3", "gui");
     const token = new binding!.CancelToken();
     token.cancel();
     await expect(buildVanillaLocCacheBytesNative(binding!, packSet, token)).rejects.toThrow(/canceled/);
-    const cancelled = await buildVanillaLocCacheExact(packSet, {
-      binding,
-      mode: "on",
-      readEntries: () => readExactVanillaLocEntries(packSet),
-      isCancelled: () => true,
-    });
-    expect(cancelled).toBeUndefined();
+    expect(await buildVanillaLocCacheExact(packSet, { isCancelled: () => true })).toBeUndefined();
+  });
+});
+
+describe("native vanilla LOC cache build without the addon", () => {
+  const env = process.env;
+  afterEach(() => {
+    delete env.WHMM_NATIVE;
+    resetNativeBindingForTests();
+  });
+
+  it("throws the clear requireNativeBinding error under WHMM_NATIVE=off", async () => {
+    env.WHMM_NATIVE = "off";
+    resetNativeBindingForTests();
+    const none = indexExactVanillaLocPackSet([], "wh3", "gui");
+    await expect(buildVanillaLocCacheExact(none, { isCancelled: () => false })).rejects.toThrow(
+      /The vanilla localisation cache build needs the WHMM native addon/,
+    );
   });
 });

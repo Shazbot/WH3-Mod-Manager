@@ -6,10 +6,10 @@ import * as path from "node:path";
 import * as util from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
+import { diffXmlCheckResults } from "../helpers/xmlCheckDiff";
 import { readPackIndex, readPayload } from "../../src/packCore/packFile";
 import {
   computeXmlCheckJs,
-  diffXmlCheckResults,
   packFileAnalysisErrors,
   xmlCheckKindForName,
   type XmlCheckResult,
@@ -18,6 +18,7 @@ import { emptyAllCompatDataCollections } from "../../src/modCompat/packFileCompa
 import { findPackTableReferencesOptimized } from "../../src/modCompat/missingDBTableReferences";
 import { findMissingFileReferences } from "../../src/modCompat/fileToFileReferences";
 import { loadCompatPacks, GAME_DIR } from "../helpers/compatPacks";
+import { findPackTableReferencesOptimizedReference } from "../helpers/missingRefsReference";
 
 const env = process.env;
 const enabled = env.WHMM_FIDELITY === "1" && fs.existsSync(GAME_DIR) && !!getNativeBinding();
@@ -104,12 +105,14 @@ describe.skipIf(!enabled)("native XML checks on real data", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
       const run = (mode: "off" | "on") => {
-        env.WHMM_NATIVE = mode;
         restoreText();
         emptyAllCompatDataCollections();
         logs.length = 0;
         const start = performance.now();
-        const refs = findPackTableReferencesOptimized(packsData);
+        const refs =
+          mode === "off"
+            ? findPackTableReferencesOptimizedReference(packsData)
+            : findPackTableReferencesOptimized(packsData);
         const ms = performance.now() - start;
         return {
           ms,
@@ -145,7 +148,6 @@ describe.skipIf(!enabled)("native XML checks on real data", () => {
         expect(nat2.fileRefs).toEqual(js2.fileRefs);
         expect(warn).not.toHaveBeenCalled();
       } finally {
-        delete env.WHMM_NATIVE;
         vi.restoreAllMocks();
       }
     },

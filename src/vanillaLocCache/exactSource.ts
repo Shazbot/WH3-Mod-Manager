@@ -1,7 +1,5 @@
 import {
-  parseLocTable,
   readPackIndex,
-  readPayload,
   type CorePack,
   type CorePackEntry,
   type PackGame,
@@ -11,21 +9,8 @@ import { canonicalizeExistingPath } from "../vanillaCacheIdentity";
 import { collator } from "../utility/packFileSorting";
 import { normalizePackFilePath, normalizePackFilePathKey, hasParentSegment } from "../utility/packFilePathUtils";
 import { VANILLA_LOC_CACHE_DECODER_REVISION, VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT } from "./format";
-import type { VanillaLocCacheEntry } from "./build";
 
 export { VANILLA_LOC_CACHE_DECODER_REVISION, VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT };
-
-export class VanillaLocSourceReadCanceled extends Error {
-  constructor() {
-    super("Vanilla localisation source read canceled");
-    this.name = "VanillaLocSourceReadCanceled";
-  }
-}
-
-export interface ExactVanillaLocSourceOptions {
-  shouldCancel?: () => boolean;
-  assertSourceCurrent?: (pack: CorePack) => Promise<void>;
-}
 
 export type ExactVanillaLocFileOrder = "gui" | "packIndex";
 
@@ -85,42 +70,6 @@ export const indexExactVanillaLocPackSet = (
     orderFingerprint: crypto.createHash("sha256").update(JSON.stringify(fingerprintParts)).digest("hex"),
     packs,
   };
-};
-
-/** Reads and validates LOC data through packCore, retaining each row's source file and row index. */
-export const readExactVanillaLocEntries = async (
-  packSet: ExactVanillaLocPackSet,
-  options: ExactVanillaLocSourceOptions = {},
-): Promise<VanillaLocCacheEntry[]> => {
-  const entries: VanillaLocCacheEntry[] = [];
-  const checkCanceled = () => {
-    if (options.shouldCancel?.()) throw new VanillaLocSourceReadCanceled();
-  };
-
-  for (const { pack, locEntries } of packSet.packs) {
-    checkCanceled();
-    for (const entry of locEntries) {
-      await options.assertSourceCurrent?.(pack);
-      const payload = await readPayload(pack, entry, { game: packSet.game });
-      await options.assertSourceCurrent?.(pack);
-      checkCanceled();
-      const parsed = parseLocTable(payload);
-      for (let rowIndex = 0; rowIndex < parsed.rows.length; rowIndex++) {
-        const row = parsed.rows[rowIndex];
-        const key = row.cells[0]?.fields[0]?.val;
-        const value = row.cells[1]?.fields[0]?.val;
-        if (typeof key !== "string" || typeof value !== "string") {
-          throw new Error(`Invalid LOC row ${rowIndex} in ${entry.name} from ${pack.path}`);
-        }
-        if (key !== "") {
-          entries.push([key, value, `${pack.path}\0${entry.name}`, rowIndex]);
-        }
-      }
-    }
-  }
-
-  checkCanceled();
-  return entries;
 };
 
 export const EXACT_VANILLA_LOC_SOURCE_FORMAT = VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT;

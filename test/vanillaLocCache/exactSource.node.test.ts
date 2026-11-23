@@ -5,9 +5,10 @@ import * as os from "os";
 
 import { parseLocTable, serializeDbTable, writeRawPack, type RawPackWriteMetadata } from "../../src/packCore";
 import { LocVersion } from "../../src/packFileTypes";
-import { buildVanillaLocCacheBytes } from "../../src/vanillaLocCache/build";
+import { getNativeBinding } from "../../src/native/loader";
+import { buildVanillaLocCacheBytesNative } from "../../src/vanillaLocCache/nativeBuild";
 import { createMemorySource, openVanillaLocCache } from "../../src/vanillaLocCache/read";
-import { indexExactVanillaLocPackSet, readExactVanillaLocEntries } from "../../src/vanillaLocCache/exactSource";
+import { indexExactVanillaLocPackSet, type ExactVanillaLocPackSet } from "../../src/vanillaLocCache/exactSource";
 
 let temporaryDirectory: string | undefined;
 
@@ -32,14 +33,16 @@ const locTable = (value: string) =>
   );
 const emptyLocTable = () => serializeDbTable(LocVersion, [], { preamble: locPreamble });
 
-const openBuilt = async (entries: Awaited<ReturnType<typeof readExactVanillaLocEntries>>) => {
-  const reader = openVanillaLocCache(createMemorySource(buildVanillaLocCacheBytes(entries)));
+const binding = getNativeBinding();
+
+const openBuilt = async (packSet: ExactVanillaLocPackSet) => {
+  const reader = openVanillaLocCache(createMemorySource(await buildVanillaLocCacheBytesNative(binding!, packSet)));
   if (!reader) throw new Error("expected exact LOC cache to open");
   return reader;
 };
 
 describe("exact vanilla LOC source", () => {
-  it("preserves pack-index and GUI file ordering in distinct fingerprints and last-wins results", async () => {
+  it.skipIf(!binding)("preserves pack-index and GUI file ordering in distinct fingerprints and last-wins results", async () => {
     temporaryDirectory = fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-exact-loc-"));
     const packPath = nodePath.join(temporaryDirectory, "local.pack");
     await writeRawPack(
@@ -66,8 +69,8 @@ describe("exact vanilla LOC source", () => {
       "text\\empty.loc",
     ]);
 
-    const guiReader = await openBuilt(await readExactVanillaLocEntries(guiPackSet));
-    const packIndexReader = await openBuilt(await readExactVanillaLocEntries(indexedPackSet));
+    const guiReader = await openBuilt(guiPackSet);
+    const packIndexReader = await openBuilt(indexedPackSet);
     expect(guiReader.getEntry("shared_key")).toMatchObject({ value: "from z", rowIndex: 0 });
     expect(guiReader.getEntry("shared_key")?.sourceLabel).toBe(`${nodePath.resolve(packPath)}\0text\\z.loc`);
     expect(packIndexReader.get("shared_key")).toBe("from a");

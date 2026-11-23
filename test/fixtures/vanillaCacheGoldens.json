@@ -1,0 +1,81 @@
+{
+  "generatedFrom": "TypeScript builders (buildVanillaDbCacheFromTables, buildVanillaLocCacheBytes) before their removal from src",
+  "db": {
+    "synthetic": {
+      "length": 35583,
+      "sha256": "edee75a051d2e521be46e1ef129c3419d1f73c2781f3df0afd4c16259d38eb0d",
+      "payloadBytes": 34256,
+      "skipped": [
+        {
+          "packedFilePath": "db\\missing_tables\\data__",
+          "reason": "no matching schema"
+        },
+        {
+          "packedFilePath": "db\\strict_tables\\badpreamble__",
+          "reason": "parse failed: Truncated DB preamble marker or table flag at 0: need 4 bytes, have 2"
+        },
+        {
+          "packedFilePath": "db\\strict_tables\\truncated__",
+          "reason": "parse failed: DB row count 5 cannot fit in the remaining payload"
+        },
+        {
+          "packedFilePath": "db\\unsupported_tables\\data__",
+          "reason": "unsupported field type OptionalI32"
+        },
+        {
+          "packedFilePath": "db\\unused_tables\\data__",
+          "reason": "no matching schema"
+        },
+        {
+          "packedFilePath": "db\\versioned_tables\\v9__",
+          "reason": "no matching schema"
+        },
+        {
+          "packedFilePath": "db\\versioned_tables\\vneg__",
+          "reason": "parse failed: DB table declares version -1, but explicit schema version 0 was provided for wh3"
+        },
+        {
+          "packedFilePath": "text\\db\\a.loc",
+          "reason": "no matching schema"
+        },
+        {
+          "packedFilePath": "db\\surrogate_tables\\bad__",
+          "reason": "string contains an unpaired UTF-16 surrogate"
+        }
+      ],
+      "tables": [
+        "db\\empty_tables\\data__",
+        "db\\every_type_tables\\data__",
+        "db\\guid_tables\\data__",
+        "db\\guid_tables\\guidonly__",
+        "db\\numeric_tables\\data__",
+        "db\\pool_tables\\data__",
+        "db\\pool_tables\\many__",
+        "db\\strict_tables\\trailing__",
+        "db\\surrogate_tables\\good__",
+        "db\\versioned_tables\\v0__",
+        "db\\versioned_tables\\v3__"
+      ]
+    },
+    "duplicateError": "Duplicate normalized DB table path: db\\pool_tables\\Same__"
+  },
+  "loc": {
+    "gui": {
+      "count": 207,
+      "dumpSha256": "9baaafd34577a78ad1ca74c061ccf7a8e358883246a9cb4d44055977cbb5e44a"
+    },
+    "packIndex": {
+      "count": 207,
+      "dumpSha256": "9baaafd34577a78ad1ca74c061ccf7a8e358883246a9cb4d44055977cbb5e44a"
+    },
+    "noLocEntries": {
+      "length": 40,
+      "sha256": "6282f35da505fe1cf3bbff0c4e33f9c77d0e146df55cf69379fb1964b79f500b"
+    },
+    "noPacks": {
+      "length": 40,
+      "sha256": "6282f35da505fe1cf3bbff0c4e33f9c77d0e146df55cf69379fb1964b79f500b"
+    }
+  },
+  "notes": "db.synthetic is a byte hash. loc gui/packIndex are hashes of dumpLocCache(): the raw WLCC bytes embed the temp pack path in the source labels."
+}

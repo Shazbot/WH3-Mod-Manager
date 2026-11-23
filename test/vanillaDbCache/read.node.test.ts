@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVanillaDbCache, buildVanillaDbCacheFromTables } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCache, buildVanillaDbCacheFromTables } from "../helpers/tsVanillaCacheBuilders";
 import { checksumBytes } from "../../src/vanillaDbCache/checksum";
 import { VanillaDbCacheIntegrityError, createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import {

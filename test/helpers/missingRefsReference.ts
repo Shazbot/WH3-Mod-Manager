@@ -10,7 +10,6 @@ import { parseLiveDBTablePath } from "../../src/utility/packFileHelpers";
 import {
   appendScriptToFileChecksRegistry,
   appendToFileChecksRegistry,
-  prefetchXmlFileChecks,
   shouldCheckXmlFile,
 } from "../../src/modCompat/fileSyntaxChecks";
 import { appendToAddListenerRegistry } from "../../src/modCompat/scriptFileListenerNames";
@@ -36,7 +35,6 @@ export function findPackTableReferencesOptimizedReference(packsData: Pack[], onP
     const refOriginSignatures = new Set<string>();
     const isVanillaPack = vanillaPackNames.has(pack.name);
 
-    prefetchXmlFileChecks(pack);
     for (const packFile of pack.packedFiles) {
       let wasTextAnalyzed = false;
       if (packFile.name.endsWith(".lua") && packFile.text) {

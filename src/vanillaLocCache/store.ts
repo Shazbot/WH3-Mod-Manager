@@ -3,10 +3,8 @@ import * as fs from "fs";
 import * as nodePath from "path";
 
 import { publishCacheFiles } from "../vanillaCacheFiles";
-import { VanillaLocSourceReadCanceled, type ExactVanillaLocPackSet } from "./exactSource";
-import { type VanillaLocCacheEntry } from "./build";
+import type { ExactVanillaLocPackSet } from "./exactSource";
 import { buildVanillaLocCacheExact } from "./nativeBuild";
-import { getNativeBinding, getNativeMode } from "../native/loader";
 import { createFileSource, openVanillaLocCache, type VanillaLocCacheReader } from "./read";
 import { getVanillaLocCacheFileName, getVanillaLocCacheIdentity, getVanillaLocCachePackSetKey } from "./identity";
 export { getVanillaLocCacheIdentity } from "./identity";
@@ -106,10 +104,8 @@ export interface VanillaLocCacheRequest {
   game: string;
   /** The game's localisation packs, in load order. */
   packPaths: readonly string[];
-  /** Reads every loc entry out of those packs. Only called when the cache has to be built. */
-  readEntries: () => Promise<Iterable<VanillaLocCacheEntry>> | Iterable<VanillaLocCacheEntry>;
-  /** The exact pack set `readEntries` reads. When given, Rust may build the file instead (`WHMM_NATIVE`). */
-  packSet?: ExactVanillaLocPackSet;
+  /** The exact pack set of `packPaths`; Rust reads and builds from it when the cache has to be built. */
+  packSet: ExactVanillaLocPackSet;
   /** Checked after input reads and staging, immediately before publication. */
   shouldCancel?: () => boolean;
   /** Source proof persisted in the stamp so headless consumers can reject legacy-built caches. */
@@ -170,9 +166,6 @@ export const openOrBuildVanillaLocCache = async (
       const isCancelled = () =>
         !!request.shouldCancel?.() || getVanillaLocCacheIdentity(request.game, request.packPaths) !== identity;
       const bytes = await buildVanillaLocCacheExact(request.packSet, {
-        mode: getNativeMode(),
-        binding: getNativeBinding(),
-        readEntries: request.readEntries,
         isCancelled,
       });
       if (!bytes || isCancelled()) return undefined;
@@ -204,8 +197,7 @@ export const openOrBuildVanillaLocCache = async (
       }
       return reader;
     } catch (error) {
-      if (error instanceof VanillaLocCacheBuildCanceled || error instanceof VanillaLocSourceReadCanceled)
-        return undefined;
+      if (error instanceof VanillaLocCacheBuildCanceled) return undefined;
       console.log("vanilla loc cache: could not build", error);
       abandoned.add(readerKey);
       return undefined;

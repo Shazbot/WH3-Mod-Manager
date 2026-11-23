@@ -1,7 +1,7 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import * as parser from "luaparse";
 import { DBFileName, FileAnalysisError, Pack, PackedFile } from "../packFileTypes";
-import { getNativeBinding, getNativeMode } from "../native/loader";
+import { requireNativeBinding } from "../native/loader";
 import { appendToFileToFileRegistry } from "./fileToFileReferences";
 
 export const packFileAnalysisErrors: Record<string, Record<DBFileName, FileAnalysisError[]>> = {};
@@ -78,7 +78,7 @@ const parserForKind = (kind: XmlCheckKind): XMLParser | undefined =>
 
 /**
  * Pure JavaScript reference of steps 1-2 of `appendToFileChecksRegistry` (parse with callbacks, then
- * validate with allowBooleanAttributes). Shared by the native comparison and the tests.
+ * validate with allowBooleanAttributes). Used for files the native check flags `fallback` and as the test oracle.
  */
 export function computeXmlCheckJs(kind: XmlCheckKind, text: string): XmlCheckResult {
   const parser = parserForKind(kind);
@@ -102,52 +102,26 @@ export function computeXmlCheckJs(kind: XmlCheckKind, text: string): XmlCheckRes
   }
 }
 
-const normalizeXmlResult = (r: XmlCheckResult) => ({
-  values: r.values ?? null,
-  error: r.error ? { msg: r.error.msg, line: r.error.line, col: r.error.col ?? null } : null,
-  fallback: !!r.fallback,
-});
-
-/** Short description of the first difference, or undefined when equal. */
-export function diffXmlCheckResults(js: XmlCheckResult, native: XmlCheckResult): string | undefined {
-  const a = normalizeXmlResult(js);
-  const b = normalizeXmlResult(native);
-  if (a.fallback !== b.fallback) return `fallback js=${a.fallback} native=${b.fallback}`;
-  if (JSON.stringify(a.error) !== JSON.stringify(b.error)) return `error js=${JSON.stringify(a.error)} native=${JSON.stringify(b.error)}`;
-  const av = a.values;
-  const bv = b.values;
-  if (!av || !bv) return av === bv ? undefined : `values js=${av ? av.length : "none"} native=${bv ? bv.length : "none"}`;
-  if (av.length !== bv.length) return `values length js=${av.length} native=${bv.length}`;
-  for (let i = 0; i < av.length; i++) {
-    if (av[i] !== bv[i]) return `values[${i}] js=${JSON.stringify(av[i])} native=${JSON.stringify(bv[i])}`;
-  }
-  return undefined;
-}
-
 const prefetchedXmlChecks = new WeakMap<PackedFile, XmlCheckResult>();
-let warnedNativeXmlFailure = false;
 
 /**
- * Native prefetch for one pack: one parallel call for every file the loop of
- * `findPackTableReferencesOptimized` will hand to `appendToFileChecksRegistry`. No-op without the binding
- * or with `WHMM_NATIVE=off`; a native failure warns once and leaves the JavaScript path in charge.
+ * Native check for one pack: one parallel call for every file the loop of `findPackTableReferencesOptimized`
+ * will hand to `appendToFileChecksRegistry`. The native addon is required (a pack with no XML files needs
+ * nothing, so it never throws for those); a missing addon or a native failure throws out of the compat check.
  */
 export function prefetchXmlFileChecks(pack: Pack): void {
-  if (getNativeMode() === "off") return;
-  const binding = getNativeBinding();
-  if (!binding) return;
   const files = pack.packedFiles.filter(shouldCheckXmlFile);
   if (files.length === 0) return;
+  const binding = requireNativeBinding("The mod compat XML check");
   try {
     const results = binding.checkXmlFiles(
       files.map((f) => ({ kind: xmlCheckKindForName(f.name), text: f.text as string })),
     );
     for (let i = 0; i < files.length; i++) prefetchedXmlChecks.set(files[i], results[i]);
   } catch (e) {
-    if (!warnedNativeXmlFailure) {
-      warnedNativeXmlFailure = true;
-      console.warn("[native] checkXmlFiles failed, using the JavaScript XML checks:", e);
-    }
+    throw new Error(`The mod compat XML check failed for ${pack.name}: ${e instanceof Error ? e.message : String(e)}`, {
+      cause: e,
+    });
   }
 }
 
@@ -188,12 +162,6 @@ function recordValidationError(pack: Pack, packFile: PackedFile, err: NonNullabl
 /** Applies a precomputed native result. Returns false when the JavaScript path has to run instead. */
 function consumeXmlCheck(pack: Pack, packFile: PackedFile, native: XmlCheckResult): boolean {
   if (native.fallback) return false;
-  if (getNativeMode() === "compare") {
-    const js = computeXmlCheckJs(xmlCheckKindForName(packFile.name), packFile.text as string);
-    const diff = diffXmlCheckResults(js, native);
-    if (diff) console.warn(`[native] XML check mismatch for ${packFile.name} in ${pack.name}: ${diff}`);
-    return false;
-  }
   let result = native;
   if (result.values) {
     try {

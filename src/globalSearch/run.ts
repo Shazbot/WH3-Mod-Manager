@@ -37,8 +37,6 @@ export interface GlobalSearchRunDeps {
   forEachPackedFileBuffer: PackedFileBufferVisitor;
   /** Optional native pre-filter (see docs/NATIVE.md); `undefined` result means nothing can be skipped. */
   prefilterPackFiles?: PackPrefilter;
-  /** `WHMM_NATIVE=compare`: read every file anyway and warn on a wrong "no match" claim. */
-  prefilterCompare?: boolean;
   readPackRegistered: (packPath: string, options: SearchPackReadingOptions) => Promise<Pack>;
   forEachPackLocEntry: PackLocVisitor;
   isCanceled: () => boolean;
@@ -319,7 +317,6 @@ const prefilterFor = (state: RunState, onlyNames?: ReadonlySet<string>): PackFil
     ? {
         run: state.deps.prefilterPackFiles,
         onlyNames: onlyNames ? [...onlyNames] : undefined,
-        compare: state.deps.prefilterCompare,
       }
     : undefined;
 

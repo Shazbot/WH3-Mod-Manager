@@ -164,10 +164,8 @@ import {
   EXACT_VANILLA_LOC_DECODER_REVISION,
   EXACT_VANILLA_LOC_SOURCE_FORMAT,
   indexExactVanillaLocPackSet,
-  readExactVanillaLocEntries,
 } from "./vanillaLocCache/exactSource";
 import { createNativePackPrefilter } from "./globalSearch/nativePrefilter";
-import { getNativeMode } from "./native/loader";
 import { runGlobalSearch, type GlobalSearchRunDeps } from "./globalSearch/run";
 import { createProgressThrottle } from "./globalSearch/progressThrottle";
 import type { GlobalSearchRequest, GlobalSearchResponse } from "./globalSearch/types";
@@ -9174,7 +9172,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
             orderFingerprint: exactPackSet.orderFingerprint,
             shouldCancel: () => cancelState.canceled,
-            readEntries: () => readExactVanillaLocEntries(exactPackSet, { shouldCancel: () => cancelState.canceled }),
             packSet: exactPackSet,
           });
         } catch (error) {
@@ -9206,7 +9203,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           game: appData.currentGame,
           isCanceled: () => cancelState.canceled,
         }),
-        prefilterCompare: getNativeMode() === "compare",
         readPackRegistered: readPackAfterInFlight,
         forEachPackLocEntry,
         isCanceled: () => cancelState.canceled,

@@ -7,10 +7,8 @@ import {
   decodeDictionaryColumn,
   decodeI64Column,
   decodeNumericColumn,
-  encodeDictionaryColumn,
-  encodeI64Column,
-  encodeNumericColumn,
 } from "../../src/vanillaDbCache/columnCodec";
+import { encodeDictionaryColumn, encodeI64Column, encodeNumericColumn } from "../helpers/tsColumnEncoders";
 
 /** The encoding byte, which sits after a row-count varint of however many bytes that took. */
 const encodingOf = (bytes: Uint8Array) => {

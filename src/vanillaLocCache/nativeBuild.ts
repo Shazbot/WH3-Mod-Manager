@@ -1,6 +1,4 @@
-import { describeByteDifference } from "../vanillaDbCache/exactBuild";
-import type { NativeBinding, NativeMode } from "../native/loader";
-import { buildVanillaLocCacheBytes, type VanillaLocCacheEntry } from "./build";
+import { requireNativeBinding, type NativeBinding } from "../native/loader";
 import type { ExactVanillaLocPackSet } from "./exactSource";
 
 const NATIVE_CANCEL_POLL_MS = 100;
@@ -21,66 +19,31 @@ export const buildVanillaLocCacheBytesNative = async (
 };
 
 export interface ExactLocBuildRuntime {
-  mode: NativeMode;
-  binding: NativeBinding | undefined;
-  /** The TypeScript source read (`readExactVanillaLocEntries`). */
-  readEntries: () => Promise<Iterable<VanillaLocCacheEntry>> | Iterable<VanillaLocCacheEntry>;
   /** True when the build was cancelled or the pack identity changed. Polled while Rust runs. */
   isCancelled: () => boolean;
   pollMs?: number;
 }
 
 /**
- * Builds the loc cache bytes: Rust when a binding and a pack set are available and the mode is not `off`,
- * else (and on any native failure) TypeScript. `compare` builds both, warns on a difference and returns
- * the TypeScript bytes. Undefined means cancelled.
+ * Builds the loc cache bytes in Rust; throws the `requireNativeBinding` error when the addon is
+ * unavailable (or `WHMM_NATIVE=off`) and rethrows native failures. Undefined means cancelled.
  */
 export const buildVanillaLocCacheExact = async (
-  packSet: ExactVanillaLocPackSet | undefined,
+  packSet: ExactVanillaLocPackSet,
   runtime: ExactLocBuildRuntime,
 ): Promise<Uint8Array | undefined> => {
-  const { binding, mode } = runtime;
-  const useNative = !!binding && !!packSet && mode !== "off";
-
-  type NativeOutcome = { bytes: Uint8Array } | { cancelled: true } | { error: unknown };
-  const runNative = async (): Promise<NativeOutcome> => {
-    const token = new binding!.CancelToken();
-    const timer = setInterval(() => {
-      if (runtime.isCancelled()) token.cancel();
-    }, runtime.pollMs ?? NATIVE_CANCEL_POLL_MS);
-    try {
-      return { bytes: await buildVanillaLocCacheBytesNative(binding!, packSet!, token) };
-    } catch (error) {
-      return runtime.isCancelled() ? { cancelled: true } : { error };
-    } finally {
-      clearInterval(timer);
-    }
-  };
-
-  if (useNative && mode === "on") {
-    const outcome = await runNative();
-    if ("bytes" in outcome) return runtime.isCancelled() ? undefined : outcome.bytes;
-    if ("cancelled" in outcome) return undefined;
-    console.warn("vanilla loc cache: native build failed, using the TypeScript build", outcome.error);
+  const binding = requireNativeBinding("The vanilla localisation cache build");
+  const token = new binding.CancelToken();
+  const timer = setInterval(() => {
+    if (runtime.isCancelled()) token.cancel();
+  }, runtime.pollMs ?? NATIVE_CANCEL_POLL_MS);
+  try {
+    const bytes = await buildVanillaLocCacheBytesNative(binding, packSet, token);
+    return runtime.isCancelled() ? undefined : bytes;
+  } catch (error) {
+    if (runtime.isCancelled()) return undefined;
+    throw error;
+  } finally {
+    clearInterval(timer);
   }
-
-  const entries = await runtime.readEntries();
-  if (runtime.isCancelled()) return undefined;
-  const bytes = buildVanillaLocCacheBytes(entries);
-
-  if (useNative && mode === "compare") {
-    const outcome = await runNative();
-    if ("bytes" in outcome) {
-      const difference = describeByteDifference(bytes, outcome.bytes);
-      if (difference) {
-        console.warn(
-          `vanilla loc cache: native build differs from TypeScript at byte ${difference.offset}` +
-            ` (TypeScript ${difference.expectedLength} bytes, native ${difference.actualLength} bytes)`,
-        );
-      }
-    } else if ("error" in outcome) {
-      console.warn("vanilla loc cache: native build failed in compare mode", outcome.error);
-    }
-  }
-  return bytes;
 };

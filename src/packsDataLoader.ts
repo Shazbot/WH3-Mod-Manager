@@ -23,7 +23,6 @@ import {
   EXACT_VANILLA_LOC_DECODER_REVISION,
   EXACT_VANILLA_LOC_SOURCE_FORMAT,
   indexExactVanillaLocPackSet,
-  readExactVanillaLocEntries,
 } from "./vanillaLocCache/exactSource";
 import { openOrBuildVanillaLocCache } from "./vanillaLocCache/store";
 
@@ -162,7 +161,6 @@ export const getVanillaLocLookup = async (vanillaPackPaths: string[]): Promise<R
       sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
       decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
       orderFingerprint: exactPackSet.orderFingerprint,
-      readEntries: () => readExactVanillaLocEntries(exactPackSet),
       packSet: exactPackSet,
     });
   } catch (error) {

@@ -11,6 +11,22 @@ import {
   VanillaLocCacheBuildCanceled,
 } from "../../src/vanillaLocCache/store";
 
+// The Rust builder needs real packs; these tests are about the store (identity, stamps, sharing,
+// cancellation), so the builder is replaced by a double that builds from injected entries.
+vi.mock("../../src/vanillaLocCache/nativeBuild", () => ({
+  buildVanillaLocCacheExact: async (
+    packSet: { readEntries: () => unknown },
+    runtime: { isCancelled: () => boolean },
+  ) => {
+    const entries = (await packSet.readEntries()) as Iterable<readonly [string, string]>;
+    if (runtime.isCancelled()) return undefined;
+    const { buildVanillaLocCacheBytes } = await import("../helpers/tsVanillaCacheBuilders");
+    return buildVanillaLocCacheBytes(entries);
+  },
+}));
+
+const fakePackSet = (readEntries: () => unknown) => ({ readEntries }) as never;
+
 const makeWorkspace = () => {
   const root = fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-loc-cache-"));
   const packPath = nodePath.join(root, "local_en.pack");
@@ -24,7 +40,7 @@ describe("vanilla loc cache store", () => {
   it("builds once, then serves later sessions from the file without re-reading the packs", async () => {
     const { userDataPath, packPath } = makeWorkspace();
     const readEntries = vi.fn(() => [["land_units_onscreen_name_alpha", "Alpha"] as const]);
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
 
     const first = await openOrBuildVanillaLocCache(request);
     expect(first?.get("land_units_onscreen_name_alpha")).toBe("Alpha");
@@ -40,7 +56,7 @@ describe("vanilla loc cache store", () => {
   it("rebuilds once a localisation pack changes", async () => {
     const { userDataPath, packPath } = makeWorkspace();
     const readEntries = vi.fn(() => [["key", "before"] as const]);
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
 
     expect((await openOrBuildVanillaLocCache(request))?.get("key")).toBe("before");
 
@@ -59,7 +75,7 @@ describe("vanilla loc cache store", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       return [["key", "value"] as const];
     });
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
 
     const [first, second, third] = await Promise.all([
       openOrBuildVanillaLocCache(request),
@@ -78,7 +94,7 @@ describe("vanilla loc cache store", () => {
     const readEntries = vi.fn(() => {
       throw new Error("the loc packs could not be read");
     });
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
 
     expect(await openOrBuildVanillaLocCache(request)).toBeUndefined();
     expect(await openOrBuildVanillaLocCache(request)).toBeUndefined();
@@ -94,7 +110,7 @@ describe("vanilla loc cache store", () => {
         throw new VanillaLocCacheBuildCanceled();
       })
       .mockReturnValue([["key", "rebuilt"] as const]);
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
 
     expect(await openOrBuildVanillaLocCache(request)).toBeUndefined();
     expect(fs.readdirSync(userDataPath).some((entry) => entry.endsWith(".bin"))).toBe(false);
@@ -110,7 +126,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [packPath],
-      readEntries,
+      packSet: fakePackSet(readEntries),
       shouldCancel: () => ++cancellationChecks >= 3,
     };
 
@@ -148,12 +164,12 @@ describe("vanilla loc cache store", () => {
     // Two consumers of the same game that disagree about which packs they read locs from.
     const narrow = vi.fn(() => [["key", "narrow"] as const]);
     const broad = vi.fn(() => [["key", "broad"] as const]);
-    const narrowRequest = { userDataPath, game: "wh3", packPaths: [packPath], readEntries: narrow };
+    const narrowRequest = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(narrow) };
     const broadRequest = {
       userDataPath,
       game: "wh3",
       packPaths: [packPath, otherPack],
-      readEntries: broad,
+      packSet: fakePackSet(broad),
     };
 
     expect((await openOrBuildVanillaLocCache(narrowRequest))?.get("key")).toBe("narrow");
@@ -173,7 +189,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [packPath],
-      readEntries: () => [["key", "value"] as const],
+      packSet: fakePackSet(() => [["key", "value"] as const]),
     };
     await openOrBuildVanillaLocCache(request);
     closeVanillaLocCaches();
@@ -194,7 +210,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [packPath, preferred],
-      readEntries: build,
+      packSet: fakePackSet(build),
     });
     closeVanillaLocCaches();
 
@@ -204,7 +220,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [preferred, packPath],
-      readEntries: rebuilt,
+      packSet: fakePackSet(rebuilt),
     });
 
     expect(rebuilt).toHaveBeenCalledTimes(1);
@@ -217,7 +233,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [packPath],
-      readEntries: () => [["key", "value"] as const],
+      packSet: fakePackSet(() => [["key", "value"] as const]),
     });
     closeVanillaLocCaches();
 
@@ -230,7 +246,7 @@ describe("vanilla loc cache store", () => {
       userDataPath,
       game: "wh3",
       packPaths: [packPath],
-      readEntries: rebuilt,
+      packSet: fakePackSet(rebuilt),
     });
 
     expect(rebuilt).toHaveBeenCalledTimes(1);
@@ -240,7 +256,7 @@ describe("vanilla loc cache store", () => {
   it("verifies the published content checksum and rebuilds a corrupted file", async () => {
     const { userDataPath, packPath } = makeWorkspace();
     const readEntries = vi.fn(() => [["key", "original"] as const]);
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
     expect((await openOrBuildVanillaLocCache(request))?.get("key")).toBe("original");
     closeVanillaLocCaches();
 
@@ -266,7 +282,7 @@ describe("vanilla loc cache store", () => {
   it("rebuilds a v3 cache even when its identity stamp matches", async () => {
     const { userDataPath, packPath } = makeWorkspace();
     const readEntries = vi.fn(() => [["key", "original"] as const]);
-    const request = { userDataPath, game: "wh3", packPaths: [packPath], readEntries };
+    const request = { userDataPath, game: "wh3", packPaths: [packPath], packSet: fakePackSet(readEntries) };
     expect((await openOrBuildVanillaLocCache(request))?.get("key")).toBe("original");
     closeVanillaLocCaches();
 
@@ -304,7 +320,7 @@ describe("vanilla loc cache store", () => {
         await openOrBuildVanillaLocCache({
           ...common,
           orderFingerprint: "gui-order",
-          readEntries,
+          packSet: fakePackSet(readEntries),
         })
       )?.get("key"),
     ).toBe("gui order");
@@ -316,7 +332,7 @@ describe("vanilla loc cache store", () => {
         await openOrBuildVanillaLocCache({
           ...common,
           orderFingerprint: "pack-index-order",
-          readEntries,
+          packSet: fakePackSet(readEntries),
         })
       )?.get("key"),
     ).toBe("pack-index order");
@@ -330,7 +346,7 @@ describe("vanilla loc cache store", () => {
           game: "wh3",
           packPaths: [packPath],
           orderFingerprint: "pack-index-order",
-          readEntries,
+          packSet: fakePackSet(readEntries),
         })
       )?.get("key"),
     ).toBe("legacy-source");

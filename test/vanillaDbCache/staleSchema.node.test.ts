@@ -9,7 +9,7 @@ import appData from "../../src/appData";
 import { chunkSchemaIntoRows, readPack, writePack } from "../../src/packFileSerializer";
 import { DBNameToDBVersions } from "../../src/schema";
 import { parseDBTablePath, resolveParsedDBVersion } from "../../src/utility/packFileHelpers";
-import { buildVanillaDbCache } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import type { DBField, DBVersion, NewPackedFile, PackedFile } from "../../src/packFileTypes";
 

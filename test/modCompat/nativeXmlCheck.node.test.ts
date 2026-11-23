@@ -1,14 +1,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getNativeBinding } from "../../src/native/loader";
+import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { diffXmlCheckResults } from "../helpers/xmlCheckDiff";
 import {
   appendToFileChecksRegistry,
   computeXmlCheckJs,
   emptyPackFileAnalysisErrors,
   packFileAnalysisErrors,
   prefetchXmlFileChecks,
-  diffXmlCheckResults,
   type XmlCheckKind,
   type XmlCheckResult,
 } from "../../src/modCompat/fileSyntaxChecks";
@@ -226,9 +226,7 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
 });
 
 describe.skipIf(!binding)("appendToFileChecksRegistry with the native prefetch", () => {
-  const env = process.env;
   afterEach(() => {
-    delete env.WHMM_NATIVE;
     vi.restoreAllMocks();
   });
 
@@ -240,32 +238,38 @@ describe.skipIf(!binding)("appendToFileChecksRegistry with the native prefetch",
       ],
     }) as never as import("../../src/packFileTypes").Pack;
 
-  const run = (mode: string | undefined) => {
-    if (mode) env.WHMM_NATIVE = mode;
-    else delete env.WHMM_NATIVE;
+  const run = (useNative: boolean) => {
     emptyPackFileAnalysisErrors();
     const logs: string[] = [];
     vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const pack = makePack();
-    if (mode !== "off") prefetchXmlFileChecks(pack);
+    if (useNative) prefetchXmlFileChecks(pack);
     for (const f of pack.packedFiles) appendToFileChecksRegistry(pack, f);
     vi.restoreAllMocks();
-    return { errors: structuredClone(packFileAnalysisErrors), logs, warnings: warn.mock.calls.length };
+    return { errors: structuredClone(packFileAnalysisErrors), logs };
   };
 
   it("records the same errors and logs as the JavaScript path", () => {
-    const js = run("off");
-    const native = run(undefined);
+    const js = run(false);
+    const native = run(true);
     expect(Object.keys(js.errors["p.pack"] ?? {}).length).toBeGreaterThan(10);
     expect(native.errors).toEqual(js.errors);
     expect(native.logs).toEqual(js.logs);
   });
+});
 
-  it("compare mode uses the JS result and does not warn on agreement", () => {
-    const js = run("off");
-    const cmp = run("compare");
-    expect(cmp.errors).toEqual(js.errors);
-    expect(cmp.warnings).toBe(0);
+describe("prefetchXmlFileChecks without the addon", () => {
+  const env = process.env;
+  afterEach(() => {
+    delete env.WHMM_NATIVE;
+    resetNativeBindingForTests();
+  });
+
+  it("throws the clear error under WHMM_NATIVE=off, but not for a pack without XML files", () => {
+    env.WHMM_NATIVE = "off";
+    resetNativeBindingForTests();
+    const pack = { name: "p.pack", packedFiles: [{ name: "a.xml", text: "<a/>" }] } as never as import("../../src/packFileTypes").Pack;
+    expect(() => prefetchXmlFileChecks(pack)).toThrow(/The mod compat XML check needs the WHMM native addon/);
+    expect(() => prefetchXmlFileChecks({ name: "q.pack", packedFiles: [] } as never)).not.toThrow();
   });
 });

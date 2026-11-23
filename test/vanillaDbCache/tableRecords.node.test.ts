@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import appData from "../../src/appData";
 import type { DBField, DBVersion, Pack, PackedFile } from "../../src/packFileTypes";
 import { getCanonicalFileIdentity } from "../../src/vanillaCacheIdentity";
-import { buildVanillaDbCacheFromTables, type VanillaDbCacheBuildRow } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCacheFromTables, type VanillaDbCacheBuildRow } from "../helpers/tsVanillaCacheBuilders";
 import {
   VANILLA_DB_CACHE_DECODER_REVISION,
   VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,

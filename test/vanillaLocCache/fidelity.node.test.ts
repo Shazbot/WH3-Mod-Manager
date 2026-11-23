@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "fs";
 import * as nodePath from "path";
 
-import { buildVanillaLocCacheBytes } from "../../src/vanillaLocCache/build";
+import { buildVanillaLocCacheBytes } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaLocCache } from "../../src/vanillaLocCache/read";
 
 /**

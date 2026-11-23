@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVanillaLocCacheBytes, type VanillaLocCacheEntry } from "../../src/vanillaLocCache/build";
+import { buildVanillaLocCacheBytes, type VanillaLocCacheEntry } from "../helpers/tsVanillaCacheBuilders";
 import { readVanillaLocCacheHeader, VANILLA_LOC_CACHE_HEADER_BYTES } from "../../src/vanillaLocCache/format";
 import { createMemorySource, openVanillaLocCache } from "../../src/vanillaLocCache/read";
 import { VANILLA_LOC_UNKNOWN_ROW_INDEX } from "../../src/vanillaLocCache/format";

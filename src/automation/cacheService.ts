@@ -22,7 +22,7 @@ import {
   VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
   type VanillaDbCacheIdentity,
 } from "../vanillaDbCache/format";
-import { buildVanillaDbCacheFromTables } from "../vanillaDbCache/build";
+import { buildVanillaDbCacheExact } from "../vanillaDbCache/exactBuild";
 import {
   DEFAULT_DECODED_CACHE_BYTES,
   VanillaDbCacheIntegrityError,
@@ -30,13 +30,8 @@ import {
   openVanillaDbCache,
   type VanillaDbCacheReader,
 } from "../vanillaDbCache/read";
-import {
-  readExactVanillaLocEntries,
-  indexExactVanillaLocPackSet,
-  VanillaLocSourceReadCanceled,
-  type ExactVanillaLocFileOrder,
-} from "../vanillaLocCache/exactSource";
-import { buildVanillaLocCacheBytes } from "../vanillaLocCache/build";
+import { indexExactVanillaLocPackSet, type ExactVanillaLocFileOrder } from "../vanillaLocCache/exactSource";
+import { buildVanillaLocCacheExact } from "../vanillaLocCache/nativeBuild";
 import {
   createFileSource as createLocFileSource,
   createFileSourceFromFd as createLocFileSourceFromFd,
@@ -952,25 +947,36 @@ export const createAutomationCacheService = (options: AutomationCacheServiceOpti
 
     const publishDbTable = async (
       data: ReadonlyTableData,
-      parsed: Awaited<ReturnType<typeof loadPackedTable>>["parsed"],
+      pack: CorePack,
+      entry: CorePackEntry,
+      schemaMap: Record<string, DBVersion[]>,
       source: CanonicalFileIdentity,
       schemaHash: string,
       payloadLimit: number,
     ): Promise<{ cachePath: string; cacheIdentity: string } | undefined> => {
       if (!cacheDir) return undefined;
       const dbIdentity = getDbCacheIdentity(source, schemaHash);
-      const built = buildVanillaDbCacheFromTables(
-        [
-          {
-            packedFilePath: data.packedPath,
-            schema: parsed.schema,
-            rows: parsed.rows.map((row) => row.cells.map((cell) => cell.fields)),
-            packedFileVersion: parsed.preamble.version,
-            guid: parsed.preamble.guid,
-          },
-        ],
-        dbIdentity,
+      const dbName = parseDBTablePath(data.packedPath.toLowerCase())?.dbName;
+      if (!dbName) return undefined;
+      // Rust reads the one entry from the pack on disk and builds the single-table cache.
+      // The cache stores the normalized path (backslashes), which is what the reader is asked for.
+      const built = await buildVanillaDbCacheExact(
+        {
+          game: DEFAULT_GAME,
+          dbPackPath: pack.path,
+          pack,
+          entries: [entry],
+          identity: dbIdentity,
+          describeEntry: () => ({ path: data.packedPath, dbName }),
+        },
+        {
+          isCurrent: () => !request.signal?.aborted,
+          // The pack identity is checked right after the build and again by `shouldPublish`.
+          isSourceStillCurrent: () => true,
+          loadSchema: (binding) => binding.NativeSchema.fromJson(JSON.stringify({ definitions: schemaMap })),
+        },
       );
+      if (!built) return undefined;
       if (built.skipped.length > 0 || built.meta.tables.length !== 1) return undefined;
       const directory = path.join(cacheDir, "headless", "db", sha256(source.path));
       const tableHash = tablePathHash(normalizePackFilePathKey(data.packedPath));
@@ -1110,7 +1116,7 @@ export const createAutomationCacheService = (options: AutomationCacheServiceOpti
         const rowBytes = estimateRowsBytes(immutable);
         let diskOrigin: { cachePath: string; cacheIdentity: string } | undefined;
         try {
-          diskOrigin = await publishDbTable(immutable, loaded.parsed, source, schema.hash, payloadLimit);
+          diskOrigin = await publishDbTable(immutable, pack, entry, schema.schema, source, schema.hash, payloadLimit);
         } catch (error) {
           if (error instanceof AutomationError && ["CANCELLED", "CONFLICT", "IO_ACCESS"].includes(error.code))
             throw error;
@@ -1349,15 +1355,10 @@ export const createAutomationCacheService = (options: AutomationCacheServiceOpti
       const releaseColdSlot = budget.reserveReaderSlot();
       if (!releaseColdSlot) return undefined;
       try {
-        const sourceEntries = await readExactVanillaLocEntries(packSet, {
-          shouldCancel: () => Boolean(request.signal?.aborted),
-          assertSourceCurrent: async (pack) => {
-            const source = scopedSources.get(pack);
-            if (source) await assertIdentityStillCurrent(source);
-          },
-        });
+        const bytes = await buildVanillaLocCacheExact(packSet, { isCancelled: () => Boolean(request.signal?.aborted) });
+        if (!bytes) throw new AutomationError("CANCELLED", "Operation was cancelled");
         checkOpen();
-        const bytes = buildVanillaLocCacheBytes(sourceEntries);
+        await assertPackSetCurrent();
         const contentSha256 = sha256(bytes);
         let record: LocReaderRecord | undefined;
         let reader: VanillaLocCacheReader | undefined;
@@ -1428,8 +1429,7 @@ export const createAutomationCacheService = (options: AutomationCacheServiceOpti
         return makeLookupLease(key, record);
       } catch (error) {
         if (
-          error instanceof VanillaLocSourceReadCanceled ||
-          (error instanceof AutomationError && error.code === "CANCELLED")
+          error instanceof AutomationError && error.code === "CANCELLED"
         ) {
           throw new AutomationError("CANCELLED", "Operation was cancelled");
         }

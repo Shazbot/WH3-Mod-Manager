@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildVanillaDbCache } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import { searchVanillaDbCache } from "../../src/vanillaDbCache/search";
 import type { DBField, DBVersion, Field, PackedFile, SchemaField } from "../../src/packFileTypes";

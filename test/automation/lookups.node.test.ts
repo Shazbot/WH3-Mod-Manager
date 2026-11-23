@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { getNativeBinding } from "../../src/native/loader";
 import {
   createAutomationCacheService,
   createAutomationContext,
@@ -206,7 +207,7 @@ describe("localization and unit lookups", () => {
     });
   });
 
-  it("keeps keyed localization results identical while using warm vanilla and mod caches", async () => {
+  it.skipIf(!getNativeBinding())("keeps keyed localization results identical while using warm vanilla and mod caches", async () => {
     const base = path.join(root, "cached-localization-base.pack");
     const mod = path.join(root, "cached-localization-mod.pack");
     await writeRawPack(

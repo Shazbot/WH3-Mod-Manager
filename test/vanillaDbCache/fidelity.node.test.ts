@@ -17,7 +17,7 @@ import appData from "../../src/appData";
 import { readPack } from "../../src/packFileSerializer";
 import { DBNameToDBVersions } from "../../src/schema";
 import { parseDBTablePath, resolveParsedDBVersion } from "../../src/utility/packFileHelpers";
-import { buildVanillaDbCache } from "../../src/vanillaDbCache/build";
+import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import { searchVanillaDbCache } from "../../src/vanillaDbCache/search";
 import type { DBVersion, SchemaField } from "../../src/packFileTypes";

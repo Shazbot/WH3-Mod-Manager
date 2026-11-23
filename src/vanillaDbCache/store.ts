@@ -7,11 +7,10 @@ import appData from "../appData";
 import { readPack } from "../packFileSerializer";
 import { DBVersion, Pack, PackedFile, SCHEMA_FIELD_TYPE, SchemaField } from "../packFileTypes";
 import { getCanonicalFileIdentity } from "../vanillaCacheIdentity";
-import { getSchemaFilePath, getSchemaForGame } from "../schema";
+import { getSchemaFilePath } from "../schema";
 import { SupportedGames, gameToPackWithDBTablesName } from "../supportedGames";
 import { parseDBTablePath } from "../utility/packFileHelpers";
 import { readPackIndex } from "../packCore";
-import { getNativeBinding, getNativeMode } from "../native/loader";
 import { publishCacheFiles } from "../vanillaCacheFiles";
 import { buildVanillaDbCacheExact, selectVanillaDbTableEntries } from "./exactBuild";
 import { createCacheBuildGeneration } from "./buildGeneration";
@@ -182,10 +181,7 @@ const buildCacheFile = async (
       isCurrent: context.isCurrent,
       isSourceStillCurrent,
       onParsed: () => reportBuildProgress(identity, context, "encoding", 65),
-      mode: getNativeMode(),
-      binding: getNativeBinding(),
-      getDbVersions: () => getSchemaForGame(identity.game),
-      schemaPath: getSchemaFilePath(identity.game),
+      loadSchema: (binding) => binding.NativeSchema.load(getSchemaFilePath(identity.game)),
     },
   );
   if (!builtCache) return "cancelled";

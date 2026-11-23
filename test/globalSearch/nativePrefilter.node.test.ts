@@ -300,7 +300,7 @@ describe.skipIf(!binding)("native search pre-filter", () => {
       ...overrides,
     });
 
-    const run = async (request: GlobalSearchRequest, withPrefilter: boolean, compare = false) => {
+    const run = async (request: GlobalSearchRequest, withPrefilter: boolean) => {
       const { visitor, stats } = createPackFileVisitor("wh3");
       const emitted: GlobalSearchResult[][] = [];
       const progress: GlobalSearchProgress[] = [];
@@ -319,10 +319,7 @@ describe.skipIf(!binding)("native search pre-filter", () => {
         emit: (batch) => emitted.push(batch.results),
         yieldToEventLoop: async () => undefined,
         ...(withPrefilter
-          ? {
-              prefilterPackFiles: createNativePackPrefilter({ game: "wh3", isCanceled: () => false }),
-              prefilterCompare: compare,
-            }
+          ? { prefilterPackFiles: createNativePackPrefilter({ game: "wh3", isCanceled: () => false }) }
           : {}),
       };
       const response = await runGlobalSearch(request, {}, deps);
@@ -339,9 +336,6 @@ describe.skipIf(!binding)("native search pre-filter", () => {
         expect(filtered.emitted).toEqual(plain.emitted);
         expect(filtered.last).toEqual(plain.last);
         expect(filtered.reads).toBeLessThanOrEqual(plain.reads);
-        const compared = await run(request, true, true);
-        expect(compared.response).toEqual(plain.response);
-        expect(compared.reads).toBe(plain.reads);
       }
     });
 
