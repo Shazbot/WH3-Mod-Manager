@@ -1,5 +1,5 @@
 // Forked by readCampaignSaveMap (webpack entry "campaignSaveWorker"). A save decompresses to ~126 MB and takes a few
-// seconds to walk, which would block the main process. The Rust port does the work when the native binding loads.
+// seconds to walk, which would block the main process. The Rust port does the work (there is no TypeScript fallback).
 import { readCampaignSaveState } from "./campaignSaveNative";
 import type { CampaignSaveWorkerRequest, CampaignSaveWorkerResponse } from "./campaignSaveTypes";
 

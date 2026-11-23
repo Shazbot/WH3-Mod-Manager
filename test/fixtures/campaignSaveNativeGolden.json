@@ -1,0 +1,1094 @@
+{
+ "reads": {
+  "plain:resources": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "secondary",
+        "template": "tpl_main",
+        "resource_key": "res_main"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec",
+        "resource_key": "res_sec"
+       },
+       {
+        "building": "emp_capital_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 200,
+        "x": 100,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 100,
+          "unit_key": "emp_halberdiers"
+         },
+         {
+          "id": 568,
+          "xp": 2,
+          "health": 100,
+          "unit_key": "emp_swordsmen"
+         }
+        ]
+       },
+       {
+        "y": 40,
+        "x": 300,
+        "subtype": "emp_a",
+        "id": 130,
+        "rank": 1
+       },
+       {
+        "y": 360,
+        "x": 20,
+        "subtype": "emp_b",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     },
+     {
+      "faction": "emp_talabecland",
+      "chars": [
+       {
+        "y": 50,
+        "x": 50,
+        "subtype": "emp_t",
+        "id": 200,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "plain:none": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "secondary",
+        "template": "tpl_main"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec"
+       },
+       {
+        "building": "emp_capital_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 200,
+        "x": 100,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 100,
+          "unit_key": "emp_halberdiers"
+         },
+         {
+          "id": 568,
+          "xp": 2,
+          "health": 100,
+          "unit_key": "emp_swordsmen"
+         }
+        ]
+       },
+       {
+        "y": 40,
+        "x": 300,
+        "subtype": "emp_a",
+        "id": 130,
+        "rank": 1
+       },
+       {
+        "y": 360,
+        "x": 20,
+        "subtype": "emp_b",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     },
+     {
+      "faction": "emp_talabecland",
+      "chars": [
+       {
+        "y": 50,
+        "x": 50,
+        "subtype": "emp_t",
+        "id": 200,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": [
+     "Building resource keys could not be resolved without the slot template table and were left out."
+    ]
+   }
+  },
+  "compressed:resources": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "secondary",
+        "template": "tpl_main",
+        "resource_key": "res_main"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec",
+        "resource_key": "res_sec"
+       },
+       {
+        "building": "emp_capital_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 200,
+        "x": 100,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 100,
+          "unit_key": "emp_halberdiers"
+         },
+         {
+          "id": 568,
+          "xp": 2,
+          "health": 100,
+          "unit_key": "emp_swordsmen"
+         }
+        ]
+       },
+       {
+        "y": 40,
+        "x": 300,
+        "subtype": "emp_a",
+        "id": 130,
+        "rank": 1
+       },
+       {
+        "y": 360,
+        "x": 20,
+        "subtype": "emp_b",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     },
+     {
+      "faction": "emp_talabecland",
+      "chars": [
+       {
+        "y": 50,
+        "x": 50,
+        "subtype": "emp_t",
+        "id": 200,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "compressed:none": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "secondary",
+        "template": "tpl_main"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec"
+       },
+       {
+        "building": "emp_capital_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 200,
+        "x": 100,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 100,
+          "unit_key": "emp_halberdiers"
+         },
+         {
+          "id": 568,
+          "xp": 2,
+          "health": 100,
+          "unit_key": "emp_swordsmen"
+         }
+        ]
+       },
+       {
+        "y": 40,
+        "x": 300,
+        "subtype": "emp_a",
+        "id": 130,
+        "rank": 1
+       },
+       {
+        "y": 360,
+        "x": 20,
+        "subtype": "emp_b",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     },
+     {
+      "faction": "emp_talabecland",
+      "chars": [
+       {
+        "y": 50,
+        "x": 50,
+        "subtype": "emp_t",
+        "id": 200,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [],
+       "non_aggression": [],
+       "trade": [],
+       "war": [],
+       "vassals": [],
+       "mil_access": [],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": [
+     "Building resource keys could not be resolved without the slot template table and were left out."
+    ]
+   }
+  },
+  "state:CAMPAIGN_SAVE_GAME": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     },
+     {
+      "faction": null,
+      "buildings": null,
+      "region": "test_region_ruin",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 636,
+        "x": 525,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 50,
+          "unit_key": "emp_halberdiers"
+         }
+        ]
+       },
+       {
+        "y": 65535,
+        "x": 65535,
+        "subtype": "emp_witch_hunter",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [
+        "other_64"
+       ],
+       "non_aggression": [
+        "other_64"
+       ],
+       "trade": [
+        "other_65"
+       ],
+       "war": [
+        "other_63"
+       ],
+       "vassals": [],
+       "mil_access": [
+        "other_65"
+       ],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": [
+     "Building resource keys could not be resolved without the slot template table and were left out."
+    ]
+   }
+  },
+  "state:CAMPAIGN_STARTPOS": {
+   "state": {
+    "campaignKey": "wh3_main_combi",
+    "regions": [
+     {
+      "faction": "emp_empire",
+      "buildings": [
+       {
+        "building": "emp_settlement_1",
+        "type": "primary",
+        "template": "tpl_primary"
+       },
+       {
+        "building": "",
+        "type": "secondary",
+        "template": "tpl_sec"
+       }
+      ],
+      "region": "test_region_altdorf",
+      "settlement_type": ""
+     },
+     {
+      "faction": null,
+      "buildings": null,
+      "region": "test_region_ruin",
+      "settlement_type": ""
+     }
+    ],
+    "faction_to_chars": [
+     {
+      "faction": "emp_empire",
+      "chars": [
+       {
+        "y": 636,
+        "x": 525,
+        "subtype": "emp_karl_franz",
+        "id": 122,
+        "rank": 1,
+        "units": [
+         {
+          "id": 569,
+          "xp": 0,
+          "health": 100,
+          "unit_key": "emp_cha_karl"
+         },
+         {
+          "id": 567,
+          "xp": 1,
+          "health": 50,
+          "unit_key": "emp_halberdiers"
+         }
+        ]
+       },
+       {
+        "y": 65535,
+        "x": 65535,
+        "subtype": "emp_witch_hunter",
+        "id": 140,
+        "rank": 1
+       }
+      ],
+      "diplo": {
+       "mil_ally": [
+        "other_64"
+       ],
+       "non_aggression": [
+        "other_64"
+       ],
+       "trade": [
+        "other_65"
+       ],
+       "war": [
+        "other_63"
+       ],
+       "vassals": [],
+       "mil_access": [
+        "other_65"
+       ],
+       "def_ally": []
+      }
+     }
+    ],
+    "warnings": [
+     "Building resource keys could not be resolved without the slot template table and were left out."
+    ]
+   }
+  },
+  "bad:empty": {
+   "error": "Invalid ESF file: expected at least 16 bytes."
+  },
+  "bad:short": {
+   "error": "Invalid ESF file: expected at least 16 bytes."
+  },
+  "bad:unknown codec": {
+   "error": "Invalid CAAB string table offset 0."
+  },
+  "bad:truncated tail": {
+   "error": "Out-of-bounds UTF-8 string read at offset 3173 (length 8)."
+  },
+  "bad:bad marker": {
+   "error": "Unsupported CAAB node marker 0x1 at offset 16."
+  },
+  "bad:garbage": {
+   "error": "Invalid CAAB string table offset 1696624225."
+  }
+ },
+ "edits": {
+  "noop:plain": {
+   "ok": true,
+   "sha256": "0717c158d30fba6f353b611cd8b55335087893b438f34b9e427f292b2d653f62",
+   "changed": false,
+   "applied": [],
+   "skipped": []
+  },
+  "noop:compressed": {
+   "ok": true,
+   "sha256": "204c600d84f53e3581013d4ea7ec6775cee28ab8329ddc3bbb9c9bad4dca758a",
+   "changed": false,
+   "applied": [],
+   "skipped": []
+  },
+  "move:plain": {
+   "ok": true,
+   "sha256": "1070588377bd836677cc4a8650bfd6ef7061daccb5cf1b13cdd8ff32f73f49c3",
+   "changed": true,
+   "applied": [
+    "Character 122 (emp_empire): moved to (140, 120)."
+   ],
+   "skipped": []
+  },
+  "move:compressed": {
+   "ok": true,
+   "sha256": "b6a26b71ad812d916e4047e23e35f7d30fba57994fbb1a4d3ac2d840c274a3da",
+   "changed": true,
+   "applied": [
+    "Character 122 (emp_empire): moved to (140, 120)."
+   ],
+   "skipped": []
+  },
+  "move_one_axis_twice:plain": {
+   "ok": true,
+   "sha256": "d3e18dd141e1cd8d1c5e3d8582547fcc06e2f950b7d7180f45a9eea6c7dc8b6d",
+   "changed": true,
+   "applied": [
+    "Character 130 (EMP_EMPIRE): moved to (310, 40).",
+    "Character 130 (emp_empire): moved to (310, 55).",
+    "Character 130 (emp_empire): moved to (77, 55)."
+   ],
+   "skipped": []
+  },
+  "move_one_axis_twice:compressed": {
+   "ok": true,
+   "sha256": "efd1b24bfff29437abb0750a7c00bae8464ce6881a458767fe34855d81f3c82d",
+   "changed": true,
+   "applied": [
+    "Character 130 (EMP_EMPIRE): moved to (310, 40).",
+    "Character 130 (emp_empire): moved to (310, 55).",
+    "Character 130 (emp_empire): moved to (77, 55)."
+   ],
+   "skipped": []
+  },
+  "unit_health_xp:plain": {
+   "ok": true,
+   "sha256": "33864945030392e08c2602d3bc5d7257f1d88305c77fd6e06c314862e606e9ef",
+   "changed": true,
+   "applied": [
+    "Unit 567 of character 122 (emp_empire): health 36/90.",
+    "Unit 567 of character 122 (emp_empire): rank 3 (2400 xp).",
+    "Unit 569 of character 122 (emp_empire): health 1071/3216."
+   ],
+   "skipped": [
+    "Unit 568 of character 122 (emp_empire): the unit uses a non-standard experience threshold (1234 points at rank 2)."
+   ]
+  },
+  "unit_health_xp:compressed": {
+   "ok": true,
+   "sha256": "0fc6551604a90dde50ee15ce6a53186609bffdcfd5970fd1b3a319d3a3eea733",
+   "changed": true,
+   "applied": [
+    "Unit 567 of character 122 (emp_empire): health 36/90.",
+    "Unit 567 of character 122 (emp_empire): rank 3 (2400 xp).",
+    "Unit 569 of character 122 (emp_empire): health 1071/3216."
+   ],
+   "skipped": [
+    "Unit 568 of character 122 (emp_empire): the unit uses a non-standard experience threshold (1234 points at rank 2)."
+   ]
+  },
+  "building:plain": {
+   "ok": true,
+   "sha256": "b1d4f46110ce18e78c3b8aa1ca2b056d3711a0b1a2524d27e6e28e935926386a",
+   "changed": true,
+   "applied": [
+    "Building test_region_altdorf slot 0: emp_settlement_1 -> emp_settlement_2."
+   ],
+   "skipped": []
+  },
+  "building:compressed": {
+   "ok": true,
+   "sha256": "c158657d649556eeb67adb9877e764ae22cc98f3051ecdfda01f3823bd5d9618",
+   "changed": true,
+   "applied": [
+    "Building test_region_altdorf slot 0: emp_settlement_1 -> emp_settlement_2."
+   ],
+   "skipped": []
+  },
+  "diplo_war:plain": {
+   "ok": true,
+   "sha256": "f5ce0eabe5ee91d40f0e706cc70f9199bade9fdf7c1490bf1a2a49d8fb69dc78",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: war."
+   ],
+   "skipped": []
+  },
+  "diplo_war:compressed": {
+   "ok": true,
+   "sha256": "5a6a0a8a638df86e7d0aa4219211c788762ea17b1a9573d2a2682ae088fa6ece",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: war."
+   ],
+   "skipped": []
+  },
+  "diplo_treaties:plain": {
+   "ok": true,
+   "sha256": "6131c1792bee38d0523937557c66ec35b31d467587734fcae82379d9b1e28221",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: non_aggression, trade, mil_access."
+   ],
+   "skipped": []
+  },
+  "diplo_treaties:compressed": {
+   "ok": true,
+   "sha256": "84890f4996c182da78b76a50d626c3ab901c3b1cf133e49ef065657a869b6151",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: non_aggression, trade, mil_access."
+   ],
+   "skipped": []
+  },
+  "diplo_ally:plain": {
+   "ok": true,
+   "sha256": "0d4d5c430d0ffff5f4436c024f57b2a119796c78c0ee6ea00e31778c7ce2eb80",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: mil_ally, mil_access."
+   ],
+   "skipped": []
+  },
+  "diplo_ally:compressed": {
+   "ok": true,
+   "sha256": "d68b7e2087cf8ad90b074377a43645577829833926fb6cd365eaac24fa22ed52",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: mil_ally, mil_access."
+   ],
+   "skipped": []
+  },
+  "diplo_defensive:plain": {
+   "ok": true,
+   "sha256": "0f230df2c7935ce9fc8e52c4da09fb8a07ada1b99b657a0cbbf2e68811f1c36b",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: def_ally."
+   ],
+   "skipped": []
+  },
+  "diplo_defensive:compressed": {
+   "ok": true,
+   "sha256": "8ba3e8ee2227baafa9964d314528cca84aea2ae7252995ae1b143c24310a8328",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: def_ally."
+   ],
+   "skipped": []
+  },
+  "diplo_vassal_turn:plain": {
+   "ok": true,
+   "sha256": "9019c5660c157dc006276e0100dacd1a2edede16f4d8518136bfb17678ae1aea",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: vassals."
+   ],
+   "skipped": []
+  },
+  "diplo_vassal_turn:compressed": {
+   "ok": true,
+   "sha256": "58651a35c98520e64b98b3377afeb9ac3eabe6ce5a376edee539db15b0e3ec42",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: vassals."
+   ],
+   "skipped": []
+  },
+  "diplo_vassal_no_turn:plain": {
+   "ok": true,
+   "sha256": "a7f3d288012fad5837f0701ce4f482b8957c9b18e5f9f1d9bc39085d67125f3c",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: vassals."
+   ],
+   "skipped": []
+  },
+  "diplo_vassal_no_turn:compressed": {
+   "ok": true,
+   "sha256": "a35a560cbc18db8f652636824eaa46630b93473dcd27940f54c33a1d78dd6ddc",
+   "changed": true,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: vassals."
+   ],
+   "skipped": []
+  },
+  "diplo_unchanged:plain": {
+   "ok": true,
+   "sha256": "0717c158d30fba6f353b611cd8b55335087893b438f34b9e427f292b2d653f62",
+   "changed": false,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: already in the requested state."
+   ],
+   "skipped": []
+  },
+  "diplo_unchanged:compressed": {
+   "ok": true,
+   "sha256": "204c600d84f53e3581013d4ea7ec6775cee28ab8329ddc3bbb9c9bad4dca758a",
+   "changed": false,
+   "applied": [
+    "Diplomacy emp_empire / emp_talabecland: already in the requested state."
+   ],
+   "skipped": []
+  },
+  "make_peace:plain": {
+   "ok": true,
+   "sha256": "0717c158d30fba6f353b611cd8b55335087893b438f34b9e427f292b2d653f62",
+   "changed": false,
+   "applied": [
+    "Peace emp_empire / emp_talabecland: already in the requested state."
+   ],
+   "skipped": []
+  },
+  "make_peace:compressed": {
+   "ok": true,
+   "sha256": "204c600d84f53e3581013d4ea7ec6775cee28ab8329ddc3bbb9c9bad4dca758a",
+   "changed": false,
+   "applied": [
+    "Peace emp_empire / emp_talabecland: already in the requested state."
+   ],
+   "skipped": []
+  },
+  "transfer:plain": {
+   "ok": true,
+   "sha256": "605868366ecff38bb4b060d1048e2f1241ef75612895dff3acaeef71fb0c2a1d",
+   "changed": true,
+   "applied": [
+    "Region test_region_altdorf -> emp_talabecland: owner emp_empire -> emp_talabecland, garrison moved (AI faction region list left unchanged; AI province lists left unchanged)."
+   ],
+   "skipped": []
+  },
+  "transfer:compressed": {
+   "ok": true,
+   "sha256": "c3a4926a136cb581a04845179b40340fe22787390adeffbaa3a707920fa3e86c",
+   "changed": true,
+   "applied": [
+    "Region test_region_altdorf -> emp_talabecland: owner emp_empire -> emp_talabecland, garrison moved (AI faction region list left unchanged; AI province lists left unchanged)."
+   ],
+   "skipped": []
+  },
+  "combined:plain": {
+   "ok": true,
+   "sha256": "5afe67e8a5af4b6052ecc5cdfc18a5516833fa6f90773ceefb8fdd474bd3ef26",
+   "changed": true,
+   "applied": [
+    "Region TEST_REGION_ALTDORF -> emp_talabecland: owner emp_empire -> emp_talabecland, garrison moved (AI faction region list left unchanged; AI province lists left unchanged).",
+    "Character 122 (emp_empire): moved to (140, 120).",
+    "Unit 567 of character 122 (emp_empire): health 36/90.",
+    "Unit 567 of character 122 (emp_empire): rank 3 (2400 xp).",
+    "Building test_region_altdorf slot 0: emp_settlement_1 -> emp_settlement_2.",
+    "Diplomacy emp_empire / emp_talabecland: vassals, mil_access."
+   ],
+   "skipped": []
+  },
+  "combined:compressed": {
+   "ok": true,
+   "sha256": "f84c6f9fb76b384aba1afde6d8e31772018e055c1ccd58121425d593df905e41",
+   "changed": true,
+   "applied": [
+    "Region TEST_REGION_ALTDORF -> emp_talabecland: owner emp_empire -> emp_talabecland, garrison moved (AI faction region list left unchanged; AI province lists left unchanged).",
+    "Character 122 (emp_empire): moved to (140, 120).",
+    "Unit 567 of character 122 (emp_empire): health 36/90.",
+    "Unit 567 of character 122 (emp_empire): rank 3 (2400 xp).",
+    "Building test_region_altdorf slot 0: emp_settlement_1 -> emp_settlement_2.",
+    "Diplomacy emp_empire / emp_talabecland: vassals, mil_access."
+   ],
+   "skipped": []
+  },
+  "skips:plain": {
+   "ok": true,
+   "sha256": "0717c158d30fba6f353b611cd8b55335087893b438f34b9e427f292b2d653f62",
+   "changed": false,
+   "applied": [],
+   "skipped": [
+    "Region test_region_altdorf -> abandoned: abandoning a region cannot be written to saves (no verified encoding).",
+    "Region nowhere -> emp_empire: region not found, or it is abandoned.",
+    "Region test_region_altdorf_2 -> nobody: region not found, or it is abandoned.",
+    "Diplomacy emp_empire / x: faction not found in the save.",
+    "Character 122 (emp_empire): rank changes cannot be written to saves.",
+    "Character 122 (emp_empire): subtype changes cannot be written to saves.",
+    "Character 300 (emp_empire): character not found in the save.",
+    "Character 122 (emp_empire): position (70000, 200) is out of range.",
+    "Character 122 (emp_empire): position (2.5, 200) is out of range.",
+    "Character 122 (nobody): character not found in the save.",
+    "Character 122 (emp_empire): position (NaN, 200) is out of range.",
+    "Unit 568 of character 122 (emp_empire): the unit uses a non-standard experience threshold (1234 points at rank 2).",
+    "Unit 567 of character 122 (emp_empire): unit type changes cannot be written to saves.",
+    "Unit 567 of character 122 (emp_empire): rank 12 has no known experience threshold.",
+    "Unit 999 of character 122 (emp_empire): unit not found in the save.",
+    "Unit 567 of character 122 (emp_empire): health cannot be set.",
+    "Building test_region_altdorf slot 1: starting a building in an empty slot queues a construction item, costs and a treasury transaction, which cannot be reproduced.",
+    "Building test_region_altdorf slot 0: the save holds \"emp_settlement_1\", not \"emp_other_1\".",
+    "Building test_region_altdorf slot 0: changing the slot type or template is not supported.",
+    "Building test_region_altdorf slot 2: a primary building change also opens or closes settlement slots, which cannot be reproduced reliably.",
+    "Building test_region_altdorf slot 0: the level value of emp_unknown_chain_3 cannot be derived from buildings in this save.",
+    "Building nowhere slot 0: region not found or abandoned.",
+    "Building test_region_altdorf slot 9: slot not found.",
+    "Diplomacy emp_empire / emp_talabecland: war, alliances and vassalage cannot be combined on one pair.",
+    "Diplomacy emp_empire / emp_talabecland: the change has no before/after relation lists.",
+    "Diplomacy emp_empire / emp_talabecland: the change has no before/after relation lists.",
+    "Diplomacy emp_empire / emp_empire: faction not found in the save.",
+    "make_peace (emp_empire): peace needs faction and targetFaction.",
+    "add_character (emp_empire): adding characters cannot be written to saves.",
+    "remove_unit (emp_empire / x): removing units cannot be written to saves.",
+    "confederate: confederation cannot be written to saves.",
+    "something_else: unsupported action.",
+    "5: unsupported action.",
+    "undefined: unsupported action."
+   ]
+  },
+  "skips:compressed": {
+   "ok": true,
+   "sha256": "204c600d84f53e3581013d4ea7ec6775cee28ab8329ddc3bbb9c9bad4dca758a",
+   "changed": false,
+   "applied": [],
+   "skipped": [
+    "Region test_region_altdorf -> abandoned: abandoning a region cannot be written to saves (no verified encoding).",
+    "Region nowhere -> emp_empire: region not found, or it is abandoned.",
+    "Region test_region_altdorf_2 -> nobody: region not found, or it is abandoned.",
+    "Diplomacy emp_empire / x: faction not found in the save.",
+    "Character 122 (emp_empire): rank changes cannot be written to saves.",
+    "Character 122 (emp_empire): subtype changes cannot be written to saves.",
+    "Character 300 (emp_empire): character not found in the save.",
+    "Character 122 (emp_empire): position (70000, 200) is out of range.",
+    "Character 122 (emp_empire): position (2.5, 200) is out of range.",
+    "Character 122 (nobody): character not found in the save.",
+    "Character 122 (emp_empire): position (NaN, 200) is out of range.",
+    "Unit 568 of character 122 (emp_empire): the unit uses a non-standard experience threshold (1234 points at rank 2).",
+    "Unit 567 of character 122 (emp_empire): unit type changes cannot be written to saves.",
+    "Unit 567 of character 122 (emp_empire): rank 12 has no known experience threshold.",
+    "Unit 999 of character 122 (emp_empire): unit not found in the save.",
+    "Unit 567 of character 122 (emp_empire): health cannot be set.",
+    "Building test_region_altdorf slot 1: starting a building in an empty slot queues a construction item, costs and a treasury transaction, which cannot be reproduced.",
+    "Building test_region_altdorf slot 0: the save holds \"emp_settlement_1\", not \"emp_other_1\".",
+    "Building test_region_altdorf slot 0: changing the slot type or template is not supported.",
+    "Building test_region_altdorf slot 2: a primary building change also opens or closes settlement slots, which cannot be reproduced reliably.",
+    "Building test_region_altdorf slot 0: the level value of emp_unknown_chain_3 cannot be derived from buildings in this save.",
+    "Building nowhere slot 0: region not found or abandoned.",
+    "Building test_region_altdorf slot 9: slot not found.",
+    "Diplomacy emp_empire / emp_talabecland: war, alliances and vassalage cannot be combined on one pair.",
+    "Diplomacy emp_empire / emp_talabecland: the change has no before/after relation lists.",
+    "Diplomacy emp_empire / emp_talabecland: the change has no before/after relation lists.",
+    "Diplomacy emp_empire / emp_empire: faction not found in the save.",
+    "make_peace (emp_empire): peace needs faction and targetFaction.",
+    "add_character (emp_empire): adding characters cannot be written to saves.",
+    "remove_unit (emp_empire / x): removing units cannot be written to saves.",
+    "confederate: confederation cannot be written to saves.",
+    "something_else: unsupported action.",
+    "5: unsupported action.",
+    "undefined: unsupported action."
+   ]
+  },
+  "ownership_already_owned:plain": {
+   "ok": true,
+   "sha256": "0717c158d30fba6f353b611cd8b55335087893b438f34b9e427f292b2d653f62",
+   "changed": false,
+   "applied": [
+    "Region test_region_altdorf -> emp_empire: already owned by emp_empire."
+   ],
+   "skipped": []
+  },
+  "ownership_already_owned:compressed": {
+   "ok": true,
+   "sha256": "204c600d84f53e3581013d4ea7ec6775cee28ab8329ddc3bbb9c9bad4dca758a",
+   "changed": false,
+   "applied": [
+    "Region test_region_altdorf -> emp_empire: already owned by emp_empire."
+   ],
+   "skipped": []
+  },
+  "invalid:no actions": {
+   "ok": false,
+   "error": "edits.actions is not iterable"
+  },
+  "invalid:null actions": {
+   "ok": false,
+   "error": "edits.actions is not iterable"
+  },
+  "invalid:null action": {
+   "ok": false,
+   "error": "Cannot read properties of null (reading 'type')"
+  },
+  "invalid:numeric faction": {
+   "ok": false,
+   "error": "(factionKey ?? \"\").toLowerCase is not a function"
+  },
+  "invalid:numeric target": {
+   "ok": false,
+   "error": "target.toLowerCase is not a function"
+  },
+  "invalid:numeric region": {
+   "ok": false,
+   "error": "action.region.toLowerCase is not a function"
+  },
+  "invalid:numeric diplomacy faction": {
+   "ok": false,
+   "error": "action.faction.toLowerCase is not a function"
+  },
+  "malformed:0": {
+   "ok": false,
+   "error": "Invalid ESF file: expected at least 16 bytes."
+  },
+  "malformed:1": {
+   "ok": false,
+   "error": "Invalid ESF file: expected at least 16 bytes."
+  },
+  "malformed:2": {
+   "ok": false,
+   "error": "Invalid CAAB string table offset 0."
+  },
+  "malformed:3": {
+   "ok": false,
+   "error": "Out-of-bounds UTF-8 string read at offset 3173 (length 8)."
+  },
+  "malformed:4": {
+   "ok": false,
+   "error": "Invalid CAAB string table offset 1696624225."
+  },
+  "reapply:1": {
+   "ok": true,
+   "sha256": "605868366ecff38bb4b060d1048e2f1241ef75612895dff3acaeef71fb0c2a1d",
+   "changed": true,
+   "applied": [
+    "Region test_region_altdorf -> emp_talabecland: owner emp_empire -> emp_talabecland, garrison moved (AI faction region list left unchanged; AI province lists left unchanged)."
+   ],
+   "skipped": []
+  },
+  "reapply:2": {
+   "ok": true,
+   "sha256": "605868366ecff38bb4b060d1048e2f1241ef75612895dff3acaeef71fb0c2a1d",
+   "changed": false,
+   "applied": [
+    "Region test_region_altdorf -> emp_talabecland: already owned by emp_talabecland."
+   ],
+   "skipped": []
+  }
+ }
+}

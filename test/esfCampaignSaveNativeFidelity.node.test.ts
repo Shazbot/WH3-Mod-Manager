@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { campaignEditsToJson } from "../src/esfMap/campaignSaveNative";
 import { getNativeBinding, getNativeCandidates } from "../src/native/loader";
 
-// Opt-in: WHMM_FIDELITY=1. Reads the user's saves (read-only); edited copies and outputs go to a temp directory on the
+// Opt-in: WHMM_FIDELITY=1. Native-only (the TypeScript implementation is gone): every run must succeed, and the Rust port
+// verifies its own output before it writes it. Reads the user's saves (read-only); edited copies and outputs go to a temp directory on the
 // system drive and are deleted afterwards.
 //
 //   WHMM_FIDELITY=1 [WHMM_FIDELITY_SAVES=<;-separated .save paths | "all">] vitest run <this file>
@@ -23,33 +24,19 @@ const SEC = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 const CHILD = String.raw`
 const fs = require("fs");
-const [mode, side, bundle, nodeFile, input, output, extra, resultFile] = process.argv.slice(2);
+const [mode, nodeFile, input, output, extra, resultFile] = process.argv.slice(2);
 (async () => {
   const started = process.hrtime.bigint();
   const out = {};
   if (mode === "read") {
     const resources = extra && fs.existsSync(extra) ? fs.readFileSync(extra, "utf8") : null;
-    if (side === "ts") {
-      const t = require(bundle);
-      const buffer = t.openEsfBuffer(fs.readFileSync(input)).buffer;
-      const state = t.extractCampaignState(buffer, t.parseEsfDocument(buffer), { resourceBySlotTemplate: resources ? JSON.parse(resources) : undefined });
-      fs.writeFileSync(output, JSON.stringify(state));
-    } else {
-      fs.writeFileSync(output, await require(nodeFile).readCampaignStateFile(input, resources));
-    }
+    fs.writeFileSync(output, await require(nodeFile).readCampaignStateFile(input, resources));
   } else {
-    const editsJson = fs.readFileSync(extra, "utf8");
-    if (side === "ts") {
-      const t = require(bundle);
-      const result = await t.applyCampaignEdits(fs.readFileSync(input), JSON.parse(editsJson));
-      fs.writeFileSync(output, result.buffer);
-      out.result = { applied: result.applied, skipped: result.skipped };
-    } else {
-      out.result = JSON.parse(await require(nodeFile).applyCampaignEditsFile(input, output, editsJson));
-    }
+    out.result = JSON.parse(await require(nodeFile).applyCampaignEditsFile(input, output, fs.readFileSync(extra, "utf8")));
   }
   out.ms = Number(process.hrtime.bigint() - started) / 1e6;
   out.maxRssKb = process.resourceUsage().maxRSS;
+  out.heapUsedMb = process.memoryUsage().heapUsed / 1048576;
   fs.writeFileSync(resultFile, JSON.stringify(out));
 })().catch((error) => { fs.writeFileSync(resultFile, JSON.stringify({ error: error.message })); process.exit(1); });
 `;
@@ -57,6 +44,7 @@ const [mode, side, bundle, nodeFile, input, output, extra, resultFile] = process
 interface ChildResult {
   ms: number;
   maxRssKb: number;
+  heapUsedMb: number;
   result?: { applied: string[]; skipped: string[] };
   error?: string;
 }
@@ -91,49 +79,32 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
   afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
   const nodeFile = enabled ? (getNativeCandidates().find((candidate) => fs.existsSync(candidate)) as string) : "";
   const childFile = path.join(work, "child.cjs");
-  const bundle = path.join(work, "esf-ts.cjs");
   const summary: string[] = [];
-  let bundled = false;
-
-  const ensureBundle = async () => {
-    if (bundled) return;
-    fs.writeFileSync(childFile, CHILD);
-    const { build } = await import("esbuild");
-    await build({
-      stdin: { contents: `export * from ${JSON.stringify(path.join(repoRoot, "tools", "esf", "src", "index"))};`, resolveDir: repoRoot, loader: "ts" },
-      bundle: true,
-      platform: "node",
-      format: "cjs",
-      outfile: bundle,
-      external: ["@napi-rs/lzma"],
-      logLevel: "error",
-    });
-    bundled = true;
-  };
+  fs.writeFileSync(childFile, CHILD);
 
   let runCounter = 0;
-  const runChild = (mode: "read" | "write", side: "ts" | "native", input: string, extra: string) => {
+  const runChild = (mode: "read" | "write", input: string, extra: string) => {
     const id = runCounter++;
-    const output = path.join(work, `out-${id}.${side}`);
-    const resultFile = path.join(work, `out-${id}.${side}.json`);
-    const child = spawnSync(
-      process.execPath,
-      ["--max-old-space-size=8192", childFile, mode, side, bundle, nodeFile, input, output, extra, resultFile],
-      { env: { ...env, NODE_PATH: path.join(repoRoot, "node_modules") }, encoding: "utf8", timeout: 1_800_000, maxBuffer: 1 << 26 },
-    );
+    const output = path.join(work, `out-${id}.native`);
+    const resultFile = path.join(work, `out-${id}.native.json`);
+    const child = spawnSync(process.execPath, [childFile, mode, nodeFile, input, output, extra, resultFile], {
+      env: { ...env },
+      encoding: "utf8",
+      timeout: 1_800_000,
+      maxBuffer: 1 << 26,
+    });
     const result = (fs.existsSync(resultFile) ? JSON.parse(fs.readFileSync(resultFile, "utf8")) : { error: child.stderr }) as ChildResult;
-    expect(result.error, `${side} ${mode} ${path.basename(input)}`).toBeUndefined();
+    expect(result.error, `${mode} ${path.basename(input)}`).toBeUndefined();
     return { result, output };
   };
 
   const saves = enabled ? pickSaves() : [];
 
-  it("extracts the same state with TypeScript and native on every selected save", { timeout: 14_400_000 }, async () => {
-    await ensureBundle();
+  it("extracts the state of every selected save", { timeout: 14_400_000 }, () => {
     let passed = 0;
     for (const save of saves) {
-      // Resource keys for a share of the templates the save uses, so the resource_key path is compared too.
-      const bare = runChild("read", "native", save, "");
+      // Resource keys for a share of the templates the save uses, so the resource_key path runs too.
+      const bare = runChild("read", save, "");
       const templates = new Set<string>();
       for (const region of (JSON.parse(fs.readFileSync(bare.output, "utf8")) as State).regions)
         for (const slot of region.buildings ?? []) templates.add(slot.template.toLowerCase());
@@ -145,30 +116,28 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       fs.writeFileSync(resourcesFile, JSON.stringify(resources));
       fs.rmSync(bare.output, { force: true });
 
-      const typescript = runChild("read", "ts", save, resourcesFile);
-      const native = runChild("read", "native", save, resourcesFile);
-      const tsState = JSON.parse(fs.readFileSync(typescript.output, "utf8")) as State;
-      const nativeState = JSON.parse(fs.readFileSync(native.output, "utf8")) as State;
-      expect(nativeState, path.basename(save)).toStrictEqual(tsState);
+      const native = runChild("read", save, resourcesFile);
+      const state = JSON.parse(fs.readFileSync(native.output, "utf8")) as State;
+      expect(state.regions.length, path.basename(save)).toBeGreaterThan(0);
+      expect(state.faction_to_chars.length, path.basename(save)).toBeGreaterThan(0);
+      if (templates.size) expect(state.regions.some((r) => r.buildings?.some((b) => (b as { resource_key?: string }).resource_key))).toBe(true);
       passed += 1;
-      const row = `read ${path.basename(save)}: ${tsState.regions.length} regions, ${tsState.faction_to_chars.length} factions | TS ${SEC(typescript.result.ms)}, ${MB(typescript.result.maxRssKb)} | native ${SEC(native.result.ms)}, ${MB(native.result.maxRssKb)} | deep-equal`;
+      const row = `read ${path.basename(save)}: ${state.regions.length} regions, ${state.faction_to_chars.length} factions | native ${SEC(native.result.ms)}, peak RSS ${MB(native.result.maxRssKb)}, JS heap ${native.result.heapUsedMb.toFixed(1)} MB`;
       summary.push(row);
       console.log(row);
-      fs.rmSync(typescript.output, { force: true });
       fs.rmSync(native.output, { force: true });
     }
-    console.log(`read fidelity: ${passed}/${saves.length} saves deep-equal`);
+    console.log(`read fidelity: ${passed}/${saves.length} saves extracted`);
     expect(passed).toBe(saves.length);
   });
 
   const writeFidelity = async (source: string, only?: string[], requireTransfer = true) => {
-    await ensureBundle();
     const copy = path.join(work, `copy-${runCounter}.save`);
     fs.copyFileSync(source, copy);
     console.log(`write fidelity on a copy of ${path.basename(source)}`);
 
-    // Targets come from the native extraction (identical to TypeScript's, checked above).
-    const stateRun = runChild("read", "native", copy, "");
+    // Targets come from the native extraction.
+    const stateRun = runChild("read", copy, "");
     const state = JSON.parse(fs.readFileSync(stateRun.output, "utf8")) as State;
     fs.rmSync(stateRun.output, { force: true });
     const onMap = (c: { x: number }) => c.x !== 65535;
@@ -288,21 +257,20 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     for (const scenario of scenarios.filter((entry) => !only || only.includes(entry.label))) {
       const editsFile = path.join(work, `edits-${scenario.label}.json`);
       fs.writeFileSync(editsFile, campaignEditsToJson(scenario.edits as never));
-      // The TypeScript child reads the same JSON the native child reads, so both see identical edits.
-      const typescript = runChild("write", "ts", copy, editsFile);
-      const native = runChild("write", "native", copy, editsFile);
-      expect(native.result.result, `${scenario.label} result`).toStrictEqual(typescript.result.result);
-      const nativeBytes = fs.readFileSync(native.output);
-      const tsBytes = fs.readFileSync(typescript.output);
-      expect(nativeBytes.equals(tsBytes), `${scenario.label} bytes`).toBe(true);
+      const native = runChild("write", copy, editsFile);
+      const nativeBytes = fs.statSync(native.output).size;
       const result = native.result.result!;
-      const row = `write ${scenario.label}: ${result.applied.length} applied, ${result.skipped.length} skipped, output ${(nativeBytes.length / 1048576).toFixed(1)} MB | TS ${SEC(typescript.result.ms)}, ${MB(typescript.result.maxRssKb)} | native ${SEC(native.result.ms)}, ${MB(native.result.maxRssKb)} | byte-identical`;
+      expect(result.applied.length + result.skipped.length, `${scenario.label} edits accounted for`).toBeGreaterThan(0);
+      // The output is a valid save: the Rust port verified it before writing, and it reads back.
+      const reread = runChild("read", native.output, "");
+      expect((JSON.parse(fs.readFileSync(reread.output, "utf8")) as State).regions.length, `${scenario.label} re-read`).toBeGreaterThan(0);
+      const row = `write ${scenario.label}: ${result.applied.length} applied, ${result.skipped.length} skipped, output ${(nativeBytes / 1048576).toFixed(1)} MB | native ${SEC(native.result.ms)}, peak RSS ${MB(native.result.maxRssKb)}, JS heap ${native.result.heapUsedMb.toFixed(1)} MB`;
       rows.push(row);
       summary.push(row);
       console.log(row);
       if (scenario.label !== "combined") console.log(`  applied sample: ${result.applied.slice(0, 3).join(" | ")}`);
       if (result.skipped.length) console.log(`  skipped sample: ${result.skipped.slice(0, 3).join(" | ")}`);
-      fs.rmSync(typescript.output, { force: true });
+      fs.rmSync(reread.output, { force: true });
       fs.rmSync(native.output, { force: true });
     }
     expect(rows.length).toBeGreaterThan(0);
@@ -310,12 +278,12 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     fs.writeFileSync(path.join(os.tmpdir(), "whmm-campaign-fidelity-summary.txt"), summary.join("\n"));
   };
 
-  it("writes the same bytes and result with TypeScript and native on the largest save", { timeout: 7_200_000 }, async () => {
+  it("writes edited copies of the largest save", { timeout: 7_200_000 }, async () => {
     await writeFidelity(saves[0]);
   });
 
-  // The other default saves get the heaviest scenario too, as a second sample of the sparse tree rewrite.
-  it.skipIf(saves.length > 3)("writes the same bytes on the remaining selected saves", { timeout: 7_200_000 }, async () => {
+  // The other default saves get the heaviest scenario too.
+  it.skipIf(saves.length > 3)("writes the combined scenario on the remaining selected saves", { timeout: 7_200_000 }, async () => {
     for (const save of saves.slice(1)) await writeFidelity(save, ["combined"], false);
   });
 });

@@ -1,5 +1,5 @@
 // Builds a small synthetic campaign state file covering the extractor's special cases (garrison commanders, hidden and
-// wounded characters, an abandoned region, every diplomacy code). Copied from tools/esf/src/extract/campaignState.test.ts,
+// wounded characters, an abandoned region, every diplomacy code). Originally copied from the removed tools/esf/src/extract/campaignState.test.ts,
 // which is not run by anything.
 import { encodeAscii, encodeU32 } from "../../tools/esf/src/edit/addFaction";
 import { CaabStringTables } from "../../tools/esf/src/esf/codecs/caabBinary";

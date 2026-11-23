@@ -1,5 +1,5 @@
 // Builds a small synthetic CAAB campaign save (two factions, one region, a province, AI components) that exercises every
-// edit kind of `applyCampaignEdits`. Copied from tools/esf/src/edit/applyCampaignEdits.test.ts, which is not run by anything.
+// edit kind of `applyCampaignEdits`. Originally copied from the removed tools/esf/src/edit/applyCampaignEdits.test.ts.
 import { encodeAscii, encodeU32 } from "../../tools/esf/src/edit/addFaction";
 import { CaabStringTables } from "../../tools/esf/src/esf/codecs/caabBinary";
 import { CaabItem, CaabRecordNode } from "../../tools/esf/src/esf/codecs/caabTree";

@@ -1,5 +1,5 @@
-// Forked by getTrimmedMixerStartpos (webpack entry "mixerStartposWorker"). The TypeScript edit peaks around 3.2 GB,
-// so it cannot run in the main process or a renderer; the Rust port (src/native) is used when it is available.
+// Forked by getTrimmedMixerStartpos (webpack entry "mixerStartposWorker"). Faction removal runs in the Rust port
+// (src/native); it is kept off the main process because it still reads and rewrites a ~100 MB file.
 import { removeStartposFactions } from "./removal";
 import type { MixerStartposWorkerRequest, MixerStartposWorkerResponse } from "./types";
 

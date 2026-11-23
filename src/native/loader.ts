@@ -281,10 +281,22 @@ const load = () => {
   }
 };
 
-/** Memoised. undefined means "use the TypeScript fallback". */
+/** Memoised. undefined means the addon is unavailable (slices that still have a TypeScript fallback use it then). */
 export const getNativeBinding = (): NativeBinding | undefined => load().binding;
 
 export const getNativeUnavailableReason = (): string | undefined => load().reason;
+
+/**
+ * For slices without a TypeScript fallback: the binding, or an error naming the feature and why the addon is missing
+ * (including `WHMM_NATIVE=off`).
+ */
+export const requireNativeBinding = (feature: string): NativeBinding => {
+  const binding = load().binding;
+  if (binding) return binding;
+  throw new Error(
+    `${feature} needs the WHMM native addon, which is unavailable: ${load().reason ?? "unknown reason"}. Run yarn build:native.`,
+  );
+};
 export const getNativePath = (): string | undefined => load().path;
 
 /** Test hook. */

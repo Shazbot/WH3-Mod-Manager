@@ -8,9 +8,9 @@ import type {
   CampaignSaveWriteWorkerResponse,
 } from "./campaignSaveTypes";
 
-const WORKER_TIMEOUT_MS = 2 * 60 * 1000;
-const WRITE_WORKER_TIMEOUT_MS = 5 * 60 * 1000;
-const WORKER_MAX_OLD_SPACE_MB = 4096;
+const WORKER_TIMEOUT_MS = 60 * 1000;
+const WRITE_WORKER_TIMEOUT_MS = 2 * 60 * 1000;
+const WORKER_MAX_OLD_SPACE_MB = 256;
 
 /** Reads a campaign `.save` / startpos `.esf` into extended map JSON text in a forked worker. */
 export const readCampaignSaveMap = (filePath: string, resourceBySlotTemplate?: Record<string, string>) =>

@@ -22,9 +22,7 @@ materialised into `EsfNode`s. Everything under `src/extract` instead streams
 over the buffer with `walkCaabNodes`, which is the supported way to read node
 data.
 
-`removeFactionsFromStartpos` (the Mixer start option's faction removal) also has a byte-identical Rust port in `native/crates/whmm-esf`, used by `src/mixerStartpos/worker.ts` when the native addon is loaded (`docs/NATIVE.md`, "Mixer startpos faction removal"). This TypeScript version stays the reference and the fallback: keep the two in step, and regenerate the golden files (`WHMM_WRITE_ESF_FIXTURES=1`) when removal behavior changes.
-
-`extractCampaignState` and `applyCampaignEdits` (campaign save read/write for the map panel) are ported the same way (`campaign_state.rs`, `edit/campaign_edits.rs`; "Campaign save read and edit" in `docs/NATIVE.md`): the TypeScript stays the reference and the fallback, so change both, then regenerate the goldens.
+The Mixer start option's batch faction removal (`removeFactionsFromStartpos`) and the campaign save read/edit (`extractCampaignState`, `applyCampaignEdits`) now exist only as Rust ports in `native/crates/whmm-esf`; the TypeScript versions, the batch `removeFactions` editor and `cli/removeFactions.ts` were removed (`verifyRemoval` stays: `removeFaction` uses it) (`docs/NATIVE.md`). The single-faction `removeFaction` editor and its CLI remain here.
 
 ## Build
 
@@ -248,34 +246,10 @@ prototype.
 
 ### Batch removal
 
-To remove many keys in one parse/edit/write cycle, put the requested keys in a JSON
-string array. Keys absent from FACTION_ARRAY are reported separately. Region
-references require a JSON mapping from each removed key to a surviving recipient:
-
-```bash
-node tools/esf/dist/cli/removeFactions.js \
-  --file original-startpos.esf --out bulk-removed-startpos.esf \
-  --keys faction-keys.json --transfers transfers.json --report removal-report.json
-```
-
-The batch editor compacts surviving IDs once, trims the known indexed lists and
-CAI dependencies, and uses the same output verification as single removal. Its
-Ravenqueen/Truthsayers output was compared byte-for-byte (decompressed) with the
-user-confirmed sequential two-faction output. Reference-array edits are collected
-and applied together; source records already deleted from the tree are skipped.
-
-`removeFactionsFromStartpos(outer, keys, { keepRegionOwners })` in
-`src/edit/removeFactionsFromStartpos.ts` is the whole pipeline (open, edit, write,
-verify, repack) as a library call; the batch CLI uses it. With `keepRegionOwners`
-(CLI: `--keep-region-owners`), keys that own a region or appear in preview region
-ownerships (`collectRegionReferencedFactionKeys`) are skipped and listed in
-`keptRegionOwners`, so no transfers are needed. WHMM's "Remove unused factions"
-launch option uses this in a worker process.
-
-After `yarn esf:build`, run `node tools/esf/dist/edit/removeFactions.test.js` for
-batch ID compaction and row-metadata cases. The existing reference-array tests
-also check skipped edits in a deleted parent. These tests and structural checks
-do not establish game behavior for arbitrary larger removal sets.
+Removed from this package: batch removal (`removeFactions`, `removeFactionsFromStartpos`, `cli/removeFactions.ts`)
+is native-only (`removeFactionsFromStartposFile` in `native/crates/whmm-esf`; `docs/NATIVE.md`, "Mixer startpos faction
+removal"). Use the app's "Remove unused factions" launch option or the headless tools. The `cai*`, `factionKeyedRows`,
+`provinceFactionIds` and `regionFactionIds` helpers stay because `removeFaction` uses them.
 
 Numeric ownership: REGION v3 direct scalar4 is a faction ID and must be compacted
 for all surviving owners, with removed owners transferred to the recipient's

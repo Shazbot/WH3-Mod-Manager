@@ -1,0 +1,1344 @@
+{
+ "removal": {
+  "one": {
+   "ok": true,
+   "sha256": "cd618dd49541e7d3e6b2fd840c521727ba1ca31d254964688d5c9bf792779424",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "several": {
+   "ok": true,
+   "sha256": "8487f86d92dbf3387906f801c69dcf8a7b310747fbfc0965e2509e49afc8cf25",
+   "report": {
+    "requested": [
+     "faction_04",
+     "faction_07",
+     "faction_09",
+     "faction_11"
+    ],
+    "removedKeys": [
+     "faction_04",
+     "faction_07",
+     "faction_09",
+     "faction_11"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 8,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 4,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 32,
+    "pairsRemoved": 42,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 24,
+    "stancesRemoved": 4,
+    "managersRemoved": 4,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 4,
+    "beliefsRemoved": 2,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "keep-owners": {
+   "ok": true,
+   "sha256": "5bb65c782bb8e6d4661a5fe7178dee5a303e1af77783f537b88b961120720045",
+   "report": {
+    "requested": [
+     "faction_08"
+    ],
+    "removedKeys": [
+     "faction_08"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 18,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 0,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": [
+     "faction_00",
+     "faction_02"
+    ]
+   }
+  },
+  "transfer": {
+   "ok": true,
+   "sha256": "a21a2803d37d7f8ae05348f64c17eaab7761e37a2b3cebf2b2684da6af49b25f",
+   "report": {
+    "requested": [
+     "faction_00",
+     "faction_10"
+    ],
+    "removedKeys": [
+     "faction_00",
+     "faction_10"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 10,
+    "charactersRemoved": 1,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 1,
+    "postsRemoved": 2,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 20,
+    "pairsRemoved": 23,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 60,
+    "stancesRemoved": 2,
+    "managersRemoved": 2,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 2,
+    "beliefsRemoved": 1,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 2,
+    "regionOwnerIdsRemapped": 3,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {
+     "faction_00": "faction_01"
+    },
+    "keptRegionOwners": []
+   }
+  },
+  "transfer-two": {
+   "ok": true,
+   "sha256": "7216668d3c123759417b693bb50b9cc8a01c7b801c7e6d593d46a4172973ca85",
+   "report": {
+    "requested": [
+     "faction_00",
+     "faction_01"
+    ],
+    "removedKeys": [
+     "faction_00",
+     "faction_01"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 10,
+    "charactersRemoved": 2,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 2,
+    "postsRemoved": 2,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 20,
+    "pairsRemoved": 23,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 60,
+    "stancesRemoved": 2,
+    "managersRemoved": 2,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 2,
+    "beliefsRemoved": 2,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 4,
+    "regionOwnerIdsRemapped": 3,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {
+     "faction_00": "faction_03",
+     "faction_01": "faction_03"
+    },
+    "keptRegionOwners": []
+   }
+  },
+  "duplicates": {
+   "ok": true,
+   "sha256": "2a381538cd6b3aa3bc2f487f17a27d09f3cf5c73a0dccf4ee2698c65fc86aafb",
+   "report": {
+    "requested": [
+     "faction_05",
+     "no_such_faction"
+    ],
+    "removedKeys": [
+     "faction_05"
+    ],
+    "absentKeys": [
+     "no_such_faction"
+    ],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 36,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 1,
+    "familyRemoved": 0,
+    "namesRemoved": 0,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "max-free": {
+   "ok": true,
+   "sha256": "dee7fc66433d4858422314891575b185a6f018a85a89b79fa7af9111f16f05b7",
+   "report": {
+    "requested": [
+     "faction_04",
+     "faction_05",
+     "faction_06",
+     "faction_07",
+     "faction_08",
+     "faction_09",
+     "faction_10",
+     "faction_11"
+    ],
+    "removedKeys": [
+     "faction_04",
+     "faction_05",
+     "faction_06",
+     "faction_07",
+     "faction_08",
+     "faction_09",
+     "faction_10",
+     "faction_11"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 4,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 8,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 32,
+    "pairsRemoved": 68,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 0,
+    "stancesRemoved": 8,
+    "managersRemoved": 8,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 8,
+    "beliefsRemoved": 2,
+    "familyRemoved": 2,
+    "namesRemoved": 3,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "compressed": {
+   "ok": true,
+   "sha256": "3d1c3030cfc65196f68be7a92e1aa02d747152510f6802240f3595909b557e40",
+   "report": {
+    "requested": [
+     "faction_05",
+     "faction_10"
+    ],
+    "removedKeys": [
+     "faction_05",
+     "faction_10"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 10,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 2,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 20,
+    "pairsRemoved": 23,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 2,
+    "managersRemoved": 2,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 2,
+    "beliefsRemoved": 1,
+    "familyRemoved": 0,
+    "namesRemoved": 0,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "worker": {
+   "ok": true,
+   "sha256": "3f61b53a23e8c566da1a23edb3fb2b4a896031a88327e6711c7b2d197b8874f1",
+   "report": {
+    "requested": [
+     "faction_07",
+     "faction_09"
+    ],
+    "removedKeys": [
+     "faction_07",
+     "faction_09"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 10,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 2,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 20,
+    "pairsRemoved": 23,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 18,
+    "stancesRemoved": 2,
+    "managersRemoved": 2,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 2,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": [
+     "faction_00"
+    ]
+   }
+  },
+  "err:no-removable": {
+   "ok": false,
+   "error": "No removable factions remain after keeping region owners."
+  },
+  "err:none-present": {
+   "ok": false,
+   "error": "None of the requested factions are present."
+  },
+  "err:owner-no-transfer": {
+   "ok": false,
+   "error": "Region of faction_01 requires a surviving transfer recipient."
+  },
+  "err:transfer-removed": {
+   "ok": false,
+   "error": "Invalid AI owner transfer faction_01 -> faction_04."
+  },
+  "err:invalid-transfer": {
+   "ok": false,
+   "error": "Invalid AI owner transfer faction_04 -> nobody."
+  },
+  "err:dangling": {
+   "ok": false,
+   "error": "Unresolved reference to faction_08: CAMPAIGN_STARTPOS/FACTION_ARRAY/FACTION"
+  },
+  "err:missing-FACTION_ARRAY": {
+   "ok": false,
+   "error": "FACTION_ARRAY not found."
+  },
+  "err:missing-CAI_WORLD_FACTIONS": {
+   "ok": false,
+   "error": "CAI_WORLD_FACTIONS missing."
+  },
+  "err:missing-CAI_WORLD_UNITS": {
+   "ok": false,
+   "error": "CAI_WORLD_UNITS missing."
+  },
+  "err:missing-CAI_INTERFACE_MANAGERS": {
+   "ok": false,
+   "error": "CAI_INTERFACE_MANAGERS missing."
+  },
+  "err:missing-DIPLOMACY_MANAGER": {
+   "ok": false,
+   "error": "DIPLOMACY_MANAGER missing."
+  },
+  "err:missing-CAI_INFLUENCE_MAP_MANAGER": {
+   "ok": false,
+   "error": "Influence-map manager missing."
+  },
+  "err:missing-FACTION_TARGETS": {
+   "ok": false,
+   "error": "No explicit faction-ID rows found for FACTION_TARGETS."
+  },
+  "err:size-larger": {
+   "ok": false,
+   "error": "LZMA output size mismatch: got 4133 bytes, expected 4143."
+  },
+  "err:size-smaller": {
+   "ok": false,
+   "error": "LZMA output size mismatch: got 4133 bytes, expected 4123."
+  },
+  "err:truncated-stream": {
+   "ok": false,
+   "error": "LZMA decompression failed with both the declared size (4133) and an unknown size: range decoder first byte is not zero"
+  },
+  "err:lz4": {
+   "ok": false,
+   "error": "Compressed block uses lz4, which is not supported yet; only LZMA1 is implemented."
+  },
+  "err:zstd": {
+   "ok": false,
+   "error": "Compressed block uses zstd, which is not supported yet; only LZMA1 is implemented."
+  },
+  "err:unrecognised": {
+   "ok": false,
+   "error": "Unrecognised compression format (properties 0102030405)."
+  },
+  "err:short-props": {
+   "ok": false,
+   "error": "Unexpected LZMA properties length 4; expected 5."
+  },
+  "err:header": {
+   "ok": false,
+   "error": "Invalid ESF file: expected at least 16 bytes."
+  },
+  "err:string-table": {
+   "ok": false,
+   "error": "Invalid CAAB string table offset 4233."
+  },
+  "err:truncated-file": {
+   "ok": false,
+   "error": "Out-of-bounds u32-sized UTF-8 string read at offset 4117 (length 8)."
+  },
+  "err:marker": {
+   "ok": false,
+   "error": "CAAB record name index 48 out of range at offset 23."
+  },
+  "flip:16": {
+   "ok": false,
+   "error": "CAAB record CAMPAIGN_STARTPOS exceeds node range at offset 16."
+  },
+  "flip:19": {
+   "ok": true,
+   "sha256": "0740a4e7ed482b47f2b4295b2f91fe38b37ec90fc3ba30156b537d6e39eaba9e",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:22": {
+   "ok": false,
+   "error": "Unsupported CAAB node marker 0x40 at offset 22."
+  },
+  "flip:25": {
+   "ok": false,
+   "error": "CAAB record name index 21791 out of range at offset 23."
+  },
+  "flip:28": {
+   "ok": false,
+   "error": "CAAB record FACTION_ARRAY group 10 exceeds block bounds."
+  },
+  "flip:31": {
+   "ok": false,
+   "error": "CAAB record FACTION group 0 size mismatch."
+  },
+  "flip:34": {
+   "ok": true,
+   "sha256": "c5fa1bb1d102d72a28ea2bb74a382b2b8c3e9ed936ad0e91d47ed69ddb409b1e",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:37": {
+   "ok": false,
+   "error": "FACTION_ARRAY row 0 has id 87; expected 2."
+  },
+  "flip:40": {
+   "ok": false,
+   "error": "Could not read the faction key at FACTION_ARRAY index 0."
+  },
+  "flip:43": {
+   "ok": false,
+   "error": "CAAB record CAI_WORLD_FACTIONS group 0 exceeds block bounds."
+  },
+  "flip:46": {
+   "ok": false,
+   "error": "CAAB record name index 85 out of range at offset 45."
+  },
+  "flip:49": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP block size mismatch."
+  },
+  "flip:52": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 0 size mismatch."
+  },
+  "flip:55": {
+   "ok": true,
+   "sha256": "db25a7c99eb1dc23b58e7c8378f0c90c22c13f9dffa1db7402fa5d8e2d4f6cf6",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:58": {
+   "ok": false,
+   "error": "Unknown relationship faction 81."
+  },
+  "flip:61": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 2 exceeds block bounds."
+  },
+  "flip:64": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 2 size mismatch."
+  },
+  "flip:67": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 3 size mismatch."
+  },
+  "flip:70": {
+   "ok": true,
+   "sha256": "53630d7bb244ac00c18834d526adb4f3ba432ea2c02b0d20a611dbbd045eaeae",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:73": {
+   "ok": false,
+   "error": "Unknown relationship faction 82."
+  },
+  "flip:76": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 5 exceeds block bounds."
+  },
+  "flip:79": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 5 size mismatch."
+  },
+  "flip:82": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 6 size mismatch."
+  },
+  "flip:85": {
+   "ok": true,
+   "sha256": "d030d0634524170883a0a33ba3d7ac119a55aac64bdb6739b1a24d72f5d8d2c5",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:88": {
+   "ok": false,
+   "error": "Unknown relationship faction 95."
+  },
+  "flip:91": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 8 exceeds block bounds."
+  },
+  "flip:94": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 8 size mismatch."
+  },
+  "flip:97": {
+   "ok": false,
+   "error": "CAAB record OLD_DIPLOMACY_RELATIONSHIP group 9 size mismatch."
+  },
+  "flip:100": {
+   "ok": true,
+   "sha256": "29754b81f0317c86f3c92f67f20e1c3bff6bcdc283103f0bd8965df10473187d",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:103": {
+   "ok": false,
+   "error": "Unknown relationship faction 88."
+  },
+  "flip:106": {
+   "ok": false,
+   "error": "CAAB record CHARACTER group 0 exceeds block bounds."
+  },
+  "flip:109": {
+   "ok": true,
+   "sha256": "87ef450530643fe6433194894886b89ff0e6bb33278720ba977ad5223fa7c96a",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:112": {
+   "ok": true,
+   "sha256": "d4abc3dc3e56d4dcfe4c94a42d8b5f3376ba12cac81472af8dd3c081ca7f10b9",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:115": {
+   "ok": true,
+   "sha256": "5e55e97352161468e20defd31cd59b3737b48d026bfebfbfa578990a638984b6",
+   "report": {
+    "requested": [
+     "faction_06"
+    ],
+    "removedKeys": [
+     "faction_06"
+    ],
+    "absentKeys": [],
+    "factionsBefore": 12,
+    "factionsAfter": 11,
+    "charactersRemoved": 0,
+    "mobilesRemoved": 0,
+    "unitsRemoved": 0,
+    "postsRemoved": 1,
+    "mobileDependents": {
+     "beliefsRemoved": 0,
+     "mapsRemoved": 0
+    },
+    "relationshipsRemoved": 11,
+    "pairsRemoved": 12,
+    "indexedLists": {
+     "FACTION_INFOS": 1,
+     "FACTION_TARGETS": 1,
+     "FACTION_FAVOUR_POINTS": 1,
+     "FACTION_STRATEGIC_THREAT_DATA": 1,
+     "CAI_WORLD_FACTIONS": 1,
+     "FACTION_PLAGUES_DATA": 1
+    },
+    "factionIdFieldsRemapped": 30,
+    "stancesRemoved": 1,
+    "managersRemoved": 1,
+    "inactiveTargetsWithoutManager": [],
+    "historicalMapsRemoved": 1,
+    "beliefsRemoved": 0,
+    "familyRemoved": 1,
+    "namesRemoved": 1,
+    "componentsRemoved": 0,
+    "mobileReferencesRemoved": 0,
+    "dependentReferencesRemoved": 0,
+    "ownershipRowsRemoved": 0,
+    "regionReferencesTransferred": 0,
+    "regionOwnerIdsRemapped": 0,
+    "provinceOwnerIdsRemapped": 0,
+    "factionKeyedRows": {
+     "removed": 0,
+     "remapped": 0
+    },
+    "caiSettlementReferences": {
+     "ownersRemapped": 0,
+     "garrisonReferencesCleared": 0,
+     "regionGroupArraysRemapped": 0
+    },
+    "caiMilitaryForceBuildingSlotsRemoved": 0,
+    "caiTechnologiesRemoved": 0,
+    "transfers": {},
+    "keptRegionOwners": []
+   }
+  },
+  "flip:118": {
+   "ok": false,
+   "error": "CAAB record name index 21762 out of range at offset 116."
+  }
+ },
+ "roundTripOuterSha256": "4f4b9a461a69166d058a0ed6203e778fe3faa1fca36ae3fd3304c0822facee06"
+}

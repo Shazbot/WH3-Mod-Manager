@@ -1,4 +1,4 @@
-// Builds small synthetic CBAB startpos files that satisfy `removeFactionsFromStartpos` and its `verify` pass.
+// Builds small synthetic CBAB startpos files that satisfy the removal and its verify pass.
 import { encodeAscii, encodeU32 } from "../../tools/esf/src/edit/addFaction";
 import { compressEsfBlock } from "../../tools/esf/src/esf/recompress";
 

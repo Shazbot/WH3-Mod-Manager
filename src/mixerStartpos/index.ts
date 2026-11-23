@@ -17,8 +17,8 @@ const STARTPOS_PATH = `campaigns\\${CAMPAIGN}\\startpos.esf`;
 const FACTIONS_TABLES_PREFIX = "db\\factions_tables\\";
 const CACHE_DIR_NAME = "mixer-startpos";
 const KEEP_CACHE_FILES = 3;
-const WORKER_TIMEOUT_MS = 10 * 60 * 1000;
-const WORKER_MAX_OLD_SPACE_MB = 4096;
+const WORKER_TIMEOUT_MS = 3 * 60 * 1000;
+const WORKER_MAX_OLD_SPACE_MB = 256;
 
 /** Every Mixer faction key that nothing else enabled or vanilla defines. Region owners are filtered later by the worker. */
 export const buildRemovalSet = (
@@ -118,7 +118,7 @@ const buildTrimmedStartpos = async (
 ): Promise<Buffer> => {
   const cacheDir = nodePath.dirname(cacheFile);
   await fs.promises.mkdir(cacheDir, { recursive: true });
-  options.notify(`Removing ${keys.length} unused Mixer factions (first time takes ~2 min)`);
+  options.notify(`Removing ${keys.length} unused Mixer factions (first time takes ~15 s)`);
   const pack = readPackIndex(mixerMod.path, { game: "wh3" });
   const entry = pack.entries.find((e) => e.name.replaceAll("/", "\\").toLowerCase() === STARTPOS_PATH);
   if (!entry) throw new Error(`${mixerMod.name} has no ${STARTPOS_PATH}`);
