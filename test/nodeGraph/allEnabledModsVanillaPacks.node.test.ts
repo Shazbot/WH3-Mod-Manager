@@ -9,7 +9,7 @@ import { getVanillaPackPathsInLoadOrder } from "../../src/utility/vanillaPackPat
 import { buildPackPriority, resolveFileSourcePacks } from "../../src/nodeGraph/packPriority";
 import type { Mod } from "../../src/packFileTypes";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

@@ -13,7 +13,7 @@ const vanillaCacheMocks = vi.hoisted(() => ({
   readVanillaPackFromCache: vi.fn(),
 }));
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

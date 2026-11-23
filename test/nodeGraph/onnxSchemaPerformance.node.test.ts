@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { decompress } from "@mongodb-js/zstd";
+import { getNativeBinding } from "../../src/native/loader";
+import { decompress } from "../../src/native/zstd";
 import { describe, expect, it } from "vitest";
 import {
   findOnnxForwardPaths,
@@ -11,7 +12,8 @@ import {
 import type { DBVersion } from "../../src/packFileTypes";
 
 describe("ONNX schema inspection responsiveness", () => {
-  it("lists mapping choices across the WH3 schema without blocking on unrelated reference branches", async () => {
+  // Needs the native zstd decoder for the schema file.
+  it.skipIf(!getNativeBinding())("lists mapping choices across the WH3 schema without blocking on unrelated reference branches", async () => {
     const schema = JSON.parse((await decompress(fs.readFileSync("schema/schema_wh3.json.zst"))).toString())
       .definitions as Record<string, DBVersion[]>;
     for (const versions of Object.values(schema)) {

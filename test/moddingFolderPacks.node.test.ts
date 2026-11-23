@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (value: Uint8Array) => value,
   decompress: async (value: Uint8Array) => value,
 }));

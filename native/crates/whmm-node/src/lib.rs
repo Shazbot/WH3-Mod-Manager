@@ -167,7 +167,7 @@ impl Task for CompressPayloadTask {
     }
 }
 
-/// Compresses to the `lz4-napi` / `@mongodb-js/zstd` frame and verifies the round trip (M8).
+/// Compresses to the the npm LZ4 / zstd packages frame and verifies the round trip (M8).
 /// A mismatch rejects with `WHMM_ROUND_TRIP_MISMATCH`.
 #[napi]
 pub fn compress_payload(buf: Buffer, codec: String, zstd_level: i32) -> Result<AsyncTask<CompressPayloadTask>> {
@@ -179,6 +179,43 @@ pub fn compress_payload(buf: Buffer, codec: String, zstd_level: i32) -> Result<A
         };
         Ok(AsyncTask::new(CompressPayloadTask { buf, zstd, level: zstd_level }))
     })
+}
+
+pub struct ZstdTask {
+    buf: Buffer,
+    /// `Some(level)` compresses, `None` decompresses.
+    level: Option<i32>,
+}
+
+impl Task for ZstdTask {
+    type Output = Vec<u8>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        guarded(|| {
+            let result = match self.level {
+                Some(level) => whmm_core::zstd_codec::compress(self.buf.as_ref(), level),
+                None => whmm_core::zstd_codec::decompress(self.buf.as_ref()),
+            };
+            result.map_err(|e| Error::new(Status::GenericFailure, e))
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Vec<u8>) -> Result<Buffer> {
+        Ok(Buffer::from(output))
+    }
+}
+
+/// One zstd frame, byte-identical to the npm zstd package 7 `compress(buf, level)` (libzstd 1.5.6).
+#[napi]
+pub fn zstd_compress(buf: Buffer, level: i32) -> AsyncTask<ZstdTask> {
+    AsyncTask::new(ZstdTask { buf, level: Some(level) })
+}
+
+/// Decodes every frame of `buf` (frames without a content size and concatenated frames included).
+#[napi]
+pub fn zstd_decompress(buf: Buffer) -> AsyncTask<ZstdTask> {
+    AsyncTask::new(ZstdTask { buf, level: None })
 }
 
 // ---- Pack reader (M2). Read-only; not used by production callers yet. ----

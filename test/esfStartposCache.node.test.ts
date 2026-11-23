@@ -31,7 +31,7 @@ vi.mock("../tools/esf/src", () => ({
   parseEsfDocument: mocked.parseEsfDocument,
 }));
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

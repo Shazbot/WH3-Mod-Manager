@@ -19,7 +19,7 @@ const zstdState = vi.hoisted(() => ({
   onDecompress: undefined as (() => void) | undefined,
 }));
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (value: Uint8Array) => value,
   decompress: async (value: Uint8Array) => {
     zstdState.decompressCount++;

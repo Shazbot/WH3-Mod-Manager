@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as nodePath from "node:path";
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "../native/zstd";
 
 import type { NewPackedFile } from "../packFileTypes";
 import type { VariantMeshSelection } from "./variantMesh";

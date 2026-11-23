@@ -20,7 +20,7 @@ import {
 } from "../src/buildingsData/cache";
 import type { BuildingsTableRows } from "../src/buildingsData/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

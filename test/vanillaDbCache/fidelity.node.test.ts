@@ -7,7 +7,7 @@ import * as zlib from "zlib";
  * The app's zstd is a native Electron prebuild that does not load under plain node. Node's own zstd
  * reads the same frames, so the pack can be parsed here exactly as the app parses it.
  */
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   compress: async (buffer: Buffer, level: number) => zlib.zstdCompressSync(buffer, { params: { 0: level } }),
   decompress: async (buffer: Buffer) => zlib.zstdDecompressSync(buffer),
 }));

@@ -4,7 +4,7 @@ import * as nodePath from "node:path";
 import { createRequire } from "node:module";
 import type { CorePack } from "../packCore/types";
 
-export type NativeMode = "off" | "on" | "compare";
+export type NativeMode = "off" | "on";
 
 export interface NativeCancelToken {
   cancel(): void;
@@ -152,6 +152,8 @@ export interface NativeBinding {
   decompressPackedPayloadSync(buf: Buffer, maxOutputBytes: number): Buffer;
   decompressPackedPayloadAsync(buf: Buffer, maxOutputBytes: number): Promise<Buffer>;
   compressPayload(buf: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number): Promise<Buffer>;
+  zstdCompress(buf: Buffer, level: number): Promise<Buffer>;
+  zstdDecompress(buf: Buffer): Promise<Buffer>;
   benchmarkCompressionRanges(
     packPath: string,
     jobs: NativeBenchJob[],
@@ -224,7 +226,7 @@ const env = process.env;
 
 export const getNativeMode = (): NativeMode => {
   const value = env.WHMM_NATIVE?.trim().toLowerCase();
-  return value === "off" || value === "compare" ? value : "on";
+  return value === "off" ? value : "on";
 };
 
 /** `WHMM_NATIVE_THREADS`: worker threads for the Rust compression benchmark; unset means the Rust default. */

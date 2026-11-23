@@ -4,7 +4,7 @@ import { executeDeepClonePlan, parseFilenameRelativePaths, replaceKeyInValue } f
 import { chunkSchemaIntoRows } from "../../src/packFileSerializer";
 import type { AmendedSchemaField, DBField, DBVersion, PackedFile } from "../../src/packFileTypes";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

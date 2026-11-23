@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 /** The native zstd binding is an Electron prebuild and does not load here; nothing under test uses it. */
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

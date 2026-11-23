@@ -7,7 +7,7 @@ import * as nodePath from "path";
  * Pass-through, as everywhere else in the suite: the native zstd binding is an Electron prebuild and
  * does not load here. What is under test is the error handling around it, not the compression.
  */
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

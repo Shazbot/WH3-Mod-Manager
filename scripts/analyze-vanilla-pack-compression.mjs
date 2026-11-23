@@ -123,10 +123,11 @@ const rigidModelSizeBucket = (bytes) => {
 const tryLoadRigidModelDecompressors = () => {
   let lz4;
   try {
-    const module = require("lz4-napi");
-    if (typeof module.decompressFrameSync === "function") lz4 = module.decompressFrameSync;
+    // The Rust addon decodes LZ4 and zstd frames (decompressPackedPayload); build it with `yarn build:native`.
+    const binding = require(path.join(repositoryDirectory, "native", "whmm-node-pkg", "index.cjs"));
+    lz4 = (frame) => binding.decompressPackedPayloadSync(frame, MAX_RIGID_MODEL_DECOMPRESSION_BYTES);
   } catch {
-    // The detailed report remains useful without the optional native LZ4 module.
+    // The detailed report remains useful without the native addon.
   }
 
   const zstd = typeof zlib.zstdDecompressSync === "function" ? zlib.zstdDecompressSync : undefined;
@@ -145,7 +146,7 @@ const decompressRigidModel = (method, payload, frameOffset) => {
   rigidModelDecompressors ??= tryLoadRigidModelDecompressors();
   const frame = payload.subarray(frameOffset ?? 0);
   if (method === "LZ4") {
-    if (!rigidModelDecompressors.lz4) throw new Error("lz4-napi is unavailable");
+    if (!rigidModelDecompressors.lz4) throw new Error("the WHMM native addon is unavailable");
     return Buffer.from(rigidModelDecompressors.lz4(frame));
   }
   if (method === "ZSTD") {

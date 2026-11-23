@@ -1,4 +1,4 @@
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "../native/zstd";
 import * as fs from "fs";
 import { createHash } from "node:crypto";
 import * as nodePath from "path";

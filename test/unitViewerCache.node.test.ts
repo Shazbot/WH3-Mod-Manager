@@ -11,7 +11,7 @@ import {
 import { buildUnitViewerData, type UnitViewerTableRows } from "../src/unitViewer/data";
 import type { UnitViewerAbility, UnitViewerPainterVariantContext } from "../src/unitViewer/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

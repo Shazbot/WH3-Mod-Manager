@@ -29,7 +29,7 @@ export const getNativeStatus = (): NativeStatus => {
 export const formatNativeStatus = (status: NativeStatus): string =>
   status.available
     ? `native: ${status.version} mode=${status.mode} echo=${status.echoOk ? "ok" : "MISMATCH"}`
-    : `native: unavailable (${status.reason}), using TypeScript fallback`;
+    : `native: unavailable (${status.reason}); features that need the addon will fail. Run yarn build:native.`;
 
 export const nativeVersion = (): string | undefined => getNativeBinding()?.nativeVersion();
 export const echoBuffer = (buf: Buffer): Buffer | undefined => getNativeBinding()?.echoBuffer(buf);

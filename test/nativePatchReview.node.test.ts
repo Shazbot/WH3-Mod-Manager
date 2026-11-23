@@ -2,7 +2,6 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { compressFrameSync } from "lz4-napi";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { parseAndValidateNativePatchManifest, MAX_MANIFEST_BYTES } from "../src/nativePatches/manifest";
@@ -45,6 +44,13 @@ const manifest = (version = 2): Record<string, any> => ({
   ...(version === 2 ? { signatures: [] } : {}),
 });
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value));
+/** `encode(manifest())` compressed by the npm LZ4 package (frozen before the package was removed): default options, and with
+ * content and block checksums. */
+const lz4Frames = (kind: "plain" | "checksummed"): Buffer =>
+  Buffer.from(
+    (JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "nativePatchManifestLz4Frames.json"), "utf8")) as Record<string, string>)[kind],
+    "base64",
+  );
 const directory = () => {
   const result = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-native-review-"));
   temporaryDirectories.push(result);
@@ -73,7 +79,7 @@ afterEach(() => {
 
 describe("native patch reviewer regressions", () => {
   it("reads ordinary LZ4 frames without a declared content size", async () => {
-    const compressed = compressFrameSync(encode(manifest()));
+    const compressed = lz4Frames("plain");
     expect(compressed[4] & 8).toBe(0);
     const source = pack({ "whmm_patches/patch.wh3patch.json": compressed }, 0);
     source.pack.packedFiles[0].is_compressed = true;
@@ -81,7 +87,7 @@ describe("native patch reviewer regressions", () => {
   });
 
   it("validates checksummed LZ4 frames using standard xxHash32", async () => {
-    const compressed = compressFrameSync(encode(manifest()), { contentChecksum: true, blockChecksums: true });
+    const compressed = lz4Frames("checksummed");
     const source = pack({ "whmm_patches/patch.wh3patch.json": compressed }, 0);
     source.pack.packedFiles[0].is_compressed = true;
     expect((await prepare([source]))?.packages).toHaveLength(1);

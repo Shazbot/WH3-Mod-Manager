@@ -11,7 +11,7 @@ import { chunkSchemaIntoRows } from "../../src/packFileSerializer";
 import type { AmendedSchemaField, DBField, DBVersion, PackedFile, SCHEMA_FIELD_TYPE } from "../../src/packFileTypes";
 import type { DeepCloneTreeNode } from "../../src/nodeGraph/nodes/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

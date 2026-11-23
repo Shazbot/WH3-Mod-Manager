@@ -2,7 +2,7 @@ import * as zlib from "zlib";
 import { describe, expect, it, vi } from "vitest";
 
 /** The app's zstd is a native Electron prebuild; node's own reads the same frames. */
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (buffer: Buffer, level: number) => zlib.zstdCompressSync(buffer, { params: { 0: level } }),
   decompress: async (buffer: Buffer) => zlib.zstdDecompressSync(buffer),
 }));

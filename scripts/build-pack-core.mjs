@@ -16,7 +16,6 @@ await build({
   format: "cjs",
   target: "node24",
   sourcemap: true,
-  external: ["@mongodb-js/zstd", "lz4-napi"],
 });
 
 // Loader looks for native/<file>.node next to the bundle.

@@ -22,7 +22,7 @@ import {
 import { ANCILLARY_TABLES } from "../src/ancillariesData/data";
 import type { AncillariesTableRows } from "../src/ancillariesData/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

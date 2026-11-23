@@ -10,7 +10,7 @@
  * never creates a string - which is why this is written to disk rather than rebuilt per session.
  */
 
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "../native/zstd";
 import { app } from "electron";
 import * as fs from "fs";
 import * as nodePath from "path";

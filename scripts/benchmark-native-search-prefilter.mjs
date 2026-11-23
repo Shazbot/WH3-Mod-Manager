@@ -40,7 +40,6 @@ await build({
   platform: "node",
   format: "cjs",
   target: "node24",
-  external: ["@mongodb-js/zstd", "lz4-napi"],
   absWorkingDir: root,
 });
 const require = createRequire(path.join(root, "package.json"));

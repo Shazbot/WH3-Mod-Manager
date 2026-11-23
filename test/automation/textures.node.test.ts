@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { inflateSync, zstdCompressSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { createAutomationContext, executeAutomationRequest } from "../../src/automation/registry";
+import { getNativeBinding } from "../../src/native/loader";
 import { inspectDdsLayout } from "../../src/utility/ddsLayout";
 import { encodeDdsMipAsPng } from "../../src/esfMap/dds";
 import { readPackIndex, readRawPayloadPrefix, writeRawPack } from "../../src/packCore";
@@ -366,7 +367,8 @@ describe("DDS texture inventory", () => {
     });
   });
 
-  it("decompresses through the existing codec and preserves known invalid-payload sizes", async () => {
+  // Payload decompression needs the native addon.
+  it.skipIf(!getNativeBinding())("decompresses through the existing codec and preserves known invalid-payload sizes", async () => {
     const packPath = path.join(root, "inventory-compressed.pack");
     const valid = dds();
     const invalid = Buffer.from("invalid DDS");

@@ -21,7 +21,7 @@ import {
   selectOnnxSchemaVersions,
 } from "../../src/nodeGraph/onnxFlow";
 
-vi.mock("@mongodb-js/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
+vi.mock("../../src/native/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 
 const field = (name: string, field_type: string, is_key = false, is_reference: [string, string] | false = false) =>

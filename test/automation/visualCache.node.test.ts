@@ -19,6 +19,7 @@ import {
   createAutomationContext,
   executeAutomationRequest,
 } from "../../src/automation/registry";
+import { getNativeBinding } from "../../src/native/loader";
 import { makeRowFields } from "../../src/automation/tables";
 import { LocVersion, type DBField, type DBVersion } from "../../src/packFileTypes";
 import { readPackIndex, serializeDbTable, writeRawPack } from "../../src/packCore";
@@ -329,7 +330,7 @@ describe("shared visuals catalog and dependency metadata", () => {
     await cache.close();
   });
 
-  it("uses the bounded full-payload parser for compressed RMV2 entries", async () => {
+  it.skipIf(!getNativeBinding())("uses the bounded full-payload parser for compressed RMV2 entries", async () => {
     const f = await fixture();
     const compressedAssets = path.join(f.root, "compressed-assets.pack");
     const entries = f
@@ -681,7 +682,7 @@ describe("shared visuals catalog and dependency metadata", () => {
     expect(environment.assetCandidates.has("scripts\\unused_50.lua")).toBe(true);
   });
 
-  it("reuses compressed GUI table catalogs and preserves nullable-key ambiguity", async () => {
+  it.skipIf(!getNativeBinding())("reuses compressed GUI table catalogs and preserves nullable-key ambiguity", async () => {
     for (const duplicateGeneric of [false, true]) {
       const f = await fixture({ compressedTables: true, nullableFaction: true, duplicateGeneric });
       const cache = f.service();

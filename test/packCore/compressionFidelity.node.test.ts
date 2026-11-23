@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { decompressPackedPayloadNative, decompressPackedPayloadTs } from "../../src/packCore/compression";
+import { decompressPackedPayload } from "../../src/packCore/compression";
 import { readPackIndex, readRawPayload } from "../../src/packCore/packFile";
 import { getNativeBinding } from "../../src/native/loader";
 
@@ -21,29 +21,34 @@ const selectPacks = (): string[] => {
   return wanted.filter((name) => fs.existsSync(path.join(dataDir, name)));
 };
 
-// Opt-in: WHMM_FIDELITY=1. Reads game packs read-only and never writes anything.
-describe.skipIf(!enabled)("TS vs native decompression fidelity on real packs", () => {
-  it("produces identical bytes for every compressed entry", async () => {
+// Opt-in: WHMM_FIDELITY=1. Reads game packs read-only and never writes anything. The TypeScript reference is gone, so
+// this checks that every compressed entry decodes, the sync and async paths agree, and the output is deterministic.
+describe.skipIf(!enabled)("native decompression on real packs", () => {
+  it("decodes every compressed entry identically on the sync and async paths", async () => {
     const binding = getNativeBinding()!;
     const started = Date.now();
     let entries = 0;
-    const mismatches: string[] = [];
+    let bytes = 0;
+    const problems: string[] = [];
     for (const name of selectPacks()) {
-      const packPath = path.join(dataDir, name);
-      const pack = readPackIndex(packPath, { game: "wh3" });
+      const pack = readPackIndex(path.join(dataDir, name), { game: "wh3" });
       for (const entry of pack.entries) {
         if (!entry.is_compressed) continue;
         const raw = readRawPayload(pack, entry);
         const label = `${name}:${entry.name}`;
-        const [ts, native] = await Promise.all([
-          decompressPackedPayloadTs(raw, label).then((b) => sha(b), (e: Error) => `error:${e.message}`),
-          decompressPackedPayloadNative(binding, raw, label, 1024 ** 3).then((b) => sha(b), (e: Error) => `error:${e.message}`),
-        ]);
+        try {
+          const viaWrapper = await decompressPackedPayload(raw, label, 1024 ** 3);
+          const viaSync = binding.decompressPackedPayloadSync(raw, 1024 ** 3);
+          const viaAsync = await binding.decompressPackedPayloadAsync(raw, 1024 ** 3);
+          if (sha(viaWrapper) !== sha(viaSync) || sha(viaSync) !== sha(viaAsync)) problems.push(`${label}: paths differ`);
+          bytes += viaWrapper.length;
+        } catch (error) {
+          problems.push(`${label}: ${(error as Error).message}`);
+        }
         entries++;
-        if (ts !== native) mismatches.push(label);
       }
     }
-    console.log(`[fidelity] entries=${entries} mismatches=${mismatches.length} ms=${Date.now() - started}`);
-    expect(mismatches.slice(0, 20)).toEqual([]);
+    console.log(`[fidelity] entries=${entries} problems=${problems.length} MiB=${(bytes / 1048576).toFixed(0)} ms=${Date.now() - started}`);
+    expect(problems.slice(0, 20)).toEqual([]);
   }, 30 * 60 * 1000);
 });

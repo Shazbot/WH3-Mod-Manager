@@ -283,7 +283,7 @@ export const loadFeatureModSegments = async <T extends { lastUsedMs: number }>(
 };
 
 const writeCompressedJsonAtomically = async (filePath: string, json: string): Promise<void> => {
-  const { compress } = await import("@mongodb-js/zstd");
+  const { compress } = await import("./native/zstd");
   const compressed = await compress(Buffer.from(json, "utf8"), 1);
   const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   try {

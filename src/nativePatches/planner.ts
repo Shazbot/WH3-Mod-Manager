@@ -2,7 +2,7 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as nodePath from "path";
 import * as semver from "semver";
-import { decompress as decompressZstd } from "@mongodb-js/zstd";
+import { decompress as decompressZstd } from "../native/zstd";
 import * as zlib from "zlib";
 import type { Pack, PackedFile } from "../packFileTypes";
 import {

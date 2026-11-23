@@ -68,7 +68,7 @@ const loadSchemaForGame = async (game: SupportedGames): Promise<any> => {
     try {
       const compressedBuffer = fs.readFileSync(getSchemaFilePath(game));
 
-      const { decompress } = await import("@mongodb-js/zstd");
+      const { decompress } = await import("./native/zstd");
       const decompressedBuffer = await decompress(compressedBuffer);
 
       // Parse JSON from decompressed buffer

@@ -1,7 +1,7 @@
 import { findNonSerializableValue } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@mongodb-js/zstd", () => ({ decompress: vi.fn() }));
+vi.mock("../src/native/zstd", () => ({ decompress: vi.fn() }));
 
 import type { PackedFile } from "../src/packFileTypes";
 import { preparePackedFileForViewer, serializePackFileDataToBuffer } from "../src/packFileSerializer";

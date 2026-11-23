@@ -21,7 +21,7 @@ const buildOptions = {
   tsconfig: path.join(projectRoot, "tsconfig.tools.json"),
   packages: "external",
   sourcemap: true,
-  external: ["@mongodb-js/zstd", "lz4-napi", "@modelcontextprotocol/*"],
+  external: ["@modelcontextprotocol/*"],
 };
 
 const copySchemas = async () => {

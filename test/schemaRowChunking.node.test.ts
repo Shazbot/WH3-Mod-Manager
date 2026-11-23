@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { amendSchemaField, chunkSchemaIntoRows } from "../src/packFileSerializer";
 import type { DBField, DBVersion, SchemaField } from "../src/packFileTypes";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (buffer: Buffer, level: number) => zlib.zstdCompressSync(buffer, { params: { 0: level } }),
   decompress: async (buffer: Buffer) => zlib.zstdDecompressSync(buffer),
 }));

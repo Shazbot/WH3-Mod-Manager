@@ -9,7 +9,7 @@
  *   buildings/vanilla.bin  db.pack, UI frame, startpos files, and vanilla locs
  *   buildings/mods/index.bin and one versioned payload per mod pack
  */
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "../native/zstd";
 import * as fs from "fs";
 import * as nodePath from "path";
 import {

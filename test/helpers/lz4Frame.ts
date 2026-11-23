@@ -1,6 +1,6 @@
 /**
  * A small pure-JS LZ4 frame codec for tests that run under plain node, where the native
- * `lz4-napi` binary of the app is not installed. Greedy matching only: the output is valid LZ4
+ * the npm LZ4 package binary of the app is not installed. Greedy matching only: the output is valid LZ4
  * frames but larger and slower to produce than the native encoder's.
  */
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Benchmarks TS vs native decompression over every compressed entry of a pack (read-only).
+// Benchmarks native decompression (the TypeScript reference was retired in N2d) over every compressed entry of a pack (read-only).
 // Needs `yarn build:native` and `node scripts/build-pack-core.mjs` (tools/packCore/dist/index.cjs).
 // Usage: node scripts/benchmark-native-decompress.mjs [pack path]
 import { createRequire } from "node:module";
@@ -37,6 +37,5 @@ const run = async (label, decode) => {
 
 for (let round = 0; round < 2; round++) {
   console.log(`-- round ${round + 1}${round === 0 ? " (warm-up)" : ""}`);
-  await run("ts    ", (raw, name) => core.decompressPackedPayloadTs(raw, name, max));
-  await run("native", (raw, name) => core.decompressPackedPayloadNative(binding, raw, name, max));
+  await run("native", (raw, name) => core.decompressPackedPayload(raw, name, max));
 }

@@ -13,7 +13,7 @@
  * What is cached is the **raw rows per source**, not derived output: derivation has to run over the
  * merged row set anyway, so a per-half derived structure could not be merged back together.
  */
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "../native/zstd";
 import * as fs from "fs";
 import * as nodePath from "path";
 import {

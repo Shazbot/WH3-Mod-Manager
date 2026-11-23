@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createAutomationContext, executeAutomationRequest } from "../../src/automation/registry";
+import { getNativeBinding } from "../../src/native/loader";
 import { main } from "../../src/cli/main";
 import { writeRawPack, type RawPackWriteEntry } from "../../src/packCore";
 
@@ -91,7 +92,8 @@ const expectData = <T>(response: Awaited<ReturnType<typeof executeAutomationRequ
 };
 
 describe("pack diff moves and DDS details", () => {
-  it("pairs exact logical moves deterministically, flags duplicate candidates, and preserves --no-moves output", async () => {
+  // Payload decompression needs the native addon.
+  it.skipIf(!getNativeBinding())("pairs exact logical moves deterministically, flags duplicate candidates, and preserves --no-moves output", async () => {
     const logicalPayload = Buffer.from("same logical content");
     const beforePath = await writePack("moves-before.pack", [
       { name: "old\\one.bin", buffer: logicalPayload },

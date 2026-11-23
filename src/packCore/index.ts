@@ -19,8 +19,6 @@ export {
 export { packGames, packGameSupportsCompression, packGameToHeader, type PackGame } from "./gameContext";
 export {
   decompressPackedPayload,
-  decompressPackedPayloadNative,
-  decompressPackedPayloadTs,
   NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES,
 } from "./compression";
 export { openNativePackReader, readPackIndexNative, type NativePackReader } from "./nativePackReader";

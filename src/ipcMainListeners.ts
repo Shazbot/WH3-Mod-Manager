@@ -220,7 +220,7 @@ import {
 import { formatUnitViewerTypedTableRows, prependUnitViewerTableRows } from "./unitViewer/tableRows";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
-import { compress as zstdCompress, decompress as zstdDecompress } from "@mongodb-js/zstd";
+import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import * as cheerio from "cheerio";
 import { watch, type FSWatcher } from "chokidar";
 import { format } from "date-fns";

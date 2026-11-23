@@ -5,7 +5,7 @@ import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
 import { prepareGraphForExecution } from "../../src/nodeGraph/graphSerialization";
 import type { SerializedNodeGraph } from "../../src/nodeGraph/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

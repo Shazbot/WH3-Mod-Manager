@@ -9,7 +9,7 @@ import { collator } from "../src/utility/packFileSorting";
 const cacheState = vi.hoisted(() => ({ userDataPath: "", decompressCount: 0 }));
 
 vi.mock("electron", () => ({ app: { getPath: () => cacheState.userDataPath }, shell: {} }));
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (value: Uint8Array) => Buffer.from(value),
   decompress: async (value: Uint8Array) => {
     cacheState.decompressCount += 1;

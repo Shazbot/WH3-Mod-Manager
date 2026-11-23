@@ -3,7 +3,6 @@ import * as path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
 import { getNativeBinding } from "../../src/native/loader";
-import { createNpmCodecs } from "./npmCodecs";
 
 // Not `process.env.X`: vitest inlines that form at transform time.
 const env = process.env;
@@ -18,63 +17,56 @@ const packNames = (env.WHMM_FIDELITY_PACKS ?? "ui3.pack,models4.pack,vfx_models.
 beforeEach(() => clearCompressionAnalysisCacheForTests());
 
 // Opt-in: WHMM_FIDELITY=1. The analyzer only reads the pack; its caches live in memory, so nothing is
-// written under the game folder.
-describe.skipIf(!enabled)("TS vs native compression analysis on real packs", () => {
-  it("makes the same decisions and measures the same sizes", async () => {
+// written under the game folder. The TypeScript/npm oracle is gone (frames are pinned by the codec goldens), so this
+// checks that a real pack analyses without errors, that the decisions and sizes are stable across runs and thread
+// counts, and prints timings.
+describe.skipIf(!enabled)("native compression analysis on real packs", () => {
+  it("is deterministic across runs and thread counts, without codec errors", async () => {
     const lines: string[] = [];
-    const sizeMismatches: string[] = [];
-    const decisionChanges: string[] = [];
+    const differences: string[] = [];
+    const errors: string[] = [];
     for (const name of packNames) {
       const packPath = path.join(dataDir, name);
       const started = Date.now();
-      // Injecting codecs selects the sequential test seam; the npm codecs are the oracle.
-      const ts = await analyzeCompressionPacks([packPath], {
-        codecs: createNpmCodecs(),
-        getPackSize: async (file) => (await fs.promises.stat(file)).size,
-      });
-      const tsMs = Date.now() - started;
+      const first = await analyzeCompressionPacks([packPath]);
+      const firstMs = Date.now() - started;
       clearCompressionAnalysisCacheForTests();
-      const nativeStarted = Date.now();
-      const native = await analyzeCompressionPacks([packPath]);
-      const nativeMs = Date.now() - nativeStarted;
-      const tsFiles = ts.packs[0].fileResults;
-      const nativeFiles = native.packs[0].fileResults;
-      expect(nativeFiles).toHaveLength(tsFiles.length);
-      let tested = 0;
-      for (const [i, expected] of tsFiles.entries()) {
-        const actual = nativeFiles[i];
-        if (expected.lz4 || expected.zstd) tested++;
+      const previous = env.WHMM_NATIVE_THREADS;
+      env.WHMM_NATIVE_THREADS = "1";
+      const secondStarted = Date.now();
+      const second = await analyzeCompressionPacks([packPath]);
+      const secondMs = Date.now() - secondStarted;
+      if (previous === undefined) delete env.WHMM_NATIVE_THREADS;
+      else env.WHMM_NATIVE_THREADS = previous;
+      const a = first.packs[0].fileResults;
+      const b = second.packs[0].fileResults;
+      expect(b).toHaveLength(a.length);
+      let benchmarked = 0;
+      for (const [i, expected] of a.entries()) {
+        const actual = b[i];
+        if (expected.lz4 || expected.zstd) benchmarked++;
         for (const codec of ["lz4", "zstd"] as const) {
           if (expected[codec]?.compressedBytes !== actual[codec]?.compressedBytes) {
-            sizeMismatches.push(
-              `${name}:${expected.fileName} ${codec} ts=${expected[codec]?.compressedBytes} native=${actual[codec]?.compressedBytes}`,
-            );
+            differences.push(`${name}:${expected.fileName} ${codec} ${expected[codec]?.compressedBytes} vs ${actual[codec]?.compressedBytes}`);
           }
+          const error = (expected[codec] as { error?: string } | undefined)?.error;
+          if (error) errors.push(`${name}:${expected.fileName} ${codec} ${error}`);
         }
         if (
           expected.status !== actual.status ||
           expected.selectedCodec !== actual.selectedCodec ||
           expected.skipReason !== actual.skipReason
         ) {
-          decisionChanges.push(
-            `${name}:${expected.fileName} ts=${expected.status}/${expected.selectedCodec}/${expected.skipReason} native=${actual.status}/${actual.selectedCodec}/${actual.skipReason}`,
-          );
+          differences.push(`${name}:${expected.fileName} ${expected.status}/${expected.selectedCodec} vs ${actual.status}/${actual.selectedCodec}`);
         }
       }
       lines.push(
-        `${name}: ${tsFiles.length} entries, ${tested} benchmarked, ts ${tsMs} ms, native ${nativeMs} ms, accepted ts=${ts.packs[0].acceptedCount} native=${native.packs[0].acceptedCount}`,
+        `${name}: ${a.length} entries, ${benchmarked} benchmarked, default threads ${firstMs} ms, 1 thread ${secondMs} ms, accepted ${first.packs[0].acceptedCount}`,
       );
     }
-    console.log(
-      [
-        ...lines,
-        `size mismatches: ${sizeMismatches.length}`,
-        ...sizeMismatches.slice(0, 20),
-        `decision changes: ${decisionChanges.length}`,
-        ...decisionChanges.slice(0, 20),
-      ].join("\n"),
-    );
-    expect(decisionChanges).toEqual([]);
-    expect(sizeMismatches).toEqual([]);
+    console.log([...lines, `differences: ${differences.length}`, ...differences.slice(0, 20), `codec errors: ${errors.length}`].join("\n"));
+    expect(differences).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(lines.length).toBeGreaterThan(0);
   }, 1_800_000);
 });

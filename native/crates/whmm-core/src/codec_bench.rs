@@ -140,7 +140,7 @@ fn compare_stream(mut decoder: impl Read, expected: &[u8], cancel: &AtomicBool) 
     Ok(if pos == expected.len() { Ok(()) } else { Err(MISMATCH.to_string()) })
 }
 
-/// `lz4-napi` `compressFrame` equivalent: lz4_flex frame, default `FrameInfo`.
+/// The former npm LZ4 package's `compressFrame` equivalent: lz4_flex frame, default `FrameInfo`.
 fn lz4_frame_compress(data: &[u8], cancel: &AtomicBool) -> Result<Result<Vec<u8>, String>, Canceled> {
     let mut encoder = lz4_flex::frame::FrameEncoder::new(Vec::with_capacity(data.len() / 2 + 64));
     for chunk in data.chunks(CHUNK) {
@@ -161,7 +161,7 @@ pub enum FrameCodec {
     Zstd,
 }
 
-/// Compresses `data` to the exact frame `lz4-napi` `compressFrame` / `@mongodb-js/zstd` `compress(data, level)`
+/// Compresses `data` to the exact frame the former npm LZ4 / zstd packages (`compressFrame` / `compress(data, level)`)
 /// produce, then decompresses and compares. A mismatch is `Err(ROUND_TRIP_MISMATCH)`.
 pub fn compress_frame(data: &[u8], codec: FrameCodec, zstd_level: i32) -> Result<Vec<u8>, String> {
     let cancel = AtomicBool::new(false);
@@ -321,7 +321,8 @@ mod tests {
         path.to_string_lossy().into_owned()
     }
 
-    /// Same generator as `scripts/gen-compress-frame-fixture.mjs`.
+    /// Frozen in N2d: the fixture was generated from the npm LZ4 and zstd packages before they were removed (the generator
+    /// script is gone). Do not regenerate it from this crate; that would make the test compare the codec with itself.
     fn mixed_input(n: usize) -> Vec<u8> {
         let mut s: u32 = 0x12345678;
         (0..n)
@@ -376,7 +377,7 @@ mod tests {
 
     fn no_progress(_: u32, _: u32, _: u32) {}
 
-    /// Must match the libzstd bundled by `@mongodb-js/zstd` (1.5.6); a different version changes
+    /// Must match the libzstd bundled by the npm zstd package (1.5.6); a different version changes
     /// compressed sizes and can flip compression decisions.
     #[test]
     fn libzstd_is_1_5_6() {

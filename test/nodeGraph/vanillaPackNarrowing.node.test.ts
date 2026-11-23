@@ -9,7 +9,7 @@ import { buildVanillaPackIndex } from "../../src/vanillaPackIndex/format";
 import { getVanillaPackIndex } from "../../src/vanillaPackIndex/store";
 import type { VanillaPackFileNames, VanillaPackIndex } from "../../src/vanillaPackIndex/format";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

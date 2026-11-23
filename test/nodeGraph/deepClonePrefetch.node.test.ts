@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { collectPlannedTables } from "../../src/nodeExecutor";
 import type { DeepCloneTreeNode } from "../../src/nodeGraph/nodes/types";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

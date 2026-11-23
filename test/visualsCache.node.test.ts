@@ -25,7 +25,7 @@ import {
   type VisualsTableContribution,
 } from "../src/visuals/cache";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (input: Buffer) => input,
   decompress: async (input: Buffer) => input,
 }));

@@ -27,7 +27,7 @@ import { executeFlowsForPack } from "../../src/launchFlows";
 const packMocks = vi.hoisted(() => ({ readPack: vi.fn() }));
 const vanillaMocks = vi.hoisted(() => ({ readVanillaPackFromCache: vi.fn() }));
 
-vi.mock("@mongodb-js/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
+vi.mock("../../src/native/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("../../src/packFileSerializer", async () => {
   const actual = await vi.importActual<typeof import("../../src/packFileSerializer")>("../../src/packFileSerializer");

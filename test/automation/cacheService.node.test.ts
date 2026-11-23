@@ -175,7 +175,8 @@ const makeGuiDbCache = (packPath: string, directory: string, includeTarget = tru
 const nativeAvailable = !!getNativeBinding();
 
 describe("automation cache service", () => {
-  it("uses the default schema file identity in source tests and caps readers at eight", async () => {
+  // The schema is zstd compressed: loading it needs the native addon.
+  it.skipIf(!nativeAvailable)("uses the default schema file identity in source tests and caps readers at eight", async () => {
     const root = workspace();
     const packPath = path.join(root, "default-schema.pack");
     const tableName = "main_units_tables";

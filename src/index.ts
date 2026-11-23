@@ -785,7 +785,7 @@ exec ${quoteForShell(process.execPath)}
       );
     }
 
-    // Native addon smoke check (non-blocking; failure means the TypeScript fallback is used).
+    // Native addon smoke check (non-blocking). Without the addon, the features that need it fail with a clear error.
     setImmediate(() => {
       try {
         console.log(formatNativeStatus(getNativeStatus()));

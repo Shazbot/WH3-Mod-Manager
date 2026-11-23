@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAutomationContext, executeAutomationRequest } from "../../src/automation/registry";
+import { getNativeBinding } from "../../src/native/loader";
 import { main } from "../../src/cli/main";
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import { LocVersion, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
@@ -270,7 +271,8 @@ describe("folder extraction", () => {
     expect(await run([source], root, { overwrite: true })).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
   });
 
-  it("decompresses valid assets and skips invalid compressed payloads", async () => {
+  // Payload decompression needs the native addon.
+  it.skipIf(!getNativeBinding())("decompresses valid assets and skips invalid compressed payloads", async () => {
     const root = workspace();
     const source = path.join(root, "source.pack");
     const output = path.join(root, "out");

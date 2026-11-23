@@ -4,7 +4,7 @@ import { applyEditXmlFile, isSingleXmlElement, parseXmlWithOffsets } from "../..
 import { executeNodeAction } from "../../src/nodeExecutor";
 import type { PackedFile } from "../../src/packFileTypes";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

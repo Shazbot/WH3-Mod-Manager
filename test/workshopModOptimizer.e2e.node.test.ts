@@ -5,7 +5,7 @@ import * as zlib from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 
 // The app's native zstd and lz4 builds do not load under plain node; equivalent codecs stand in.
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (buffer: Buffer, level: number) => zlib.zstdCompressSync(buffer, { params: { 0: level } }),
   decompress: async (buffer: Buffer) => zlib.zstdDecompressSync(buffer),
 }));

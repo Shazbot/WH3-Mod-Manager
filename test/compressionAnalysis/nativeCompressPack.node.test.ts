@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
@@ -11,7 +10,21 @@ import { compressAnalyzedPack, type CompressPackOptions } from "../../src/compre
 import { ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
 import type { CompressPackResponse } from "../../src/compressionAnalysis/types";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
-import { createNpmCodecs } from "./npmCodecs";
+import {
+  readCodecGoldens,
+  seededFrameInputs,
+  sha16,
+  sha64,
+  textual,
+} from "../helpers/codecGoldens";
+import {
+  compressEntries,
+  csv,
+  makePFH5Pack,
+  writePack as writePackTo,
+  type TestPackEntry,
+} from "../helpers/compressionPacks";
+import { createNativeSeamCodecs, createStubCodecs } from "./seamCodecs";
 
 const binding = getNativeBinding();
 const tempDirectories: string[] = [];
@@ -28,70 +41,9 @@ const makeTempDir = (): string => {
   return directory;
 };
 
-interface TestPackEntry {
-  name: string;
-  data: Buffer;
-  compressed?: boolean;
-}
+const writePack = (directory: string, name: string, entries: TestPackEntry[]): string => writePackTo(directory, name, entries);
 
-const makePFH5Pack = (entries: TestPackEntry[]): Buffer => {
-  const indexParts: Buffer[] = [];
-  for (const entry of entries) {
-    const size = Buffer.alloc(4);
-    size.writeUInt32LE(entry.data.length);
-    indexParts.push(size, Buffer.from([entry.compressed ? 1 : 0]), Buffer.from(`${entry.name}\0`, "utf8"));
-  }
-  const index = Buffer.concat(indexParts);
-  const header = Buffer.alloc(28);
-  header.write("PFH5", 0, "ascii");
-  header.writeUInt32LE(entries.length, 16);
-  header.writeUInt32LE(index.length, 20);
-  header.writeUInt32LE(0x7fffffff, 24);
-  return Buffer.concat([header, index, ...entries.map((entry) => entry.data)]);
-};
-
-const writePack = (directory: string, name: string, entries: TestPackEntry[]): string => {
-  const packPath = nodePath.join(directory, name);
-  fs.writeFileSync(packPath, makePFH5Pack(entries));
-  return packPath;
-};
-
-const csv = "extension,total_files,NONE_count,NONE_percent\n.nonext,5,5,100";
-
-const textual = (length: number, salt = 0): Buffer => {
-  const words = ["unit", "ability", "effect", "armour", "campaign", "faction", "agent", "ritual"];
-  let out = "";
-  let n = salt;
-  while (out.length < length) {
-    n = (n * 1103515245 + 12345) & 0x7fffffff;
-    out += `${words[n % words.length]}_${n % 97} `;
-  }
-  return Buffer.from(out.slice(0, length));
-};
-const halfRandom = (length: number): Buffer => Buffer.concat([textual(length / 2), randomBytes(length / 2)]);
-
-const mixedEntries = (): TestPackEntry[] => [
-  { name: "text/a.txt", data: textual(50 * 1024, 1) },
-  { name: "text/b.txt", data: textual(2 * 1024 * 1024, 2) },
-  { name: "random/c.bin", data: randomBytes(300 * 1024) },
-  { name: "mixed/d.bin", data: halfRandom(128 * 1024) },
-  { name: "tiny/e.txt", data: textual(1024, 3) },
-  { name: "models/good.rigid_model_v2", data: textual(300 * 1024, 4) },
-  { name: "models/bad.rigid_model_v2", data: randomBytes(300 * 1024) },
-  { name: "sound/x.wem", data: textual(20 * 1024, 6) },
-  { name: "packed/z.txt", data: Buffer.concat([Buffer.from([0x04, 0x22, 0x4d, 0x18]), randomBytes(5000)]), compressed: true },
-  { name: "text/f.txt", data: textual(80 * 1024, 8) },
-  { name: "text/g.txt", data: textual(400 * 1024, 9) },
-  { name: "models/good2.rigid_model_v2", data: textual(200 * 1024, 10) },
-  { name: "text/h.txt", data: textual(60 * 1024, 11) },
-];
-
-const seededRandom = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+const mixedEntries = compressEntries;
 
 const noPath = (response: CompressPackResponse) => {
   const { packPath: _packPath, ...rest } = response as CompressPackResponse & { packPath?: string };
@@ -99,7 +51,8 @@ const noPath = (response: CompressPackResponse) => {
 };
 
 /** Injected codecs force the sequential TypeScript loop. */
-const tsOptions = (): CompressPackOptions => ({ codecs: createNpmCodecs() });
+const tsOptions = (): CompressPackOptions => ({ codecs: createNativeSeamCodecs() });
+const goldens = readCodecGoldens();
 
 const analyze = async (packPath: string) => {
   clearCompressionAnalysisCacheForTests();
@@ -108,28 +61,18 @@ const analyze = async (packPath: string) => {
 };
 
 describe.skipIf(!binding)("native compressPayload frames", () => {
-  it("is byte-identical to lz4-napi and @mongodb-js/zstd for seeded inputs", async () => {
-    const codecs = createNpmCodecs();
-    const random = seededRandom(0xc0ffee);
-    const sizes = [0, 1, 2, 65535, 65536, 65537, 131071, 131072, 131073, 4 * 1024 * 1024 + 1];
-    while (sizes.length < 300) sizes.push(Math.floor(random() ** 3 * 200_000));
+  it("is byte-identical to the frozen the npm LZ4 and zstd packages output for seeded inputs", async () => {
     const mismatches: string[] = [];
-    for (const [i, size] of sizes.entries()) {
-      const data = Buffer.alloc(size);
-      const compressibility = random();
-      for (let p = 0; p < size; ) {
-        const run = 1 + Math.floor(random() * 600);
-        const mode = random();
-        for (let k = 0; k < run && p < size; k++, p++) {
-          data[p] = mode < compressibility ? 0x41 + (p % 7) : Math.floor(random() * 256);
-        }
-      }
-      for (const codec of ["LZ4", "ZSTD"] as const) {
-        const expected = codec === "LZ4" ? await codecs.lz4Compress(data) : await codecs.zstdCompress(data);
-        const actual = await binding!.compressPayload(data, codec, ZSTD_COMPRESSION_LEVEL);
-        if (!Buffer.from(expected).equals(actual)) mismatches.push(`#${i} ${codec} size ${size}`);
-      }
+    let i = 0;
+    for (const data of seededFrameInputs()) {
+      const [size, lz4Len, lz4Sha, zstdLen, zstdSha] = goldens.seededFrames[i];
+      const lz4 = await binding!.compressPayload(data, "LZ4", ZSTD_COMPRESSION_LEVEL);
+      const zstd = await binding!.compressPayload(data, "ZSTD", ZSTD_COMPRESSION_LEVEL);
+      if (data.length !== size || lz4.length !== lz4Len || sha16(lz4) !== lz4Sha) mismatches.push(`#${i} LZ4 size ${size}`);
+      if (zstd.length !== zstdLen || sha16(zstd) !== zstdSha) mismatches.push(`#${i} ZSTD size ${size}`);
+      i++;
     }
+    expect(i).toBe(goldens.seededFrames.length);
     expect(mismatches).toEqual([]);
   });
 });
@@ -161,6 +104,9 @@ describe.skipIf(!binding)("compressAnalyzedPack native pipeline", () => {
       expect(nativeCalls).toBe(nativeResponse.success ? nativeResponse.compressedFileCount : -1);
       expect(noPath(nativeResponse)).toEqual(noPath(tsResponse));
       expect(fs.readFileSync(nativeOut).equals(fs.readFileSync(tsOut))).toBe(true);
+      // Frozen: the pack and response the npm codecs produced.
+      expect(sha64(fs.readFileSync(nativeOut))).toBe(goldens.packs[`rigid=${includeRigid}`]);
+      expect(sha64(JSON.stringify(noPath(nativeResponse)))).toBe(goldens.packs[`rigid=${includeRigid} response`]);
       expect(events).toEqual(Array.from({ length: 14 }, (_, i) => i));
       expect(fs.readdirSync(nodePath.dirname(nativeOut))).toEqual(["native.pack"]);
     });
@@ -263,6 +209,8 @@ describe.skipIf(!binding)("compressAnalyzedPack native pipeline", () => {
     expect(results[0].response.success).toBe(true);
     expect(results[0].bytes.equals(results[1].bytes)).toBe(true);
     expect(noPath(results[0].response)).toEqual(noPath(results[1].response));
+    expect(sha64(results[0].bytes)).toBe(goldens.packs["in place"]);
+    expect(sha64(JSON.stringify(noPath(results[0].response)))).toBe(goldens.packs["in place response"]);
   });
 });
 
@@ -270,9 +218,9 @@ describe("compressAnalyzedPack without the native addon", () => {
   it("throws the clear requireNativeBinding error under WHMM_NATIVE=off", async () => {
     const directory = makeTempDir();
     const packPath = writePack(directory, "off.pack", mixedEntries());
-    // Analyse through the seam so this test also runs when the whole suite has WHMM_NATIVE=off.
+    // Analyse through the seam with addon-independent codecs so this test also runs under WHMM_NATIVE=off.
     clearCompressionAnalysisCacheForTests();
-    const analysis = (await analyzeCompressionPacks([packPath], { vanillaCsv: csv, codecs: createNpmCodecs() })).packs[0];
+    const analysis = (await analyzeCompressionPacks([packPath], { vanillaCsv: csv, codecs: createStubCodecs() })).packs[0];
     const env = process.env;
     const previous = env.WHMM_NATIVE;
     env.WHMM_NATIVE = "off";

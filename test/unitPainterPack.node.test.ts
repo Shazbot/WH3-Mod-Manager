@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (value: Uint8Array) => value,
   decompress: async (value: Uint8Array) => value,
 }));

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFlowExecutionContext } from "../../src/flowExecutionSupport";
 import { executeNodeAction } from "../../src/nodeExecutor";
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("electron-is-dev", () => ({

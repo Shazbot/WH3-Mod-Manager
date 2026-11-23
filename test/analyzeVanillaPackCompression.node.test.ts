@@ -1,13 +1,11 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
 import * as zlib from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
+import { lz4CompressFrame } from "./helpers/lz4Frame";
 import { main } from "../scripts/analyze-vanilla-pack-compression.mjs";
 
-const require = createRequire(import.meta.url);
-const lz4 = require("lz4-napi") as { compressFrameSync: (data: Buffer) => Buffer };
 const temporaryDirectories: string[] = [];
 
 interface TestPackEntry {
@@ -41,7 +39,7 @@ describe("vanilla compression report", () => {
     temporaryDirectories.push(directory);
     const original = Buffer.alloc(8192, 7);
     const zstd = zlib.zstdCompressSync(original);
-    const lz4Frame = lz4.compressFrameSync(original);
+    const lz4Frame = await lz4CompressFrame(original);
     const packPath = nodePath.join(directory, "vanilla.pack");
     await writeFile(nodePath.join(directory, "manifest.txt"), "vanilla.pack\tPFH5\n");
     await writeFile(

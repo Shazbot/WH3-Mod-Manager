@@ -3,6 +3,7 @@ import * as os from "os";
 import * as path from "path";
 import { deflateSync } from "zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../src/native/loader";
 import { readPackedFileBuffersFromIndex } from "../src/packFileSerializer";
 import type { PackedFile } from "../src/packFileTypes";
 import { collator } from "../src/utility/packFileSorting";
@@ -29,7 +30,7 @@ vi.mock("fs", async (importOriginal) => {
   };
 });
 
-vi.mock("@mongodb-js/zstd", () => ({
+vi.mock("../src/native/zstd", () => ({
   compress: async (value: Uint8Array) => value,
   decompress: async (value: Uint8Array) => value,
 }));
@@ -101,7 +102,8 @@ describe("readPackedFileBuffersFromIndex", () => {
     expect(fsState.readSync).toHaveBeenCalledTimes(2);
   });
 
-  it("returns mixed compressed and plain payloads in the caller's order", async () => {
+  // Payload decompression is native only.
+  it.skipIf(!getNativeBinding())("returns mixed compressed and plain payloads in the caller's order", async () => {
     const plain = Buffer.from("uncompressed icon bytes");
     const logicalCompressed = Buffer.from("compressed icon bytes");
     const compressed = deflateSync(logicalCompressed);

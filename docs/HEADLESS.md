@@ -16,7 +16,7 @@ node dist/cli/main.js pack list /absolute/path/to/example.pack --glob '**/*.dds'
 node dist/cli/main.js pack read /absolute/path/to/example.pack scripts/example.lua --output /absolute/path/to/example.lua
 ```
 
-Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, beside `wh3mm.exe`, carrying Windows version metadata and an application manifest. It runs the bundled Electron runtime in Node mode, so users do not need to install Node.js separately. The CLI bundle and WH3 schema are under `resources/headless/`; the only staged runtime dependencies are the zstd loader/binding and the target-architecture LZ4 loader/binding. The launcher forwards Unicode arguments and standard input/output/error, keeps the caller's working directory, waits for completion, and returns the CLI exit code. To invoke it from a packaged app directory:
+Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, beside `wh3mm.exe`, carrying Windows version metadata and an application manifest. It runs the bundled Electron runtime in Node mode, so users do not need to install Node.js separately. The CLI bundle and WH3 schema are under `resources/headless/`; the only staged runtime dependency is the Rust addon (`resources/headless/native/`), which also does all zstd and LZ4 coding; no npm codec packages are staged. The launcher forwards Unicode arguments and standard input/output/error, keeps the caller's working directory, waits for completion, and returns the CLI exit code. To invoke it from a packaged app directory:
 
 ```powershell
 .\whmm-cli.exe --help
@@ -25,7 +25,7 @@ Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, be
 
 The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded. The persistent DB and LOC caches the headless cache service writes are built by the addon only (no TypeScript builder remains); without it (or with `WHMM_NATIVE=off`) the service treats them as misses, reads from the sources and persists no such caches. The mod compat XML check likewise requires the addon.
 
-Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. Install dependencies with Windows Node.js for that architecture before packaging so its optional LZ4 package and rebuilt zstd binding match the target. Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
+Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. Run `yarn build:native` for the target architecture before packaging so the staged addon matches it. Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
 
 Globs match complete internal paths. `*.dds` matches only root-level files; use `**/*.dds` to find DDS files in nested folders too. Quote glob patterns so your shell passes them to the CLI unchanged. Use forward slashes in patterns even when the returned pack paths contain backslashes.
 
@@ -247,7 +247,7 @@ Example MCP launch configuration under WSL (use the Linux Node installation and 
 }
 ```
 
-Point `cwd` at the project containing the built `dist` output. Build native codec dependencies for the same Node platform used to run the server.
+Point `cwd` at the project containing the built `dist` output. Build the native addon (`yarn build:native`) for the same Node platform used to run the server.
 
 ## Control the running app
 
@@ -513,6 +513,6 @@ Subset requests select files and/or DB rows from `sourcePackPaths`. Optional `pa
 - Search defaults to at most 1,000 results. Diff semantic previews default to 100 rows and cap at 1,000.
 - Visual-reference parsing covers supported WSModel, VMD, material, texture, and registered RMV2 relationships. Unknown rigid versions/layouts and unknown file types leave dependency closure incomplete; they do not establish a complete/self-contained graph. UV image preview/export is not implemented.
 - DB/LOC operations need a matching bundled schema. Unknown table schemas can be retained as opaque data by unrelated pack copies, but cannot be queried or patched as typed rows.
-- ZSTD decoding uses Node's bounded decoder. LZ4 decoding requires the native `lz4-napi` binding for the current platform; the available binding does not expose a pre-decode output-size cap, so the core applies its logical payload cap after decoding.
+- Payload decoding (zstd, LZ4, raw/zlib deflate) runs in the WHMM native addon (`decompressPackedPayload`), which enforces the logical payload cap while decoding. Without the addon (or with `WHMM_NATIVE=off`) reads of compressed payloads fail with an `UNSUPPORTED` error naming the addon; the packaged CLI ships it next to `main.js` (`resources/headless/native`).
 
 Validation reports distinguish malformed data from unsupported coverage. Inspect diagnostics and completion fields before treating a graph or subset as complete.

@@ -10,13 +10,12 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const core = require(path.join(root, "tools/packCore/dist/index.cjs"));
-const { decompress } = require("@mongodb-js/zstd");
 const dataDir = process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
 const binding = core.getNativeBinding();
 if (!binding?.NativeSchema) throw new Error("native binding unavailable or without the M4 DB codec");
 
 const schemaFile = path.join(root, "schema", "schema_wh3.json.zst");
-const definitions = JSON.parse(Buffer.from(await decompress(fs.readFileSync(schemaFile))).toString("utf8")).definitions;
+const definitions = JSON.parse(Buffer.from(await binding.zstdDecompress(fs.readFileSync(schemaFile))).toString("utf8")).definitions;
 for (const versions of Object.values(definitions)) versions.sort((a, b) => b.version - a.version);
 const nativeSchema = binding.NativeSchema.load(schemaFile);
 
