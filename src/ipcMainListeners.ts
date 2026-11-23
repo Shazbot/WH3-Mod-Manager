@@ -6752,8 +6752,20 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       vanillaPacks: vanillaSignatureData,
     });
   };
-  const pathsMatch = (firstPath: string, secondPath: string) =>
-    nodePath.resolve(firstPath) === nodePath.resolve(secondPath);
+  type CompatPackIndex = { packs: Map<string, Pack>; vanilla: Map<string, Pack> };
+  // Resolved-path lookups over appData.packsData / vanillaPacks, built once per prepare step so the per-pack
+  // matching is O(1) instead of resolving every retained path again. First match wins, as with find().
+  const buildCompatPackIndex = (): CompatPackIndex => {
+    const indexOf = (packs: Pack[]) => {
+      const map = new Map<string, Pack>();
+      for (const pack of packs) {
+        const key = nodePath.resolve(pack.path);
+        if (!map.has(key)) map.set(key, pack);
+      }
+      return map;
+    };
+    return { packs: indexOf(appData.packsData), vanilla: indexOf(appData.vanillaPacks) };
+  };
   const readPackForCompat = async (packPath: string, packReadingOptions: PackReadingOptions, displayName: string) => {
     mainWindow?.webContents.send("setCurrentlyReadingMod", displayName);
     try {
@@ -6762,15 +6774,20 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       mainWindow?.webContents.send("setLastModThatWasRead", displayName);
     }
   };
-  const replaceRetainedCompatPack = (newPack: Pack, mod?: Mod, isVanilla = false) => {
-    const existingIndex = appData.packsData.findIndex((pack) => pathsMatch(pack.path, newPack.path));
+  const replaceRetainedCompatPack = (index: CompatPackIndex, newPack: Pack, mod?: Mod, isVanilla = false) => {
+    const key = nodePath.resolve(newPack.path);
+    const existing = index.packs.get(key);
+    const existingIndex = existing ? appData.packsData.indexOf(existing) : -1;
     if (existingIndex !== -1) appData.packsData.splice(existingIndex, 1);
     appendPacksData(newPack, mod);
+    index.packs.set(key, newPack);
 
     if (isVanilla) {
-      const vanillaIndex = appData.vanillaPacks.findIndex((pack) => pathsMatch(pack.path, newPack.path));
+      const existingVanilla = index.vanilla.get(key);
+      const vanillaIndex = existingVanilla ? appData.vanillaPacks.indexOf(existingVanilla) : -1;
       if (vanillaIndex === -1) appData.vanillaPacks.push(newPack);
       else appData.vanillaPacks.splice(vanillaIndex, 1, newPack);
+      index.vanilla.set(key, newPack);
     }
   };
   const refreshCompatText = async (pack: Pack, displayName: string) => {
@@ -6782,9 +6799,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     let reusedCount = 0;
     let parsedCount = 0;
     let refreshedTextCount = 0;
+    const index = buildCompatPackIndex();
     for (const mod of mods) {
       const stat = await fs.promises.stat(mod.path);
-      const retainedPack = appData.packsData.find((pack) => pathsMatch(pack.path, mod.path));
+      const retainedPack = index.packs.get(nodePath.resolve(mod.path));
       if (retainedPack && canReuseParsedPackForCompat(retainedPack, stat)) {
         refreshedTextCount += await refreshCompatText(retainedPack, mod.name);
         reusedCount++;
@@ -6792,7 +6810,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
 
       const parsedPack = await readPackForCompat(mod.path, { skipParsingTables: false, readScripts: true }, mod.name);
-      replaceRetainedCompatPack(parsedPack, mod);
+      replaceRetainedCompatPack(index, parsedPack, mod);
       parsedCount++;
     }
     console.log(
@@ -6803,6 +6821,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     let reusedCount = 0;
     let readCount = 0;
     let refreshedTextCount = 0;
+    const index = buildCompatPackIndex();
     for (const vanillaPackPath of vanillaPackPaths) {
       let stat: fs.Stats;
       try {
@@ -6812,10 +6831,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         continue;
       }
 
-      const retainedPack = appData.packsData.find((pack) => pathsMatch(pack.path, vanillaPackPath));
+      const key = nodePath.resolve(vanillaPackPath);
+      const retainedPack = index.packs.get(key);
       if (retainedPack && canReusePackIndexForCompat(retainedPack, stat)) {
-        if (!appData.vanillaPacks.some((pack) => pathsMatch(pack.path, retainedPack.path))) {
+        if (!index.vanilla.has(nodePath.resolve(retainedPack.path))) {
           appData.vanillaPacks.push(retainedPack);
+          index.vanilla.set(nodePath.resolve(retainedPack.path), retainedPack);
         }
         if (appData.isCompatCheckingVanillaPacks) {
           refreshedTextCount += await refreshCompatText(retainedPack, retainedPack.name);
@@ -6832,7 +6853,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         },
         nodePath.basename(vanillaPackPath),
       );
-      replaceRetainedCompatPack(vanillaPack, undefined, true);
+      replaceRetainedCompatPack(index, vanillaPack, undefined, true);
       readCount++;
     }
     console.log(

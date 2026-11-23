@@ -9,7 +9,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { Session } from "node:inspector";
-import { describe, it, vi } from "vitest";
+import { createHash } from "crypto";
+import { describe, expect, it, vi } from "vitest";
 
 const env = process.env;
 
@@ -415,7 +416,7 @@ describe.skipIf(!enabled)("profile compat loading", () => {
         say(`-- ${label}: mods reused ${reused}, parsed ${parsed}, text refreshed ${textRefreshed}; vanilla packs reused ${vanillaReused} read ${vanillaRead}; vanilla tables referenced ${plan.tablesToRead.length}, served from cache ${served}, unserved ${tablesStillToRead.length}; packs to check ${packsToCheck.length}`);
         for (const [k, v] of Object.entries(phases)) say(`   ${k.padEnd(58)} ${v.toFixed(0).padStart(7)} ms`);
         say(`   ${"LOADING TOTAL".padEnd(58)} ${Object.values(phases).reduce((a, b) => a + b, 0).toFixed(0).padStart(7)} ms`);
-        return { packsToCheck, phases };
+        return { packsToCheck, phases, reused, parsed };
       };
 
       const runChecks = (label: string, packs: Pack[]) => {
@@ -431,39 +432,38 @@ describe.skipIf(!enabled)("profile compat loading", () => {
         phase.calls = {};
         emptyAllCompatDataCollections();
         const missingRefs = time("findPackTableReferencesOptimized", () => findPackTableReferencesOptimized(packs));
+        const results: Record<string, unknown> = {};
         time("sort missing refs", () => Object.values(missingRefs).forEach((r) => r.sort(refSorting)));
         time("processPackToTablesWithUniqueIds", () => processPackToTablesWithUniqueIds());
         time("processPackToScriptFilesWithListeners", () => processPackToScriptFilesWithListeners());
-        time("findMissingFileReferences", () => findMissingFileReferences(packs));
-        time("findPackFileCollisions", () => findPackFileCollisions(packs));
-        time("findPackTableCollisions", () => findPackTableCollisions(packs));
+        results.missingFileReferences = time("findMissingFileReferences", () => findMissingFileReferences(packs));
+        results.packFileCollisions = time("findPackFileCollisions", () => findPackFileCollisions(packs));
+        results.packTableCollisions = time("findPackTableCollisions", () => findPackTableCollisions(packs));
+        results.missingRefs = missingRefs;
         phase.timing = false;
         say(`-- ${label}: checks`);
         for (const [k, v] of Object.entries(t)) say(`   ${k.padEnd(58)} ${v.toFixed(0).padStart(7)} ms`);
         say(`   ${"CHECKS TOTAL".padEnd(58)} ${Object.values(t).reduce((a, b) => a + b, 0).toFixed(0).padStart(7)} ms`);
         say(`   inside findPackTableReferencesOptimized (timed wrappers, summed): ${Object.entries(phase.ms).map(([k, v]) => `${k}=${v.toFixed(0)}ms/${phase.calls[k]}`).join("  ")}`);
         emptyAllCompatDataCollections();
+        // Order-insensitive-by-construction digest of everything the checks returned, to compare runs.
+        return createHash("sha256").update(JSON.stringify(results ?? null, (_k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v))).digest("hex");
       };
 
       say("");
       say("== compat run #1 (first run after startup: mods not retained) ==");
       await startupVanilla(true);
       const run1 = await loading("run1");
-      runChecks("run1", run1.packsToCheck);
+      const digest1 = runChecks("run1", run1.packsToCheck);
 
       say("");
       say("== compat run #2 (same mods, signature changed so the result cache misses; packs retained, text dropped by run 1) ==");
       const run2 = await loading("run2");
-      runChecks("run2", run2.packsToCheck);
-
-      say("");
-      say("== compat run #2b (what run 2 would cost if retained mod packs were reusable: harness sets pack.size, production does not) ==");
-      for (const mod of mods) {
-        const retained = appData.packsData.find((p) => pathsMatch(p.path, mod.path));
-        if (retained) retained.size = (await fs.promises.stat(mod.path)).size;
-      }
-      const run2b = await loading("run2b");
-      runChecks("run2b", run2b.packsToCheck);
+      const digest2 = runChecks("run2", run2.packsToCheck);
+      say(`run2 reuse: ${run2.reused}/${mods.length} mods reused; check digests ${digest1.slice(0, 12)} vs ${digest2.slice(0, 12)}`);
+      expect(run2.reused).toBe(mods.length);
+      expect(run2.parsed).toBe(0);
+      expect(digest2).toBe(digest1);
 
       say("");
       say("== whole getCompatData call, for reference (text restored by run 2's refresh) ==");

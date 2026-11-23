@@ -2046,6 +2046,7 @@ export const readFromExistingPack = async (
     packedFiles: pack_files,
     packHeader,
     lastChangedLocal,
+    size,
     readTables,
   } as Pack;
 };
@@ -2489,6 +2490,8 @@ export const readPack = async (
     }
     // we've already checked packReadingOptions.skipParsingTables above
     if (dbPackFiles.length < 1) {
+      // A full read of a pack with no DB tables has parsed everything there is to parse, so it reports the same
+      // readTables as the final return below (compat reuse requires "all").
       return {
         name: nodePath.basename(modPath),
         path: modPath,
@@ -2496,7 +2499,7 @@ export const readPack = async (
         packHeader,
         lastChangedLocal,
         size,
-        readTables: [],
+        readTables: packReadingOptions.tablesToRead ?? "all",
         dependencyPacks,
       } as Pack;
     }
@@ -2555,6 +2558,7 @@ export const readPack = async (
     packedFiles: pack_files,
     packHeader,
     lastChangedLocal,
+    size,
     readTables,
     dependencyPacks,
   } as Pack;
