@@ -4,6 +4,8 @@
 //! The format has no compression step, so Rust returns the whole file. TypeScript still decides
 //! the pack set and the per-pack file order (ICU collation) and passes both in.
 
+pub mod reader;
+
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 

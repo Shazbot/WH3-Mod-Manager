@@ -6,6 +6,10 @@
 //! merges the identity, encodes the metadata block and header, and concatenates. Entry order (ICU
 //! collation) is decided by TypeScript and passed in.
 mod codec;
+pub mod decode;
+pub mod reader;
+#[cfg(test)]
+mod reader_tests;
 #[cfg(test)]
 mod tests;
 
@@ -211,7 +215,7 @@ fn parse_entry(reader: &PackReader, spec: &EntrySpec, schema: &Schema, game: &st
 }
 
 /// `normalizePackFilePathKey`: slashes to backslashes, collapse runs, strip leading, JS trim, lower case.
-fn normalize_path_key(value: &str) -> String {
+pub(crate) fn normalize_path_key(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut last_backslash = false;
     for ch in value.chars() {

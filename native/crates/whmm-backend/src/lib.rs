@@ -8,9 +8,12 @@ mod error;
 pub mod events;
 pub mod log_bridge;
 mod registry;
+mod vanilla_cache;
 
 pub use backend::{Backend, CancelToken, CommandContext};
-pub use error::{CommandError, CANCELLED, INTERNAL, INVALID_ARGS, UNKNOWN_COMMAND};
+pub use error::{
+    CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS, UNKNOWN_COMMAND,
+};
 pub use events::{BackendEvent, EventSink, NullSink};
 pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};

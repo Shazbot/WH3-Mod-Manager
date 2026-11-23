@@ -43,7 +43,9 @@ pub(crate) struct Shared {
     pub(crate) cancels: Mutex<HashMap<String, CancelToken>>,
     pub(crate) commands: HashMap<&'static str, Command>,
     pool: OnceLock<Arc<rayon::ThreadPool>>,
-    // App state / caches / open packs go here.
+    /// Open vanilla cache readers (F2a), keyed by normalised path.
+    pub(crate) caches: crate::vanilla_cache::CacheRegistry,
+    // App state / more caches / open packs go here.
 }
 
 /// Long-lived backend: one per process (Electron main) or per app (Tauri).
@@ -82,6 +84,7 @@ impl Backend {
                 cancels: Mutex::new(HashMap::new()),
                 commands,
                 pool: OnceLock::new(),
+                caches: Default::default(),
             }),
         }
     }

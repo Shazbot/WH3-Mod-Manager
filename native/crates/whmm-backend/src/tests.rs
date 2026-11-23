@@ -33,7 +33,8 @@ async fn native_status_round_trip() {
     assert_eq!(v["platform"], std::env::consts::OS);
     assert!(v["rayonThreads"].as_u64().unwrap() >= 1);
     let names: Vec<&str> = v["commands"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
-    assert_eq!(names, ["dev_ticker", "native_status", "panic_for_test"]);
+    assert!(names.contains(&"dev_ticker") && names.contains(&"native_status") && names.contains(&"panic_for_test"));
+    assert!(names.contains(&"vanilla_db_cache_open") && names.contains(&"vanilla_loc_cache_entries"));
 }
 
 #[tokio::test]
@@ -134,4 +135,120 @@ fn log_bridge_forwards_records() {
     log::debug!(target: "whmm_test", "filtered");
     let got = sink.0.lock().unwrap().clone();
     assert_eq!(got, vec![("warn".to_string(), "whmm_test".to_string(), "hello 1".to_string())]);
+}
+
+mod vanilla_cache_tests {
+    use std::path::PathBuf;
+
+    use serde_json::{json, Value};
+    use whmm_core::vanilla_db_cache::reader::{TypedColumn, TypedTable};
+
+    use crate::vanilla_cache::{TypedRowsData, VanillaDbCacheTypedRows};
+    use crate::{Backend, CommandError, NullSink};
+
+    fn temp_file(name: &str, bytes: &[u8]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("whmm-backend-vc-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.bin");
+        std::fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    /// Keys "a", "b"; values "x", "yz"; no provenance.
+    fn tiny_loc(value_b: &[u8]) -> Vec<u8> {
+        let mut bytes = b"WLCC".to_vec();
+        for n in [4u32, 2, 6, 1, 1 + value_b.len() as u32, 0, 0, 0] {
+            bytes.extend_from_slice(&n.to_le_bytes());
+        }
+        bytes.extend_from_slice(&[0, 1, b'a', 0, 1, b'b']);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        for o in [0u32, 1, 1 + value_b.len() as u32] {
+            bytes.extend_from_slice(&o.to_le_bytes());
+        }
+        bytes.push(b'x');
+        bytes.extend_from_slice(value_b);
+        bytes.extend_from_slice(&[0xff; 4]);
+        bytes.extend_from_slice(&[0xff; 8]);
+        bytes
+    }
+
+    async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, CommandError> {
+        b.call(name, &args.to_string(), None).await.map(|s| serde_json::from_str(&s).unwrap())
+    }
+
+    #[tokio::test]
+    async fn loc_open_get_entries_reopen_and_close() {
+        let b = Backend::new("t", std::sync::Arc::new(NullSink));
+        let path = temp_file("loc", &tiny_loc(b"yz"));
+        let p = path.to_str().unwrap();
+
+        let open = call(&b, "vanilla_loc_cache_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open, json!({ "status": "ready", "count": 2, "hasCompleteProvenance": false }));
+        let got = call(&b, "vanilla_loc_cache_get", json!({ "path": p, "keys": ["b", "zz", "a"] })).await.unwrap();
+        assert_eq!(got, json!({ "values": ["yz", null, "x"] }));
+        let page = call(&b, "vanilla_loc_cache_entries", json!({ "path": p, "offset": 1, "limit": 5 })).await.unwrap();
+        assert_eq!(
+            page,
+            json!({ "count": 2, "entries": [{ "key": "b", "value": "yz", "rank": 1, "sourceLabel": null, "rowIndex": 4294967295u32 }] })
+        );
+
+        // The file changes size: the next read reopens it and sees the new value.
+        std::fs::write(&path, tiny_loc(b"yzw")).unwrap();
+        let got = call(&b, "vanilla_loc_cache_get", json!({ "path": p, "keys": ["b"] })).await.unwrap();
+        assert_eq!(got, json!({ "values": ["yzw"] }));
+
+        // A foreign file: open reports a miss, reads fail with CACHE_MISS (and the reader is dropped).
+        std::fs::write(&path, b"not a cache at all, not even close to one").unwrap();
+        let open = call(&b, "vanilla_loc_cache_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open["status"], "miss");
+        let error = call(&b, "vanilla_loc_cache_get", json!({ "path": p, "keys": ["a"] })).await.unwrap_err();
+        assert_eq!(error.code, "CACHE_MISS");
+
+        std::fs::write(&path, tiny_loc(b"yz")).unwrap();
+        call(&b, "vanilla_loc_cache_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(call(&b, "vanilla_cache_close", json!({ "path": p })).await.unwrap(), json!({ "closed": true }));
+        assert_eq!(call(&b, "vanilla_cache_close", json!({ "path": p })).await.unwrap(), json!({ "closed": false }));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn missing_files_and_db_misses() {
+        let b = Backend::new("t", std::sync::Arc::new(NullSink));
+        let gone = std::env::temp_dir().join("whmm-backend-vc-definitely-missing.bin");
+        let error = call(&b, "vanilla_db_cache_open", json!({ "path": gone.to_str().unwrap() })).await.unwrap_err();
+        assert_eq!(error.code, "INTERNAL");
+        let path = temp_file("db", b"WDBC\x04\0\0\0\0\0\0\0");
+        let p = path.to_str().unwrap();
+        let open = call(&b, "vanilla_db_cache_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open["status"], "miss");
+        let error = call(&b, "vanilla_db_cache_table_paths", json!({ "path": p })).await.unwrap_err();
+        assert_eq!(error.code, "CACHE_MISS");
+        let error = call(&b, "vanilla_db_cache_open", json!({ "path": p, "identity": { "game": 1 } })).await.unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn typed_rows_serialise_like_typescript_objects() {
+        let table = TypedTable {
+            row_count: 2,
+            columns: vec![
+                ("key".into(), TypedColumn::Strings(vec!["a".into(), "b".into()])),
+                ("opt".into(), TypedColumn::OptionalStrings(vec!["x".into(), String::new()], vec![true, false])),
+                ("flag".into(), TypedColumn::Booleans(vec![true, false])),
+                ("n".into(), TypedColumn::Numbers(vec![-0.0, 2.5])),
+                ("big".into(), TypedColumn::I64(vec!["-9223372036854775808".into(), "7".into()])),
+            ],
+        };
+        let json = serde_json::to_string(&VanillaDbCacheTypedRows { row_count: 2, rows: TypedRowsData(table) }).unwrap();
+        let value: Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["rowCount"], 2);
+        assert_eq!(value["rows"][0]["opt"], "x");
+        assert_eq!(value["rows"][1]["opt"], Value::Null);
+        assert_eq!(value["rows"][0]["flag"], true);
+        assert_eq!(value["rows"][1]["n"], 2.5);
+        assert_eq!(value["rows"][0]["big"], "-9223372036854775808");
+        // -0 survives as -0 (JSON.parse("-0.0") is -0)
+        assert!(json.contains("\"n\":-0.0"));
+    }
 }

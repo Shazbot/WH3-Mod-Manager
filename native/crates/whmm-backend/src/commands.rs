@@ -73,5 +73,7 @@ pub async fn panic_for_test(_ctx: CommandContext, _args: NativeStatusArgs) -> Re
 }
 
 pub fn all_commands() -> Vec<Command> {
-    collect_commands![native_status, dev_ticker]
+    let mut commands = collect_commands![native_status, dev_ticker];
+    commands.extend(crate::vanilla_cache::commands());
+    commands
 }

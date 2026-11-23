@@ -165,3 +165,14 @@ Write (`applyCampaignEdits`) on the largest save:
 The `combined` set on the other two saves: Reikland 32.4 s / 3866 MB vs 6.9 s / 472 MB (45 applied), The Western Provinces 5.5 s / 976 MB vs 1.7 s / 126 MB (45 applied). Read is about 3x faster at a third of the memory; write is 3-5x faster at about a ninth of the memory (TS sits at the 4096 MB worker heap flag).
 
 Memory note: the first native write built the full record tree (2.88 M records at about 270 bytes each) and peaked at 1331 MB (10.9 s). The edit now builds a *sparse* tree (`tree::build_sparse_tree`): only the records that contain a replacement, plus the FACTION CHARACTER_ARRAY / ARMY_ARRAY records a garrison move touches, stay nodes; every other record is left inside its parent's raw bytes, which the writer copies verbatim. That is byte-identical to the full-tree write unless the record-name table repeats a name (checked; the full tree is used then) and is covered by the golden tests (both modes) and the four byte-identity scenarios above.
+
+## Vanilla cache readers (F2a)
+
+`WHMM_FIDELITY=1 vitest test/vanillaCacheReaderFidelity.node.test.ts`. TypeScript readers against the Rust readers through the backend commands (headless transport, in process). Windows, release addon, warm OS cache, one run. The DB cache was built from the real `db.pack` with the native builder into the temp folder (the user's `%APPDATA%\wh3mm` had no `vanilla-db-cache-wh3.bin` on the benchmark machine); the loc cache is the user's own `vanilla-loc-cache-wh3-*.bin`. Both caches were compared in full: 1603 DB tables / 7175 columns (typed rows, strings, numbers, I64 strings) and 266709 loc entries (key, value, rank, label, row index) plus a lookup for every key, all identical.
+
+| Reader | File | Open: TS | Open: Rust | Full dump: TS | Full dump: Rust |
+| --- | --- | --- | --- | --- | --- |
+| WDBC, typed rows of every table | 14 MB | 15 ms | 20 ms | 1966 ms | 2777 ms |
+| WLCC, walk of every entry | 21 MB | 17 ms | 6 to 33 ms | 196 to 228 ms | 738 to 817 ms |
+
+The Rust dump is **slower end to end** because it includes serialising every row to JSON text in Rust, crossing the napi boundary and `JSON.parse` in JS, which is exactly the cost of moving one consumer at a time. The decode itself is not the bottleneck (the TS reader decodes the same bytes in the same order of magnitude), which is why the F2a commands exist for parity and for later slices that consume the readers inside Rust, with no marshalling. Do not switch a TS consumer to these commands for speed. Peak RSS was not separable: the test process holds the freshly built cache and both result sets (366 MB before the Rust dump, 371 MB after the TS dump for WDBC; 479 MB for WLCC), so the readers' own footprint (the key blocks and offset arrays of the loc cache, the checkpoints and a 16 MB decoded-block cap for the DB cache) is below the noise of that measurement.

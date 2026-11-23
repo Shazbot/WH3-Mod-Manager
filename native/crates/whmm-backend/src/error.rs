@@ -4,6 +4,12 @@ pub const UNKNOWN_COMMAND: &str = "UNKNOWN_COMMAND";
 pub const INVALID_ARGS: &str = "INVALID_ARGS";
 pub const CANCELLED: &str = "CANCELLED";
 pub const INTERNAL: &str = "INTERNAL";
+/// A vanilla cache file that is foreign, old, truncated or stale (read commands only; `*_open` reports a miss as a result).
+pub const CACHE_MISS: &str = "CACHE_MISS";
+/// A vanilla DB cache block failed its checksum.
+pub const CACHE_INTEGRITY: &str = "CACHE_INTEGRITY";
+/// A vanilla DB cache block passed its checksum but does not decode (row count drift, non-finite numbers...).
+pub const CACHE_INVALID: &str = "CACHE_INVALID";
 
 /// Error of every backend command. Crosses the wire as JSON `{ "code": "...", "message": "..." }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]

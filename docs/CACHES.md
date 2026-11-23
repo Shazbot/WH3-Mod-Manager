@@ -35,6 +35,7 @@ These caches depend only on the game's own files, not on the mod list. They are 
 Other processes read some of these files:
 
 - **WH3AssetHost** reads `vanilla-pack-files-cache.bin` in every mode; WHMM passes its path to the host. `ensureWh3AssetHostVanillaCache()` fills in every vanilla pack before starting the host, because the manager otherwise fills the cache only lazily.
+- **Rust readers** for `vanilla-db-cache-<game>.bin` and `vanilla-loc-cache-<game>-*.bin` exist in `whmm-core` and are exposed as backend commands (`vanilla_db_cache_*`, `vanilla_loc_cache_*`, `vanilla_cache_close`; see `docs/NATIVE.md`, "Vanilla cache readers (F2a)"). They are proven identical to the TypeScript readers but **not used by any consumer yet**. A reader holds the file open, so close it (`vanilla_cache_close`) before a publisher renames a new file over it.
 - **The headless CLI and MCP server** can read `vanilla-db-cache-*.bin` and `vanilla-loc-cache-*` **read-only** through `--whmm-cache-dir <userData>`. Only proven v4 exact-source files are accepted. Their own cache is separate; see `docs/HEADLESS.md` ("Automation caches").
 
 ## Feature caches
