@@ -102,6 +102,8 @@ export interface NativeXmlFileInput {
   kind: string;
   text: string;
 }
+export type NativeLuaCheckResult = { ok: true } | { ok: false; line: number; col: number; message: string };
+
 export interface NativeXmlCheckResult {
   values?: string[];
   error?: { code: string; msg: string; line: number; col?: number };
@@ -215,6 +217,7 @@ export interface NativeBinding {
   rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
   countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchemaHandle, table: string): number;
   checkXmlFiles(files: NativeXmlFileInput[]): NativeXmlCheckResult[];
+  checkLuaFiles(texts: string[]): NativeLuaCheckResult[];
   removeFactionsFromStartposFile(
     inputPath: string,
     outputPath: string,

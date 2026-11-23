@@ -195,3 +195,16 @@ The Rust dump is **slower end to end** because it includes serialising every row
 | WVFC full decode vs `validate` (no output) | 481 to 527 ms | 465 to 468 ms |
 
 The index opens in about the same time because both sides are dominated by zstd inflate; the queries that touch every path are 2 to 4 times faster in Rust; the per-record WVFC dump is slower end to end for the same reason as F2a (JSON text for 814k names), while the decode itself is on par (`validate` decodes everything and returns only counts). Fuzz soak (`WHMM_FUZZ_ITERATIONS=3000`, both formats): 6000 mutated files, no divergence (WVPI 1362 ready / 1638 miss, WVFC 1763 ready / 1237 miss, 914 with an undecodable record).
+
+## Lua syntax check (S1a)
+
+`WHMM_FIDELITY=1 vitest test/modCompat/luaCheckStudy.node.test.ts`. All 3,292 unique `.lua` texts (49.2 M chars) of the vanilla packs and Workshop mods, `luaparse` 0.3.1 (5.2) against `full_moon` 3.0.0 (`lua52`) through `checkLuaFiles`. Windows, 12 logical cores, release addon, warm, one batch for the whole corpus.
+
+| Checker | Time |
+| --- | --- |
+| luaparse, serial, one JS thread | 1.3 to 1.4 s |
+| full_moon, one thread (`RAYON_NUM_THREADS=1`) | 2.8 to 3.0 s |
+| full_moon, 12 threads | 0.68 to 0.76 s |
+| full_moon per pack batches incl. pool start-up (the study loop) | 1.47 s |
+
+full_moon builds a full syntax tree with trivia, so it is about 2x slower than luaparse per thread and scales only about 4x on 12 threads (allocation heavy). End to end the gain over luaparse is about 2x wall clock, not an order of magnitude; the main motivation for it would be getting the work off the JS thread, not speed.

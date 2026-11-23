@@ -936,6 +936,35 @@ pub fn check_xml_files(files: Vec<XmlFileInput>) -> Result<Vec<XmlCheckOutput>> 
     })
 }
 
+// ---- Lua syntax check for the mod compat check (S1a). ----
+
+#[napi(object)]
+pub struct LuaCheckOutput {
+    pub ok: bool,
+    pub line: Option<u32>,
+    pub col: Option<u32>,
+    pub message: Option<String>,
+}
+
+/// Lua 5.2 syntax check of each text (first error only), in parallel on a big-stack pool. Sync like `checkXmlFiles`.
+#[napi]
+pub fn check_lua_files(texts: Vec<String>) -> Result<Vec<LuaCheckOutput>> {
+    guarded(|| {
+        Ok(whmm_core::lua_check::check_lua_many(&texts)
+            .into_iter()
+            .map(|r| match r {
+                Ok(()) => LuaCheckOutput { ok: true, line: None, col: None, message: None },
+                Err(e) => LuaCheckOutput {
+                    ok: false,
+                    line: Some(e.line),
+                    col: Some(e.col),
+                    message: Some(e.message),
+                },
+            })
+            .collect())
+    })
+}
+
 // ---- ESF startpos faction removal (M9). ----
 
 #[napi(object)]

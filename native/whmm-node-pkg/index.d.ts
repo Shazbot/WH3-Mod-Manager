@@ -170,6 +170,10 @@ export interface XmlCheckOutput {
 }
 /** Port of the parsing/validation in `appendToFileChecksRegistry` (fast-xml-parser 4.5.7). Parallel; sync. */
 export function checkXmlFiles(files: XmlFileInput[]): XmlCheckOutput[];
+/** Lua 5.2 syntax verdict. `line` is 1-based, `col` 0-based UTF-16 units (luaparse convention); `message` has no `[line:col]` prefix. */
+export type LuaCheckOutput = { ok: true } | { ok: false; line: number; col: number; message: string };
+/** Lua 5.2 syntax check (full_moon) of each text, in parallel; sync. Not used by production code yet (S1a). */
+export function checkLuaFiles(texts: string[]): LuaCheckOutput[];
 export interface EsfMobileDependentsReport {
   beliefsRemoved: number;
   mapsRemoved: number;

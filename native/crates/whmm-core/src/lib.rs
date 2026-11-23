@@ -4,6 +4,7 @@
 pub mod codec_bench;
 pub mod compression;
 pub mod db;
+pub mod lua_check;
 pub mod pack;
 pub mod search_prefilter;
 pub mod vanilla_db_cache;
