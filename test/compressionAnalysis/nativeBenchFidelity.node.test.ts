@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
 import { getNativeBinding } from "../../src/native/loader";
+import { createNpmCodecs } from "./npmCodecs";
 
 // Not `process.env.X`: vitest inlines that form at transform time.
 const env = process.env;
@@ -26,8 +27,9 @@ describe.skipIf(!enabled)("TS vs native compression analysis on real packs", () 
     for (const name of packNames) {
       const packPath = path.join(dataDir, name);
       const started = Date.now();
-      // Injecting getPackSize keeps the analyzer on the sequential TypeScript path.
+      // Injecting codecs selects the sequential test seam; the npm codecs are the oracle.
       const ts = await analyzeCompressionPacks([packPath], {
+        codecs: createNpmCodecs(),
         getPackSize: async (file) => (await fs.promises.stat(file)).size,
       });
       const tsMs = Date.now() - started;

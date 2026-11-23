@@ -2,16 +2,16 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   analyzeCompressionPacks,
   clearCompressionAnalysisCacheForTests,
-  createDefaultCompressionCodecs,
   type CompressionAnalysisOptions,
 } from "../../src/compressionAnalysis/analyzer";
 import { LARGE_FILE_SAMPLE_THRESHOLD_BYTES, ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
 import type { CompressionAnalysisProgress, CompressionAnalysisResult } from "../../src/compressionAnalysis/types";
-import { getNativeBinding } from "../../src/native/loader";
+import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { createNpmCodecs } from "./npmCodecs";
 
 // Not `process.env.X`: vitest inlines that form at transform time.
 const env = process.env;
@@ -53,8 +53,8 @@ const writePack = (name: string, entries: TestPackEntry[]): string => {
   return packPath;
 };
 
-/** Injecting getPackSize keeps the analyzer on the sequential TypeScript path. */
-const tsOptions: CompressionAnalysisOptions = { getPackSize: async (packPath) => (await fs.promises.stat(packPath)).size };
+/** Injecting codecs and getPackSize selects the sequential test seam; the npm codecs are the oracle. */
+const tsOptions: CompressionAnalysisOptions = { codecs: createNpmCodecs(), getPackSize: async (packPath) => (await fs.promises.stat(packPath)).size };
 const csv = "extension,total_files,NONE_count,NONE_percent\n.nonext,5,5,100";
 
 /** Compressible text-like data. */
@@ -91,7 +91,7 @@ const strip = (result: CompressionAnalysisResult) => JSON.parse(JSON.stringify(r
 
 describe.skipIf(!binding)("native compression benchmark", () => {
   it("LZ4 and zstd sizes match the JS codecs for assorted inputs", async () => {
-    const codecs = createDefaultCompressionCodecs();
+    const codecs = createNpmCodecs();
     const directory = fs.mkdtempSync(nodePath.join(tmpdir(), "whmm-native-bench-"));
     tempDirectories.push(directory);
     const inputs = [
@@ -154,24 +154,6 @@ describe.skipIf(!binding)("native compression benchmark", () => {
     } finally {
       if (previous === undefined) delete env.WHMM_NATIVE_THREADS;
       else env.WHMM_NATIVE_THREADS = previous;
-    }
-  });
-
-  it("compare mode returns the TypeScript result without reporting mismatches", async () => {
-    const packPath = writePack("compare.pack", mixedEntries());
-    const ts = await analyzeCompressionPacks([packPath], { ...tsOptions, vanillaCsv: csv });
-    clearCompressionAnalysisCacheForTests();
-    const previous = env.WHMM_NATIVE;
-    env.WHMM_NATIVE = "compare";
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    try {
-      const compared = await analyzeCompressionPacks([packPath], { vanillaCsv: csv });
-      expect(strip(compared)).toEqual(strip(ts));
-      expect(warn).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-      if (previous === undefined) delete env.WHMM_NATIVE;
-      else env.WHMM_NATIVE = previous;
     }
   });
 
@@ -279,5 +261,23 @@ describe.skipIf(!binding)("native compression benchmark", () => {
     expect(results[0].readError).toMatch(/short read/);
     expect(results[1].readError).toBeUndefined();
     expect(results[1].lz4?.compressedLen).toBeGreaterThan(0);
+  });
+});
+
+describe("compression analysis without the native addon", () => {
+  it("throws the clear requireNativeBinding error under WHMM_NATIVE=off", async () => {
+    const packPath = writePack("off.pack", [{ name: "text/a.txt", data: textual(50 * 1024, 1) }]);
+    const previous = env.WHMM_NATIVE;
+    env.WHMM_NATIVE = "off";
+    resetNativeBindingForTests();
+    try {
+      await expect(analyzeCompressionPacks([packPath], { vanillaCsv: csv })).rejects.toThrow(
+        /Compression analysis needs the WHMM native addon/,
+      );
+    } finally {
+      if (previous === undefined) delete env.WHMM_NATIVE;
+      else env.WHMM_NATIVE = previous;
+      resetNativeBindingForTests();
+    }
   });
 });

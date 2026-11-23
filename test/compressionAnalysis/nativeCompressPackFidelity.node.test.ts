@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   analyzeCompressionPacks,
   clearCompressionAnalysisCacheForTests,
-  createDefaultCompressionCodecs,
 } from "../../src/compressionAnalysis/analyzer";
 import { compressAnalyzedPack } from "../../src/compressionAnalysis/compressor";
 import { getNativeBinding } from "../../src/native/loader";
+import { createNpmCodecs } from "./npmCodecs";
 
 // Not `process.env.X`: vitest inlines that form at transform time.
 const env = process.env;
@@ -50,7 +50,7 @@ describe.skipIf(!enabled)("native vs TypeScript compressAnalyzedPack on real pac
         const started = Date.now();
         const response = await compressAnalyzedPack(packPath, analysis, directory, true, {
           outputPath: tsOut,
-          codecs: createDefaultCompressionCodecs(),
+          codecs: createNpmCodecs(),
         });
         return { response, ms: Date.now() - started };
       };

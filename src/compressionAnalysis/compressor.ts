@@ -3,7 +3,7 @@ import * as nodePath from "node:path";
 import * as os from "node:os";
 import { randomBytes } from "node:crypto";
 import {
-  createDefaultCompressionCodecs,
+  mergeCodecs,
   PACK_COMPRESSION_HEADER_BYTES,
   parsePFH5Header,
   parsePFH5Index,
@@ -16,7 +16,7 @@ import {
   passesRigidModelV2CompressionThreshold,
   ZSTD_COMPRESSION_LEVEL,
 } from "./policy";
-import { getNativeBinding, getNativeMode } from "../native/loader";
+import { requireNativeBinding } from "../native/loader";
 
 const COPY_CHUNK_BYTES = 8 * 1024 * 1024;
 
@@ -39,7 +39,7 @@ export interface CompressPackOptions {
   createBackup?: boolean;
   /**
    * Test hook: replaces the native `compressPayload` used by the parallel pipeline. Ignored when `codecs`
-   * are injected (injected codecs always select the sequential TypeScript loop).
+   * are injected (injected codecs select the sequential test-seam loop).
    */
   nativeCompress?: (data: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number) => Promise<Buffer>;
 }
@@ -50,8 +50,6 @@ const NATIVE_ROUND_TRIP_MISMATCH = "WHMM_ROUND_TRIP_MISMATCH";
 const MAX_PIPELINE_ENTRIES = 4;
 /** Upper bound for bytes of originals held by in-flight pipeline entries. One larger entry still runs alone. */
 const PIPELINE_BYTE_BUDGET = 512 * 1024 * 1024;
-
-let warnedNativeCompressFailure = false;
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -224,52 +222,24 @@ interface PipelineContext {
   dataStart: number;
   packPath: string;
   options: CompressPackOptions;
-  codecs: CompressionCodecs;
   nativeCompress: (data: Buffer, codec: "LZ4" | "ZSTD", zstdLevel: number) => Promise<Buffer>;
-  compare: boolean;
 }
 
-const tsCompressFrame = async (
-  codecs: CompressionCodecs,
-  name: string,
-  codec: "LZ4" | "ZSTD",
-  original: Buffer,
-): Promise<Buffer> => {
-  const frame = Buffer.from(codec === "LZ4" ? await codecs.lz4Compress(original) : await codecs.zstdCompress(original));
-  const decompressed = Buffer.from(
-    codec === "LZ4" ? await codecs.lz4Decompress(frame) : await codecs.zstdDecompress(frame),
-  );
-  if (!decompressed.equals(original)) throw new Error(`${name}: compression round trip was not byte-identical`);
-  return frame;
-};
-
-/** Produces the compressed frame (round trip verified) for one entry, natively when possible. */
+/** Produces the compressed frame; the Rust round trip is verified inside `compressPayload`. */
 const produceFrame = async (
   ctx: PipelineContext,
   name: string,
   codec: "LZ4" | "ZSTD",
   original: Buffer,
 ): Promise<Buffer> => {
-  let nativeFrame: Buffer | undefined;
   try {
-    nativeFrame = Buffer.from(await ctx.nativeCompress(original, codec, ZSTD_COMPRESSION_LEVEL));
+    return Buffer.from(await ctx.nativeCompress(original, codec, ZSTD_COMPRESSION_LEVEL));
   } catch (error) {
     if (errorMessage(error).includes(NATIVE_ROUND_TRIP_MISMATCH)) {
       throw new Error(`${name}: compression round trip was not byte-identical`);
     }
-    if (!warnedNativeCompressFailure) {
-      warnedNativeCompressFailure = true;
-      console.warn(`Native compression failed, using the TypeScript codecs: ${errorMessage(error)}`);
-    }
+    throw error;
   }
-  if (nativeFrame && !ctx.compare) return nativeFrame;
-  const tsFrame = await tsCompressFrame(ctx.codecs, name, codec, original);
-  if (nativeFrame && !nativeFrame.equals(tsFrame)) {
-    console.warn(
-      `Native ${codec} frame differs from the TypeScript frame for ${name} (native ${nativeFrame.length} bytes, TypeScript ${tsFrame.length} bytes)`,
-    );
-  }
-  return tsFrame;
 };
 
 /**
@@ -390,13 +360,11 @@ export const compressAnalyzedPack = async (
   }
   throwIfAborted(options.signal);
 
-  const defaults = createDefaultCompressionCodecs();
-  const codecs: CompressionCodecs = {
-    lz4Compress: options.codecs?.lz4Compress ?? defaults.lz4Compress,
-    lz4Decompress: options.codecs?.lz4Decompress ?? defaults.lz4Decompress,
-    zstdCompress: options.codecs?.zstdCompress ?? defaults.zstdCompress,
-    zstdDecompress: options.codecs?.zstdDecompress ?? defaults.zstdDecompress,
-  };
+  // Injected codecs select the sequential test seam; production always compresses with the native addon.
+  const codecs = options.codecs ? mergeCodecs(options.codecs) : undefined;
+  const nativeCompress = codecs
+    ? undefined
+    : (options.nativeCompress ?? requireNativeBinding("Pack compression").compressPayload);
   const sourceStat = await fs.promises.stat(packPath);
   throwIfAborted(options.signal);
   if (!sourceStat.isFile() || sourceStat.size !== analysis.currentSize) {
@@ -432,10 +400,6 @@ export const compressAnalyzedPack = async (
 
     let outputPosition = header.dataStart;
     let compressedFileCount = 0;
-    const nativeCompress =
-      !options.codecs && getNativeMode() !== "off"
-        ? (options.nativeCompress ?? getNativeBinding()?.compressPayload)
-        : undefined;
     if (nativeCompress) {
       ({ outputPosition, compressedFileCount } = await runNativePipeline({
         source,
@@ -447,11 +411,10 @@ export const compressAnalyzedPack = async (
         dataStart: header.dataStart,
         packPath,
         options,
-        codecs,
         nativeCompress,
-        compare: getNativeMode() === "compare",
       }));
     } else {
+      const seamCodecs = codecs as CompressionCodecs;
       for (const [entryIndex, entry] of entries.entries()) {
         throwIfAborted(options.signal);
         reportProgress(options, {
@@ -478,13 +441,13 @@ export const compressAnalyzedPack = async (
 
         const original = await readAll(source, entry.fileSize, entry.payloadOffset, options.signal);
         const compressedFrame = Buffer.from(
-          result.selectedCodec === "LZ4" ? await codecs.lz4Compress(original) : await codecs.zstdCompress(original),
+          result.selectedCodec === "LZ4" ? await seamCodecs.lz4Compress(original) : await seamCodecs.zstdCompress(original),
         );
         throwIfAborted(options.signal);
         const decompressed = Buffer.from(
           result.selectedCodec === "LZ4"
-            ? await codecs.lz4Decompress(compressedFrame)
-            : await codecs.zstdDecompress(compressedFrame),
+            ? await seamCodecs.lz4Decompress(compressedFrame)
+            : await seamCodecs.zstdDecompress(compressedFrame),
         );
         throwIfAborted(options.signal);
         if (!decompressed.equals(original))

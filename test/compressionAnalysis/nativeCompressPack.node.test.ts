@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   analyzeCompressionPacks,
   clearCompressionAnalysisCacheForTests,
-  createDefaultCompressionCodecs,
 } from "../../src/compressionAnalysis/analyzer";
 import { compressAnalyzedPack, type CompressPackOptions } from "../../src/compressionAnalysis/compressor";
 import { ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
 import type { CompressPackResponse } from "../../src/compressionAnalysis/types";
-import { getNativeBinding } from "../../src/native/loader";
+import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { createNpmCodecs } from "./npmCodecs";
 
 const binding = getNativeBinding();
 const tempDirectories: string[] = [];
@@ -99,7 +99,7 @@ const noPath = (response: CompressPackResponse) => {
 };
 
 /** Injected codecs force the sequential TypeScript loop. */
-const tsOptions = (): CompressPackOptions => ({ codecs: createDefaultCompressionCodecs() });
+const tsOptions = (): CompressPackOptions => ({ codecs: createNpmCodecs() });
 
 const analyze = async (packPath: string) => {
   clearCompressionAnalysisCacheForTests();
@@ -109,7 +109,7 @@ const analyze = async (packPath: string) => {
 
 describe.skipIf(!binding)("native compressPayload frames", () => {
   it("is byte-identical to lz4-napi and @mongodb-js/zstd for seeded inputs", async () => {
-    const codecs = createDefaultCompressionCodecs();
+    const codecs = createNpmCodecs();
     const random = seededRandom(0xc0ffee);
     const sizes = [0, 1, 2, 65535, 65536, 65537, 131071, 131072, 131073, 4 * 1024 * 1024 + 1];
     while (sizes.length < 300) sizes.push(Math.floor(random() ** 3 * 200_000));
@@ -198,24 +198,21 @@ describe.skipIf(!binding)("compressAnalyzedPack native pipeline", () => {
     expect(fs.readdirSync(nodePath.dirname(output))).toEqual([]);
   });
 
-  it("falls back to the TypeScript codecs when a native call fails, warning once", async () => {
+  it("propagates a native failure instead of falling back", async () => {
     const directory = makeTempDir();
     const packPath = writePack(directory, "fb.pack", mixedEntries());
     const analysis = await analyze(packPath);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const nativeOut = nodePath.join(directory, "o1.pack");
-    const tsOut = nodePath.join(directory, "o2.pack");
-    const nativeResponse = await compressAnalyzedPack(packPath, analysis, directory, true, {
-      outputPath: nativeOut,
+    const output = nodePath.join(directory, "o1.pack");
+    const response = await compressAnalyzedPack(packPath, analysis, directory, true, {
+      outputPath: output,
       nativeCompress: async () => {
         throw new Error("boom");
       },
     });
-    const tsResponse = await compressAnalyzedPack(packPath, analysis, directory, true, { ...tsOptions(), outputPath: tsOut });
-    expect(nativeResponse.success).toBe(true);
-    expect(noPath(nativeResponse)).toEqual(noPath(tsResponse));
-    expect(fs.readFileSync(nativeOut).equals(fs.readFileSync(tsOut))).toBe(true);
-    expect(warn.mock.calls.filter((call) => String(call[0]).includes("Native compression failed")).length).toBeLessThanOrEqual(1);
+    expect(response.success).toBe(false);
+    expect(response.success ? "" : response.error).toContain("boom");
+    expect(fs.existsSync(output)).toBe(false);
+    expect(fs.readdirSync(directory).filter((name) => name.includes("whmm-compress"))).toEqual([]);
   });
 
   it("aborts like the TypeScript path", async () => {
@@ -266,5 +263,28 @@ describe.skipIf(!binding)("compressAnalyzedPack native pipeline", () => {
     expect(results[0].response.success).toBe(true);
     expect(results[0].bytes.equals(results[1].bytes)).toBe(true);
     expect(noPath(results[0].response)).toEqual(noPath(results[1].response));
+  });
+});
+
+describe("compressAnalyzedPack without the native addon", () => {
+  it("throws the clear requireNativeBinding error under WHMM_NATIVE=off", async () => {
+    const directory = makeTempDir();
+    const packPath = writePack(directory, "off.pack", mixedEntries());
+    // Analyse through the seam so this test also runs when the whole suite has WHMM_NATIVE=off.
+    clearCompressionAnalysisCacheForTests();
+    const analysis = (await analyzeCompressionPacks([packPath], { vanillaCsv: csv, codecs: createNpmCodecs() })).packs[0];
+    const env = process.env;
+    const previous = env.WHMM_NATIVE;
+    env.WHMM_NATIVE = "off";
+    resetNativeBindingForTests();
+    try {
+      await expect(
+        compressAnalyzedPack(packPath, analysis, directory, true, { outputPath: nodePath.join(directory, "off-out.pack") }),
+      ).rejects.toThrow(/Pack compression needs the WHMM native addon/);
+    } finally {
+      if (previous === undefined) delete env.WHMM_NATIVE;
+      else env.WHMM_NATIVE = previous;
+      resetNativeBindingForTests();
+    }
   });
 });

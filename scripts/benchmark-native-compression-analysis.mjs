@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Benchmarks analyzeCompressionPacks: sequential TypeScript vs the Rust batch benchmark (read-only).
+// Benchmarks analyzeCompressionPacks (Rust batch benchmark, default vs one worker thread; read-only).
+// The TypeScript comparison was retired with the TS fallback (see native/BENCHMARKS.md).
 // Needs `yarn build:native`. Bundles the analyzer with esbuild into node_modules/.cache (so the externals resolve).
 // Usage: node scripts/benchmark-native-compression-analysis.mjs [pack path ...]
 // Default packs: medium vanilla packs with many uncompressed entries.
@@ -28,15 +29,12 @@ await build({
   platform: "node",
   format: "cjs",
   target: "node24",
-  external: ["@mongodb-js/zstd", "lz4-napi"],
   absWorkingDir: root,
 });
 const require = createRequire(path.join(root, "package.json"));
 const analyzer = require(outfile);
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-// Injecting getPackSize keeps the analyzer on the sequential TypeScript path.
-const tsOptions = { getPackSize: async (file) => (await fs.promises.stat(file)).size };
 const time = async (options) => {
   analyzer.clearCompressionAnalysisCacheForTests();
   const start = process.hrtime.bigint();
@@ -49,7 +47,6 @@ for (const pack of packs) {
   if (!fs.existsSync(pack)) continue;
   currentPack = pack;
   const modes = [
-    ["ts", tsOptions, undefined],
     ["native", {}, undefined],
     ["native-1thread", {}, "1"],
   ];

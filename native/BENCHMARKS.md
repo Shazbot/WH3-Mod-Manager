@@ -30,7 +30,7 @@ Conclusion: do not swap `readPackIndex` in production. TS already indexes the la
 
 ## Compression analysis (Milestone 3)
 
-`node scripts/benchmark-native-compression-analysis.mjs [pack ...]`. Wall time of `analyzeCompressionPacks` on one vanilla pack at a time (read-only, in-memory cache cleared per run): sequential TypeScript (lz4-napi + `@mongodb-js/zstd` on the libuv pool) versus the Rust batch benchmark with the default thread count (min(cores - 1, 8) = 8 on this 12-thread machine) and with `WHMM_NATIVE_THREADS=1`. Median of 3 after a warm-up run, ms. Windows, release build, warm OS cache. Each mode produced identical accepted/error counts.
+(Historical comparison: the TypeScript analysis path was retired in N2c, so the script now only compares the default thread count with `WHMM_NATIVE_THREADS=1`; the `ts` column below is no longer reproducible.) `node scripts/benchmark-native-compression-analysis.mjs [pack ...]`. Wall time of `analyzeCompressionPacks` on one vanilla pack at a time (read-only, in-memory cache cleared per run): sequential TypeScript (lz4-napi + `@mongodb-js/zstd` on the libuv pool) versus the Rust batch benchmark with the default thread count (min(cores - 1, 8) = 8 on this 12-thread machine) and with `WHMM_NATIVE_THREADS=1`. Median of 3 after a warm-up run, ms. Windows, release build, warm OS cache. Each mode produced identical accepted/error counts.
 
 | Pack | Files benchmarked | TS | Native (8 threads) | Native (1 thread) |
 | --- | --- | --- | --- | --- |

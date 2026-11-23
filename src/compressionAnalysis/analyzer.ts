@@ -12,7 +12,7 @@ import {
   passesRigidModelV2CompressionThreshold,
   ZSTD_COMPRESSION_LEVEL,
 } from "./policy";
-import { getNativeBenchThreads, getNativeBinding, getNativeMode } from "../native/loader";
+import { getNativeBenchThreads, requireNativeBinding } from "../native/loader";
 import type { NativeBenchJob, NativeBenchOutcome, NativeBenchResult, NativeBinding } from "../native/loader";
 import { createEmptyMethodStats, parseVanillaCompressionCsv, vanillaRecordIsAllNone } from "./vanillaGuardrail";
 import type {
@@ -249,55 +249,16 @@ const unavailableCodec =
     throw new Error(`${name} codec is unavailable`);
   };
 
-let defaultCompressionCodecs: CompressionCodecs | undefined;
-
-/** Loads the native frame codecs only when an analysis actually benchmarks a file. */
-export const createDefaultCompressionCodecs = (): CompressionCodecs => {
-  if (defaultCompressionCodecs) return defaultCompressionCodecs;
-
-  let lz4:
-    | {
-        compressFrame: CompressionTransform;
-        decompressFrame: CompressionTransform;
-      }
-    | undefined;
-  try {
-    lz4 = require("lz4-napi") as typeof lz4;
-  } catch {
-    lz4 = undefined;
-  }
-
-  let zstd:
-    | {
-        compress: (data: Buffer, level?: number) => Promise<Buffer>;
-        decompress: (data: Buffer) => Promise<Buffer>;
-      }
-    | undefined;
-  try {
-    zstd = require("@mongodb-js/zstd") as typeof zstd;
-  } catch {
-    zstd = undefined;
-  }
-  defaultCompressionCodecs = {
-    lz4Compress: lz4?.compressFrame ?? unavailableCodec("LZ4"),
-    lz4Decompress: lz4?.decompressFrame ?? unavailableCodec("LZ4"),
-    zstdCompress: zstd ? (data) => zstd.compress(data, ZSTD_COMPRESSION_LEVEL) : unavailableCodec("ZSTD"),
-    zstdDecompress: zstd?.decompress ?? unavailableCodec("ZSTD"),
-  };
-  return defaultCompressionCodecs;
-};
-
-const mergeCodecs = (codecs?: Partial<CompressionCodecs>): CompressionCodecs => {
-  const hasAllCodecs =
-    !!codecs?.lz4Compress && !!codecs?.lz4Decompress && !!codecs?.zstdCompress && !!codecs?.zstdDecompress;
-  const defaults = hasAllCodecs ? ({} as Partial<CompressionCodecs>) : createDefaultCompressionCodecs();
-  return {
-    lz4Compress: codecs?.lz4Compress ?? defaults.lz4Compress!,
-    lz4Decompress: codecs?.lz4Decompress ?? defaults.lz4Decompress!,
-    zstdCompress: codecs?.zstdCompress ?? defaults.zstdCompress!,
-    zstdDecompress: codecs?.zstdDecompress ?? defaults.zstdDecompress!,
-  };
-};
+/**
+ * Injected codecs select the sequential test seam. The npm codecs are not used by production code: a codec the
+ * test did not provide throws when called.
+ */
+export const mergeCodecs = (codecs?: Partial<CompressionCodecs>): CompressionCodecs => ({
+  lz4Compress: codecs?.lz4Compress ?? unavailableCodec("LZ4"),
+  lz4Decompress: codecs?.lz4Decompress ?? unavailableCodec("LZ4"),
+  zstdCompress: codecs?.zstdCompress ?? unavailableCodec("ZSTD"),
+  zstdDecompress: codecs?.zstdDecompress ?? unavailableCodec("ZSTD"),
+});
 
 type CachedCompressionFileAnalysis = Pick<
   CompressionFileAnalysis,
@@ -830,14 +791,11 @@ const nativeCodecResult = (
 const nativeResultKey = (entry: PFH5IndexEntry, sampleOffset?: number): string =>
   sampleOffset === undefined ? `${entry.index}:full` : `${entry.index}:sample:${sampleOffset}`;
 
-/** Serves benchmarks from prefetched native results; anything missing falls back to `fallback`. */
-const createPrefetchedExecutor = (
-  results: Map<string, NativeBenchResult>,
-  fallback: BenchmarkExecutor,
-): BenchmarkExecutor => ({
+/** Serves benchmarks from prefetched native results; a missing result is reported as a codec error. */
+const createPrefetchedExecutor = (results: Map<string, NativeBenchResult>): BenchmarkExecutor => ({
   benchmarkSample: async (entry, codec, sampleOffset) => {
     const result = results.get(nativeResultKey(entry, sampleOffset));
-    if (!result) return fallback.benchmarkSample(entry, codec, sampleOffset);
+    if (!result) return { benchmark: makeCodecResult(codec, "native benchmark returned no result"), length: 0 };
     if (result.readError !== undefined) return { benchmark: makeCodecResult(codec, result.readError), length: 0 };
     return {
       benchmark: nativeCodecResult(codec, codec === "LZ4" ? result.lz4 : result.zstd, LARGE_FILE_SAMPLE_BYTES),
@@ -846,7 +804,11 @@ const createPrefetchedExecutor = (
   },
   benchmarkFull: async (entry, codecList) => {
     const result = results.get(nativeResultKey(entry));
-    if (!result) return fallback.benchmarkFull(entry, codecList);
+    if (!result) {
+      const benchmarks: CodecBenchmarks = {};
+      for (const codec of codecList) benchmarks[codec] = makeCodecResult(codec, "native benchmark returned no result");
+      return { benchmarks };
+    }
     if (result.readError !== undefined) return { readError: result.readError };
     const benchmarks: CodecBenchmarks = {};
     for (const codec of codecList) {
@@ -855,48 +817,6 @@ const createPrefetchedExecutor = (
     return { benchmarks };
   },
 });
-
-const describeCodecDifference = (native: CompressionCodecResult, reference: CompressionCodecResult): string | undefined => {
-  if (Boolean(native.error) !== Boolean(reference.error)) {
-    return `error ${JSON.stringify(native.error)} (native) vs ${JSON.stringify(reference.error)} (ts)`;
-  }
-  if (native.compressedBytes !== reference.compressedBytes) {
-    return `compressedBytes ${native.compressedBytes} (native) vs ${reference.compressedBytes} (ts)`;
-  }
-  return undefined;
-};
-
-/** `WHMM_NATIVE=compare`: runs both executors, warns on any difference and returns the TypeScript results. */
-const createComparingExecutor = (
-  reference: BenchmarkExecutor,
-  native: BenchmarkExecutor,
-  packPath: string,
-): BenchmarkExecutor => {
-  const warn = (entry: PFH5IndexEntry, what: string, difference: string) =>
-    console.warn(`[native] compression benchmark mismatch in ${packPath} for ${entry.name} (${what}): ${difference}`);
-  return {
-    benchmarkSample: async (entry, codec, sampleOffset) => {
-      const expected = await reference.benchmarkSample(entry, codec, sampleOffset);
-      const actual = await native.benchmarkSample(entry, codec, sampleOffset);
-      const difference = describeCodecDifference(actual.benchmark, expected.benchmark);
-      if (difference) warn(entry, `${codec} sample @${sampleOffset}`, difference);
-      return expected;
-    },
-    benchmarkFull: async (entry, codecList) => {
-      const expected = await reference.benchmarkFull(entry, codecList);
-      const actual = await native.benchmarkFull(entry, codecList);
-      if ("readError" in expected || "readError" in actual) {
-        if ("readError" in expected !== "readError" in actual) warn(entry, "full", "read outcome differs");
-        return expected;
-      }
-      for (const codec of codecList) {
-        const difference = describeCodecDifference(actual.benchmarks[codec]!, expected.benchmarks[codec]!);
-        if (difference) warn(entry, `${codec} full`, difference);
-      }
-      return expected;
-    },
-  };
-};
 
 interface NativeJobMeta {
   entryPosition: number;
@@ -914,7 +834,6 @@ const prefetchNativeBenchmarks = async (
   entries: PFH5IndexEntry[],
   context: AnalyzePackContext,
   options: CompressionAnalysisOptions,
-  fallback: BenchmarkExecutor,
 ): Promise<Map<string, NativeBenchResult>> => {
   const results = new Map<string, NativeBenchResult>();
   const jobsA: NativeBenchJob[] = [];
@@ -977,7 +896,7 @@ const prefetchNativeBenchmarks = async (
     checkCanceled(options);
 
     // Same aggregation and threshold code as the apply phase decides which large files need a full run.
-    const lookup = createPrefetchedExecutor(results, fallback);
+    const lookup = createPrefetchedExecutor(results);
     const jobsB: NativeBenchJob[] = [];
     const metaB: NativeJobMeta[] = [];
     for (const { entry, position, classification } of largeEntries) {
@@ -1010,11 +929,9 @@ const prefetchNativeBenchmarks = async (
   }
 };
 
-/** The native path needs a real file and the stock codecs; injected readers/codecs keep the sequential path. */
-const getNativeBenchmarkBinding = (options: CompressionAnalysisOptions): NativeBinding | undefined => {
-  if (options.codecs || options.readRange || options.getPackSize) return undefined;
-  return getNativeBinding();
-};
+/** Injected readers/codecs select the sequential test seam; production always uses the native addon. */
+const isSequentialTestSeam = (options: CompressionAnalysisOptions): boolean =>
+  !!(options.codecs || options.readRange || options.getPackSize);
 
 const analyzeOnePack = async (
   packPath: string,
@@ -1031,21 +948,11 @@ const analyzeOnePack = async (
     const indexStart = PFH5_HEADER_BYTES + header.dependencyIndexSize;
     const index = await reader.read(indexStart, header.packedFileIndexSize);
     const entries = parsePFH5Index(index, header);
-    const sequential = createSequentialExecutor(reader, context.codecs, options);
-    let executor = sequential;
-    const nativeBinding = getNativeBenchmarkBinding(options);
-    if (nativeBinding) {
-      try {
-        const prefetched = createPrefetchedExecutor(
-          await prefetchNativeBenchmarks(nativeBinding, packPath, entries, context, options, sequential),
-          sequential,
+    const executor = isSequentialTestSeam(options)
+      ? createSequentialExecutor(reader, context.codecs, options)
+      : createPrefetchedExecutor(
+          await prefetchNativeBenchmarks(requireNativeBinding("Compression analysis"), packPath, entries, context, options),
         );
-        executor = getNativeMode() === "compare" ? createComparingExecutor(sequential, prefetched, packPath) : prefetched;
-      } catch (error) {
-        if (error instanceof CompressionAnalysisCanceled) throw error;
-        console.warn(`[native] compression benchmark failed, using TypeScript: ${asErrorMessage(error)}`);
-      }
-    }
     const existing = createEmptyMethodStats();
     const fileResults: CompressionFileAnalysis[] = [];
     const warnings: string[] = [];
@@ -1292,6 +1199,8 @@ export const analyzeCompressionPacks = async (
   packPaths: string[],
   options: CompressionAnalysisOptions = {},
 ): Promise<CompressionAnalysisResult> => {
+  // Fail fast (instead of reporting every pack as failed) when the addon is unavailable.
+  if (!isSequentialTestSeam(options)) requireNativeBinding("Compression analysis");
   const uniquePackPaths = dedupePackPaths(packPaths);
   const packs: CompressionPackAnalysis[] = [];
   const records = loadVanillaRecords(options);
