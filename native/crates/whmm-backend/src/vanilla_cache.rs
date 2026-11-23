@@ -18,6 +18,8 @@ use whmm_core::vanilla_db_cache::reader::{
     DEFAULT_DECODED_CACHE_BYTES,
 };
 use whmm_core::vanilla_loc_cache::reader::VanillaLocCache;
+use whmm_core::vanilla_pack_files_cache::VanillaPackFilesCache;
+use whmm_core::vanilla_pack_index::{PackIndexIdentity, VanillaPackIndex};
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
@@ -28,16 +30,20 @@ use crate::registry::Command;
 // Registry
 
 #[derive(Clone)]
-enum Reader {
+pub(crate) enum Reader {
     Db(Arc<VanillaDbCache>),
     Loc(Arc<VanillaLocCache>),
+    PackIndex(Arc<VanillaPackIndex>),
+    PackFiles(Arc<VanillaPackFilesCache>),
 }
 
 #[derive(Clone)]
-struct Entry {
-    reader: Reader,
-    stamp: Option<(u64, Option<SystemTime>)>,
-    identity: Option<DbCacheIdentity>,
+pub(crate) struct Entry {
+    pub(crate) reader: Reader,
+    pub(crate) stamp: Option<(u64, Option<SystemTime>)>,
+    pub(crate) identity: Option<DbCacheIdentity>,
+    /// The identity a pack index was opened with (F2b); `None` for every other reader.
+    pub(crate) index_identity: Option<PackIndexIdentity>,
 }
 
 /// Open readers keyed by normalised path. Interior mutability: `Backend` is shared and cloned.
@@ -47,7 +53,7 @@ pub(crate) struct CacheRegistry {
 }
 
 /// Case-insensitive on Windows, where the file system is.
-fn registry_key(path: &str) -> String {
+pub(crate) fn registry_key(path: &str) -> String {
     if cfg!(windows) {
         path.replace('/', "\\").to_lowercase()
     } else {
@@ -55,26 +61,26 @@ fn registry_key(path: &str) -> String {
     }
 }
 
-fn file_stamp(path: &Path) -> Option<(u64, Option<SystemTime>)> {
+pub(crate) fn file_stamp(path: &Path) -> Option<(u64, Option<SystemTime>)> {
     let meta = std::fs::metadata(path).ok()?;
     Some((meta.len(), meta.modified().ok()))
 }
 
 impl CacheRegistry {
-    fn get(&self, key: &str) -> Option<Entry> {
+    pub(crate) fn get(&self, key: &str) -> Option<Entry> {
         self.entries.lock().ok()?.get(key).cloned()
     }
-    fn insert(&self, key: String, entry: Entry) {
+    pub(crate) fn insert(&self, key: String, entry: Entry) {
         if let Ok(mut map) = self.entries.lock() {
             map.insert(key, entry);
         }
     }
-    fn remove(&self, key: &str) -> bool {
+    pub(crate) fn remove(&self, key: &str) -> bool {
         self.entries.lock().map(|mut m| m.remove(key).is_some()).unwrap_or(false)
     }
 }
 
-fn miss_error(path: &str, reason: &str) -> CommandError {
+pub(crate) fn miss_error(path: &str, reason: &str) -> CommandError {
     CommandError::new(crate::error::CACHE_MISS, format!("{path} is not a usable vanilla cache: {reason}"))
 }
 
@@ -116,7 +122,7 @@ fn db_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaDbCache>
     match open_db(path, identity.as_ref())? {
         Ok(reader) => {
             let reader = Arc::new(reader);
-            registry.insert(key, Entry { reader: Reader::Db(reader.clone()), stamp, identity });
+            registry.insert(key, Entry { reader: Reader::Db(reader.clone()), stamp, identity, index_identity: None });
             Ok(reader)
         }
         Err(reason) => {
@@ -137,7 +143,7 @@ fn loc_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaLocCach
     match open_loc(path)? {
         Ok(reader) => {
             let reader = Arc::new(reader);
-            registry.insert(key, Entry { reader: Reader::Loc(reader.clone()), stamp, identity: None });
+            registry.insert(key, Entry { reader: Reader::Loc(reader.clone()), stamp, identity: None, index_identity: None });
             Ok(reader)
         }
         Err(reason) => {
@@ -477,7 +483,7 @@ pub async fn vanilla_db_cache_open(
             let key = registry_key(&args.path);
             let identity: Option<DbCacheIdentity> = args.identity.map(Into::into);
             let stamp = file_stamp(Path::new(&args.path));
-            if let Some(Entry { reader: Reader::Db(reader), stamp: opened, identity: opened_identity }) = registry.get(&key) {
+            if let Some(Entry { reader: Reader::Db(reader), stamp: opened, identity: opened_identity, .. }) = registry.get(&key) {
                 if opened == stamp && opened_identity == identity {
                     return Ok(VanillaDbCacheOpenResult::Ready(Box::new(summary(&reader))));
                 }
@@ -485,7 +491,7 @@ pub async fn vanilla_db_cache_open(
             match open_db(&args.path, identity.as_ref())? {
                 Ok(reader) => {
                     let result = VanillaDbCacheOpenResult::Ready(Box::new(summary(&reader)));
-                    registry.insert(key, Entry { reader: Reader::Db(Arc::new(reader)), stamp, identity });
+                    registry.insert(key, Entry { reader: Reader::Db(Arc::new(reader)), stamp, identity, index_identity: None });
                     Ok(result)
                 }
                 Err(reason) => {
@@ -604,7 +610,7 @@ pub async fn vanilla_loc_cache_open(
                         count: reader.count(),
                         has_complete_provenance: reader.has_complete_provenance(),
                     };
-                    registry.insert(key, Entry { reader: Reader::Loc(Arc::new(reader)), stamp, identity: None });
+                    registry.insert(key, Entry { reader: Reader::Loc(Arc::new(reader)), stamp, identity: None, index_identity: None });
                     Ok(result)
                 }
                 Err(reason) => {

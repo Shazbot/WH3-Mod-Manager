@@ -252,3 +252,196 @@ mod vanilla_cache_tests {
         assert!(json.contains("\"n\":-0.0"));
     }
 }
+
+mod vanilla_pack_cache_tests {
+    use std::path::PathBuf;
+
+    use serde_json::{json, Value};
+
+    use crate::{Backend, CommandError, NullSink};
+
+    fn temp_file(name: &str, bytes: &[u8]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("whmm-backend-vp-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.bin");
+        std::fs::write(&path, whmm_core::zstd_codec::compress(bytes, 1).unwrap()).unwrap();
+        path
+    }
+
+    /// Paths "a", "ab", "b" (front coded by hand) held by packs p, q, p.
+    fn tiny_index(pack_count: u32) -> Vec<u8> {
+        let identity = format!(r#"{{"game":"wh3","dataFolder":"d","manifestSize":1,"manifestMtimeMs":2,"packCount":{pack_count}}}"#);
+        let mut bytes = Vec::new();
+        for word in [0x5756_5049u32, 2, identity.len() as u32, 3, 9, 4, 6, 13] {
+            bytes.extend(word.to_le_bytes());
+        }
+        bytes.extend(identity.as_bytes());
+        bytes.extend([0, 1, 0x61, 1, 1, 0x62, 0, 1, 0x62]);
+        bytes.extend(0u32.to_le_bytes());
+        bytes.extend([0, 0, 1, 0, 0, 0]);
+        bytes.extend(b"p.pack\nq.pack");
+        bytes
+    }
+
+    fn w32(out: &mut Vec<u8>, v: u32) {
+        out.extend(v.to_le_bytes());
+    }
+
+    /// One names-only record ("x", "xy") for pack "n" and one empty expanded record for pack "e".
+    fn tiny_files_cache() -> Vec<u8> {
+        let mut names_only = Vec::new();
+        w32(&mut names_only, 1);
+        names_only.push(b'n');
+        names_only.extend(7u64.to_le_bytes());
+        names_only.extend(1.5f64.to_le_bytes());
+        w32(&mut names_only, 2);
+        for (shared, suffix) in [(0u32, "x"), (1, "y")] {
+            w32(&mut names_only, shared);
+            w32(&mut names_only, suffix.len() as u32);
+            names_only.extend(suffix.as_bytes());
+        }
+        let mut expanded = Vec::new();
+        w32(&mut expanded, 1);
+        expanded.push(b'e');
+        expanded.extend(0u64.to_le_bytes());
+        expanded.extend(2.0f64.to_le_bytes());
+        w32(&mut expanded, 2);
+        expanded.extend([9, 8]);
+        expanded.extend((-1i32).to_le_bytes());
+        for n in [3u32, 4, 0, 0] {
+            w32(&mut expanded, n);
+        }
+        // dependencyCount 0, fileCount 0, nonWem 0, firstStart 0
+        for n in [0u32, 0, 0] {
+            w32(&mut expanded, n);
+        }
+        expanded.extend(0u64.to_le_bytes());
+        let mut bytes = b"WVFC".to_vec();
+        w32(&mut bytes, 4);
+        w32(&mut bytes, 2);
+        for (kind, record) in [(2u8, &names_only), (1, &expanded)] {
+            bytes.push(kind);
+            w32(&mut bytes, record.len() as u32);
+            bytes.extend(record.iter());
+        }
+        bytes
+    }
+
+    async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, CommandError> {
+        b.call(name, &args.to_string(), None).await.map(|s| serde_json::from_str(&s).unwrap())
+    }
+
+    #[tokio::test]
+    async fn pack_index_commands() {
+        let b = Backend::new("t", std::sync::Arc::new(NullSink));
+        let path = temp_file("wvpi", &tiny_index(2));
+        let p = path.to_str().unwrap();
+
+        let open = call(&b, "vanilla_pack_index_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open["status"], "ready");
+        assert_eq!(open["fileCount"], 3);
+        assert_eq!(open["packNames"], json!(["p.pack", "q.pack"]));
+        assert_eq!(open["identity"], json!({ "game": "wh3", "dataFolder": "d", "manifestSize": 1.0, "manifestMtimeMs": 2.0, "packCount": 2.0 }));
+        let found = call(&b, "vanilla_pack_index_find", json!({ "path": p, "files": ["AB", "b", "c"] })).await.unwrap();
+        assert_eq!(found, json!({ "packs": ["q.pack", "p.pack", null] }));
+        let under = call(&b, "vanilla_pack_index_files_under_prefix", json!({ "path": p, "prefix": "a" })).await.unwrap();
+        assert_eq!(under, json!({ "files": [{ "path": "a", "packName": "p.pack" }, { "path": "ab", "packName": "q.pack" }] }));
+        let page = call(&b, "vanilla_pack_index_tree_children", json!({ "path": p, "prefix": "", "limit": 2 })).await.unwrap();
+        assert_eq!(page, json!({ "children": [{ "path": "a", "isBranch": false }, { "path": "ab", "isBranch": false }], "hasMore": true, "nextOffset": 2.0 }));
+        let all = call(&b, "vanilla_pack_index_tree_children_all", json!({ "path": p, "prefix": "", "filter": { "excludeFilePrefixes": ["a"] } })).await.unwrap();
+        assert_eq!(all, json!({ "children": [{ "path": "b", "isBranch": false }] }));
+        let search = call(&b, "vanilla_pack_index_search", json!({ "path": p, "query": " B " })).await.unwrap();
+        assert_eq!(search, json!({ "filePaths": ["ab", "b"], "folderPaths": [], "truncated": false }));
+        let packs = call(&b, "vanilla_pack_index_packs_under_prefix", json!({ "path": p, "prefix": "" })).await.unwrap();
+        assert_eq!(packs, json!({ "packs": ["p.pack", "q.pack"] }));
+        let matching = call(&b, "vanilla_pack_index_files_matching", json!({ "path": p, "suffixes": ["B"] })).await.unwrap();
+        assert_eq!(matching["files"].as_array().unwrap().len(), 2);
+        let none = call(&b, "vanilla_pack_index_files_matching", json!({ "path": p })).await.unwrap();
+        assert_eq!(none, json!({ "files": [] }));
+
+        // An identity that is current keeps the reader, one that is not is a miss.
+        let current = json!({ "game": "wh3", "dataFolder": "d", "manifestSize": 1, "manifestMtimeMs": 2, "packCount": 2 });
+        let open = call(&b, "vanilla_pack_index_open", json!({ "path": p, "identity": current })).await.unwrap();
+        assert_eq!(open["status"], "ready");
+        let stale = json!({ "game": "wh3", "dataFolder": "d", "manifestSize": 1, "manifestMtimeMs": 3, "packCount": 2 });
+        let open = call(&b, "vanilla_pack_index_open", json!({ "path": p, "identity": stale })).await.unwrap();
+        assert_eq!(open["status"], "miss");
+
+        // A rebuilt file is picked up by the next read; close releases the reader.
+        std::fs::write(&path, whmm_core::zstd_codec::compress(&tiny_index(3), 1).unwrap()).unwrap();
+        let open = call(&b, "vanilla_pack_index_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open["identity"]["packCount"], 3.0);
+        assert_eq!(call(&b, "vanilla_cache_close", json!({ "path": p })).await.unwrap(), json!({ "closed": true }));
+
+        // Foreign bytes and a missing file are misses, not errors.
+        std::fs::write(&path, b"not zstd").unwrap();
+        assert_eq!(call(&b, "vanilla_pack_index_open", json!({ "path": p })).await.unwrap()["status"], "miss");
+        let error = call(&b, "vanilla_pack_index_find", json!({ "path": p, "files": ["a"] })).await.unwrap_err();
+        assert_eq!(error.code, "CACHE_MISS");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        assert_eq!(call(&b, "vanilla_pack_index_open", json!({ "path": p })).await.unwrap()["status"], "miss");
+    }
+
+    #[tokio::test]
+    async fn pack_index_selection_commands() {
+        let b = Backend::new("t", std::sync::Arc::new(NullSink));
+        let path = temp_file("wvpi-select", &tiny_index(2));
+        let p = path.to_str().unwrap();
+        let loads = json!(["C:\\g\\p.pack", "C:\\g\\q.pack", "C:\\mods\\m.pack"]);
+        let held = call(&b, "vanilla_pack_index_select_packs_holding_files", json!({ "path": p, "files": ["ab"], "packPaths": loads })).await.unwrap();
+        assert_eq!(held, json!({ "packPaths": ["C:\\g\\q.pack"] }));
+        let search = call(
+            &b,
+            "vanilla_pack_index_select_pack_paths_to_search",
+            json!({ "path": p, "files": ["ab"], "packPathsByPriority": loads, "vanillaPackNames": ["p.pack", "q.pack"] }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(search, json!({ "packPaths": ["C:\\g\\q.pack", "C:\\mods\\m.pack"] }));
+        let tables = call(&b, "vanilla_pack_index_select_packs_holding_tables", json!({ "path": p, "prefixes": ["b"], "packPaths": loads })).await.unwrap();
+        assert_eq!(tables, json!({ "packPaths": ["C:\\g\\p.pack"] }));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn pack_files_cache_commands() {
+        let b = Backend::new("t", std::sync::Arc::new(NullSink));
+        let path = temp_file("wvfc", &tiny_files_cache());
+        let p = path.to_str().unwrap();
+
+        let open = call(&b, "vanilla_pack_files_cache_open", json!({ "path": p })).await.unwrap();
+        assert_eq!(open["status"], "ready");
+        assert_eq!(open["packCount"], 2);
+        assert_eq!(open["packs"][0], json!({ "packPath": "n", "size": 7.0, "lastChangedLocal": 1.5, "hasExpandedIndex": false }));
+        let inspect = call(&b, "vanilla_pack_files_cache_inspect", json!({ "path": p })).await.unwrap();
+        assert_eq!(inspect["packs"], open["packs"]);
+
+        let names = call(&b, "vanilla_pack_files_cache_pack", json!({ "path": p, "packPath": "n" })).await.unwrap();
+        assert_eq!(names, json!({ "kind": "namesOnly", "packPath": "n", "size": 7.0, "lastChangedLocal": 1.5, "packedFileNames": ["x", "xy"] }));
+        let expanded = call(&b, "vanilla_pack_files_cache_pack", json!({ "path": p, "packPath": "E" })).await.unwrap();
+        assert_eq!(expanded["kind"], "expanded");
+        assert_eq!(expanded["header"], json!([9, 8]));
+        assert_eq!(expanded["byteMask"], -1);
+        assert_eq!(expanded["packedFiles"], json!([]));
+        let error = call(&b, "vanilla_pack_files_cache_pack", json!({ "path": p, "packPath": "missing" })).await.unwrap_err();
+        assert_eq!(error.code, "CACHE_MISS");
+        let valid = call(&b, "vanilla_pack_files_cache_validate", json!({ "path": p })).await.unwrap();
+        assert_eq!(valid, json!({ "valid": true, "entryCount": 2, "fileCount": 2.0 }));
+
+        // A record that does not decode (the second name's prefix is longer than the first name) fails that pack
+        // only: the directory never reads names.
+        let mut bad = tiny_files_cache();
+        let at = bad.iter().position(|&c| c == b'y').unwrap() - 8;
+        bad[at..at + 4].copy_from_slice(&9u32.to_le_bytes());
+        std::fs::write(&path, whmm_core::zstd_codec::compress(&bad, 1).unwrap()).unwrap();
+        let error = call(&b, "vanilla_pack_files_cache_pack", json!({ "path": p, "packPath": "n" })).await.unwrap_err();
+        assert_eq!(error.code, "CACHE_INVALID");
+        assert!(call(&b, "vanilla_pack_files_cache_pack", json!({ "path": p, "packPath": "e" })).await.is_ok());
+        let valid = call(&b, "vanilla_pack_files_cache_validate", json!({ "path": p })).await.unwrap();
+        assert_eq!(valid["valid"], false);
+
+        std::fs::write(&path, whmm_core::zstd_codec::compress(b"WVFC\x03\0\0\0", 1).unwrap()).unwrap();
+        assert_eq!(call(&b, "vanilla_pack_files_cache_open", json!({ "path": p })).await.unwrap()["status"], "miss");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+}

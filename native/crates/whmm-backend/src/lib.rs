@@ -9,6 +9,7 @@ pub mod events;
 pub mod log_bridge;
 mod registry;
 mod vanilla_cache;
+mod vanilla_pack_cache;
 
 pub use backend::{Backend, CancelToken, CommandContext};
 pub use error::{

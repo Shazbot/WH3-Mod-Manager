@@ -176,3 +176,22 @@ Memory note: the first native write built the full record tree (2.88 M records a
 | WLCC, walk of every entry | 21 MB | 17 ms | 6 to 33 ms | 196 to 228 ms | 738 to 817 ms |
 
 The Rust dump is **slower end to end** because it includes serialising every row to JSON text in Rust, crossing the napi boundary and `JSON.parse` in JS, which is exactly the cost of moving one consumer at a time. The decode itself is not the bottleneck (the TS reader decodes the same bytes in the same order of magnitude), which is why the F2a commands exist for parity and for later slices that consume the readers inside Rust, with no marshalling. Do not switch a TS consumer to these commands for speed. Peak RSS was not separable: the test process holds the freshly built cache and both result sets (366 MB before the Rust dump, 371 MB after the TS dump for WDBC; 479 MB for WLCC), so the readers' own footprint (the key blocks and offset arrays of the loc cache, the checkpoints and a 16 MB decoded-block cap for the DB cache) is below the noise of that measurement.
+
+## Vanilla pack index and pack files cache readers (F2b)
+
+`WHMM_FIDELITY=1 vitest test/vanillaPackCacheFidelity.node.test.ts`. The user's real `vanilla-pack-index-wh3.bin` (399,916 files, 271 packs) and `vanilla-pack-files-cache.bin` (286 packs, 814,193 packed files), TypeScript readers against the Rust commands (headless transport, in process). Windows, release addon, warm OS cache, one run, "warm" meaning the index is already open on both sides. Rust figures include serialising the result to JSON, the napi crossing and `JSON.parse`, which is what a consumer moved one at a time would pay.
+
+| Operation | TS | Rust |
+| --- | --- | --- |
+| WVPI open: read + zstd inflate + decode | 21 ms (19 inflate + 2 decode) | 20 to 23 ms |
+| 1000 finds (`findVanillaPackContaining`) | 36 ms | 32 ms |
+| Files under `""` (all 400k paths, `Map` / array) | 6187 ms | 1528 ms |
+| Tree page (root, 1000 children) | 2 ms | 1 ms |
+| Search `icon` (stops at 1000 results) | 355 ms | 209 ms |
+| Search with no hit (scan of every path) | 416 ms | 235 ms |
+| Files matching a suffix (full walk) | 198 ms | 62 ms |
+| WVFC open: read + inflate + directory | 44 to 52 ms | 43 to 46 ms |
+| WVFC decode of all 286 records | 527 to 731 ms | 1064 to 1154 ms (incl. JSON of 814k names) |
+| WVFC full decode vs `validate` (no output) | 481 to 527 ms | 465 to 468 ms |
+
+The index opens in about the same time because both sides are dominated by zstd inflate; the queries that touch every path are 2 to 4 times faster in Rust; the per-record WVFC dump is slower end to end for the same reason as F2a (JSON text for 814k names), while the decode itself is on par (`validate` decodes everything and returns only counts). Fuzz soak (`WHMM_FUZZ_ITERATIONS=3000`, both formats): 6000 mutated files, no divergence (WVPI 1362 ready / 1638 miss, WVFC 1763 ready / 1237 miss, 914 with an undecodable record).

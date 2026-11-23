@@ -49,6 +49,34 @@ export type NativeStatus = {
 
 export type NativeStatusArgs = Record<string, never>;
 
+export type PackIndexIdentityArgs = {
+	game: string,
+	dataFolder: string,
+	manifestSize: number | null,
+	manifestMtimeMs: number | null,
+	packCount: number | null,
+};
+
+/**  The identity stored in the file; a field the file lacks (or holds with another type) is `null`. */
+export type PackIndexIdentityInfo = {
+	game: string | null,
+	dataFolder: string | null,
+	manifestSize: number | null,
+	manifestMtimeMs: number | null,
+	packCount: number | null,
+};
+
+/**
+ *  The declarative stand-in for `includeFile` / `includeBranch`. Values are normalised like paths (`/` as `\`, lower
+ *  case); empty entries are ignored.
+ */
+export type PathFilter = {
+	/**  A file is left out when its path starts with one of these (`["db\\"]` hides the tables). */
+	excludeFilePrefixes?: string[] | null,
+	/**  A folder is left out when its path equals one of these (`["db", "unusedtables"]`). */
+	excludeBranches?: string[] | null,
+};
+
 /**
  *  One cell of `getTypedTableRows`: I64 as a decimal string, strings, finite numbers, booleans, `null` for an
  *  absent OptionalStringU8. Only describes the wire type: rows serialise straight from `TypedTable`.
@@ -62,6 +90,14 @@ export type VanillaCacheCloseResult = {
 
 export type VanillaCachePathArgs = {
 	path: string,
+};
+
+export type VanillaCachedPackedFile = {
+	name: string,
+	fileSize: number,
+	/**  Offset of the file in the pack (a JS number: contiguous from the first file's start). */
+	startPos: number | null,
+	isCompressed: boolean,
 };
 
 /**
@@ -171,6 +207,179 @@ export type VanillaLocCacheValues = {
 	values: (string | null)[],
 };
 
+export type VanillaPackFilesCacheInspect = {
+	/**  `inspectVanillaPackFilesCache`, in directory order. */
+	packs: VanillaPackFilesCachePack[],
+};
+
+export type VanillaPackFilesCacheOpenResult = { status: "ready"; packCount: number; totalFileCount: number | null; packs: VanillaPackFilesCachePack[] } | { status: "miss"; reason: string };
+
+/**  One directory entry (`VanillaPackFilesCacheMetadataEntry` plus its pack path). */
+export type VanillaPackFilesCachePack = {
+	packPath: string,
+	size: number | null,
+	/**  Milliseconds as a JS number (a double in the file). */
+	lastChangedLocal: number | null,
+	hasExpandedIndex: boolean,
+};
+
+export type VanillaPackFilesCachePackArgs = {
+	path: string,
+	/**  The pack path as stored in the cache; a path that differs only in case or slashes finds the first such record. */
+	packPath: string,
+};
+
+export type VanillaPackFilesCachePathArgs = {
+	path: string,
+};
+
+/**
+ *  The decoded record (`VanillaPackFilesCacheEntry`): expanded with header and file index, or legacy names only.
+ *  `header` and `headerBuffer` are byte arrays (the `Buffer`s of `VanillaCachedPackHeader`).
+ */
+export type VanillaPackFilesCacheRecord = { kind: "expanded"; packPath: string; size: number | null; lastChangedLocal: number | null; header: number[]; byteMask: number; refFileCount: number; packFileIndexSize: number; packFileCount: number; headerBuffer: number[]; dependencyPacks: string[]; packedFiles: VanillaCachedPackedFile[] } | { kind: "namesOnly"; packPath: string; size: number | null; lastChangedLocal: number | null; packedFileNames: string[] };
+
+export type VanillaPackFilesCacheValidation = {
+	/**  `decodeVanillaPackFilesCache` returned a cache (every record decodes, shared file-count limit holds). */
+	valid: boolean,
+	/**  Distinct pack paths and the packed files or names they carry; 0 when not valid. */
+	entryCount: number,
+	fileCount: number | null,
+};
+
+export type VanillaPackIndexFile = {
+	/**  The index path (lower case, `\` separated). */
+	path: string,
+	packName: string,
+};
+
+export type VanillaPackIndexFiles = {
+	/**  In index order; a path appears once. */
+	files: VanillaPackIndexFile[],
+};
+
+export type VanillaPackIndexFindArgs = {
+	path: string,
+	files: string[],
+};
+
+export type VanillaPackIndexFound = {
+	/**  One per requested file: the winning pack's file name, `null` when no vanilla pack holds it. */
+	packs: (string | null)[],
+};
+
+/**  A path matches when ANY of the non-empty lists hits. No list at all matches nothing. */
+export type VanillaPackIndexMatchingArgs = {
+	path: string,
+	/**  The path starts with one of these. */
+	prefixes?: string[] | null,
+	/**  The path ends with one of these (`[".rigid_model_v2"]`). */
+	suffixes?: string[] | null,
+	/**  The last path segment equals one of these. */
+	fileNames?: string[] | null,
+	/**  The path contains one of these. */
+	contains?: string[] | null,
+};
+
+export type VanillaPackIndexOpenArgs = {
+	path: string,
+	/**  When given, the index must have been built from exactly this identity (`isVanillaPackIndexCurrent`). */
+	identity?: PackIndexIdentityArgs | null,
+};
+
+export type VanillaPackIndexOpenResult = {
+	status: "ready",
+} & VanillaPackIndexSummary | { status: "miss"; reason: string };
+
+export type VanillaPackIndexPacks = {
+	packs: string[],
+};
+
+export type VanillaPackIndexPrefixArgs = {
+	path: string,
+	prefix: string,
+};
+
+export type VanillaPackIndexSearchArgs = {
+	path: string,
+	query: string,
+	/**  1000 when absent. */
+	maxResults?: number | null,
+	/**  Only `excludeFilePrefixes` applies. */
+	filter?: PathFilter | null,
+};
+
+export type VanillaPackIndexSearchResult = {
+	filePaths: string[],
+	folderPaths: string[],
+	truncated: boolean,
+};
+
+export type VanillaPackIndexSelectFilesArgs = {
+	path: string,
+	files: string[],
+	/**  Pack paths in load order (or priority order for `select_search`). */
+	packPaths: string[],
+};
+
+export type VanillaPackIndexSelectSearchArgs = {
+	path: string,
+	files: string[],
+	packPathsByPriority: string[],
+	/**  Lower-cased vanilla pack file names. */
+	vanillaPackNames: string[],
+};
+
+export type VanillaPackIndexSelectTablesArgs = {
+	path: string,
+	prefixes: string[],
+	packPaths: string[],
+};
+
+export type VanillaPackIndexSelected = {
+	packPaths: string[],
+};
+
+export type VanillaPackIndexSummary = {
+	/**  Distinct vanilla file paths. */
+	fileCount: number,
+	/**  Pack file names in load order (a bigger id loads later). */
+	packNames: string[],
+	packCount: number,
+	identity: PackIndexIdentityInfo,
+};
+
+export type VanillaPackIndexTreeAllArgs = {
+	path: string,
+	prefix: string,
+	filter?: PathFilter | null,
+};
+
+export type VanillaPackIndexTreeArgs = {
+	path: string,
+	prefix: string,
+	/**  First child of the page; 0 when absent (`NaN` in TypeScript also means 0). */
+	offset?: number | null,
+	/**  Children per page; 1000 when absent. */
+	limit?: number | null,
+	filter?: PathFilter | null,
+};
+
+export type VanillaPackIndexTreeChild = {
+	path: string,
+	isBranch: boolean,
+};
+
+export type VanillaPackIndexTreeChildren = {
+	children: VanillaPackIndexTreeChild[],
+};
+
+export type VanillaPackIndexTreePage = {
+	children: VanillaPackIndexTreeChild[],
+	hasMore: boolean,
+	nextOffset?: number | null,
+};
+
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
 export const COMMAND_NAMES = [
@@ -185,6 +394,21 @@ export const COMMAND_NAMES = [
   "vanilla_loc_cache_entries",
   "vanilla_loc_cache_get",
   "vanilla_loc_cache_open",
+  "vanilla_pack_files_cache_inspect",
+  "vanilla_pack_files_cache_open",
+  "vanilla_pack_files_cache_pack",
+  "vanilla_pack_files_cache_validate",
+  "vanilla_pack_index_files_matching",
+  "vanilla_pack_index_files_under_prefix",
+  "vanilla_pack_index_find",
+  "vanilla_pack_index_open",
+  "vanilla_pack_index_packs_under_prefix",
+  "vanilla_pack_index_search",
+  "vanilla_pack_index_select_pack_paths_to_search",
+  "vanilla_pack_index_select_packs_holding_files",
+  "vanilla_pack_index_select_packs_holding_tables",
+  "vanilla_pack_index_tree_children",
+  "vanilla_pack_index_tree_children_all",
 ] as const;
 
 export interface Commands {
@@ -199,6 +423,21 @@ export interface Commands {
   vanillaLocCacheEntries(args: VanillaLocCacheEntriesArgs, requestId?: string): Promise<VanillaLocCacheEntries>;
   vanillaLocCacheGet(args: VanillaLocCacheGetArgs, requestId?: string): Promise<VanillaLocCacheValues>;
   vanillaLocCacheOpen(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaLocCacheOpenResult>;
+  vanillaPackFilesCacheInspect(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheInspect>;
+  vanillaPackFilesCacheOpen(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheOpenResult>;
+  vanillaPackFilesCachePack(args: VanillaPackFilesCachePackArgs, requestId?: string): Promise<VanillaPackFilesCacheRecord>;
+  vanillaPackFilesCacheValidate(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheValidation>;
+  vanillaPackIndexFilesMatching(args: VanillaPackIndexMatchingArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
+  vanillaPackIndexFilesUnderPrefix(args: VanillaPackIndexPrefixArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
+  vanillaPackIndexFind(args: VanillaPackIndexFindArgs, requestId?: string): Promise<VanillaPackIndexFound>;
+  vanillaPackIndexOpen(args: VanillaPackIndexOpenArgs, requestId?: string): Promise<VanillaPackIndexOpenResult>;
+  vanillaPackIndexPacksUnderPrefix(args: VanillaPackIndexPrefixArgs, requestId?: string): Promise<VanillaPackIndexPacks>;
+  vanillaPackIndexSearch(args: VanillaPackIndexSearchArgs, requestId?: string): Promise<VanillaPackIndexSearchResult>;
+  vanillaPackIndexSelectPackPathsToSearch(args: VanillaPackIndexSelectSearchArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
+  vanillaPackIndexSelectPacksHoldingFiles(args: VanillaPackIndexSelectFilesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
+  vanillaPackIndexSelectPacksHoldingTables(args: VanillaPackIndexSelectTablesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
+  vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
+  vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -224,6 +463,36 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_loc_cache_get", JSON.stringify(args), requestId)) as VanillaLocCacheValues,
   vanillaLocCacheOpen: async (args, requestId) =>
     JSON.parse(await transport("vanilla_loc_cache_open", JSON.stringify(args), requestId)) as VanillaLocCacheOpenResult,
+  vanillaPackFilesCacheInspect: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_files_cache_inspect", JSON.stringify(args), requestId)) as VanillaPackFilesCacheInspect,
+  vanillaPackFilesCacheOpen: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_files_cache_open", JSON.stringify(args), requestId)) as VanillaPackFilesCacheOpenResult,
+  vanillaPackFilesCachePack: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_files_cache_pack", JSON.stringify(args), requestId)) as VanillaPackFilesCacheRecord,
+  vanillaPackFilesCacheValidate: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_files_cache_validate", JSON.stringify(args), requestId)) as VanillaPackFilesCacheValidation,
+  vanillaPackIndexFilesMatching: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_files_matching", JSON.stringify(args), requestId)) as VanillaPackIndexFiles,
+  vanillaPackIndexFilesUnderPrefix: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_files_under_prefix", JSON.stringify(args), requestId)) as VanillaPackIndexFiles,
+  vanillaPackIndexFind: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_find", JSON.stringify(args), requestId)) as VanillaPackIndexFound,
+  vanillaPackIndexOpen: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_open", JSON.stringify(args), requestId)) as VanillaPackIndexOpenResult,
+  vanillaPackIndexPacksUnderPrefix: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_packs_under_prefix", JSON.stringify(args), requestId)) as VanillaPackIndexPacks,
+  vanillaPackIndexSearch: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_search", JSON.stringify(args), requestId)) as VanillaPackIndexSearchResult,
+  vanillaPackIndexSelectPackPathsToSearch: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_select_pack_paths_to_search", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
+  vanillaPackIndexSelectPacksHoldingFiles: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_select_packs_holding_files", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
+  vanillaPackIndexSelectPacksHoldingTables: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_select_packs_holding_tables", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
+  vanillaPackIndexTreeChildren: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_tree_children", JSON.stringify(args), requestId)) as VanillaPackIndexTreePage,
+  vanillaPackIndexTreeChildrenAll: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
 });
 
 export const EVENT_NAMES = [

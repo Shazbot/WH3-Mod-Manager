@@ -8,6 +8,8 @@ pub mod pack;
 pub mod search_prefilter;
 pub mod vanilla_db_cache;
 pub mod vanilla_loc_cache;
+pub mod vanilla_pack_files_cache;
+pub mod vanilla_pack_index;
 pub mod xml_check;
 pub mod zstd_codec;
 
