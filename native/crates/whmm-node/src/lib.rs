@@ -1246,3 +1246,94 @@ pub fn apply_campaign_edits_file(
 ) -> AsyncTask<ApplyCampaignEditsTask> {
     AsyncTask::new(ApplyCampaignEditsTask { input_path, output_path, edits_json })
 }
+
+// ---- Backend commands (F1) ----
+
+use whmm_backend::{Backend, EventSink, LogSink};
+
+type EventArgs = FnArgs<(String, String)>;
+type EventFn = ThreadsafeFunction<EventArgs, (), EventArgs, Status, false, true>;
+type LogArgs = FnArgs<(String, String, String)>;
+type LogFn = ThreadsafeFunction<LogArgs, (), LogArgs, Status, false, true>;
+
+/// Weak, non-blocking callbacks: they never keep Node alive and never stall a Rust worker. After shutdown the call
+/// fails and the event is dropped.
+struct JsSink {
+    on_event: EventFn,
+    on_log: LogFn,
+}
+
+impl EventSink for JsSink {
+    fn emit(&self, name: &str, payload_json: String) {
+        self.on_event.call(FnArgs::from((name.to_string(), payload_json)), ThreadsafeFunctionCallMode::NonBlocking);
+    }
+}
+
+impl LogSink for JsSink {
+    fn log(&self, level: &str, target: &str, message: &str) {
+        self.on_log.call(
+            FnArgs::from((level.to_string(), target.to_string(), message.to_string())),
+            ThreadsafeFunctionCallMode::NonBlocking,
+        );
+    }
+}
+
+/// The long-lived Rust backend (`whmm-backend`). Errors reject with an `Error` whose message is the JSON of
+/// `CommandError` (`{ code, message }`).
+#[napi]
+pub struct NativeBackend {
+    backend: Backend,
+}
+
+#[napi]
+impl NativeBackend {
+    #[napi(constructor)]
+    pub fn new(
+        on_event: Function<EventArgs, ()>,
+        on_log: Function<LogArgs, ()>,
+    ) -> Result<Self> {
+        guarded(|| {
+            let on_event: EventFn =
+                on_event.build_threadsafe_function::<EventArgs>().callee_handled::<false>().weak::<true>().build()?;
+            let on_log: LogFn =
+                on_log.build_threadsafe_function::<LogArgs>().callee_handled::<false>().weak::<true>().build()?;
+            let sink = Arc::new(JsSink { on_event, on_log });
+            whmm_backend::log_bridge::install(sink.clone(), log::LevelFilter::Info);
+            Ok(Self { backend: Backend::new(whmm_core::version(), sink) })
+        })
+    }
+
+    /// Runs a command. Resolves with the result JSON; rejects with the `CommandError` JSON as the message.
+    #[napi]
+    pub fn command<'env>(
+        &self,
+        env: &'env Env,
+        name: String,
+        args_json: String,
+        request_id: Option<String>,
+    ) -> Result<PromiseRaw<'env, String>> {
+        guarded(|| {
+            let backend = self.backend.clone();
+            env.spawn_future(async move {
+                backend
+                    .call(&name, &args_json, request_id.as_deref())
+                    .await
+                    .map_err(|e| Error::new(Status::GenericFailure, e.to_json()))
+            })
+        })
+    }
+
+    /// Cancels an in-flight request; unknown ids are ignored.
+    #[napi]
+    pub fn cancel(&self, request_id: String) -> Result<()> {
+        guarded(|| {
+            self.backend.cancel(&request_id);
+            Ok(())
+        })
+    }
+
+    #[napi]
+    pub fn command_names(&self) -> Result<Vec<String>> {
+        guarded(|| Ok(self.backend.command_names()))
+    }
+}

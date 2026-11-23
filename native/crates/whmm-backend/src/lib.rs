@@ -1,0 +1,19 @@
+//! Tauri-shaped backend core: a long-lived `Backend`, a command router with serde in/out, events, cancellation, a
+//! log bridge and specta-generated TypeScript bindings. Pure Rust (no napi); `whmm-node` adapts it to Node and a
+//! future Tauri shell registers the same `#[specta::specta]` commands directly.
+mod backend;
+pub mod bindings;
+pub mod commands;
+mod error;
+pub mod events;
+pub mod log_bridge;
+mod registry;
+
+pub use backend::{Backend, CancelToken, CommandContext};
+pub use error::{CommandError, CANCELLED, INTERNAL, INVALID_ARGS, UNKNOWN_COMMAND};
+pub use events::{BackendEvent, EventSink, NullSink};
+pub use log_bridge::LogSink;
+pub use registry::{Command, CommandSignature};
+
+#[cfg(test)]
+mod tests;

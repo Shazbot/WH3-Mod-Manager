@@ -11,6 +11,20 @@ export interface NativeCancelToken {
   readonly cancelled: boolean;
 }
 
+/** The Rust backend (F1). Mirrors `NativeBackend` in whmm-node; `command` rejects with the JSON of `CommandError`. */
+export interface NativeBackendHandle {
+  command(name: string, argsJson: string, requestId?: string | null): Promise<string>;
+  cancel(requestId: string): void;
+  commandNames(): string[];
+}
+
+export interface NativeBackendClass {
+  new (
+    onEvent: (name: string, payloadJson: string) => void,
+    onLog: (level: string, target: string, message: string) => void,
+  ): NativeBackendHandle;
+}
+
 /** Rust-owned read-only pack handle (M2). Mirrors `NativePackReader` in whmm-node. */
 export interface NativePackReaderHandle {
   readonly entryCount: number;
@@ -212,6 +226,7 @@ export interface NativeBinding {
   applyCampaignEditsFile(inputPath: string, outputPath: string, editsJson: string): Promise<string>;
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
+  NativeBackend: NativeBackendClass;
 }
 
 // Same rule as native/whmm-node-pkg/platform.cjs: whmm_node.<platform>-<arch>-<abi>.node.

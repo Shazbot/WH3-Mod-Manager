@@ -1,0 +1,233 @@
+use std::collections::HashMap;
+use std::future::Future;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::task::{Context, Poll};
+
+use tokio::sync::{oneshot, watch};
+
+use crate::error::CommandError;
+use crate::events::{BackendEvent, EventSink};
+use crate::registry::{BoxFuture, Command};
+
+/// Cancellation handle shared by `Backend::cancel` and the running command.
+#[derive(Clone)]
+pub struct CancelToken {
+    tx: Arc<watch::Sender<bool>>,
+}
+
+impl CancelToken {
+    fn new() -> Self {
+        Self { tx: Arc::new(watch::channel(false).0) }
+    }
+    pub fn cancel(&self) {
+        self.tx.send_replace(true);
+    }
+    pub fn is_cancelled(&self) -> bool {
+        *self.tx.borrow()
+    }
+    /// Resolves once cancelled (immediately if it already was).
+    pub async fn cancelled(&self) {
+        let mut rx = self.tx.subscribe();
+        let _ = rx.wait_for(|cancelled| *cancelled).await;
+    }
+}
+
+/// State shared by every command. **Later slices add fields here** (app settings, caches, open packs); keep them
+/// behind interior mutability, the `Backend` is `Send + Sync` and cloned freely.
+pub(crate) struct Shared {
+    pub(crate) version: String,
+    pub(crate) sink: Arc<dyn EventSink>,
+    /// `request_id -> token` of in-flight requests.
+    pub(crate) cancels: Mutex<HashMap<String, CancelToken>>,
+    pub(crate) commands: HashMap<&'static str, Command>,
+    pool: OnceLock<Arc<rayon::ThreadPool>>,
+    // App state / caches / open packs go here.
+}
+
+/// Long-lived backend: one per process (Electron main) or per app (Tauri).
+#[derive(Clone)]
+pub struct Backend {
+    pub(crate) shared: Arc<Shared>,
+}
+
+/// Removes the cancellation entry when the request ends, however it ends.
+struct CancelGuard<'a> {
+    backend: &'a Backend,
+    request_id: Option<String>,
+}
+
+impl Drop for CancelGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(id) = &self.request_id {
+            if let Ok(mut map) = self.backend.shared.cancels.lock() {
+                map.remove(id);
+            }
+        }
+    }
+}
+
+impl Backend {
+    pub fn new(version: impl Into<String>, sink: Arc<dyn EventSink>) -> Self {
+        Self::with_commands(version, sink, crate::commands::all_commands())
+    }
+
+    pub fn with_commands(version: impl Into<String>, sink: Arc<dyn EventSink>, commands: Vec<Command>) -> Self {
+        let commands = commands.into_iter().map(|c| (c.name, c)).collect();
+        Self {
+            shared: Arc::new(Shared {
+                version: version.into(),
+                sink,
+                cancels: Mutex::new(HashMap::new()),
+                commands,
+                pool: OnceLock::new(),
+            }),
+        }
+    }
+
+    pub fn version(&self) -> &str {
+        &self.shared.version
+    }
+
+    /// Sorted command names.
+    pub fn command_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.shared.commands.keys().map(|n| (*n).to_string()).collect();
+        names.sort();
+        names
+    }
+
+    /// The pool for CPU-heavy command work. Created on first use with whmm-core's default thread count.
+    pub fn pool(&self) -> &Arc<rayon::ThreadPool> {
+        self.shared.pool.get_or_init(|| {
+            Arc::new(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(whmm_core::codec_bench::default_threads())
+                    .thread_name(|i| format!("whmm-backend-{i}"))
+                    .build()
+                    .expect("backend rayon pool"),
+            )
+        })
+    }
+
+    /// Runs `f` on the rayon pool and awaits it. A panic in `f` becomes `INTERNAL`.
+    pub async fn spawn_cpu<T: Send + 'static>(
+        &self,
+        f: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, CommandError> {
+        let (tx, rx) = oneshot::channel();
+        self.pool().spawn(move || {
+            let _ = tx.send(catch_unwind(AssertUnwindSafe(f)));
+        });
+        match rx.await {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(payload)) => Err(CommandError::internal(panic_message(payload.as_ref()))),
+            Err(_) => Err(CommandError::internal("CPU task was dropped")),
+        }
+    }
+
+    /// Requests cancellation of an in-flight request. Unknown ids are ignored.
+    pub fn cancel(&self, request_id: &str) {
+        let token = self.shared.cancels.lock().ok().and_then(|m| m.get(request_id).cloned());
+        if let Some(token) = token {
+            token.cancel();
+        }
+    }
+
+    /// Runs one command. `args_json` is the serialised args struct; the result is the serialised return value.
+    pub async fn call(
+        &self,
+        name: &str,
+        args_json: &str,
+        request_id: Option<&str>,
+    ) -> Result<String, CommandError> {
+        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+        let token = CancelToken::new();
+        let _guard = match request_id {
+            Some(id) => {
+                let mut map = self.shared.cancels.lock().map_err(|_| CommandError::internal("cancel registry poisoned"))?;
+                if map.contains_key(id) {
+                    return Err(CommandError::invalid_args(format!("Request id {id} is already in flight")));
+                }
+                map.insert(id.to_string(), token.clone());
+                Some(CancelGuard { backend: self, request_id: Some(id.to_string()) })
+            }
+            None => None,
+        };
+        let ctx = CommandContext { backend: self.clone(), request_id: request_id.map(str::to_string), token };
+        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| (command.invoke)(ctx, args_json.to_string())))
+            .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
+        CatchPanic { fut }.await
+    }
+}
+
+/// Passed to every command.
+#[derive(Clone)]
+pub struct CommandContext {
+    backend: Backend,
+    request_id: Option<String>,
+    token: CancelToken,
+}
+
+impl CommandContext {
+    pub fn backend(&self) -> &Backend {
+        &self.backend
+    }
+    pub fn request_id(&self) -> Option<&str> {
+        self.request_id.as_deref()
+    }
+    /// Sends a typed event to the sink.
+    pub fn emit<E: BackendEvent>(&self, payload: &E) {
+        match serde_json::to_string(payload) {
+            Ok(json) => self.backend.shared.sink.emit(E::NAME, json),
+            Err(error) => log::error!("event {} failed to serialise: {error}", E::NAME),
+        }
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.token.is_cancelled()
+    }
+    /// Resolves when the request is cancelled; use in `tokio::select!`.
+    pub async fn cancelled(&self) {
+        self.token.cancelled().await
+    }
+    /// `Err(CANCELLED)` once cancelled; call between work units.
+    pub fn check_cancelled(&self) -> Result<(), CommandError> {
+        if self.is_cancelled() {
+            Err(CommandError::cancelled())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+pub(crate) fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "unknown panic".to_string());
+    format!("backend panic: {text}")
+}
+
+/// Polls the command future inside `catch_unwind`, so a panic never unwinds into the runtime or across FFI.
+struct CatchPanic {
+    fut: BoxFuture,
+}
+
+impl Future for CatchPanic {
+    type Output = Result<String, CommandError>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {
+            Ok(poll) => poll,
+            Err(payload) => Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref())))),
+        }
+    }
+}
+
+/// The context argument is injected by the router, so it is not part of a command's public signature.
+impl specta::function::FunctionArg for CommandContext {
+    fn to_datatype(_types: &mut specta::Types) -> Option<specta::datatype::DataType> {
+        None
+    }
+}

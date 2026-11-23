@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const handlers = new Map<string, (...args: unknown[]) => unknown>();
+const listeners = new Map<string, (...args: unknown[]) => unknown>();
+vi.mock("electron", () => ({
+  BrowserWindow: { getAllWindows: () => [] },
+  ipcMain: {
+    removeHandler: (channel: string) => handlers.delete(channel),
+    handle: (channel: string, fn: (...args: unknown[]) => unknown) => handlers.set(channel, fn),
+    removeAllListeners: (channel: string) => listeners.delete(channel),
+    on: (channel: string, fn: (...args: unknown[]) => unknown) => listeners.set(channel, fn),
+  },
+}));
+
+import { handleBackendCommand, registerBackendIpc } from "../../src/backend/main";
+import { resetNativeBindingForTests } from "../../src/native/loader";
+
+const env = process.env;
+const names = new Set(["native_status"]);
+const target = { command: vi.fn(async () => "{}") };
+const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;
+
+beforeEach(() => target.command.mockClear());
+
+describe("backendCommand validation", () => {
+  it("rejects unknown names and non-string arguments before reaching Rust", async () => {
+    expect(await code(handleBackendCommand(target, names, "nope", "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    expect(await code(handleBackendCommand(target, names, 5, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    expect(await code(handleBackendCommand(target, names, "native_status", { a: 1 }, undefined))).toBe("INVALID_ARGS");
+    expect(await code(handleBackendCommand(target, names, "native_status", "{}", 7))).toBe("INVALID_ARGS");
+    expect(await code(handleBackendCommand(target, names, "native_status", "{}", ""))).toBe("INVALID_ARGS");
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("forwards valid calls with a null request id when absent", async () => {
+    await expect(handleBackendCommand(target, names, "native_status", "{}", undefined)).resolves.toBe("{}");
+    await handleBackendCommand(target, names, "native_status", "{}", "id-1");
+    expect(target.command.mock.calls).toEqual([
+      ["native_status", "{}", null],
+      ["native_status", "{}", "id-1"],
+    ]);
+  });
+});
+
+describe("registerBackendIpc", () => {
+  it("registers the two channels and rejects with the clear error when the addon is unavailable", async () => {
+    env.WHMM_NATIVE = "off";
+    resetNativeBindingForTests();
+    registerBackendIpc();
+    registerBackendIpc(); // idempotent
+    expect([...handlers.keys()]).toEqual(["backendCommand"]);
+    expect([...listeners.keys()]).toEqual(["backendCancel"]);
+    await expect(handlers.get("backendCommand")!({}, "native_status", "{}", undefined)).rejects.toThrow(
+      /The Rust backend needs the WHMM native addon/,
+    );
+    expect(() => listeners.get("backendCancel")!({}, "x")).not.toThrow();
+    delete env.WHMM_NATIVE;
+    resetNativeBindingForTests();
+  });
+});

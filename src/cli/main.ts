@@ -11,6 +11,8 @@ import {
 } from "../automation/registry";
 import { AutomationError, automationErrorFromUnknown } from "../automation/errors";
 import { formatNativeStatus, getNativeStatus } from "../native";
+import { describeBackend } from "../backend/client";
+import { createHeadlessCommands } from "../backend/headless";
 import { createCliProgressReporter, defaultCliCacheDirectory, formatAffectedChecklist } from "./feedback";
 
 const rootHelp = `Usage:
@@ -812,7 +814,12 @@ export const main = async (argv = process.argv.slice(2), io: CliIo = defaultIo):
     }
     if (command[0] === "native" && command[1] === "status" && command.length === 2) {
       const status = getNativeStatus();
-      io.stdout(format === "json" ? `${JSON.stringify(status, null, 2)}\n` : `${formatNativeStatus(status)}\n`);
+      const backendLine = await describeBackend(createHeadlessCommands());
+      io.stdout(
+        format === "json"
+          ? `${JSON.stringify({ ...status, backend: backendLine }, null, 2)}\n`
+          : `${formatNativeStatus(status)}\n${backendLine}\n`,
+      );
       return 0;
     }
     if (format !== "json" && format !== "text" && format !== "checklist")

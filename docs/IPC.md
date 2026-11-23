@@ -69,6 +69,8 @@ Secondary windows send `viewerIsReady`, `skillsAreReady` or `techTreesAreReady` 
 4. Validate arguments in the handler. The renderer is not trusted to send well-formed values; see the `sanitize*` helpers in `wh3AssetHostIpc.ts`.
 5. Keep channel names unique across all handler files. Electron throws if a second `handle` registers the same channel. `wh3AssetHostIpc.ts` calls `ipcMain.removeHandler` first so the module can be loaded again safely.
 
+6. **Rust-backed features add a backend command, not a channel.** The three `backend*` channels below carry every command; define the command in `native/crates/whmm-backend` and call it with `createBackendCommands(windowTransport(window.api))` (`docs/NATIVE.md`, "Backend commands (F1)").
+
 ## Channels by feature
 
 Legend:
@@ -183,3 +185,11 @@ Modder-only Game Log tab (`src/components/gameLog/`). Tail logic is in `src/game
 
 - **I** `gameLogList`∥ (also starts the list watcher; returns cached error counts and starts the background error scan, `src/gameLogErrorCounts.ts`), `gameLogOpen`∥ (returns the whole file, then tails it; replaces any previous tail), `gameLogClose`∥ (stops the tail only), `gameLogStopWatching`∥ (stops the list watcher; called when no renderer consumer needs the listing), `gameLogSearch`∥ (all logs; max 200 matches per file, 2000 total)
 - **E** `gameLogAppend` `{path, lines, isReset}` (`isReset` after truncation: replace, don't append), `gameLogListChanged` (debounced; a log was added, removed or grew), `gameLogErrorCounts` `{[path]: count}` (one per log as the background scan counts it)
+
+### Backend commands (F1)
+
+Generic transport for the Rust backend; nothing in the renderer uses it yet. Handlers are in `src/backend/main.ts` (registered by `registerIpcMainListeners`, the addon is only loaded on first use).
+
+- **I** `backendCommand(name, argsJson, requestId?)`: resolves with the result JSON string, rejects with an Error whose message ends in the `{ code, message }` JSON (`toBackendCommandError` in `src/backend/client.ts` parses it). `name` must be a registered command, `argsJson` a string, `requestId` an optional string of at most 200 characters.
+- **S** `backendCancel(requestId)`
+- **E** `backendEvent(name, payloadJson)` to every open window; the preload's `onBackendEvent(cb)` returns a remover.

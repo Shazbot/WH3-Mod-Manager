@@ -1,0 +1,79 @@
+// Electron main process only. Not reachable from any renderer bundle (.dependency-cruiser.renderer.cjs).
+import { BrowserWindow, ipcMain } from "electron";
+import { createBackendCommands, describeBackend, type Commands } from "./client";
+import { createNativeBackend, logToConsole } from "./native";
+import type { NativeBackendHandle } from "../native/loader";
+
+const MAX_REQUEST_ID_LENGTH = 200;
+
+let backend: NativeBackendHandle | undefined;
+let knownNames: Set<string> | undefined;
+
+/** Strings go to every window unchanged; the renderer parses them. */
+const forwardEvent = (name: string, payloadJson: string) => {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed() && !window.webContents.isDestroyed())
+      window.webContents.send("backendEvent", name, payloadJson);
+  }
+};
+
+/** The one backend of this process, created on first use. Throws the clear addon error when it is unavailable. */
+export const getMainBackend = (): NativeBackendHandle => {
+  if (!backend) {
+    backend = createNativeBackend(forwardEvent, logToConsole);
+    knownNames = new Set(backend.commandNames());
+  }
+  return backend;
+};
+
+const invalidArgs = (message: string) => new Error(JSON.stringify({ code: "INVALID_ARGS", message }));
+
+/** Validates the renderer's arguments, then runs the command. Rejects with the `CommandError` JSON as the message. */
+export const handleBackendCommand = (
+  target: Pick<NativeBackendHandle, "command">,
+  names: ReadonlySet<string>,
+  name: unknown,
+  argsJson: unknown,
+  requestId: unknown,
+): Promise<string> => {
+  if (typeof name !== "string" || !names.has(name)) {
+    return Promise.reject(
+      new Error(JSON.stringify({ code: "UNKNOWN_COMMAND", message: `Unknown backend command: ${String(name)}` })),
+    );
+  }
+  if (typeof argsJson !== "string")
+    return Promise.reject(invalidArgs("Backend command arguments must be a JSON string"));
+  if (requestId !== undefined && requestId !== null) {
+    if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID_LENGTH) {
+      return Promise.reject(invalidArgs("Backend request id must be a non-empty string of at most 200 characters"));
+    }
+  }
+  return target.command(name, argsJson, requestId ?? null);
+};
+
+/** Registers `backendCommand` (invoke) and `backendCancel` (send). The backend itself is created lazily. */
+export const registerBackendIpc = () => {
+  ipcMain.removeHandler("backendCommand");
+  ipcMain.handle("backendCommand", async (_event, name: unknown, argsJson: unknown, requestId: unknown) => {
+    const target = getMainBackend();
+    return handleBackendCommand(target, knownNames ?? new Set(), name, argsJson, requestId);
+  });
+  ipcMain.removeAllListeners("backendCancel");
+  ipcMain.on("backendCancel", (_event, requestId: unknown) => {
+    if (typeof requestId !== "string" || requestId.length > MAX_REQUEST_ID_LENGTH) return;
+    try {
+      getMainBackend().cancel(requestId);
+    } catch {
+      // No addon: nothing is running.
+    }
+  });
+};
+
+/** Typed commands for main-process code, over the same backend. */
+export const createMainCommands = (): Commands =>
+  createBackendCommands(async (name, argsJson, requestId) =>
+    getMainBackend().command(name, argsJson, requestId ?? null),
+  );
+
+/** `backend: ok (<n> commands)` or the error; for the startup smoke log. */
+export const describeMainBackend = (): Promise<string> => describeBackend(createMainCommands());

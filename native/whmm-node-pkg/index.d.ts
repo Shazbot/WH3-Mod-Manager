@@ -244,3 +244,16 @@ export function readCampaignStateFile(path: string, resourceBySlotTemplateJson?:
  * `outputPath` (the unchanged input when no edit applied). Resolves with `{"applied":[...],"skipped":[...]}` as JSON text.
  */
 export function applyCampaignEditsFile(inputPath: string, outputPath: string, editsJson: string): Promise<string>;
+/**
+ * The Rust backend (F1, `whmm-backend`). `onEvent` and `onLog` are weak, non-blocking callbacks. `command` resolves
+ * with the result JSON and rejects with an Error whose message is the JSON of `{ code, message }`.
+ */
+export class NativeBackend {
+  constructor(
+    onEvent: (name: string, payloadJson: string) => void,
+    onLog: (level: string, target: string, message: string) => void,
+  );
+  command(name: string, argsJson: string, requestId?: string | null): Promise<string>;
+  cancel(requestId: string): void;
+  commandNames(): string[];
+}

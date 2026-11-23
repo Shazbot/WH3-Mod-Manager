@@ -13,6 +13,7 @@ import windowStateKeeper from "electron-window-state";
 import * as nodePath from "path";
 import { isMainThread } from "worker_threads";
 import { formatNativeStatus, getNativeStatus } from "./native";
+import { describeMainBackend } from "./backend/main";
 import electronLog from "electron-log/main";
 import i18n, { getLocaleDirectory } from "./configs/i18next.config";
 import { globSync } from "glob";
@@ -789,6 +790,7 @@ exec ${quoteForShell(process.execPath)}
     setImmediate(() => {
       try {
         console.log(formatNativeStatus(getNativeStatus()));
+        void describeMainBackend().then((line) => console.log(line));
       } catch (error) {
         console.log("[native] smoke check failed", error);
       }

@@ -303,6 +303,16 @@ const api = {
     ipcRenderer.on("visualAssetCheckState", callback);
     return () => ipcRenderer.removeListener("visualAssetCheckState", callback);
   },
+  // Rust backend commands (docs/NATIVE.md "Backend commands (F1)"). Use createBackendCommands(windowTransport(window.api)).
+  backendCommand: (name: string, argsJson: string, requestId?: string): Promise<string> =>
+    ipcRenderer.invoke("backendCommand", name, argsJson, requestId),
+  backendCancel: (requestId: string) => ipcRenderer.send("backendCancel", requestId),
+  onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, name: string, payloadJson: string) =>
+      callback(name, payloadJson);
+    ipcRenderer.on("backendEvent", listener);
+    return () => ipcRenderer.removeListener("backendEvent", listener);
+  },
   gameLogList: (): Promise<GameLogListResult> => ipcRenderer.invoke("gameLogList"),
   gameLogOpen: (path: string): Promise<GameLogOpenResult> => ipcRenderer.invoke("gameLogOpen", path),
   gameLogClose: (): Promise<{ success: boolean }> => ipcRenderer.invoke("gameLogClose"),
