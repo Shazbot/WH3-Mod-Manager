@@ -1,0 +1,73 @@
+name: native
+
+# Builds and tests the Rust addon on Windows and Linux.
+# Packaging (`yarn package` / `yarn make`) is not run here: it needs local MSVC/CMake/asset-host pieces and stays manual.
+
+on:
+  push:
+    paths:
+      - "native/**"
+      - "src/native/**"
+      - "scripts/*native*"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/native.yml"
+  pull_request:
+    paths:
+      - "native/**"
+      - "src/native/**"
+      - "scripts/*native*"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/native.yml"
+
+jobs:
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14"
+          cache: yarn
+
+      # Installs the channel pinned in native/rust-toolchain.toml (no argument = read the toolchain file).
+      - name: Install pinned Rust toolchain
+        working-directory: native
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc --version
+          rustc --version | grep -q "rustc 1.100" || { echo "pinned toolchain is not active"; exit 1; }
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - run: yarn install --frozen-lockfile
+
+      - run: yarn build:native
+
+      - name: cargo test
+        working-directory: native
+        run: cargo test --workspace
+
+      - run: node scripts/verify-native.cjs
+
+      # Suites that need no game data. Fidelity tests skip without WHMM_FIDELITY, which is not set here.
+      - name: vitest (native suites)
+        run: >
+          node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader native
+          test/native/nativeSmoke.node.test.ts
+          test/esfCampaignSaveNative.node.test.ts
+          test/esfNative.node.test.ts
+          test/mixerStartpos.node.test.ts
+          test/packCore/dbCodec.native.node.test.ts
+          test/compressionAnalysis/nativeCompressPack.node.test.ts
+          test/modCompat/nativeXmlCheck.node.test.ts

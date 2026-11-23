@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { build } = require("esbuild");
+const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
 
 const projectRoot = path.resolve(__dirname, "..");
 const launcherSource = path.join(projectRoot, "tools", "cliLauncher");
@@ -161,7 +162,7 @@ async function buildHeadlessBundle(headlessStage) {
 }
 
 async function stageWhmmNative(headlessStage) {
-  const source = path.join(projectRoot, "native", "whmm-node-pkg", "whmm_node.win32-x64-msvc.node");
+  const source = path.join(projectRoot, "native", "whmm-node-pkg", nativeFileName());
   await copyFile(source, path.join(headlessStage, "native", path.basename(source)), "whmm native addon", "Run yarn build:native before packaging.");
 }
 

@@ -1,11 +1,12 @@
 "use strict";
-// Loader for the whmm-node addon. Only win32 binaries are built for now.
+// Loader for the whmm-node addon (win32 and linux builds).
 const path = require("node:path");
+const { nativeFileName } = require("./platform.cjs");
 
-if (process.platform !== "win32") {
-  throw new Error(`whmm-node: unsupported platform ${process.platform}-${process.arch} (only win32 is built)`);
+const file = nativeFileName();
+if (!file) {
+  throw new Error(`whmm-node: unsupported platform ${process.platform}-${process.arch} (only win32 and linux are built)`);
 }
-const file = `whmm_node.${process.platform}-${process.arch}-msvc.node`;
 const full = path.join(__dirname, file);
 try {
   module.exports = require(full);

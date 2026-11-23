@@ -212,7 +212,10 @@ export interface NativeBinding {
   NativePackReader: NativePackReaderClass;
 }
 
-const FILE_NAME = `whmm_node.${process.platform}-${process.arch}-msvc.node`;
+// Same rule as native/whmm-node-pkg/platform.cjs: whmm_node.<platform>-<arch>-<abi>.node.
+const NATIVE_ABI: Record<string, string | undefined> = { win32: "msvc", linux: "gnu" };
+const NATIVE_ABI_NAME = NATIVE_ABI[process.platform];
+const FILE_NAME = NATIVE_ABI_NAME ? `whmm_node.${process.platform}-${process.arch}-${NATIVE_ABI_NAME}.node` : undefined;
 
 declare const __non_webpack_require__: NodeJS.Require | undefined;
 
@@ -232,15 +235,16 @@ export const getNativeBenchThreads = (): number | undefined => {
 
 export const getNativeCandidates = (): string[] => {
   const configured = env.WHMM_NATIVE_PATH?.trim();
+  const file = FILE_NAME;
   return [
     configured,
     // Next to the bundle: .webpack/main/native, headless/cli/native
-    nodePath.join(__dirname, "native", FILE_NAME),
+    file && nodePath.join(__dirname, "native", file),
     // Packaged CLI (headless/native) and dist/native, one level above the bundle
-    nodePath.join(__dirname, "..", "native", FILE_NAME),
+    file && nodePath.join(__dirname, "..", "native", file),
     // Development: repo checkout (src/native -> repo root, or dist/cli -> repo root)
-    nodePath.join(__dirname, "..", "..", "native", "whmm-node-pkg", FILE_NAME),
-    nodePath.join(process.cwd(), "native", "whmm-node-pkg", FILE_NAME),
+    file && nodePath.join(__dirname, "..", "..", "native", "whmm-node-pkg", file),
+    file && nodePath.join(process.cwd(), "native", "whmm-node-pkg", file),
   ].filter((candidate): candidate is string => !!candidate);
 };
 
@@ -257,6 +261,11 @@ const load = () => {
   if (memo) return memo;
   if (getNativeMode() === "off") return (memo = { binding: undefined, reason: "disabled by WHMM_NATIVE=off" });
   const candidates = getNativeCandidates();
+  if (!candidates.length) {
+    const reason = `no native addon is built for ${process.platform}-${process.arch}`;
+    console.warn(`[native] unavailable: ${reason}`);
+    return (memo = { binding: undefined, reason });
+  }
   const found = candidates.find((candidate) => fs.existsSync(candidate));
   if (!found) {
     const reason = `binary not found (checked ${candidates.join(" | ")})`;

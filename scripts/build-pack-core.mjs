@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
+const { nativeFileName } = createRequire(import.meta.url)("../native/whmm-node-pkg/platform.cjs");
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 await build({
@@ -20,6 +23,7 @@ await build({
 const nativeSource = path.join(projectRoot, "native", "whmm-node-pkg");
 const nativeDestination = path.join(projectRoot, "tools/packCore/dist/native");
 await fs.mkdir(nativeDestination, { recursive: true });
-for (const name of (await fs.readdir(nativeSource)).filter((file) => file.endsWith(".node"))) {
+const currentNative = nativeFileName();
+for (const name of currentNative && existsSync(path.join(nativeSource, currentNative)) ? [currentNative] : []) {
   await fs.copyFile(path.join(nativeSource, name), path.join(nativeDestination, name));
 }

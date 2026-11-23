@@ -9,6 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
+const { nativeFileName } = createRequire(import.meta.url)("../native/whmm-node-pkg/platform.cjs");
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
 const runs = Number(process.argv[3] ?? 3);
@@ -37,7 +39,7 @@ await build({
   external: ["@mongodb-js/zstd", "lz4-napi", "electron"],
   logLevel: "error",
 });
-process.env.WHMM_NATIVE_PATH ??= path.join(root, "native", "whmm-node-pkg", `whmm_node.${process.platform}-${process.arch}-msvc.node`);
+process.env.WHMM_NATIVE_PATH ??= path.join(root, "native", "whmm-node-pkg", nativeFileName());
 const lib = require(bundle);
 const binding = lib.getNativeBinding();
 if (!binding?.buildVanillaDbCacheNative) throw new Error("native binding unavailable or without the M6 cache builders");

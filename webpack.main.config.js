@@ -2,6 +2,7 @@
 const CopyPlugin = require("copy-webpack-plugin");
 const webpack = require("webpack");
 const path = require("path");
+const { nativeFileName } = require("./native/whmm-node-pkg/platform.cjs");
 const relocateLoader = require("@vercel/webpack-asset-relocator-loader");
 const AssetRelocatorPatch = require("@electron-forge/plugin-webpack/dist/util/AssetRelocatorPatch");
 
@@ -105,7 +106,7 @@ module.exports = {
           from: "./scripts/out/vanilla-pack-compression-by-extension.csv",
           to: "../scripts/out/vanilla-pack-compression-by-extension.csv",
         },
-        { from: "./native/whmm-node-pkg/*.node", to: "native/[name][ext]" },
+        { from: `./native/whmm-node-pkg/${nativeFileName()}`, to: "native/[name][ext]" },
         { from: "./node_modules/binary-file", to: "../node_modules/binary-file" },
         { from: "./node_modules/denodeify", to: "../node_modules/denodeify" },
         {

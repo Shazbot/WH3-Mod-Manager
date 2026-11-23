@@ -4,17 +4,17 @@ Optional Rust code exposed to Node through napi-rs v3. Milestone 0 is the founda
 
 ## Layout
 
-- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-node`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically.
+- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-node`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically (Windows only). Targets: `win32-x64` (msvc) and `linux-x64` (gnu); macOS is not built.
 - `whmm-core`: pure Rust, `#![forbid(unsafe_code)]`, no napi. Put logic here and unit test it with `cargo test`.
 - `whmm-esf`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the ESF codec, the Mixer faction removal (M9) and campaign save reading/editing (M10).
 - `whmm-node`: cdylib, thin napi adapter only. Panics are caught (`guarded`) and become JS errors.
-- `native/whmm-node-pkg/`: `index.cjs` loader, hand-written `index.d.ts`, and the gitignored `whmm_node.win32-x64-msvc.node`.
+- `native/whmm-node-pkg/`: `index.cjs` loader, hand-written `index.d.ts`, `platform.cjs` (the file-name rule shared by `index.cjs` and the scripts), and the gitignored `whmm_node.<platform>-<arch>-<abi>.node` (`win32-x64-msvc`, `linux-x64-gnu`). `src/native/loader.ts` repeats the same rule inline; keep them in sync. On an unsupported platform `index.cjs` throws a clear error and the loader reports the addon unavailable (TypeScript fallback).
 - `src/native/`: TS adapter (`loader.ts`, `index.ts`). No electron import, so the CLI/MCP use it too. Never import it from renderer code (`.dependency-cruiser.renderer.cjs` forbids it).
 
 ## Build
 
-- `yarn build:native`: `cargo build --release -p whmm-node` and copies `whmm_node.dll` to the `.node` name. `node scripts/build-native.mjs --if-missing` builds only when absent (used by `yarn start`).
-- `node scripts/verify-native.cjs`: checks the file exists, loads, and `nativeVersion()` matches the crate version. Run by `package`, `make`, `publish`.
+- `yarn build:native`: `cargo build --release -p whmm-node` and copies `whmm_node.dll` (win32) or `libwhmm_node.so` (linux) to the `.node` name. `CARGO_TARGET_DIR` is honoured when locating the library (default `native/target`); set it to a fast local filesystem when building from WSL. `node scripts/build-native.mjs --if-missing` builds only when absent (used by `yarn start`).
+- `node scripts/verify-native.cjs`: checks the current platform's file exists, loads, and `nativeVersion()` matches the crate version. Run by `package`, `make`, `publish`.
 - `cargo test --manifest-path native/Cargo.toml` (run from `native/` so the toolchain file applies).
 - `node dist/cli/main.js native status [--format json]` prints the status.
 
@@ -34,8 +34,14 @@ Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `V
 
 ## Packaging
 
+Only the current platform's addon file is staged (webpack CopyPlugin, `build-tools.mjs`, `build-pack-core.mjs`), so a Linux build never ships in a Windows package or the reverse. The packaged `whmm-cli.exe` is Windows-only.
+
 - Electron main: webpack CopyPlugin puts the `.node` in `.webpack/main/native/` (packaged: `resources/app.asar`-adjacent `.webpack/main/native`).
 - CLI/MCP: `yarn build:tools` copies it to `dist/native`, `dist/cli/native`, `dist/mcp/native`; `build-pack-core.mjs` to `tools/packCore/dist/native`; `scripts/package-cli.cjs` stages `resources/headless/native/` for `whmm-cli.exe`.
+
+## CI
+
+`.github/workflows/native.yml` runs on `windows-latest` and `ubuntu-latest`: the pinned toolchain from `native/rust-toolchain.toml`, `yarn build:native`, `cargo test --workspace`, `verify-native.cjs` and the native vitest suites that need no game data. Packaging stays manual (needs local MSVC/CMake/asset-host pieces).
 
 ## Exported functions
 

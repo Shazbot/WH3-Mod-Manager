@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, context } from "esbuild";
 
+const { nativeFileName } = createRequire(import.meta.url)("../native/whmm-node-pkg/platform.cjs");
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outputDirectory = path.join(projectRoot, "dist");
 const buildOptions = {
@@ -30,7 +33,8 @@ const copySchemas = async () => {
 
 const copyNative = async () => {
   const nativeDirectory = path.join(projectRoot, "native", "whmm-node-pkg");
-  const files = (await fs.readdir(nativeDirectory)).filter((name) => name.endsWith(".node"));
+  const current = nativeFileName();
+  const files = current && existsSync(path.join(nativeDirectory, current)) ? [current] : []; // current platform only
   // Next to each bundle (dist/cli/native, dist/mcp/native); the loader also checks dist/native.
   for (const target of ["native", "cli/native", "mcp/native"]) {
     await fs.mkdir(path.join(outputDirectory, target), { recursive: true });

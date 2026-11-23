@@ -2,7 +2,14 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const nodePath = path.join(root, "native", "whmm-node-pkg", "whmm_node.win32-x64-msvc.node");
+const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
+
+const fileName = nativeFileName();
+if (!fileName) {
+  console.error(`Native addon is not built for ${process.platform}-${process.arch}.`);
+  process.exit(1);
+}
+const nodePath = path.join(root, "native", "whmm-node-pkg", fileName);
 
 function fail(message) {
   console.error(message);
