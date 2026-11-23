@@ -5,8 +5,11 @@ use std::collections::HashMap;
 
 use crate::campaign_save::{apply_campaign_edits_json, parse_resource_map, read_campaign_state};
 use crate::campaign_state::{extract_from_buffer, health_percent};
-use crate::edit::campaign_edits::{apply_campaign_edits, ApplyOptions, LAND_RANK_XP_THRESHOLDS};
-use crate::json::{self, js_num_str, js_round, parse, to_js_string, to_number, truthy, Json};
+use crate::edit::campaign_edits::{apply_campaign_edits, parse_edits, ApplyOptions, Edits, LAND_RANK_XP_THRESHOLDS};
+use crate::js::{js_num_str, js_round, to_js_string, to_number, truthy};
+use serde::Deserialize;
+use serde_json::value::RawValue;
+use serde_json::Value;
 
 const PLAIN: &[u8] = include_bytes!("../tests/fixtures/mini_campaign.esf");
 const COMPRESSED: &[u8] = include_bytes!("../tests/fixtures/mini_campaign.compressed.esf");
@@ -39,13 +42,13 @@ fn fixture(name: &str) -> &'static [u8] {
     }
 }
 
-fn golden() -> Json {
-    parse(GOLDEN).expect("golden json")
+fn golden() -> Value {
+    parse(GOLDEN)
 }
 
-fn strings(value: &Json) -> Vec<String> {
+fn strings(value: &Value) -> Vec<String> {
     match value {
-        Json::Arr(items) => items.iter().map(|i| to_js_string(Some(i))).collect(),
+        Value::Array(items) => items.iter().map(|i| to_js_string(Some(i))).collect(),
         other => panic!("not an array: {other:?}"),
     }
 }
@@ -54,12 +57,12 @@ fn strings(value: &Json) -> Vec<String> {
 fn extracts_the_golden_state_with_and_without_resources() {
     let golden = golden();
     let resources: HashMap<String, String> =
-        parse_resource_map(&json_text(golden.get("resources").unwrap())).unwrap();
+        parse_resource_map(&golden.get("resources").unwrap().to_string()).unwrap();
     for outer in [PLAIN, COMPRESSED] {
         let with = read_campaign_state(outer.to_vec(), Some(&resources)).unwrap();
-        assert_eq!(&parse(&with).unwrap(), golden.get("state").unwrap());
+        assert_eq!(&parse(&with), golden.get("state").unwrap());
         let without = read_campaign_state(outer.to_vec(), None).unwrap();
-        assert_eq!(&parse(&without).unwrap(), golden.get("stateNoResources").unwrap());
+        assert_eq!(&parse(&without), golden.get("stateNoResources").unwrap());
     }
 }
 
@@ -67,9 +70,9 @@ fn extracts_the_golden_state_with_and_without_resources() {
 fn extracts_special_cases_from_save_and_startpos_roots() {
     let golden = golden();
     let save = read_campaign_state(STATE.to_vec(), None).unwrap();
-    assert_eq!(&parse(&save).unwrap(), golden.get("miniState").unwrap());
+    assert_eq!(&parse(&save), golden.get("miniState").unwrap());
     let startpos = read_campaign_state(STATE_STARTPOS.to_vec(), None).unwrap();
-    assert_eq!(&parse(&startpos).unwrap(), golden.get("miniStateStartpos").unwrap());
+    assert_eq!(&parse(&startpos), golden.get("miniStateStartpos").unwrap());
 
     let state = extract_from_buffer(STATE, None).unwrap();
     assert_eq!(state.campaign_key.as_deref(), Some("wh3_main_combi"));
@@ -89,55 +92,51 @@ fn extracts_special_cases_from_save_and_startpos_roots() {
     assert!(!state.warnings.is_empty());
 }
 
-fn json_text(value: &Json) -> String {
-    match value {
-        Json::Null => "null".to_string(),
-        Json::Bool(b) => b.to_string(),
-        Json::Num(n) => {
-            let mut out = String::new();
-            json::write_num(&mut out, *n);
-            out
-        }
-        Json::Str(s) => {
-            let mut out = String::new();
-            json::write_str(&mut out, s);
-            out
-        }
-        Json::Arr(items) => format!("[{}]", items.iter().map(json_text).collect::<Vec<_>>().join(",")),
-        Json::Obj(entries) => format!(
-            "{{{}}}",
-            entries
-                .iter()
-                .map(|(k, v)| {
-                    let mut key = String::new();
-                    json::write_str(&mut key, k);
-                    format!("{key}:{}", json_text(v))
-                })
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-    }
+#[derive(Deserialize)]
+struct RawCase {
+    edits: Box<RawValue>,
+}
+
+#[derive(Deserialize)]
+struct RawGolden {
+    scenarios: Vec<RawCase>,
+    invalid: Vec<RawCase>,
+}
+
+fn raw_text(cases: impl Fn(RawGolden) -> Vec<RawCase>, index: usize) -> String {
+    let raw: RawGolden = serde_json::from_str(GOLDEN).unwrap();
+    cases(raw)[index].edits.get().to_string()
+}
+
+/// The edits of a golden case parsed from the file's own text, so `ownership` keeps its written order.
+fn case_edits(cases: impl Fn(RawGolden) -> Vec<RawCase>, index: usize) -> Edits {
+    let raw: RawGolden = serde_json::from_str(GOLDEN).unwrap();
+    parse_edits(cases(raw)[index].edits.get()).unwrap()
+}
+
+fn parse(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
 }
 
 #[test]
 fn applies_every_golden_scenario_byte_identically() {
     let golden = golden();
-    let Some(Json::Arr(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
+    let Some(Value::Array(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
     assert!(scenarios.len() >= 8);
-    for scenario in scenarios {
+    for (index, scenario) in scenarios.iter().enumerate() {
         let name = to_js_string(scenario.get("name"));
         let input = if to_js_string(scenario.get("input")) == "plain" { PLAIN } else { COMPRESSED };
-        let edits = scenario.get("edits").unwrap();
-        let outcome = apply_campaign_edits(input, edits, &ApplyOptions::default())
+        let edits = case_edits(|g| g.scenarios, index);
+        let outcome = apply_campaign_edits(input, &edits, &ApplyOptions::default())
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         // The sparse tree (default) and the full tree write the same bytes.
-        let full = apply_campaign_edits(input, edits, &ApplyOptions { full_tree: true, ..Default::default() })
+        let full = apply_campaign_edits(input, &edits, &ApplyOptions { full_tree: true, ..Default::default() })
             .unwrap_or_else(|e| panic!("{name} (full tree): {e}"));
         assert_eq!(full, outcome, "{name}: sparse and full tree differ");
         assert_eq!(outcome.applied, strings(scenario.get("applied").unwrap()), "{name} applied");
         assert_eq!(outcome.skipped, strings(scenario.get("skipped").unwrap()), "{name} skipped");
         match scenario.get("output") {
-            Some(Json::Str(file)) => {
+            Some(Value::String(file)) => {
                 assert!(outcome.buffer.as_deref() == Some(fixture(file)), "{name}: output bytes differ");
             }
             _ => assert!(outcome.buffer.is_none(), "{name}: expected the save to be unchanged"),
@@ -148,11 +147,12 @@ fn applies_every_golden_scenario_byte_identically() {
 #[test]
 fn json_entry_point_returns_the_result_object() {
     let golden = golden();
-    let Some(Json::Arr(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
-    let scenario = scenarios.iter().find(|s| to_js_string(s.get("name")) == "move").unwrap();
-    let (buffer, result) = apply_campaign_edits_json(PLAIN, &json_text(scenario.get("edits").unwrap())).unwrap();
+    let Some(Value::Array(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
+    let index = scenarios.iter().position(|s| to_js_string(s.get("name")) == "move").unwrap();
+    let scenario = &scenarios[index];
+    let (buffer, result) = apply_campaign_edits_json(PLAIN, &raw_text(|g| g.scenarios, index)).unwrap();
     assert!(buffer.is_some());
-    let result = parse(&result).unwrap();
+    let result = parse(&result);
     assert_eq!(strings(result.get("applied").unwrap()), strings(scenario.get("applied").unwrap()));
     assert_eq!(strings(result.get("skipped").unwrap()), Vec::<String>::new());
 }
@@ -160,11 +160,11 @@ fn json_entry_point_returns_the_result_object() {
 #[test]
 fn reports_the_typescript_error_text_for_invalid_edits() {
     let golden = golden();
-    let Some(Json::Arr(invalid)) = golden.get("invalid") else { panic!("invalid") };
+    let Some(Value::Array(invalid)) = golden.get("invalid") else { panic!("invalid") };
     assert!(invalid.len() >= 5);
-    for case in invalid {
+    for (index, case) in invalid.iter().enumerate() {
         let name = to_js_string(case.get("name"));
-        let error = apply_campaign_edits(PLAIN, case.get("edits").unwrap(), &ApplyOptions::default())
+        let error = apply_campaign_edits(PLAIN, &case_edits(|g| g.invalid, index), &ApplyOptions::default())
             .expect_err(&name);
         assert_eq!(error.to_string(), to_js_string(case.get("error")), "{name}");
     }
@@ -172,7 +172,7 @@ fn reports_the_typescript_error_text_for_invalid_edits() {
 
 #[test]
 fn rewrites_unchanged_saves_only_when_asked() {
-    let edits = parse("{\"actions\":[]}").unwrap();
+    let edits = parse_edits("{\"actions\":[]}").unwrap();
     let untouched = apply_campaign_edits(PLAIN, &edits, &ApplyOptions::default()).unwrap();
     assert!(untouched.buffer.is_none());
     let rewritten = apply_campaign_edits(PLAIN, &edits, &ApplyOptions { always_rewrite: true, ..Default::default() }).unwrap();
@@ -183,19 +183,19 @@ fn rewrites_unchanged_saves_only_when_asked() {
 #[test]
 fn repack_of_a_transfer_matches_the_compressed_golden() {
     let golden = golden();
-    let Some(Json::Arr(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
-    let transfer = scenarios
+    let Some(Value::Array(scenarios)) = golden.get("scenarios") else { panic!("scenarios") };
+    let index = scenarios
         .iter()
-        .find(|s| to_js_string(s.get("name")) == "transfer" && to_js_string(s.get("input")) == "compressed")
+        .position(|s| to_js_string(s.get("name")) == "transfer" && to_js_string(s.get("input")) == "compressed")
         .unwrap();
-    let outcome = apply_campaign_edits(COMPRESSED, transfer.get("edits").unwrap(), &ApplyOptions::default()).unwrap();
+    let outcome = apply_campaign_edits(COMPRESSED, &case_edits(|g| g.scenarios, index), &ApplyOptions::default()).unwrap();
     assert_eq!(outcome.buffer.as_deref(), Some(fixture("mini_campaign.transfer.compressed.esf")));
     assert_eq!(outcome.applied.len(), 1);
 }
 
 #[test]
 fn rejects_malformed_files_with_the_codec_messages() {
-    let edits = parse("{\"actions\":[]}").unwrap();
+    let edits = parse_edits("{\"actions\":[]}").unwrap();
     let message = |bytes: &[u8]| apply_campaign_edits(bytes, &edits, &ApplyOptions::default()).unwrap_err().to_string();
     assert_eq!(message(&[]), "Invalid ESF file: expected at least 16 bytes.");
     assert_eq!(message(&[0; 10]), "Invalid ESF file: expected at least 16 bytes.");
@@ -230,44 +230,28 @@ fn javascript_number_text() {
 
 #[test]
 fn javascript_coercions() {
-    assert_eq!(to_number(Some(&Json::Str(" 12 ".into()))), 12.0);
-    assert_eq!(to_number(Some(&Json::Str("".into()))), 0.0);
-    assert_eq!(to_number(Some(&Json::Str("0x1f".into()))), 31.0);
-    assert_eq!(to_number(Some(&Json::Str("1e3".into()))), 1000.0);
-    assert_eq!(to_number(Some(&Json::Str("Infinity".into()))), f64::INFINITY);
-    assert_eq!(to_number(Some(&Json::Str("-Infinity".into()))), f64::NEG_INFINITY);
+    assert_eq!(to_number(Some(&Value::String(" 12 ".into()))), 12.0);
+    assert_eq!(to_number(Some(&Value::String("".into()))), 0.0);
+    assert_eq!(to_number(Some(&Value::String("0x1f".into()))), 31.0);
+    assert_eq!(to_number(Some(&Value::String("1e3".into()))), 1000.0);
+    assert_eq!(to_number(Some(&Value::String("Infinity".into()))), f64::INFINITY);
+    assert_eq!(to_number(Some(&Value::String("-Infinity".into()))), f64::NEG_INFINITY);
     for bad in ["abc", "1 2", "inf", "nan", "1e", "+", ".", "0x", "1_000"] {
-        assert!(to_number(Some(&Json::Str(bad.into()))).is_nan(), "{bad}");
+        assert!(to_number(Some(&Value::String(bad.into()))).is_nan(), "{bad}");
     }
-    assert_eq!(to_number(Some(&Json::Str(".5".into()))), 0.5);
-    assert_eq!(to_number(Some(&Json::Str("5.".into()))), 5.0);
+    assert_eq!(to_number(Some(&Value::String(".5".into()))), 0.5);
+    assert_eq!(to_number(Some(&Value::String("5.".into()))), 5.0);
     assert_eq!(to_number(None).is_nan(), true);
-    assert_eq!(to_number(Some(&Json::Null)), 0.0);
-    assert_eq!(to_number(Some(&Json::Bool(true))), 1.0);
-    assert!(!truthy(Some(&Json::Num(f64::NAN))));
-    assert!(truthy(Some(&Json::Arr(vec![]))));
+    assert_eq!(to_number(Some(&Value::Null)), 0.0);
+    assert_eq!(to_number(Some(&Value::Bool(true))), 1.0);
+    assert!(!truthy(Some(&Value::from(0))));
+    assert!(truthy(Some(&Value::Array(vec![]))));
     assert_eq!(to_js_string(None), "undefined");
-    assert_eq!(to_js_string(Some(&Json::Arr(vec![Json::Num(1.0), Json::Null, Json::Str("a".into())]))), "1,,a");
+    assert_eq!(to_js_string(Some(&Value::Array(vec![Value::from(1.0), Value::Null, Value::String("a".into())]))), "1,,a");
     assert_eq!(js_round(2.5), 3.0);
     assert_eq!(js_round(-2.5), -2.0);
     assert_eq!(js_round(0.49999999999999994), 0.0);
     assert_eq!(js_round(4.5), 5.0);
-}
-
-#[test]
-fn json_parser_keeps_order_and_decodes_escapes() {
-    let value = parse(" {\"b\":1,\"a\":[true,null,\"x\\u00e9\\ud83d\\ude00\\n\"],\"b\":2.5e1} ").unwrap();
-    let Json::Obj(entries) = &value else { panic!() };
-    assert_eq!(entries.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["b", "a"]);
-    assert_eq!(value.get("b"), Some(&Json::Num(25.0)));
-    assert_eq!(
-        value.get("a"),
-        Some(&Json::Arr(vec![Json::Bool(true), Json::Null, Json::Str("x\u{e9}\u{1f600}\n".into())]))
-    );
-    assert!(parse("{\"a\":}").is_err());
-    assert!(parse("[1,]").is_err());
-    assert!(parse("1 2").is_err());
-    assert!(parse("").is_err());
 }
 
 #[test]

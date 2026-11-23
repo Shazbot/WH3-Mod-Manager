@@ -8,6 +8,9 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, Visitor};
+use serde_json::Value;
+
 use crate::bail;
 use crate::caab::{parse_tables_for, read_caab_header, StringTables};
 use crate::campaign_state::{
@@ -21,7 +24,7 @@ use crate::edit::campaign_collect::{
 };
 use crate::edit::ids::{encode_ascii, encode_u32};
 use crate::error::{EsfError, Result};
-use crate::json::{is_integer, js_num_str, js_round, nullish, prop, to_js_string, to_number, truthy, Json};
+use crate::js::{is_integer, js_num_str, js_round, nullish, num, prop, to_js_string, to_number, truthy};
 use crate::recompress::repack_and_verify;
 use crate::tree::{build_sparse_tree, build_tree, record_names_are_unique, Item, RecId, Tree};
 use crate::writer::{cauleb128_length, write_caab_buffer, write_cauleb128};
@@ -55,12 +58,7 @@ pub struct ApplyOutcome {
 
 /// The `{ applied, skipped }` JSON the native API returns.
 pub fn result_json(applied: &[String], skipped: &[String]) -> String {
-    let mut out = String::from("{\"applied\":");
-    crate::json::write_str_array(&mut out, applied);
-    out.push_str(",\"skipped\":");
-    crate::json::write_str_array(&mut out, skipped);
-    out.push('}');
-    out
+    serde_json::json!({ "applied": applied, "skipped": skipped }).to_string()
 }
 
 fn type_error(message: impl Into<String>) -> EsfError {
@@ -68,40 +66,40 @@ fn type_error(message: impl Into<String>) -> EsfError {
 }
 
 /// `value.toLowerCase()` where TypeScript trusts the value to be a string.
-fn lower(value: &Json, expression: &str) -> Result<String> {
+fn lower(value: &Value, expression: &str) -> Result<String> {
     match value {
-        Json::Str(s) => Ok(s.to_lowercase()),
+        Value::String(s) => Ok(s.to_lowercase()),
         _ => Err(type_error(format!("{expression}.toLowerCase is not a function"))),
     }
 }
 
 /// `(value ?? "").toLowerCase()`.
-fn lower_or_empty(value: Option<&Json>, expression: &str) -> Result<String> {
+fn lower_or_empty(value: Option<&Value>, expression: &str) -> Result<String> {
     match nullish(value) {
         None => Ok(String::new()),
         Some(v) => lower(v, expression),
     }
 }
 
-fn json_str(value: Option<&Json>) -> Option<&str> {
+fn json_str(value: Option<&Value>) -> Option<&str> {
     match value {
-        Some(Json::Str(s)) => Some(s),
+        Some(Value::String(s)) => Some(s),
         _ => None,
     }
 }
 
-fn json_f64(value: Option<&Json>) -> Option<f64> {
+fn json_f64(value: Option<&Value>) -> Option<f64> {
     match value {
-        Some(Json::Num(n)) => Some(*n),
+        Some(Value::Number(n)) => Some(num(n)),
         _ => None,
     }
 }
 
 /// `array[index]` with an arbitrary JavaScript index value.
-fn array_index(value: &Json, len: usize) -> Option<usize> {
+fn array_index(value: &Value, len: usize) -> Option<usize> {
     let index = match value {
-        Json::Num(n) if is_integer(*n) && *n >= 0.0 => *n as usize,
-        Json::Str(s) => {
+        Value::Number(n) if is_integer(num(n)) && num(n) >= 0.0 => num(n) as usize,
+        Value::String(s) => {
             let parsed: usize = s.parse().ok()?;
             if parsed.to_string() != *s {
                 return None;
@@ -451,8 +449,8 @@ fn find_character(
     factions: &[FactionInfo],
     by_key: &HashMap<String, Vec<usize>>,
     families: &HashMap<u32, crate::edit::campaign_collect::FamilyEntry>,
-    faction_key: Option<&Json>,
-    id: Option<&Json>,
+    faction_key: Option<&Value>,
+    id: Option<&Value>,
 ) -> Result<Option<Found>> {
     let key = lower_or_empty(faction_key, "(factionKey ?? \"\")")?;
     let wanted = json_f64(id);
@@ -499,7 +497,7 @@ fn region_by_key(regions: &[RegionInfo]) -> HashMap<String, usize> {
 /// `applyCampaignEditsToEsf` on a decompressed CAAB/CBAB file. Verifies by re-extracting the output.
 pub fn apply_campaign_edits_to_esf(
     source: Cow<[u8]>,
-    edits: &Json,
+    edits: &Edits,
     options: &ApplyOptions,
 ) -> Result<ApplyOutcome> {
     let header = read_caab_header(&source)?;
@@ -604,17 +602,13 @@ pub fn apply_campaign_edits_to_esf(
         }
     }
 
-    let ownership: Vec<(&String, &Json)> = match edits.get("ownership") {
-        Some(Json::Obj(entries)) => entries.iter().map(|(k, v)| (k, v)).collect(),
-        _ => Vec::new(),
-    };
-    for (region_key, target) in ownership {
+    for (region_key, target) in &edits.ownership {
         let label_target = match target {
-            Json::Null => "abandoned".to_string(),
+            Value::Null => "abandoned".to_string(),
             other => to_js_string(Some(other)),
         };
         let label = format!("Region {region_key} -> {label_target}");
-        if matches!(target, Json::Null) {
+        if matches!(target, Value::Null) {
             skipped.push(format!("{label}: abandoning a region cannot be written to saves (no verified encoding)."));
             continue;
         }
@@ -846,7 +840,7 @@ pub fn apply_campaign_edits_to_esf(
     }
 
     let mut turn_cache: Option<f64> = None;
-    let mut signing_turn = |turn: Option<&Json>| -> f64 {
+    let mut signing_turn = |turn: Option<&Value>| -> f64 {
         if turn_cache.is_none() {
             let mut highest: f64 = 1.0;
             for f in &factions {
@@ -864,12 +858,12 @@ pub fn apply_campaign_edits_to_esf(
         turn_cache.unwrap()
     };
 
-    let actions: &[Json] = match edits.get("actions") {
-        Some(Json::Arr(items)) => items,
+    let actions: &[Value] = match edits.get("actions") {
+        Some(Value::Array(items)) => items,
         _ => return Err(type_error("edits.actions is not iterable")),
     };
     for action in actions {
-        if matches!(action, Json::Null) {
+        if matches!(action, Value::Null) {
             return Err(type_error("Cannot read properties of null (reading 'type')"));
         }
         let a = |key: &str| action.get(key);
@@ -891,7 +885,7 @@ pub fn apply_campaign_edits_to_esf(
         };
 
         if type_str == Some("update_character") && a("characterId").is_some() {
-            let changes_default = Json::Obj(Vec::new());
+            let changes_default = Value::Object(Default::default());
             let changes = nullish(a("changes")).unwrap_or(&changes_default);
             let found = find_character(&factions, &factions_by_key, &families, a("faction"), a("characterId"))?;
             let faction_lower = lower_or_empty(a("faction"), "(action.faction ?? \"\")")?;
@@ -959,7 +953,7 @@ pub fn apply_campaign_edits_to_esf(
         }
 
         if type_str == Some("update_unit") && a("characterId").is_some() {
-            let changes_default = Json::Obj(Vec::new());
+            let changes_default = Value::Object(Default::default());
             let changes = nullish(a("changes")).unwrap_or(&changes_default);
             let found = find_character(&factions, &factions_by_key, &families, a("faction"), a("characterId"))?;
             let unit_id = json_f64(a("unitId"));
@@ -1173,12 +1167,12 @@ pub fn apply_campaign_edits_to_esf(
                 wanted = current.clone();
                 wanted.delete("war");
             } else {
-                let known = |list: Option<&Json>| -> Option<Vec<&'static str>> {
-                    let Some(Json::Arr(items)) = list else { return None };
+                let known = |list: Option<&Value>| -> Option<Vec<&'static str>> {
+                    let Some(Value::Array(items)) = list else { return None };
                     items
                         .iter()
                         .map(|item| match item {
-                            Json::Str(s) => DIPLO_FIELDS.iter().find(|f| **f == s.as_str()).copied(),
+                            Value::String(s) => DIPLO_FIELDS.iter().find(|f| **f == s.as_str()).copied(),
                             _ => None,
                         })
                         .collect()
@@ -1514,7 +1508,7 @@ fn verify_output(buffer: &[u8], expected: &CampaignState, transfers: &[VerifyTra
 
 /// `applyCampaignEdits`: apply, verify by re-extraction, repack and verify the stream. `buffer` is None when the
 /// save is unchanged (the output is then the input file itself).
-pub fn apply_campaign_edits(outer: &[u8], edits: &Json, options: &ApplyOptions) -> Result<ApplyOutcome> {
+pub fn apply_campaign_edits(outer: &[u8], edits: &Edits, options: &ApplyOptions) -> Result<ApplyOutcome> {
     let opened = open_esf_buffer(outer)?;
     let was_compressed = opened.is_some();
     let source: Cow<[u8]> = match opened {
@@ -1528,6 +1522,130 @@ pub fn apply_campaign_edits(outer: &[u8], edits: &Json, options: &ApplyOptions) 
 }
 
 /// `CampaignEdits` parsed from the JSON the TypeScript caller serialised.
-pub fn parse_edits(text: &str) -> Result<Json> {
-    crate::json::parse(text)
+pub fn parse_edits(text: &str) -> Result<Edits> {
+    let value: Value = serde_json::from_str(text).map_err(|e| EsfError(format!("Invalid JSON: {e}")))?;
+    let ownership = match value.get("ownership") {
+        Some(Value::Object(_)) => {
+            let probe: OwnershipProbe = serde_json::from_str(text).map_err(|e| EsfError(format!("Invalid JSON: {e}")))?;
+            probe.0
+        }
+        _ => Vec::new(),
+    };
+    Ok(Edits { value, ownership })
+}
+
+/// Parsed `CampaignEdits`. `serde_json` maps are sorted, so `ownership` (the one object whose order matters) is read
+/// separately in `Object.entries` order.
+#[derive(Debug, Clone)]
+pub struct Edits {
+    pub value: Value,
+    /// `Object.entries(edits.ownership)`; empty unless `ownership` is an object.
+    pub ownership: Vec<(String, Value)>,
+}
+
+impl Edits {
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.value.get(key)
+    }
+}
+
+/// Reads only the top-level `ownership` object, keeping JavaScript's `Object.entries` order.
+struct OwnershipProbe(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for OwnershipProbe {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        struct Top;
+        impl<'de> Visitor<'de> for Top {
+            type Value = OwnershipProbe;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<Self::Value, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if key == "ownership" {
+                        // A later duplicate replaces an earlier one, as in `JSON.parse`.
+                        entries = map.next_value::<OrderedEntries>()?.0;
+                    } else {
+                        map.next_value::<IgnoredAny>()?;
+                    }
+                }
+                Ok(OwnershipProbe(entries))
+            }
+        }
+        deserializer.deserialize_map(Top)
+    }
+}
+
+/// An object's entries in `Object.entries` order: canonical array-index keys ascending first, then the rest in
+/// insertion order; a repeated key keeps its first position and its last value.
+struct OrderedEntries(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for OrderedEntries {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        struct Entries;
+        impl<'de> Visitor<'de> for Entries {
+            type Value = OrderedEntries;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> std::result::Result<Self::Value, A::Error> {
+                let mut entries: Vec<(String, Value)> = Vec::new();
+                let mut positions: HashMap<String, usize> = HashMap::new();
+                while let Some((key, value)) = map.next_entry::<String, Value>()? {
+                    match positions.get(&key) {
+                        Some(&at) => entries[at].1 = value,
+                        None => {
+                            positions.insert(key.clone(), entries.len());
+                            entries.push((key, value));
+                        }
+                    }
+                }
+                let (mut indexed, rest): (Vec<_>, Vec<_>) =
+                    entries.into_iter().partition(|(key, _)| array_index_key(key).is_some());
+                indexed.sort_by_key(|(key, _)| array_index_key(key));
+                indexed.extend(rest);
+                Ok(OrderedEntries(indexed))
+            }
+        }
+        deserializer.deserialize_map(Entries)
+    }
+}
+
+/// A canonical array index (`"0"`, `"42"`; no leading zeros, below 2^32 - 1), which JavaScript orders first.
+fn array_index_key(key: &str) -> Option<u32> {
+    let parsed: u32 = key.parse().ok()?;
+    (parsed != u32::MAX && parsed.to_string() == key).then_some(parsed)
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    fn keys(text: &str) -> Vec<String> {
+        parse_edits(text).unwrap().ownership.into_iter().map(|(k, _)| k).collect()
+    }
+
+    #[test]
+    fn ownership_uses_object_entries_order() {
+        assert_eq!(
+            keys(r#"{"ownership":{"b":1,"10":2,"a":3,"2":4,"01":5,"4294967295":6,"4294967294":7,"-1":8}}"#),
+            ["2", "10", "4294967294", "b", "a", "01", "4294967295", "-1"]
+        );
+    }
+
+    #[test]
+    fn ownership_duplicate_key_keeps_first_position_and_last_value() {
+        let edits = parse_edits(r#"{"ownership":{"b":1,"a":2,"b":3,"7":1,"7":9}}"#).unwrap();
+        let entries: Vec<(&str, &Value)> = edits.ownership.iter().map(|(k, v)| (k.as_str(), v)).collect();
+        assert_eq!(entries, [("7", &Value::from(9)), ("b", &Value::from(3)), ("a", &Value::from(2))]);
+    }
+
+    #[test]
+    fn ownership_ignores_non_objects_and_other_fields() {
+        assert!(keys(r#"{"ownership":null,"actions":[]}"#).is_empty());
+        assert!(keys(r#"{"ownership":["x"]}"#).is_empty());
+        assert_eq!(keys(r#"{"actions":[{"ownership":{"z":1}}],"ownership":{"y":1,"x":2}}"#), ["y", "x"]);
+        assert!(parse_edits("{\"a\":}").is_err());
+    }
 }

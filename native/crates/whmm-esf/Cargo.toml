@@ -9,3 +9,11 @@ license.workspace = true
 # Pinned: byte-identical LZMA streams need the exact encoder @napi-rs/lzma 1.5.3 ships
 # (lzma-rust2 0.25.0, features std/encoder/xz/optimization, see docs/NATIVE.md "Mixer startpos").
 lzma-rust2 = { version = "=0.25.0", default-features = false, features = ["std", "encoder", "xz", "optimization"] }
+serde = "1"
+# float_roundtrip: edit values like 1.1 must parse to the same f64 JavaScript wrote. No `preserve_order`: feature
+# unification would reorder whmm-core's maps; `ownership` order is read separately (see campaign_edits.rs).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }

@@ -2,13 +2,48 @@
 //! and the decodable diplomacy of a decompressed CAMPAIGN_STARTPOS / CAMPAIGN_SAVE_GAME ESF.
 
 use std::collections::{HashMap, HashSet};
+use std::io;
 
 use crate::caab::{
     parse_tables_for, read_caab_header, walk_nodes, RecordInfo, StringTables, Value, ValueKind, Visitor,
 };
 use crate::error::Result;
-use crate::json::{write_num, write_str, write_str_array};
 use crate::scalar::{self, Ty};
+
+/// `io::Write` over a `String`; `serde_json` only writes whole UTF-8 fragments.
+struct StrWriter<'a>(&'a mut String);
+
+impl io::Write for StrWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let text = std::str::from_utf8(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        self.0.push_str(text);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Appends a JSON string literal.
+fn write_str(out: &mut String, text: &str) {
+    // Serialising a `str` cannot fail.
+    let _ = serde_json::to_writer(StrWriter(out), text);
+}
+
+/// Appends a number; non-finite values become `null` (as `JSON.stringify` does). Rust's shortest round-trip text
+/// keeps whole values integral ("100", not serde_json's "100.0"), so the result deep-equals the parsed TypeScript value.
+fn write_num(out: &mut String, value: f64) {
+    if value.is_finite() {
+        out.push_str(&value.to_string());
+    } else {
+        out.push_str("null");
+    }
+}
+
+fn write_str_array(out: &mut String, items: &[String]) {
+    let _ = serde_json::to_writer(StrWriter(out), items);
+}
 
 const SCALING_SKILL: &str = "wh3_main_skill_agent_action_success_scaling";
 const MAX_UNITS: usize = 20;

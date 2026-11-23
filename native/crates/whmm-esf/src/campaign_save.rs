@@ -7,17 +7,18 @@ use crate::campaign_state::extract_from_buffer;
 use crate::compressed::open_esf_buffer;
 use crate::edit::campaign_edits::{apply_campaign_edits, parse_edits, result_json, ApplyOptions};
 use crate::error::{EsfError, Result};
-use crate::json::{parse, Json};
+use serde_json::Value;
 
 /// `slot_templates_tables` key (lower case) -> resource, as the worker receives it.
 pub fn parse_resource_map(text: &str) -> Result<HashMap<String, String>> {
-    let Json::Obj(entries) = parse(text)? else {
+    let value: Value = serde_json::from_str(text).map_err(|e| EsfError(format!("Invalid JSON: {e}")))?;
+    let Value::Object(entries) = value else {
         return Err(EsfError("resourceBySlotTemplate must be an object.".to_string()));
     };
     Ok(entries
         .into_iter()
         .filter_map(|(key, value)| match value {
-            Json::Str(resource) => Some((key, resource)),
+            Value::String(resource) => Some((key, resource)),
             _ => None,
         })
         .collect())

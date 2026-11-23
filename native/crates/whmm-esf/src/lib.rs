@@ -12,7 +12,7 @@ pub mod campaign_state;
 pub mod compressed;
 pub mod edit;
 pub mod error;
-pub mod json;
+pub mod js;
 pub mod recompress;
 pub mod roundtrip;
 pub mod scalar;
