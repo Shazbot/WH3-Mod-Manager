@@ -1,15 +1,13 @@
 // Forked by writeCampaignSave (webpack entry "campaignSaveWriteWorker"). Decompressing, editing and recompressing a
-// ~126 MB save takes tens of seconds and several GB, which would block the main process.
-import * as fs from "fs";
-import { applyCampaignEdits } from "../../tools/esf/src";
+// ~126 MB save takes tens of seconds and several GB in TypeScript; the Rust port does the work when the native binding
+// loads and the TypeScript implementation remains the fallback.
+import { writeCampaignSaveEdits } from "./campaignSaveNative";
 import type { CampaignSaveWriteWorkerRequest, CampaignSaveWriteWorkerResponse } from "./campaignSaveTypes";
 
 process.once("message", async (request: CampaignSaveWriteWorkerRequest) => {
   let response: CampaignSaveWriteWorkerResponse;
   try {
-    const result = await applyCampaignEdits(fs.readFileSync(request.sourcePath), request.edits);
-    fs.writeFileSync(request.outputPath, result.buffer);
-    response = { ok: true, applied: result.applied, skipped: result.skipped };
+    response = { ok: true, ...(await writeCampaignSaveEdits(request.sourcePath, request.outputPath, request.edits)) };
   } catch (error) {
     response = { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

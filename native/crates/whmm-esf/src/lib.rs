@@ -7,15 +7,21 @@
 #![forbid(unsafe_code)]
 
 pub mod caab;
+pub mod campaign_save;
+pub mod campaign_state;
 pub mod compressed;
 pub mod edit;
 pub mod error;
+pub mod json;
 pub mod recompress;
 pub mod roundtrip;
+pub mod scalar;
 pub mod tree;
 pub mod writer;
 
 pub use error::{EsfError, Result};
 
+#[cfg(test)]
+mod campaign_tests;
 #[cfg(test)]
 mod tests;

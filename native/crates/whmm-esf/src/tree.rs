@@ -416,12 +416,29 @@ struct Builder<'a> {
     stack: Vec<OpenRecord>,
     name_index: HashMap<&'a str, usize>,
     root: Option<RecId>,
+    /// Sorted byte offsets a sparse tree must keep reachable (see [`build_sparse_tree`]); None keeps every record.
+    keep: Option<&'a [usize]>,
+    /// Depth inside a record that is left as raw bytes.
+    skip_depth: usize,
 }
 
 impl<'a> Visitor for Builder<'a> {
     fn record_start(&mut self, record: &RecordInfo, _stack: &[&str]) -> Result<()> {
+        if self.skip_depth > 0 {
+            self.skip_depth += 1;
+            return Ok(());
+        }
         let buf = self.buf;
         let is_root = self.stack.is_empty();
+        if let (Some(keep), false) = (self.keep, is_root) {
+            // A record stays a node only when it contains a kept offset; otherwise (with everything below it) it is
+            // part of its parent's raw bytes, which the writer reproduces verbatim.
+            let first = keep.partition_point(|offset| *offset < record.start_offset);
+            if first >= keep.len() || keep[first] >= record.block_end_offset {
+                self.skip_depth = 1;
+                return Ok(());
+            }
+        }
         let has_nested = record.flags & RECORD_FLAG_HAS_NESTED_BLOCKS != 0;
         let size_field_offset = record.start_offset
             + 1
@@ -491,6 +508,10 @@ impl<'a> Visitor for Builder<'a> {
     }
 
     fn record_end(&mut self, _record: &RecordInfo, _stack: &[&str]) -> Result<()> {
+        if self.skip_depth > 0 {
+            self.skip_depth -= 1;
+            return Ok(());
+        }
         let Some(open) = self.stack.pop() else {
             bail!("CAAB record end without a matching start.");
         };
@@ -507,11 +528,35 @@ impl<'a> Visitor for Builder<'a> {
 
 /// `buildCaabTree`.
 pub fn build_tree(buf: &[u8], record_names_offset: usize, tables: &StringTables) -> Result<Tree> {
+    build_tree_keeping(buf, record_names_offset, tables, None)
+}
+
+/// A tree that only materialises the records containing one of `keep` (sorted byte offsets) and the root; every other
+/// record is left inside its parent's raw bytes. Writing such a tree gives the same bytes as writing the full tree
+/// whenever an untouched record re-encodes to its own bytes, which holds unless the record-name table repeats a name
+/// (the tree maps a name to its first index): callers check [`record_names_are_unique`] first.
+pub fn build_sparse_tree(buf: &[u8], record_names_offset: usize, tables: &StringTables, keep: &[usize]) -> Result<Tree> {
+    build_tree_keeping(buf, record_names_offset, tables, Some(keep))
+}
+
+/// True when no record name appears twice in the table.
+pub fn record_names_are_unique(tables: &StringTables) -> bool {
+    let mut seen: HashSet<&str> = HashSet::new();
+    tables.record_names.iter().all(|name| seen.insert(name.as_str()))
+}
+
+fn build_tree_keeping(
+    buf: &[u8],
+    record_names_offset: usize,
+    tables: &StringTables,
+    keep: Option<&[usize]>,
+) -> Result<Tree> {
     let mut name_index: HashMap<&str, usize> = HashMap::new();
     for (index, name) in tables.record_names.iter().enumerate() {
         name_index.entry(name.as_str()).or_insert(index);
     }
-    let mut builder = Builder { buf, nodes: Vec::new(), stack: Vec::new(), name_index, root: None };
+    let mut builder =
+        Builder { buf, nodes: Vec::new(), stack: Vec::new(), name_index, root: None, keep, skip_depth: 0 };
     walk_nodes(buf, record_names_offset, tables, &mut builder)?;
     let Some(root) = builder.root else {
         return Err(EsfError("CAAB node section contained no root record.".to_string()));

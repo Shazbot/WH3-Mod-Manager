@@ -229,3 +229,14 @@ export function roundTripEsfFile(
   innerOutputPath: string,
   outerOutputPath: string,
 ): Promise<EsfRoundTripResult>;
+/**
+ * `extractCampaignState` (M10): reads a campaign save or startpos and resolves with the state
+ * (`{ campaignKey, regions, faction_to_chars, warnings }`) as JSON text. `resourceBySlotTemplateJson` is the JSON of the
+ * worker's slot template -> resource map; omit it when unavailable (the state then carries the matching warning).
+ */
+export function readCampaignStateFile(path: string, resourceBySlotTemplateJson?: string | null): Promise<string>;
+/**
+ * `applyCampaignEdits` (M10): reads `inputPath`, applies the `CampaignEdits` JSON, verifies, repacks and writes
+ * `outputPath` (the unchanged input when no edit applied). Resolves with `{"applied":[...],"skipped":[...]}` as JSON text.
+ */
+export function applyCampaignEditsFile(inputPath: string, outputPath: string, editsJson: string): Promise<string>;

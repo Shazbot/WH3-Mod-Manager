@@ -206,6 +206,8 @@ export interface NativeBinding {
     options: { keepRegionOwners: boolean; transfers?: Record<string, string> },
   ): Promise<NativeRemoveFactionsReport>;
   roundTripEsfFile(inputPath: string, innerOutputPath: string, outerOutputPath: string): Promise<NativeEsfRoundTrip>;
+  readCampaignStateFile(path: string, resourceBySlotTemplateJson?: string | null): Promise<string>;
+  applyCampaignEditsFile(inputPath: string, outputPath: string, editsJson: string): Promise<string>;
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
 }

@@ -140,3 +140,28 @@ Roughly 3-4x faster and a third of the memory on the vanilla file. The 3.2 GB pe
 
 Rust-side phases for the keep-owners run (release, `examples` harness since removed): decompress 0.4 s, tree 0.9 s, edit about 4.5 s (about ten streaming walks of the 65 MB inner file plus the tree edits), write 0.4 s, verify about 3.7 s (second tree plus the structural walks), repack about 2 s.
 
+
+## Campaign save read and edit (M10)
+
+Windows, release addon, the user's real saves read-only (largest: `Masters of Innovation_Auto-save.52149728416.save`, 13.2 MB packed, 126 MB inner, 2.88 M records, 272 factions with characters, 569 regions); edits go to copies and outputs in a temp dir on C:. Each side runs in its own child process (`node --max-old-space-size=8192`); time is the whole operation (read file, decompress, work, write output), peak RSS is `process.resourceUsage().maxRSS` of that child. `test/esfCampaignSaveNativeFidelity.node.test.ts` (`WHMM_FIDELITY=1`). Every extracted state deep-equals TS, every edited save is byte-identical to TS and every result deep-equals.
+
+Read (`extractCampaignState`, with a synthetic `resourceBySlotTemplate`):
+
+| save | regions / factions | TS time / peak RSS | native time / peak RSS |
+| --- | --- | --- | --- |
+| Masters of Innovation_Auto-save.52149728416 (largest) | 569 / 272 | 4.1 s / 982 MB | 1.5 s / 376 MB |
+| Reikland.12842985917 | 572 / 343 | 4.3 s / 1089 MB | 1.4 s / 416 MB |
+| The Western Provinces.12146755628 | 242 / 132 | 1.0 s / 319 MB | 0.4 s / 100 MB |
+
+Write (`applyCampaignEdits`) on the largest save:
+
+| edit set | applied | TS time / peak RSS | native time / peak RSS |
+| --- | --- | --- | --- |
+| profiler: 1 region transfer with garrison + 1 move + 1 health | 3 | 39.5 s / 3968 MB | 8.2 s / 442 MB |
+| mixed: 4 diplomacy pairs + peace, up to 6 building swaps, 8 rank changes, 12 moves, 12 health changes | 43 | 21.9 s / 3705 MB | 7.4 s / 442 MB |
+| transfers (+ one skipped abandonment) | 1 (+1 skipped) | 30.4 s / 4046 MB | 8.3 s / 442 MB |
+| combined | 46 | 30.4 s / 4038 MB | 8.3 s / 443 MB |
+
+The `combined` set on the other two saves: Reikland 32.4 s / 3866 MB vs 6.9 s / 472 MB (45 applied), The Western Provinces 5.5 s / 976 MB vs 1.7 s / 126 MB (45 applied). Read is about 3x faster at a third of the memory; write is 3-5x faster at about a ninth of the memory (TS sits at the 4096 MB worker heap flag).
+
+Memory note: the first native write built the full record tree (2.88 M records at about 270 bytes each) and peaked at 1331 MB (10.9 s). The edit now builds a *sparse* tree (`tree::build_sparse_tree`): only the records that contain a replacement, plus the FACTION CHARACTER_ARRAY / ARMY_ARRAY records a garrison move touches, stay nodes; every other record is left inside its parent's raw bytes, which the writer copies verbatim. That is byte-identical to the full-tree write unless the record-name table repeats a name (checked; the full tree is used then) and is covered by the golden tests (both modes) and the four byte-identity scenarios above.

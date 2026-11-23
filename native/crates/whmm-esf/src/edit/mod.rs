@@ -6,6 +6,8 @@ pub mod cai_mobile_dependents;
 pub mod cai_mobile_references;
 pub mod cai_settlement_references;
 pub mod cai_technologies;
+pub mod campaign_collect;
+pub mod campaign_edits;
 pub mod faction;
 pub mod faction_id_spans;
 pub mod faction_keyed_rows;

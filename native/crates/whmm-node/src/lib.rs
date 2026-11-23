@@ -1122,3 +1122,90 @@ pub fn round_trip_esf_file(
 ) -> AsyncTask<RoundTripTask> {
     AsyncTask::new(RoundTripTask { input_path, inner_output_path, outer_output_path })
 }
+
+/// The message Node's `fs.readFileSync` throws for a missing or unreadable file.
+fn node_read_error(path: &str, e: std::io::Error) -> Error {
+    let message = match e.kind() {
+        std::io::ErrorKind::NotFound => format!("ENOENT: no such file or directory, open '{path}'"),
+        std::io::ErrorKind::PermissionDenied => format!("EACCES: permission denied, open '{path}'"),
+        _ => format!("Failed to read {path}: {e}"),
+    };
+    Error::new(Status::GenericFailure, message)
+}
+
+pub struct ReadCampaignStateTask {
+    path: String,
+    resources_json: Option<String>,
+}
+
+impl Task for ReadCampaignStateTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        guarded(|| {
+            let outer = std::fs::read(&self.path).map_err(|e| node_read_error(&self.path, e))?;
+            let resources = match &self.resources_json {
+                Some(text) => Some(
+                    whmm_esf::campaign_save::parse_resource_map(text)
+                        .map_err(|e| Error::new(Status::GenericFailure, e.0))?,
+                ),
+                None => None,
+            };
+            whmm_esf::campaign_save::read_campaign_state(outer, resources.as_ref())
+                .map_err(|e| Error::new(Status::GenericFailure, e.0))
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+/// Port of `extractCampaignState`: reads a campaign save or startpos and returns the state
+/// (`campaignKey`, `regions`, `faction_to_chars`, `warnings`) as one JSON string. `resourceBySlotTemplateJson` is the
+/// JSON of the worker's `resourceBySlotTemplate` map (omit it when the table is unavailable).
+#[napi]
+pub fn read_campaign_state_file(
+    path: String,
+    resource_by_slot_template_json: Option<String>,
+) -> AsyncTask<ReadCampaignStateTask> {
+    AsyncTask::new(ReadCampaignStateTask { path, resources_json: resource_by_slot_template_json })
+}
+
+pub struct ApplyCampaignEditsTask {
+    input_path: String,
+    output_path: String,
+    edits_json: String,
+}
+
+impl Task for ApplyCampaignEditsTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        guarded(|| {
+            let outer = std::fs::read(&self.input_path).map_err(|e| node_read_error(&self.input_path, e))?;
+            let (buffer, result) = whmm_esf::campaign_save::apply_campaign_edits_json(&outer, &self.edits_json)
+                .map_err(|e| Error::new(Status::GenericFailure, e.0))?;
+            let bytes: &[u8] = buffer.as_deref().unwrap_or(&outer);
+            std::fs::write(&self.output_path, bytes).map_err(|e| io_error("Failed to write", &self.output_path, e))?;
+            Ok(result)
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+/// Port of `applyCampaignEdits`: reads `inputPath`, applies the `CampaignEdits` JSON, verifies and repacks, and writes
+/// `outputPath` itself. Resolves with `{"applied": [...], "skipped": [...]}` as JSON text.
+#[napi]
+pub fn apply_campaign_edits_file(
+    input_path: String,
+    output_path: String,
+    edits_json: String,
+) -> AsyncTask<ApplyCampaignEditsTask> {
+    AsyncTask::new(ApplyCampaignEditsTask { input_path, output_path, edits_json })
+}
