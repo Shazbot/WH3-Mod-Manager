@@ -220,5 +220,18 @@ full_moon builds a full syntax tree with trivia, so it is about 2x slower than l
 | Vanilla scripts + XML, cold | 2.6 s + 5.9 s vanilla text | 8.4 s | 16.9 s | 6.7 s |
 | Vanilla scripts + XML, warm | 2.7 s + 7.1 s vanilla text | 5.8 s | 15.6 s | 6.0 s |
 
-TS load includes parsing the vanilla tables the references need (about 1.3 s of that is the `db.pack` read); `getCompatData` in TS has the reference resolution (S1b-2) in it, Rust does not yet, so the comparison slightly favours Rust. Rust phase trace (`WHMM_COMPAT_TRACE=1`, default scenario): open packs 70 ms, per-pack tables + text analysis 1.6 to 1.9 s (the slowest pack, `ovn_araby`, spends 470 ms on a batch of 140 large XML files and 950 ms in all; the others are 15 to 210 ms), vanilla tables 25 ms, registries and unique ids 20 ms, file reference filter 40 ms, file collisions 35 ms, table collisions 60 ms. The wall time is the slowest pack's XML batch, not the thread count. Serving the vanilla numeric-id tables from the WDBC cache instead of `db.pack` saves nothing visible here (6 small tables).
+TS load includes parsing the vanilla tables the references need (about 1.3 s of that is the `db.pack` read); `getCompatData` in TS includes the reference resolution. The S1b-1 Rust numbers above excluded it (see S1b-2 below). Rust phase trace (`WHMM_COMPAT_TRACE=1`, default scenario): open packs 70 ms, per-pack tables + text analysis 1.6 to 1.9 s (the slowest pack, `ovn_araby`, spends 470 ms on a batch of 140 large XML files and 950 ms in all; the others are 15 to 210 ms), vanilla tables 25 ms, registries and unique ids 20 ms, file reference filter 40 ms, file collisions 35 ms, table collisions 60 ms. The wall time is the slowest pack's XML batch, not the thread count. Serving the vanilla numeric-id tables from the WDBC cache instead of `db.pack` saves nothing visible here (6 small tables).
+
+### S1b-2: with table reference resolution
+
+Same harness, now with `missingTableReferences` on both sides (3 items on this corpus; identical, default and vanilla-scripts runs). Rust reads the full vanilla read plan (415 tables, all from `db.pack`) and collects references of every pack, vanilla included (their own keys). Two runs, Windows, 12 threads:
+
+| Scenario | TS load | TS checks | Rust total |
+| --- | --- | --- | --- |
+| Default, cold | 2.7 to 2.9 s | 2.6 to 3.8 s | 2.9 to 3.3 s |
+| Default, warm | 2.7 s | 2.6 to 2.9 s | 2.9 s |
+| Vanilla scripts + XML, cold | 2.9 s + 6.0 s vanilla text | 6.7 s | 7.8 s |
+| Vanilla scripts + XML, warm | 3.8 s + 10.2 s vanilla text | 11.2 s | 7.3 s |
+
+The vanilla-scripts rows come from one loaded-machine run, so they are noisy (the TS vanilla text step took 6 to 10 s). Rust phase trace (default scenario): per-pack tables + text analysis 1.7 to 2.0 s, **vanilla tables 70 to 110 ms (was 25 ms: 415 tables instead of 6), table references 330 to 430 ms** (collect over all 254 packs plus resolution; `db.pack` is one pack, so its table scan is the serial part), registries 20 ms, file reference filter 40 to 60 ms (265 ms once), file collisions 40 ms, table collisions 65 ms. Net cost of the reference resolution in Rust is about 0.5 s of wall time (S1b-1: 2.0 to 2.4 s, now 2.9 to 3.3 s on a quiet machine); the TS side moved less. A per-table parallel scan inside a pack is the obvious next step if this matters.
 

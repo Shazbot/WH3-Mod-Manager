@@ -117,6 +117,28 @@ pub fn cmp_utf16(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
+/// The own property names of `Object.prototype`. Reading one of them from a plain object that does not define it
+/// returns an inherited function (or `Object.prototype` itself for `__proto__`) instead of `undefined`.
+const OBJECT_PROTOTYPE_MEMBERS: &[&str] = &[
+    "constructor",
+    "__defineGetter__",
+    "__defineSetter__",
+    "hasOwnProperty",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toString",
+    "valueOf",
+    "__proto__",
+    "toLocaleString",
+];
+
+/// `name in Object.prototype`: a key whose lookup in a plain `{}` record finds something even though it was never set.
+pub fn is_object_prototype_member(name: &str) -> bool {
+    OBJECT_PROTOTYPE_MEMBERS.contains(&name)
+}
+
 /// `String.prototype.toLowerCase` for the text we handle (Rust's `to_lowercase` implements the same final sigma rule).
 pub fn lower(s: &str) -> String {
     s.to_lowercase()
@@ -154,6 +176,15 @@ mod tests {
         assert_eq!(to_fixed(9.9996, 3), "10.000");
         assert_eq!(to_fixed(-0.0001, 3), "-0.000");
         assert_eq!(to_fixed(1e21, 3), "1e+21");
+    }
+
+    #[test]
+    fn prototype_members() {
+        assert!(is_object_prototype_member("constructor"));
+        assert!(is_object_prototype_member("__proto__"));
+        assert!(is_object_prototype_member("toString"));
+        assert!(!is_object_prototype_member("key"));
+        assert!(!is_object_prototype_member("Constructor"));
     }
 
     #[test]

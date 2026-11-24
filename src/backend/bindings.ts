@@ -57,7 +57,7 @@ export type DbIdentity = {
 	decoderRevision?: string | null,
 };
 
-/**  `DBRefOrigin`. Filled by the table reference resolution (S1b-2); the record is empty until then. */
+/**  `DBRefOrigin`: one reference to a vanilla table key, with where it came from. */
 export type DbRefOrigin = {
 	originDBFileName: string,
 	targetDBFileName: string,
@@ -110,7 +110,7 @@ export type NativeStatusArgs = Record<string, never>;
 export type PackCollisions = {
 	packFileCollisions: PackFileCollision[],
 	packTableCollisions: PackTableCollision[],
-	/**  Empty until S1b-2 resolves table references. */
+	/**  References to vanilla table keys that no loaded pack defines, per pack, sorted like `refSorting`. */
 	missingTableReferences: { [key in string]: DbRefOrigin[] },
 	uniqueIdsCollisions: { [key in string]: UniqueIdsCollision[] },
 	scriptListenerCollisions: { [key in string]: ScriptListenerCollision[] },

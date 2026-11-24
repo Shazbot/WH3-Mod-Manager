@@ -124,8 +124,7 @@ impl Report for ProgressReporter {
     }
 }
 
-/// Runs the mod compat check over real packs. Everything but DB table reference resolution (S1b-2) is covered;
-/// `missingTableReferences` is empty until then. Events: `compat_progress`.
+/// Runs the mod compat check over real packs, including DB table reference resolution. Events: `compat_progress`.
 #[specta::specta]
 pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<PackCollisions, CommandError> {
     let game = PackGame::from_id(&args.game)

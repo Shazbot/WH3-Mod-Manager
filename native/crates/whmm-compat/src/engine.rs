@@ -1,7 +1,7 @@
 //! The compat check driver: loads the packs, runs the per-pack analyses in parallel, then the cross-pack checks.
 //! The structure mirrors `getCompatData` -> `findPackTableMissingReferencesAndRunAnalysis` ->
-//! `findPackTableReferencesOptimized`: one pass per pack does the table, script and XML analyses, and table
-//! reference resolution (S1b-2) belongs in that same pass (see `TODO(S1b-2)`).
+//! `findPackTableReferencesOptimized`: one pass per pack does the table, script and XML analyses; the table references
+//! of every pack are collected in parallel once the vanilla tables are loaded, then resolved in pack order.
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -11,13 +11,14 @@ use whmm_core::pack::PackGame;
 
 use crate::analysis::{analyse_pack, PackAnalysis};
 use crate::checks::{
-    find_pack_file_collisions, find_pack_table_collisions, numeric_id_field, process_listeners, process_unique_ids,
+    find_pack_file_collisions, find_pack_table_collisions, process_listeners, process_unique_ids,
     ListenerRegistry, Report, UniqueIdRegistry,
 };
 use crate::js::lower;
 use crate::load::{load_mod_tables, load_vanilla_tables, open_pack, VanillaCache};
 use crate::model::PackData;
 use crate::paths::{get_db_version, pack_name_from_path, parse_live_db_table_path};
+use crate::refs::{collect_pack_refs, resolve_missing_refs, PackRefs, ReferenceMaps};
 use crate::result::*;
 
 pub struct CompatInput {
@@ -58,37 +59,19 @@ fn check(report: &dyn Report) -> Result<(), CompatError> {
     }
 }
 
-/// `gameToDBFieldsThatReference[game][table]`: field -> referenced table. Oldest schema version first so the newest
-/// wins, references to tables without a schema are dropped.
-fn reference_targets(schema: &Schema, table: &str) -> HashMap<String, String> {
-    let mut out = HashMap::new();
-    let Some(versions) = schema.versions(table) else { return out };
-    for version in versions.iter().rev() {
-        for field in &version.fields {
-            let Some(reference) = field.is_reference.as_ref().filter(|r| !r.is_empty()) else { continue };
-            let target = format!("{}_tables", reference[0]);
-            if schema.versions(&target).is_none() {
-                continue;
-            }
-            out.insert(field.name.clone(), target);
-        }
-    }
-    out
-}
-
 /// `collectReferencedVanillaTablesForCompat`: vanilla tables that a mod table points at.
 pub fn referenced_vanilla_tables(mod_packs: &[PackData], vanilla_tables: &HashSet<String>, schema: &Schema) -> Vec<String> {
-    let mut cache: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let mut cache: HashMap<String, HashMap<String, crate::refs::Target>> = HashMap::new();
     let mut referenced: HashSet<String> = HashSet::new();
     for pack in mod_packs {
         for table in &pack.tables {
             let Some(version) = get_db_version(schema, &table.db_name, table.version) else { continue };
-            let targets = cache.entry(table.db_name.clone()).or_insert_with(|| reference_targets(schema, &table.db_name));
+            let targets = cache.entry(table.db_name.clone()).or_insert_with(|| crate::refs::table_targets(schema, &table.db_name));
             if targets.is_empty() {
                 continue;
             }
             for field in &version.fields {
-                if let Some(target) = targets.get(&field.name) {
+                if let Some((target, _)) = targets.get(&field.name) {
                     if vanilla_tables.contains(target) {
                         referenced.insert(target.clone());
                     }
@@ -155,7 +138,7 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     let mod_count = input.mod_pack_paths.len();
     let max_index = packs.len().saturating_sub(1);
 
-    // One pass per pack: tables (mods) and the text analyses. TODO(S1b-2): table reference resolution joins this pass.
+    // One pass per pack: tables (mods) and the text analyses.
     let tracing = std::env::var_os("WHMM_COMPAT_TRACE").is_some();
     let analysed: Vec<PackAnalysis> = packs
         .par_iter_mut()
@@ -189,8 +172,7 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     check(report)?;
     trace.mark("per-pack tables and analysis");
 
-    // Vanilla tables the in-scope checks need. `referenced_vanilla_tables` is the full lazy read plan of the TypeScript
-    // loader; only the numeric-id tables feed an S1b-1 check, so only those are read. TODO(S1b-2): read them all.
+    // Vanilla tables: the full lazy read plan of the TypeScript loader (`getLazyCompatVanillaReadPlan`), every game.
     let mut vanilla_db_names: HashSet<String> = HashSet::new();
     for pack in packs.iter().skip(mod_count) {
         for file in &pack.files {
@@ -199,15 +181,37 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
             }
         }
     }
-    let plan = referenced_vanilla_tables(&packs[..mod_count], &vanilla_db_names, schema);
     let wanted: HashSet<String> =
-        if is_wh3 { plan.into_iter().filter(|t| numeric_id_field(t).is_some()).collect() } else { HashSet::new() };
+        referenced_vanilla_tables(&packs[..mod_count], &vanilla_db_names, schema).into_iter().collect();
     if !wanted.is_empty() {
         let cache = input.vanilla_db_cache_path.as_deref().and_then(VanillaCache::open);
         packs[mod_count..].par_iter_mut().for_each(|pack| load_vanilla_tables(pack, &wanted, schema, cache.as_ref()));
     }
     check(report)?;
     trace.mark("vanilla tables");
+
+    // Table references of every pack. `appData.vanillaPacks` is the list of vanilla pack paths, which is not the same
+    // set as `allVanillaPackNames` (`is_vanilla`).
+    let reference_maps = ReferenceMaps::build(schema);
+    let reference_vanilla_names: HashSet<String> =
+        input.vanilla_pack_paths.iter().map(|p| pack_name_from_path(p)).collect();
+    let pack_refs: Vec<PackRefs> = packs
+        .par_iter()
+        .map(|pack| {
+            collect_pack_refs(pack, &reference_maps, schema, reference_vanilla_names.contains(&pack.name), &vanilla_db_names)
+        })
+        .collect();
+    let mut all_own_keys: HashMap<(String, String), HashSet<String>> = HashMap::new();
+    for refs in &pack_refs {
+        for (key, values) in &refs.own_keys {
+            all_own_keys.entry(key.clone()).or_default().extend(values.iter().cloned());
+        }
+    }
+    let entries: Vec<(&str, &PackRefs)> = packs.iter().map(|p| p.name.as_str()).zip(pack_refs.iter()).collect();
+    let missing_table_references =
+        resolve_missing_refs(&entries, &all_own_keys, &reference_vanilla_names, &vanilla_db_names, schema);
+    check(report)?;
+    trace.mark("table references");
 
     // Registries in pack order, like the TypeScript loop.
     let mut unique_ids = UniqueIdRegistry::default();
@@ -260,8 +264,7 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     Ok(PackCollisions {
         pack_file_collisions,
         pack_table_collisions,
-        // TODO(S1b-2): table reference resolution fills this.
-        missing_table_references: OrderedMap::default(),
+        missing_table_references,
         unique_ids_collisions,
         script_listener_collisions,
         pack_file_analysis_errors: errors,

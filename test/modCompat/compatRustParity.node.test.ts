@@ -1,4 +1,4 @@
-// Opt-in parity between the TypeScript getCompatData and the Rust `compat_check` command (S1b-1), on the 14
+// Opt-in parity between the TypeScript getCompatData and the Rust `compat_check` command (S1b-1, S1b-2), on the 14
 // profiling mods + vanilla, exactly as the profiling harness loads them. WHMM_FIDELITY=1, read-only against the game
 // and workshop folders. WHMM_COMPAT_VANILLA_SCRIPTS=1 additionally analyses the vanilla scripts (very slow in TS).
 //
@@ -99,7 +99,6 @@ describe.skipIf(!enabled)("Rust compat_check parity with getCompatData", () => {
       for (const [k, v] of Object.entries(timings)) say(`  ${k}: ${v.toFixed(0)} ms`);
       say(`  rust result json: ${(rustJson.length / 1048576).toFixed(1)} MB, progress events: ${events.length}`);
       say(`  xmlFallbackFiles: ${rust.xmlFallbackFiles.length}, loadWarnings: ${JSON.stringify(rust.loadWarnings)}`);
-      expect(rust.missingTableReferences).toEqual({});
 
       const { summary, differences } = compareCompat(
         ts as unknown as Record<string, unknown>,

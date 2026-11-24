@@ -15,7 +15,8 @@ import { emptyAllCompatDataCollections, getCompatData } from "../../src/modCompa
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import { readPack } from "../../src/packFileSerializer";
 import type { DBField, DBVersion, PackCollisions } from "../../src/packFileTypes";
-import { DBNameToDBVersions } from "../../src/schema";
+import { DBNameToDBVersions, gameToDBFieldsThatReference, gameToReferences } from "../../src/schema";
+import { parseLiveDBTablePath } from "../../src/utility/packFileHelpers";
 import { compareCompat } from "../helpers/compatRustCompare";
 
 const env = process.env;
@@ -39,6 +40,11 @@ const field = (name: string, type: DBField["field_type"] = "StringU8", key = fal
   is_bitwise: 0,
   enum_values: {},
 });
+/** `[table, field]` is how the schema file spells a reference: the table name has no `_tables` suffix. */
+const refField = (name: string, type: DBField["field_type"], target: [string, string]): DBField => ({
+  ...field(name, type),
+  is_reference: target,
+});
 const version = (...fields: DBField[]): DBVersion => ({ version: 0, fields });
 const definitions: Record<string, DBVersion[]> = {
   units_tables: [version(field("key", "StringU8", true), field("cost", "I32"))],
@@ -47,6 +53,49 @@ const definitions: Record<string, DBVersion[]> = {
   multi_tables: [version(field("a", "StringU8", true), field("b", "StringU8", true))],
   big_tables: [version(field("key", "I64", true), field("note"))],
   optional_tables: [version(field("k", "OptionalStringU8", true), field("note"))],
+  campaigns_tables: [version(field("campaign_name", "StringU8", true))],
+  assembly_tables: [version(field("key", "StringU8", true))],
+  // references: `units_tables.key`/`cost`, `campaigns_tables.campaign_name` (has additional field keys) and a table that
+  // is not in the vanilla packs (`assembly_tables`)
+  refs_tables: [
+    version(
+      refField("unit", "StringU8", ["units", "key"]),
+      refField("camp", "StringU8", ["campaigns", "campaign_name"]),
+      refField("asm", "StringU8", ["assembly", "key"]),
+      refField("amount", "I32", ["units", "cost"]),
+    ),
+  ],
+  // `precedence` is an optional non-text field of `ancillaries_tables` (a 0 is not a missing reference)
+  ancillaries_tables: [version(refField("precedence", "I32", ["units", "cost"]), refField("other", "I32", ["units", "cost"]))],
+  // a column named like an `Object.prototype` member aborts the rest of the table in the TypeScript loop
+  proto_tables: [
+    version(
+      refField("unit", "StringU8", ["units", "key"]),
+      field("constructor"),
+      refField("late", "StringU8", ["units", "key"]),
+    ),
+  ],
+};
+
+/** `gameToReferences` and `gameToDBFieldsThatReference` for `definitions`, built like `src/schema.ts` does. */
+const buildReferenceMaps = () => {
+  const referenced: Record<string, string[]> = {};
+  const referencing: Record<string, Record<string, string[]>> = {};
+  for (const [tableName, versions] of Object.entries(definitions)) {
+    for (const v of versions.toReversed()) {
+      for (const f of v.fields) {
+        if (!f.is_reference || f.is_reference.length === 0) continue;
+        const target = `${f.is_reference[0]}_tables`;
+        if (!definitions[target]) continue;
+        referenced[target] = referenced[target] || [];
+        if (!referenced[target].includes(f.is_reference[1])) referenced[target].push(f.is_reference[1]);
+        referencing[tableName] = referencing[tableName] || {};
+        referencing[tableName][f.name] = [target, f.is_reference[1]];
+      }
+    }
+  }
+  gameToReferences.wh3 = referenced;
+  gameToDBFieldsThatReference.wh3 = referencing;
 };
 
 const metadata = {
@@ -90,14 +139,24 @@ const runBoth = async (mods: string[], vanilla: string[] = []) => {
   appData.currentGame = "wh3";
   appData.isCompatCheckingVanillaPacks = false;
   appData.allVanillaPackNames = new Set(vanilla.map((p) => path.basename(p)));
-  appData.vanillaPacksDBFileNames = [];
   DBNameToDBVersions.wh3 = definitions;
+  buildReferenceMaps();
   const modPacks = [];
   for (const p of mods) modPacks.push(await readPack(p, { skipParsingTables: false, readScripts: true }));
   const vanillaPacks = [];
   for (const p of vanilla)
-    vanillaPacks.push(await readPack(p, { skipParsingTables: true, skipVanillaIndexCache: true }));
+    vanillaPacks.push(await readPack(p, { skipParsingTables: false, skipVanillaIndexCache: true }));
   appData.vanillaPacks = vanillaPacks;
+  appData.vanillaPacksDBFileNames = [
+    ...new Set(
+      vanillaPacks.flatMap((pack) =>
+        pack.packedFiles.flatMap((f) => {
+          const dbName = parseLiveDBTablePath(f.name)?.dbName;
+          return dbName ? [dbName] : [];
+        }),
+      ),
+    ),
+  ];
   const tsResult = JSON.parse(JSON.stringify(getCompatData([...modPacks, ...vanillaPacks]))) as PackCollisions;
   emptyAllCompatDataCollections();
   const rustResult = await createHeadlessCommands().compatCheck({
@@ -166,11 +225,83 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
       rustResult as unknown as Record<string, unknown>,
     );
     expect(differences).toEqual([]);
-    // Every section holds something, so equality is not vacuous.
-    for (const line of summary) expect(line).not.toMatch(/ts 0, rust 0/);
+    // Every section but the table references (their own test below) holds something, so equality is not vacuous.
+    for (const line of summary.filter((l) => !l.startsWith("missingTableReferences")))
+      expect(line).not.toMatch(/ts 0, rust 0/);
     expect(rustResult.missingTableReferences).toEqual({});
     expect(rustResult.xmlFallbackFiles).toEqual([]);
     expect(rustResult.loadWarnings).toEqual([]);
+  });
+
+  it("matches getCompatData on missing DB table references", async () => {
+    const vanilla = await writePack(
+      "data.pack",
+      [
+        db("units_tables", [{ key: "v_unit", cost: 1 }]),
+        db("campaigns_tables", [{ campaign_name: "main_warhammer" }]),
+        // `assembly_tables` is not in this vanilla pack, so references to it are ignored
+        text("same.txt", "v"),
+      ],
+      "refs",
+    );
+    const a = await writePack(
+      "a.pack",
+      [
+        db("units_tables", [{ key: "a_unit", cost: 50 }]),
+        db(
+          "refs_tables",
+          [
+            { unit: "v_unit", camp: "main_warhammer", asm: "anything", amount: 1 },
+            { unit: "a_unit", camp: "cr_oldworld", asm: "", amount: 50 },
+            { unit: "b_unit", camp: "nocamp", asm: "", amount: 60 },
+            { unit: "ghost", camp: "", asm: "", amount: 2 },
+            { unit: "ghost", camp: "", asm: "", amount: 2 },
+          ],
+          "first",
+        ),
+        db("refs_tables", [{ unit: "ghost", camp: "", asm: "", amount: 0 }], "second"),
+        db("ancillaries_tables", [
+          { precedence: 0, other: 0 },
+          { precedence: 5, other: 1 },
+        ]),
+        // the abort: `unit` of the first row is collected, `constructor` stops the table, `late` is never read
+        db("proto_tables", [
+          { unit: "proto_a", constructor: "x", late: "late_a" },
+          { unit: "proto_b", constructor: "y", late: "late_b" },
+        ]),
+      ],
+      "refs",
+    );
+    const b = await writePack(
+      "b.pack",
+      [
+        db("units_tables", [{ key: "b_unit", cost: 60 }]),
+        db(
+          "refs_tables",
+          [
+            { unit: "Ghost", camp: "", asm: "", amount: 3 },
+            { unit: "ghost", camp: "", asm: "", amount: 3 },
+            { unit: "a_unit", camp: "", asm: "", amount: 4 },
+          ],
+          "first",
+        ),
+      ],
+      "refs",
+    );
+    const { tsResult, rustResult } = await runBoth([a, b], [vanilla]);
+    const { differences } = compareCompat(
+      tsResult as unknown as Record<string, unknown>,
+      rustResult as unknown as Record<string, unknown>,
+    );
+    expect(differences).toEqual([]);
+    const refs = rustResult.missingTableReferences as unknown as Record<string, { value: string }[]>;
+    expect(Object.keys(refs)).toEqual(["a.pack", "b.pack"]);
+    expect(refs["a.pack"].map((r) => r.value)).toEqual(expect.arrayContaining(["ghost", "nocamp", "5", "proto_a"]));
+    expect(refs["a.pack"].map((r) => r.value)).not.toContain("cr_oldworld");
+    expect(refs["a.pack"].map((r) => r.value)).not.toContain("late_a");
+    expect(refs["b.pack"].map((r) => r.value)).toEqual(expect.arrayContaining(["Ghost", "ghost", "4"]));
+    // TS is the oracle for the order as well, not only the content
+    expect(JSON.stringify(rustResult.missingTableReferences)).toBe(JSON.stringify(tsResult.missingTableReferences));
   });
 });
 
@@ -197,7 +328,24 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
   ];
   const ids = [-5, 0, 1, 7, 9, 10, 11, 100, 20, 3];
   const keys = ["", "0", "a", "A", "b", "B1", "b_1", "x y", "!k"];
+  const refKeys = [...keys, "cr_oldworld", "v_a"];
   const listenerNames = ["Own", "own", "OWN", "a b", "a_b", "A_b", "z", "Z", "1", "10", "9"];
+
+  // A vanilla pack that defines some of the keys the packs reference; without one no reference is ever checked.
+  let vanillaPack: Promise<string> | undefined;
+  const writeVanilla = () =>
+    (vanillaPack ??= writePack(
+      "data.pack",
+      [
+        db("units_tables", [
+          { key: "a", cost: 1 },
+          { key: "B1", cost: 7 },
+          { key: "v_a", cost: 100 },
+        ]),
+        db("campaigns_tables", [{ campaign_name: "a" }, { campaign_name: "b" }]),
+      ],
+      "random_vanilla",
+    ));
 
   const seedCount = Number(env.WHMM_SYNTHETIC_SEEDS ?? 20);
   for (let seed = 1; seed <= seedCount; seed++) {
@@ -253,6 +401,20 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
         }
         if (random() < 0.6)
           entries.push(text(pick(["shared\\a.txt", "shared\\b.txt"]), "x".repeat(1 + Math.floor(random() * 3))));
+        if (random() < 0.7)
+          entries.push(
+            db(
+              "refs_tables",
+              rows(() => ({ unit: pick(refKeys), camp: pick(refKeys), asm: pick(refKeys), amount: pick(ids) })),
+            ),
+          );
+        if (random() < 0.3)
+          entries.push(
+            db(
+              "ancillaries_tables",
+              rows(() => ({ precedence: pick(ids), other: pick(ids) })),
+            ),
+          );
         if (random() < 0.5) {
           const refs = ["models\\a.rigid", "Models/B.rigid", "models\\c.rigid"].filter(() => random() < 0.7);
           entries.push(
@@ -266,7 +428,7 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
         if (random() < 0.3) entries.push(text("ui\\bad.xml", "<a><b></a>"));
         paths.push(await writePack(name, entries, `seed${seed}`));
       }
-      const { tsResult, rustResult } = await runBoth(paths);
+      const { tsResult, rustResult } = await runBoth(paths, [await writeVanilla()]);
       const { summary, differences } = compareCompat(
         tsResult as unknown as Record<string, unknown>,
         rustResult as unknown as Record<string, unknown>,

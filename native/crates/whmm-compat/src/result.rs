@@ -57,7 +57,7 @@ pub struct PackTableCollision {
     pub value: String,
 }
 
-/// `DBRefOrigin`. Filled by the table reference resolution (S1b-2); the record is empty until then.
+/// `DBRefOrigin`: one reference to a vanilla table key, with where it came from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct DbRefOrigin {
     #[serde(rename = "originDBFileName")]
@@ -152,7 +152,7 @@ pub struct XmlFallbackFile {
 pub struct PackCollisions {
     pub pack_file_collisions: Vec<PackFileCollision>,
     pub pack_table_collisions: Vec<PackTableCollision>,
-    /// Empty until S1b-2 resolves table references.
+    /// References to vanilla table keys that no loaded pack defines, per pack, sorted like `refSorting`.
     #[specta(type = HashMap<String, Vec<DbRefOrigin>>)]
     pub missing_table_references: OrderedMap<Vec<DbRefOrigin>>,
     #[specta(type = HashMap<String, Vec<UniqueIdsCollision>>)]

@@ -1,5 +1,4 @@
 // Normalisation and comparison of the TypeScript getCompatData result with the Rust `compat_check` result.
-//   - `missingTableReferences` is not compared (S1b-2).
 //   - Lua errors: luaparse and full_moon word their messages differently, so a Lua error is compared by its file and
 //     the line number inside its `[line:col]` prefix only.
 //   - The TypeScript result goes through JSON by the caller, so `undefined` fields vanish like they do on the wire.
@@ -11,6 +10,7 @@ export const SECTIONS = [
   "scriptListenerCollisions",
   "packFileAnalysisErrors",
   "missingFileRefs",
+  "missingTableReferences",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
@@ -57,6 +57,7 @@ interface CompatSections {
   scriptListenerCollisions: unknown;
   packFileAnalysisErrors: unknown;
   missingFileRefs: unknown;
+  missingTableReferences: unknown;
 }
 
 export const normaliseCompat = (result: Record<string, unknown>): Record<Section, unknown> => {
@@ -68,6 +69,7 @@ export const normaliseCompat = (result: Record<string, unknown>): Record<Section
     scriptListenerCollisions: r.scriptListenerCollisions,
     packFileAnalysisErrors: normaliseErrors(r.packFileAnalysisErrors as never),
     missingFileRefs: r.missingFileRefs,
+    missingTableReferences: r.missingTableReferences,
   };
 };
 
