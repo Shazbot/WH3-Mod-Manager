@@ -4,7 +4,6 @@ import type { VisualsUnitPart, VisualsUnitPartsInfo } from "./visuals/unitParts"
 import {
   DEFAULT_DB_TABLE_ROOT,
   UNUSED_DB_TABLE_ROOT,
-  getDBName,
   findUnparsedTablePrefixes,
   getDBPackedFilePath,
   isLocPackedFilePath,
@@ -29,7 +28,6 @@ import { createInFlightTableRequests } from "./components/viewer/inFlightTableRe
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
 import { clonePackIndexForTable } from "./components/viewer/viewerPackIndex";
-import { selectPacksToCheck } from "./modCompat/compatScope";
 import {
   findExistingPackedFlowName,
   isPackedFlowName,
@@ -50,12 +48,6 @@ import {
   validateOnnxBundlePaths,
 } from "./nodeGraph/onnxFlow";
 import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
-import {
-  canReusePackIndexForCompat,
-  canReuseParsedPackForCompat,
-  mergeCompatTextIntoPack,
-  packNeedsCompatTextRefresh,
-} from "./modCompat/compatPackReuse";
 import {
   buildUnitViewerData,
   createLocLookup,
@@ -207,6 +199,8 @@ import {
   closeVanillaDbCacheReaders,
   fillPackedFileFromVanillaCache,
   fillVanillaTablesFromCache,
+  getVanillaDbCacheFilePath,
+  getVanillaDbCacheReader,
   readVanillaTablesAsTypedRows,
   searchVanillaDb,
   type VanillaDbCacheTypedRead,
@@ -248,7 +242,6 @@ import { buildDBIndirectReferences, buildDBReferenceTree, type DBIndirectReferen
 import { buildAbilityTooltipDataForEffects } from "./abilityTooltips";
 import { getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
-import { emptyAllCompatDataCollections, getCompatData } from "./modCompat/packFileCompatManager";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
 import {
   fetchModData,
@@ -297,7 +290,6 @@ import {
   chunkSchemaIntoRows,
   createOverwritePack,
   getDBVersion,
-  getDBVersionByTableName,
   getPacksInSave,
   getPacksTableData,
   getPackViewData,
@@ -331,6 +323,7 @@ import {
   gameToDBFieldsThatReference,
   gameToReferences,
   getSchemaFileName,
+  getSchemaFilePath,
   getSchemaForGame,
   initializeAllSchemaForGame,
 } from "./schema";
@@ -458,7 +451,14 @@ import { WORKSHOP_OPTIMIZER_PROFILE_ID } from "./workshopModOptimizer/hostRunner
 import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/options";
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
-import { registerBackendIpc } from "./backend/main";
+import { createMainCommands, getMainBackend, registerBackendIpc, subscribeBackendEvents } from "./backend/main";
+import { BackendCommandError } from "./backend/client";
+import {
+  buildCompatCheckArgs,
+  compatAnalysisCacheFileName,
+  createCompatProgressListener,
+  emptyPackCollisions,
+} from "./backend/compatCheck";
 import { buildOptimizerLaunchLog } from "./workshopModOptimizer/logFormat";
 import type { WorkshopModOptimizer } from "./workshopModOptimizer/optimizer";
 import { packHasOptimizableVisuals } from "./workshopModOptimizer/packInspection";
@@ -6645,67 +6645,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       .map((packName) => nodePath.join(dataFolder, packName))
       .toSorted((first, second) => first.localeCompare(second));
   };
-  const getCompatVanillaTableToPackPaths = (vanillaPackPaths: string[]): Record<string, string[]> => {
-    const vanillaPackPathsSet = new Set(vanillaPackPaths);
-    const tableToPackPaths: Record<string, string[]> = {};
-    for (const pack of appData.vanillaPacks) {
-      if (!vanillaPackPathsSet.has(pack.path)) continue;
-      for (const packedFile of pack.packedFiles) {
-        const tableName = parseLiveDBTablePath(packedFile.name)?.dbName;
-        if (!tableName) continue;
-        tableToPackPaths[tableName] = tableToPackPaths[tableName] || [];
-        if (!tableToPackPaths[tableName].includes(pack.path)) {
-          tableToPackPaths[tableName].push(pack.path);
-        }
-      }
-    }
-    return tableToPackPaths;
-  };
-  const collectReferencedVanillaTablesForCompat = (mods: Mod[]): string[] => {
-    const tablesAndDBFieldsThatReference = gameToDBFieldsThatReference[appData.currentGame];
-    const modPaths = new Set(mods.map((mod) => mod.path));
-    const referencedVanillaTables = new Set<string>();
-    for (const pack of appData.packsData) {
-      if (!modPaths.has(pack.path)) continue;
-      for (const packedFile of pack.packedFiles) {
-        if (!packedFile.schemaFields) continue;
-        const tableName = parseLiveDBTablePath(packedFile.name)?.dbName;
-        if (!tableName) continue;
-        const dbVersion = getDBVersion(packedFile);
-        if (!dbVersion) continue;
-        const tableFieldRefs = tablesAndDBFieldsThatReference[tableName];
-        if (!tableFieldRefs) continue;
-        for (const dbField of dbVersion.fields) {
-          const tableRef = tableFieldRefs[dbField.name];
-          if (!tableRef) continue;
-          const targetDBFileName = tableRef[0];
-          if (appData.vanillaPacksDBFileNames.includes(targetDBFileName)) {
-            referencedVanillaTables.add(targetDBFileName);
-          }
-        }
-      }
-    }
-    return [...referencedVanillaTables].toSorted((first, second) => collator.compare(first, second));
-  };
-  const getLazyCompatVanillaReadPlan = (mods: Mod[], vanillaPackPaths: string[]) => {
-    const tableToPackPaths = getCompatVanillaTableToPackPaths(vanillaPackPaths);
-    const referencedVanillaTables = collectReferencedVanillaTablesForCompat(mods);
-    const packPathsToRead = new Set<string>();
-    const tablesToRead: string[] = [];
-    for (const tableName of referencedVanillaTables) {
-      const packPaths = tableToPackPaths[tableName];
-      if (!packPaths || packPaths.length == 0) continue;
-      tablesToRead.push(`db\\${tableName}\\`);
-      for (const packPath of packPaths) {
-        packPathsToRead.add(packPath);
-      }
-    }
-    return {
-      packPaths: [...packPathsToRead].toSorted((first, second) => first.localeCompare(second)),
-      tablesToRead,
-    };
-  };
-  const COMPAT_CHECK_CACHE_VERSION = 2;
+  // 3: the Rust engine, whose result depends on the order of the mods.
+  const COMPAT_CHECK_CACHE_VERSION = 3;
   interface CompatCheckCacheEntry {
     signatureHash: string;
     createdAt: number;
@@ -6746,118 +6687,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return hash({
       cacheVersion: COMPAT_CHECK_CACHE_VERSION,
       game: appData.currentGame,
+      modOrder: mods.map((mod) => mod.path),
       isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
       mods: modSignatureData,
       vanillaPacks: vanillaSignatureData,
     });
-  };
-  type CompatPackIndex = { packs: Map<string, Pack>; vanilla: Map<string, Pack> };
-  // Resolved-path lookups over appData.packsData / vanillaPacks, built once per prepare step so the per-pack
-  // matching is O(1) instead of resolving every retained path again. First match wins, as with find().
-  const buildCompatPackIndex = (): CompatPackIndex => {
-    const indexOf = (packs: Pack[]) => {
-      const map = new Map<string, Pack>();
-      for (const pack of packs) {
-        const key = nodePath.resolve(pack.path);
-        if (!map.has(key)) map.set(key, pack);
-      }
-      return map;
-    };
-    return { packs: indexOf(appData.packsData), vanilla: indexOf(appData.vanillaPacks) };
-  };
-  const readPackForCompat = async (packPath: string, packReadingOptions: PackReadingOptions, displayName: string) => {
-    mainWindow?.webContents.send("setCurrentlyReadingMod", displayName);
-    try {
-      return await readPackRegistered(packPath, packReadingOptions);
-    } finally {
-      mainWindow?.webContents.send("setLastModThatWasRead", displayName);
-    }
-  };
-  const replaceRetainedCompatPack = (index: CompatPackIndex, newPack: Pack, mod?: Mod, isVanilla = false) => {
-    const key = nodePath.resolve(newPack.path);
-    const existing = index.packs.get(key);
-    const existingIndex = existing ? appData.packsData.indexOf(existing) : -1;
-    if (existingIndex !== -1) appData.packsData.splice(existingIndex, 1);
-    appendPacksData(newPack, mod);
-    index.packs.set(key, newPack);
-
-    if (isVanilla) {
-      const existingVanilla = index.vanilla.get(key);
-      const vanillaIndex = existingVanilla ? appData.vanillaPacks.indexOf(existingVanilla) : -1;
-      if (vanillaIndex === -1) appData.vanillaPacks.push(newPack);
-      else appData.vanillaPacks.splice(vanillaIndex, 1, newPack);
-      index.vanilla.set(key, newPack);
-    }
-  };
-  const refreshCompatText = async (pack: Pack, displayName: string) => {
-    if (!packNeedsCompatTextRefresh(pack)) return 0;
-    const textPack = await readPackForCompat(pack.path, { skipParsingTables: true, readScripts: true }, displayName);
-    return mergeCompatTextIntoPack(pack, textPack);
-  };
-  const prepareModsForCompat = async (mods: Mod[]) => {
-    let reusedCount = 0;
-    let parsedCount = 0;
-    let refreshedTextCount = 0;
-    const index = buildCompatPackIndex();
-    for (const mod of mods) {
-      const stat = await fs.promises.stat(mod.path);
-      const retainedPack = index.packs.get(nodePath.resolve(mod.path));
-      if (retainedPack && canReuseParsedPackForCompat(retainedPack, stat)) {
-        refreshedTextCount += await refreshCompatText(retainedPack, mod.name);
-        reusedCount++;
-        continue;
-      }
-
-      const parsedPack = await readPackForCompat(mod.path, { skipParsingTables: false, readScripts: true }, mod.name);
-      replaceRetainedCompatPack(index, parsedPack, mod);
-      parsedCount++;
-    }
-    console.log(
-      `compat pack preparation: reused ${reusedCount}, parsed ${parsedCount}, refreshed ${refreshedTextCount} text files`,
-    );
-  };
-  const prepareVanillaPacksForCompat = async (vanillaPackPaths: string[]) => {
-    let reusedCount = 0;
-    let readCount = 0;
-    let refreshedTextCount = 0;
-    const index = buildCompatPackIndex();
-    for (const vanillaPackPath of vanillaPackPaths) {
-      let stat: fs.Stats;
-      try {
-        stat = await fs.promises.stat(vanillaPackPath);
-      } catch (error) {
-        console.error(`Failed to stat vanilla pack for compat check: ${vanillaPackPath}`, error);
-        continue;
-      }
-
-      const key = nodePath.resolve(vanillaPackPath);
-      const retainedPack = index.packs.get(key);
-      if (retainedPack && canReusePackIndexForCompat(retainedPack, stat)) {
-        if (!index.vanilla.has(nodePath.resolve(retainedPack.path))) {
-          appData.vanillaPacks.push(retainedPack);
-          index.vanilla.set(nodePath.resolve(retainedPack.path), retainedPack);
-        }
-        if (appData.isCompatCheckingVanillaPacks) {
-          refreshedTextCount += await refreshCompatText(retainedPack, retainedPack.name);
-        }
-        reusedCount++;
-        continue;
-      }
-
-      const vanillaPack = await readPackForCompat(
-        vanillaPackPath,
-        {
-          skipParsingTables: true,
-          readScripts: appData.isCompatCheckingVanillaPacks,
-        },
-        nodePath.basename(vanillaPackPath),
-      );
-      replaceRetainedCompatPack(index, vanillaPack, undefined, true);
-      readCount++;
-    }
-    console.log(
-      `compat vanilla preparation: reused ${reusedCount}, read ${readCount}, refreshed ${refreshedTextCount} text files`,
-    );
   };
   const buildFlowExecutionSignature = async (
     sortedEnabledMods: Mod[],
@@ -9609,6 +9443,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return translated;
   });
+  // The `compat_check` request of the check in flight, so a newer request can cancel it.
+  let activeCompatCheckRequestId: string | undefined;
   ipcMain.on("getCompatData", async (event, mods: Mod[]) => {
     console.log("SET PACK COLLISIONS");
     const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
@@ -9620,82 +9456,67 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       mainWindow?.webContents.send("setPackCollisions", compatCheckCache.packCollisions);
       return;
     }
-    await prepareModsForCompat(mods);
-    // Startup retains vanilla file indexes. Reuse those unless the pack changed, and only reload
-    // script/XML payloads when the optional vanilla analysis actually needs them.
-    await prepareVanillaPacksForCompat(vanillaPackPaths);
-    const lazyVanillaReadPlan = getLazyCompatVanillaReadPlan(mods, vanillaPackPaths);
-    // Whatever the cache already holds is filled in place, so the reference scan below runs on the
-    // same rows from a cheaper source. Only what it cannot serve is read from the packs.
-    let tablesStillToRead = lazyVanillaReadPlan.tablesToRead;
-    const cachedVanillaPack = appData.packsData.find((pack) =>
-      lazyVanillaReadPlan.packPaths.some((packPath) => nodePath.resolve(packPath) === nodePath.resolve(pack.path)),
+    // The Rust engine (`compat_check`) reads the packs itself, in the order of `mods`, and keeps a per-pack
+    // analysis cache of its own. Nothing is retained in appData.packsData / vanillaPacks for it.
+    const requestId = randomUUID();
+    if (activeCompatCheckRequestId) getMainBackend().cancel(activeCompatCheckRequestId);
+    activeCompatCheckRequestId = requestId;
+    const game = appData.currentGame;
+    const unsubscribe = subscribeBackendEvents(
+      createCompatProgressListener(requestId, (progress) => {
+        mainWindow?.webContents.send("setPackCollisionsCheckProgress", progress);
+      }),
     );
-    if (cachedVanillaPack && tablesStillToRead.length > 0) {
-      const { servedTablePaths, unservedPrefixes } = await fillVanillaTablesFromCache(
-        cachedVanillaPack,
-        tablesStillToRead,
-        // getDBVersionByTableName is what findPackTableReferencesOptimized resolves with, so the
-        // layout check inside compares against the same answer the scan will get.
-        (packedFile: PackedFile) => {
-          const dbName = getDBName(packedFile);
-          return dbName ? getDBVersionByTableName(packedFile, dbName) : undefined;
-        },
+    try {
+      // Opens (or builds) the vanilla DB cache and checks it against the current db.pack, so the engine never
+      // reads a stale one.
+      const vanillaDbCacheReader = await getVanillaDbCacheReader();
+      const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
+      const { loadWarnings, ...packCollisions } = await createMainCommands().compatCheck(
+        buildCompatCheckArgs({
+          mods,
+          vanillaPackPaths,
+          game,
+          schemaPath: getSchemaFilePath(game),
+          vanillaDbCachePath: vanillaDbCacheReader && fs.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+          isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
+          allVanillaPackNames: appData.allVanillaPackNames,
+          analysisCachePath: nodePath.join(app.getPath("userData"), compatAnalysisCacheFileName(game)),
+          appVersion: app.getVersion(),
+        }),
+        requestId,
       );
-      if (servedTablePaths.length > 0) {
-        console.log(
-          `vanilla db cache served ${servedTablePaths.length} tables to the compat check,` +
-            ` ${unservedPrefixes.length} of ${tablesStillToRead.length} still to read`,
-        );
+      for (const warning of loadWarnings) {
+        console.warn(`getCompatData: ${warning}`);
+        mainWindow?.webContents.send("handleLog", warning);
       }
-      tablesStillToRead = unservedPrefixes;
+      // `PackCollisions` has the same shape on both sides; the JSON was parsed once, by the typed command.
+      const result = packCollisions as PackCollisions;
+      if (compatSignature) {
+        compatCheckCache = {
+          signatureHash: compatSignature,
+          createdAt: Date.now(),
+          packCollisions: result,
+        };
+      }
+      mainWindow?.webContents.send("setPackCollisions", result);
+    } catch (error) {
+      // A newer request cancelled this one and will answer for itself.
+      if (error instanceof BackendCommandError && error.code === "CANCELLED") return;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("getCompatData failed:", error);
+      mainWindow?.webContents.send("handleLog", `Compatibility check failed: ${message}`);
+      mainWindow?.webContents.send("addToast", {
+        type: "warning",
+        messages: [`Compatibility check failed: ${message}`],
+        startTime: Date.now(),
+      } as Toast);
+      // A new result object is what ends the panel's "checking" state.
+      mainWindow?.webContents.send("setPackCollisions", emptyPackCollisions());
+    } finally {
+      unsubscribe();
+      if (activeCompatCheckRequestId === requestId) activeCompatCheckRequestId = undefined;
     }
-    if (lazyVanillaReadPlan.packPaths.length > 0 && tablesStillToRead.length > 0) {
-      await readModsByPath(
-        lazyVanillaReadPlan.packPaths,
-        { skipParsingTables: false, tablesToRead: tablesStillToRead },
-        true,
-      );
-    }
-    // Only the packs this check was asked about, plus vanilla, which the reference resolution needs.
-    //
-    // appData.packsData accumulates every pack read at any point in the session - browsing a mod in
-    // the viewer, a mod enabled and later disabled - and scanning all of it reported conflicts between
-    // packs the user had not selected. It also made the result depend on session history, so the same
-    // mods could produce different reports, and made compatCheckCache unsound: its key covers `mods`
-    // and the vanilla packs, while the answer depended on whatever else happened to be loaded.
-    const packsToCheck = selectPacksToCheck(appData.packsData, [...mods.map((mod) => mod.path), ...vanillaPackPaths]);
-    console.log(`getCompatData: checking ${packsToCheck.length} packs of ${appData.packsData.length} loaded`);
-
-    let lastProgressSentAt = 0;
-    let lastProgressType: PackCollisionCheckType | undefined;
-    const packCollisions = getCompatData(
-      packsToCheck,
-      (currentIndex, maxIndex, firstPackName, secondPackName, type) => {
-        const now = Date.now();
-        const isStageBoundary = type !== lastProgressType;
-        const isFinalUpdate = currentIndex >= maxIndex;
-        if (!isStageBoundary && !isFinalUpdate && now - lastProgressSentAt < 50) return;
-        lastProgressSentAt = now;
-        lastProgressType = type;
-        mainWindow?.webContents.send("setPackCollisionsCheckProgress", {
-          currentIndex,
-          maxIndex,
-          firstPackName,
-          secondPackName,
-          type,
-        } as PackCollisionsCheckProgressData);
-      },
-    );
-    if (compatSignature) {
-      compatCheckCache = {
-        signatureHash: compatSignature,
-        createdAt: Date.now(),
-        packCollisions,
-      };
-    }
-    mainWindow?.webContents.send("setPackCollisions", packCollisions);
-    emptyAllCompatDataCollections();
   });
   const reportFileOperationFailures = (operation: string, failures: unknown[]) => {
     if (failures.length === 0) return;

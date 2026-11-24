@@ -235,3 +235,14 @@ Same harness, now with `missingTableReferences` on both sides (3 items on this c
 
 The vanilla-scripts rows come from one loaded-machine run, so they are noisy (the TS vanilla text step took 6 to 10 s). Rust phase trace (default scenario): per-pack tables + text analysis 1.7 to 2.0 s, **vanilla tables 70 to 110 ms (was 25 ms: 415 tables instead of 6), table references 330 to 430 ms** (collect over all 254 packs plus resolution; `db.pack` is one pack, so its table scan is the serial part), registries 20 ms, file reference filter 40 to 60 ms (265 ms once), file collisions 40 ms, table collisions 65 ms. Net cost of the reference resolution in Rust is about 0.5 s of wall time (S1b-1: 2.0 to 2.4 s, now 2.9 to 3.3 s on a quiet machine); the TS side moved less. A per-table parallel scan inside a pack is the obvious next step if this matters.
 
+### S1b-3a: warm analysis cache
+
+`WHMM_FIDELITY=1 vitest test/modCompat/compatRustParity.node.test.ts` now runs Rust twice with one fresh temp analysis cache file: cold (empty cache, writes it) and warm (every pack hits). Same corpus as above (14 mods, 240 vanilla packs), same machine, release addon, headless transport; results of cold and warm are byte-identical and identical to TypeScript in all 7 sections.
+
+| Scenario | Rust cold (empty cache) | Rust warm (cache) | Cache file |
+| --- | --- | --- | --- |
+| Default | 3.1 s (one run under load: 5.9 s) | 2.1 s | 480 KB, 14 entries |
+| Vanilla scripts + XML (`WHMM_COMPAT_VANILLA_SCRIPTS=1`) | 8.7 s | 2.0 s | 1.6 MB, 254 entries |
+
+`WHMM_COMPAT_TRACE=1`, default scenario: "per-pack tables and analysis" 1,340 ms cold, 298 ms warm (what remains is the mods' table parsing); the other phases are unchanged (vanilla tables 150 ms, table references 470 to 640 ms, collisions 100 ms). With the vanilla option on, the per-pack phase drops from about 6.5 s to the same 0.3 s, so the run is bounded by table references and the collision checks.
+

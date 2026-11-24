@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use whmm_compat::result::{CheckType, PackCollisions};
-use whmm_compat::{run, CompatInput, Report};
+use whmm_compat::{run, run_with_stats, CompatInput, Report};
 use whmm_core::db::Schema;
 use whmm_core::pack::PackGame;
 
@@ -122,6 +122,8 @@ fn check(mods: &[String], vanilla: &[String], checking_vanilla: bool) -> PackCol
         vanilla_db_cache_path: None,
         is_compat_checking_vanilla_packs: checking_vanilla,
         all_vanilla_pack_names: None,
+        analysis_cache_path: None,
+        app_version: None,
     };
     run(&input, &Recorder::default()).unwrap()
 }
@@ -262,7 +264,7 @@ fn xml_and_lua_errors_are_reported_per_file() {
     assert!(errors["ui\\bad.xml"][0]["msg"].as_str().unwrap().contains("closing tag"));
     assert!(errors["script\\bad.lua"][0].get("lineNum").is_none());
     assert!(errors["script\\bad.lua"][0]["msg"].as_str().unwrap().starts_with("[1:"));
-    assert!(v["xmlFallbackFiles"].as_array().unwrap().is_empty());
+    assert!(v.get("xmlFallbackFiles").is_none());
 }
 
 #[test]
@@ -301,6 +303,8 @@ fn progress_has_the_three_stages_in_order_and_cancellation_stops() {
         vanilla_db_cache_path: None,
         is_compat_checking_vanilla_packs: false,
         all_vanilla_pack_names: None,
+        analysis_cache_path: None,
+        app_version: None,
     };
     let recorder = Recorder::default();
     run(&input, &recorder).unwrap();
@@ -326,4 +330,117 @@ fn a_broken_mod_pack_is_checked_as_empty_and_reported() {
     assert_eq!(result.load_warnings.len(), 1);
     assert!(result.load_warnings[0].contains("broken.pack"));
     assert!(result.pack_file_collisions.is_empty());
+}
+
+fn cache_input(mods: &[String], vanilla: &[String], checking_vanilla: bool, cache: &std::path::Path) -> CompatInput {
+    CompatInput {
+        mod_pack_paths: mods.to_vec(),
+        vanilla_pack_paths: vanilla.to_vec(),
+        game: PackGame::Wh3,
+        schema: Arc::new(Schema::from_json_bytes(SCHEMA.as_bytes()).unwrap()),
+        vanilla_db_cache_path: None,
+        is_compat_checking_vanilla_packs: checking_vanilla,
+        all_vanilla_pack_names: None,
+        analysis_cache_path: Some(cache.to_string_lossy().into_owned()),
+        app_version: Some("test".to_string()),
+    }
+}
+
+fn cache_fixture(dir: &Dir) -> (Vec<String>, Vec<String>) {
+    let a = dir.pack(
+        "a.pack",
+        &[
+            ("ui\\bad.xml", b"<a><b></a>".to_vec()),
+            ("script\\bad.lua", b"local x = = 1".to_vec()),
+            ("script\\l.lua", b"core:add_listener(\"same_name\", \"A\", true, function() end, true)".to_vec()),
+            ("ui\\ref.wsmodel", b"<m><material>missing/file.xml.material</material></m>".to_vec()),
+        ],
+    );
+    let b = dir.pack("b.pack", &[("script\\l.lua", b"core:add_listener(\"same_name\", \"B\", true, function() end, true)".to_vec())]);
+    let v = dir.pack("data.pack", &[("script\\v.lua", b"local y = = 2".to_vec())]);
+    (vec![a, b], vec![v])
+}
+
+#[test]
+fn analysis_cache_results_equal_the_uncached_run_and_the_second_run_hits() {
+    let dir = Dir::new();
+    let (mods, vanilla) = cache_fixture(&dir);
+    let cache = dir.0.join("analysis.bin");
+    let uncached = json(&check(&mods, &vanilla, true));
+    let input = cache_input(&mods, &vanilla, true, &cache);
+    let (cold, cold_stats) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((cold_stats.analysis_cache_hits, cold_stats.analysis_cache_misses), (0, 3));
+    assert!(cold_stats.analysis_cache_written && cache.is_file());
+    let (warm, warm_stats) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((warm_stats.analysis_cache_hits, warm_stats.analysis_cache_misses), (3, 0));
+    assert!(!warm_stats.analysis_cache_written);
+    assert_eq!(json(&cold), uncached);
+    assert_eq!(json(&warm), uncached);
+    assert_eq!(serde_json::to_string(&warm).unwrap(), serde_json::to_string(&check(&mods, &vanilla, true)).unwrap());
+    // the content really is in there
+    assert!(!uncached["packFileAnalysisErrors"].as_object().unwrap().is_empty());
+    assert!(!uncached["missingFileRefs"].as_object().unwrap().is_empty());
+}
+
+#[test]
+fn analysis_cache_skips_vanilla_packs_unless_requested() {
+    let dir = Dir::new();
+    let (mods, vanilla) = cache_fixture(&dir);
+    let cache = dir.0.join("analysis.bin");
+    let input = cache_input(&mods, &vanilla, false, &cache);
+    let (_, cold) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((cold.analysis_cache_hits, cold.analysis_cache_misses), (0, 2));
+    let (_, warm) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((warm.analysis_cache_hits, warm.analysis_cache_misses), (2, 0));
+    // turning vanilla scripts on adds the vanilla pack, the mods still hit
+    let with_vanilla = cache_input(&mods, &vanilla, true, &cache);
+    let (_, third) = run_with_stats(&with_vanilla, &Recorder::default()).unwrap();
+    assert_eq!((third.analysis_cache_hits, third.analysis_cache_misses), (2, 1));
+}
+
+#[test]
+fn analysis_cache_misses_when_a_pack_changes() {
+    let dir = Dir::new();
+    let (mods, vanilla) = cache_fixture(&dir);
+    let cache = dir.0.join("analysis.bin");
+    let input = cache_input(&mods, &vanilla, false, &cache);
+    run_with_stats(&input, &Recorder::default()).unwrap();
+    // same size, new mtime
+    let file = std::fs::OpenOptions::new().write(true).open(&mods[1]).unwrap();
+    file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600)).unwrap();
+    drop(file);
+    let (_, touched) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((touched.analysis_cache_hits, touched.analysis_cache_misses), (1, 1));
+    // new size: the stale analysis must not leak into the result
+    std::fs::write(&mods[0], pack_bytes(&[("ui\\bad.xml", b"<a></a>".to_vec())])).unwrap();
+    let (changed, stats) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((stats.analysis_cache_hits, stats.analysis_cache_misses), (1, 1));
+    assert!(changed.pack_file_analysis_errors.is_empty());
+    assert_eq!(json(&changed), json(&check(&mods, &vanilla, false)));
+}
+
+#[test]
+fn analysis_cache_is_not_written_on_cancel_or_error_and_bad_files_are_ignored() {
+    let dir = Dir::new();
+    let (mods, vanilla) = cache_fixture(&dir);
+    let cache = dir.0.join("analysis.bin");
+    let input = cache_input(&mods, &vanilla, true, &cache);
+    let cancelled = Recorder { cancel: true, ..Default::default() };
+    assert_eq!(run_with_stats(&input, &cancelled).unwrap_err(), whmm_compat::CompatError::Cancelled);
+    assert!(!cache.exists(), "a cancelled run must not write the cache");
+    let missing = cache_input(&[mods[0].clone(), "nope.pack".to_string()], &vanilla, true, &cache);
+    assert!(run_with_stats(&missing, &Recorder::default()).is_err());
+    assert!(!cache.exists(), "a failed run must not write the cache");
+    // a corrupt cache file is replaced, never an error
+    std::fs::write(&cache, b"garbage").unwrap();
+    let (result, stats) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!((stats.analysis_cache_hits, stats.analysis_cache_misses, stats.analysis_cache_written), (0, 3, true));
+    assert_eq!(json(&result), json(&check(&mods, &vanilla, true)));
+    let (_, warm) = run_with_stats(&input, &Recorder::default()).unwrap();
+    assert_eq!(warm.analysis_cache_hits, 3);
+    // another app version reads as empty
+    let mut other = cache_input(&mods, &vanilla, true, &cache);
+    other.app_version = Some("other".to_string());
+    let (_, stats) = run_with_stats(&other, &Recorder::default()).unwrap();
+    assert_eq!((stats.analysis_cache_hits, stats.analysis_cache_misses), (0, 3));
 }

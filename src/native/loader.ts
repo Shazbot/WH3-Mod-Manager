@@ -107,8 +107,6 @@ export type NativeLuaCheckResult = { ok: true } | { ok: false; line: number; col
 export interface NativeXmlCheckResult {
   values?: string[];
   error?: { code: string; msg: string; line: number; col?: number };
-  /** The JS validator would throw: run the JavaScript path for this file. */
-  fallback?: boolean;
 }
 
 /** Shape of the TS `RemoveFactionsFromStartposReport` (`removeFactions` result plus `keptRegionOwners`). */

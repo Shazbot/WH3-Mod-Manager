@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod analysis_cache;
 pub mod checks;
 pub mod collation;
 pub mod engine;
@@ -15,5 +16,5 @@ pub mod refs;
 pub mod result;
 
 pub use checks::Report;
-pub use engine::{run, CompatError, CompatInput};
+pub use engine::{run, run_with_stats, CompatError, CompatInput, RunStats};
 pub use result::{CheckType, PackCollisions};

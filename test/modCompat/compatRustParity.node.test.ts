@@ -69,8 +69,10 @@ describe.skipIf(!enabled)("Rust compat_check parity with getCompatData", () => {
       }
       say(`mods: ${modPaths.length}, vanilla packs: ${vanillaPaths.length}`);
 
-      // --- Rust: cold and warm
+      // --- Rust: cold (fresh analysis cache file) and warm (served from it)
       const commands = createHeadlessCommands();
+      const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-compat-analysis-"));
+      const analysisCachePath = path.join(cacheDir, "compat-analysis-cache-wh3.bin");
       const args = {
         modPackPaths: modPaths,
         vanillaPackPaths: vanillaPaths,
@@ -80,33 +82,43 @@ describe.skipIf(!enabled)("Rust compat_check parity with getCompatData", () => {
           isCompatCheckingVanillaPacks: withVanillaScripts,
           allVanillaPackNames: [...appData.allVanillaPackNames],
         },
+        analysisCachePath,
+        appVersion: "parity-test",
       };
-      let rustResult: Awaited<ReturnType<typeof commands.compatCheck>> | undefined;
-      let rustJson = "";
-      for (const label of ["cold", "warm"]) {
-        const t = performance.now();
-        rustResult = await commands.compatCheck(args, `parity-${label}`);
-        timings[`rust total ${label}`] = performance.now() - t;
+      const rustResults: Record<string, Awaited<ReturnType<typeof commands.compatCheck>>> = {};
+      const rustJsons: Record<string, string> = {};
+      try {
+        for (const label of ["cold", "warm"]) {
+          const t = performance.now();
+          rustResults[label] = await commands.compatCheck(args, `parity-${label}`);
+          timings[`rust total ${label}`] = performance.now() - t;
+          rustJsons[label] = JSON.stringify(rustResults[label]);
+        }
+        say(`  analysis cache file: ${(fs.statSync(analysisCachePath).size / 1024).toFixed(0)} KB`);
+      } finally {
+        off();
+        fs.rmSync(cacheDir, { recursive: true, force: true });
       }
-      off();
-      rustJson = JSON.stringify(rustResult);
+      const rustResult = rustResults.warm;
+      const rustJson = rustJsons.warm;
       const ts = tsResult as PackCollisions;
-      const rust = rustResult as unknown as PackCollisions & {
-        xmlFallbackFiles: unknown[];
-        loadWarnings: string[];
-      };
+      const rust = rustResult as unknown as PackCollisions & { loadWarnings: string[] };
 
       for (const [k, v] of Object.entries(timings)) say(`  ${k}: ${v.toFixed(0)} ms`);
       say(`  rust result json: ${(rustJson.length / 1048576).toFixed(1)} MB, progress events: ${events.length}`);
-      say(`  xmlFallbackFiles: ${rust.xmlFallbackFiles.length}, loadWarnings: ${JSON.stringify(rust.loadWarnings)}`);
+      say(`  loadWarnings: ${JSON.stringify(rust.loadWarnings)}`);
 
-      const { summary, differences } = compareCompat(
-        ts as unknown as Record<string, unknown>,
-        rust as unknown as Record<string, unknown>,
-      );
-      for (const line of [...summary, ...differences]) say(line);
-      const failures = differences;
-      expect(failures).toEqual([]);
+      // The warm run (served from the analysis cache) must be byte-identical to the cold one, and both equal TS.
+      expect(rustJsons.warm === rustJsons.cold).toBe(true);
+      for (const label of ["cold", "warm"]) {
+        const { summary, differences } = compareCompat(
+          ts as unknown as Record<string, unknown>,
+          rustResults[label] as unknown as Record<string, unknown>,
+        );
+        say(`  --- rust ${label} vs ts`);
+        for (const line of [...summary, ...differences]) say(line);
+        expect(differences).toEqual([]);
+      }
     },
     30 * 60 * 1000,
   );

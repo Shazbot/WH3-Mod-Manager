@@ -908,15 +908,12 @@ pub struct XmlCheckErrorOutput {
 pub struct XmlCheckOutput {
     pub values: Option<Vec<Utf16String>>,
     pub error: Option<XmlCheckErrorOutput>,
-    /// The JS validator would throw for this file: run the JavaScript path.
-    pub fallback: Option<bool>,
 }
 
 fn xml_output(r: FileCheck) -> XmlCheckOutput {
     XmlCheckOutput {
         values: r.values.map(|v| v.into_iter().map(Utf16String::from).collect()),
         error: r.error.map(|e| XmlCheckErrorOutput { code: e.code.to_string(), msg: e.msg.into(), line: e.line, col: e.col }),
-        fallback: r.fallback.then_some(true),
     }
 }
 

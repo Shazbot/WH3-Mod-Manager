@@ -4,16 +4,17 @@
 use std::collections::HashSet;
 
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 use whmm_core::lua_check::check_lua_many;
 use whmm_core::pack::{PackReader, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::xml_check::{check_files, Kind};
 
 use crate::js::{is_js_whitespace, lower};
 use crate::model::PackData;
-use crate::result::{FileAnalysisError, FileToFileReference, ScriptListener, XmlFallbackFile};
+use crate::result::{FileAnalysisError, FileToFileReference, ScriptListener};
 
 /// Everything one pack contributes, in file order.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct PackAnalysis {
     /// `(packed file name, error)`.
     pub errors: Vec<(String, FileAnalysisError)>,
@@ -23,19 +24,18 @@ pub struct PackAnalysis {
     pub removed_listeners: Vec<String>,
     /// `(packed file name, references that are not in this pack)`, only files with at least one.
     pub missing_refs: Vec<(String, Vec<FileToFileReference>)>,
-    pub xml_fallbacks: Vec<XmlFallbackFile>,
     pub warnings: Vec<String>,
 }
 
-fn xml_kind(name: &str) -> (Kind, &'static str) {
+fn xml_kind(name: &str) -> Kind {
     if name.ends_with(".variantmeshdefinition") {
-        (Kind::Vmd, "vmd")
+        Kind::Vmd
     } else if name.ends_with(".wsmodel") {
-        (Kind::Wsmodel, "wsmodel")
+        Kind::Wsmodel
     } else if name.ends_with(".xml.material") {
-        (Kind::Material, "material")
+        Kind::Material
     } else {
-        (Kind::Xml, "xml")
+        Kind::Xml
     }
 }
 
@@ -78,7 +78,7 @@ pub fn analyse_pack(pack: &PackData, check_wh3_listeners: bool) -> PackAnalysis 
             return;
         }
         let batch: Vec<(Kind, &[u16])> =
-            xml_files.iter().map(|(i, units)| (xml_kind(&pack.files[*i].name).0, units.as_slice())).collect();
+            xml_files.iter().map(|(i, units)| (xml_kind(&pack.files[*i].name), units.as_slice())).collect();
         let started = std::time::Instant::now();
         let results = check_files(&batch);
         if std::env::var_os("WHMM_COMPAT_TRACE").is_some() {
@@ -169,14 +169,6 @@ pub fn analyse_pack(pack: &PackData, check_wh3_listeners: bool) -> PackAnalysis 
                 }
             }
             FileResult::Xml(check) => {
-                if check.fallback {
-                    out.xml_fallbacks.push(XmlFallbackFile {
-                        pack_name: pack.name.clone(),
-                        pack_file_name: file.name.clone(),
-                        kind: xml_kind(&file.name).1.to_string(),
-                    });
-                    continue;
-                }
                 if let Some(values) = check.values {
                     let names = own_names.get_or_insert_with(|| pack.files.iter().map(|f| lower(&f.name)).collect());
                     let mut refs: Vec<FileToFileReference> = Vec::new();

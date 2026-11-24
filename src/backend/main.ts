@@ -9,8 +9,30 @@ const MAX_REQUEST_ID_LENGTH = 200;
 let backend: NativeBackendHandle | undefined;
 let knownNames: Set<string> | undefined;
 
-/** Strings go to every window unchanged; the renderer parses them. */
+export type BackendEventListener = (name: string, payloadJson: string) => void;
+
+const eventListeners = new Set<BackendEventListener>();
+/** Events main-process code consumes itself (for example `getCompatData`'s progress); they are not sent to windows. */
+const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set(["compat_progress"]);
+
+/** Main-side subscription to every backend event. Returns the unsubscribe function. */
+export const subscribeBackendEvents = (listener: BackendEventListener): (() => void) => {
+  eventListeners.add(listener);
+  return () => {
+    eventListeners.delete(listener);
+  };
+};
+
+/** Strings go to every window unchanged (the renderer parses them) and to the main-side listeners. */
 const forwardEvent = (name: string, payloadJson: string) => {
+  for (const listener of [...eventListeners]) {
+    try {
+      listener(name, payloadJson);
+    } catch (error) {
+      console.error(`Backend event listener failed for ${name}:`, error);
+    }
+  }
+  if (MAIN_ONLY_EVENTS.has(name)) return;
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed() && !window.webContents.isDestroyed())
       window.webContents.send("backendEvent", name, payloadJson);

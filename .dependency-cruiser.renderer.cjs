@@ -29,6 +29,13 @@ module.exports = {
       from: {},
       to: { path: "^src/native/" },
     },
+    {
+      name: "renderer-no-main-backend",
+      comment: "src/backend/main.ts (Electron main) and src/backend/compatCheck.ts (the getCompatData handler) are main-only.",
+      severity: "error",
+      from: {},
+      to: { path: "^src/backend/(main|compatCheck)\\.ts$" },
+    },
   ],
   options: { ...baseOptions, tsPreCompilationDeps: false },
 };

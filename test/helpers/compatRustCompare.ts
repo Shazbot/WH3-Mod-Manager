@@ -2,7 +2,7 @@
 //   - Lua errors: luaparse and full_moon word their messages differently, so a Lua error is compared by its file and
 //     the line number inside its `[line:col]` prefix only.
 //   - The TypeScript result goes through JSON by the caller, so `undefined` fields vanish like they do on the wire.
-//   - `xmlFallbackFiles` and `loadWarnings` have no TypeScript counterpart; they are not compared.
+//   - `loadWarnings` has no TypeScript counterpart; it is not compared.
 export const SECTIONS = [
   "packFileCollisions",
   "packTableCollisions",

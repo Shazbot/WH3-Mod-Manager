@@ -53,7 +53,7 @@ describe.skipIf(!enabled)("native XML checks on real data", () => {
       let chars = 0;
       let jsMs = 0;
       let nativeMs = 0;
-      const verdicts = { values: 0, error: 0, none: 0, fallback: 0 };
+      const verdicts = { values: 0, error: 0, none: 0 };
       const mismatches: string[] = [];
       for (const name of names) {
         const packPath = path.join(dataDir, name);
@@ -76,11 +76,10 @@ describe.skipIf(!enabled)("native XML checks on real data", () => {
           files++;
           chars += item.text.length;
           const r = native[i];
-          if (r.fallback) verdicts.fallback++;
-          else if (r.values) verdicts.values++;
+          if (r.values) verdicts.values++;
           else if (r.error) verdicts.error++;
           else verdicts.none++;
-          const diff = diffXmlCheckResults(js[i], r);
+          const diff = diffXmlCheckResults(js[i], r, item.text);
           if (diff) mismatches.push(`${item.name}: ${diff}`);
         });
       }

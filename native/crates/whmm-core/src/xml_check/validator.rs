@@ -14,14 +14,6 @@ pub struct XmlError {
 pub enum ValidateOutcome {
     Valid,
     Invalid(XmlError),
-    /// The JS code would throw a TypeError (`attrNames.hasOwnProperty` shadowed by an attribute).
-    Throws,
-}
-
-/// Internal early exit.
-enum Stop {
-    Err(XmlError),
-    Throw,
 }
 
 struct AttrErr {
@@ -30,14 +22,9 @@ struct AttrErr {
     pos: usize,
 }
 
-enum AttrStop {
-    Err(AttrErr),
-    Throw,
-}
-
-fn err_at(d: &[u16], code: &'static str, msg: Vec<u16>, pos: usize) -> Stop {
+fn err_at(d: &[u16], code: &'static str, msg: Vec<u16>, pos: usize) -> XmlError {
     let (line, col) = line_col(d, pos);
-    Stop::Err(XmlError { code, msg, line, col: Some(col) })
+    XmlError { code, msg, line, col: Some(col) }
 }
 
 fn cat(parts: &[&[u16]]) -> Vec<u16> {
@@ -47,8 +34,7 @@ fn cat(parts: &[&[u16]]) -> Vec<u16> {
 pub fn validate(input: &[u16], allow_boolean: bool) -> ValidateOutcome {
     match run(input, allow_boolean) {
         Ok(()) => ValidateOutcome::Valid,
-        Err(Stop::Err(e)) => ValidateOutcome::Invalid(e),
-        Err(Stop::Throw) => ValidateOutcome::Throws,
+        Err(e) => ValidateOutcome::Invalid(e),
     }
 }
 
@@ -56,7 +42,7 @@ fn is_ws4(c: Option<u16>) -> bool {
     matches!(c, Some(0x20 | 0x09 | 0x0A | 0x0D))
 }
 
-fn run(input: &[u16], allow_boolean: bool) -> Result<(), Stop> {
+fn run(input: &[u16], allow_boolean: bool) -> Result<(), XmlError> {
     let d = if is(input, 0, '\u{feff}') { &input[1..] } else { input };
     let n = d.len();
     let mut tags: Vec<(Vec<u16>, usize)> = Vec::new();
@@ -111,8 +97,7 @@ fn run(input: &[u16], allow_boolean: bool) -> Result<(), Stop> {
                 let stripped = &attr_str[..attr_str.len() - 1];
                 match validate_attribute_string(stripped, allow_boolean) {
                     Ok(()) => tag_found = true,
-                    Err(AttrStop::Throw) => return Err(Stop::Throw),
-                    Err(AttrStop::Err(e)) => return Err(err_at(d, e.code, e.msg, attr_start + e.pos)),
+                    Err(e) => return Err(err_at(d, e.code, e.msg, attr_start + e.pos)),
                 }
             } else if closing {
                 if !tag_closed {
@@ -146,8 +131,7 @@ fn run(input: &[u16], allow_boolean: bool) -> Result<(), Stop> {
             } else {
                 match validate_attribute_string(attr_str, allow_boolean) {
                     Ok(()) => {}
-                    Err(AttrStop::Throw) => return Err(Stop::Throw),
-                    Err(AttrStop::Err(e)) => return Err(err_at(d, e.code, e.msg, attr_start + e.pos)),
+                    Err(e) => return Err(err_at(d, e.code, e.msg, attr_start + e.pos)),
                 }
                 if reached_root {
                     return Err(err_at(d, "InvalidXml", u("Multiple possible root nodes found."), i));
@@ -194,7 +178,7 @@ fn run(input: &[u16], allow_boolean: bool) -> Result<(), Stop> {
     }
 
     if !tag_found {
-        return Err(Stop::Err(XmlError { code: "InvalidXml", msg: u("Start tag expected."), line: 1, col: None }));
+        return Err(XmlError { code: "InvalidXml", msg: u("Start tag expected."), line: 1, col: None });
     } else if tags.len() == 1 {
         return Err(err_at(d, "InvalidTag", cat(&[&u("Unclosed tag '"), &tags[0].0, &u("'.")]), tags[0].1));
     } else if !tags.is_empty() {
@@ -209,12 +193,12 @@ fn run(input: &[u16], allow_boolean: bool) -> Result<(), Stop> {
         }
         s.push(b']' as u16);
         let msg = cat(&[&u("Invalid '"), &s, &u("' found.")]);
-        return Err(Stop::Err(XmlError { code: "InvalidXml", msg, line: 1, col: Some(1) }));
+        return Err(XmlError { code: "InvalidXml", msg, line: 1, col: Some(1) });
     }
     Ok(())
 }
 
-fn read_pi(d: &[u16], mut i: usize) -> Result<usize, Stop> {
+fn read_pi(d: &[u16], mut i: usize) -> Result<usize, XmlError> {
     let start = i;
     while i < d.len() {
         if d[i] == 0x3F || d[i] == 0x20 {
@@ -330,9 +314,8 @@ fn match_attr_at(a: &[u16], s: usize) -> Option<AttrMatch> {
     Some(AttrMatch { start: s, ws_len: j - s, name: (j, k), g3, g4: false, end: p3 })
 }
 
-fn validate_attribute_string(a: &[u16], allow_boolean: bool) -> Result<(), AttrStop> {
+fn validate_attribute_string(a: &[u16], allow_boolean: bool) -> Result<(), AttrErr> {
     let mut seen: HashSet<&[u16]> = HashSet::new();
-    let mut has_own_shadowed = false;
     let mut last = 0usize;
     while last < a.len() {
         let mut found = None;
@@ -348,7 +331,7 @@ fn validate_attribute_string(a: &[u16], allow_boolean: bool) -> Result<(), AttrS
         last = m.end;
         let name = &a[m.name.0..m.name.1];
         let pos = m.start + m.ws_len;
-        let mk = |code, msg: Vec<u16>| AttrStop::Err(AttrErr { code, msg, pos });
+        let mk = |code, msg: Vec<u16>| AttrErr { code, msg, pos };
         if m.ws_len == 0 {
             return Err(mk("InvalidAttr", cat(&[&u("Attribute '"), name, &u("' has no space in starting.")])));
         } else if m.g3 && !m.g4 {
@@ -359,20 +342,12 @@ fn validate_attribute_string(a: &[u16], allow_boolean: bool) -> Result<(), AttrS
         if !is_name(name) {
             return Err(mk("InvalidAttr", cat(&[&u("Attribute '"), name, &u("' is an invalid name.")])));
         }
-        // attrNames.hasOwnProperty(attrName) on a plain object
-        if has_own_shadowed {
-            return Err(AttrStop::Throw);
-        }
-        if name == u("__proto__").as_slice() {
-            // `attrNames.__proto__ = 1` is a no-op, so it is never "own": no duplicate is ever found
-        } else if seen.contains(name) {
+        // Every name is an ordinary attribute, `hasOwnProperty` and `__proto__` included (S1b-3a: the
+        // JS validator's TypeError / no-op quirks are not reproduced).
+        if seen.contains(name) {
             return Err(mk("InvalidAttr", cat(&[&u("Attribute '"), name, &u("' is repeated.")])));
-        } else {
-            seen.insert(name);
-            if name == u("hasOwnProperty").as_slice() {
-                has_own_shadowed = true;
-            }
         }
+        seen.insert(name);
     }
     Ok(())
 }

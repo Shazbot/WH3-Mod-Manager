@@ -74,10 +74,20 @@ fn validator_accepts_constructs() {
 }
 
 #[test]
-fn validator_has_own_property_attribute_throws() {
-    assert_eq!(validate(&u("<a hasOwnProperty=\"1\" b=\"2\"/>"), true), ValidateOutcome::Throws);
-    assert_eq!(validate(&u("<a __proto__=\"1\" __proto__=\"2\"/>"), true), ValidateOutcome::Valid);
-    assert_eq!(check_file(Kind::Xml, &u("<a hasOwnProperty=\"1\" b=\"2\"/>")).fallback, true);
+fn object_prototype_names_are_ordinary_attributes() {
+    // S1b-3a: no JS-quirk emulation. The JS validator throws on the first and finds no duplicate in the second.
+    assert_eq!(validate(&u("<a hasOwnProperty=\"1\" b=\"2\"/>"), true), ValidateOutcome::Valid);
+    assert_eq!(check_file(Kind::Xml, &u("<a hasOwnProperty=\"1\" b=\"2\"/>")), FileCheck::default());
+    match validate(&u("<a hasOwnProperty=\"1\" hasOwnProperty=\"2\"/>"), true) {
+        ValidateOutcome::Invalid(e) => assert_eq!(s(&e.msg), "Attribute 'hasOwnProperty' is repeated."),
+        o => panic!("{o:?}"),
+    }
+    match validate(&u("<a __proto__=\"1\" __proto__=\"2\"/>"), true) {
+        ValidateOutcome::Invalid(e) => assert_eq!(s(&e.msg), "Attribute '__proto__' is repeated."),
+        o => panic!("{o:?}"),
+    }
+    let r = check_file(Kind::Xml, &u("<a hasOwnProperty=\"1\" b=\"2\" b=\"3\"/>"));
+    assert_eq!(s(&r.error.unwrap().msg), "Attribute 'b' is repeated.");
 }
 
 #[test]
@@ -133,9 +143,13 @@ fn parser_throw_conditions() {
     assert!(vals(Kind::Wsmodel, &many).is_none());
     let ok = format!("<m><material>{}</material></m>", "&lt;".repeat(1000));
     assert!(vals(Kind::Wsmodel, &ok).is_some());
-    // sibling after an own hasOwnProperty key
-    assert!(vals(Kind::Wsmodel, "<m><hasOwnProperty/><toString/></m>").is_none());
+    // a sibling after a `hasOwnProperty` tag is ordinary (the JS `compress` TypeError is not reproduced)
+    assert!(vals(Kind::Wsmodel, "<m><hasOwnProperty/><toString/></m>").is_some());
     assert!(vals(Kind::Wsmodel, "<m><hasOwnProperty/><x/></m>").is_some());
+    assert_eq!(
+        vals(Kind::Wsmodel, "<m><hasOwnProperty/><material>a</material><toString/></m>").unwrap(),
+        vec!["a"]
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
-//! The mod compatibility check as a backend command (S1b-1). Not wired into the app yet: the TypeScript
-//! `getCompatData` stays the production path until S1b-3. The engine lives in `whmm-compat`; this module is the
-//! adapter: argument mapping, the bundled-schema cache, throttled progress events and cancellation.
+//! The mod compatibility check as a backend command (S1b-1, wired into `getCompatData` in S1b-3a). The engine lives
+//! in `whmm-compat`; this module is the adapter: argument mapping, the bundled-schema cache, throttled progress
+//! events and cancellation.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Instant, SystemTime};
@@ -45,6 +45,12 @@ pub struct CompatCheckArgs {
     pub vanilla_db_cache_path: Option<String>,
     #[serde(default)]
     pub options: CompatCheckOptions,
+    /// Persistent per-pack analysis cache file. Unreadable or mismatching files are treated as empty.
+    #[serde(default)]
+    pub analysis_cache_path: Option<String>,
+    /// Stored in the analysis cache header; a cache from another app version is ignored.
+    #[serde(default)]
+    pub app_version: Option<String>,
 }
 
 /// `PackCollisionsCheckProgressData`.
@@ -143,6 +149,8 @@ pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<
                 vanilla_db_cache_path: args.vanilla_db_cache_path,
                 is_compat_checking_vanilla_packs: args.options.is_compat_checking_vanilla_packs,
                 all_vanilla_pack_names: args.options.all_vanilla_pack_names,
+                analysis_cache_path: args.analysis_cache_path,
+                app_version: args.app_version,
             };
             let reporter = ProgressReporter { ctx, state: Mutex::new((None, None)) };
             whmm_compat::run(&input, &reporter).map_err(|e| match e {

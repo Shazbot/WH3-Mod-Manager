@@ -23,14 +23,13 @@ pub fn collect(kind: Kind, text: &[u16]) -> CollectOutcome {
     }
     let mut p = Parser { kind, out: Vec::new(), doc_entities: Vec::new(), expansions: 0, expanded_len: 0, nodes: Vec::new() };
     match p.parse_xml(text) {
-        Ok(()) if !p.compress_throws() => CollectOutcome::Values(p.out),
-        _ => CollectOutcome::Throws,
+        Ok(()) => CollectOutcome::Values(p.out),
+        Err(_) => CollectOutcome::Throws,
     }
 }
 
 struct Node {
     tagname: Vec<u16>,
-    children: Vec<usize>,
 }
 
 struct Parser {
@@ -252,11 +251,10 @@ impl Parser {
     }
 
     fn add_child(&mut self, parent: Option<usize>, name: Vec<u16>) -> R<usize> {
-        let p = parent.ok_or(Throw)?;
+        parent.ok_or(Throw)?;
         let name = if name == u("__proto__") { u("#__proto__") } else { name };
-        self.nodes.push(Node { tagname: name, children: Vec::new() });
+        self.nodes.push(Node { tagname: name });
         let id = self.nodes.len() - 1;
-        self.nodes[p].children.push(id);
         Ok(id)
     }
 
@@ -316,7 +314,7 @@ impl Parser {
             k += 1;
         }
         let d = &d[..];
-        self.nodes.push(Node { tagname: u("!xml"), children: Vec::new() });
+        self.nodes.push(Node { tagname: u("!xml") });
         let mut cur: Option<usize> = Some(0);
         let mut stack: Vec<Option<usize>> = Vec::new();
         let mut text: Vec<u16> = Vec::new();
@@ -400,26 +398,5 @@ impl Parser {
             i += 1;
         }
         Ok(())
-    }
-
-    /// `compress` in node2json.js throws when a sibling follows an own `hasOwnProperty` key.
-    fn compress_throws(&self) -> bool {
-        const PROTO: [&str; 11] = [
-            "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__", "__lookupSetter__",
-            "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "toLocaleString",
-        ];
-        let has_own = u("hasOwnProperty");
-        for node in &self.nodes {
-            let mut own: std::collections::HashSet<&[u16]> = std::collections::HashSet::new();
-            for &c in &node.children {
-                let p = self.nodes[c].tagname.as_slice();
-                let defined = own.contains(p) || PROTO.iter().any(|x| p == u(x).as_slice());
-                if defined && own.contains(has_own.as_slice()) {
-                    return true;
-                }
-                own.insert(p);
-            }
-        }
-        false
     }
 }

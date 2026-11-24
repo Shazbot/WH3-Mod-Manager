@@ -47,8 +47,6 @@ pub struct CheckError {
 pub struct FileCheck {
     pub values: Option<Vec<Vec<u16>>>,
     pub error: Option<CheckError>,
-    /// The JS validator would throw (TypeError); the caller must run the JS path for this file.
-    pub fallback: bool,
 }
 
 const MULTIPLE_ROOTS: &str = "Multiple possible root nodes found.";
@@ -63,7 +61,6 @@ pub fn check_file(kind: Kind, units: &[u16]) -> FileCheck {
     }
     match validate(units, true) {
         ValidateOutcome::Valid => FileCheck::default(),
-        ValidateOutcome::Throws => FileCheck { fallback: true, ..Default::default() },
         ValidateOutcome::Invalid(e) => {
             let multiple: Vec<u16> = MULTIPLE_ROOTS.encode_utf16().collect();
             if e.msg == multiple {

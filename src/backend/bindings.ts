@@ -24,6 +24,10 @@ export type CompatCheckArgs = {
 	/**  The vanilla DB cache (`WDBC`); vanilla tables are parsed from `db.pack` when absent or unusable. */
 	vanillaDbCachePath?: string | null,
 	options?: CompatCheckOptions,
+	/**  Persistent per-pack analysis cache file. Unreadable or mismatching files are treated as empty. */
+	analysisCachePath?: string | null,
+	/**  Stored in the analysis cache header; a cache from another app version is ignored. */
+	appVersion?: string | null,
 };
 
 export type CompatCheckOptions = {
@@ -106,7 +110,7 @@ export type NativeStatus = {
 
 export type NativeStatusArgs = Record<string, never>;
 
-/**  `PackCollisions` plus `xmlFallbackFiles` and `loadWarnings`. */
+/**  `PackCollisions` plus `loadWarnings`. */
 export type PackCollisions = {
 	packFileCollisions: PackFileCollision[],
 	packTableCollisions: PackTableCollision[],
@@ -116,8 +120,6 @@ export type PackCollisions = {
 	scriptListenerCollisions: { [key in string]: ScriptListenerCollision[] },
 	packFileAnalysisErrors: { [key in string]: { [key in string]: FileAnalysisError[] } },
 	missingFileRefs: { [key in string]: { [key in string]: FileToFileReference[] } },
-	/**  XML files the native checker could not decide (see `XmlFallbackFile`). */
-	xmlFallbackFiles: XmlFallbackFile[],
 	/**  Packs that could not be read; they are checked as empty packs, like the TypeScript loader does. */
 	loadWarnings: string[],
 };
@@ -500,14 +502,6 @@ export type VanillaPackIndexTreePage = {
 	children: VanillaPackIndexTreeChild[],
 	hasMore: boolean,
 	nextOffset?: number | null,
-};
-
-/**  An XML file for which the JS validator would throw: the TypeScript path runs fast-xml-parser on it instead. */
-export type XmlFallbackFile = {
-	packName: string,
-	packFileName: string,
-	/**  `vmd`, `wsmodel`, `material` or `xml`. */
-	kind: string,
 };
 
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;

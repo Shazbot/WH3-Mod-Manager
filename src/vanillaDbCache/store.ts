@@ -45,6 +45,10 @@ import { getIndexedDbTablePathsForPrefix, isSamePackPath, isVanillaDbPackPath } 
 
 const cacheFileName = (game: SupportedGames) => `vanilla-db-cache-${game}.bin`;
 
+/** Where the game's vanilla DB cache file lives; it may not exist yet. */
+export const getVanillaDbCacheFilePath = (game: SupportedGames) =>
+  nodePath.join(app.getPath("userData"), cacheFileName(game));
+
 const readerByGame = new Map<SupportedGames, VanillaDbCacheReader>();
 /** In flight builds, so several callers arriving at once do not each parse db.pack. */
 const buildsInFlight = new Map<SupportedGames, Promise<VanillaDbCacheReader | undefined>>();

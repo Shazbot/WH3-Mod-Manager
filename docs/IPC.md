@@ -120,7 +120,7 @@ Legend:
 ### Compatibility checks
 
 - **I** `exportCompatReport`
-- **S** `getCompatData`
+- **S** `getCompatData` (since S1b-3a one `compat_check` backend command; progress comes from the main-only `compat_progress` event, mapped to `setPackCollisionsCheckProgress`; a failure ends with an empty `setPackCollisions` plus a toast; see `docs/NATIVE.md`)
 - **E** `setPackCollisionsCheckProgress`, `setPackCollisions`
 
 ### Pack viewer: reading

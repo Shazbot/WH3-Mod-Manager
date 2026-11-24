@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
-import { diffXmlCheckResults } from "../helpers/xmlCheckDiff";
+import { diffXmlCheckResults, isIntentionalXmlDifference } from "../helpers/xmlCheckDiff";
 import {
   appendToFileChecksRegistry,
   computeXmlCheckJs,
@@ -154,7 +154,7 @@ const compareAll = (items: { kind: XmlCheckKind; text: string }[]) => {
   const native = runNative(items);
   const mismatches: string[] = [];
   items.forEach((item, i) => {
-    const diff = diffXmlCheckResults(computeXmlCheckJs(item.kind, item.text), native[i]);
+    const diff = diffXmlCheckResults(computeXmlCheckJs(item.kind, item.text), native[i], item.text);
     if (diff) mismatches.push(`${item.kind} ${JSON.stringify(item.text.slice(0, 200))}: ${diff}`);
   });
   return mismatches;
@@ -179,6 +179,30 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
     expect(c).toEqual({});
     expect(d.error?.msg).toBe("Start tag expected.");
     expect(d.error?.col).toBeUndefined();
+  });
+
+  it("treats hasOwnProperty and __proto__ as ordinary names (S1b-3a: no fallback, intentional difference)", () => {
+    const cases: { kind: XmlCheckKind; text: string }[] = [
+      { kind: "xml", text: '<a hasOwnProperty="1" b="2"/>' },
+      { kind: "xml", text: '<a hasOwnProperty="1" hasOwnProperty="2"/>' },
+      { kind: "xml", text: '<a __proto__="1" __proto__="2"/>' },
+      { kind: "wsmodel", text: "<m><hasOwnProperty/><material>a.xml.material</material><toString/></m>" },
+      { kind: "vmd", text: '<v hasOwnProperty="x"><m model="a.rigid" definition="b.def"/></v>' },
+    ];
+    const native = runNative(cases);
+    const js = cases.map((c) => computeXmlCheckJs(c.kind, c.text));
+    // fast-xml-parser: the validator throws a TypeError on any attribute after `hasOwnProperty`, `compress` throws
+    // on the tag sibling, and `__proto__` is never reported as repeated.
+    expect(js.map((r) => !!r.fallback)).toEqual([true, true, false, false, false]);
+    expect(js[2]).toEqual({});
+    expect(js[3].values).toBeUndefined();
+    // Native: ordinary names, so the real verdict (and the values) come back, and no `fallback` field exists.
+    expect(native[0]).toEqual({});
+    expect(native[1].error?.msg).toBe("Attribute 'hasOwnProperty' is repeated.");
+    expect(native[2].error?.msg).toBe("Attribute '__proto__' is repeated.");
+    expect(native[3].values).toEqual(["a.xml.material"]);
+    expect(native[4].values).toEqual(["a.rigid", "b.def"]);
+    for (const r of native) expect("fallback" in r).toBe(false);
   });
 
   it("keeps lone surrogates in values and messages", () => {
@@ -234,7 +258,7 @@ describe.skipIf(!binding)("appendToFileChecksRegistry with the native prefetch",
     ({
       name: "p.pack",
       packedFiles: [
-        ...hand.slice(0, 120).map((text, i) => ({ name: `f${i}.${["xml", "wsmodel", "xml.material", "variantmeshdefinition"][i % 4]}`, text })),
+        ...hand.filter((text) => !isIntentionalXmlDifference(text)).slice(0, 120).map((text, i) => ({ name: `f${i}.${["xml", "wsmodel", "xml.material", "variantmeshdefinition"][i % 4]}`, text })),
       ],
     }) as never as import("../../src/packFileTypes").Pack;
 

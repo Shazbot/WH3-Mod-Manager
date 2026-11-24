@@ -508,7 +508,7 @@ mod compat_tests {
         assert_eq!(v["packFileCollisions"].as_array().unwrap().len(), 4); // shared.txt and bad.xml, both directions
         assert_eq!(v["packFileAnalysisErrors"]["a.pack"]["ui\\bad.xml"][0]["lineNum"], 1);
         assert_eq!(v["missingTableReferences"], json!({}));
-        assert_eq!(v["xmlFallbackFiles"], json!([]));
+        assert!(v.get("xmlFallbackFiles").is_none());
         let events = rec.0.lock().unwrap();
         assert!(events.iter().all(|(name, _)| name == "compat_progress"));
         let last: Value = serde_json::from_str(&events.last().unwrap().1).unwrap();

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use serde::ser::{SerializeMap, Serializer};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A JS object used as a record: serialised as a JSON object in insertion order.
 #[derive(Debug, Clone, PartialEq)]
@@ -95,7 +95,7 @@ pub struct UniqueIdsCollision {
 }
 
 /// `position` is the UTF-16 index of the match, a JS number.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ScriptListener {
     pub value: String,
@@ -116,7 +116,7 @@ pub struct ScriptListenerCollision {
     pub has_remove_listener: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileAnalysisError {
     pub msg: String,
@@ -128,7 +128,7 @@ pub struct FileAnalysisError {
     pub pack_file_name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileToFileReference {
     pub reference: String,
@@ -136,17 +136,7 @@ pub struct FileToFileReference {
     pub pack_file_name: String,
 }
 
-/// An XML file for which the JS validator would throw: the TypeScript path runs fast-xml-parser on it instead.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct XmlFallbackFile {
-    pub pack_name: String,
-    pub pack_file_name: String,
-    /// `vmd`, `wsmodel`, `material` or `xml`.
-    pub kind: String,
-}
-
-/// `PackCollisions` plus `xmlFallbackFiles` and `loadWarnings`.
+/// `PackCollisions` plus `loadWarnings`.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackCollisions {
@@ -163,8 +153,6 @@ pub struct PackCollisions {
     pub pack_file_analysis_errors: OrderedMap<OrderedMap<Vec<FileAnalysisError>>>,
     #[specta(type = HashMap<String, HashMap<String, Vec<FileToFileReference>>>)]
     pub missing_file_refs: OrderedMap<OrderedMap<Vec<FileToFileReference>>>,
-    /// XML files the native checker could not decide (see `XmlFallbackFile`).
-    pub xml_fallback_files: Vec<XmlFallbackFile>,
     /// Packs that could not be read; they are checked as empty packs, like the TypeScript loader does.
     pub load_warnings: Vec<String>,
 }

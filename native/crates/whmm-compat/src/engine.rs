@@ -10,6 +10,7 @@ use whmm_core::db::Schema;
 use whmm_core::pack::PackGame;
 
 use crate::analysis::{analyse_pack, PackAnalysis};
+use crate::analysis_cache::{now_ms, AnalysisCache, Outcome, PackIdentity};
 use crate::checks::{
     find_pack_file_collisions, find_pack_table_collisions, process_listeners, process_unique_ids,
     ListenerRegistry, Report, UniqueIdRegistry,
@@ -34,6 +35,19 @@ pub struct CompatInput {
     pub is_compat_checking_vanilla_packs: bool,
     /// `appData.allVanillaPackNames`; defaults to the names of `vanilla_pack_paths`.
     pub all_vanilla_pack_names: Option<Vec<String>>,
+    /// Persistent per-pack analysis cache file (see `analysis_cache`); `None` runs without a cache.
+    pub analysis_cache_path: Option<String>,
+    /// Stored in the cache header: a cache written by another app version reads as empty.
+    pub app_version: Option<String>,
+}
+
+/// What a run did besides computing the result.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RunStats {
+    pub analysis_cache_hits: usize,
+    pub analysis_cache_misses: usize,
+    /// The cache file was rewritten.
+    pub analysis_cache_written: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +114,10 @@ impl Trace {
 }
 
 pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, CompatError> {
+    run_with_stats(input, report).map(|(result, _)| result)
+}
+
+pub fn run_with_stats(input: &CompatInput, report: &dyn Report) -> Result<(PackCollisions, RunStats), CompatError> {
     let mut trace = Trace::new();
     let schema = input.schema.as_ref();
     let is_wh3 = input.game == PackGame::Wh3;
@@ -138,14 +156,22 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     let mod_count = input.mod_pack_paths.len();
     let max_index = packs.len().saturating_sub(1);
 
-    // One pass per pack: tables (mods) and the text analyses.
+    // One pass per pack: tables (mods) and the text analyses. A pack whose path, size and mtime match a cache entry
+    // reuses its analysis. Packs that could not be read are never cached.
     let tracing = std::env::var_os("WHMM_COMPAT_TRACE").is_some();
-    let analysed: Vec<PackAnalysis> = packs
+    let cache = input
+        .analysis_cache_path
+        .as_deref()
+        .map(|path| AnalysisCache::load(path, input.game.id(), input.app_version.as_deref()));
+    if let (true, Some(cache)) = (tracing, cache.as_ref()) {
+        eprintln!("[compat] analysis cache: {} entries loaded", cache.len());
+    }
+    let analysed_with_cache: Vec<(PackAnalysis, Option<(PackIdentity, bool)>)> = packs
         .par_iter_mut()
         .enumerate()
         .map(|(i, pack)| {
             if report.cancelled() {
-                return PackAnalysis::default();
+                return (PackAnalysis::default(), None);
             }
             report.progress(i, max_index, &pack.name, "", CheckType::MissingKeys);
             let is_mod = i < mod_count;
@@ -154,23 +180,56 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
                 load_mod_tables(pack, schema);
             }
             let tables_ms = started.elapsed().as_millis();
-            let analysis = if is_mod || input.is_compat_checking_vanilla_packs {
-                analyse_pack(pack, is_wh3)
-            } else {
-                PackAnalysis::default()
+            let analysed = is_mod || input.is_compat_checking_vanilla_packs;
+            let identity = cache.as_ref().filter(|_| analysed && pack.reader.is_some()).and_then(|_| PackIdentity::of(&pack.path));
+            let cached = identity.as_ref().zip(cache.as_ref()).and_then(|(id, cache)| cache.lookup(id)).cloned();
+            let analysis_started = std::time::Instant::now();
+            let (analysis, stored) = match (cached, identity) {
+                (Some(analysis), Some(id)) => (analysis, Some((id, true))),
+                (_, id) if analysed => {
+                    let analysis = analyse_pack(pack, is_wh3);
+                    (analysis, id.map(|id| (id, false)))
+                }
+                _ => (PackAnalysis::default(), None),
             };
             if tracing {
+                let state = match (&stored, cache.is_some() && analysed) {
+                    (Some((_, true)), _) => "cache hit",
+                    (Some((_, false)), _) => "cache miss",
+                    (None, true) => "not cacheable",
+                    (None, false) => "no cache",
+                };
                 eprintln!(
-                    "[compat]   {}: tables {tables_ms} ms, analysis {} ms",
+                    "[compat]   {}: tables {tables_ms} ms, analysis {} ms ({state})",
                     pack.name,
-                    started.elapsed().as_millis() - tables_ms
+                    analysis_started.elapsed().as_millis()
                 );
             }
-            analysis
+            (analysis, stored)
         })
         .collect();
     check(report)?;
     trace.mark("per-pack tables and analysis");
+    let mut stats = RunStats::default();
+    let mut updates: Vec<(PackIdentity, Outcome)> = Vec::new();
+    let mut analysed: Vec<PackAnalysis> = Vec::with_capacity(analysed_with_cache.len());
+    for (analysis, stored) in analysed_with_cache {
+        match stored {
+            Some((id, true)) => {
+                stats.analysis_cache_hits += 1;
+                updates.push((id, Outcome::Hit));
+            }
+            Some((id, false)) => {
+                stats.analysis_cache_misses += 1;
+                // Stored only when the analysis had no read problem (a transient failure must not stick).
+                if analysis.warnings.is_empty() {
+                    updates.push((id, Outcome::Miss(analysis.clone())));
+                }
+            }
+            None => {}
+        }
+        analysed.push(analysis);
+    }
 
     // Vanilla tables: the full lazy read plan of the TypeScript loader (`getLazyCompatVanillaReadPlan`), every game.
     let mut vanilla_db_names: HashSet<String> = HashSet::new();
@@ -218,10 +277,8 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     let mut listeners = ListenerRegistry::default();
     let mut errors: OrderedMap<OrderedMap<Vec<FileAnalysisError>>> = OrderedMap::default();
     let mut file_refs: OrderedMap<OrderedMap<Vec<FileToFileReference>>> = OrderedMap::default();
-    let mut xml_fallback_files = Vec::new();
     for (pack, analysis) in packs.iter().zip(analysed) {
         warnings.extend(analysis.warnings);
-        xml_fallback_files.extend(analysis.xml_fallbacks);
         if is_wh3 {
             listeners.removed.extend(analysis.removed_listeners);
             listeners.add(&pack.name, analysis.listeners);
@@ -261,7 +318,23 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
     check(report)?;
     trace.mark("table collisions");
 
-    Ok(PackCollisions {
+    if let Some(mut cache) = cache {
+        cache.apply(updates, now_ms());
+        match cache.save() {
+            Ok(written) => stats.analysis_cache_written = written,
+            Err(message) => log::warn!("compat analysis cache not saved: {message}"),
+        }
+        if tracing {
+            eprintln!(
+                "[compat] analysis cache: {} hits, {} misses, {}",
+                stats.analysis_cache_hits,
+                stats.analysis_cache_misses,
+                if stats.analysis_cache_written { "written" } else { "unchanged" }
+            );
+        }
+    }
+
+    let result = PackCollisions {
         pack_file_collisions,
         pack_table_collisions,
         missing_table_references,
@@ -269,9 +342,9 @@ pub fn run(input: &CompatInput, report: &dyn Report) -> Result<PackCollisions, C
         script_listener_collisions,
         pack_file_analysis_errors: errors,
         missing_file_refs,
-        xml_fallback_files,
         load_warnings: warnings,
-    })
+    };
+    Ok((result, stats))
 }
 
 fn ordered_entry<'a, V: Default>(map: &'a mut OrderedMap<V>, key: &str) -> &'a mut V {

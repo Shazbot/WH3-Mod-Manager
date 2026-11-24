@@ -165,8 +165,6 @@ export interface XmlCheckError {
 export interface XmlCheckOutput {
   values?: string[];
   error?: XmlCheckError;
-  /** The JS validator would throw (TypeError) for this file: run the JavaScript path. */
-  fallback?: boolean;
 }
 /** Port of the parsing/validation in `appendToFileChecksRegistry` (fast-xml-parser 4.5.7). Parallel; sync. */
 export function checkXmlFiles(files: XmlFileInput[]): XmlCheckOutput[];

@@ -11,6 +11,7 @@ import { createHeadlessCommands } from "../../src/backend/headless";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
 import { makeRowFields } from "../../src/automation/tables";
+import { computeXmlCheckJs } from "../../src/modCompat/fileSyntaxChecks";
 import { emptyAllCompatDataCollections, getCompatData } from "../../src/modCompat/packFileCompatManager";
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import { readPack } from "../../src/packFileSerializer";
@@ -229,7 +230,7 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
     for (const line of summary.filter((l) => !l.startsWith("missingTableReferences")))
       expect(line).not.toMatch(/ts 0, rust 0/);
     expect(rustResult.missingTableReferences).toEqual({});
-    expect(rustResult.xmlFallbackFiles).toEqual([]);
+    expect("xmlFallbackFiles" in rustResult).toBe(false);
     expect(rustResult.loadWarnings).toEqual([]);
   });
 
@@ -460,6 +461,67 @@ describe.skipIf(!binding)("Rust compat_check, intentional differences from the l
     // Legacy goes through Number (2^53 + 1 -> 2^53); the exact codec keeps the decimal string.
     expect(byTable(tsResult, "big_tables")[0].value).toBe("9007199254740992");
     expect(byTable(rustResult as unknown as PackCollisions, "big_tables")[0].value).toBe("9007199254740993");
+  });
+});
+
+describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S1b-3a: no fallback)", () => {
+  // The pure fast-xml-parser reference (`computeXmlCheckJs`) throws a TypeError once an attribute is named
+  // `hasOwnProperty` (or a tag sibling follows a `hasOwnProperty` tag) and never reports a repeated `__proto__`
+  // attribute. Rust validates and extracts those files like any other. Decided by the user on 2026-11-24: an
+  // intentional difference from fast-xml-parser. The TypeScript compat path already goes through the same native
+  // XML check, so it agrees with Rust here; the JS reference is what differs, and each answer is pinned.
+  it("validates and extracts them like any other file", async () => {
+    const files = {
+      "ui\\own.xml": '<a hasOwnProperty="1" b="2"/>',
+      "ui\\dup.xml": '<a hasOwnProperty="1" hasOwnProperty="2"/>',
+      "ui\\proto_dup.xml": '<a __proto__="1" __proto__="2"/>',
+      "ui\\plain_dup.xml": '<a b="1" b="2"/>',
+      "models\\sibling.wsmodel": "<m><hasOwnProperty/><material>missing\\sibling.xml.material</material><toString/></m>",
+      "models\\plain.wsmodel": "<m><material>missing\\plain.xml.material</material></m>",
+    };
+    const a = await writePack(
+      "proto_a.pack",
+      Object.entries(files).map(([name, content]) => text(name, content)),
+    );
+    const { tsResult, rustResult } = await runBoth([a]);
+    const rust = rustResult as unknown as PackCollisions;
+    expect(compareCompat(tsResult as never, rust as never).differences).toEqual([]);
+    const errorsOf = (r: PackCollisions) =>
+      Object.fromEntries(
+        Object.entries(r.packFileAnalysisErrors["proto_a.pack"] ?? {}).map(([file, list]) => [
+          file,
+          list.map((e) => e.msg),
+        ]),
+      );
+    const refsOf = (r: PackCollisions) =>
+      Object.fromEntries(
+        Object.entries(r.missingFileRefs["proto_a.pack"] ?? {}).map(([file, list]) => [
+          file,
+          list.map((e) => e.reference),
+        ]),
+      );
+    // Rust: `hasOwnProperty` and `__proto__` are ordinary names, so duplicates are found and the sibling file's
+    // references are extracted.
+    expect(errorsOf(rust)).toEqual({
+      "ui\\dup.xml": ["Attribute 'hasOwnProperty' is repeated."],
+      "ui\\proto_dup.xml": ["Attribute '__proto__' is repeated."],
+      "ui\\plain_dup.xml": ["Attribute 'b' is repeated."],
+    });
+    expect(refsOf(rust)).toEqual({
+      "models\\sibling.wsmodel": ["missing\\sibling.xml.material"],
+      "models\\plain.wsmodel": ["missing\\plain.xml.material"],
+    });
+    expect("xmlFallbackFiles" in rustResult).toBe(false);
+    // fast-xml-parser itself: TypeError (`fallback`) for the first two and the wsmodel sibling case, no duplicate
+    // for `__proto__`; only the ordinary files give a verdict.
+    const js = (name: keyof typeof files) =>
+      computeXmlCheckJs(name.endsWith(".wsmodel") ? "wsmodel" : "xml", files[name]);
+    expect(js("ui\\own.xml").fallback).toBe(true);
+    expect(js("ui\\dup.xml").fallback).toBe(true);
+    expect(js("ui\\proto_dup.xml")).toEqual({});
+    expect(js("ui\\plain_dup.xml").error?.msg).toBe("Attribute 'b' is repeated.");
+    expect(js("models\\sibling.wsmodel").values).toBeUndefined();
+    expect(js("models\\plain.wsmodel").values).toEqual(["missing\\plain.xml.material"]);
   });
 });
 
