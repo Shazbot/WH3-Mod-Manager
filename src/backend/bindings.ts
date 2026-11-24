@@ -71,6 +71,20 @@ export type DbRefOrigin = {
 	originFileSuffix: string,
 };
 
+export type DbResult = {
+	packPath: string,
+	packLabel: string,
+	packedFilePath: string,
+	dbName: string,
+	dbSubname: string,
+	dbFolder: string,
+	columnName: string,
+	rowIndex: number,
+	value: string,
+	matchStart: number,
+	matchEnd: number,
+};
+
 /**  Pilot event of `dev_ticker`. */
 export type DevTick = {
 	requestId: string | null,
@@ -99,6 +113,65 @@ export type FileToFileReference = {
 	packName: string,
 	packFileName: string,
 };
+
+export type GlobalSearchArgs = {
+	/**  Echoed on every event and in the response, so a stale run can be ignored. */
+	searchId: string,
+	query: string,
+	caseSensitive?: boolean,
+	regex?: boolean,
+	locSearchIn?: LocSearchIn | null,
+	maxResults?: number | null,
+	maxResultsPerTarget?: number | null,
+	maxResultsPerFile?: number | null,
+	maxFileBytes?: number | null,
+	/**  Resolved by the TypeScript `resolveSearchTargets` (it needs the app's catalog), in search order. */
+	targets: SearchTarget[],
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  `schema_<game>.json.zst`; needed to search the DB tables of a pack. Without it every table counts as having no schema. */
+	schemaPath?: string | null,
+	/**  The vanilla DB cache (`WDBC`). A missing or unusable one gives the "Base game DB cache unavailable." warning. */
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`). */
+	vanillaLocCachePath?: string | null,
+	/**  The vanilla pack file index (`WVPI`). */
+	vanillaPackIndexPath?: string | null,
+	/**  `getVanillaPackPathsInLoadOrder()`. */
+	vanillaPackPathsInLoadOrder?: string[],
+	/**  Test seam: rigid model scan window in bytes (default 4 MiB). */
+	byteScanChunkBytes?: number | null,
+	/**  Test seam: rigid model scan window overlap in bytes (default 64 KiB). */
+	byteScanOverlapBytes?: number | null,
+};
+
+/**  `GlobalSearchProgress`. */
+export type GlobalSearchProgressEvent = {
+	requestId: string | null,
+	searchId: string,
+} & SearchProgress;
+
+/**  `GlobalSearchResultBatch`: up to 200 results, or whatever arrived in 250 ms. */
+export type GlobalSearchResultsEvent = {
+	requestId: string | null,
+	searchId: string,
+	results: SearchResult[],
+};
+
+export type LocResult = {
+	packPath: string,
+	packLabel: string,
+	filePath: string,
+	key: string,
+	value: string,
+	matchedIn: MatchedIn,
+	matchStart: number,
+	matchEnd: number,
+};
+
+export type LocSearchIn = "keys" | "values" | "both";
+
+export type MatchedIn = "key" | "value";
 
 export type NativeStatus = {
 	version: string,
@@ -168,6 +241,28 @@ export type PathFilter = {
 	excludeBranches?: string[] | null,
 };
 
+export type ResultCounts = {
+	db: number,
+	loc: number,
+	text: number,
+	rigidModel: number,
+};
+
+export type ResultKind = "db" | "loc" | "text" | "rigidModel";
+
+export type RigidEncoding = "utf8" | "utf16le";
+
+export type RigidModelResult = {
+	packPath: string,
+	packLabel: string,
+	filePath: string,
+	offset: number,
+	encoding: RigidEncoding,
+	excerpt: string,
+	matchStartInExcerpt: number,
+	matchEndInExcerpt: number,
+};
+
 /**  `position` is the UTF-16 index of the match, a JS number. */
 export type ScriptListener = {
 	value: string,
@@ -183,6 +278,75 @@ export type ScriptListenerCollision = {
 	firstPackName: string,
 	secondPackName?: string | null,
 	hasRemoveListener: boolean,
+};
+
+/**  `GlobalSearchProgress` without the ids the transport adds. */
+export type SearchProgress = {
+	stage: Stage,
+	targetsDone: number,
+	targetsTotal: number,
+	filesScanned: number,
+	currentLabel?: string | null,
+	resultCount: number,
+	elapsedMs: number | null,
+};
+
+export type SearchResponse = {
+	success: boolean,
+	searchId: string,
+	canceled: boolean,
+	truncated: boolean,
+	results: SearchResult[],
+	counts: ResultCounts,
+	targetsSearched: number,
+	filesScanned: number,
+	skippedFiles: SkippedFile[],
+	warnings: string[],
+	elapsedMs: number | null,
+	error?: string | null,
+};
+
+export type SearchResult = {
+	kind: "db",
+} & DbResult | {
+	kind: "loc",
+} & LocResult | {
+	kind: "text",
+} & TextResult | {
+	kind: "rigidModel",
+} & RigidModelResult;
+
+/**  One search target, already resolved by the TypeScript `resolveSearchTargets` (it needs the app's catalog). */
+export type SearchTarget = {
+	kind: TargetKind,
+	path?: string | null,
+	label: string,
+	kinds: ResultKind[],
+	hasUnsavedChanges?: boolean | null,
+};
+
+export type SkipReason = "tooLarge" | "unreadable";
+
+export type SkippedFile = {
+	packPath: string,
+	filePath: string,
+	reason: SkipReason,
+};
+
+export type Stage = "planning" | "vanillaDb" | "vanillaLoc" | "pack" | "done";
+
+export type TargetKind = "vanilla" | "pack";
+
+export type TextResult = {
+	packPath: string,
+	packLabel: string,
+	filePath: string,
+	line: number,
+	column: number,
+	offset: number,
+	excerpt: string,
+	matchStartInExcerpt: number,
+	matchEndInExcerpt: number,
 };
 
 /**
@@ -509,6 +673,7 @@ export type CommandTransport = (name: string, argsJson: string, requestId?: stri
 export const COMMAND_NAMES = [
   "compat_check",
   "dev_ticker",
+  "global_search",
   "native_status",
   "vanilla_cache_close",
   "vanilla_db_cache_column",
@@ -539,6 +704,7 @@ export const COMMAND_NAMES = [
 export interface Commands {
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
+  globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
   vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
@@ -571,6 +737,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
+  globalSearch: async (args, requestId) =>
+    JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   vanillaCacheClose: async (args, requestId) =>
@@ -626,9 +794,13 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 export const EVENT_NAMES = [
   "compat_progress",
   "dev_tick",
+  "global_search_progress",
+  "global_search_results",
 ] as const;
 
 export interface BackendEvents {
   compat_progress: CompatProgress;
   dev_tick: DevTick;
+  global_search_progress: GlobalSearchProgressEvent;
+  global_search_results: GlobalSearchResultsEvent;
 }

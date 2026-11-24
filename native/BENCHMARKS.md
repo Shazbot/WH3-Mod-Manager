@@ -247,3 +247,19 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 `WHMM_COMPAT_TRACE=1`, default scenario: "per-pack tables and analysis" 1,340 ms cold, 298 ms warm (what remains is the mods' table parsing); the other phases are unchanged (vanilla tables 150 ms, table references 470 to 640 ms, collisions 100 ms). With the vanilla option on, the per-pack phase drops from about 6.5 s to the same 0.3 s, so the run is bounded by table references and the collision checks.
 
 **Note (S1b-3b):** every TypeScript row in this file (the XML check JS path, the DB reference loop oracle, `luaparse`, `getCompatData`, `loadCompatPacks`) measured code that has since been deleted. The numbers are historical and cannot be reproduced; only the Rust rows can be re-measured (`compatRustParity.node.test.ts` logs the Rust timings).
+
+## Global search engine (S2a)
+
+`WHMM_FIDELITY=1 vitest test/globalSearch/rustParityFidelity.node.test.ts`. The whole run, as the IPC handler does it: `runGlobalSearch` (real `readPack`, real `forEachPackedFileBuffer`, TypeScript vanilla readers over the app's own pack index and loc cache and a DB cache built into temp; **no M5 pre-filter**, which the handler adds in production) against the `global_search` command, on the 14 profiling mods plus the base game (271 packs). Release addon, one machine, one run each (noisy: the machine was otherwise idle but disk caches were warm). Every scenario returned identical responses (see `docs/NATIVE.md`); this is the first whole-run baseline, there was none before.
+
+| Scenario | Results | TS ms | Rust ms | Speed-up |
+| --- | --- | --- | --- | --- |
+| `faction`, `wh3_main`, `xml` (hit the 5000 / 1000 limits early) | 5000 | 940 to 1600 | 600 to 990 | 1.5 to 1.8x |
+| No match (`SetCampaignAI`, long s, Kelvin, CJK, absent) | 0 | 5400 to 8400 | 3800 to 5200 | 1.0 to 2.2x |
+| `faction`, no limits | 385,687 | 7,964 | 6,768 | 1.2x |
+| Regex `wh3_main_\w+_hu\w*`, `campaign$`, `(?:a\|b)ttle_\d+`, `^faction` (limits) | 1,000 to 3,400 | 5,200 to 6,300 | 6,000 to 9,000 | 0.7 to 1.0x |
+| Regex `wh3_main_\w+`, no limits | 395,024 | 14,275 | 15,083 | 0.9x |
+| Rigid models, vanilla, `wh3_main` case sensitive | 294 | 87,839 | 36,762 | 2.4x |
+| Whole file (52 scenarios) | | 232 s | 175 s | 1.3x |
+
+Reading: a search that scans every vanilla text file is dominated by reading and decompressing about 100k payloads, which both engines do with the same codecs, so the engine itself only buys 1.0 to 2x there. Rigid models (200 MiB decoded three ways per window) gain most. **Regex is not faster**: `regress` is a backtracking interpreter and V8's irregexp is faster on these patterns, so regex runs are 0.7 to 1.0x. Literal case insensitive search uses its own canonical-unit scan and is not affected. Candidates if S2b needs more: a literal prefix prefilter for regex (extract the required literal and skip files without it, as M5 does for literals), and overlapping file reads with scanning.

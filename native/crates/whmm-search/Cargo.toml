@@ -1,0 +1,18 @@
+[package]
+name = "whmm-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+whmm-core = { path = "../whmm-core" }
+whmm-compat = { path = "../whmm-compat" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+rayon = "1"
+log = "0.4"
+# ECMAScript regex engine (S2a decision, 2026-11-24). Exact pin. `utf16` adds `find_from_ucs2`, matching over UTF-16 code
+# units like a non-unicode JS RegExp.
+regress = { version = "=0.12.0", features = ["utf16"] }

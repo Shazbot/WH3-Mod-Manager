@@ -257,6 +257,60 @@ impl VanillaLocCache {
         }))
     }
 
+    /// `forEachEntry`: one linear walk in rank order (keys decode forward from byte 0, values are read in batches of at
+    /// most `batch_bytes`). `visit(key, value, rank, source label, row index)` returns `false` to stop. `entries` decodes
+    /// from the start for every page, so it is quadratic over a whole walk; this one is linear.
+    pub fn for_each_entry(
+        &self,
+        batch_bytes: u64,
+        mut visit: impl FnMut(&[u16], &str, u32, Option<&str>, u32) -> bool,
+    ) -> Result<(), String> {
+        let count = self.count as usize;
+        if count == 0 {
+            return Ok(());
+        }
+        let safe_batch = batch_bytes.max(1);
+        let mut key_offset = Some(0usize);
+        let mut key: Vec<u16> = Vec::new();
+        let mut batch_start = 0usize;
+        while batch_start < count {
+            let mut batch_end = batch_start + 1;
+            while batch_end < count
+                && i64::from(self.value_offsets[batch_end + 1]) - i64::from(self.value_offsets[batch_start]) <= safe_batch as i64
+            {
+                batch_end += 1;
+            }
+            // One contiguous read when the batch's offsets are ascending and inside the file; otherwise value by value.
+            let slice = &self.value_offsets[batch_start..=batch_end];
+            let first = u64::from(slice[0]);
+            let last = u64::from(slice[slice.len() - 1]);
+            let ascending = slice.windows(2).all(|w| w[0] <= w[1]);
+            let blob = if ascending && self.value_blob_offset + last <= self.source.size() {
+                Some(self.source.read_at(self.value_blob_offset + first, (last - first) as usize).map_err(|e| format!("vanilla loc cache read failed: {e}"))?)
+            } else {
+                None
+            };
+            for rank in batch_start..batch_end {
+                key_offset = front_coded_step(&self.key_bytes, key_offset, &mut key);
+                let value = match &blob {
+                    Some(bytes) => {
+                        let start = (u64::from(self.value_offsets[rank]) - first) as usize;
+                        let stop = (u64::from(self.value_offsets[rank + 1]) - first) as usize;
+                        String::from_utf8_lossy(&bytes[start..stop]).into_owned()
+                    }
+                    None => self.value_at(rank)?,
+                };
+                let id = self.source_ids[rank];
+                let label = if id == NO_SOURCE { None } else { self.source_labels.get(id as usize).map(String::as_str) };
+                if !visit(&key, &value, rank as u32, label, self.row_indices[rank]) {
+                    return Ok(());
+                }
+            }
+            batch_start = batch_end;
+        }
+        Ok(())
+    }
+
     /// Entries `[offset, offset + limit)` in key order (the order `forEachEntry` visits).
     pub fn entries(&self, offset: usize, limit: usize) -> Result<Vec<LocEntry>, String> {
         let count = self.count as usize;
@@ -390,6 +444,45 @@ mod tests {
         assert_eq!(cache.get("c").unwrap(), None);
         let entry = cache.get_entry("b").unwrap().unwrap();
         assert_eq!((entry.source_label, entry.row_index), (None, UNKNOWN_ROW_INDEX));
+    }
+
+    #[test]
+    fn for_each_entry_walks_linearly_in_rank_order_with_any_batch_size() {
+        let mut entries: Vec<(String, String, Option<&str>, u32)> = vec![
+            (format!("astral_{ASTRAL}"), "a\u{feff}stral".into(), Some("p\0a.loc"), 1),
+            (format!("bmp_{BMP_HIGH}"), "bmp".into(), None, 2),
+            ("empty_value".into(), "".into(), Some("p\0b.loc"), 4),
+        ];
+        for i in 0..40 {
+            entries.push((format!("k{i:03}"), format!("value {i}"), Some("p\0c.loc"), 10 + i));
+        }
+        let borrowed: Vec<(&str, &str, Option<&str>, u32)> =
+            entries.iter().map(|(k, v, l, r)| (k.as_str(), v.as_str(), *l, *r)).collect();
+        let cache = VanillaLocCache::open_bytes(assemble(&borrowed)).unwrap();
+        let expected = cache.entries(0, usize::MAX).unwrap();
+        assert_eq!(expected.len(), entries.len());
+        for batch in [1u64, 7, 64, 1 << 20] {
+            let mut seen = Vec::new();
+            cache
+                .for_each_entry(batch, |key, value, rank, label, row| {
+                    seen.push(LocEntry {
+                        key: String::from_utf16_lossy(key),
+                        value: value.to_string(),
+                        rank,
+                        source_label: label.map(str::to_string),
+                        row_index: row,
+                    });
+                    true
+                })
+                .unwrap();
+            assert_eq!(seen, expected, "batch {batch}");
+        }
+        // returning false stops the walk
+        let mut count = 0;
+        cache.for_each_entry(16, |_, _, _, _, _| { count += 1; count < 5 }).unwrap();
+        assert_eq!(count, 5);
+        // a BOM in a value is kept (the TypeScript decoder uses ignoreBOM)
+        assert!(expected.iter().any(|e| e.value == "a\u{feff}stral"));
     }
 
     #[test]

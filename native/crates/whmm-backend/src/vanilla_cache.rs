@@ -109,7 +109,7 @@ fn open_loc(path: &str) -> Result<Result<VanillaLocCache, String>, CommandError>
 
 /// The open DB reader for `path`: reused while the file is unchanged, reopened (with the identity it was opened
 /// with) when its size or mtime moved, opened without an identity when never opened.
-fn db_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaDbCache>, CommandError> {
+pub(crate) fn db_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaDbCache>, CommandError> {
     let key = registry_key(path);
     let stamp = file_stamp(Path::new(path));
     let existing = registry.get(&key);
@@ -132,7 +132,7 @@ fn db_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaDbCache>
     }
 }
 
-fn loc_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaLocCache>, CommandError> {
+pub(crate) fn loc_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaLocCache>, CommandError> {
     let key = registry_key(path);
     let stamp = file_stamp(Path::new(path));
     if let Some(Entry { reader: Reader::Loc(reader), stamp: opened, .. }) = registry.get(&key) {

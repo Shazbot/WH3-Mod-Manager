@@ -79,7 +79,7 @@ fn schema_cache() -> &'static SchemaCache {
 }
 
 /// The bundled schema, parsed once per file stamp.
-fn load_schema(path: &str) -> Result<Arc<Schema>, CommandError> {
+pub(crate) fn load_schema(path: &str) -> Result<Arc<Schema>, CommandError> {
     let stamp: SchemaStamp = std::fs::metadata(path)
         .map(|m| (m.len(), m.modified().ok()))
         .map_err(|e| CommandError::invalid_args(format!("Cannot read schema {path}: {e}")))?;

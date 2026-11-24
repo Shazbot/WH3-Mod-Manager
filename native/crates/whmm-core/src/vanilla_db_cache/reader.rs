@@ -796,6 +796,15 @@ impl VanillaDbCache {
         }
     }
 
+    /// `getColumnPoolIdsPerRow`: one pool id per row of a string column; `None` for an unknown table or column or a
+    /// column that is not a string.
+    pub fn column_pool_ids_per_row(&self, packed_file_path: &str, column_name: &str) -> Result<Option<Arc<Vec<u32>>>, ReadError> {
+        match self.find(packed_file_path, column_name) {
+            Some((table, column)) if is_string_type(&column.field_type) => self.pool_ids_for(table, column).map(Some),
+            _ => Ok(None),
+        }
+    }
+
     /// `getColumnNumbers`: `None` for an unknown table or column or a string column. I64 goes through `Number`.
     pub fn column_numbers(&self, packed_file_path: &str, column_name: &str) -> Result<Option<Arc<Vec<f64>>>, ReadError> {
         match self.find(packed_file_path, column_name) {
@@ -932,6 +941,89 @@ impl VanillaDbCache {
             columns.push((column.name.clone(), typed));
         }
         Ok(Some(TypedTable { row_count, columns }))
+    }
+}
+
+/// One matching cell of `search_pool`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PoolMatch {
+    pub packed_file_path: String,
+    pub column_name: String,
+    pub row_index: u32,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PoolSearch {
+    pub matches: Vec<PoolMatch>,
+    /// The search stopped at `max_results` (set as soon as the count reaches it, without a look ahead).
+    pub truncated: bool,
+    pub canceled: bool,
+    pub db_pack_path: String,
+}
+
+impl VanillaDbCache {
+    /// `searchVanillaDbCache` with `matchesPoolValue` (what the global search always passes): one pass over the string
+    /// pool collects the ids `matches` accepts, then every string column of every table is walked in meta order, row by
+    /// row, so matches are column major within a table. The dictionary probe of the TypeScript only skips columns that
+    /// cannot match; the output is the same. `cancelled` is polled every 4096 pool values and rows.
+    pub fn search_pool(
+        &self,
+        mut matches: impl FnMut(&str) -> bool,
+        max_results: f64,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<PoolSearch, ReadError> {
+        let db_pack_path = self.meta.db_pack_path.clone().unwrap_or_default();
+        let done = |matches, truncated, canceled| PoolSearch { matches, truncated, canceled, db_pack_path: db_pack_path.clone() };
+        let mut matching = vec![false; self.meta.pool.count as usize];
+        let (mut any, mut canceled, mut seen) = (false, false, 0usize);
+        self.for_each_pool_value(|value, id| {
+            if seen % 4096 == 0 && cancelled() {
+                canceled = true;
+                return false;
+            }
+            seen += 1;
+            if matches(value) {
+                if let Some(slot) = matching.get_mut(id as usize) {
+                    *slot = true;
+                    any = true;
+                }
+            }
+            true
+        })?;
+        if canceled {
+            return Ok(done(Vec::new(), false, true));
+        }
+        if !any {
+            return Ok(done(Vec::new(), false, false));
+        }
+        let mut found = Vec::new();
+        for table in &self.meta.tables {
+            if cancelled() {
+                return Ok(done(found, false, true));
+            }
+            for column in &table.columns {
+                let Some(per_row) = self.column_pool_ids_per_row(&table.packed_file_path, &column.name)? else { continue };
+                for (row, &id) in per_row.iter().enumerate() {
+                    if row % 4096 == 0 && cancelled() {
+                        return Ok(done(found, false, true));
+                    }
+                    if !matching.get(id as usize).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    found.push(PoolMatch {
+                        packed_file_path: table.packed_file_path.clone(),
+                        column_name: column.name.clone(),
+                        row_index: row as u32,
+                        value: self.resolve_pool_value(id)?.unwrap_or_default(),
+                    });
+                    if found.len() as f64 >= max_results {
+                        return Ok(done(found, true, false));
+                    }
+                }
+            }
+        }
+        Ok(done(found, false, false))
     }
 }
 

@@ -723,6 +723,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "regress"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1041,6 +1050,7 @@ dependencies = [
  "tokio",
  "whmm-compat",
  "whmm-core",
+ "whmm-search",
 ]
 
 [[package]]
@@ -1090,6 +1100,20 @@ dependencies = [
  "whmm-backend",
  "whmm-core",
  "whmm-esf",
+]
+
+[[package]]
+name = "whmm-search"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "rayon",
+ "regress",
+ "serde",
+ "serde_json",
+ "specta",
+ "whmm-compat",
+ "whmm-core",
 ]
 
 [[package]]

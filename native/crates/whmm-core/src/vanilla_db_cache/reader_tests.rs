@@ -279,6 +279,50 @@ fn reads_typed_rows_columns_and_pool() {
 }
 
 #[test]
+fn per_row_pool_ids_of_string_columns() {
+    let built = sample();
+    let cache = open(&built);
+    let path = "db\\sample_tables\\data__";
+    // pool: "" = 0, "a" = 1, "b<astral>" = 2, U+FF61 = 3
+    assert_eq!(*cache.column_pool_ids_per_row(path, "key").unwrap().unwrap(), [1, 2, 0]);
+    assert_eq!(*cache.column_pool_ids_per_row(path, "opt").unwrap().unwrap(), [1, 0, 3]);
+    assert!(cache.column_pool_ids_per_row(path, "flag").unwrap().is_none());
+    assert!(cache.column_pool_ids_per_row(path, "nope").unwrap().is_none());
+    assert!(cache.column_pool_ids_per_row("db\\none\\data__", "key").unwrap().is_none());
+}
+
+#[test]
+fn pool_search_walks_the_pool_then_columns_in_order() {
+    let built = sample();
+    let cache = open(&built);
+    let path = "db\\sample_tables\\data__";
+    // "a" is pool id 1 and appears in `key` row 0 and `opt` row 0; columns are walked in meta order (key, then opt)
+    let found = cache.search_pool(|v| v == "a", 10.0, || false).unwrap();
+    let cells: Vec<_> = found.matches.iter().map(|m| (m.column_name.as_str(), m.row_index, m.value.as_str())).collect();
+    assert_eq!(cells, [("key", 0, "a"), ("opt", 0, "a")]);
+    assert!(!found.truncated && !found.canceled);
+    assert!(found.matches.iter().all(|m| m.packed_file_path == path));
+    // the empty string is id 0: key row 2 and opt row 1 (an absent optional string is stored as the empty string)
+    let found = cache.search_pool(|v| v.is_empty(), 10.0, || false).unwrap();
+    let cells: Vec<_> = found.matches.iter().map(|m| (m.column_name.as_str(), m.row_index)).collect();
+    assert_eq!(cells, [("key", 2), ("opt", 1)]);
+    // truncated as soon as the count reaches the limit, with no look ahead (exactly two matches, limit two)
+    let found = cache.search_pool(|v| v == "a", 2.0, || false).unwrap();
+    assert_eq!((found.matches.len(), found.truncated), (2, true));
+    let found = cache.search_pool(|v| v == "a", 3.0, || false).unwrap();
+    assert_eq!((found.matches.len(), found.truncated), (2, false));
+    // nothing matches
+    let found = cache.search_pool(|v| v == "zzz", 10.0, || false).unwrap();
+    assert!(found.matches.is_empty() && !found.truncated && !found.canceled);
+    // cancelled on the first poll
+    let found = cache.search_pool(|_| true, 10.0, || true).unwrap();
+    assert!(found.canceled && found.matches.is_empty());
+    // a limit of 0 still keeps the first match, then reports truncated
+    let found = cache.search_pool(|v| v == "a", 0.0, || false).unwrap();
+    assert_eq!((found.matches.len(), found.truncated), (1, true));
+}
+
+#[test]
 fn identity_and_header_misses() {
     let built = sample();
     let mut other = built.identity.clone();

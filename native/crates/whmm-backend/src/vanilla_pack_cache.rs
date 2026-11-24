@@ -37,7 +37,7 @@ fn open_failure(path: &str, failure: OpenFailure) -> Result<String, CommandError
 
 /// The open index for `path`: reused while the file is unchanged, reopened (with the identity it was opened with)
 /// when its size or mtime moved, opened without an identity when never opened.
-fn index_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaPackIndex>, CommandError> {
+pub(crate) fn index_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaPackIndex>, CommandError> {
     let key = registry_key(path);
     let stamp = file_stamp(Path::new(path));
     let existing = registry.get(&key);

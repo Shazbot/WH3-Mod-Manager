@@ -40,5 +40,8 @@ fn info<E: BackendEvent>() -> EventInfo {
 
 /// Every event the backend can emit.
 pub fn all_events() -> Vec<EventInfo> {
-    vec![info::<DevTick>(), info::<crate::compat::CompatProgress>()]
+    vec![info::<DevTick>(), info::<crate::compat::CompatProgress>(),
+        info::<crate::search::GlobalSearchProgressEvent>(),
+        info::<crate::search::GlobalSearchResultsEvent>(),
+    ]
 }
