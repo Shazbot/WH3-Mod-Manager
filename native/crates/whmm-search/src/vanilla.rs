@@ -1,8 +1,8 @@
-//! The base game sources: the vanilla DB cache (`vanillaDbCache/search.ts`), the loc cache and the pack file index.
+//! The base game sources: the vanilla DB cache (the retired `vanillaDbCache/search.ts`), the loc cache and the pack file index.
 use std::collections::{HashMap, HashSet};
 
 use whmm_core::pack::{PackReader, DEFAULT_MAX_INDEX_BYTES};
-use whmm_core::search_prefilter::{is_text_path, normalize_name};
+use whmm_core::search_text::{is_text_path, normalize_name};
 use whmm_core::vanilla_pack_index::query::files_matching;
 use whmm_core::vanilla_pack_index::units_to_string;
 

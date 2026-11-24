@@ -39,7 +39,7 @@ Counts in this document come from the source as of 2026-10-26:
 
 **Progress and cancel.** Long-running work starts with `invoke`, which resolves when the work finishes. Progress goes back to the requesting window with `event.sender.send`, and a separate `send` channel cancels. Examples:
 
-- `runGlobalSearch` + `setGlobalSearchProgress` / `setGlobalSearchResults` + `cancelGlobalSearch`
+- `runGlobalSearch` + `setGlobalSearchProgress` / `setGlobalSearchResults` + `cancelGlobalSearch` (backed by the Rust `global_search` backend command since S2b: the handler resolves the targets, makes the vanilla caches current, calls the command with a request id and forwards its main-only `global_search_progress` / `global_search_results` events to the asking window as these two channels; see `docs/NATIVE.md`, "S2b")
 - `startCompressionAnalysis` + `compressionAnalysisProgress` + `cancelCompressionAnalysis`
 - `executeDBDuplication` + `setDBDuplicationProgress` + `cancelDBDuplication`
 - `startGame` + `workshopModStagingProgress` + `cancelWorkshopModStaging`

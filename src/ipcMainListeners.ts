@@ -157,10 +157,15 @@ import {
   EXACT_VANILLA_LOC_SOURCE_FORMAT,
   indexExactVanillaLocPackSet,
 } from "./vanillaLocCache/exactSource";
-import { createNativePackPrefilter } from "./globalSearch/nativePrefilter";
-import { runGlobalSearch, type GlobalSearchRunDeps } from "./globalSearch/run";
+import { resolveSearchTargets } from "./globalSearch/plan";
 import { createProgressThrottle } from "./globalSearch/progressThrottle";
-import type { GlobalSearchRequest, GlobalSearchResponse } from "./globalSearch/types";
+import type {
+  GlobalSearchProgress,
+  GlobalSearchRequest,
+  GlobalSearchResponse,
+  GlobalSearchResultBatch,
+} from "./globalSearch/types";
+import { getVanillaLocCacheFilePath } from "./vanillaLocCache/identity";
 import {
   clearVisualsMemoryCache,
   createEmptyVisualsDataCache,
@@ -202,7 +207,6 @@ import {
   getVanillaDbCacheFilePath,
   getVanillaDbCacheReader,
   readVanillaTablesAsTypedRows,
-  searchVanillaDb,
   type VanillaDbCacheTypedRead,
 } from "./vanillaDbCache/store";
 import {
@@ -381,7 +385,7 @@ import {
   selectVanillaPacksHoldingFiles,
   selectVanillaPacksHoldingTables,
 } from "./vanillaPackIndex/select";
-import { getVanillaPackIndex } from "./vanillaPackIndex/store";
+import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import {
   getPackedFileNamesFromCacheEntry,
@@ -409,7 +413,6 @@ import {
   SupportedLanguage,
 } from "./supportedGames";
 import { tryOpenFile } from "./utility/fileHelpers";
-import getPackTableData from "./utility/frontend/packDataHandling";
 import { findLatestScriptLog } from "./utility/logPaths";
 import {
   decodePackedTextBuffer,
@@ -452,6 +455,14 @@ import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/option
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
 import { createMainCommands, getMainBackend, registerBackendIpc, subscribeBackendEvents } from "./backend/main";
+import {
+  buildGlobalSearchArgs,
+  canceledGlobalSearchResponse,
+  createGlobalSearchEventListener,
+  failedGlobalSearchResponse,
+  toGlobalSearchResponse,
+  vanillaSourcesNeeded,
+} from "./backend/globalSearch";
 import { BackendCommandError } from "./backend/client";
 import {
   buildCompatCheckArgs,
@@ -903,10 +914,22 @@ interface ActiveWorkshopStagingRun {
 let foregroundOptimizerStatus:
   ((status: import("./workshopModOptimizer/background").BackgroundStatus) => void) | undefined;
 let activeWorkshopStagingRun: ActiveWorkshopStagingRun | undefined;
-const globalSearchCancelStateByWebContentsId = new Map<
-  number,
-  { canceled: boolean; done?: Promise<GlobalSearchResponse> }
->();
+interface GlobalSearchRunState {
+  canceled: boolean;
+  /** The `global_search` request id the backend run is cancelled by. */
+  requestId: string;
+  done?: Promise<GlobalSearchResponse>;
+}
+const globalSearchCancelStateByWebContentsId = new Map<number, GlobalSearchRunState>();
+/** Stops one search: the flag stops the preparation, the request id cancels the Rust run (a no-op before it starts). */
+const cancelGlobalSearchRun = (state: GlobalSearchRunState) => {
+  state.canceled = true;
+  try {
+    getMainBackend().cancel(state.requestId);
+  } catch {
+    // No addon: nothing is running.
+  }
+};
 
 const workshopStagingProgressChannel = "workshopModStagingProgress";
 /** The savings line of the latest launch that optimized mods, kept for the options drawer. */
@@ -1237,33 +1260,6 @@ const sendAssetEditorOpenRequest = async (args: {
     });
   });
 };
-/**
- * Every loc entry in a pack, one at a time.
- *
- * The same walk `getLocsTrie` does, without building the trie: feeding a cache builder through a
- * trie would pay ~97 MB of node overhead to produce something it immediately flattens again.
- */
-export const forEachPackLocEntry = (
-  pack: Pack,
-  visit: (key: string, value: string, locFileName: string, rowIndex: number) => boolean | void,
-) => {
-  const locPackedFiles = Object.values(pack.packedFiles).filter((packedFile) => packedFile.name.endsWith(".loc"));
-  const packViewData = getPackViewData(pack, undefined, true);
-  if (!packViewData) return;
-  for (const packedFile of locPackedFiles) {
-    const data = getPackTableData(packedFile.name, packViewData);
-    if (!data) continue;
-    let fileRowIndex = 0;
-    for (const rows of Object.values(data)) {
-      for (const row of rows) {
-        const rowIndex = fileRowIndex++;
-        const locKey = row[0] as string;
-        if (locKey && visit(locKey, row[1] as string, packedFile.name, rowIndex) === false) return;
-      }
-    }
-  }
-};
-
 /**
  * Icons a tooltip turned out to need that the feature's initial sweep did not cover.
  *
@@ -8888,7 +8884,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("cancelGlobalSearch", (event) => {
     const state = globalSearchCancelStateByWebContentsId.get(event.sender.id);
-    if (state) state.canceled = true;
+    if (state) cancelGlobalSearchRun(state);
   });
   ipcMain.handle("runGlobalSearch", async (event, request: GlobalSearchRequest): Promise<GlobalSearchResponse> => {
     const webContentsId = event.sender.id;
@@ -8909,7 +8905,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       await previousStart;
       const previous = globalSearchCancelStateByWebContentsId.get(webContentsId);
       if (previous) {
-        previous.canceled = true;
+        cancelGlobalSearchRun(previous);
         if (previous.done) await previous.done;
       }
     } catch (error) {
@@ -8920,7 +8916,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       throw error;
     }
 
-    const cancelState: { canceled: boolean; done?: Promise<GlobalSearchResponse> } = { canceled: false };
+    // The `global_search` request id: a newer search, "stop" and a closing viewer cancel the backend run by it.
+    const cancelState: GlobalSearchRunState = { canceled: false, requestId: randomUUID() };
     globalSearchCancelStateByWebContentsId.set(webContentsId, cancelState);
     let resolveDone!: (response: GlobalSearchResponse) => void;
     cancelState.done = new Promise<GlobalSearchResponse>((resolve) => {
@@ -8930,7 +8927,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (globalSearchStartLockByWebContentsId.get(webContentsId) === startLock) {
       globalSearchStartLockByWebContentsId.delete(webContentsId);
     }
-    const progressThrottle = createProgressThrottle<Parameters<GlobalSearchRunDeps["report"]>[0]>({
+    const progressThrottle = createProgressThrottle<GlobalSearchProgress>({
       isTerminal: (progress) => progress.stage === "done",
       deliver: (progress) => {
         if (event.sender.isDestroyed()) return;
@@ -8941,8 +8938,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
       },
     });
-    const sendProgress = (progress: Parameters<GlobalSearchRunDeps["report"]>[0]) => progressThrottle.send(progress);
-    const sendResults = (batch: Parameters<GlobalSearchRunDeps["emit"]>[0]) => {
+    const sendProgress = (progress: GlobalSearchProgress) => progressThrottle.send(progress);
+    const sendResults = (batch: GlobalSearchResultBatch) => {
       if (event.sender.isDestroyed()) return;
       try {
         event.sender.send("setGlobalSearchResults", batch);
@@ -8951,6 +8948,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     };
 
+    let unsubscribe: (() => void) | undefined;
+    let cancelWatchdog: ReturnType<typeof setInterval> | undefined;
+    let finalResponse: GlobalSearchResponse | undefined;
     try {
       const mods =
         appData.allMods.length > 0
@@ -8986,93 +8986,96 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             hasUnsavedChanges: hasUnsavedChanges(mod.path),
           })),
       };
-      /** The search reads packs the viewer and mod list may also be reading, so it waits its turn. */
-      const readPackAfterInFlight = async (packPath: string, packReadingOptions: PackReadingOptions) => {
-        await packReads.waitUntilFree(packPath);
-        return readPackRegistered(packPath, packReadingOptions);
-      };
-      const getVanillaLocReader = async () => {
-        const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-        if (!dataFolder) return undefined;
-        const packPaths = getVanillaLocalisationPackPaths(dataFolder);
-        if (cancelState.canceled) return undefined;
-        try {
-          const exactPackSet = indexExactVanillaLocPackSet(packPaths, appData.currentGame, "gui");
-          if (cancelState.canceled) return undefined;
-          return openOrBuildVanillaLocCache({
-            userDataPath: app.getPath("userData"),
-            game: appData.currentGame,
-            packPaths,
-            sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-            decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-            orderFingerprint: exactPackSet.orderFingerprint,
-            shouldCancel: () => cancelState.canceled,
-            packSet: exactPackSet,
-          });
-        } catch (error) {
-          if (!cancelState.canceled) console.log("vanilla loc cache: exact source unavailable", error);
-          return undefined;
+      const targets = resolveSearchTargets(request, catalog);
+      const game = appData.currentGame;
+      const needed = vanillaSourcesNeeded(targets);
+
+      // The vanilla caches the Rust search reads are made current here, in TypeScript, and passed by path. A cache
+      // that is unavailable is left out; Rust then reports the usual warning for it.
+      let vanillaDbCachePath: string | undefined;
+      if (needed.db && !cancelState.canceled) {
+        const reader = await getVanillaDbCacheReader();
+        const filePath = getVanillaDbCacheFilePath(game);
+        if (reader && fs.existsSync(filePath)) vanillaDbCachePath = filePath;
+      }
+      let vanillaLocCachePath: string | undefined;
+      if (needed.loc && !cancelState.canceled) {
+        const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+        if (dataFolder) {
+          const packPaths = getVanillaLocalisationPackPaths(dataFolder);
+          try {
+            const exactPackSet = indexExactVanillaLocPackSet(packPaths, game, "gui");
+            const reader = cancelState.canceled
+              ? undefined
+              : await openOrBuildVanillaLocCache({
+                  userDataPath: app.getPath("userData"),
+                  game,
+                  packPaths,
+                  sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
+                  decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
+                  orderFingerprint: exactPackSet.orderFingerprint,
+                  shouldCancel: () => cancelState.canceled,
+                  packSet: exactPackSet,
+                });
+            if (reader) vanillaLocCachePath = getVanillaLocCacheFilePath(app.getPath("userData"), game, packPaths);
+          } catch (error) {
+            if (!cancelState.canceled) console.log("vanilla loc cache: exact source unavailable", error);
+          }
         }
-      };
-      const forEachPackedFileBufferRegistered: GlobalSearchRunDeps["forEachPackedFileBuffer"] = async (
-        packPath,
-        wanted,
-        visit,
-        options,
-      ) => {
-        await packReads.waitUntilFree(packPath);
-        const releaseRead = packReads.begin(packPath);
-        try {
-          await forEachPackedFileBuffer(packPath, wanted, visit, options);
-        } finally {
-          releaseRead();
-        }
-      };
-      const deps: GlobalSearchRunDeps = {
-        getVanillaPackIndex,
-        getVanillaPackPathsInLoadOrder,
-        searchVanillaDb,
-        getVanillaLocReader,
-        forEachPackedFileBuffer: forEachPackedFileBufferRegistered,
-        prefilterPackFiles: createNativePackPrefilter({
-          game: appData.currentGame,
-          isCanceled: () => cancelState.canceled,
+      }
+      let vanillaPackIndexPath: string | undefined;
+      if (needed.files && !cancelState.canceled) {
+        const index = await getVanillaPackIndex();
+        const filePath = getVanillaPackIndexFilePath(game);
+        if (index && fs.existsSync(filePath)) vanillaPackIndexPath = filePath;
+      }
+
+      if (cancelState.canceled) {
+        finalResponse = canceledGlobalSearchResponse(request.searchId);
+        return finalResponse;
+      }
+
+      unsubscribe = subscribeBackendEvents(
+        createGlobalSearchEventListener(cancelState.requestId, { onProgress: sendProgress, onResults: sendResults }),
+      );
+      // A cancel that lands before the backend has registered the request id is a no-op there; repeat it until the
+      // run ends.
+      cancelWatchdog = setInterval(() => {
+        if (cancelState.canceled) getMainBackend().cancel(cancelState.requestId);
+      }, 100);
+      const response = await createMainCommands().globalSearch(
+        buildGlobalSearchArgs({
+          request,
+          targets,
+          game,
+          schemaPath: getSchemaFilePath(game),
+          vanillaDbCachePath,
+          vanillaLocCachePath,
+          vanillaPackIndexPath,
+          vanillaPackPathsInLoadOrder: getVanillaPackPathsInLoadOrder(),
         }),
-        readPackRegistered: readPackAfterInFlight,
-        forEachPackLocEntry,
-        isCanceled: () => cancelState.canceled,
-        report: sendProgress,
-        emit: sendResults,
-        yieldToEventLoop: () => new Promise<void>((resolve) => setImmediate(resolve)),
-      };
-      const work = runGlobalSearch(request, catalog, deps);
-      const response = await work;
-      resolveDone(response);
-      return response;
+        cancelState.requestId,
+      );
+      finalResponse = toGlobalSearchResponse(response);
+      return finalResponse;
     } catch (error) {
-      const response: GlobalSearchResponse = {
-        success: false,
-        searchId: request.searchId,
-        canceled: cancelState.canceled,
-        truncated: false,
-        results: [],
-        counts: { db: 0, loc: 0, text: 0, rigidModel: 0 },
-        targetsSearched: 0,
-        filesScanned: 0,
-        skippedFiles: [],
-        warnings: [],
-        elapsedMs: 0,
-        error: error instanceof Error ? error.message : String(error),
-      };
-      resolveDone(response);
-      return response;
+      // A cancelled run still returns `canceled: true` from Rust; this is only a failure (the missing-addon error too).
+      finalResponse = failedGlobalSearchResponse(
+        request.searchId,
+        cancelState.canceled,
+        error instanceof Error ? error.message : String(error),
+      );
+      return finalResponse;
     } finally {
+      if (cancelWatchdog) clearInterval(cancelWatchdog);
+      unsubscribe?.();
       // A run that ends without a "done" report - the error path - can leave a coalesced update
       // queued, which would land after the response the panel has already settled on.
       progressThrottle.cancel();
       if (globalSearchCancelStateByWebContentsId.get(webContentsId) === cancelState) {
         globalSearchCancelStateByWebContentsId.delete(webContentsId);
       }
+      resolveDone(finalResponse ?? failedGlobalSearchResponse(request.searchId, cancelState.canceled, "Search ended."));
     }
   });
   ipcMain.handle("getFlowPackCatalog", async () => {
@@ -11904,7 +11907,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       dbIndirectReferenceCacheByWebContentsId.delete(viewerWebContentsId);
       dbDuplicationCancelStateByWebContentsId.delete(viewerWebContentsId);
       const globalSearchState = globalSearchCancelStateByWebContentsId.get(viewerWebContentsId);
-      if (globalSearchState) globalSearchState.canceled = true;
+      if (globalSearchState) cancelGlobalSearchRun(globalSearchState);
       globalSearchCancelStateByWebContentsId.delete(viewerWebContentsId);
       globalSearchStartLockByWebContentsId.delete(viewerWebContentsId);
       if (windows.viewerWindow === viewerWindow) {

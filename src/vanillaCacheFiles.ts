@@ -1,6 +1,8 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 
+import { releaseBackendCacheHandle } from "./backend/cacheHandles";
+
 export interface PublishCacheFilesRequest {
   cachePath: string;
   cacheBytes: Uint8Array;
@@ -28,6 +30,8 @@ export const publishCacheFiles = async ({
   try {
     await fs.promises.writeFile(temporaryCachePath, cacheBytes);
     if (temporaryStampPath && stampBytes) await fs.promises.writeFile(temporaryStampPath, stampBytes);
+    // The Rust backend may hold the old file open (WDBC, WLCC); Windows will not rename over an open handle.
+    await releaseBackendCacheHandle(cachePath);
     if (shouldPublish && !shouldPublish()) return false;
 
     // Keep the cache and its optional stamp in one synchronous turn. A cancellation or another

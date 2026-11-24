@@ -1,33 +1,21 @@
-// Differential harness for the Rust `global_search` command (S2a): runs the TypeScript `runGlobalSearch` and the Rust
-// command on the same request and the same files and compares everything but `elapsedMs`.
-//
-// The test file must mock `electron` and `electron-is-dev` BEFORE importing this module: it loads the real
-// `readPack` / `forEachPackedFileBuffer` of `src/packFileSerializer`, like the IPC handler does.
+// Harness for the Rust `global_search` command (S2a, the app's global search since S2b): a small world of packs and
+// vanilla caches, the arguments of the command for a request (targets resolved by the real `resolveSearchTargets`)
+// and a runner that collects the response, the result batches and the progress events.
 import { mkdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { createHeadlessCommands, cancelHeadlessRequest, onHeadlessBackendEvent } from "../../src/backend/headless";
 import type { GlobalSearchArgs, GlobalSearchProgressEvent, GlobalSearchResultsEvent } from "../../src/backend/bindings";
-import { runGlobalSearch, type GlobalSearchRunDeps } from "../../src/globalSearch/run";
 import { resolveSearchTargets, type GlobalSearchCatalog } from "../../src/globalSearch/plan";
-import type { GlobalSearchProgress, GlobalSearchRequest, GlobalSearchResponse, GlobalSearchResult } from "../../src/globalSearch/types";
+import type { GlobalSearchRequest, GlobalSearchResponse, GlobalSearchResult } from "../../src/globalSearch/types";
 import { compress } from "../../src/native/zstd";
-import { getPackViewData, forEachPackedFileBuffer, getDBVersion, readPack } from "../../src/packFileSerializer";
-import getPackTableData from "../../src/utility/frontend/packDataHandling";
-import type { Pack } from "../../src/packFileTypes";
-import { DBNameToDBVersions } from "../../src/schema";
-import appData from "../../src/appData";
 import type { DBVersion } from "../../src/packFileTypes";
-import { searchVanillaDbCache } from "../../src/vanillaDbCache/search";
-import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
-import { openVanillaLocCache } from "../../src/vanillaLocCache/read";
-import { decodeVanillaPackIndex } from "../../src/vanillaPackIndex/format";
 
 export interface SearchWorld {
   root: string;
   /** `schema_wh3.json.zst` for the Rust command. */
   schemaPath: string;
   vanillaPackPaths: string[];
-  /** Files the Rust command reads; the same bytes are served to the TypeScript readers from memory. */
+  /** Files the Rust command reads. */
   wdbc?: { path: string; bytes: Uint8Array };
   wlcc?: { path: string; bytes: Uint8Array };
   wvpi?: { path: string; bytes: Buffer };
@@ -35,10 +23,8 @@ export interface SearchWorld {
   mods: string[];
 }
 
-/** Installs `definitions` as the game's schema for the TypeScript readers and writes the zst file for Rust. */
+/** Writes `definitions` as the game's schema file (`schema_wh3.json.zst`) for the Rust command. */
 export const installSchema = async (root: string, definitions: Record<string, DBVersion[]>): Promise<string> => {
-  appData.currentGame = "wh3";
-  for (const [name, versions] of Object.entries(definitions)) DBNameToDBVersions.wh3[name] = versions;
   mkdirSync(root, { recursive: true });
   const file = path.join(root, "schema_wh3.json.zst");
   writeFileSync(file, await compress(Buffer.from(JSON.stringify({ definitions }), "utf8")));
@@ -56,75 +42,6 @@ const catalogOf = (world: SearchWorld): GlobalSearchCatalog => ({
   allMods: world.mods.map((p) => ({ path: p, name: path.basename(p) })),
   openPacks: world.mods.map((p) => ({ path: p, name: path.basename(p) })),
 });
-
-export interface TsRun {
-  response: GlobalSearchResponse;
-  batches: GlobalSearchResult[][];
-  progress: GlobalSearchProgress[];
-}
-
-/** The IPC handler's `forEachPackLocEntry`, with the same composition (`getPackViewData` + `getPackTableData`). */
-const forEachPackLocEntry: GlobalSearchRunDeps["forEachPackLocEntry"] = (pack, visit) => {
-  const locPackedFiles = Object.values(pack.packedFiles).filter((packedFile) => packedFile.name.endsWith(".loc"));
-  const packViewData = getPackViewData(pack, undefined, true);
-  if (!packViewData) return;
-  for (const packedFile of locPackedFiles) {
-    const data = getPackTableData(packedFile.name, packViewData);
-    if (!data) continue;
-    let fileRowIndex = 0;
-    for (const rows of Object.values(data)) {
-      for (const row of rows) {
-        const rowIndex = fileRowIndex++;
-        const locKey = row[0] as string;
-        if (locKey && (visit as (k: string, v: string, f: string, r: number) => boolean | void)(locKey, row[1] as string, packedFile.name, rowIndex) === false) return;
-      }
-    }
-  }
-};
-
-/**
- * `readPack` as the IPC handler calls it. The real `readPack` never sets `tableSchema` on a parsed table, so a
- * production DB search of a pack finds nothing ("N DB table(s) skipped (no schema)"). `withTableSchema` sets it the way
- * `getPackViewData` does, which is what the engine was written against and what Rust implements.
- */
-export const readPackWithSchema = async (packPath: string, options: Parameters<GlobalSearchRunDeps["readPackRegistered"]>[1], withTableSchema: boolean): Promise<Pack> => {
-  const pack = await readPack(packPath, options);
-  if (withTableSchema) {
-    for (const packedFile of pack.packedFiles) {
-      if (packedFile.schemaFields && !packedFile.name.endsWith(".loc")) packedFile.tableSchema = getDBVersion(packedFile);
-    }
-  }
-  return pack;
-};
-
-export interface TsOptions {
-  isCanceled?: () => boolean;
-  withTableSchema?: boolean;
-  onProgress?: (progress: GlobalSearchProgress) => void;
-}
-
-export const runTs = async (world: SearchWorld, request: GlobalSearchRequest, options: TsOptions = {}): Promise<TsRun> => {
-  const batches: GlobalSearchResult[][] = [];
-  const progress: GlobalSearchProgress[] = [];
-  const dbReader = world.wdbc ? openVanillaDbCache(createMemorySource(world.wdbc.bytes)) : undefined;
-  const deps: GlobalSearchRunDeps = {
-    getVanillaPackIndex: async () => (world.wvpi ? decodeVanillaPackIndex(world.wvpi.bytes) : undefined),
-    getVanillaPackPathsInLoadOrder: () => world.vanillaPackPaths,
-    searchVanillaDb: async (searchOptions) => (dbReader ? searchVanillaDbCache(dbReader, searchOptions) : undefined),
-    getVanillaLocReader: async () => (world.wlcc ? openVanillaLocCache(createMemorySource(world.wlcc.bytes)) : undefined),
-    forEachPackedFileBuffer: (packPath, wanted, visit, visitOptions) => forEachPackedFileBuffer(packPath, wanted, visit, visitOptions),
-    readPackRegistered: (packPath, readOptions) => readPackWithSchema(packPath, readOptions, options.withTableSchema ?? true),
-    forEachPackLocEntry,
-    isCanceled: options.isCanceled ?? (() => false),
-    report: (p) => {
-      progress.push(p);
-      options.onProgress?.(p);
-    },
-    emit: (batch) => batches.push(batch.results),
-  };
-  const response = await runGlobalSearch(request, catalogOf(world), deps);
-  return { response, batches, progress };
-};
 
 export interface RustRun {
   response: GlobalSearchResponse;
@@ -204,7 +121,7 @@ const wellFormed = <T>(value: T): T => {
   return value;
 };
 
-/** The wire form of a TypeScript response: JSON round trip (drops `undefined`) and lone surrogates as U+FFFD. */
+/** The wire form of a response: JSON round trip (drops `undefined`) and lone surrogates as U+FFFD. */
 export const wire = (response: GlobalSearchResponse): Omit<GlobalSearchResponse, "elapsedMs"> => {
   const { elapsedMs: _elapsed, ...rest } = wellFormed(JSON.parse(JSON.stringify(response)) as GlobalSearchResponse);
   return rest;

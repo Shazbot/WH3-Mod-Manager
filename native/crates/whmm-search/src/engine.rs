@@ -1,4 +1,4 @@
-//! `runGlobalSearch` (`src/globalSearch/run.ts`): the orchestration of targets and stages.
+//! `runGlobalSearch` (the retired `src/globalSearch/run.ts`): the orchestration of targets and stages.
 use std::time::Instant;
 
 use whmm_core::pack::{PackReader, DEFAULT_MAX_INDEX_BYTES};

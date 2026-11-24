@@ -6,7 +6,7 @@ pub mod compression;
 pub mod db;
 pub mod lua_check;
 pub mod pack;
-pub mod search_prefilter;
+pub mod search_text;
 pub mod vanilla_db_cache;
 pub mod vanilla_loc_cache;
 pub mod vanilla_pack_files_cache;

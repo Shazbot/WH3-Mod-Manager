@@ -5,7 +5,7 @@
 //! wasted work once a target or global stop is reached.
 use rayon::prelude::*;
 use whmm_core::pack::{PackReader, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
-use whmm_core::search_prefilter::{is_rigid_path, is_text_path, normalize_name};
+use whmm_core::search_text::{is_rigid_path, is_text_path, normalize_name};
 use whmm_compat::js::cmp_utf16;
 
 use crate::matcher::Matcher;

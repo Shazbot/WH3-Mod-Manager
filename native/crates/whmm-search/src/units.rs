@@ -2,7 +2,7 @@
 //! search is done on them.
 use std::sync::OnceLock;
 
-use whmm_core::search_prefilter::canonicalize_unit;
+use whmm_core::search_text::canonicalize_unit;
 use whmm_core::vanilla_pack_index::lower_units;
 
 /// `String.prototype.toLowerCase` over code units (lone surrogates pass through, final sigma follows the spec).

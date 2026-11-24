@@ -11,6 +11,7 @@ import { getSchemaFilePath } from "../schema";
 import { SupportedGames, gameToPackWithDBTablesName } from "../supportedGames";
 import { parseDBTablePath } from "../utility/packFileHelpers";
 import { readPackIndex } from "../packCore";
+import { releaseBackendCacheHandle } from "../backend/cacheHandles";
 import { publishCacheFiles } from "../vanillaCacheFiles";
 import { buildVanillaDbCacheExact, selectVanillaDbTableEntries } from "./exactBuild";
 import { createCacheBuildGeneration } from "./buildGeneration";
@@ -31,7 +32,6 @@ import {
   openVanillaDbCache,
 } from "./read";
 import { buildCacheIdentityKey, createCacheRebuildPolicy } from "./rebuildPolicy";
-import { VanillaSearchOptions, VanillaSearchResult, searchVanillaDbCache } from "./search";
 import { getIndexedDbTablePathsForPrefix, isSamePackPath, isVanillaDbPackPath } from "./routing";
 
 /**
@@ -354,41 +354,12 @@ const discardCorruptReader = async (reader: VanillaDbCacheReader, error: unknown
   // known bad would only be reopened and rejected on the next start.
   const filePath = nodePath.join(app.getPath("userData"), cacheFileName(game));
   try {
+    await releaseBackendCacheHandle(filePath);
     await fs.promises.unlink(filePath);
   } catch (unlinkError) {
     if ((unlinkError as NodeJS.ErrnoException).code !== "ENOENT") {
       console.log("vanilla db cache: could not remove corrupt cache", unlinkError);
     }
-  }
-};
-
-/**
- * Searches the base game tables, or undefined when the cache cannot answer.
- *
- * The entry point consumers should use rather than calling `searchVanillaDbCache` on a reader: like
- * every other consumer here, a block that fails verification discards the cache and reports a miss,
- * instead of letting the error escape into a caller that has no idea what to do with it.
- */
-export const searchVanillaDb = async (options: VanillaSearchOptions): Promise<VanillaSearchResult | undefined> => {
-  if (options.query === "") {
-    return {
-      matches: [],
-      truncated: false,
-      columnsConsidered: 0,
-      columnsScanned: 0,
-      canceled: false,
-      dbPackPath: "",
-    };
-  }
-  const reader = await getVanillaDbCacheReader();
-  if (!reader) return undefined;
-
-  try {
-    return searchVanillaDbCache(reader, options);
-  } catch (error) {
-    if (!(error instanceof VanillaDbCacheIntegrityError)) throw error;
-    await discardCorruptReader(reader, error);
-    return undefined;
   }
 };
 

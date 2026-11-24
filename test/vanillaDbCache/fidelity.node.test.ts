@@ -19,7 +19,6 @@ import { DBNameToDBVersions } from "../../src/schema";
 import { parseDBTablePath, resolveParsedDBVersion } from "../../src/utility/packFileHelpers";
 import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
-import { searchVanillaDbCache } from "../../src/vanillaDbCache/search";
 import type { DBVersion, SchemaField } from "../../src/packFileTypes";
 
 /**
@@ -148,44 +147,6 @@ describe.skipIf(!havePackAndSchema)("vanilla db cache fidelity against the real 
     expect(failures).toEqual([]);
     expect(comparedTables).toBeGreaterThan(1000);
     reader!.close();
-  }, 900000);
-
-  it("searches every table for a value", async () => {
-    loadSchema();
-    appData.currentGame = "wh3";
-
-    const indexOnly = await readPack(DB_PACK_PATH, { skipParsingTables: true });
-    const allTablePaths = indexOnly.packedFiles
-      .filter((packedFile) => parseDBTablePath(packedFile.name) != undefined)
-      .map((packedFile) => packedFile.name);
-    const parsed = await readPack(DB_PACK_PATH, { tablesToRead: allTablePaths });
-    const { bytes } = buildVanillaDbCache(
-      parsed.packedFiles,
-      (packedFile) => {
-        const dbName = parseDBTablePath(packedFile.name)?.dbName;
-        return dbName ? resolveParsedDBVersion(packedFile.version, DBNameToDBVersions.wh3[dbName]) : undefined;
-      },
-      identity,
-    );
-
-    for (const [label, options] of [
-      ["prefix wh_main_grn_", { query: "wh_main_grn_", mode: "prefix", caseSensitive: true }],
-      ["contains grn_greenskins", { query: "grn_greenskins" }],
-      ["contains nothing_matches_this", { query: "nothing_matches_this" }],
-    ] as const) {
-      // A fresh reader each time, so nothing is warmed by the previous query.
-      const reader = openVanillaDbCache(createMemorySource(bytes))!;
-      const started = performance.now();
-      const result = searchVanillaDbCache(reader, { ...options, maxResults: 100_000 });
-      const elapsed = performance.now() - started;
-      console.log(
-        `  search ${label}: ${result.matches.length} matches in ${elapsed.toFixed(0)}ms` +
-          ` | scanned ${result.columnsScanned} of ${result.columnsConsidered} columns` +
-          ` | read ${(reader.stats().bytesRead / 1048576).toFixed(1)} MB`,
-      );
-      expect(result.truncated).toBe(false);
-      reader.close();
-    }
   }, 900000);
 
   it("serves one table far faster than parsing the pack for it", async () => {

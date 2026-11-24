@@ -1,6 +1,6 @@
 //! Global search as a backend command (S2a). The engine lives in `whmm-search`; this module is the adapter: argument
-//! mapping, the vanilla cache readers from the F2 registry, the bundled schema, events and cancellation. Not wired into
-//! the app yet (S2b); the TypeScript `runGlobalSearch` is still the production path.
+//! mapping, the vanilla cache readers from the F2 registry, the bundled schema, events and cancellation. The app's
+//! global search handler calls it since S2b (`src/backend/globalSearch.ts`).
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
 use whmm_search::{

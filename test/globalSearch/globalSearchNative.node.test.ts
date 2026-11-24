@@ -1,9 +1,11 @@
-// The Rust `global_search` command against the TypeScript `runGlobalSearch` (S2a). Both run on the same hand-made packs
-// and vanilla caches. Everything but `elapsedMs` must be equal: the response, the concatenation of the result batches
-// and the order of every list. The only normalisation is that lone surrogates in TypeScript strings are compared as
-// U+FFFD, which is what they become in JSON (handoff 2, difference 6). The intentional differences are pinned in their
-// own tests at the end.
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+// The Rust `global_search` command (the app's global search since S2b) on hand-made packs and vanilla caches. The
+// expected results are frozen in test/fixtures/globalSearchNativeGolden.json: every case of the S2a differential
+// against the TypeScript `runGlobalSearch` (since deleted) was run on both engines first and agreed, apart from the
+// intentional differences (pinned in their own tests at the end), where the golden takes the Rust value. Small
+// responses are stored whole, larger ones as their counts, warnings, skips and the sha256 of the results JSON; the
+// seeded fuzz stores one digest per seed. Changing the packs, the generator or the requests invalidates the golden.
+import * as crypto from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -21,16 +23,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
 import { writeRawPack } from "../../src/packCore";
 import type { GlobalSearchRequest, GlobalSearchResponse } from "../../src/globalSearch/types";
-import {
-  flatten,
-  installSchema,
-  readPackWithSchema,
-  runRust,
-  runTs,
-  wire,
-  writeWorldFile,
-  type SearchWorld,
-} from "../helpers/globalSearchRustCompare";
+import { flatten, installSchema, runRust, wire, writeWorldFile, type SearchWorld } from "../helpers/globalSearchNative";
 import {
   bool,
   dbTable,
@@ -242,18 +235,49 @@ const request = (overrides: Partial<GlobalSearchRequest> = {}): GlobalSearchRequ
   ...overrides,
 });
 
-/** Runs both engines and asserts they agree on everything but `elapsedMs`. Returns the shared response. */
-const expectParity = async (req: GlobalSearchRequest, label = ""): Promise<GlobalSearchResponse> => {
+const GOLDEN_FILE = path.resolve(__dirname, "../fixtures/globalSearchNativeGolden.json");
+/** Responses with at most this many results are stored whole. */
+const WHOLE_RESPONSE_RESULTS = 8;
+const golden: Record<string, unknown> = JSON.parse(readFileSync(GOLDEN_FILE, "utf8"));
+
+const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
+/** The temp folder of this run becomes `<root>`, so the golden does not depend on where the test ran. */
+const normalise = <T,>(value: T): T => {
+  if (typeof value === "string") {
+    const text = value.startsWith(root) ? `<root>${value.slice(root.length).replaceAll("/", "\\")}` : value;
+    return text.replaceAll(root, "<root>") as T;
+  }
+  if (Array.isArray(value)) return value.map(normalise) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, normalise(v)])) as T;
+  }
+  return value;
+};
+
+/** What the golden stores for a response (without `elapsedMs`): all of it when small, else a digest of the results. */
+const snapshot = (response: ReturnType<typeof wire>) => {
+  const normalised = normalise(response);
+  if (normalised.results.length <= WHOLE_RESPONSE_RESULTS) return normalised;
+  const { results, ...rest } = normalised;
+  return { ...rest, resultCount: results.length, resultsSha256: sha256(JSON.stringify(results)) };
+};
+
+/** Compares the golden of one case. */
+const checkGolden = (label: string, value: unknown) => {
+  expect(golden[label], `no golden for ${label}`).toBeDefined();
+  expect(JSON.parse(JSON.stringify(value)), label).toEqual(golden[label]);
+  // key order is part of the wire form
+  expect(JSON.stringify(value) === JSON.stringify(golden[label]), `${label} same key and list order`).toBe(true);
+};
+
+/** Runs the Rust command and checks the response against the golden of `label`. Returns the response. */
+const expectGolden = async (req: GlobalSearchRequest, label: string): Promise<GlobalSearchResponse> => {
   const extraPacks = req.sources.flatMap((s) => (s.kind === "pack" && !world.mods.includes(s.path) ? [s.path] : []));
   const searched = extraPacks.length > 0 ? { ...world, mods: [...world.mods, ...extraPacks] } : world;
-  const ts = await runTs(searched, req);
   const rust = await runRust(searched, req);
-  const tsWire = wire(ts.response);
   const rustWire = wire(rust.response);
-  expect(rustWire, `${label} response`).toEqual(tsWire);
-  expect(JSON.stringify(rustWire) === JSON.stringify(tsWire), `${label} same key and list order`).toBe(true);
-  expect(flatten(rust.batches), `${label} rust batches`).toEqual(rustWire.results);
-  expect(flatten(ts.batches), `${label} ts batches`).toEqual(tsWire.results);
+  checkGolden(label, snapshot(rustWire));
+  expect(flatten(rust.batches), `${label} batches`).toEqual(rustWire.results);
   // a query that cannot run reports nothing; otherwise the last report is the final one
   if (rustWire.success) {
     expect(rust.progress.at(-1)?.stage, `${label} final stage`).toBe("done");
@@ -264,9 +288,9 @@ const expectParity = async (req: GlobalSearchRequest, label = ""): Promise<Globa
   return rust.response;
 };
 
-describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
-  it("finds the same results over every source and kind", async () => {
-    const response = await expectParity(request());
+describe.skipIf(!binding)("Rust global_search against the golden", () => {
+  it("finds the frozen results over every source and kind", async () => {
+    const response = await expectGolden(request(), "all sources and kinds");
     expect(response.success).toBe(true);
     expect(response.counts.db).toBeGreaterThan(5);
     expect(response.counts.loc).toBeGreaterThan(3);
@@ -276,7 +300,7 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
     expect(response.skippedFiles.map((s) => s.reason).sort()).toEqual(["unreadable"]);
   });
 
-  it("agrees for literal and regex queries, with and without the case flag", { timeout: 120_000 }, async () => {
+  it("matches the golden for literal and regex queries, with and without the case flag", { timeout: 120_000 }, async () => {
     const queries: Array<[string, boolean]> = [
       ["needle", false],
       ["NEEDLE", false],
@@ -312,23 +336,23 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
     ];
     for (const [query, regex] of queries) {
       for (const caseSensitive of [false, true]) {
-        await expectParity(request({ query, regex, caseSensitive }), `${query} regex=${regex} cs=${caseSensitive}`);
+        await expectGolden(request({ query, regex, caseSensitive }), `${query} regex=${regex} cs=${caseSensitive}`);
       }
     }
   });
 
-  it("agrees for each kind on its own and for each loc search side", async () => {
+  it("matches the golden for each kind on its own and for each loc search side", async () => {
     for (const kind of ["db", "loc", "text", "rigidModel"] as const) {
       const kinds = { db: false, loc: false, text: false, rigidModel: false, [kind]: true };
-      await expectParity(request({ kinds }), `only ${kind}`);
+      await expectGolden(request({ kinds }), `only ${kind}`);
     }
     for (const locSearchIn of ["keys", "values", "both"] as const) {
-      await expectParity(request({ locSearchIn }), `loc ${locSearchIn}`);
-      await expectParity(request({ locSearchIn, kinds: { db: false, loc: true, text: false, rigidModel: false } }), `loc only ${locSearchIn}`);
+      await expectGolden(request({ locSearchIn }), `loc ${locSearchIn}`);
+      await expectGolden(request({ locSearchIn, kinds: { db: false, loc: true, text: false, rigidModel: false } }), `loc only ${locSearchIn}`);
     }
   });
 
-  it("agrees for single sources and their order", async () => {
+  it("matches the golden for single sources and their order", async () => {
     const sets: GlobalSearchRequest["sources"][] = [
       [{ kind: "vanilla" }],
       [{ kind: "pack", path: alpha }],
@@ -336,10 +360,10 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
       [{ kind: "openPacks" }, { kind: "vanilla" }],
       [{ kind: "allMods" }, { kind: "allMods" }],
     ];
-    for (const sources of sets) await expectParity(request({ sources }), JSON.stringify(sources).slice(0, 80));
+    for (const [index, sources] of sets.entries()) await expectGolden(request({ sources }), `sources #${index}`);
   });
 
-  it("agrees on every limit", async () => {
+  it("matches the golden on every limit", async () => {
     const limits: Array<Partial<GlobalSearchRequest>> = [
       { maxResults: 1 },
       { maxResults: 7 },
@@ -359,33 +383,31 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
     ];
     for (const limit of limits) {
       for (const query of ["needle", "n"]) {
-        await expectParity(request({ query, ...limit }), `${JSON.stringify(limit)} ${query}`);
+        await expectGolden(request({ query, ...limit }), `${JSON.stringify(limit)} ${query}`);
       }
     }
   });
 
-  it("reports queries that cannot run the way the TypeScript does", async () => {
+  it("reports queries that cannot run", async () => {
     for (const [query, regex] of [["", false], ["", true], ["(", true], ["a".repeat(513), false], ["a".repeat(513), true], ["a".repeat(512), false], ["[", true], ["a{2,1}", true]] as const) {
-      await expectParity(request({ query, regex }), `${query.slice(0, 20)} regex=${regex}`);
+      await expectGolden(request({ query, regex }), `unrunnable ${query.length}:${query.slice(0, 20)} regex=${regex}`);
     }
   });
 
-  it("agrees on a pack that is unsaved, missing or not a pack", async () => {
+  it("a missing pack and a file that is not a pack only warn", async () => {
     const missing = path.join(root, "mods", "missing.pack");
     const notAPack = writeWorldFile(root, "mods/garbage.pack", Buffer.from("this is not a pack file"));
-    const ts = await runTs({ ...world, mods: [...world.mods, missing, notAPack] }, request({ sources: [{ kind: "pack", path: missing }, { kind: "pack", path: notAPack }, { kind: "pack", path: beta }] }));
-    const rust = await runRust({ ...world, mods: [...world.mods, missing, notAPack] }, request({ sources: [{ kind: "pack", path: missing }, { kind: "pack", path: notAPack }, { kind: "pack", path: beta }] }));
-    // the message of a missing file comes from Node on one side and from std on the other; everything else is equal
-    expect(wire(rust.response)).toEqual(wire(ts.response));
-    expect(rust.response.warnings.some((w) => /missing\.pack: could not read pack \(ENOENT: no such file or directory, open '.*missing\.pack'\)\./.test(w))).toBe(true);
+    const response = await expectGolden(request({ sources: [{ kind: "pack", path: missing }, { kind: "pack", path: notAPack }, { kind: "pack", path: beta }] }), "missing and garbage packs");
+    // the message of a missing file is Node's wording (ENOENT: ...) on the Rust side too
+    expect(response.warnings.some((w) => /missing\.pack: could not read pack \(ENOENT: no such file or directory, open '.*missing\.pack'\)\./.test(w))).toBe(true);
   });
 
-  it("agrees when the vanilla sources are missing", async () => {
+  it("reports missing vanilla sources with the usual warnings", async () => {
     const bare: SearchWorld = { ...world, wdbc: undefined, wlcc: undefined, wvpi: undefined };
     const req = request({ sources: [{ kind: "vanilla" }, { kind: "pack", path: beta }] });
-    expect(wire((await runRust(bare, req)).response)).toEqual(wire((await runTs(bare, req)).response));
+    checkGolden("vanilla sources missing", snapshot(wire((await runRust(bare, req)).response)));
     const nothing: SearchWorld = { ...bare, vanillaPackPaths: [] };
-    expect(wire((await runRust(nothing, req)).response)).toEqual(wire((await runTs(nothing, req)).response));
+    checkGolden("vanilla sources and packs missing", snapshot(wire((await runRust(nothing, req)).response)));
   });
 
   it("splits long result lists into batches of at most 200 that concatenate to the results", async () => {
@@ -396,9 +418,7 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
     expect(flatten(rust.batches)).toEqual(wire(rust.response).results);
   });
 
-  it("rigid model windows: small windows and overlaps behave like the TypeScript scanner", async () => {
-    const { scanBytesForMatches } = await import("../../src/globalSearch/byteScan");
-    const { createSearchMatcher } = await import("../../src/globalSearch/matcher");
+  it("rigid model windows: small windows and overlaps match the golden", async () => {
     const buffers = [rigidSmall(), Buffer.concat([Buffer.alloc(37, 0x2e), Buffer.from("needle"), Buffer.alloc(9, 0xc3), Buffer.from("NEEDLE", "utf16le"), Buffer.from("\u00e9\u00e9needle")])];
     const dir = path.join(root, "windows");
     mkdirSync(dir, { recursive: true });
@@ -407,20 +427,65 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
       await writeRawPack(file, [{ name: "models\\w.rigid_model_v2", buffer }], metadata);
       for (const [chunkBytes, overlapBytes] of [[8, 0], [8, 3], [16, 8], [20, 6], [33, 12], [64, 64], [1, 0]]) {
         for (const [query, regex, caseSensitive] of [["needle", false, false], ["needle", false, true], ["^.", true, false], ["e$", true, false], ["n.?e", true, true]] as const) {
-          const matcher = createSearchMatcher(query, { caseSensitive, regex });
-          const expected = scanBytesForMatches(buffer, matcher, { maxMatches: 50, chunkBytes, overlapBytes });
-          const expectedResults = [...expected].map((m) => ({ kind: "rigidModel", packPath: file, packLabel: `w${index}.pack`, filePath: "models\\w.rigid_model_v2", ...m }));
           const rust = await runRust(
             { ...world, mods: [file] },
             request({ query, regex, caseSensitive, kinds: { db: false, loc: false, text: false, rigidModel: true }, sources: [{ kind: "pack", path: file }], maxResultsPerFile: 50, maxResultsPerTarget: 1000 }),
             { extra: { byteScanChunkBytes: chunkBytes, byteScanOverlapBytes: overlapBytes } },
           );
-          const label = `${query} regex=${regex} cs=${caseSensitive} chunk=${chunkBytes} overlap=${overlapBytes} buffer=${index}`;
-          expect(rust.response.results, label).toEqual(JSON.parse(JSON.stringify(expectedResults)));
-          expect(rust.response.truncated, `${label} truncated`).toBe(expected.truncated === true);
+          checkGolden(`window ${query} regex=${regex} cs=${caseSensitive} chunk=${chunkBytes} overlap=${overlapBytes} buffer=${index}`, snapshot(wire(rust.response)));
         }
       }
     }
+  });
+
+  describe("the rigid model scanner", () => {
+    let counter = 0;
+    const scan = async (buffer: Buffer, query: string, options: { regex?: boolean; chunkBytes?: number; overlapBytes?: number; max?: number } = {}) => {
+      const file = path.join(root, "scan", `s${counter++}.pack`);
+      mkdirSync(path.dirname(file), { recursive: true });
+      await writeRawPack(file, [{ name: "models\\s.rigid_model_v2", buffer }], metadata);
+      const rust = await runRust(
+        { ...world, mods: [file] },
+        request({ query, regex: options.regex ?? false, caseSensitive: true, kinds: { db: false, loc: false, text: false, rigidModel: true }, sources: [{ kind: "pack", path: file }], maxResultsPerFile: options.max ?? 50 }),
+        { extra: { byteScanChunkBytes: options.chunkBytes ?? null, byteScanOverlapBytes: options.overlapBytes ?? null } },
+      );
+      const hits = rust.response.results as unknown as Array<{ encoding: string; offset: number }>;
+      return { hits, truncated: rust.response.truncated };
+    };
+
+    it("finds UTF-16LE text at both byte alignments", async () => {
+      const even = await scan(Buffer.concat([Buffer.from("xx"), Buffer.from("needle", "utf16le")]), "needle");
+      const odd = await scan(Buffer.concat([Buffer.from("x"), Buffer.from("needle", "utf16le")]), "needle");
+      expect(even.hits.some((hit) => hit.encoding === "utf16le" && hit.offset === 2)).toBe(true);
+      expect(odd.hits.some((hit) => hit.encoding === "utf16le" && hit.offset === 1)).toBe(true);
+    });
+
+    it("keeps a match that straddles a small window boundary", async () => {
+      const { hits } = await scan(Buffer.from("xxxxneedlexxxx"), "needle", { chunkBytes: 8, overlapBytes: 8 });
+      expect(hits.some((hit) => hit.encoding === "utf8" && hit.offset === 4)).toBe(true);
+    });
+
+    it("reports truncation only when a further match exists", async () => {
+      const exact = await scan(Buffer.from("needle needle"), "needle", { max: 2 });
+      expect(exact.hits).toHaveLength(2);
+      expect(exact.truncated).toBe(false);
+      const capped = await scan(Buffer.from("needle needle needle"), "needle", { max: 2 });
+      expect(capped.hits).toHaveLength(2);
+      expect(capped.truncated).toBe(true);
+    });
+
+    it("reports the real byte offset when a window starts inside a UTF-8 sequence", async () => {
+      // "abcd" is bytes 0-3, the euro sign is bytes 4-6, "needle" starts at byte 7; the second window begins at byte 5
+      const buffer = Buffer.concat([Buffer.from("abcd"), Buffer.from("\u20ac"), Buffer.from("needle")]);
+      const { hits } = await scan(buffer, "needle", { chunkBytes: 8, overlapBytes: 3 });
+      expect(hits.filter((hit) => hit.encoding === "utf8").map((hit) => hit.offset)).toEqual([7]);
+    });
+
+    it("does not treat an internal window boundary as a whole-file anchor", async () => {
+      const buffer = Buffer.from("xxxxneedlexxxx");
+      expect((await scan(buffer, "^needle", { regex: true, chunkBytes: 8, overlapBytes: 4 })).hits).toEqual([]);
+      expect((await scan(buffer, "needle$", { regex: true, chunkBytes: 8, overlapBytes: 4 })).hits).toEqual([]);
+    });
   });
 
   it("cancels with the results found so far", async () => {
@@ -437,17 +502,6 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
     expect(rust.response.results.length).toBeLessThan(full.response.results.length);
     expect(rust.response.results).toEqual(full.response.results.slice(0, rust.response.results.length));
     expect(rust.progress.at(-1)?.currentLabel).toBe("Search stopped early");
-    // the TypeScript run with a flag flipping after the same number of reports behaves the same way
-    let tsReports = 0;
-    let canceled = false;
-    const ts = await runTs(world, req, {
-      isCanceled: () => canceled,
-      onProgress: () => {
-        if (++tsReports === 3) canceled = true;
-      },
-    });
-    expect(ts.response.canceled).toBe(true);
-    expect(ts.response.success).toBe(true);
   });
 
   it("is deterministic in order whatever the thread timing", async () => {
@@ -457,7 +511,7 @@ describe.skipIf(!binding)("Rust global_search against runGlobalSearch", () => {
   });
 });
 
-describe.skipIf(!binding)("intentional differences from the TypeScript engine", () => {
+describe.skipIf(!binding)("intentional differences from the retired TypeScript engine (the TypeScript values are in the comments)", () => {
   const onePack = async (name: string, entries: Array<{ name: string; buffer: Buffer }>) => {
     const file = path.join(root, "diff", name);
     mkdirSync(path.dirname(file), { recursive: true });
@@ -467,12 +521,10 @@ describe.skipIf(!binding)("intentional differences from the TypeScript engine", 
   const only = (file: string, query: string, kinds: Partial<GlobalSearchRequest["kinds"]> = { db: true }): GlobalSearchRequest =>
     request({ query, caseSensitive: true, kinds: { db: false, loc: false, text: false, rigidModel: false, ...kinds }, sources: [{ kind: "pack", path: file }] });
 
-  it("the TypeScript pack read never sets tableSchema, so its DB search skips every table; Rust searches them", async () => {
+  it("Rust searches the DB tables of a pack (the TypeScript pack read never set tableSchema and skipped them all)", async () => {
     const file = await onePack("schema.pack", [{ name: "db\\names_tables\\data__", buffer: namesTable([[1, "needle"]]) }]);
     const req = only(file, "needle");
-    const ts = await runTs({ ...world, mods: [file] }, req, { withTableSchema: false });
-    expect(ts.response.counts.db).toBe(0);
-    expect(ts.response.warnings).toEqual(["schema.pack: 1 DB table(s) skipped (no schema)."]);
+    // TypeScript: 0 DB results and the warning "schema.pack: 1 DB table(s) skipped (no schema)."
     const rust = await runRust({ ...world, mods: [file] }, req);
     expect(rust.response.counts.db).toBe(1);
   });
@@ -480,22 +532,19 @@ describe.skipIf(!binding)("intentional differences from the TypeScript engine", 
   it("StringU8 is strict UTF-8 in Rust where the legacy parser decoded ascii", async () => {
     const file = await onePack("utf8.pack", [{ name: "db\\names_tables\\data__", buffer: namesTable([[1, "caf\u00e9 needle"]]) }]);
     const req = only(file, "needle");
-    const ts = await runTs({ ...world, mods: [file] }, req);
     const rust = await runRust({ ...world, mods: [file] }, req);
-    const tsDb = ts.response.results[0] as { value: string; matchStart: number };
     const rustDb = rust.response.results[0] as { value: string; matchStart: number };
-    // Node's ascii decoding clears the high bit of the two UTF-8 bytes of \u00e9 (C3 A9 becomes "C)")
-    expect(tsDb.value).toBe("cafC) needle");
+    // TypeScript (Node's ascii decoding clears the high bit of the two UTF-8 bytes of \u00e9, C3 A9 becomes "C)"):
+    // value "cafC) needle" and a matchStart one higher
     expect(rustDb.value).toBe("caf\u00e9 needle");
-    expect(tsDb.matchStart).toBe(rustDb.matchStart + 1);
+    expect(rustDb.matchStart).toBe(5);
   });
 
   it("I64 keeps its exact value in Rust", async () => {
     const file = await onePack("i64.pack", [{ name: "db\\kinds_tables\\data__", buffer: dbTable({ head: [versionBlock(0)], rows: [kindsRow(true, 1, 1, 9007199254740993n, 1, 1, 1, "a", null, "b")] }) }]);
     const req = only(file, "90071992547409", false as never);
-    const ts = await runTs({ ...world, mods: [file] }, { ...req, caseSensitive: true, kinds: { db: true, loc: false, text: false, rigidModel: false } });
     const rust = await runRust({ ...world, mods: [file] }, { ...req, caseSensitive: true, kinds: { db: true, loc: false, text: false, rigidModel: false } });
-    expect((ts.response.results[0] as { value: string }).value).toBe("9007199254740992");
+    // TypeScript went through Number: "9007199254740992"
     expect((rust.response.results[0] as { value: string }).value).toBe("9007199254740993");
   });
 
@@ -504,9 +553,8 @@ describe.skipIf(!binding)("intentional differences from the TypeScript engine", 
     const rows = dbTable({ head: [versionBlock(0)], rows: [kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle first", null, "w"), [Buffer.from([2]), ...kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle second", null, "w").slice(1)]] });
     const file = await onePack("flag.pack", [{ name: "db\\kinds_tables\\data__", buffer: rows }]);
     const req = { ...only(file, "needle"), kinds: { db: true, loc: false, text: false, rigidModel: false } };
-    const ts = await runTs({ ...world, mods: [file] }, req);
     const rust = await runRust({ ...world, mods: [file] }, req);
-    expect(ts.response.counts.db).toBe(2);
+    // TypeScript counted 2
     expect(rust.response.counts.db).toBe(1);
   });
 
@@ -514,27 +562,27 @@ describe.skipIf(!binding)("intentional differences from the TypeScript engine", 
     const file = await onePack("fold.pack", [{ name: "script\\a.txt", buffer: Buffer.from("\u017f \u0131") }]);
     for (const [query, expected] of [["s", 1], ["i", 1]] as const) {
       const req = request({ query, regex: true, caseSensitive: false, kinds: { db: false, loc: false, text: true, rigidModel: false }, sources: [{ kind: "pack", path: file }] });
-      const ts = await runTs({ ...world, mods: [file] }, req);
       const rust = await runRust({ ...world, mods: [file] }, req);
-      expect(ts.response.counts.text, `ts ${query}`).toBe(0);
+      // V8 (the TypeScript engine) found 0 in both cases
       expect(rust.response.counts.text, `rust ${query}`).toBe(expected);
     }
-    // literal queries are exact
+    // literal queries are exact, as they were in TypeScript
     for (const query of ["s", "i"]) {
-      await expectParity(request({ query, kinds: { db: false, loc: false, text: true, rigidModel: false }, sources: [{ kind: "pack", path: file }] }), `literal ${query}`);
+      await expectGolden(request({ query, kinds: { db: false, loc: false, text: true, rigidModel: false }, sources: [{ kind: "pack", path: file }] }), `literal ${query}`);
     }
   });
 });
 
 describe.skipIf(!binding)("seeded fuzz: random packs and requests", () => {
-  const iterations = Number(process.env.WHMM_FUZZ_ITERATIONS ?? 150);
+  const FROZEN_SEEDS = 150;
+  const iterations = Number(process.env.WHMM_FUZZ_ITERATIONS ?? FROZEN_SEEDS);
   const allTokens = ["needle", "Needle", "NEEDLE", "ne", "dle", "K", "\u212a", "\u00df", "ss", "\u03a3", "\u03c3", "\u03c2", "\u0130", "i", "x", "y", "  ", "\n", "\r\n", "\r", "\u00e9", "\u{1f600}", "e\u0301", "-", "9", "/"];
   // regress folds U+212A (and U+017F, U+0131, U+2126, U+212B ...) in case-insensitive classes and V8 does not; keep those out
   // of the content of case-insensitive regex runs (pinned in the intentional differences below)
   const asciiTokens = ["needle", "Needle", "NEEDLE", "ne", "dle", "K", "ss", "i", "x", "y", " ", "-", "9", "/"];
   const regexes = ["ne+dle", "^needle", "needle$", "\\bneedle\\b", "n.e", "[A-C]+", "(x|y)+", "x*", "\\s+", "\\d", "needle|NEEDLE", "^$", "^.", ".$", "[^a-z]", "(?:ne)+dle", "n(?=e)", "(?<!x)e", "e{2}", "\\w+ \\w+"];
 
-  it("agrees with the TypeScript engine", { timeout: 600_000 }, async () => {
+  it("matches the golden digest of every seed (the TypeScript engine agreed on all of them)", { timeout: 600_000 }, async () => {
     const { prng } = await import("../helpers/vanillaPackCacheFixtures");
     const random = prng(20261124);
     const int = (n: number) => Math.floor(random() * n);
@@ -590,12 +638,20 @@ describe.skipIf(!binding)("seeded fuzz: random packs and requests", () => {
         ...(limit([{ maxResultsPerFile: 1 }, { maxResultsPerFile: 3 }, { maxResultsPerTarget: 4 }, { maxResults: 5 }, { maxResultsPerFile: 0 }]) as Partial<GlobalSearchRequest>),
         ...(random() < 0.1 ? { maxFileBytes: 20 } : {}),
       };
-      await expectParity(req, `fuzz #${iteration} ${JSON.stringify({ query, regex, cs: req.caseSensitive, kinds })}`).catch((error: Error) => {
-        error.message = `${error.message}\nrequest ${JSON.stringify(req)}`;
+      const rust = await runRust({ ...world, mods: [...world.mods, file] }, req);
+      const rustWire = wire(rust.response);
+      expect(flatten(rust.batches), `fuzz #${iteration} batches`).toEqual(rustWire.results);
+      expect(rustWire.success, `fuzz #${iteration}`).toBe(true);
+      // seeds beyond the frozen ones (WHMM_FUZZ_ITERATIONS) only have to run
+      if (iteration >= FROZEN_SEEDS) continue;
+      const normalised = normalise(rustWire);
+      try {
+        checkGolden(`fuzz ${iteration}`, { count: normalised.results.length, counts: normalised.counts, truncated: normalised.truncated, sha256: sha256(JSON.stringify(normalised)) });
+      } catch (error) {
+        (error as Error).message += `\nrequest ${JSON.stringify(req)}`;
         throw error;
-      });
+      }
     }
   });
 });
 
-export { readPackWithSchema };

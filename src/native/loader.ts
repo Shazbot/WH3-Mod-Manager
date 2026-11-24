@@ -73,23 +73,6 @@ export interface NativeSchemaHandle {
   selectVersion(table: string, version?: number | null): number | null;
 }
 
-export interface NativePrefilterOptions {
-  game: string;
-  query: string;
-  caseSensitive: boolean;
-  text: boolean;
-  rigid: boolean;
-  maxFileBytes: number;
-  /** Normalized (lower case, backslash) names; omitted means every wanted file. */
-  onlyNames?: string[];
-}
-
-export interface NativePrefilterResult {
-  noMatch: string[];
-  evaluated: number;
-  uncertain: number;
-}
-
 export interface NativeVanillaDbBuildResult {
   /** `VanillaDbCacheMeta` without the identity fields. */
   metaJson: string;
@@ -175,11 +158,6 @@ export interface NativeBinding {
     onProgress?: (completed: number, total: number, lastJobId: number) => void,
     token?: NativeCancelToken,
   ): Promise<NativeBenchResult[]>;
-  prefilterSearchPack(
-    packPath: string,
-    options: NativePrefilterOptions,
-    token?: NativeCancelToken,
-  ): Promise<NativePrefilterResult>;
   NativeSchema: { load(path: string): NativeSchemaHandle; fromJson(json: string): NativeSchemaHandle };
   buildVanillaDbCacheNative(
     dbPackPath: string,

@@ -37,6 +37,9 @@ const CACHE_COMPRESSION_LEVEL = 1;
 
 const cacheFileName = (game: string) => `vanilla-pack-index-${game}.bin`;
 
+/** Where the game's vanilla pack index file lives; it may not exist yet. */
+export const getVanillaPackIndexFilePath = (game: string) => nodePath.join(app.getPath("userData"), cacheFileName(game));
+
 const indexByGame = new Map<string, VanillaPackIndex>();
 /** In flight builds, so several callers arriving at once do not each parse 260 pack indices. */
 const buildsInFlight = new Map<string, Promise<VanillaPackIndex | undefined>>();

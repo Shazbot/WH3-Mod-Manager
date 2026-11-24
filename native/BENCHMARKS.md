@@ -54,6 +54,8 @@ Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed
 
 ## Global search pre-filter (Milestone 5)
 
+**Historical (S2b):** the pre-filter and `scripts/benchmark-native-search-prefilter.mjs` were deleted when the global search moved to Rust; the "TS only" and "Rust pre-filter" columns cannot be reproduced.
+
 `node scripts/benchmark-native-search-prefilter.mjs [pack ...]` (set `WHMM_BENCH_QUERIES=a,b,c` to change the queries). Case-insensitive literal search over every text and rigid model file (at most 32 MiB each) of vanilla packs, read-only. "TS only" reads, decompresses, decodes and scans every wanted file one after another through the packCore readers, as `searchPackFiles` does. "Rust pre-filter" is `prefilterSearchPack` (12 hardware threads, default pool of 8); "TS on candidates" scans only the files it did not rule out. Median of 3 after a warm-up, ms. Windows, release build, warm OS cache. Match counts of both paths were checked to be equal. "hellebron" is a rare query (68 and 22 matches), "zzqqxx_absent_query" matches nothing.
 
 | Pack | Query | Wanted files | Claimed no match | TS only | Rust pre-filter | TS on candidates | Total with pre-filter | Matches |
@@ -250,7 +252,9 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 
 ## Global search engine (S2a)
 
-`WHMM_FIDELITY=1 vitest test/globalSearch/rustParityFidelity.node.test.ts`. The whole run, as the IPC handler does it: `runGlobalSearch` (real `readPack`, real `forEachPackedFileBuffer`, TypeScript vanilla readers over the app's own pack index and loc cache and a DB cache built into temp; **no M5 pre-filter**, which the handler adds in production) against the `global_search` command, on the 14 profiling mods plus the base game (271 packs). Release addon, one machine, one run each (noisy: the machine was otherwise idle but disk caches were warm). Every scenario returned identical responses (see `docs/NATIVE.md`); this is the first whole-run baseline, there was none before.
+**Note (S2b):** the TypeScript rows (`TS ms`) measured `runGlobalSearch`, which has been deleted; they are historical. The fidelity test is Rust only now and prints the Rust column.
+
+`WHMM_FIDELITY=1 vitest test/globalSearch/globalSearchNativeFidelity.node.test.ts`. The whole run, as the IPC handler does it: `runGlobalSearch` (real `readPack`, real `forEachPackedFileBuffer`, TypeScript vanilla readers over the app's own pack index and loc cache and a DB cache built into temp; **no M5 pre-filter**, which the handler adds in production) against the `global_search` command, on the 14 profiling mods plus the base game (271 packs). Release addon, one machine, one run each (noisy: the machine was otherwise idle but disk caches were warm). Every scenario returned identical responses (see `docs/NATIVE.md`); this is the first whole-run baseline, there was none before.
 
 | Scenario | Results | TS ms | Rust ms | Speed-up |
 | --- | --- | --- | --- | --- |

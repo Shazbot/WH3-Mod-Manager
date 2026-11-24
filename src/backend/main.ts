@@ -3,6 +3,7 @@ import { BrowserWindow, ipcMain } from "electron";
 import { createBackendCommands, describeBackend, type Commands } from "./client";
 import { createNativeBackend, logToConsole } from "./native";
 import type { NativeBackendHandle } from "../native/loader";
+import { setCacheHandleBackend } from "./cacheHandles";
 
 const MAX_REQUEST_ID_LENGTH = 200;
 
@@ -12,8 +13,12 @@ let knownNames: Set<string> | undefined;
 export type BackendEventListener = (name: string, payloadJson: string) => void;
 
 const eventListeners = new Set<BackendEventListener>();
-/** Events main-process code consumes itself (for example `getCompatData`'s progress); they are not sent to windows. */
-const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set(["compat_progress"]);
+/** Events main-process code consumes itself (`getCompatData`'s and `runGlobalSearch`'s progress); they are not sent to windows. */
+const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
+  "compat_progress",
+  "global_search_progress",
+  "global_search_results",
+]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */
 export const subscribeBackendEvents = (listener: BackendEventListener): (() => void) => {
@@ -44,6 +49,7 @@ export const getMainBackend = (): NativeBackendHandle => {
   if (!backend) {
     backend = createNativeBackend(forwardEvent, logToConsole);
     knownNames = new Set(backend.commandNames());
+    setCacheHandleBackend(backend);
   }
   return backend;
 };
