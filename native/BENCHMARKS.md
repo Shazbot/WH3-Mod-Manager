@@ -246,3 +246,4 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 
 `WHMM_COMPAT_TRACE=1`, default scenario: "per-pack tables and analysis" 1,340 ms cold, 298 ms warm (what remains is the mods' table parsing); the other phases are unchanged (vanilla tables 150 ms, table references 470 to 640 ms, collisions 100 ms). With the vanilla option on, the per-pack phase drops from about 6.5 s to the same 0.3 s, so the run is bounded by table references and the collision checks.
 
+**Note (S1b-3b):** every TypeScript row in this file (the XML check JS path, the DB reference loop oracle, `luaparse`, `getCompatData`, `loadCompatPacks`) measured code that has since been deleted. The numbers are historical and cannot be reproduced; only the Rust rows can be re-measured (`compatRustParity.node.test.ts` logs the Rust timings).

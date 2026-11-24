@@ -1,0 +1,1040 @@
+{
+ "_comment": "Frozen S1b-3b. scenarios: the full Rust compat_check result of the three hand-made scenarios in test/modCompat/compatRustSynthetic.node.test.ts. seeds: item counts and sha256 of each section's JSON for the 20 seeded pack sets. Verified identical to the retired TypeScript getCompatData (200 seeds) apart from the intentional differences pinned in that test; the golden is the Rust value. Regenerate by hand only after reviewing a deliberate behaviour change.",
+ "scenarios": {
+  "collisions": {
+   "packFileCollisions": [
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\multi_tables\\data",
+     "areSameSize": true
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\multi_tables\\data",
+     "areSameSize": true
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\names_tables\\data",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\names_tables\\data",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\units_tables\\data",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\units_tables\\data",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "diff.txt",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "diff.txt",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "same.txt",
+     "areSameSize": true
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "same.txt",
+     "areSameSize": true
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "script\\campaign\\mod\\a.lua",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "script\\campaign\\mod\\a.lua",
+     "areSameSize": false
+    }
+   ],
+   "packTableCollisions": [
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\units_tables\\data",
+     "secondFileName": "db\\units_tables\\data",
+     "key": "key",
+     "value": "k2"
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\units_tables\\data",
+     "secondFileName": "db\\units_tables\\data",
+     "key": "key",
+     "value": "k2"
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\units_tables\\data",
+     "secondFileName": "db\\units_tables\\data",
+     "key": "key",
+     "value": "0"
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\units_tables\\data",
+     "secondFileName": "db\\units_tables\\data",
+     "key": "key",
+     "value": "0"
+    }
+   ],
+   "missingTableReferences": {},
+   "uniqueIdsCollisions": {
+    "a.pack": [
+     {
+      "tableName": "names_tables",
+      "fieldName": "id",
+      "value": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "y"
+       ],
+       "packName": "a.pack"
+      },
+      "valueTwo": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "dup"
+       ],
+       "packName": "a.pack"
+      },
+      "firstPackName": "a.pack"
+     },
+     {
+      "tableName": "names_tables",
+      "fieldName": "id",
+      "value": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "z"
+       ],
+       "packName": "b.pack"
+      },
+      "valueTwo": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "y"
+       ],
+       "packName": "a.pack"
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack"
+     },
+     {
+      "tableName": "names_tables",
+      "fieldName": "id",
+      "value": {
+       "value": "7",
+       "packFileName": "data",
+       "tableRow": [
+        "7",
+        "other seven"
+       ],
+       "packName": "b.pack"
+      },
+      "valueTwo": {
+       "value": "7",
+       "packFileName": "data",
+       "tableRow": [
+        "7",
+        "seven"
+       ],
+       "packName": "a.pack"
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack"
+     }
+    ],
+    "b.pack": [
+     {
+      "tableName": "names_tables",
+      "fieldName": "id",
+      "value": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "z"
+       ],
+       "packName": "b.pack"
+      },
+      "valueTwo": {
+       "value": "20",
+       "packFileName": "data",
+       "tableRow": [
+        "20",
+        "y"
+       ],
+       "packName": "a.pack"
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack"
+     },
+     {
+      "tableName": "names_tables",
+      "fieldName": "id",
+      "value": {
+       "value": "7",
+       "packFileName": "data",
+       "tableRow": [
+        "7",
+        "other seven"
+       ],
+       "packName": "b.pack"
+      },
+      "valueTwo": {
+       "value": "7",
+       "packFileName": "data",
+       "tableRow": [
+        "7",
+        "seven"
+       ],
+       "packName": "a.pack"
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack"
+     }
+    ]
+   },
+   "scriptListenerCollisions": {
+    "a.pack": [
+     {
+      "packFileName": "script\\campaign\\mod\\a.lua",
+      "value": {
+       "value": "Own",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "a.pack",
+       "position": 0
+      },
+      "valueTwo": {
+       "value": "Own",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "a.pack",
+       "position": 46
+      },
+      "firstPackName": "a.pack",
+      "hasRemoveListener": false
+     },
+     {
+      "packFileName": "script\\campaign\\mod\\a.lua",
+      "value": {
+       "value": "Same",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "b.pack",
+       "position": 6
+      },
+      "valueTwo": {
+       "value": "Own",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "a.pack",
+       "position": 0
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack",
+      "hasRemoveListener": true
+     }
+    ],
+    "b.pack": [
+     {
+      "packFileName": "script\\campaign\\mod\\a.lua",
+      "value": {
+       "value": "Same",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "b.pack",
+       "position": 6
+      },
+      "valueTwo": {
+       "value": "Own",
+       "packFileName": "script\\campaign\\mod\\a.lua",
+       "packName": "a.pack",
+       "position": 0
+      },
+      "firstPackName": "a.pack",
+      "secondPackName": "b.pack",
+      "hasRemoveListener": true
+     }
+    ]
+   },
+   "packFileAnalysisErrors": {
+    "a.pack": {
+     "script\\bad.lua": [
+      {
+       "msg": "[1:8] expected an expression near '='",
+       "packName": "a.pack",
+       "packFileName": "script\\bad.lua"
+      }
+     ],
+     "ui\\bad.xml": [
+      {
+       "msg": "Expected closing tag 'b' (opened in line 1, col 4) instead of closing tag 'a'.",
+       "lineNum": 1,
+       "colNum": 7,
+       "packName": "a.pack",
+       "packFileName": "ui\\bad.xml"
+      }
+     ]
+    }
+   },
+   "missingFileRefs": {
+    "a.pack": {
+     "variantmeshes\\x.variantmeshdefinition": [
+      {
+       "reference": "models\\missing.rigid",
+       "packName": "a.pack",
+       "packFileName": "variantmeshes\\x.variantmeshdefinition"
+      }
+     ]
+    }
+   },
+   "loadWarnings": []
+  },
+  "tableReferences": {
+   "packFileCollisions": [
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\refs_tables\\first",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\refs_tables\\first",
+     "areSameSize": false
+    },
+    {
+     "firstPackName": "a.pack",
+     "secondPackName": "b.pack",
+     "fileName": "db\\units_tables\\data",
+     "areSameSize": true
+    },
+    {
+     "firstPackName": "b.pack",
+     "secondPackName": "a.pack",
+     "fileName": "db\\units_tables\\data",
+     "areSameSize": true
+    }
+   ],
+   "packTableCollisions": [],
+   "missingTableReferences": {
+    "a.pack": [
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "campaigns_tables",
+      "value": "nocamp",
+      "originFieldName": "camp",
+      "targetFieldName": "campaign_name",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "0",
+      "originFieldName": "amount",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\refs_tables\\second"
+     },
+     {
+      "originDBFileName": "ancillaries_tables",
+      "targetDBFileName": "units_tables",
+      "value": "0",
+      "originFieldName": "other",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\ancillaries_tables\\data"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "2",
+      "originFieldName": "amount",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "ancillaries_tables",
+      "targetDBFileName": "units_tables",
+      "value": "5",
+      "originFieldName": "precedence",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\ancillaries_tables\\data"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "ghost",
+      "originFieldName": "unit",
+      "targetFieldName": "key",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "ghost",
+      "originFieldName": "unit",
+      "targetFieldName": "key",
+      "originFileSuffix": "db\\refs_tables\\second"
+     },
+     {
+      "originDBFileName": "proto_tables",
+      "targetDBFileName": "units_tables",
+      "value": "proto_a",
+      "originFieldName": "unit",
+      "targetFieldName": "key",
+      "originFileSuffix": "db\\proto_tables\\data"
+     }
+    ],
+    "b.pack": [
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "3",
+      "originFieldName": "amount",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "4",
+      "originFieldName": "amount",
+      "targetFieldName": "cost",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "ghost",
+      "originFieldName": "unit",
+      "targetFieldName": "key",
+      "originFileSuffix": "db\\refs_tables\\first"
+     },
+     {
+      "originDBFileName": "refs_tables",
+      "targetDBFileName": "units_tables",
+      "value": "Ghost",
+      "originFieldName": "unit",
+      "targetFieldName": "key",
+      "originFileSuffix": "db\\refs_tables\\first"
+     }
+    ]
+   },
+   "uniqueIdsCollisions": {},
+   "scriptListenerCollisions": {},
+   "packFileAnalysisErrors": {},
+   "missingFileRefs": {},
+   "loadWarnings": []
+  },
+  "protoXml": {
+   "packFileCollisions": [],
+   "packTableCollisions": [],
+   "missingTableReferences": {},
+   "uniqueIdsCollisions": {},
+   "scriptListenerCollisions": {},
+   "packFileAnalysisErrors": {
+    "proto_a.pack": {
+     "ui\\dup.xml": [
+      {
+       "msg": "Attribute 'hasOwnProperty' is repeated.",
+       "lineNum": 1,
+       "colNum": 23,
+       "packName": "proto_a.pack",
+       "packFileName": "ui\\dup.xml"
+      }
+     ],
+     "ui\\plain_dup.xml": [
+      {
+       "msg": "Attribute 'b' is repeated.",
+       "lineNum": 1,
+       "colNum": 10,
+       "packName": "proto_a.pack",
+       "packFileName": "ui\\plain_dup.xml"
+      }
+     ],
+     "ui\\proto_dup.xml": [
+      {
+       "msg": "Attribute '__proto__' is repeated.",
+       "lineNum": 1,
+       "colNum": 18,
+       "packName": "proto_a.pack",
+       "packFileName": "ui\\proto_dup.xml"
+      }
+     ]
+    }
+   },
+   "missingFileRefs": {
+    "proto_a.pack": {
+     "models\\plain.wsmodel": [
+      {
+       "reference": "missing\\plain.xml.material",
+       "packName": "proto_a.pack",
+       "packFileName": "models\\plain.wsmodel"
+      }
+     ],
+     "models\\sibling.wsmodel": [
+      {
+       "reference": "missing\\sibling.xml.material",
+       "packName": "proto_a.pack",
+       "packFileName": "models\\sibling.wsmodel"
+      }
+     ]
+    }
+   },
+   "loadWarnings": []
+  }
+ },
+ "seeds": {
+  "1": {
+   "packs": [
+    "10.pack",
+    "!a.pack",
+    "Zed.pack",
+    "B-2.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 46,
+    "packTableCollisions": 8,
+    "uniqueIdsCollisions": 27,
+    "scriptListenerCollisions": 3,
+    "packFileAnalysisErrors": 2,
+    "missingFileRefs": 5,
+    "missingTableReferences": 17
+   },
+   "hashes": {
+    "packFileCollisions": "bbf226c7c81b17c0b91de083ca69966b3efb30c3fbca8099f174b47e8cc78639",
+    "packTableCollisions": "625de22a069772fa2b14be3f9ab158fdf278d6ecdb5b9d47797b0ef5bb097428",
+    "uniqueIdsCollisions": "59686e8368ea71ad7e5f6870a2f0bc2569496e094f919aa8615b48b8d69e635f",
+    "scriptListenerCollisions": "04564029ef8f9174d08e58d4ee80093f3a815c16f746f2b25aab98acd33b0632",
+    "packFileAnalysisErrors": "f98f9480929d22f01627dc247310ba8524f730c511048f0be4b5de408fe45f5b",
+    "missingFileRefs": "6d7d84f1d980c34b9d57dd192a39a332114c30e02cb51580446d757fcb28262b",
+    "missingTableReferences": "fb1c818bd384f27a8f58556bd2bff33d03036e227a9982ad85b15b048d419d2d"
+   }
+  },
+  "2": {
+   "packs": [
+    "a.pack",
+    "B-2.pack",
+    "zed.pack",
+    "9.pack",
+    "!a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 76,
+    "packTableCollisions": 2,
+    "uniqueIdsCollisions": 61,
+    "scriptListenerCollisions": 6,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 2,
+    "missingTableReferences": 24
+   },
+   "hashes": {
+    "packFileCollisions": "790466ad623fcd017cf6e4fd3c8d7d2b34e0ddb11032be1b6313688a6ece6066",
+    "packTableCollisions": "e89bc30749eb2b19531479fd9845a0382ed2b956a219eea4bde885e22dd99074",
+    "uniqueIdsCollisions": "5d411b69bfb3f80089363f8ff22733365b1cd62fef71615783d5cd3983630661",
+    "scriptListenerCollisions": "b84994651952e013370707dd6ab659df918fdbd44dba7c564a0567e3a0568882",
+    "packFileAnalysisErrors": "fa2ebf89a2881e6bb08e9a16f12cf8c0de4fe3b9e6306f6bcd30d634ca40d938",
+    "missingFileRefs": "e51fb51e65b71dac65f0b98e4c2e7f59ecd069d6f33b4b85d96d1390d2aff407",
+    "missingTableReferences": "b5261c687a146eec0fb2273ef1e8dfc34de98cb06fa118a21b6fda33d37df0f0"
+   }
+  },
+  "3": {
+   "packs": [
+    "_b.pack",
+    "9.pack",
+    "zed.pack",
+    "!a.pack",
+    "Zed.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 78,
+    "packTableCollisions": 40,
+    "uniqueIdsCollisions": 50,
+    "scriptListenerCollisions": 1,
+    "packFileAnalysisErrors": 0,
+    "missingFileRefs": 8,
+    "missingTableReferences": 0
+   },
+   "hashes": {
+    "packFileCollisions": "113026e16728c5e4e7897a2b73755e5472c86e57011064e5de1359213b08d073",
+    "packTableCollisions": "4ae0cac188d732679b8e18ae2d32c7479b98ac4dce1d44dd51a22d7ca014b528",
+    "uniqueIdsCollisions": "8d7b36aa50ce187476547277a94419674d97e3a39cd8dddc532e622bd41fc540",
+    "scriptListenerCollisions": "2c6a5aaa6abc968e31b000a9cf636895fa4f0d9b742ffc0f7afd91c3268c216b",
+    "packFileAnalysisErrors": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "missingFileRefs": "f08f90e5aaf73293aad73e927f4155511da0ec89bd153caacc9951cfbe938d70",
+    "missingTableReferences": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+   }
+  },
+  "4": {
+   "packs": [
+    "zed.pack",
+    "!a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 4,
+    "packTableCollisions": 0,
+    "uniqueIdsCollisions": 2,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 2,
+    "missingTableReferences": 5
+   },
+   "hashes": {
+    "packFileCollisions": "715da3dbc4d52b3d6e68404c9b82928ce3a605d8c1a62620d28ddf46fd9aa236",
+    "packTableCollisions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "uniqueIdsCollisions": "8eceb39ba6a972828ec2741359a8088b462ad5086cad3bdb0fd5f35fadc43ab6",
+    "scriptListenerCollisions": "b5beb7ab615f84b8b239b45b7a0ce74bf32776d84fc290cc6a7377222be09fa8",
+    "packFileAnalysisErrors": "9695c9d975234859b3b6609796c1487fac91c74d0816fa7e26c98a7427129398",
+    "missingFileRefs": "7e0cbacae697502dd571dd48b6d52e7d0232e5f8e84f02e373643b328d0762e2",
+    "missingTableReferences": "af9bc8b2bf8452276027eeaeb8c1d04e29eadfd820af32c8c0453a003fd03a58"
+   }
+  },
+  "5": {
+   "packs": [
+    "Zed.pack",
+    "9.pack",
+    "a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 24,
+    "packTableCollisions": 10,
+    "uniqueIdsCollisions": 5,
+    "scriptListenerCollisions": 6,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 0,
+    "missingTableReferences": 3
+   },
+   "hashes": {
+    "packFileCollisions": "39f3ba1d6e68df86f3929abcfcd4ceeef75b337f528df8465091fb540f9f49db",
+    "packTableCollisions": "342b447bfb6fc30af5279a47ec5f2e419a0c0e50fcf9e1265f1b87cdc6d60c08",
+    "uniqueIdsCollisions": "f693788a3c004e070902ebae65454ce0c44675d634af1a2bba6efe3d17c64078",
+    "scriptListenerCollisions": "fb4d8e759c0c5f7b3923603a80d6eae84a154e8ad7e000f3d59fc562a7d0acc3",
+    "packFileAnalysisErrors": "759e3381345ecac9d51738b68f309fa63f88687973ef459ce81419e2be7c7408",
+    "missingFileRefs": "72cbe6063438dca395f4a53ca0701c014e3e922253a20815eb4693835d0eea28",
+    "missingTableReferences": "836e2fa811e04fec1f87e41eb9ff779a1eb763ee17e33425b607956142db9464"
+   }
+  },
+  "6": {
+   "packs": [
+    "10.pack",
+    "_b.pack",
+    "a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 30,
+    "packTableCollisions": 10,
+    "uniqueIdsCollisions": 12,
+    "scriptListenerCollisions": 4,
+    "packFileAnalysisErrors": 0,
+    "missingFileRefs": 2,
+    "missingTableReferences": 13
+   },
+   "hashes": {
+    "packFileCollisions": "3d23f1785506ff6cc68e5eb6fd8a17e3db036f474699079d258d815ce8dc4954",
+    "packTableCollisions": "d715ffaafbb5c79a5e318366160737f8ac9de43cb06aa8c4a45d008f07385b38",
+    "uniqueIdsCollisions": "ac9c3bf40a00c6e7a6532180d88241130662846c7c69757c10f1fb40ac4bb0ae",
+    "scriptListenerCollisions": "e2a1b55d47e0c03ce6734bc77606e52da92bdf3f0bc4ab9277c637b4f63144d7",
+    "packFileAnalysisErrors": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "missingFileRefs": "f256094f558da57de453083132a567b36778963ad563e596beacd1a56427b111",
+    "missingTableReferences": "17345c51e7741d24f0c8ab0f3cea36133427a446a9e6618ecb60d022b443f3ca"
+   }
+  },
+  "7": {
+   "packs": [
+    "_b.pack",
+    "a.pack",
+    "9.pack",
+    "10.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 36,
+    "packTableCollisions": 4,
+    "uniqueIdsCollisions": 8,
+    "scriptListenerCollisions": 4,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 4,
+    "missingTableReferences": 19
+   },
+   "hashes": {
+    "packFileCollisions": "c37d6989cdf0c200eadbe61173b9cc350f9243514c41e89dd0224011b73cb35f",
+    "packTableCollisions": "b860e39d61398333ea413d64f92841edd74aa14e33d93ed6629ba63dd61aaa6f",
+    "uniqueIdsCollisions": "da67ef2d23b8138f548b3cc968cfbaf63e59ebbf2e20ce5f907d3ec23587eb4d",
+    "scriptListenerCollisions": "68412ba65e833115fe49289d893cfcf7976a403ea8402473db7653d0acfeb0e2",
+    "packFileAnalysisErrors": "470a5205e2f386552619446177c7b3aa18e3e9fbdc2ac86236354dac741957c7",
+    "missingFileRefs": "ac705584548bfe2d632d5070381d9da40446d992923ce2e147b3fcbb4ae82212",
+    "missingTableReferences": "3f5fc022e4dd57e5c8f50c3920c79b672d55a3b1fb98aeb2e0279231414dadc5"
+   }
+  },
+  "8": {
+   "packs": [
+    "10.pack",
+    "a.pack",
+    "A.pack",
+    "9.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 52,
+    "packTableCollisions": 6,
+    "uniqueIdsCollisions": 61,
+    "scriptListenerCollisions": 5,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 4,
+    "missingTableReferences": 10
+   },
+   "hashes": {
+    "packFileCollisions": "61fb5ac8c94b1e1cf25ea23a9fcc02d5c646f70ac5cc206691eb7b7b811d42da",
+    "packTableCollisions": "72e1a7f26ea2fda50a38110e748b86b0fd5c68e4f386966efd65560e863682ca",
+    "uniqueIdsCollisions": "fe000e87af55eb6b6e39458bd275cd899461c09448a6241b9321c0fa69f4e4f6",
+    "scriptListenerCollisions": "606a8c28e998c76ac993b71731586137889223558b536257b9cd7a529c5bf7fb",
+    "packFileAnalysisErrors": "fa2ebf89a2881e6bb08e9a16f12cf8c0de4fe3b9e6306f6bcd30d634ca40d938",
+    "missingFileRefs": "2beb9e0e3e55fd1c990aa58e16873e8e83a65576ff1937d9ce10bebd6085a650",
+    "missingTableReferences": "4091c14f3ff952fa28701e41dbb47596ea2737c326b1a6dfd380286958cc06a1"
+   }
+  },
+  "9": {
+   "packs": [
+    "!a.pack",
+    "_b.pack",
+    "b_1.pack",
+    "9.pack",
+    "a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 64,
+    "packTableCollisions": 16,
+    "uniqueIdsCollisions": 41,
+    "scriptListenerCollisions": 1,
+    "packFileAnalysisErrors": 2,
+    "missingFileRefs": 0,
+    "missingTableReferences": 15
+   },
+   "hashes": {
+    "packFileCollisions": "44db241cd3dc2430411a7eea41633a3dca057a1a2a87c40ca7f536ac3f5a26bb",
+    "packTableCollisions": "7c5d3e8d8b22935478983ba276cb46aee95e1c8cb7ef924af90043faa6cb1623",
+    "uniqueIdsCollisions": "19799f6f225f62ae5e5ec902e80744fa3c2503d8d92945cec21eedd344d0ffbe",
+    "scriptListenerCollisions": "dffa02b17f32d960bc9b39e2b9b6315624a0173e41fc003b6167e532d6cd9091",
+    "packFileAnalysisErrors": "248d4b7940792408466858d9cdf49023acf14e9ef22457c4f959aab05239ab83",
+    "missingFileRefs": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "missingTableReferences": "490152015c03280341f0a834718b0309737ad2de7af4b0e276c34144c599783b"
+   }
+  },
+  "10": {
+   "packs": [
+    "zed.pack",
+    "!a.pack",
+    "b_1.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 18,
+    "packTableCollisions": 4,
+    "uniqueIdsCollisions": 3,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 3,
+    "missingTableReferences": 5
+   },
+   "hashes": {
+    "packFileCollisions": "ed366f280f6fb7b4b030bf40bb27851d78344d7f8d8d5ee92f974d5a5501e3e6",
+    "packTableCollisions": "77ab0adbc4b02df92339afe670062817f8ebc724c298dc7444981312599f0b3c",
+    "uniqueIdsCollisions": "c8ac380b2b3819bd84fdfa1d24abca16b4e23afb75e6db58d7bf3c89e111d265",
+    "scriptListenerCollisions": "ba12bab9b1d19302ab915b6363f4b857ced94f2a5a4ea27abe5279027d0aaf4f",
+    "packFileAnalysisErrors": "b553c95067fe310984735c2e975846a0d76939efe3997afe65dc836a91b24c99",
+    "missingFileRefs": "e3f04ec7cd752274d03caa0c067a840369226e4b8a6c11d5db08c9a04eb11571",
+    "missingTableReferences": "5fc74619ea5382034289a445fffd6087969c8f04c310276ee52a1f2ad6008f1b"
+   }
+  },
+  "11": {
+   "packs": [
+    "B-2.pack",
+    "zed.pack",
+    "9.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 12,
+    "packTableCollisions": 2,
+    "uniqueIdsCollisions": 5,
+    "scriptListenerCollisions": 4,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 2,
+    "missingTableReferences": 3
+   },
+   "hashes": {
+    "packFileCollisions": "87a809be5c8194db146d98ea18e72217564dd1375659162ec5ddc241987860e1",
+    "packTableCollisions": "26671b4965ee1b4af9a140a7f5f30b8a25cfde9aa296da927604167838639d73",
+    "uniqueIdsCollisions": "e72a07848bddfe5ce211c8dba892d262e1f2000086ff36455fa7aed8cb23da0e",
+    "scriptListenerCollisions": "a794c57574c035b10e0e983fddc66f19f3dfbabe9b848896fd7df86ec236e256",
+    "packFileAnalysisErrors": "149196bf01efd56d34caa2837fe82eaf7fcefa4a1bfc692a412a2ad33fb67259",
+    "missingFileRefs": "1817163cfb5ae656d0552770eeb14aea9cfc80a8ab7653a8c2c18b808b1cfeda",
+    "missingTableReferences": "12a75508fed9a096d0718a3c3c2922519e4fe7e61c9f9a7c7da51b93050005e7"
+   }
+  },
+  "12": {
+   "packs": [
+    "b_1.pack",
+    "a.pack",
+    "9.pack",
+    "zed.pack",
+    "Zed.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 68,
+    "packTableCollisions": 46,
+    "uniqueIdsCollisions": 33,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 1,
+    "missingTableReferences": 8
+   },
+   "hashes": {
+    "packFileCollisions": "f54a4edbd34abb7137651d699c3adea2456eaa6432273056d54a030135d44e23",
+    "packTableCollisions": "c8bdc01bca8ee5fab1844f23d380fbf4463788668fdc36598d667ff2c246092f",
+    "uniqueIdsCollisions": "82e72b3c9d78455506631d083b5a48ec6cf0436bc4702ce472d215e715f99841",
+    "scriptListenerCollisions": "cf71a9cde6288f3a365f54e65d90aa052dc2117d7f7330dfbe2115e181d81dd3",
+    "packFileAnalysisErrors": "fa2ebf89a2881e6bb08e9a16f12cf8c0de4fe3b9e6306f6bcd30d634ca40d938",
+    "missingFileRefs": "add9a8f3c3704ad1b96b05cbb6a7d0a8730ed0860bcc4f4d5dfd37f66cd43ea7",
+    "missingTableReferences": "8dd6be0ba001428e875253d7529fd739a219f9243ab2f06ac57d48ab0210738d"
+   }
+  },
+  "13": {
+   "packs": [
+    "!a.pack",
+    "_b.pack",
+    "b_1.pack",
+    "10.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 42,
+    "packTableCollisions": 18,
+    "uniqueIdsCollisions": 24,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 3,
+    "missingTableReferences": 12
+   },
+   "hashes": {
+    "packFileCollisions": "79645f157615fe8c1945b57e59823b45b33320151248f1e56fd5847255eaf780",
+    "packTableCollisions": "b2aa775262987c51683b4c1a47966586bde0129cf5ba0daa6f07c5bef0ebc6fe",
+    "uniqueIdsCollisions": "cbc6123b7032a22aef6f81e46fbcfc56885df5a02c880eef731416b59cf25eac",
+    "scriptListenerCollisions": "c305342d6868e2b983ad5439f1a6cb4718610dd6e5eea201c3b5753d30e6b148",
+    "packFileAnalysisErrors": "b553c95067fe310984735c2e975846a0d76939efe3997afe65dc836a91b24c99",
+    "missingFileRefs": "d6c31fbc32ba5982ccb13c65c479a46d60332f38813396daeb361eba848b6b05",
+    "missingTableReferences": "6657fda625de2e611dbf9acdbe883fd80186a992d74550373053bc080121599c"
+   }
+  },
+  "14": {
+   "packs": [
+    "A.pack",
+    "B-2.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 6,
+    "packTableCollisions": 0,
+    "uniqueIdsCollisions": 0,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 1,
+    "missingTableReferences": 3
+   },
+   "hashes": {
+    "packFileCollisions": "ae702be1c40efa81f09b977b1f3a6a32dcbcbda363f0f155e2b782d6051e1489",
+    "packTableCollisions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "uniqueIdsCollisions": "c75149ecbe4bc99e014f597032b8b07ae2cb313eadcd24d59a8b5dd91299b779",
+    "scriptListenerCollisions": "c75149ecbe4bc99e014f597032b8b07ae2cb313eadcd24d59a8b5dd91299b779",
+    "packFileAnalysisErrors": "149196bf01efd56d34caa2837fe82eaf7fcefa4a1bfc692a412a2ad33fb67259",
+    "missingFileRefs": "47dc3a574bd2e304d8029269578373b8bf05116af99fbd86703c56a72b865b38",
+    "missingTableReferences": "203b29054ae2dcb7db424e431aba2d537fdf7b476c661b3638b07991f48f659a"
+   }
+  },
+  "15": {
+   "packs": [
+    "zed.pack",
+    "B-2.pack",
+    "b_1.pack",
+    "a.pack",
+    "!a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 68,
+    "packTableCollisions": 8,
+    "uniqueIdsCollisions": 15,
+    "scriptListenerCollisions": 6,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 0,
+    "missingTableReferences": 15
+   },
+   "hashes": {
+    "packFileCollisions": "de3ebe3cd5e60d321d3fd2d14c56831816df708e20ee218c9c73126e5a88c1e4",
+    "packTableCollisions": "e31f7f34671b7da87950572e43565d1717594d9c82ae57706f9f8c4a005f9ff4",
+    "uniqueIdsCollisions": "679704af852d58d92745f389469a31c68c996f690769cf15f90047940ca9c73c",
+    "scriptListenerCollisions": "d528dd5b46994abf922940d4fa3646f5127f58e5d6b374193b5df8027fc2028b",
+    "packFileAnalysisErrors": "149196bf01efd56d34caa2837fe82eaf7fcefa4a1bfc692a412a2ad33fb67259",
+    "missingFileRefs": "5dfd57f13834d80f172974866bb199312310c6966e95dfd20559bf11ba1bdf3e",
+    "missingTableReferences": "b8ae199a874a0b91ebe3fd9563e985fcecfa8cfb4026f5d0634d2426224f0357"
+   }
+  },
+  "16": {
+   "packs": [
+    "9.pack",
+    "10.pack",
+    "a.pack",
+    "Zed.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 40,
+    "packTableCollisions": 16,
+    "uniqueIdsCollisions": 25,
+    "scriptListenerCollisions": 6,
+    "packFileAnalysisErrors": 0,
+    "missingFileRefs": 2,
+    "missingTableReferences": 7
+   },
+   "hashes": {
+    "packFileCollisions": "a5a9f0c270fe3dc1953be106a14bd2765b8c3e2058f59b31eaa1020cd134119b",
+    "packTableCollisions": "cf4bde1af4f128feee08b7d136f239245d6c07b657f0384424b5919225c28677",
+    "uniqueIdsCollisions": "7078b600c254c9304473862b2bbf7df9045dbb1c5cbba02b3328555af5d7f37f",
+    "scriptListenerCollisions": "7863752c46873616f73e891fe1e036684602bf35e7ee778413c5ff235749999f",
+    "packFileAnalysisErrors": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "missingFileRefs": "22a09be0d766bacf25a83c5a2936ada3e4dd540fb893b17f2dc35ba4f158f4be",
+    "missingTableReferences": "1303abb532348a56d9266941b85aa36dbefd0acec074bf9939359253fc9c4188"
+   }
+  },
+  "17": {
+   "packs": [
+    "_b.pack",
+    "A.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 8,
+    "packTableCollisions": 6,
+    "uniqueIdsCollisions": 9,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 3,
+    "missingTableReferences": 8
+   },
+   "hashes": {
+    "packFileCollisions": "eadc0018a1b308381dd1ee11cdaa624ddf4f5b6059179e1c1af2eb4cb426a289",
+    "packTableCollisions": "a3f54e6c5be9ef3fe38dcbf32b2b6807670c2ad704db370eb26187b3508a5d45",
+    "uniqueIdsCollisions": "1926c15fd67dfa9be7088662ae4b6cb270e7388f08f1c097de7c7af8de46b1d8",
+    "scriptListenerCollisions": "5ff88f74823e87092d39e05455b8339b8cee4d8fde59a0b97cd703f32f647bba",
+    "packFileAnalysisErrors": "c190d21c9cfa464ab5ce23a9c598a812a47e29d9b9cfc75d8826f99f5bea0991",
+    "missingFileRefs": "6432ee4788a1d71afa21bd097db6a296587476f7ab31f6716930bc485f35a50d",
+    "missingTableReferences": "59a6c95f21eec82ac6406f48877fba8aefe3233806e164cdc814a91ba8aae32d"
+   }
+  },
+  "18": {
+   "packs": [
+    "!a.pack",
+    "9.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 8,
+    "packTableCollisions": 4,
+    "uniqueIdsCollisions": 10,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 3,
+    "missingTableReferences": 6
+   },
+   "hashes": {
+    "packFileCollisions": "984931bafcbdf439d82e7ce1cc151b5807bf4ef5e3cd6034b5fa935a2a8dc34c",
+    "packTableCollisions": "889649c03bf949c89fa9e4329390ad76029a394bcd940312f2551413d0140b8e",
+    "uniqueIdsCollisions": "1faf3d7493c4df922c32b8f78bb0c05ea0556418dc4b8d73116e3bef8e0e62ac",
+    "scriptListenerCollisions": "febed0350199f319cc0fd41fc2f0205e5f0e3c9423e905c3a8d88a0dee58d546",
+    "packFileAnalysisErrors": "b553c95067fe310984735c2e975846a0d76939efe3997afe65dc836a91b24c99",
+    "missingFileRefs": "1a4a5f317735b3570b495a9f872f921f5ef8a43fd80f656bc7003de94d7784a0",
+    "missingTableReferences": "28b7f9441271eca6a79a4f02b68a46f532c190ad5b875d380ecbe698bd8e6394"
+   }
+  },
+  "19": {
+   "packs": [
+    "zed.pack",
+    "10.pack",
+    "_b.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 6,
+    "packTableCollisions": 4,
+    "uniqueIdsCollisions": 7,
+    "scriptListenerCollisions": 0,
+    "packFileAnalysisErrors": 0,
+    "missingFileRefs": 4,
+    "missingTableReferences": 5
+   },
+   "hashes": {
+    "packFileCollisions": "dd5425260f65a43368641c279ad1ea27e1f6179cbba2720ba1962bdf5678ea20",
+    "packTableCollisions": "d66055f1ea55fb39ebc20b0d1fd9e2751a7099b2f77da0c87c84094372a2cf0c",
+    "uniqueIdsCollisions": "721b49f289afec79343e8e1d1c42be09cf6bf0d16c9a3c7830e75e70e06d8cb2",
+    "scriptListenerCollisions": "5ff88f74823e87092d39e05455b8339b8cee4d8fde59a0b97cd703f32f647bba",
+    "packFileAnalysisErrors": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "missingFileRefs": "dc82014283225ea80749272dc68e577bea03cb5a57fe9546d474de8fe2880842",
+    "missingTableReferences": "11be5b4964628ca78d310ab4bbfaa7f3677c9e10b8fceb6f006e6880aa15eed7"
+   }
+  },
+  "20": {
+   "packs": [
+    "B-2.pack",
+    "Zed.pack",
+    "10.pack",
+    "zed.pack",
+    "a.pack"
+   ],
+   "counts": {
+    "packFileCollisions": 88,
+    "packTableCollisions": 28,
+    "uniqueIdsCollisions": 15,
+    "scriptListenerCollisions": 20,
+    "packFileAnalysisErrors": 1,
+    "missingFileRefs": 3,
+    "missingTableReferences": 22
+   },
+   "hashes": {
+    "packFileCollisions": "92cc96b5e23ee68039355650b1d0cd039711e97c5554046e2aff53ccdb7b85bb",
+    "packTableCollisions": "05e3c861a1d91d692bb9085270e97e33a5a1728ea8c36723d89bee3092f438eb",
+    "uniqueIdsCollisions": "bbeebeaca1b5d0ba4d22e77fa2a5bb976361916605f537932db393da1035856b",
+    "scriptListenerCollisions": "183f09700c6354a24d5a05c8d851acefe0e6adcee23ce2bdba08751795afeef6",
+    "packFileAnalysisErrors": "fc73756f6c1aa7060fa62b1280102e82747fb0e92f80d12f2fb7b66212176949",
+    "missingFileRefs": "86e60093689010fccce6aca0806d4d694b763faed044230d4e1c32d8be6b0113",
+    "missingTableReferences": "54b9b6fbd2853740c20596b0f6d4378053723a35d43ca1110dc17512e8c2fa98"
+   }
+  }
+ }
+}

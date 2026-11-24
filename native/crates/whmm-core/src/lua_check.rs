@@ -1,5 +1,6 @@
 //! Lua 5.2 syntax check for the mod compat check (S1a): the Rust counterpart of
-//! `parser.parse(text, { luaVersion: "5.2" })` from `luaparse` in `src/modCompat/fileSyntaxChecks.ts`.
+//! `parser.parse(text, { luaVersion: "5.2" })` from `luaparse`, as the TypeScript compat check called it in
+//! `src/modCompat/fileSyntaxChecks.ts` (ported from there; the TypeScript check was removed in S1b-3b).
 //!
 //! Only the first error is reported. Position convention (matches luaparse's `[line:col]`):
 //! `line` is 1-based, lines end at `\n`, `\r\n`, `\n\r` or a lone `\r`; `col` is the 0-based offset of the

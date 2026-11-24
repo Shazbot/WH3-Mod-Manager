@@ -917,7 +917,7 @@ fn xml_output(r: FileCheck) -> XmlCheckOutput {
     }
 }
 
-/// Port of `appendToFileChecksRegistry`'s parsing and validation. Files run in parallel on rayon's pool.
+/// Port of `appendToFileChecksRegistry`'s parsing and validation (the TypeScript function was removed in S1b-3b). Files run in parallel on rayon's pool.
 #[napi]
 pub fn check_xml_files(files: Vec<XmlFileInput>) -> Result<Vec<XmlCheckOutput>> {
     guarded(|| {

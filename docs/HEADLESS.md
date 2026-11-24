@@ -23,7 +23,7 @@ Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, be
 .\whmm-cli.exe pack info 'D:\mods\example.pack' --format json
 ```
 
-The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded. The persistent DB and LOC caches the headless cache service writes are built by the addon only (no TypeScript builder remains); without it (or with `WHMM_NATIVE=off`) the service treats them as misses, reads from the sources and persists no such caches. The mod compat XML check likewise requires the addon.
+The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded. The persistent DB and LOC caches the headless cache service writes are built by the addon only (no TypeScript builder remains); without it (or with `WHMM_NATIVE=off`) the service treats them as misses, reads from the sources and persists no such caches. The compat check (`compat_check`, behind the app's `getCompatData`) is native-only too and requires the addon.
 
 Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. Run `yarn build:native` for the target architecture before packaging so the staged addon matches it. Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
 

@@ -1,7 +1,9 @@
-//! Port of the parts of fast-xml-parser 4.5.7 that `src/modCompat/fileSyntaxChecks.ts` uses: the
+//! Port of the parts of fast-xml-parser 4.5.7 that `src/modCompat/fileSyntaxChecks.ts` used (ported from there;
+//! the TypeScript check was removed in S1b-3b, its results are frozen in `test/fixtures/xmlCheckNativeGolden.json`): the
 //! validator (`validator.js`) and the ordered parser with its value callbacks (`OrderedObjParser.js`,
 //! `DocTypeReader.js`). Everything works on UTF-16 code units, like the JS strings it mirrors.
-//! Re-verify the whole module when the fast-xml-parser version changes (a TS test pins 4.5.7).
+//! The port follows 4.5.7; re-verify the whole module against that version
+//! if it is ever updated to follow a newer one.
 
 mod doctype;
 mod js;
@@ -51,7 +53,7 @@ pub struct FileCheck {
 
 const MULTIPLE_ROOTS: &str = "Multiple possible root nodes found.";
 
-/// Steps 1 and 2 of `appendToFileChecksRegistry`.
+/// Steps 1 and 2 of `appendToFileChecksRegistry` (removed in S1b-3b).
 pub fn check_file(kind: Kind, units: &[u16]) -> FileCheck {
     if kind != Kind::Xml {
         // parse(text, true): validate with default options, then parse. Any failure falls through.

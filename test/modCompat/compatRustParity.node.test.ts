@@ -1,19 +1,17 @@
-// Opt-in parity between the TypeScript getCompatData and the Rust `compat_check` command (S1b-1, S1b-2), on the 14
-// profiling mods + vanilla, exactly as the profiling harness loads them. WHMM_FIDELITY=1, read-only against the game
-// and workshop folders. WHMM_COMPAT_VANILLA_SCRIPTS=1 additionally analyses the vanilla scripts (very slow in TS).
+// Opt-in Rust-only fidelity run of the `compat_check` command (S1b-3b; it was a TypeScript-vs-Rust parity test until
+// the TypeScript check was retired) on the 14 profiling mods + vanilla. WHMM_FIDELITY=1, read-only against the game
+// and workshop folders. WHMM_COMPAT_VANILLA_SCRIPTS=1 additionally analyses the vanilla scripts and XML.
 //
-// Normalisation (explicit and minimal) lives in test/helpers/compatRustCompare.ts.
+// What it checks: a cold run (fresh analysis cache file) and a warm run (served from it) give byte-identical JSON,
+// and serving the vanilla tables from the WDBC cache gives the same result as parsing db.pack. It logs the item count
+// of every section, the load warnings, the progress event count and the timings. The reference numbers (corpus counts
+// that the TypeScript check agreed on when it was retired) are in docs/NATIVE.md.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import appData from "../../src/appData";
 import { getNativeBinding } from "../../src/native/loader";
 import { createHeadlessCommands, onHeadlessBackendEvent } from "../../src/backend/headless";
-import { emptyAllCompatDataCollections, getCompatData } from "../../src/modCompat/packFileCompatManager";
-import type { PackCollisions } from "../../src/packFileTypes";
-import { mergeCompatTextIntoPack } from "../../src/modCompat/compatPackReuse";
-import { readPack } from "../../src/packFileSerializer";
 import { readPackIndex } from "../../src/packCore";
 import { getSchemaFilePath } from "../../src/schema";
 import { buildVanillaDbCacheExactNative, selectVanillaDbTableEntries } from "../../src/vanillaDbCache/exactBuild";
@@ -21,112 +19,70 @@ import {
   VANILLA_DB_CACHE_DECODER_REVISION,
   VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
 } from "../../src/vanillaDbCache/format";
-import { GAME_DIR, loadCompatPacks } from "../helpers/compatPacks";
-import { compareCompat } from "../helpers/compatRustCompare";
+import { COMPAT_SECTIONS, countItems } from "../helpers/compatGolden";
+import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
 
 const env = process.env;
 const enabled = env.WHMM_FIDELITY === "1" && fs.existsSync(GAME_DIR) && !!getNativeBinding();
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-describe.skipIf(!enabled)("Rust compat_check parity with getCompatData", () => {
+describe.skipIf(!enabled)("Rust compat_check on the profiling mods", () => {
   it(
-    "matches on the profiling mods",
+    "gives the same result cold and warm",
     async () => {
       const withVanillaScripts = env.WHMM_COMPAT_VANILLA_SCRIPTS === "1";
-      appData.isCompatCheckingVanillaPacks = withVanillaScripts;
       const schemaPath = path.resolve("schema", "schema_wh3.json.zst");
       const events: string[] = [];
       const off = onHeadlessBackendEvent((name, payload) => {
         if (name === "compat_progress") events.push(payload);
       });
+      const { modPaths, vanillaPackPaths, allVanillaPackNames } = resolveCompatPackPaths(say);
+      say(`mods: ${modPaths.length}, vanilla packs: ${vanillaPackPaths.length}`);
 
-      // --- TypeScript: cold (first load in this process) and warm
-      const timings: Record<string, number> = {};
-      let tsResult: PackCollisions | undefined;
-      let modPaths: string[] = [];
-      let vanillaPaths: string[] = [];
-      for (const label of ["cold", "warm"]) {
-        let t = performance.now();
-        const loaded = await loadCompatPacks();
-        timings[`ts load ${label}`] = performance.now() - t;
-        modPaths = loaded.modPaths;
-        vanillaPaths = loaded.vanillaPacks.map((p) => p.path);
-        t = performance.now();
-        if (withVanillaScripts) {
-          // What prepareVanillaPacksForCompat does with the option on: scripts and XML of the vanilla packs.
-          for (const vanilla of loaded.vanillaPacks) {
-            const withText = await readPack(vanilla.path, { skipParsingTables: true, readScripts: true });
-            mergeCompatTextIntoPack(vanilla, withText);
-          }
-        }
-        if (withVanillaScripts) timings[`ts vanilla text ${label}`] = performance.now() - t;
-        const packs = [...loaded.modPacks, ...loaded.vanillaPacks];
-        t = performance.now();
-        const result = getCompatData(packs);
-        timings[`ts checks ${label}`] = performance.now() - t;
-        tsResult = JSON.parse(JSON.stringify(result)) as PackCollisions;
-        emptyAllCompatDataCollections();
-      }
-      say(`mods: ${modPaths.length}, vanilla packs: ${vanillaPaths.length}`);
-
-      // --- Rust: cold (fresh analysis cache file) and warm (served from it)
+      // Cold (fresh analysis cache file) and warm (served from it)
       const commands = createHeadlessCommands();
       const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-compat-analysis-"));
       const analysisCachePath = path.join(cacheDir, "compat-analysis-cache-wh3.bin");
       const args = {
         modPackPaths: modPaths,
-        vanillaPackPaths: vanillaPaths,
+        vanillaPackPaths,
         game: "wh3",
         schemaPath,
-        options: {
-          isCompatCheckingVanillaPacks: withVanillaScripts,
-          allVanillaPackNames: [...appData.allVanillaPackNames],
-        },
+        options: { isCompatCheckingVanillaPacks: withVanillaScripts, allVanillaPackNames },
         analysisCachePath,
-        appVersion: "parity-test",
+        appVersion: "fidelity-test",
       };
-      const rustResults: Record<string, Awaited<ReturnType<typeof commands.compatCheck>>> = {};
-      const rustJsons: Record<string, string> = {};
+      const results: Record<string, Awaited<ReturnType<typeof commands.compatCheck>>> = {};
+      const jsons: Record<string, string> = {};
+      const timings: Record<string, number> = {};
       try {
         for (const label of ["cold", "warm"]) {
           const t = performance.now();
-          rustResults[label] = await commands.compatCheck(args, `parity-${label}`);
+          results[label] = await commands.compatCheck(args, `fidelity-${label}`);
           timings[`rust total ${label}`] = performance.now() - t;
-          rustJsons[label] = JSON.stringify(rustResults[label]);
+          jsons[label] = JSON.stringify(results[label]);
         }
         say(`  analysis cache file: ${(fs.statSync(analysisCachePath).size / 1024).toFixed(0)} KB`);
       } finally {
         off();
         fs.rmSync(cacheDir, { recursive: true, force: true });
       }
-      const rustResult = rustResults.warm;
-      const rustJson = rustJsons.warm;
-      const ts = tsResult as PackCollisions;
-      const rust = rustResult as unknown as PackCollisions & { loadWarnings: string[] };
-
+      const warm = results.warm as unknown as Record<string, unknown> & { loadWarnings: string[] };
       for (const [k, v] of Object.entries(timings)) say(`  ${k}: ${v.toFixed(0)} ms`);
-      say(`  rust result json: ${(rustJson.length / 1048576).toFixed(1)} MB, progress events: ${events.length}`);
-      say(`  loadWarnings: ${JSON.stringify(rust.loadWarnings)}`);
+      say(`  rust result json: ${(jsons.warm.length / 1048576).toFixed(1)} MB, progress events: ${events.length}`);
+      say(`  loadWarnings: ${JSON.stringify(warm.loadWarnings)}`);
+      for (const section of COMPAT_SECTIONS) say(`  ${section}: ${countItems(warm[section])}`);
 
-      // The warm run (served from the analysis cache) must be byte-identical to the cold one, and both equal TS.
-      expect(rustJsons.warm === rustJsons.cold).toBe(true);
-      for (const label of ["cold", "warm"]) {
-        const { summary, differences } = compareCompat(
-          ts as unknown as Record<string, unknown>,
-          rustResults[label] as unknown as Record<string, unknown>,
-        );
-        say(`  --- rust ${label} vs ts`);
-        for (const line of [...summary, ...differences]) say(line);
-        expect(differences).toEqual([]);
-      }
+      // The warm run (served from the analysis cache) must be byte-identical to the cold one.
+      expect(jsons.warm === jsons.cold).toBe(true);
+      expect(events.length).toBeGreaterThan(0);
     },
     30 * 60 * 1000,
   );
   it(
     "serving the vanilla tables from the WDBC cache gives the same result as parsing db.pack",
     async () => {
-      appData.isCompatCheckingVanillaPacks = false;
-      const loaded = await loadCompatPacks();
+      const loaded = resolveCompatPackPaths(say);
       const dbPackPath = path.join(GAME_DIR, "data", "db.pack");
       const binding = getNativeBinding()!;
       const stat = fs.statSync(dbPackPath);
@@ -153,10 +109,10 @@ describe.skipIf(!enabled)("Rust compat_check parity with getCompatData", () => {
         fs.writeFileSync(cachePath, built.bytes);
         const args = {
           modPackPaths: loaded.modPaths,
-          vanillaPackPaths: loaded.vanillaPacks.map((p) => p.path),
+          vanillaPackPaths: loaded.vanillaPackPaths,
           game: "wh3",
           schemaPath: path.resolve("schema", "schema_wh3.json.zst"),
-          options: { allVanillaPackNames: [...appData.allVanillaPackNames] },
+          options: { allVanillaPackNames: loaded.allVanillaPackNames },
         };
         const commands = createHeadlessCommands();
         let t = performance.now();

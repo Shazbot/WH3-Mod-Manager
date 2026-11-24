@@ -1,31 +1,32 @@
+// The native XML check (`checkXmlFiles`, the Rust port of fast-xml-parser 4.5.7's validator and value extraction) on a
+// handwritten corpus, every BMP code unit in whitespace and name positions and 3000 seeded mutations.
+// S1b-3b: the expected results are frozen in test/fixtures/xmlCheckNativeGolden.json (sha256 of each native result,
+// per case for the handwritten corpus and per block for the sweeps). They were produced by the native check and, when
+// frozen, were identical to fast-xml-parser 4.5.7 on every input except the intentional difference below (the
+// retired JS reference `computeXmlCheckJs` is gone). Inputs mentioning `hasOwnProperty` or assigning `__proto__`
+// differ from fast-xml-parser by design (S1b-3a): there the golden is the native value and the explicit test below
+// pins the answers.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
-import { diffXmlCheckResults, isIntentionalXmlDifference } from "../helpers/xmlCheckDiff";
-import {
-  appendToFileChecksRegistry,
-  computeXmlCheckJs,
-  emptyPackFileAnalysisErrors,
-  packFileAnalysisErrors,
-  prefetchXmlFileChecks,
-  type XmlCheckKind,
-  type XmlCheckResult,
-} from "../../src/modCompat/fileSyntaxChecks";
+import { describe, expect, it } from "vitest";
+import { getNativeBinding } from "../../src/native/loader";
+import type { NativeXmlCheckResult } from "../../src/native/loader";
+import { blockHashes, verdictCounts } from "../helpers/compatGolden";
+
+type XmlCheckKind = "vmd" | "wsmodel" | "material" | "xml";
+type XmlCheckResult = NativeXmlCheckResult;
+
+interface BlockGolden {
+  items: number;
+  blockSize: number;
+  verdicts: { values: number; error: number; none: number };
+  hashes: string[];
+}
+const golden = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "../fixtures/xmlCheckNativeGolden.json"), "utf8"),
+) as { hand: BlockGolden & { cases: number; kinds: string[] }; bmp: BlockGolden; mutations: BlockGolden };
 
 const KINDS: XmlCheckKind[] = ["vmd", "wsmodel", "material", "xml"];
-
-describe("fast-xml-parser pin", () => {
-  it("is exactly 4.5.7", () => {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.resolve(__dirname, "../../node_modules/fast-xml-parser/package.json"), "utf8"),
-    ) as { version: string };
-    expect(
-      pkg.version,
-      "fast-xml-parser changed: native/crates/whmm-core/src/xml_check is a port of 4.5.7 and must be re-verified (docs/NATIVE.md)",
-    ).toBe("4.5.7");
-  });
-});
 
 const hdr = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const vmdSample = `${hdr}<VARIANT_MESH_DEFINITION>\n\t<SLOT name="head">\n\t\t<VARIANT_MESH model="variantmeshes/a/head_01.rigid_model_v2" definition = 'x/y.variantmeshdefinition'/>\n\t\t<VARIANT_MESH model="b.rigid_model_v2"/>\n\t</SLOT>\n</VARIANT_MESH_DEFINITION>\n`;
@@ -150,20 +151,28 @@ const binding = getNativeBinding();
 const runNative = (items: { kind: XmlCheckKind; text: string }[]): XmlCheckResult[] =>
   binding!.checkXmlFiles(items) as XmlCheckResult[];
 
-const compareAll = (items: { kind: XmlCheckKind; text: string }[]) => {
+/** Blocks whose results differ from the golden, each named by its first input. */
+const goldenMismatches = (items: { kind: XmlCheckKind; text: string }[], expected: BlockGolden) => {
   const native = runNative(items);
+  expect(native.length).toBe(expected.items);
+  expect(verdictCounts(native)).toEqual(expected.verdicts);
+  const actual = blockHashes(native, expected.blockSize);
+  expect(actual.length).toBe(expected.hashes.length);
   const mismatches: string[] = [];
-  items.forEach((item, i) => {
-    const diff = diffXmlCheckResults(computeXmlCheckJs(item.kind, item.text), native[i], item.text);
-    if (diff) mismatches.push(`${item.kind} ${JSON.stringify(item.text.slice(0, 200))}: ${diff}`);
+  expected.hashes.forEach((hash, block) => {
+    if (actual[block] === hash) return;
+    const first = items[block * expected.blockSize];
+    mismatches.push(`block ${block} (first input ${first.kind} ${JSON.stringify(first.text.slice(0, 100))})`);
   });
   return mismatches;
 };
 
-describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", () => {
+describe.skipIf(!binding)("native checkXmlFiles matches the frozen fast-xml-parser 4.5.7 results", () => {
   it("handwritten corpus under every kind", () => {
     const items = hand.flatMap((text) => KINDS.map((kind) => ({ kind, text })));
-    expect(compareAll(items)).toEqual([]);
+    expect(hand.length).toBe(golden.hand.cases);
+    expect(KINDS).toEqual(golden.hand.kinds);
+    expect(goldenMismatches(items, golden.hand)).toEqual([]);
     expect(hand.length).toBeGreaterThan(150);
   });
 
@@ -190,12 +199,9 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
       { kind: "vmd", text: '<v hasOwnProperty="x"><m model="a.rigid" definition="b.def"/></v>' },
     ];
     const native = runNative(cases);
-    const js = cases.map((c) => computeXmlCheckJs(c.kind, c.text));
-    // fast-xml-parser: the validator throws a TypeError on any attribute after `hasOwnProperty`, `compress` throws
-    // on the tag sibling, and `__proto__` is never reported as repeated.
-    expect(js.map((r) => !!r.fallback)).toEqual([true, true, false, false, false]);
-    expect(js[2]).toEqual({});
-    expect(js[3].values).toBeUndefined();
+    // fast-xml-parser 4.5.7 (checked when the JS reference was retired): the validator throws a TypeError on any
+    // attribute after `hasOwnProperty` (cases 0 and 1), `compress` throws on the tag sibling (case 3, no values), and
+    // `__proto__` is never reported as repeated (case 2: no verdict at all).
     // Native: ordinary names, so the real verdict (and the values) come back, and no `fallback` field exists.
     expect(native[0]).toEqual({});
     expect(native[1].error?.msg).toBe("Attribute 'hasOwnProperty' is repeated.");
@@ -214,7 +220,7 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
     expect(e.error?.msg).toBe("Tag 'a\udc00' is an invalid name.");
   });
 
-  it("agrees on every BMP code unit in whitespace and name positions", () => {
+  it("matches the golden on every BMP code unit in whitespace and name positions", () => {
     const items: { kind: XmlCheckKind; text: string }[] = [];
     for (let u = 0; u < 0x10000; u++) {
       const c = String.fromCharCode(u);
@@ -224,10 +230,10 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
       items.push({ kind: "xml", text: `${c}<a>${c}</a>${c}` });
       items.push({ kind: "xml", text: `<a b=${c}"1"${c}c${c}=${c}'2'/>` });
     }
-    expect(compareAll(items)).toEqual([]);
+    expect(goldenMismatches(items, golden.bmp)).toEqual([]);
   }, 60_000);
 
-  it("agrees on 3000 seeded mutations of valid samples", () => {
+  it("matches the golden on 3000 seeded mutations of valid samples", () => {
     const samples: [XmlCheckKind, string][] = [
       ["vmd", vmdSample],
       ["wsmodel", wsSample],
@@ -240,60 +246,11 @@ describe.skipIf(!binding)("native checkXmlFiles equals fast-xml-parser 4.5.7", (
       const [kind, text] = samples[i % samples.length];
       items.push({ kind, text: mutate(text, rnd) });
     }
-    expect(compareAll(items)).toEqual([]);
+    expect(goldenMismatches(items, golden.mutations)).toEqual([]);
     // the mutations must exercise every verdict, not just one
     const native = runNative(items);
     expect(native.filter((r) => r.values).length).toBeGreaterThan(100);
     expect(native.filter((r) => r.error).length).toBeGreaterThan(500);
     expect(native.filter((r) => !r.values && !r.error).length).toBeGreaterThan(50);
-  });
-});
-
-describe.skipIf(!binding)("appendToFileChecksRegistry with the native prefetch", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  const makePack = () =>
-    ({
-      name: "p.pack",
-      packedFiles: [
-        ...hand.filter((text) => !isIntentionalXmlDifference(text)).slice(0, 120).map((text, i) => ({ name: `f${i}.${["xml", "wsmodel", "xml.material", "variantmeshdefinition"][i % 4]}`, text })),
-      ],
-    }) as never as import("../../src/packFileTypes").Pack;
-
-  const run = (useNative: boolean) => {
-    emptyPackFileAnalysisErrors();
-    const logs: string[] = [];
-    vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
-    const pack = makePack();
-    if (useNative) prefetchXmlFileChecks(pack);
-    for (const f of pack.packedFiles) appendToFileChecksRegistry(pack, f);
-    vi.restoreAllMocks();
-    return { errors: structuredClone(packFileAnalysisErrors), logs };
-  };
-
-  it("records the same errors and logs as the JavaScript path", () => {
-    const js = run(false);
-    const native = run(true);
-    expect(Object.keys(js.errors["p.pack"] ?? {}).length).toBeGreaterThan(10);
-    expect(native.errors).toEqual(js.errors);
-    expect(native.logs).toEqual(js.logs);
-  });
-});
-
-describe("prefetchXmlFileChecks without the addon", () => {
-  const env = process.env;
-  afterEach(() => {
-    delete env.WHMM_NATIVE;
-    resetNativeBindingForTests();
-  });
-
-  it("throws the clear error under WHMM_NATIVE=off, but not for a pack without XML files", () => {
-    env.WHMM_NATIVE = "off";
-    resetNativeBindingForTests();
-    const pack = { name: "p.pack", packedFiles: [{ name: "a.xml", text: "<a/>" }] } as never as import("../../src/packFileTypes").Pack;
-    expect(() => prefetchXmlFileChecks(pack)).toThrow(/The mod compat XML check needs the WHMM native addon/);
-    expect(() => prefetchXmlFileChecks({ name: "q.pack", packedFiles: [] } as never)).not.toThrow();
   });
 });

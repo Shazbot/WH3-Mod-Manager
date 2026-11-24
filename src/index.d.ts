@@ -1531,14 +1531,6 @@ declare global {
     time: number;
   }
 
-  type OnPackChecked = (
-    currentIndex: number,
-    maxIndex: number,
-    firstPackName: string,
-    secondPackName: string,
-    type: PackCollisionCheckType,
-  ) => void;
-
   type PackCollisionCheckType = "Files" | "TableKeys" | "MissingKeys";
 
   interface PacksAnalysisData {

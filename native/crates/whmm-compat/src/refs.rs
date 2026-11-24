@@ -1,5 +1,5 @@
 //! DB table reference resolution: the Rust twin of `findPackTableReferencesOptimized` and `refSorting`
-//! (`src/modCompat/missingDBTableReferences.ts`) plus the reference maps of `src/schema.ts`.
+//! (`src/modCompat/missingDBTableReferences.ts`, removed in S1b-3b) plus the reference maps of `src/schema.ts`.
 //!
 //! Three steps, like the TypeScript loop: [`collect_pack_refs`] reads the key and reference columns of one pack
 //! (parallel per pack), the own keys of every pack are merged, then [`resolve_missing_refs`] reports the references

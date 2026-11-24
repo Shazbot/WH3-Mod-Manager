@@ -1,12 +1,7 @@
-// Loads the same pack set as test/modCompat/profileMissingRefs.node.test.ts (a real compat run).
-// Read-only against the game and workshop folders.
+// The pack set of the opt-in compat fidelity tests (the 14 profiling mods plus the vanilla packs). Read-only against
+// the game and workshop folders. Paths only: the Rust `compat_check` command reads the packs itself.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import appData from "../../src/appData";
-import { readPack, getDBVersion } from "../../src/packFileSerializer";
-import { gameToDBFieldsThatReference, initializeAllSchemaForGame } from "../../src/schema";
-import { parseLiveDBTablePath } from "../../src/utility/packFileHelpers";
-import type { Pack } from "../../src/packFileTypes";
 
 const env = process.env;
 export const GAME_DIR = env.WHMM_GAME_DIR ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III";
@@ -28,112 +23,34 @@ export const DEFAULT_MODS = [
   `${WORKSHOP}\\3236566964\\!scm_totn.pack`,
 ];
 
-export interface LoadedCompatPacks {
-  packsData: Pack[];
-  modPacks: Pack[];
-  vanillaPacks: Pack[];
-  /** Puts back the transient `text` that findPackTableReferencesOptimized drops. */
-  restoreText: () => void;
+export interface CompatPackPaths {
   modPaths: string[];
+  vanillaPackPaths: string[];
+  /** The names `manifest.txt` lists (what `appData.allVanillaPackNames` holds in the app). */
+  allVanillaPackNames: string[];
 }
 
-export async function loadCompatPacks(say: (line: string) => void = () => undefined): Promise<LoadedCompatPacks> {
+/** Resolves the profiling mods that exist and the vanilla packs the compat check reads (sorted, audio left out). */
+export function resolveCompatPackPaths(say: (line: string) => void = () => undefined): CompatPackPaths {
   const dataFolder = path.join(GAME_DIR, "data");
-  appData.currentGame = "wh3";
-  appData.gamesToGameFolderPaths = {
-    ...appData.gamesToGameFolderPaths,
-    wh3: { gamePath: GAME_DIR, dataFolder, contentFolder: WORKSHOP },
-  } as never;
-  await initializeAllSchemaForGame("wh3");
-
   const manifest = fs.readFileSync(path.join(dataFolder, "manifest.txt"), "utf8");
-  const allVanillaPackNames = new Set(
-    manifest
-      .split("\n")
-      .map((line) => line.match(/([^\s]+)/)?.[1])
-      .filter((name): name is string => !!name && name.endsWith(".pack")),
-  );
-  appData.allVanillaPackNames = allVanillaPackNames;
-  const vanillaPackPaths = [...allVanillaPackNames]
+  const allVanillaPackNames = [
+    ...new Set(
+      manifest
+        .split("\n")
+        .map((line) => line.match(/([^\s]+)/)?.[1])
+        .filter((name): name is string => !!name && name.endsWith(".pack")),
+    ),
+  ];
+  const vanillaPackPaths = allVanillaPackNames
     .filter((n) => n.startsWith("local_en") || (!n.startsWith("audio_") && !n.startsWith("local_")))
     .map((n) => path.join(dataFolder, n))
     .toSorted((a, b) => a.localeCompare(b))
     .filter((p) => fs.existsSync(p));
-
   const modPaths = (env.WHMM_PROFILE_MODS ? env.WHMM_PROFILE_MODS.split(";") : DEFAULT_MODS).filter((p) => {
     const ok = fs.existsSync(p);
     if (!ok) say(`MISSING MOD (skipped): ${p}`);
     return ok;
   });
-
-  const modPacks: Pack[] = [];
-  for (const p of modPaths) modPacks.push(await readPack(p, { skipParsingTables: false, readScripts: true }));
-  const vanillaPacks: Pack[] = [];
-  for (const p of vanillaPackPaths) {
-    vanillaPacks.push(await readPack(p, { skipParsingTables: true, skipVanillaIndexCache: true }));
-  }
-  appData.vanillaPacks = vanillaPacks;
-  appData.vanillaPacksDBFileNames = [
-    ...new Set(
-      vanillaPacks.flatMap((pack) =>
-        pack.packedFiles.flatMap((f) => {
-          const dbName = parseLiveDBTablePath(f.name)?.dbName;
-          return dbName ? [dbName] : [];
-        }),
-      ),
-    ),
-  ].sort();
-
-  const refs = gameToDBFieldsThatReference.wh3;
-  const vanillaDbNames = new Set(appData.vanillaPacksDBFileNames);
-  const referencedTables = new Set<string>();
-  for (const pack of modPacks) {
-    for (const f of pack.packedFiles) {
-      if (!f.schemaFields) continue;
-      const tableName = parseLiveDBTablePath(f.name)?.dbName;
-      const dbVersion = tableName ? getDBVersion(f) : undefined;
-      const tableRefs = tableName ? refs[tableName] : undefined;
-      if (!dbVersion || !tableRefs) continue;
-      for (const field of dbVersion.fields) {
-        const target = tableRefs[field.name]?.[0];
-        if (target && vanillaDbNames.has(target)) referencedTables.add(target);
-      }
-    }
-  }
-  const tablePathsByPack = new Map<string, string[]>();
-  for (const pack of vanillaPacks) {
-    for (const f of pack.packedFiles) {
-      const tableName = parseLiveDBTablePath(f.name)?.dbName;
-      if (tableName && referencedTables.has(tableName)) {
-        const prefixes = tablePathsByPack.get(pack.path) ?? [];
-        const prefix = `db\\${tableName}\\`;
-        if (!prefixes.includes(prefix)) prefixes.push(prefix);
-        tablePathsByPack.set(pack.path, prefixes);
-      }
-    }
-  }
-  for (const [packPath, tablesToRead] of tablePathsByPack) {
-    const parsed = await readPack(packPath, { skipParsingTables: false, tablesToRead, skipVanillaIndexCache: true });
-    vanillaPacks[vanillaPacks.findIndex((p) => p.path === packPath)] = parsed;
-  }
-  appData.vanillaPacks = vanillaPacks;
-
-  const dummy = {
-    name: "__profile_sentinel.pack",
-    path: "__profile_sentinel.pack",
-    packedFiles: [],
-    packHeader: undefined as never,
-    lastChangedLocal: 0,
-    size: 0,
-    readTables: [],
-    dependencyPacks: [],
-  } as unknown as Pack;
-  const packsData: Pack[] = [...modPacks, ...vanillaPacks, dummy];
-
-  const originalText = new Map<{ text?: string }, string>();
-  for (const pack of packsData) for (const f of pack.packedFiles) if (f.text) originalText.set(f, f.text);
-  const restoreText = () => {
-    for (const [f, text] of originalText) f.text = text;
-  };
-  return { packsData, modPacks, vanillaPacks, restoreText, modPaths };
+  return { modPaths, vanillaPackPaths, allVanillaPackNames };
 }

@@ -1,24 +1,35 @@
-// The Rust `compat_check` command against the TypeScript getCompatData on small synthetic packs: deliberate file,
-// table, unique id and listener collisions, XML and Lua errors and missing file references. Not gated; needs the addon.
-// A second block pins the intentional differences (the exact Rust codec versus the legacy GUI parser quirks).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// The Rust `compat_check` command on small synthetic packs: deliberate file, table, unique id and listener collisions,
+// XML and Lua errors, missing file references and missing table references. Not gated; needs the addon.
+// The expected values are frozen in test/fixtures/compatNativeGolden.json (S1b-3b). They were produced by Rust and,
+// when frozen, were identical to the retired TypeScript `getCompatData` on the same packs (the three hand-made
+// scenarios and 200 seeded sets) apart from the intentional differences pinned in the last blocks.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import appData from "../../src/appData";
 import { createNativeBackend } from "../../src/backend/native";
 import { createHeadlessCommands } from "../../src/backend/headless";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
 import { makeRowFields } from "../../src/automation/tables";
-import { computeXmlCheckJs } from "../../src/modCompat/fileSyntaxChecks";
-import { emptyAllCompatDataCollections, getCompatData } from "../../src/modCompat/packFileCompatManager";
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
-import { readPack } from "../../src/packFileSerializer";
 import type { DBField, DBVersion, PackCollisions } from "../../src/packFileTypes";
-import { DBNameToDBVersions, gameToDBFieldsThatReference, gameToReferences } from "../../src/schema";
-import { parseLiveDBTablePath } from "../../src/utility/packFileHelpers";
-import { compareCompat } from "../helpers/compatRustCompare";
+import { COMPAT_SECTIONS, countItems, digestCompat } from "../helpers/compatGolden";
+
+interface CompatGolden {
+  scenarios: Record<"collisions" | "tableReferences" | "protoXml", PackCollisions>;
+  seeds: Record<string, { packs: string[]; counts: Record<string, number>; hashes: Record<string, string> }>;
+}
+const golden = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../fixtures/compatNativeGolden.json"), "utf8"),
+) as CompatGolden;
+
+/** The result must equal the golden in content and in key and array order. */
+const expectGolden = (result: object, expected: object) => {
+  const wire = JSON.parse(JSON.stringify(result));
+  expect(wire).toEqual(expected);
+  expect(JSON.stringify(wire) === JSON.stringify(expected), "same key and array order").toBe(true);
+};
 
 const env = process.env;
 const binding = getNativeBinding();
@@ -68,7 +79,7 @@ const definitions: Record<string, DBVersion[]> = {
   ],
   // `precedence` is an optional non-text field of `ancillaries_tables` (a 0 is not a missing reference)
   ancillaries_tables: [version(refField("precedence", "I32", ["units", "cost"]), refField("other", "I32", ["units", "cost"]))],
-  // a column named like an `Object.prototype` member aborts the rest of the table in the TypeScript loop
+  // a column named like an `Object.prototype` member aborts the rest of the table (the retired TypeScript loop threw there, and Rust keeps that)
   proto_tables: [
     version(
       refField("unit", "StringU8", ["units", "key"]),
@@ -76,27 +87,6 @@ const definitions: Record<string, DBVersion[]> = {
       refField("late", "StringU8", ["units", "key"]),
     ),
   ],
-};
-
-/** `gameToReferences` and `gameToDBFieldsThatReference` for `definitions`, built like `src/schema.ts` does. */
-const buildReferenceMaps = () => {
-  const referenced: Record<string, string[]> = {};
-  const referencing: Record<string, Record<string, string[]>> = {};
-  for (const [tableName, versions] of Object.entries(definitions)) {
-    for (const v of versions.toReversed()) {
-      for (const f of v.fields) {
-        if (!f.is_reference || f.is_reference.length === 0) continue;
-        const target = `${f.is_reference[0]}_tables`;
-        if (!definitions[target]) continue;
-        referenced[target] = referenced[target] || [];
-        if (!referenced[target].includes(f.is_reference[1])) referenced[target].push(f.is_reference[1]);
-        referencing[tableName] = referencing[tableName] || {};
-        referencing[tableName][f.name] = [target, f.is_reference[1]];
-      }
-    }
-  }
-  gameToReferences.wh3 = referenced;
-  gameToDBFieldsThatReference.wh3 = referencing;
 };
 
 const metadata = {
@@ -135,42 +125,14 @@ const writePack = async (name: string, entries: { name: string; buffer: Buffer }
   return packPath;
 };
 
-/** Runs both engines on the packs, with `data.pack` standing in for the vanilla pack set. */
-const runBoth = async (mods: string[], vanilla: string[] = []) => {
-  appData.currentGame = "wh3";
-  appData.isCompatCheckingVanillaPacks = false;
-  appData.allVanillaPackNames = new Set(vanilla.map((p) => path.basename(p)));
-  DBNameToDBVersions.wh3 = definitions;
-  buildReferenceMaps();
-  const modPacks = [];
-  for (const p of mods) modPacks.push(await readPack(p, { skipParsingTables: false, readScripts: true }));
-  const vanillaPacks = [];
-  for (const p of vanilla)
-    vanillaPacks.push(await readPack(p, { skipParsingTables: false, skipVanillaIndexCache: true }));
-  appData.vanillaPacks = vanillaPacks;
-  appData.vanillaPacksDBFileNames = [
-    ...new Set(
-      vanillaPacks.flatMap((pack) =>
-        pack.packedFiles.flatMap((f) => {
-          const dbName = parseLiveDBTablePath(f.name)?.dbName;
-          return dbName ? [dbName] : [];
-        }),
-      ),
-    ),
-  ];
-  const tsResult = JSON.parse(JSON.stringify(getCompatData([...modPacks, ...vanillaPacks]))) as PackCollisions;
-  emptyAllCompatDataCollections();
-  const rustResult = await createHeadlessCommands().compatCheck({
-    modPackPaths: mods,
-    vanillaPackPaths: vanilla,
-    game: "wh3",
-    schemaPath: await writeSchema(),
-  });
-  return { tsResult, rustResult };
-};
+/** Runs the Rust command on the packs, with `data.pack` standing in for the vanilla pack set. */
+const runRust = (mods: string[], vanilla: string[] = []) =>
+  writeSchema().then((schemaPath) =>
+    createHeadlessCommands().compatCheck({ modPackPaths: mods, vanillaPackPaths: vanilla, game: "wh3", schemaPath }),
+  );
 
 describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
-  it("matches getCompatData on collisions, analysis errors and missing file references", async () => {
+  it("reports collisions, analysis errors and missing file references", async () => {
     const vmd =
       '<VARIANT_MESH><SLOT model="Models/Own.rigid"/><SLOT model="models\\missing.rigid"/><SLOT model="models\\elsewhere.rigid"/></VARIANT_MESH>';
     const a = await writePack("a.pack", [
@@ -220,21 +182,17 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
       text("script\\campaign\\mod\\a.lua", "x = 1\ncore:add_listener( \"Same\" , 'ev', true, f, true)"),
     ]);
     const vanilla = await writePack("data.pack", [text("same.txt", "v"), text("models\\vanilla.rigid", "v")]);
-    const { tsResult, rustResult } = await runBoth([a, b], [vanilla]);
-    const { summary, differences } = compareCompat(
-      tsResult as unknown as Record<string, unknown>,
-      rustResult as unknown as Record<string, unknown>,
-    );
-    expect(differences).toEqual([]);
-    // Every section but the table references (their own test below) holds something, so equality is not vacuous.
-    for (const line of summary.filter((l) => !l.startsWith("missingTableReferences")))
-      expect(line).not.toMatch(/ts 0, rust 0/);
+    const rustResult = await runRust([a, b], [vanilla]);
+    expectGolden(rustResult, golden.scenarios.collisions);
+    // Every section but the table references (their own test below) holds something, so the golden is not vacuous.
+    for (const section of COMPAT_SECTIONS.filter((name) => name !== "missingTableReferences"))
+      expect(countItems(rustResult[section]), section).toBeGreaterThan(0);
     expect(rustResult.missingTableReferences).toEqual({});
     expect("xmlFallbackFiles" in rustResult).toBe(false);
     expect(rustResult.loadWarnings).toEqual([]);
   });
 
-  it("matches getCompatData on missing DB table references", async () => {
+  it("reports missing DB table references", async () => {
     const vanilla = await writePack(
       "data.pack",
       [
@@ -289,20 +247,14 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
       ],
       "refs",
     );
-    const { tsResult, rustResult } = await runBoth([a, b], [vanilla]);
-    const { differences } = compareCompat(
-      tsResult as unknown as Record<string, unknown>,
-      rustResult as unknown as Record<string, unknown>,
-    );
-    expect(differences).toEqual([]);
+    const rustResult = await runRust([a, b], [vanilla]);
+    expectGolden(rustResult, golden.scenarios.tableReferences);
     const refs = rustResult.missingTableReferences as unknown as Record<string, { value: string }[]>;
     expect(Object.keys(refs)).toEqual(["a.pack", "b.pack"]);
     expect(refs["a.pack"].map((r) => r.value)).toEqual(expect.arrayContaining(["ghost", "nocamp", "5", "proto_a"]));
     expect(refs["a.pack"].map((r) => r.value)).not.toContain("cr_oldworld");
     expect(refs["a.pack"].map((r) => r.value)).not.toContain("late_a");
     expect(refs["b.pack"].map((r) => r.value)).toEqual(expect.arrayContaining(["Ghost", "ghost", "4"]));
-    // TS is the oracle for the order as well, not only the content
-    expect(JSON.stringify(rustResult.missingTableReferences)).toBe(JSON.stringify(tsResult.missingTableReferences));
   });
 });
 
@@ -313,7 +265,7 @@ const mulberry32 = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
+describe.skipIf(!binding)("Rust compat_check on seeded random packs (20 frozen sets)", () => {
   // Pack names that exercise the collator (punctuation, case, digits) and values that exercise its ordering.
   const packNames = [
     "!a.pack",
@@ -350,7 +302,7 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
 
   const seedCount = Number(env.WHMM_SYNTHETIC_SEEDS ?? 20);
   for (let seed = 1; seed <= seedCount; seed++) {
-    it(`agrees with getCompatData (seed ${seed})`, async () => {
+    it(`matches the golden (seed ${seed})`, async () => {
       const random = mulberry32(seed * 7919);
       const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
       const count = 2 + Math.floor(random() * 4);
@@ -429,18 +381,20 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs", () => {
         if (random() < 0.3) entries.push(text("ui\\bad.xml", "<a><b></a>"));
         paths.push(await writePack(name, entries, `seed${seed}`));
       }
-      const { tsResult, rustResult } = await runBoth(paths, [await writeVanilla()]);
-      const { summary, differences } = compareCompat(
-        tsResult as unknown as Record<string, unknown>,
-        rustResult as unknown as Record<string, unknown>,
-      );
-      if (env.WHMM_SYNTHETIC_VERBOSE) process.stdout.write(`seed ${seed}: ${summary.join(" | ")}\n`);
-      expect(differences).toEqual([]);
+      const rustResult = await runRust(paths, [await writeVanilla()]);
+      const digest = digestCompat(rustResult);
+      if (env.WHMM_SYNTHETIC_VERBOSE) process.stdout.write(`seed ${seed}: ${JSON.stringify(digest.counts)}\n`);
+      // Only the first 20 seeds are frozen; a larger WHMM_SYNTHETIC_SEEDS only checks that the run succeeds.
+      const frozen = golden.seeds[String(seed)];
+      if (frozen) {
+        expect(chosen).toEqual(frozen.packs);
+        expect(digest).toEqual({ counts: frozen.counts, hashes: frozen.hashes });
+      }
     });
   }
 });
 
-describe.skipIf(!binding)("Rust compat_check, intentional differences from the legacy parser", () => {
+describe.skipIf(!binding)("Rust compat_check, intentional differences from the retired legacy parser", () => {
   it("keeps non-ASCII StringU8 keys and exact I64 values", async () => {
     const a = await writePack("lex_a.pack", [
       db("units_tables", [{ key: "café", cost: 1 }]),
@@ -450,26 +404,23 @@ describe.skipIf(!binding)("Rust compat_check, intentional differences from the l
       db("units_tables", [{ key: "café", cost: 2 }]),
       db("big_tables", [{ key: "9007199254740993", note: "m" }]),
     ]);
-    const { tsResult, rustResult } = await runBoth([a, b]);
+    const rustResult = await runRust([a, b]);
     const byTable = (r: PackCollisions, table: string) =>
       r.packTableCollisions.filter((c) => c.fileName.includes(table) && c.firstPackName === "lex_a.pack");
-    // Legacy decodes StringU8 as ascii (high bit dropped: C3 A9 -> "C)"); the exact codec keeps the text.
-    expect(byTable(tsResult, "units_tables")[0].value).toBe(
-      "cafÃ©".replace(/./g, (c) => String.fromCharCode(c.charCodeAt(0) & 0x7f)),
-    );
+    // The retired legacy GUI parser decoded StringU8 as ascii (high bit dropped: C3 A9 -> "C)"); the exact codec keeps
+    // the text.
     expect(byTable(rustResult as unknown as PackCollisions, "units_tables")[0].value).toBe("café");
-    // Legacy goes through Number (2^53 + 1 -> 2^53); the exact codec keeps the decimal string.
-    expect(byTable(tsResult, "big_tables")[0].value).toBe("9007199254740992");
+    // The legacy parser went through Number (2^53 + 1 -> 2^53, "9007199254740992"); the exact codec keeps the decimal
+    // string.
     expect(byTable(rustResult as unknown as PackCollisions, "big_tables")[0].value).toBe("9007199254740993");
   });
 });
 
 describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S1b-3a: no fallback)", () => {
-  // The pure fast-xml-parser reference (`computeXmlCheckJs`) throws a TypeError once an attribute is named
-  // `hasOwnProperty` (or a tag sibling follows a `hasOwnProperty` tag) and never reports a repeated `__proto__`
+  // fast-xml-parser 4.5.7 (the retired JS reference `computeXmlCheckJs`) threw a TypeError once an attribute was named
+  // `hasOwnProperty` (or a tag sibling followed a `hasOwnProperty` tag) and never reported a repeated `__proto__`
   // attribute. Rust validates and extracts those files like any other. Decided by the user on 2026-11-24: an
-  // intentional difference from fast-xml-parser. The TypeScript compat path already goes through the same native
-  // XML check, so it agrees with Rust here; the JS reference is what differs, and each answer is pinned.
+  // intentional difference from fast-xml-parser.
   it("validates and extracts them like any other file", async () => {
     const files = {
       "ui\\own.xml": '<a hasOwnProperty="1" b="2"/>',
@@ -483,9 +434,9 @@ describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S
       "proto_a.pack",
       Object.entries(files).map(([name, content]) => text(name, content)),
     );
-    const { tsResult, rustResult } = await runBoth([a]);
+    const rustResult = await runRust([a]);
     const rust = rustResult as unknown as PackCollisions;
-    expect(compareCompat(tsResult as never, rust as never).differences).toEqual([]);
+    expectGolden(rustResult, golden.scenarios.protoXml);
     const errorsOf = (r: PackCollisions) =>
       Object.fromEntries(
         Object.entries(r.packFileAnalysisErrors["proto_a.pack"] ?? {}).map(([file, list]) => [
@@ -512,16 +463,9 @@ describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S
       "models\\plain.wsmodel": ["missing\\plain.xml.material"],
     });
     expect("xmlFallbackFiles" in rustResult).toBe(false);
-    // fast-xml-parser itself: TypeError (`fallback`) for the first two and the wsmodel sibling case, no duplicate
-    // for `__proto__`; only the ordinary files give a verdict.
-    const js = (name: keyof typeof files) =>
-      computeXmlCheckJs(name.endsWith(".wsmodel") ? "wsmodel" : "xml", files[name]);
-    expect(js("ui\\own.xml").fallback).toBe(true);
-    expect(js("ui\\dup.xml").fallback).toBe(true);
-    expect(js("ui\\proto_dup.xml")).toEqual({});
-    expect(js("ui\\plain_dup.xml").error?.msg).toBe("Attribute 'b' is repeated.");
-    expect(js("models\\sibling.wsmodel").values).toBeUndefined();
-    expect(js("models\\plain.wsmodel").values).toEqual(["missing\\plain.xml.material"]);
+    // fast-xml-parser itself (frozen when the reference was retired): TypeError (a fallback) for ui\\own.xml and
+    // ui\\dup.xml and for the wsmodel sibling case (no values), no duplicate error for `__proto__`; only the
+    // ordinary files gave a verdict, the same one Rust gives.
   });
 });
 
