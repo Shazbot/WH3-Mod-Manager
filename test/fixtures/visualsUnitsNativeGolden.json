@@ -1,0 +1,68 @@
+{
+  "scenarios": {
+    "vanilla": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "!b_mixer.pack": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "pj_console.pack": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "pj_loadfile.pack": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "ab_unwashed_masses.pack": {
+      "count": 2760,
+      "sha256": "cda46cc9c01161e19d527b8a010dc69309fa67b23244ddb088355c3e7a4e39d6"
+    },
+    "ovn_albion.pack": {
+      "count": 2773,
+      "sha256": "6c7f164e06a86c03f2612ac1933df003b86ea42c5e33dc889e56ab31c04239c2"
+    },
+    "!ak_kraka3.pack": {
+      "count": 2743,
+      "sha256": "47b163886294a9f83e25740c07574266f22d7cb1e62a27676a968a48b6ad1a30"
+    },
+    "ovn_fimir.pack": {
+      "count": 2748,
+      "sha256": "2306f7b0557d5308ae9430c03b81ef600341f9bd8d1773e57140a8a92e55bec2"
+    },
+    "!ak_teb3.pack": {
+      "count": 3056,
+      "sha256": "4b3e9fdc7cc3ff7a52b8cd65b9fec0041f73e57ce855f119d1fb6f8de63aba18"
+    },
+    "groovy_mct.pack": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "ovn_dread_king.pack": {
+      "count": 2818,
+      "sha256": "c0b084c79c00404762b096a558a954f2c6e5646f1bd447f4e51e9c1dbf3ce378"
+    },
+    "!scm_marienburg.pack": {
+      "count": 2814,
+      "sha256": "b559577979abb91fa7d07f0f75a30ab0bebada2e886c5a7afd2895b18e600d45"
+    },
+    "ovn_araby.pack": {
+      "count": 2842,
+      "sha256": "6fb4b041ce8552b2112cab22da318dc9cbde14b47ff6c67e5d13d417c44f2ff8"
+    },
+    "!audio_mixer.pack": {
+      "count": 2700,
+      "sha256": "05ba42cf5f84cdf8360787291aab6448569676b0daaee4a3ec90328c9860c4e7"
+    },
+    "!scm_totn.pack": {
+      "count": 3139,
+      "sha256": "cd51c5a0f480fd94368a0ee45c5821fa057e483f942986add32e0b0340cffd30"
+    },
+    "all": {
+      "count": 4093,
+      "sha256": "d9d48ef63bafc6e801a0013f82eadcf29c217649e809c28b59d472bd5a79ec54"
+    }
+  }
+}

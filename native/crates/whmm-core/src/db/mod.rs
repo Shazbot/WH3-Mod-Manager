@@ -4,10 +4,12 @@
 //! Every error message equals the TypeScript one. No production caller uses this yet.
 mod codec;
 mod json;
+mod lenient;
 mod schema;
 
 pub use codec::*;
 pub use json::*;
+pub use lenient::*;
 pub use schema::*;
 
 /// Error carrying the exact TypeScript message.

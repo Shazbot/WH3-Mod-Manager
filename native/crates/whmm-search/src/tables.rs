@@ -1,8 +1,7 @@
 //! Reading DB and loc tables of a pack the way `readPack` does (lenient: a table that fails part way keeps the cells it
 //! read) and turning cells into the strings the search matches (`resolveSearchFieldValue`).
 use whmm_compat::js::to_fixed;
-use whmm_core::db::{parse_field, read_preamble, CellValue, DbField, FieldType, Schema};
-use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
+use whmm_core::db::{parse_table_lenient, CellValue, DbField, FieldType, Schema};
 
 use crate::units::encode;
 
@@ -65,64 +64,15 @@ pub struct PackTable<'s> {
 /// Rows with the exact codec. A table whose preamble fails, whose version has no schema, whose schema has no fields or
 /// whose first cell fails has no cells (`schemaFields` was never set) and is `None`.
 pub fn parse_pack_table<'s>(buf: &[u8], db_name: &str, schema: &'s Schema) -> Option<PackTable<'s>> {
-    let preamble = read_preamble(buf).ok()?;
-    let version = resolve_parsed_db_version(preamble.version, schema.versions(db_name))?;
-    let fields = version.fields.as_slice();
-    if fields.is_empty() {
-        return None;
-    }
-    let mut position = preamble.data_position();
-    let mut rows: Vec<Vec<CellValue>> = Vec::with_capacity((preamble.row_count.max(0) as usize).min(buf.len() / 4));
-    let mut tail_len = 0;
-    'rows: for _ in 0..preamble.row_count {
-        let mut cells = Vec::with_capacity(fields.len());
-        for field in fields {
-            match parse_field(buf, position, &field.field_type) {
-                Ok((value, next)) => {
-                    position = next;
-                    cells.push(value);
-                }
-                Err(_) => {
-                    tail_len = cells.len();
-                    break 'rows;
-                }
-            }
-        }
-        rows.push(cells);
-    }
+    let table = parse_table_lenient(buf, db_name, schema)?;
+    let (fields, rows, tail_len) = (table.fields, table.rows, table.tail.len());
     if rows.is_empty() && tail_len == 0 {
         return None;
     }
     Some(PackTable { fields, rows, tail_len })
 }
 
-/// The rows of a loc file as `readLoc` plus `getPackTableData` give them: `(key, text)`, complete rows only.
-/// The header is checked the way `readLoc` does (marker bytes only, the version is not checked).
-pub fn parse_loc_rows(buf: &[u8]) -> Vec<(Vec<u16>, Vec<u16>)> {
-    let mut rows = Vec::new();
-    if buf.len() < 14 || buf[0] != 0xff || buf[1] != 0xfe || buf[2..5] != *b"LOC" {
-        return rows;
-    }
-    let count = i32::from_le_bytes([buf[10], buf[11], buf[12], buf[13]]);
-    let mut position = 14;
-    for _ in 0..count.max(0) {
-        let mut cells = Vec::with_capacity(3);
-        for field_type in [FieldType::StringU16, FieldType::StringU16, FieldType::Boolean] {
-            match parse_field(buf, position, &field_type) {
-                Ok((value, next)) => {
-                    position = next;
-                    cells.push(value);
-                }
-                Err(_) => return rows,
-            }
-        }
-        let mut cells = cells.into_iter();
-        if let (Some(CellValue::StringU16(key)), Some(CellValue::StringU16(text))) = (cells.next(), cells.next()) {
-            rows.push((key, text));
-        }
-    }
-    rows
-}
+pub use whmm_core::db::parse_loc_rows;
 
 /// `resolveSearchFieldValue`, with the JavaScript truthiness chains of the legacy `fields[]` shapes:
 ///

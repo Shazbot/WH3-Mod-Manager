@@ -1050,6 +1050,7 @@ dependencies = [
  "tokio",
  "whmm-compat",
  "whmm-core",
+ "whmm-features",
  "whmm-search",
 ]
 
@@ -1087,6 +1088,17 @@ dependencies = [
  "lzma-rust2",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "whmm-features"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "specta",
+ "whmm-core",
 ]
 
 [[package]]

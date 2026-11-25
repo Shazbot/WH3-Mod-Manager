@@ -31,10 +31,10 @@ module.exports = {
     },
     {
       name: "renderer-no-main-backend",
-      comment: "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler) and src/backend/cacheHandles.ts are main-only.",
+      comment: "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsUnits.ts (the getVisualsUnitsData handler) and src/backend/cacheHandles.ts are main-only.",
       severity: "error",
       from: {},
-      to: { path: "^src/backend/(main|compatCheck|globalSearch|cacheHandles)\\.ts$" },
+      to: { path: "^src/backend/(main|compatCheck|globalSearch|visualsUnits|cacheHandles)\\.ts$" },
     },
   ],
   options: { ...baseOptions, tsPreCompilationDeps: false },

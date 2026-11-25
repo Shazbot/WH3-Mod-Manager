@@ -47,6 +47,11 @@ export type CompatProgress = {
 	type: CheckType,
 };
 
+export type Culture = {
+	key: string,
+	name: string,
+};
+
 export type DbIdentity = {
 	game: string,
 	dbPackPath: string,
@@ -668,6 +673,65 @@ export type VanillaPackIndexTreePage = {
 	nextOffset?: number | null,
 };
 
+export type VariantDetails = {
+	techFolder: string,
+	variantFilename: string,
+	lowPolyFilename: string,
+	mountScale: string,
+	scale: string,
+	scaleVariation: string,
+	superLowPolyFilename: string,
+};
+
+/**  One enabled mod. */
+export type VisualsModArg = {
+	path: string,
+	/**  The label shown as the unit's origin (`humanName`, else the file name without `.pack`). */
+	label: string,
+};
+
+/**  One record of the unit list, in the key order of the TypeScript object (`undefined` fields are omitted). */
+export type VisualsUnit = {
+	unitKey: string,
+	faction: string,
+	localizedName: string,
+	variantName?: string | null,
+	variantMeshPath?: string | null,
+	unitVariantName?: string | null,
+	unitCard?: string | null,
+	variantDetails?: VariantDetails | null,
+	availableFactions: string[],
+	originPackPath: string,
+	originLabel: string,
+	cultureKey: string,
+	cultureName: string,
+	cultures: Culture[],
+	caste: string,
+};
+
+export type VisualsUnitsArgs = {
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The game's `db.pack` (the data folder's pack that holds the DB tables). */
+	dbPackPath: string,
+	/**  The vanilla DB cache (`WDBC`); `db.pack` is parsed when it is absent or does not hold a table. */
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`) of the localisation packs; required. */
+	vanillaLocCachePath: string,
+	/**  Enabled mods in `sortByNameAndLoadOrder` order. */
+	mods: VisualsModArg[],
+	/**  The persistent contribution cache file. */
+	cachePath: string,
+	/**  Stored in the cache header; a cache of another app version is ignored. */
+	appVersion: string,
+};
+
+export type VisualsUnitsResult = {
+	units: VisualsUnit[],
+};
+
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
 export const COMMAND_NAMES = [
@@ -699,6 +763,7 @@ export const COMMAND_NAMES = [
   "vanilla_pack_index_select_packs_holding_tables",
   "vanilla_pack_index_tree_children",
   "vanilla_pack_index_tree_children_all",
+  "visuals_units",
 ] as const;
 
 export interface Commands {
@@ -730,6 +795,7 @@ export interface Commands {
   vanillaPackIndexSelectPacksHoldingTables(args: VanillaPackIndexSelectTablesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
+  visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -789,6 +855,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_index_tree_children", JSON.stringify(args), requestId)) as VanillaPackIndexTreePage,
   vanillaPackIndexTreeChildrenAll: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
+  visualsUnits: async (args, requestId) =>
+    JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
 });
 
 export const EVENT_NAMES = [

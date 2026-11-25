@@ -790,7 +790,11 @@ const api = {
       caste?: string;
     }[];
     error?: string;
-  }> => ipcRenderer.invoke("getVisualsUnitsData", enabledMods),
+  }> =>
+    // The main process answers with the JSON text of the response (the unit list is not parsed there).
+    ipcRenderer
+      .invoke("getVisualsUnitsData", enabledMods)
+      .then((response: unknown) => (typeof response === "string" ? JSON.parse(response) : response)),
 
   getVisualsUnitParts: (
     enabledMods: Mod[],

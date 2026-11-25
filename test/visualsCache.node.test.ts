@@ -7,7 +7,6 @@ import {
   clearVisualsMemoryCache,
   createEmptyVisualsDataCache,
   getCurrentVisualsModSegment,
-  getCurrentVisualsTableContribution,
   getCurrentVisualsPackCacheEntry,
   getOrCreateVisualsModSegment,
   getOrCreateVisualsPackCacheEntry,
@@ -15,14 +14,11 @@ import {
   loadVisualsModSegments,
   loadVanillaVisualsCache,
   mergeVisualsFileContributions,
-  mergeVisualsLocContributions,
-  mergeVisualsTableContributions,
   pruneVisualsModSegments,
   saveVisualsModSegments,
   saveVanillaVisualsCache,
   visualsModSegmentKey,
   type VisualsModSegments,
-  type VisualsTableContribution,
 } from "../src/visuals/cache";
 
 vi.mock("../src/native/zstd", () => ({
@@ -37,12 +33,6 @@ afterEach(async () => {
   await Promise.all(
     temporaryDirectories.splice(0).map((directory) => fs.promises.rm(directory, { recursive: true, force: true })),
   );
-});
-
-const emptyContribution = (): VisualsTableContribution => ({
-  variants: [],
-  unitVariants: [],
-  landUnits: [],
 });
 
 describe("Visuals data cache", () => {
@@ -63,7 +53,7 @@ describe("Visuals data cache", () => {
     const modSegments: VisualsModSegments = {};
     const modSegment = getOrCreateVisualsModSegment(modSegments, modIdentity);
     modSegment.lastUsedMs = 1;
-    modSegment.locs = [["unit_name", "Example"]];
+    modSegment.files = [{ path: "models\\example.wsmodel", ext: "wsmodel" }];
 
     await saveVanillaVisualsCache(directory, "sig-a", vanilla, signatureInputs);
     const vanillaPath = path.join(directory, VISUALS_CACHE_DIR, "vanilla.bin");
@@ -74,24 +64,20 @@ describe("Visuals data cache", () => {
     const restoredVanilla = await loadVanillaVisualsCache(directory, "sig-a", signatureInputs);
     const restoredMods = await loadVisualsModSegments(directory);
     expect(restoredVanilla?.entries[visualsModSegmentKey(vanillaIdentity.packPath)]?.files).toEqual(vanillaEntry.files);
-    expect(restoredMods[visualsModSegmentKey(modIdentity.packPath)]?.locs).toEqual([["unit_name", "Example"]]);
+    expect(restoredMods[visualsModSegmentKey(modIdentity.packPath)]?.files).toEqual(modSegment.files);
 
-    restoredMods[visualsModSegmentKey(modIdentity.packPath)].locs = [["unit_name", "Changed"]];
+    restoredMods[visualsModSegmentKey(modIdentity.packPath)].files = [{ path: "models\\changed.wsmodel", ext: "wsmodel" }];
     await saveVisualsModSegments(directory, restoredMods);
     expect(await fs.promises.readFile(vanillaPath)).toEqual(vanillaBefore);
   });
 
-  it("reuses an unchanged pack and discards every section when its disk identity changes", () => {
+  it("reuses an unchanged pack and discards its file list when its disk identity changes", () => {
     const cache = createEmptyVisualsDataCache();
     const originalIdentity = { packPath: "/mods/example.pack", size: 100, mtimeMs: 10 };
     const entry = getOrCreateVisualsPackCacheEntry(cache, originalIdentity);
     entry.files = [{ path: "models\\one.wsmodel", ext: "wsmodel" }];
-    entry.locs = [["land_units_onscreen_name_one", "One"]];
-    entry.tables = { schemaHash: "schema-a", contribution: emptyContribution() };
 
     expect(getCurrentVisualsPackCacheEntry(cache, { ...originalIdentity })).toBe(entry);
-    expect(getCurrentVisualsTableContribution(entry, "schema-a")).toBe(entry.tables.contribution);
-    expect(getCurrentVisualsTableContribution(entry, "schema-b")).toBeUndefined();
     expect(getCurrentVisualsPackCacheEntry(cache, { ...originalIdentity, mtimeMs: 11 })).toBeUndefined();
 
     const replacement = getOrCreateVisualsPackCacheEntry(cache, {
@@ -100,7 +86,6 @@ describe("Visuals data cache", () => {
     });
     expect(replacement).not.toBe(entry);
     expect(replacement.files).toBeUndefined();
-    expect(replacement.locs).toBeUndefined();
   });
 
   it("indexes only Visuals paths and lets higher-priority packs override path casing", () => {
@@ -119,57 +104,6 @@ describe("Visuals data cache", () => {
       { path: "textures\\unit.dds", ext: "dds" },
       { path: "VariantMeshes\\UNIT.variantmeshdefinition", ext: "variantmeshdefinition" },
     ]);
-  });
-
-  it("preserves table, origin, and localization override priority", () => {
-    const vanilla = emptyContribution();
-    vanilla.variants.push(["shared_variant", "vanilla.variantmeshdefinition"]);
-    vanilla.unitVariants.push(["shared_unit", "faction", "shared_variant"]);
-    vanilla.landUnits.push("shared_unit", "vanilla_only");
-    vanilla.mainUnits = [["shared_unit", "melee_infantry"]];
-    vanilla.mainUnitLinks = [["shared_main", "shared_unit"]];
-    vanilla.unitPermissions = [["shared_main", "faction"]];
-    vanilla.factions = [["faction", "emp_subculture"]];
-    vanilla.culturesSubcultures = [["emp_subculture", "human"]];
-
-    const mod = emptyContribution();
-    mod.variants.push(["shared_variant", "mod.variantmeshdefinition"]);
-    mod.unitVariants.push(["shared_unit", "faction", "shared_variant"]);
-    mod.landUnits.push("shared_unit", "mod_only");
-    mod.mainUnits = [["shared_unit", "lord"]];
-    mod.mainUnitLinks = [["shared_main", "shared_unit"]];
-    mod.unitPermissions = [["shared_main", "mod_faction"]];
-    mod.factions = [["faction", "chaos_subculture"]];
-    mod.factions.push(["mod_faction", "chaos_subculture"]);
-    mod.culturesSubcultures = [["chaos_subculture", "chaos"]];
-
-    const merged = mergeVisualsTableContributions(
-      [
-        { packPath: "db.pack", contribution: vanilla },
-        { packPath: "mod.pack", contribution: mod },
-      ],
-      [
-        { packPath: "mod.pack", contribution: mod },
-        { packPath: "db.pack", contribution: vanilla },
-      ],
-    );
-
-    expect(merged.variantsByName.get("shared_variant")).toBe("mod.variantmeshdefinition");
-    expect(merged.unitKeyToOriginPackPath.get("shared_unit")).toBe("mod.pack");
-    expect(merged.unitKeyToOriginPackPath.get("vanilla_only")).toBe("db.pack");
-    expect(merged.landUnitKeys).toEqual(new Set(["shared_unit", "vanilla_only", "mod_only"]));
-    expect(merged.unitKeyToCaste.get("shared_unit")).toBe("lord");
-    expect(merged.mainUnitToLandUnit.get("shared_main")).toBe("shared_unit");
-    expect(merged.unitToPermissionFactions.get("shared_main")).toEqual(new Set(["faction", "mod_faction"]));
-    expect(merged.factionToSubculture.get("faction")).toBe("chaos_subculture");
-    expect(merged.subcultureToCulture.get("chaos_subculture")).toBe("chaos");
-
-    expect(
-      mergeVisualsLocContributions([
-        [["land_units_onscreen_name_shared_unit", "Vanilla Name"]],
-        [["land_units_onscreen_name_shared_unit", "Mod Name"]],
-      ]).get("land_units_onscreen_name_shared_unit"),
-    ).toBe("Mod Name");
   });
 
   it("keeps mod entries independent and prunes the least recently used segments", () => {

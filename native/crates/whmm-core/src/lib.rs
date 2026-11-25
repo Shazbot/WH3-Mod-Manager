@@ -2,8 +2,10 @@
 #![forbid(unsafe_code)]
 
 pub mod codec_bench;
+pub mod collation;
 pub mod compression;
 pub mod db;
+pub mod js;
 pub mod lua_check;
 pub mod pack;
 pub mod search_text;

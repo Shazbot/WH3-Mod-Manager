@@ -267,3 +267,17 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 | Whole file (52 scenarios) | | 232 s | 175 s | 1.3x |
 
 Reading: a search that scans every vanilla text file is dominated by reading and decompressing about 100k payloads, which both engines do with the same codecs, so the engine itself only buys 1.0 to 2x there. Rigid models (200 MiB decoded three ways per window) gain most. **Regex is not faster**: `regress` is a backtracking interpreter and V8's irregexp is faster on these patterns, so regex runs are 0.7 to 1.0x. Literal case insensitive search uses its own canonical-unit scan and is not affected. Candidates if S2b needs more: a literal prefix prefilter for regex (extract the required literal and skip files without it, as M5 does for literals), and overlapping file reads with scanning.
+
+## Visuals units (S3a)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=visuals vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: the real `getVisualsUnitsData` handler in process, 14 profiling mods, temp userData with the vanilla caches copied in, fresh module graph per run, REPS 3). TS = the handler before S3a (build of `HEAD` before this change), Rust = after. Median of the runs (ms); "blocked" is main-thread event-loop stall during the call.
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
+| --- | --- | --- | --- | --- | --- | --- |
+| scratch (no caches at all) | 4,202 | 2,798 | 3,115 | 1,710 | 403 MB | 110 MB |
+| cold (vanilla caches only) | 1,970 | 440 | 1,784 | 270 | 670 MB | 149 MB |
+| warm (feature caches present, new process) | 434 | 299 | 313 | 206 | 858 MB | 189 MB |
+| hot (second call, same process) | 192 | 154 | 167 | 95 | 628 MB | 157 MB |
+| toggle (one mod newly enabled) | 514 | 382 | 414 | 254 | 853 MB | 209 MB |
+
+The response is 3,594,121 characters in both. What remains in the Rust figures is the TypeScript side of the handler (vanilla signature, opening the loc and DB caches, the identities and file-list prefill from the TypeScript cache); the unit list itself is built off the main thread and handed over as a JSON string.

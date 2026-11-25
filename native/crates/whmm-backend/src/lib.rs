@@ -10,6 +10,7 @@ pub mod events;
 pub mod log_bridge;
 mod registry;
 mod search;
+mod visuals;
 mod vanilla_cache;
 mod vanilla_pack_cache;
 

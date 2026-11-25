@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/whmm-core", "crates/whmm-esf", "crates/whmm-compat", "crates/whmm-search", "crates/whmm-backend", "crates/whmm-node"]
+members = ["crates/whmm-core", "crates/whmm-esf", "crates/whmm-compat", "crates/whmm-search", "crates/whmm-features", "crates/whmm-backend", "crates/whmm-node"]
 
 [workspace.package]
 version = "0.1.0"

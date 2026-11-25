@@ -175,7 +175,7 @@ See `docs/FLOWS.md`.
 
 ### Unit viewer, visuals, WH3AssetHost
 
-- **I** `getVisualsUnitsData`, `getVisualsUnitParts`, `getUnitViewerCatalog`, `getUnitViewerDetails`, `getUnitViewerAnimationBinClips`, `getUnitViewerSkeletonAnim`, `getUnitViewerVariantMeshCatalog`, `getVisualsVariantMeshCatalog`, `prewarmUnitViewerAssets`, `readVariantMeshDefinition`, `searchVisualsFiles`, `openInAssetEditor`, `extractVisualsFilesToDirectory`, `startWh3AssetHost`‡, `stopWh3AssetHost`‡, `respondWh3AssetHostDecision`‡
+- **I** `getVisualsUnitsData` (answers with the JSON text of `{success, sessionId, units}` since S3a; the preload wrapper parses it, failures stay `{success:false, error}` objects), `getVisualsUnitParts`, `getUnitViewerCatalog`, `getUnitViewerDetails`, `getUnitViewerAnimationBinClips`, `getUnitViewerSkeletonAnim`, `getUnitViewerVariantMeshCatalog`, `getVisualsVariantMeshCatalog`, `prewarmUnitViewerAssets`, `readVariantMeshDefinition`, `searchVisualsFiles`, `openInAssetEditor`, `extractVisualsFilesToDirectory`, `startWh3AssetHost`‡, `stopWh3AssetHost`‡, `respondWh3AssetHostDecision`‡
 - The eight direct calls listed under "Calls that skip the preload" (all ‡)
 - **E** `wh3AssetHostDecisionRequest`, `wh3AssetHostReset`
 

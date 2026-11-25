@@ -1,4 +1,4 @@
-//! `Intl.Collator("en").compare` for the strings the compat check sorts (pack names, numeric ids, listener names).
+//! `Intl.Collator("en").compare` for the strings the compat check and the feature builders sort (pack names, numeric ids, listener names).
 //!
 //! ICU root collation, tertiary strength, non-ignorable punctuation. ASCII is exact (the primary order below was
 //! taken from Node's ICU and is re-verified by `test/modCompat/compatRustParity.node.test.ts`): control characters

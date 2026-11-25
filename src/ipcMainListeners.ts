@@ -169,7 +169,6 @@ import { getVanillaLocCacheFilePath } from "./vanillaLocCache/identity";
 import {
   clearVisualsMemoryCache,
   createEmptyVisualsDataCache,
-  getCurrentVisualsTableContribution,
   getCurrentVisualsPackCacheEntry,
   getCurrentVisualsModSegment,
   getOrCreateVisualsModSegment,
@@ -177,11 +176,10 @@ import {
   getVisualsFilesFromNames,
   loadVisualsModSegments,
   loadVanillaVisualsCache,
-  mergeVisualsLocContributions,
   mergeVisualsFileContributions,
-  mergeVisualsTableContributions,
   saveVisualsModSegments,
   saveVanillaVisualsCache,
+  VISUALS_CACHE_DIR,
   visualsModSegmentKey,
   type VisualsFileResult,
   type VisualsModSegment,
@@ -192,6 +190,7 @@ import {
   type VisualsVanillaSignatureInputs,
 } from "./visuals/cache";
 import { toVariantMeshDefinitionPath } from "./visuals/paths";
+import { buildVisualsUnitsArgs, buildVisualsUnitsResponse, visualsUnitsCacheFileName } from "./backend/visualsUnits";
 import {
   collectVisualDependencyClosure,
   getSupportedVisualDependencyExtension,
@@ -795,109 +794,6 @@ const getVisualsSchemaHash = (game: SupportedGames): string | undefined => {
   }
 };
 
-const createVisualsTableContribution = (
-  forEachTableRow: (tableName: string, visit: (row: Record<string, string> | AmendedSchemaField[]) => void) => void,
-): VisualsTableContribution => {
-  const contribution: VisualsTableContribution = {
-    variants: [],
-    variantDetails: [],
-    unitVariants: [],
-    landUnits: [],
-    mainUnits: [],
-    mainUnitLinks: [],
-    unitPermissions: [],
-    factions: [],
-    culturesSubcultures: [],
-  };
-
-  const value = (row: Record<string, string> | AmendedSchemaField[], fieldName: string) =>
-    Array.isArray(row) ? row.find((field) => field.name === fieldName)?.resolvedKeyValue || "" : row[fieldName] || "";
-
-  forEachTableRow("variants_tables", (row) => {
-    const variantName = value(row, "variant_name");
-    if (!variantName) return;
-    const variantFilename = value(row, "variant_filename");
-    contribution.variants.push([variantName, variantFilename]);
-    contribution.variantDetails!.push([
-      variantName,
-      {
-        techFolder: value(row, "tech_folder"),
-        variantFilename,
-        lowPolyFilename: value(row, "low_poly_filename"),
-        mountScale: value(row, "mount_scale"),
-        scale: value(row, "scale"),
-        scaleVariation: value(row, "scale_variation"),
-        superLowPolyFilename: value(row, "super_low_poly_filename"),
-      },
-    ]);
-  });
-  forEachTableRow("unit_variants_tables", (row) => {
-    const unitKey = value(row, "unit");
-    if (!unitKey) return;
-    contribution.unitVariants.push([
-      unitKey,
-      value(row, "faction"),
-      value(row, "variant"),
-      value(row, "name"),
-      value(row, "unit_card"),
-    ]);
-  });
-  forEachTableRow("main_units_tables", (row) => {
-    const unitKey = value(row, "unit");
-    const landUnitKey = value(row, "land_unit");
-    if (!landUnitKey) return;
-    if (unitKey) contribution.mainUnitLinks!.push([unitKey, landUnitKey]);
-    contribution.mainUnits!.push([landUnitKey, value(row, "caste")]);
-  });
-  forEachTableRow("units_custom_battle_permissions_tables", (row) => {
-    const unitKey = value(row, "unit");
-    const factionKey = value(row, "faction");
-    if (unitKey && factionKey) contribution.unitPermissions!.push([unitKey, factionKey]);
-  });
-  forEachTableRow("factions_tables", (row) => {
-    const factionKey = value(row, "key");
-    if (!factionKey) return;
-    contribution.factions!.push([factionKey, value(row, "subculture")]);
-  });
-  forEachTableRow("cultures_subcultures_tables", (row) => {
-    const subculture = value(row, "subculture");
-    if (!subculture) return;
-    contribution.culturesSubcultures!.push([subculture, value(row, "culture")]);
-  });
-  forEachTableRow("land_units_tables", (row) => {
-    const unitKey = value(row, "key");
-    if (unitKey) contribution.landUnits.push(unitKey);
-  });
-
-  return contribution;
-};
-
-const getVisualsTableContribution = (pack: Pack): VisualsTableContribution =>
-  createVisualsTableContribution((tableName, visit) => {
-    for (const packedFile of pack.packedFiles) {
-      if (!packedFile.name.startsWith(`db\\${tableName}\\`)) continue;
-      const dbVersion = getDBVersion(packedFile);
-      if (!dbVersion || !packedFile.schemaFields) continue;
-      const rows = chunkSchemaIntoRows(
-        amendSchemaField(packedFile.schemaFields, dbVersion),
-        dbVersion,
-      ) as AmendedSchemaField[][];
-      for (const row of rows) visit(row);
-    }
-  });
-
-const getVisualsTableContributionFromTypedRows = (typedRows: FormattedVanillaDbRows): VisualsTableContribution =>
-  createVisualsTableContribution((tableName, visit) => {
-    const prefix = `db\\${tableName}\\`;
-    for (const tablePath of typedRows.tablePathsByPrefix.get(prefix) ?? []) {
-      for (const row of typedRows.rowsByPackedFilePath.get(tablePath) ?? []) visit(row);
-    }
-  });
-
-const getVisualsLocContribution = (pack: Pack): Array<[string, string]> => {
-  const trie = getLocsTrie(pack);
-  return trie ? Object.entries(trie.getEntries()) : [];
-};
 const dbDuplicationCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
 const compressionAnalysisCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
 const compressionPackPathsInProgress = new Set<string>();
@@ -7617,38 +7513,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle("getVisualsUnitsData", async (event, enabledMods: Mod[]) => {
     try {
-      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
+      const game = appData.currentGame;
+      const dataFolder = appData.gamesToGameFolderPaths[game].dataFolder;
       if (!dataFolder) {
         return { success: false, error: "Data folder is not configured for the current game" };
       }
+      // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
+      const backend = getMainBackend();
       const enabledModPaths = enabledMods.map((mod) => mod.path);
-      const modPathToLabel = new Map<string, string>();
-      for (const mod of enabledMods) {
-        const trimmedHumanName = mod.humanName?.trim();
-        if (trimmedHumanName) modPathToLabel.set(mod.path, trimmedHumanName);
-        else {
-          const baseName = nodePath.basename(mod.path);
-          modPathToLabel.set(mod.path, baseName.toLowerCase().endsWith(".pack") ? baseName.slice(0, -5) : baseName);
-        }
-      }
-      const tablesToRead = Array.from(
-        new Set(
-          [
-            "land_units_tables",
-            "main_units_tables",
-            "units_custom_battle_permissions_tables",
-            "unit_variants_tables",
-            "factions_tables",
-            "cultures_subcultures_tables",
-            "variants_tables",
-          ]
-            .flatMap((tableName) => resolveTable(tableName))
-            .map((tableName) => `db\\${tableName}\\`),
-        ),
-      );
       const sortedEnabledMods = sortByNameAndLoadOrder(enabledMods);
       const dbPriorityMods = sortedEnabledMods.toReversed();
-      const dbPackName = gameToPackWithDBTablesName[appData.currentGame] || "db.pack";
+      const dbPackName = gameToPackWithDBTablesName[game] || "db.pack";
       const dbPackPath = nodePath.join(dataFolder, dbPackName);
       const dataPackPath = nodePath.join(dataFolder, "data.pack");
       const localPackPaths = getVanillaLocalisationPackPaths(dataFolder);
@@ -7663,136 +7538,70 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         ...(fsExtra.existsSync(dataPackPath) ? [dataPackPath] : []),
         ...sortedEnabledMods.map((mod) => mod.path),
       ];
-      const { signature: vanillaCacheSignature, signatureInputs: vanillaSignatureInputs } =
-        await getVisualsVanillaSignature(appData.currentGame, dbPackPath);
-      const visualsCache =
-        (await loadVanillaVisualsCache(app.getPath("userData"), vanillaCacheSignature, vanillaSignatureInputs)) ??
-        createEmptyVisualsDataCache();
       const userDataPath = app.getPath("userData");
+      const { signature: vanillaCacheSignature, signatureInputs: vanillaSignatureInputs } =
+        await getVisualsVanillaSignature(game, dbPackPath);
+
+      // The unit list (tables and locs) is built by the Rust `visuals_units` command from the vanilla caches below,
+      // which are made current here and passed by path; it keeps its own per-pack contribution cache.
+      const vanillaDbCacheReader = await getVanillaDbCacheReader();
+      const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
+      let vanillaLocCachePath: string | undefined;
+      try {
+        const exactPackSet = indexExactVanillaLocPackSet(localPackPaths, game, "gui");
+        const locReader = await openOrBuildVanillaLocCache({
+          userDataPath,
+          game,
+          packPaths: localPackPaths,
+          sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
+          decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
+          orderFingerprint: exactPackSet.orderFingerprint,
+          packSet: exactPackSet,
+        });
+        if (locReader) vanillaLocCachePath = getVanillaLocCacheFilePath(userDataPath, game, localPackPaths);
+      } catch (error) {
+        console.log("vanilla loc cache: exact source unavailable", error);
+      }
+      if (!vanillaLocCachePath) {
+        return { success: false, error: "The vanilla localisation cache could not be built for the visuals tab" };
+      }
+      const unitsResultJson = await backend.command(
+        "visuals_units",
+        JSON.stringify(
+          buildVisualsUnitsArgs({
+            game,
+            schemaPath: getSchemaFilePath(game),
+            dbPackPath,
+            vanillaDbCachePath:
+              vanillaDbCacheReader && fsExtra.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+            vanillaLocCachePath,
+            sortedMods: sortedEnabledMods,
+            cachePath: nodePath.join(userDataPath, VISUALS_CACHE_DIR, visualsUnitsCacheFileName(game)),
+            appVersion: app.getVersion(),
+          }),
+        ),
+        null,
+      );
+
+      // The searchable file lists stay in the TypeScript cache (`files`); prefill the session from it when every
+      // pack is current.
+      const visualsCache =
+        (await loadVanillaVisualsCache(userDataPath, vanillaCacheSignature, vanillaSignatureInputs)) ??
+        createEmptyVisualsDataCache();
       const visualsModSegments: VisualsModSegments = {
         ...(await loadVisualsModSegments(userDataPath, enabledModPaths)),
       };
-      const schemaHash = vanillaSignatureInputs.schema;
       const modPathKeys = new Set(enabledModPaths.map(visualsModSegmentKey));
-      const contributionPaths = Array.from(
-        new Set([dbPackPath, ...enabledModPaths, ...vanillaVariantsPackPaths, dataPackPath]),
-      );
       const identities = new Map<string, VisualsPackCacheIdentity>();
       await Promise.all(
-        contributionPaths.map(async (packPath) => {
+        Array.from(new Set([...enabledModPaths, ...vanillaVariantsPackPaths, dataPackPath])).map(async (packPath) => {
           const identity = await getVisualsPackIdentity(packPath);
           if (identity) identities.set(packPath, identity);
         }),
       );
-      const getCachedContribution = (packPath: string) => {
-        const identity = identities.get(packPath);
-        if (!identity) return undefined;
-        return modPathKeys.has(visualsModSegmentKey(packPath))
-          ? getCurrentVisualsModSegment(visualsModSegments, identity)
-          : getCurrentVisualsPackCacheEntry(visualsCache, identity);
-      };
-      const hasCurrentTables = (entry: VisualsPackCacheEntry | undefined) =>
-        !!getCurrentVisualsTableContribution(entry, schemaHash);
-
-      const missingDbTables = !hasCurrentTables(getCachedContribution(dbPackPath));
-      const missingModContributions = enabledModPaths.filter((packPath) => {
-        const entry = getCachedContribution(packPath);
-        return !hasCurrentTables(entry) || !entry?.locs;
-      });
-      const freshlyReadPacks = new Map<string, Pack>();
-      const retainFreshPacks = (packs: Pack[]) => {
-        for (const pack of packs) freshlyReadPacks.set(pack.path, pack);
-      };
-      let typedDbContribution: VisualsTableContribution | undefined;
-      if (missingDbTables) {
-        // The same route the Unit Viewer and Buildings take. variants_tables and land_units_tables
-        // are among the larger ones the game ships, and this ran a full parse of them out of the
-        // pack every time the schema changed or the visuals cache missed; the vanilla db cache hands
-        // back the same rows without touching db.pack. Only prefixes it cannot serve are parsed.
-        const indexedDbPack = await readPack(dbPackPath, { skipParsingTables: true });
-        const typedRows = await readVanillaTablesAsTypedRows(indexedDbPack, tablesToRead, getDBVersion);
-        typedDbContribution = formatVanillaDbTypedRowsOrFallback(
-          typedRows,
-          (rows) => getVisualsTableContributionFromTypedRows(formatVanillaDbRows(rows)),
-          () => undefined,
-          (error) =>
-            console.log("vanilla db cache: could not format typed Visuals rows, falling back to the pack", error),
-        );
-        if (!typedDbContribution) {
-          const { unservedPrefixes } = await fillVanillaTablesFromCache(indexedDbPack, tablesToRead, getDBVersion);
-          if (unservedPrefixes.length === 0) {
-            indexedDbPack.readTables = [...tablesToRead];
-            appendPacksData(indexedDbPack);
-            // appendPacksData merges into a pack already held rather than replacing it, so the rows
-            // just filled can land on the retained instance instead of this one. Retain whichever of
-            // the two ends up in packsData, since that is the one carrying them.
-            retainFreshPacks([appData.packsData.find((pack) => pack.path === dbPackPath) ?? indexedDbPack]);
-          } else {
-            retainFreshPacks(await readModsByPath([dbPackPath], { skipParsingTables: false, tablesToRead }, true));
-          }
-        }
-      }
-      if (missingModContributions.length > 0) {
-        retainFreshPacks(
-          await readModsByPath(
-            missingModContributions,
-            { skipParsingTables: false, readLocs: true, tablesToRead },
-            true,
-          ),
-        );
-      }
-
-      let didChangeVanillaCache = false;
-      let didChangeModSegments = false;
-      const dirtyModPackPaths = new Set<string>();
-      const fillCachedContribution = (
-        packPath: string,
-        options: { tables?: boolean; locs?: boolean },
-      ): VisualsPackCacheEntry | undefined => {
-        const identity = identities.get(packPath);
-        if (!identity) return undefined;
-        const isMod = modPathKeys.has(visualsModSegmentKey(packPath));
-        const entry = isMod
-          ? getOrCreateVisualsModSegment(visualsModSegments, identity)
-          : getOrCreateVisualsPackCacheEntry(visualsCache, identity);
-        const pack =
-          freshlyReadPacks.get(packPath) || appData.packsData.find((candidate) => candidate.path === packPath);
-        if (options.tables && schemaHash && entry.tables?.schemaHash !== schemaHash) {
-          const typedContribution = packPath === dbPackPath ? typedDbContribution : undefined;
-          const contribution = typedContribution ?? (pack ? getVisualsTableContribution(pack) : undefined);
-          if (!contribution) return undefined;
-          entry.tables = {
-            schemaHash,
-            contribution,
-          };
-          if (isMod) {
-            didChangeModSegments = true;
-            dirtyModPackPaths.add(packPath);
-          } else didChangeVanillaCache = true;
-        }
-        if (options.locs && !entry.locs) {
-          if (!pack) return undefined;
-          entry.locs = getVisualsLocContribution(pack);
-          if (isMod) {
-            didChangeModSegments = true;
-            dirtyModPackPaths.add(packPath);
-          } else didChangeVanillaCache = true;
-        }
-        return entry;
-      };
-
-      const contributionByPath = new Map<string, VisualsPackCacheEntry>();
-      const dbContribution = fillCachedContribution(dbPackPath, { tables: true });
-      if (!dbContribution?.tables) {
-        return { success: false, error: "Failed to build vanilla table data for visuals tab" };
-      }
-      contributionByPath.set(dbPackPath, dbContribution);
-      for (const packPath of enabledModPaths) {
-        const contribution = fillCachedContribution(packPath, { tables: true, locs: true });
-        if (contribution) contributionByPath.set(packPath, contribution);
-      }
       // Refresh the LRU stamp for every enabled segment, including a segment reused without a read.
       const now = Date.now();
+      let didChangeModSegments = false;
       for (const packPath of enabledModPaths) {
         const identity = identities.get(packPath);
         const segment = identity ? getCurrentVisualsModSegment(visualsModSegments, identity) : undefined;
@@ -7801,153 +7610,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           didChangeModSegments = true;
         }
       }
-      // The game's own locs come from the loc cache, so they are neither materialised into a map
-      // here nor persisted per pack in the visuals cache. Its language choice is preserved: the
-      // cache folds the same pack list in the same order, so local_en still lands last.
-      const vanillaLoc = createLocLookup(Object.values(await getVanillaLocLookup(localPackPaths)));
-
-      const tablePathsInMergeOrder = [dbPackPath, ...dbPriorityMods.map((mod) => mod.path)];
-      const toTableContributions = (packPaths: string[]) =>
-        packPaths.flatMap((packPath) => {
-          const contribution = contributionByPath.get(packPath)?.tables?.contribution;
-          return contribution ? [{ packPath, contribution }] : [];
-        });
-      const {
-        variantsByName,
-        variantDetailsByName,
-        unitToVariantRows,
-        landUnitKeys,
-        unitKeyToOriginPackPath,
-        unitKeyToCaste,
-        mainUnitToLandUnit,
-        unitToPermissionFactions,
-        factionToSubculture,
-        subcultureToCulture,
-      } = mergeVisualsTableContributions(
-        toTableContributions(tablePathsInMergeOrder),
-        toTableContributions([...dbPriorityMods.map((mod) => mod.path), dbPackPath]),
-      );
-      // Mods only. They were merged after the game's locs and so overrode them; checking them
-      // first and falling through to the cache keeps that precedence.
-      const modLocalizedNames = mergeVisualsLocContributions(
-        dbPriorityMods.map((mod) => contributionByPath.get(mod.path)?.locs || []),
-      );
-      const getLocalizedName = (locId: string) => modLocalizedNames.get(locId) ?? vanillaLoc(locId);
-      const resolveVisualsLoc = (locId: string) => {
-        const localized = getLocalizedName(locId);
-        return resolveTextReplacements(localized, getLocalizedName) || localized;
-      };
-      const landUnitToSubcultures = new Map<string, string[]>();
-      const landUnitToFactions = new Map<string, Set<string>>();
-      for (const [unitKey, factionKeys] of unitToPermissionFactions) {
-        const landUnitKey = mainUnitToLandUnit.get(unitKey) || (landUnitKeys.has(unitKey) ? unitKey : undefined);
-        if (!landUnitKey) continue;
-        const availableFactions = landUnitToFactions.get(landUnitKey) || new Set<string>();
-        const subcultures = new Set<string>();
-        for (const factionKey of factionKeys) {
-          availableFactions.add(factionKey);
-          const subculture = factionToSubculture.get(factionKey);
-          if (subculture) subcultures.add(subculture);
-        }
-        landUnitToFactions.set(landUnitKey, availableFactions);
-        if (subcultures.size > 0) landUnitToSubcultures.set(landUnitKey, Array.from(subcultures));
-      }
-      const visualsUnits = [] as {
-        unitKey: string;
-        faction: string;
-        localizedName: string;
-        variantName?: string;
-        variantMeshPath?: string;
-        unitVariantName?: string;
-        unitCard?: string;
-        variantDetails?: {
-          techFolder: string;
-          variantFilename: string;
-          lowPolyFilename: string;
-          mountScale: string;
-          scale: string;
-          scaleVariation: string;
-          superLowPolyFilename: string;
-        };
-        availableFactions: string[];
-        originPackPath: string;
-        originLabel: string;
-        cultureKey: string;
-        cultureName: string;
-        cultures: Array<{ key: string; name: string }>;
-        caste: string;
-      }[];
-      for (const unitKey of landUnitKeys) {
-        const rows = unitToVariantRows.get(unitKey);
-        const localizedName = resolveVisualsLoc(`land_units_onscreen_name_${unitKey}`) || unitKey;
-        const originPackPath = unitKeyToOriginPackPath.get(unitKey) || dbPackPath;
-        const originLabel =
-          originPackPath === dbPackPath
-            ? "Vanilla"
-            : modPathToLabel.get(originPackPath) || nodePath.basename(originPackPath);
-        const caste = unitKeyToCaste.get(unitKey) || "";
-        const addCultureMetadata = (faction: string) => {
-          const variantSubculture = factionToSubculture.get(faction) || "";
-          const subcultures = variantSubculture ? [variantSubculture] : landUnitToSubcultures.get(unitKey) || [];
-          const cultures = subcultures.map((subculture) => {
-            const parentCulture = subcultureToCulture.get(subculture) || "";
-            return {
-              key: subculture || parentCulture || "__unassigned",
-              name:
-                resolveVisualsLoc(`cultures_subcultures_name_${subculture}`) ||
-                resolveVisualsLoc(`cultures_name_${parentCulture}`) ||
-                subculture ||
-                parentCulture ||
-                "Unassigned",
-            };
-          });
-          if (cultures.length > 0) {
-            return { cultureKey: cultures[0].key, cultureName: cultures[0].name, cultures };
-          }
-          const unassigned = { key: "__unassigned", name: "Unassigned" };
-          return { cultureKey: unassigned.key, cultureName: unassigned.name, cultures: [unassigned] };
-        };
-        if (!rows || rows.length === 0) {
-          visualsUnits.push({
-            unitKey,
-            faction: "",
-            localizedName,
-            availableFactions: Array.from(landUnitToFactions.get(unitKey) || []).sort((a, b) => collator.compare(a, b)),
-            originPackPath,
-            originLabel,
-            ...addCultureMetadata(""),
-            caste,
-          });
-          continue;
-        }
-        for (const row of rows) {
-          const variantFilename = row.variantName ? variantsByName.get(row.variantName) : undefined;
-          const variantMeshPath =
-            variantFilename && variantFilename.trim() !== "" ? toVariantMeshDefinitionPath(variantFilename) : undefined;
-          visualsUnits.push({
-            unitKey,
-            faction: row.faction,
-            localizedName,
-            variantName: row.variantName || undefined,
-            variantMeshPath,
-            unitVariantName: row.name || undefined,
-            unitCard: row.unitCard || undefined,
-            variantDetails: row.variantName ? variantDetailsByName.get(row.variantName) : undefined,
-            availableFactions: Array.from(landUnitToFactions.get(unitKey) || []).sort((a, b) => collator.compare(a, b)),
-            originPackPath,
-            originLabel,
-            ...addCultureMetadata(row.faction),
-            caste,
-          });
-        }
-      }
-      visualsUnits.sort((first, second) => {
-        const nameDiff = collator.compare(first.localizedName, second.localizedName);
-        if (nameDiff !== 0) return nameDiff;
-        const keyDiff = collator.compare(first.unitKey, second.unitKey);
-        if (keyDiff !== 0) return keyDiff;
-        return collator.compare(first.faction || "", second.faction || "");
-      });
       const cachedFileContributions: VisualsFileResult[][] = [];
       let areAllFileContributionsCached = true;
       for (const packPath of fileSearchPackPaths) {
@@ -7967,19 +7629,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         cachedFileContributions.push(files);
       }
-      if (didChangeVanillaCache) {
-        await saveVanillaVisualsCache(
-          app.getPath("userData"),
-          vanillaCacheSignature,
-          visualsCache,
-          vanillaSignatureInputs,
-        );
-      }
       if (didChangeModSegments) {
-        await saveVisualsModSegments(userDataPath, visualsModSegments, [...dirtyModPackPaths]);
+        await saveVisualsModSegments(userDataPath, visualsModSegments, []);
       }
       const sessionId = `visuals_${hash({
-        game: appData.currentGame,
+        game,
         language: appData.currentLanguage || "en",
         enabledModPaths: [...enabledModPaths].sort(),
       })}`;
@@ -7993,11 +7647,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         variantMeshCatalogs: new Map(),
         createdAt: Date.now(),
       });
-      return {
-        success: true,
-        sessionId,
-        units: visualsUnits,
-      };
+      // A JSON string: the unit list goes to the renderer without being parsed in this process (the preload wrapper
+      // of `getVisualsUnitsData` parses it).
+      return buildVisualsUnitsResponse(sessionId, unitsResultJson);
     } catch (error) {
       console.error("Error building visuals units data:", error);
       return {

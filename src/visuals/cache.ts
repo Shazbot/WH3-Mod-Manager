@@ -7,7 +7,7 @@ import {
   type FeatureModSegmentsStoreOptions,
 } from "../featureModSegmentsCache";
 
-/** Bump whenever the extraction rules or the cached shape change. */
+/** Bump whenever the cached shape changes (it now holds the searchable file lists; the unit list has its own cache). */
 export const VISUALS_DATA_CACHE_VERSION = 7;
 /** Subfolder under `app.getPath("userData")`, so the two files stay together. */
 export const VISUALS_CACHE_DIR = "visuals";
@@ -50,19 +50,6 @@ export interface VisualsTableContribution {
   culturesSubcultures?: Array<[subculture: string, culture: string]>;
 }
 
-export interface VisualsMergedTableData {
-  variantsByName: Map<string, string>;
-  variantDetailsByName: Map<string, VisualsVariantDetails>;
-  unitToVariantRows: Map<string, Array<{ faction: string; variantName: string; name: string; unitCard: string }>>;
-  landUnitKeys: Set<string>;
-  unitKeyToOriginPackPath: Map<string, string>;
-  unitKeyToCaste: Map<string, string>;
-  mainUnitToLandUnit: Map<string, string>;
-  unitToPermissionFactions: Map<string, Set<string>>;
-  factionToSubculture: Map<string, string>;
-  subcultureToCulture: Map<string, string>;
-}
-
 export interface VisualsPackCacheIdentity {
   packPath: string;
   size: number;
@@ -71,11 +58,16 @@ export interface VisualsPackCacheIdentity {
 
 export interface VisualsPackCacheEntry {
   identity: VisualsPackCacheIdentity;
+  /**
+   * Legacy (S3a): the unit list's tables and locs are built and cached by the Rust `visuals_units` command now, so the
+   * app no longer writes `tables` or `locs`. Entries written by older versions still carry them; the headless catalog
+   * (`referenceCache.ts`) reads them read-only and falls back to the pack sources when they are missing.
+   */
   tables?: {
     schemaHash: string;
     contribution: VisualsTableContribution;
   };
-  /** Parsed localization entries. Payload buffers are deliberately never persisted. */
+  /** Legacy, see `tables`. */
   locs?: Array<[key: string, value: string]>;
   /** Only searchable paths and extensions, never model or XML payloads. */
   files?: VisualsFileResult[];
@@ -404,12 +396,6 @@ export const getOrCreateVisualsPackCacheEntry = (
   return entry;
 };
 
-export const getCurrentVisualsTableContribution = (
-  entry: VisualsPackCacheEntry | undefined,
-  schemaHash: string | undefined,
-): VisualsTableContribution | undefined =>
-  schemaHash && entry?.tables?.schemaHash === schemaHash ? entry.tables.contribution : undefined;
-
 export const getVisualsFileExtension = (fileName: string): VisualsFileExtension | undefined => {
   const normalizedName = fileName.toLowerCase();
   if (normalizedName.endsWith(".xml.material")) return "xml.material";
@@ -438,92 +424,4 @@ export const mergeVisualsFileContributions = (contributions: VisualsFileResult[]
     }
   }
   return Array.from(filesByPath.values()).sort((first, second) => first.path.localeCompare(second.path, "en"));
-};
-
-/**
- * Merges decoded DB contributions. `tableOrder` is low-to-high override priority. `originOrder` is
- * highest-to-lowest because the first pack defining a unit owns the origin label.
- */
-export const mergeVisualsTableContributions = (
-  tableOrder: Array<{ packPath: string; contribution: VisualsTableContribution }>,
-  originOrder: Array<{ packPath: string; contribution: VisualsTableContribution }>,
-): VisualsMergedTableData => {
-  const variantsByName = new Map<string, string>();
-  const variantDetailsByName = new Map<string, VisualsVariantDetails>();
-  const unitToVariantRows = new Map<
-    string,
-    Array<{ faction: string; variantName: string; name: string; unitCard: string }>
-  >();
-  const landUnitKeys = new Set<string>();
-  const unitKeyToOriginPackPath = new Map<string, string>();
-  const unitKeyToCaste = new Map<string, string>();
-  const mainUnitToLandUnit = new Map<string, string>();
-  const unitToPermissionFactions = new Map<string, Set<string>>();
-  const factionToSubculture = new Map<string, string>();
-  const subcultureToCulture = new Map<string, string>();
-
-  for (const { contribution } of tableOrder) {
-    for (const [variantName, variantFilename] of contribution.variants) {
-      variantsByName.set(variantName, variantFilename);
-    }
-    for (const [variantName, details] of contribution.variantDetails || []) {
-      variantDetailsByName.set(variantName, details);
-    }
-    for (const [unitKey, faction, variantName, name = "", unitCard = ""] of contribution.unitVariants) {
-      const rows = unitToVariantRows.get(unitKey) || [];
-      const existingIndex = rows.findIndex((row) => row.faction === faction);
-      const nextRow = { faction, variantName, name, unitCard };
-      if (existingIndex >= 0) rows.splice(existingIndex, 1, nextRow);
-      else rows.push(nextRow);
-      unitToVariantRows.set(unitKey, rows);
-    }
-    for (const [landUnitKey, caste] of contribution.mainUnits || []) unitKeyToCaste.set(landUnitKey, caste);
-    for (const [unitKey, landUnitKey] of contribution.mainUnitLinks || []) {
-      mainUnitToLandUnit.set(unitKey, landUnitKey);
-    }
-    for (const [unitKey, factionKey] of contribution.unitPermissions || []) {
-      const factions = unitToPermissionFactions.get(unitKey) || new Set<string>();
-      factions.add(factionKey);
-      unitToPermissionFactions.set(unitKey, factions);
-    }
-    for (const [factionKey, subculture] of contribution.factions || []) {
-      factionToSubculture.set(factionKey, subculture);
-    }
-    for (const [subculture, culture] of contribution.culturesSubcultures || []) {
-      subcultureToCulture.set(subculture, culture);
-    }
-    for (const unitKey of contribution.landUnits) landUnitKeys.add(unitKey);
-  }
-
-  for (const { packPath, contribution } of originOrder) {
-    for (const unitKey of contribution.landUnits) {
-      if (!unitKeyToOriginPackPath.has(unitKey)) {
-        unitKeyToOriginPackPath.set(unitKey, packPath);
-      }
-    }
-  }
-
-  return {
-    variantsByName,
-    variantDetailsByName,
-    unitToVariantRows,
-    landUnitKeys,
-    unitKeyToOriginPackPath,
-    unitKeyToCaste,
-    mainUnitToLandUnit,
-    unitToPermissionFactions,
-    factionToSubculture,
-    subcultureToCulture,
-  };
-};
-
-/** Merge localization entries in the same low-to-high priority order used by the live pack path. */
-export const mergeVisualsLocContributions = (
-  contributions: Array<Array<[key: string, value: string]>>,
-): Map<string, string> => {
-  const localizedNames = new Map<string, string>();
-  for (const entries of contributions) {
-    for (const [key, value] of entries) localizedNames.set(key, value);
-  }
-  return localizedNames;
 };

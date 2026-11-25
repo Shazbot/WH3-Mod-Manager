@@ -1,0 +1,1584 @@
+{
+  "vanilla": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v1b",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+      "unitVariantName": "n1b",
+      "unitCard": "c1b",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "all": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v1_mod",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\file.variantmeshdefinition",
+      "unitVariantName": "mod name",
+      "unitCard": "mod card",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/file",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "3.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f9",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v9",
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f2",
+      "localizedName": "Beta",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "unitVariantName": "kept",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_e",
+      "faction": "f9",
+      "localizedName": "Echo B",
+      "variantName": "v1",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\override.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/override",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "9.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f9"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_g",
+      "faction": "",
+      "localizedName": "Golf",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "c_damaged.pack",
+      "originLabel": "Mod C",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "reversedInput": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v1_mod",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\file.variantmeshdefinition",
+      "unitVariantName": "mod name",
+      "unitCard": "mod card",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/file",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "3.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f9",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v9",
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f2",
+      "localizedName": "Beta",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "unitVariantName": "kept",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_e",
+      "faction": "f9",
+      "localizedName": "Echo B",
+      "variantName": "v1",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\override.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/override",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "9.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f9"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_g",
+      "faction": "",
+      "localizedName": "Golf",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "c_damaged.pack",
+      "originLabel": "Mod C",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "aOnly": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v1_mod",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\file.variantmeshdefinition",
+      "unitVariantName": "mod name",
+      "unitCard": "mod card",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/file",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "3.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f9",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v9",
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_e",
+      "faction": "",
+      "localizedName": "Echo vanilla",
+      "availableFactions": [],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "bOnly": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v1b",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+      "unitVariantName": "n1b",
+      "unitCard": "c1b",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_e",
+      "faction": "f9",
+      "localizedName": "Echo B",
+      "variantName": "v1",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_b\\file.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_b/file",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "5.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f9"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_g",
+      "faction": "",
+      "localizedName": "Golf",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "damagedOnly": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v1b",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+      "unitVariantName": "n1b",
+      "unitCard": "c1b",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f2",
+      "localizedName": "Beta",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "unitVariantName": "kept",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "c_damaged.pack",
+      "originLabel": "Mod C",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "plainOnly": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v1b",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+      "unitVariantName": "n1b",
+      "unitCard": "c1b",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha Rep and Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "melee_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ],
+  "aAndB": [
+    {
+      "unitKey": "u_a",
+      "faction": "f1",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v1_mod",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\file.variantmeshdefinition",
+      "unitVariantName": "mod name",
+      "unitCard": "mod card",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/file",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "3.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f2",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v2",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\Y.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "VariantMeshes\\other\\Y",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "2.000",
+        "scaleVariation": "0.100",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub2",
+      "cultureName": "Culture Two",
+      "cultures": [
+        {
+          "key": "sub2",
+          "name": "Culture Two"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_a",
+      "faction": "f9",
+      "localizedName": "Alpha A mod Rep",
+      "variantName": "v9",
+      "availableFactions": [
+        "f1",
+        "f2"
+      ],
+      "originPackPath": "a_first.pack",
+      "originLabel": "Mod A",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": "ranged_infantry"
+    },
+    {
+      "unitKey": "u_b",
+      "faction": "f1",
+      "localizedName": "Beta",
+      "variantName": "v_missing",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": "cavalry"
+    },
+    {
+      "unitKey": "u_e",
+      "faction": "f9",
+      "localizedName": "Echo B",
+      "variantName": "v1",
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\mod_a\\override.variantmeshdefinition",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "mod_a/override",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "9.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+        "f9"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub9",
+      "cultureName": "Nine",
+      "cultures": [
+        {
+          "key": "sub9",
+          "name": "Nine"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_f",
+      "faction": "0",
+      "localizedName": "Fox missing_key",
+      "variantName": "v_blank",
+      "variantDetails": {
+        "techFolder": "0",
+        "variantFilename": "  ",
+        "lowPolyFilename": "0",
+        "mountScale": "0.000",
+        "scale": "1.000",
+        "scaleVariation": "0.000",
+        "superLowPolyFilename": "0"
+      },
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_g",
+      "faction": "",
+      "localizedName": "Golf",
+      "availableFactions": [
+        "f1"
+      ],
+      "originPackPath": "b_second.pack",
+      "originLabel": "b_second",
+      "cultureKey": "sub1",
+      "cultureName": "Sub One",
+      "cultures": [
+        {
+          "key": "sub1",
+          "name": "Sub One"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_c",
+      "faction": "",
+      "localizedName": "u_c",
+      "availableFactions": [
+        "f3"
+      ],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": ""
+    },
+    {
+      "unitKey": "u_d",
+      "faction": "",
+      "localizedName": "u_d",
+      "availableFactions": [],
+      "originPackPath": "db.pack",
+      "originLabel": "Vanilla",
+      "cultureKey": "__unassigned",
+      "cultureName": "Unassigned",
+      "cultures": [
+        {
+          "key": "__unassigned",
+          "name": "Unassigned"
+        }
+      ],
+      "caste": "monster"
+    }
+  ]
+}

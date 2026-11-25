@@ -411,6 +411,12 @@ const drivers: Record<Feature, Driver> = {
   async visuals(loaded, mods) {
     loaded.appData.enabledMods = mods;
     const result = await loaded.call("getVisualsUnitsData", mods);
+    // Since S3a a success is the JSON text of the response (the preload wrapper parses it in the renderer), so it is
+    // measured as it leaves the handler: parsing is not part of the main process's cost.
+    if (typeof result === "string") {
+      if (!result.startsWith('{"success":true')) throw new Error(`getVisualsUnitsData failed: ${result.slice(0, 200)}`);
+      return { json: result.length, detail: { keys: "string" } };
+    }
     fail("getVisualsUnitsData", result);
     return { json: jsonSize(result), detail: { keys: Object.keys(result ?? {}).join("|") } };
   },

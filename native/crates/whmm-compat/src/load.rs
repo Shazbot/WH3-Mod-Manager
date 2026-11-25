@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use whmm_core::db::{parse_field, read_preamble, CellValue, DbVersion, FieldType, Schema};
+use whmm_core::db::{parse_table_lenient, CellValue, DbVersion, FieldType, Schema};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::vanilla_db_cache::reader::{DbCacheMeta, TypedColumn, VanillaDbCache, DEFAULT_DECODED_CACHE_BYTES};
 use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
@@ -41,40 +41,6 @@ pub fn open_pack(path: &str, game: PackGame, is_vanilla: bool, sort: bool) -> (P
     }
 }
 
-/// Preamble version, complete rows and the cells of a trailing incomplete row.
-pub type LenientTable = (Option<i32>, Vec<Vec<CellValue>>, Vec<CellValue>);
-
-/// Parses rows with the exact codec. Like the legacy reader a table that fails part way keeps the cells read so far;
-/// a table whose preamble fails, whose version has no schema or whose schema has no fields is skipped.
-pub fn parse_table_lenient(buf: &[u8], db_name: &str, schema: &Schema) -> Option<LenientTable> {
-    let preamble = read_preamble(buf).ok()?;
-    let version = resolve_parsed_db_version(preamble.version, schema.versions(db_name))?;
-    if version.fields.is_empty() {
-        return None;
-    }
-    let fields = &version.fields;
-    let mut position = preamble.data_position();
-    let mut rows: Vec<Vec<CellValue>> = Vec::with_capacity((preamble.row_count as usize).min(buf.len() / 4));
-    let mut tail = Vec::new();
-    'rows: for _ in 0..preamble.row_count {
-        let mut cells = Vec::with_capacity(fields.len());
-        for field in fields {
-            match parse_field(buf, position, &field.field_type) {
-                Ok((value, next)) => {
-                    position = next;
-                    cells.push(value);
-                }
-                Err(_) => {
-                    tail = cells;
-                    break 'rows;
-                }
-            }
-        }
-        rows.push(cells);
-    }
-    Some((preamble.version, rows, tail))
-}
-
 fn load_table(reader: &PackReader, file: &FileInfo, schema: &Schema) -> Option<LoadedTable> {
     let parsed = parse_live_db_table_path(&file.name)?;
     schema.versions(parsed.db_name)?;
@@ -85,14 +51,14 @@ fn load_table(reader: &PackReader, file: &FileInfo, schema: &Schema) -> Option<L
             return None;
         }
     };
-    let (version, rows, tail) = parse_table_lenient(&payload, parsed.db_name, schema)?;
+    let lenient = parse_table_lenient(&payload, parsed.db_name, schema)?;
     let table = LoadedTable {
         file_name: file.name.clone(),
         db_name: parsed.db_name.to_string(),
         subname: parsed.subname.to_string(),
-        version,
-        rows,
-        tail,
+        version: lenient.version,
+        rows: lenient.rows,
+        tail: lenient.tail,
     };
     table.has_cells().then_some(table)
 }
