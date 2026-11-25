@@ -1,0 +1,6952 @@
+{
+ "vanilla": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_cannon",
+       "name": "Cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "Cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 40,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 30,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 55,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 40,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [
+      {
+       "key": "cold",
+       "name": "cold",
+       "description": "",
+       "iconPath": "ui\\battle ui\\ability_icons\\cold.png"
+      },
+      {
+       "key": "fire",
+       "name": "Fire",
+       "description": "Burns||more",
+       "iconPath": "ui\\battle ui\\ability_icons\\fire.png"
+      }
+     ],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png",
+     "ui\\battle ui\\ability_icons\\fire.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cfire.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "all": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_mod",
+       "name": "Modded",
+       "category": "hero",
+       "caste": "hero",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      },
+      {
+       "key": "u_cannon",
+       "name": "u_cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen (mod A)",
+       "category": "changed_a",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "mountName": "Boar",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    },
+    "sub_b": {
+     "associatedUnit": "u_mod"
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_mod": {
+    "success": true,
+    "unit": {
+     "key": "u_mod",
+     "landUnitKey": "l_mod",
+     "name": "Modded",
+     "caste": "hero",
+     "category": "hero",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_mod",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_a"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "u_cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen (mod A)",
+     "caste": "melee_infantry",
+     "category": "changed_a",
+     "numMen": 99,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 99,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal (A)",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "mountName": "Boar",
+     "mountBaseUnit": "u_inf",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_inf": {
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_dummy": {
+     "mountName": "Boar",
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "reversedInput": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_mod",
+       "name": "Modded",
+       "category": "hero",
+       "caste": "hero",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      },
+      {
+       "key": "u_cannon",
+       "name": "u_cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen (mod A)",
+       "category": "changed_a",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "mountName": "Boar",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    },
+    "sub_b": {
+     "associatedUnit": "u_mod"
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_mod": {
+    "success": true,
+    "unit": {
+     "key": "u_mod",
+     "landUnitKey": "l_mod",
+     "name": "Modded",
+     "caste": "hero",
+     "category": "hero",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_mod",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_a"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "u_cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen (mod A)",
+     "caste": "melee_infantry",
+     "category": "changed_a",
+     "numMen": 99,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 99,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal (A)",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "mountName": "Boar",
+     "mountBaseUnit": "u_inf",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_inf": {
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_dummy": {
+     "mountName": "Boar",
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "aOnly": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_mod",
+       "name": "Modded",
+       "category": "hero",
+       "caste": "hero",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      },
+      {
+       "key": "u_cannon",
+       "name": "u_cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen (mod A)",
+       "category": "changed_a",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\a_mod.pack"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_mod": {
+    "success": true,
+    "unit": {
+     "key": "u_mod",
+     "landUnitKey": "l_mod",
+     "name": "Modded",
+     "caste": "hero",
+     "category": "hero",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_mod",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_a"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "u_cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen (mod A)",
+     "caste": "melee_infantry",
+     "category": "changed_a",
+     "numMen": 99,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 99,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal (A)",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "bOnly": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_cannon",
+       "name": "Cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen (mod B)",
+       "category": "changed_b",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "originPackPath": "ROOT\\mods\\b_mod.pack"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "mountName": "Boar",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "Cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen (mod B)",
+     "caste": "melee_infantry",
+     "category": "changed_b",
+     "numMen": 77,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 0,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 77,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "mountName": "Boar",
+     "mountBaseUnit": "u_inf",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_inf": {
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_dummy": {
+     "mountName": "Boar",
+     "mountGroup": "l_inf",
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "damagedOnly": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_cannon",
+       "name": "Cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "Cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 40,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 30,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 55,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 40,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [
+      {
+       "key": "cold",
+       "name": "cold",
+       "description": "",
+       "iconPath": "ui\\battle ui\\ability_icons\\cold.png"
+      },
+      {
+       "key": "fire",
+       "name": "Fire",
+       "description": "Burns||more",
+       "iconPath": "ui\\battle ui\\ability_icons\\fire.png"
+      }
+     ],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png",
+     "ui\\battle ui\\ability_icons\\fire.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cfire.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 6,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 0,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ },
+ "plainOnly": {
+  "catalog": {
+   "success": true,
+   "groups": [
+    {
+     "key": "sc_a",
+     "name": "Ants",
+     "units": [
+      {
+       "key": "u_cannon",
+       "name": "Cannon",
+       "category": "artillery",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_a"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "sc_b",
+     "name": "Bees",
+     "units": [
+      {
+       "key": "u_rider",
+       "name": "Rider",
+       "mountName": "Warhorse",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_lord",
+       "name": "Warlord",
+       "category": "commander",
+       "caste": "lord",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "commander",
+       "unitCardPath": "ui\\units\\lord.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      },
+      {
+       "key": "u_inf",
+       "name": "Spearmen",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "sc_b"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "0",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    },
+    {
+     "key": "__unassigned",
+     "name": "Unassigned",
+     "units": [
+      {
+       "key": "u_dummy",
+       "name": "u_dummy",
+       "category": "infantry",
+       "caste": "melee_infantry",
+       "subcultureKeys": [
+        "__unassigned"
+       ],
+       "uiGroupKey": "infantry",
+       "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+      }
+     ]
+    }
+   ],
+   "lordOptions": [
+    {
+     "subtype": "sub_a",
+     "name": "Able",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ],
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord"
+     }
+    },
+    {
+     "subtype": "Sub_Z",
+     "name": "Zed",
+     "associatedUnit": "u_lord",
+     "subcultureKeys": [
+      "sc_b"
+     ]
+    }
+   ],
+   "agentSubtypeUnits": {
+    "sub_z": {
+     "associatedUnit": "u_lord"
+    },
+    "sub_a": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_lord",
+      "sc_x": "u_inf"
+     }
+    },
+    "sub_none": {
+     "associatedUnit": "u_inf",
+     "associatedUnitBySubculture": {
+      "sc_b": "u_inf"
+     }
+    }
+   },
+   "unitGroups": [
+    {
+     "key": "commander",
+     "name": "Commanders",
+     "order": 1
+    },
+    {
+     "key": "infantry",
+     "name": "infantry",
+     "order": 3
+    }
+   ],
+   "constants": {
+    "experienceBonuses": [
+     {
+      "stat": "a",
+      "growthRate": 3,
+      "growthScalar": 4
+     }
+    ],
+    "rankBonuses": [
+     {
+      "rank": 3,
+      "fatigueModifier": 1,
+      "multiplayerFixedCost": 10,
+      "multiplayerCostMultiplier": 1
+     }
+    ],
+    "fatigueEffects": {
+     "threshold_tired": {
+      "stat_a": -6
+     },
+     "threshold_fresh": {
+      "stat_b": 1
+     }
+    },
+    "fatigueMorale": {
+     "threshold_fresh": 0,
+     "threshold_active": 0,
+     "threshold_winded": 0,
+     "threshold_tired": -3,
+     "threshold_very_tired": 0,
+     "threshold_exhausted": 0
+    },
+    "sizeScaling": [
+     {
+      "stat": "s",
+      "size": "large",
+      "singleEntityValue": 1,
+      "multiEntityValue": 2
+     }
+    ],
+    "statIconPaths": {
+     "stat_armour": "ui\\unit stats\\armour.png",
+     "stat_melee_attack": "melee.png"
+    }
+   },
+   "characterExperience": {
+    "tiers": [
+     {
+      "agentKey": "colonel",
+      "rank": 2,
+      "experienceThreshold": 300,
+      "campaignKey": "Main",
+      "forArmy": false,
+      "forNavy": false
+     },
+     {
+      "agentKey": "General",
+      "rank": 1,
+      "experienceThreshold": 150,
+      "campaignKey": "0",
+      "forArmy": true,
+      "forNavy": false
+     }
+    ],
+    "permittedSubtypes": [
+     {
+      "faction": "F",
+      "agentKey": "general",
+      "subtype": "S1"
+     }
+    ]
+   },
+   "statIcons": {
+    "ui\\unit stats\\armour.png": "whmm://icon/0/ui%5Cunit%20stats%5Carmour.png"
+   }
+  },
+  "units": {
+   "u_cannon": {
+    "success": true,
+    "unit": {
+     "key": "u_cannon",
+     "landUnitKey": "l_cannon",
+     "name": "Cannon",
+     "caste": "melee_infantry",
+     "category": "artillery",
+     "numMen": 3,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "count": 2,
+       "animationTable": "tbl"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "scale": 2,
+       "animationTable": "gat",
+       "riderAttachmentPoint": "ap_gun",
+       "draughtAttachmentPoint": "0",
+       "engineRiders": [
+        {
+         "attachmentPoint": "ap_seat_1",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        },
+        {
+         "attachmentPoint": "ap_seat_2",
+         "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+         "animationTable": "tbl"
+        }
+       ],
+       "techAnimPaths": [
+        "units\\cannon\\tech\\cannon_vmd.anim",
+        "units\\cannon\\tech\\cannon_01.anim",
+        "units\\cannon\\tech\\cannon.anim"
+       ]
+      }
+     ],
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_rider": {
+    "success": true,
+    "unit": {
+     "key": "u_rider",
+     "landUnitKey": "l_rider",
+     "name": "Rider",
+     "mountName": "Warhorse",
+     "mountBaseUnit": "u_lord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 60,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_rider",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_lord": {
+    "success": true,
+    "unit": {
+     "key": "u_lord",
+     "landUnitKey": "l_lord",
+     "name": "Warlord",
+     "caste": "lord",
+     "category": "commander",
+     "numMen": 1,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 70,
+     "bonusHitPoints": 0,
+     "numMounts": 1,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\lord.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 1,
+       "animationTable": "0"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "scale": 1.5,
+       "count": 1,
+       "animationTable": "horse_anim",
+       "techAnimPaths": [
+        "0\\horse_vmd.anim"
+       ]
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_lord",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n2",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "u_inf": {
+    "success": true,
+    "unit": {
+     "key": "u_inf",
+     "landUnitKey": "l_inf",
+     "name": "Spearmen",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 40,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 30,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 55,
+     "bonusHitPoints": 0,
+     "numMounts": 0,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "0",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 40,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_inf",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "n1",
+      "unitCard": "card_inf",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0",
+       "f_b"
+      ]
+     },
+     "attributes": [
+      {
+       "key": "cold",
+       "name": "cold",
+       "description": "",
+       "iconPath": "ui\\battle ui\\ability_icons\\cold.png"
+      },
+      {
+       "key": "fire",
+       "name": "Fire",
+       "description": "Burns||more",
+       "iconPath": "ui\\battle ui\\ability_icons\\fire.png"
+      }
+     ],
+     "abilities": [
+      {
+       "key": "ab_spell",
+       "passive": false,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_spell",
+        "name": "ab_spell",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "stats": {},
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_b",
+       "passive": false,
+       "isSpell": false,
+       "tooltip": {
+        "key": "ab_b",
+        "name": "Alpha Beta",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_b.png",
+        "stats": {
+         "duration": 5
+        },
+        "bonuses": [],
+        "additionalUiEffects": []
+       }
+      },
+      {
+       "key": "ab_a",
+       "passive": true,
+       "isSpell": true,
+       "tooltip": {
+        "key": "ab_a",
+        "name": "Zeal",
+        "description": "",
+        "sourceTypeName": "s",
+        "loreGroupName": "",
+        "abilityTypeName": "t",
+        "overpowerOption": "0",
+        "iconPath": "ui\\battle ui\\ability_icons\\icon_a.png",
+        "stats": {
+         "cooldown": 30,
+         "miscastChance": 25
+        },
+        "bonuses": [
+         {
+          "key": "p1:stat_armour:add",
+          "compareKey": "stat_armour:add",
+          "label": "Armour",
+          "valueText": "+7",
+          "numericValue": 7,
+          "valueSuffix": "",
+          "isPositive": true,
+          "iconPath": "ui\\unit stats\\armour.png"
+         },
+         {
+          "key": "p1:scalar_speed:add",
+          "compareKey": "scalar_speed:add",
+          "label": "scalar_speed",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         },
+         {
+          "key": "p1:stat_melee_attack:mult",
+          "compareKey": "stat_melee_attack:mult",
+          "label": "stat_melee_attack",
+          "valueText": "+20%",
+          "numericValue": 20,
+          "valueSuffix": "%",
+          "isPositive": true,
+          "iconPath": "melee.png"
+         },
+         {
+          "key": "p1:fatigue_change_ratio",
+          "compareKey": "fatigue_change_ratio",
+          "label": "Vigour per second",
+          "valueText": "-10%",
+          "numericValue": -10,
+          "valueSuffix": "%",
+          "isPositive": false
+         }
+        ],
+        "additionalUiEffects": [
+         {
+          "key": "e1",
+          "text": "Effect one",
+          "sortOrder": 1,
+          "effectState": "on"
+         },
+         {
+          "key": "e2",
+          "text": "e2",
+          "sortOrder": 2
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "icons": {
+     "ui\\battle ui\\ability_icons\\icon_b.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+     "ui\\battle ui\\ability_icons\\icon_a.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png",
+     "ui\\battle ui\\ability_icons\\fire.png": "whmm://unit-asset/SESSION/ui%5Cbattle%20ui%5Cability_icons%5Cfire.png"
+    }
+   },
+   "u_dummy": {
+    "success": true,
+    "unit": {
+     "key": "u_dummy",
+     "landUnitKey": "l_dummy",
+     "name": "u_dummy",
+     "caste": "melee_infantry",
+     "category": "infantry",
+     "numMen": 5,
+     "multiplayerCost": 0,
+     "recruitmentCost": 0,
+     "upkeepCost": 0,
+     "barrierHealth": 0,
+     "isRenown": false,
+     "isHighThreat": false,
+     "canSiege": false,
+     "canSkirmish": false,
+     "accuracy": 0,
+     "armour": 0,
+     "shieldBlock": 0,
+     "chargeBonus": 0,
+     "meleeAttack": 0,
+     "meleeDefence": 0,
+     "leadership": 40,
+     "bonusHitPoints": 0,
+     "numMounts": 2,
+     "numEngines": 0,
+     "reload": 0,
+     "primaryAmmo": 0,
+     "secondaryAmmo": 0,
+     "fireResistance": 0,
+     "magicResistance": 0,
+     "physicalResistance": 0,
+     "missileResistance": 0,
+     "wardSave": 0,
+     "groundStatEffectGroup": "0",
+     "groundStatEffects": [],
+     "baseEntity": {
+      "key": "e_man",
+      "type": "man",
+      "walkSpeed": 4.5,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 100,
+      "size": ""
+     },
+     "mountEntity": {
+      "key": "e_horse",
+      "type": "horse",
+      "walkSpeed": 9,
+      "runSpeed": 0,
+      "flySpeed": 0,
+      "chargeSpeed": 0,
+      "mass": 0,
+      "hitPoints": 300,
+      "size": ""
+     },
+     "meleeWeapon": {
+      "key": "",
+      "baseDamage": 0,
+      "apDamage": 0,
+      "bonusVsLarge": 0,
+      "bonusVsInfantry": 0,
+      "attackInterval": 0,
+      "splashMaxAttacks": 0,
+      "isMagical": false,
+      "ignitionAmount": 0
+     },
+     "unitCardPath": "ui\\units\\icons\\u_dummy.png",
+     "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+     "visualParts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "count": 5,
+       "animationTable": "0"
+      }
+     ],
+     "painterVariantContext": {
+      "unitKey": "l_dummy",
+      "faction": "0",
+      "variantName": "v_man",
+      "unitVariantName": "",
+      "unitCard": "",
+      "variantDetails": {
+       "techFolder": "0",
+       "variantFilename": "man_vmd",
+       "lowPolyFilename": "0",
+       "mountScale": "0.000",
+       "scale": "1.000",
+       "scaleVariation": "0.000",
+       "superLowPolyFilename": "0"
+      },
+      "availableFactions": [
+       "0"
+      ]
+     },
+     "attributes": [],
+     "abilities": []
+    },
+    "icons": {}
+   },
+   "no_such_unit": {
+    "success": false,
+    "error": "Unit no_such_unit was not found"
+   }
+  },
+  "parts": {
+   "success": true,
+   "units": {
+    "l_lord": {
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_cannon": {
+     "parts": [
+      {
+       "role": "crew",
+       "label": "Crew",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      },
+      {
+       "role": "engine",
+       "label": "Engine",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\cannon_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    },
+    "l_rider": {
+     "mountName": "Warhorse",
+     "mountGroup": "l_lord",
+     "parts": [
+      {
+       "role": "rider",
+       "label": "Rider",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "animationProfile": "rider"
+      },
+      {
+       "role": "mount",
+       "label": "Mount",
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\horse_vmd.variantmeshdefinition",
+       "animationProfile": "ground"
+      }
+     ]
+    }
+   }
+  },
+  "expired": {
+   "success": false,
+   "error": "Unit Viewer session expired"
+  }
+ }
+}

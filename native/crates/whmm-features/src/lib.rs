@@ -13,4 +13,5 @@ pub mod input;
 pub mod loc;
 pub mod skills;
 pub mod tech;
+pub mod unit_viewer;
 pub mod visuals;

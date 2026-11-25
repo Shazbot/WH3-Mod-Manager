@@ -38,6 +38,12 @@ impl SortedPack {
         self.files.iter().map(|(_, name)| name.as_str())
     }
 
+    /// The payload of the file named `normalized` (lower case, `\\` separated), compared case insensitively.
+    pub fn read_file_normalized(&self, normalized: &str) -> Option<Vec<u8>> {
+        let (entry, _) = self.files.iter().find(|(_, name)| name.replace('/', "\\").to_lowercase() == normalized)?;
+        self.payload(*entry)
+    }
+
     fn payload(&self, entry: usize) -> Option<Vec<u8>> {
         match self.reader.read_payload(entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES) {
             Ok(payload) => Some(payload),
@@ -346,6 +352,26 @@ pub fn read_pack_locs(pack: &SortedPack) -> LocEntries {
         }
     }
     trie.entries()
+}
+
+/// The loc texts of a pack as `getLocsTrie(pack).get(key)` sees them: every `.loc` file in pack order, rows with an
+/// empty key skipped, a later row of the same key replacing the earlier one, and EMPTY texts kept (the trie stores them
+/// and `get` returns `""`; only `getEntries`, which [`read_pack_locs`] mirrors, drops them).
+pub fn read_pack_locs_exact(pack: &SortedPack) -> HashMap<String, String> {
+    let mut locs = HashMap::new();
+    for (entry, name) in &pack.files {
+        if !name.ends_with(".loc") {
+            continue;
+        }
+        let Some(payload) = pack.payload(*entry) else { continue };
+        for (key, text) in parse_loc_rows(&payload) {
+            if key.is_empty() {
+                continue;
+            }
+            locs.insert(String::from_utf16_lossy(&key), String::from_utf16_lossy(&text));
+        }
+    }
+    locs
 }
 
 /// Loc entries from already parsed rows (used by tests and the synthetic differential).

@@ -1,6 +1,4 @@
 import assert from "assert";
-import { getPartAnimationProfile } from "./unitViewer/animationProfile";
-import type { VisualsUnitPart, VisualsUnitPartsInfo } from "./visuals/unitParts";
 import {
   DEFAULT_DB_TABLE_ROOT,
   UNUSED_DB_TABLE_ROOT,
@@ -48,16 +46,8 @@ import {
   validateOnnxBundlePaths,
 } from "./nodeGraph/onnxFlow";
 import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
-import {
-  buildUnitViewerData,
-  createLocLookup,
-  UNIT_VIEWER_TABLES,
-  type BuiltUnitViewerData,
-  type UnitViewerTableRows,
-} from "./unitViewer/data";
 import { extractBinAnimClipPaths, pickBinStandingEntry } from "./visuals/twAnimBin";
 import { findTechAnimationFallback, parseTwAnimSkeleton } from "./visuals/twAnimSkeleton";
-import { loadUnitViewerDiskCache, saveUnitViewerDiskCache } from "./unitViewer/cache";
 import { findUnitViewerAssetFiles, getUnitViewerAssetCandidates } from "./unitViewer/assets";
 import { buildVariantMeshCatalog, type VariantMeshCatalog } from "./visuals/variantMesh";
 import {
@@ -214,7 +204,6 @@ import {
   formatVanillaDbTypedTableRows,
   type FormattedVanillaDbRows,
 } from "./vanillaDbCache/tableRows";
-import { formatUnitViewerTypedTableRows, prependUnitViewerTableRows } from "./unitViewer/tableRows";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
@@ -342,6 +331,12 @@ import {
   type SkillsBuildInputs,
 } from "./backend/skills";
 import { buildTechBuildArgs, isTechModelGone, techCoreCacheRelativePath, techTablePathPrefixes } from "./backend/tech";
+import {
+  buildUnitViewerBuildArgs,
+  isUnitViewerModelGone,
+  unitViewerCoreCacheRelativePath,
+  unitViewerTablePathPrefixes,
+} from "./backend/unitViewer";
 import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
 import {
   clearIconAssets,
@@ -647,7 +642,8 @@ type VisualsSession = {
 };
 type UnitViewerSession = {
   sessionId: string;
-  data: BuiltUnitViewerData;
+  /** The mods the catalog was built for; a model the backend lost is rebuilt from them. */
+  enabledMods: Mod[];
   assetPackPaths: string[];
   assetCache: Map<string, { buffer: Buffer; mimeType: string; bytes: number; resolvedPath: string }>;
   assetCacheBytes: number;
@@ -661,7 +657,6 @@ type UnitViewerSession = {
 };
 const unitViewerSessions = new Map<string, UnitViewerSession>();
 const UNIT_VIEWER_ASSET_CACHE_MAX_BYTES = 64 * 1024 * 1024;
-let cachedUnitViewerData: { signature: string; data: BuiltUnitViewerData; assetPackPaths: string[] } | undefined;
 type CachedBuildingsData = {
   signature: string;
   vanillaSignatureInputs?: BuildingsVanillaSignatureInputs;
@@ -1532,6 +1527,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mods: Mod[],
     tablePrefixes: string[],
     coreCacheRelativePath: (game: string) => string,
+    /** Only what a model cache lookup needs (the signature): no vanilla DB reader, pack index or table pack choice. */
+    cacheOnly = false,
   ): Promise<SkillsBuildInputs | undefined> => {
     const game = appData.currentGame;
     const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
@@ -1539,12 +1536,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
     getMainBackend();
     const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName[game]);
-    const vanillaDbCacheReader = await getVanillaDbCacheReader();
+    const vanillaDbCacheReader = cacheOnly ? undefined : await getVanillaDbCacheReader();
     const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
     const vanillaLocCachePath = await getSkillsVanillaLocCachePath(game, dataFolder);
-    const vanillaIndex = await getVanillaPackIndex();
+    const vanillaIndex = cacheOnly ? undefined : await getVanillaPackIndex();
     const vanillaPackIndexPath = getVanillaPackIndexFilePath(game);
-    const vanillaPackPaths = getVanillaPackPathsInLoadOrder();
+    const vanillaPackPaths = cacheOnly ? [] : getVanillaPackPathsInLoadOrder();
     return {
       game,
       language: appData.currentLanguage ?? "en",
@@ -1778,13 +1775,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return rowRecord;
   };
-  const getUnitViewerSignature = (mods: Mod[]) => buildSkillsDataSignature(mods, appData.currentGame);
-  /**
-   * One Unit Viewer build at a time. The build fills vanilla rows into the shared packs and releases
-   * them at the end, so a second build running beside it would have those rows dropped mid-flight.
-   */
-  const unitViewerBuilds = createSerializedBuilds();
-
   const cacheUnitViewerAsset = (
     session: UnitViewerSession,
     normalizedPath: string,
@@ -1922,20 +1912,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return { assets, resolved };
   };
 
-  const buildUnitViewerSessionData = async (enabledMods: Mod[]) => {
-    if (appData.currentGame !== "wh3") throw new Error("Unit Viewer is available only for Warhammer 3");
-    const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
-    if (!dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-    const tablesToRead = Array.from(
-      new Set(
-        UNIT_VIEWER_TABLES.flatMap((tableName) =>
-          resolveTable(tableName).map((resolvedTable) => `db\\${resolvedTable}\\`),
-        ),
-      ),
-    );
-    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3);
-    const localizationPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-    const assetPackPaths = [...appData.allVanillaPackNames]
+  /** The packs the Unit Viewer reads assets from: the vanilla ones in the game's order, then the mods, last wins. */
+  const getUnitViewerAssetPackPaths = (enabledMods: Mod[]) => {
+    const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
+    return [...appData.allVanillaPackNames]
       .filter(
         (packName) =>
           !packName.startsWith("audio_") &&
@@ -1949,182 +1929,93 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           .toReversed()
           .map((mod) => mod.path),
       );
-    const identityPaths = [dbPackPath, ...localizationPackPaths, ...enabledMods.map((mod) => mod.path)];
-    const identities = await Promise.all(
-      identityPaths.map(async (packPath) => {
-        try {
-          const stat = await fs.promises.stat(packPath);
-          return [nodePath.resolve(packPath), stat.size, stat.mtimeMs] as const;
-        } catch {
-          return [nodePath.resolve(packPath), -1, -1] as const;
-        }
-      }),
-    );
-    const signature = createHash("sha256")
-      .update(
-        JSON.stringify({
-          feature: 20,
-          game: appData.currentGame,
-          schema: getVisualsSchemaHash(appData.currentGame),
-          mods: getUnitViewerSignature(enabledMods),
-          identities,
-        }),
-      )
-      .digest("hex");
-    if (cachedUnitViewerData?.signature === signature) return cachedUnitViewerData;
-    const diskData = await loadUnitViewerDiskCache(app.getPath("userData"), signature);
-    if (diskData) {
-      cachedUnitViewerData = { signature, data: diskData, assetPackPaths };
-      return cachedUnitViewerData;
-    }
-
-    const indexedDbPack = await readPack(dbPackPath, { skipParsingTables: true });
-    let typedVanillaRows = await readVanillaTablesAsTypedRows(indexedDbPack, tablesToRead, getDBVersion);
-    const formattedVanillaRows = new Map<string, Array<Record<string, string>>>();
-    if (typedVanillaRows) {
-      const typedRowsByPrefix = new Map(
-        typedVanillaRows.prefixes.map((prefixRows) => [prefixRows.prefix, prefixRows.tables]),
-      );
-      try {
-        for (const canonicalTableName of UNIT_VIEWER_TABLES) {
-          const rows = (typedRowsByPrefix.get(`db\\${canonicalTableName}\\`) ?? []).flatMap((table) =>
-            formatUnitViewerTypedTableRows(table.columns, table.rows),
-          );
-          formattedVanillaRows.set(canonicalTableName, rows);
-        }
-      } catch (error) {
-        console.log("vanilla db cache: could not format typed Unit Viewer rows, falling back to the pack", error);
-        typedVanillaRows = undefined;
-        formattedVanillaRows.clear();
-      }
-    }
-    if (!typedVanillaRows) {
-      const { unservedPrefixes } = await fillVanillaTablesFromCache(indexedDbPack, tablesToRead, getDBVersion);
-      if (unservedPrefixes.length === 0) {
-        indexedDbPack.readTables = [...tablesToRead];
-        appendPacksData(indexedDbPack, undefined, false);
-      } else {
-        // A pack readModsByPath did not return is one it never read, and a catalog built without the
-        // game's database pack holds no vanilla units at all - which reads as a real result and would
-        // be cached under a signature that stays valid across restarts.
-        const readDbPacks = await readModsByPath([dbPackPath], { skipParsingTables: false, tablesToRead }, true, false);
-        if (readDbPacks.length === 0) {
-          throw new Error("The game's database pack could not be read for the Unit Viewer");
-        }
-      }
-    }
-    if (enabledMods.length > 0) {
-      await readMods(enabledMods, false, true, false, true, tablesToRead, undefined, false);
-    }
-    // The game's locs are only read when the loc cache has to be built. On a hit nothing here
-    // touches local_en.pack, which is the point: parsing it into a trie costs ~97 MB of heap.
-    const vanillaLocLookups = Object.values(await getVanillaLocLookup(localizationPackPaths));
-
-    const packsByPath = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-    const dbPack = packsByPath.get(dbPackPath);
-    if (!typedVanillaRows) {
-      if (!dbPack) throw new Error("Could not read db.pack for Unit Viewer");
-      // A prefix db.pack carries files for, yet has no parsed rows for, means the rows this build filled
-      // in were dropped again before it got here - by a release from another build over the same tables,
-      // or by a read that never happened. Building on that yields a catalog holding only mod units, and
-      // the disk cache below would then serve it on every start until the mod list changes. Fail instead.
-      const unparsedVanillaPrefixes = findUnparsedTablePrefixes([dbPack], tablesToRead);
-      if (unparsedVanillaPrefixes.length > 0) {
-        throw new Error(
-          `The game's unit tables were not available when the Unit Viewer was built (${unparsedVanillaPrefixes.join(", ")}), try again`,
+  };
+  /**
+   * The Unit Viewer model lives in the Rust backend; this is its handle (the signature every `unit_viewer_*` command
+   * passes back and the icon asset generation the stat icon URLs carry), kept under the key of the mods the renderer
+   * asked for. The backend answers a rebuild with the same signature from memory.
+   */
+  type UnitViewerHandle = { key: string; signature: string; iconGeneration: number };
+  let unitViewerHandle: UnitViewerHandle | undefined;
+  const getUnitViewerHandleKey = (enabledMods: Mod[]) =>
+    hash({
+      game: appData.currentGame,
+      language: appData.currentLanguage || "",
+      dataFolder: appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder || "",
+      enabledMods: sortByNameAndLoadOrder(enabledMods).map((mod) => ({
+        path: mod.path,
+        loadOrder: mod.loadOrder,
+        lastChangedLocal: mod.lastChangedLocal,
+      })),
+    });
+  /** One Unit Viewer build at a time: the model in the backend is replaced by a build for other mods. */
+  const unitViewerBuilds = createSerializedBuilds();
+  const ensureUnitViewerHandle = async (enabledMods: Mod[]): Promise<UnitViewerHandle> => {
+    if (appData.currentGame !== "wh3") throw new Error("Unit Viewer is available only for Warhammer 3");
+    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
+    const cacheKey = getUnitViewerHandleKey(enabledMods);
+    if (unitViewerHandle?.key === cacheKey) return unitViewerHandle;
+    return unitViewerBuilds.run(cacheKey, async () => {
+      // The build this one queued behind may have produced exactly what it was about to build.
+      if (unitViewerHandle?.key === cacheKey) return unitViewerHandle;
+      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
+      const prepare = (cacheOnly: boolean) =>
+        prepareBackendBuildInputs(
+          [...enabledMods],
+          unitViewerTablePathPrefixes((tableName) => resolveTable(tableName)),
+          unitViewerCoreCacheRelativePath,
+          cacheOnly,
         );
+      const quick = await prepare(true);
+      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
+      let result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(quick, true));
+      if (!result.ready) {
+        const inputs = await prepare(false);
+        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
+        result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(inputs));
       }
+      // The backend read the stat icon bytes (or took them from the model cache): no pack is opened here.
+      const iconGeneration = registerIconAssets(
+        Object.fromEntries(
+          result.statIcons.map((icon) => [
+            icon.path,
+            {
+              buffer: Buffer.from(icon.bytesBase64, "base64"),
+              mimeType: getPackedFileMimeType(icon.path) || "image/png",
+            },
+          ]),
+        ),
+      );
+      unitViewerHandle = { key: cacheKey, signature: result.signature, iconGeneration };
+      return unitViewerHandle;
+    });
+  };
+  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
+  const runUnitViewerCall = async <T>(
+    enabledMods: Mod[],
+    call: (handle: UnitViewerHandle) => Promise<T>,
+  ): Promise<T> => {
+    const handle = await ensureUnitViewerHandle(enabledMods);
+    try {
+      return await call(handle);
+    } catch (error) {
+      if (!isUnitViewerModelGone(error)) throw error;
+      if (unitViewerHandle === handle) unitViewerHandle = undefined;
+      return call(await ensureUnitViewerHandle(enabledMods));
     }
-    const orderedMods = sortByNameAndLoadOrder(enabledMods)
-      .toReversed()
-      .map((mod) => packsByPath.get(mod.path))
-      .filter((pack): pack is Pack => !!pack);
-    const tablePacks = typedVanillaRows ? orderedMods : [dbPack!, ...orderedMods];
-    const packsTableData = getPacksTableData(tablePacks, tablesToRead, false) || [];
-    const tables: UnitViewerTableRows = {};
-    const originPackPathByUnit = new Map<string, string>();
-    const originPackPathByLandUnit = new Map<string, string>();
-    for (const canonicalTableName of UNIT_VIEWER_TABLES) {
-      const rows: Array<Record<string, string>> = [];
-      getTableRowData(packsTableData, canonicalTableName, (schemaFieldRow, packViewData) => {
-        const row = schemaRowToRecord(schemaFieldRow);
-        rows.push(row);
-        if (packViewData.packPath === dbPackPath) return;
-        if (canonicalTableName === "main_units_tables" && row.unit) {
-          originPackPathByUnit.set(row.unit, packViewData.packPath);
-        } else if (canonicalTableName === "land_units_tables" && row.key) {
-          originPackPathByLandUnit.set(row.key, packViewData.packPath);
-        }
-      });
-      tables[canonicalTableName] = typedVanillaRows
-        ? prependUnitViewerTableRows(formattedVanillaRows.get(canonicalTableName) ?? [], rows)
-        : rows;
-    }
-    for (const row of tables.main_units_tables || []) {
-      const unitKey = row.unit;
-      const landUnitOrigin = row.land_unit ? originPackPathByLandUnit.get(row.land_unit) : undefined;
-      if (unitKey && landUnitOrigin) originPackPathByUnit.set(unitKey, landUnitOrigin);
-    }
-
-    // Vanilla first so mod locs, which stay on the live path, still shadow it.
-    const data = buildUnitViewerData(
-      tables,
-      createLocLookup([...vanillaLocLookups, ...orderedMods.map((pack) => getLocsTrie(pack))]),
-      originPackPathByUnit,
-    );
-    const statIconSession: UnitViewerSession = {
-      sessionId: "unit-viewer-cache-build",
-      data,
-      assetPackPaths,
-      assetCache: new Map(),
-      assetCacheBytes: 0,
-      pendingAssets: new Map(),
-      variantMeshCatalogs: new Map(),
-      createdAt: Date.now(),
-    };
-    const { assets: statIcons } = await loadUnitViewerAssets(
-      statIconSession,
-      Array.from(new Set(Object.values(data.constants.statIconPaths))),
-      true,
-    );
-    for (const [iconPath, icon] of Object.entries(statIcons)) {
-      data.statIcons[iconPath] = icon.buffer.toString("base64");
-    }
-    await saveUnitViewerDiskCache(app.getPath("userData"), signature, data);
-    // Everything the Unit Viewer needs now lives in `data`, which is cached both here and on disk.
-    // The rows it was built from are the expensive half and are never read again: the next build for
-    // this mod list is served by the cache above, and a build for another one re-reads anyway.
-    releaseParsedTables(tablePacks, tablesToRead);
-    cachedUnitViewerData = { signature, data, assetPackPaths };
-    return cachedUnitViewerData;
+  };
+  /** The answers of `unit_viewer_catalog` / `unit_viewer_parts` are JSON text; `{success, ...}` is spliced in front. */
+  const withBackendJsonFields = (text: string, fields: Record<string, unknown>) => {
+    const head = JSON.stringify(fields).slice(0, -1);
+    return text === "{}" ? `${head}}` : `${head},${text.slice(1)}`;
   };
 
   ipcMain.handle("getVisualsUnitParts", async (_event, enabledMods: Mod[]) => {
     try {
-      const built = await unitViewerBuilds.run(getUnitViewerSignature(enabledMods), () =>
-        buildUnitViewerSessionData(enabledMods),
+      const text = await runUnitViewerCall(enabledMods, (handle) =>
+        getMainBackend().command("unit_viewer_parts", JSON.stringify({ signature: handle.signature }), null),
       );
-      const baseUnitKeys = new Set<string>();
-      for (const unit of built.data.units.values()) {
-        if (unit.mountBaseUnit) baseUnitKeys.add(unit.mountBaseUnit);
-      }
-      const units: Record<string, VisualsUnitPartsInfo> = {};
-      for (const unit of built.data.units.values()) {
-        const parts: VisualsUnitPart[] = (unit.visualParts ?? []).map((part) => ({
-          role: part.role,
-          label: part.label,
-          variantMeshPath: part.variantMeshPath,
-          animationProfile: getPartAnimationProfile(part, unit),
-        }));
-        const mountGroup = unit.mountBaseUnit
-          ? built.data.units.get(unit.mountBaseUnit)?.landUnitKey
-          : baseUnitKeys.has(unit.key)
-            ? unit.landUnitKey
-            : undefined;
-        if (parts.length < 2 && !mountGroup) continue;
-        units[unit.landUnitKey] = { mountName: unit.mountName, mountGroup, parts };
-      }
-      return { success: true, units };
+      return withBackendJsonFields(text, { success: true });
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
@@ -2132,14 +2023,18 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
   ipcMain.handle("getUnitViewerCatalog", async (_event, enabledMods: Mod[]) => {
     try {
-      const built = await unitViewerBuilds.run(getUnitViewerSignature(enabledMods), () =>
-        buildUnitViewerSessionData(enabledMods),
+      const text = await runUnitViewerCall(enabledMods, (handle) =>
+        getMainBackend().command(
+          "unit_viewer_catalog",
+          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
+          null,
+        ),
       );
       const sessionId = randomUUID();
       unitViewerSessions.set(sessionId, {
         sessionId,
-        data: built.data,
-        assetPackPaths: built.assetPackPaths,
+        enabledMods: [...enabledMods],
+        assetPackPaths: getUnitViewerAssetPackPaths(enabledMods),
         assetCache: new Map(),
         assetCacheBytes: 0,
         pendingAssets: new Map(),
@@ -2157,30 +2052,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         if (!oldest) break;
         unitViewerSessions.delete(oldest.sessionId);
       }
-      // The stat icons come back from the disk cache already encoded, which is how they stay cheap
-      // to persist. Registering them decodes each one once, for a URL like every other icon.
-      const statIconGeneration = registerIconAssets(
-        Object.fromEntries(
-          Object.entries(built.data.statIcons).map(([iconPath, base64]) => [
-            iconPath,
-            { buffer: Buffer.from(base64, "base64"), mimeType: getPackedFileMimeType(iconPath) || "image/png" },
-          ]),
-        ),
-      );
-      const statIcons = Object.fromEntries(
-        Object.keys(built.data.statIcons).map((iconPath) => [iconPath, iconAssetUrl(statIconGeneration, iconPath)]),
-      );
-      return {
-        success: true,
-        sessionId,
-        groups: built.data.groups,
-        lordOptions: built.data.lordOptions,
-        agentSubtypeUnits: built.data.agentSubtypeUnits,
-        unitGroups: built.data.unitGroups,
-        constants: built.data.constants,
-        characterExperience: built.data.characterExperience,
-        statIcons,
-      };
+      // The catalog is large: it travels as the backend's JSON text and is parsed in the preload.
+      return withBackendJsonFields(text, { success: true, sessionId });
     } catch (error) {
       console.error("Failed to build Unit Viewer catalog:", error);
       return { success: false, error: error instanceof Error ? error.message : "Failed to load units" };
@@ -2191,15 +2064,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       const session = unitViewerSessions.get(sessionId);
       if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const unit = session.data.units.get(unitKey);
-      if (!unit) return { success: false, error: `Unit ${unitKey} was not found` };
+      const details = await runUnitViewerCall(session.enabledMods, (handle) =>
+        createMainCommands().unitViewerDetails({ signature: handle.signature, unitKey }),
+      );
+      if (!details) return { success: false, error: `Unit ${unitKey} was not found` };
       // Warmed in one pass over the packs rather than one request per icon, then handed over as URLs
       // the protocol serves straight from that session cache.
-      const { resolved } = await loadUnitViewerAssets(session, session.data.iconPathsByUnit.get(unitKey) || [], false);
+      const { resolved } = await loadUnitViewerAssets(session, details.iconPaths, false);
       const icons = Object.fromEntries(
         resolved.map((iconPath) => [iconPath, unitAssetUrl(sessionId, iconPath)] as const),
       );
-      return { success: true, unit, icons };
+      return { success: true, unit: details.unit, icons };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : "Failed to load unit" };
     }

@@ -364,6 +364,12 @@ export type NodeRequirement = {
 	numMultiple?: number | null,
 };
 
+/**
+ *  A JS number: serialised like `JSON.stringify` (integers without `.0`, NaN and infinities as `null`); `number` in
+ *  the generated TypeScript.
+ */
+export type Num = number | null;
+
 /**  `PackCollisions` plus `loadWarnings`. */
 export type PackCollisions = {
 	packFileCollisions: PackFileCollision[],
@@ -679,6 +685,12 @@ export type SkippedFile = {
 
 export type Stage = "planning" | "vanillaDb" | "vanillaLoc" | "pack" | "done";
 
+/**  A stat icon with its bytes as base64. */
+export type StatIconBytes = {
+	path: string,
+	bytesBase64: string,
+};
+
 export type SubtypeAndSet = {
 	key: string,
 	agentSubtype: string,
@@ -955,6 +967,426 @@ export type UniqueIdsCollision = {
 export type UnitAttributeText = {
 	name: string,
 	description: string,
+};
+
+export type UnitViewerAbility = {
+	key: string,
+	passive: boolean,
+	isSpell: boolean,
+	tooltip: UnitViewerAbilityTooltip,
+};
+
+export type UnitViewerAbilityBonus = {
+	key: string,
+	compareKey: string,
+	label: string,
+	valueText: string,
+	numericValue: Num,
+	valueSuffix: string,
+	isPositive: boolean,
+	iconPath?: string | null,
+};
+
+export type UnitViewerAbilityStats = {
+	range?: Num | null,
+	cooldown?: Num | null,
+	duration?: Num | null,
+	effectRange?: Num | null,
+	womCost?: Num | null,
+	miscastChance?: Num | null,
+	minRange?: Num | null,
+};
+
+export type UnitViewerAbilityTooltip = {
+	key: string,
+	name: string,
+	description: string,
+	sourceTypeName: string,
+	loreGroupName: string,
+	abilityTypeName: string,
+	overpowerOption?: string | null,
+	iconPath?: string | null,
+	stats: UnitViewerAbilityStats,
+	bonuses: UnitViewerAbilityBonus[],
+	additionalUiEffects: UnitViewerAdditionalUiEffect[],
+};
+
+export type UnitViewerAdditionalUiEffect = {
+	key: string,
+	text: string,
+	sortOrder?: Num | null,
+	effectState?: string | null,
+};
+
+export type UnitViewerAgentSubtypeUnit = {
+	associatedUnit: string,
+	associatedUnitBySubculture?: { [key in string]: string } | null,
+};
+
+export type UnitViewerAttribute = {
+	key: string,
+	name: string,
+	description: string,
+	/**  Always present in practice; absent only for an empty attribute key (the TypeScript's `!` lies there). */
+	iconPath?: string | null,
+};
+
+export type UnitViewerBuildArgs = {
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  Part of the signature: the loc language the texts come from. */
+	language: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The game's `db.pack`. */
+	dbPackPath: string,
+	/**  The vanilla packs the unit tables are read from, in load order; `db.pack` alone when empty. */
+	vanillaTablePackPaths?: string[],
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
+	vanillaLocCachePath?: string | null,
+	/**  The vanilla pack index (`WVPI`) the stat icons are located with; without it only the mods hold icons. */
+	vanillaPackIndexPath?: string | null,
+	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
+	vanillaPackPaths?: string[],
+	/**
+	 *  Enabled mods in the REVERSE of `sortByNameAndLoadOrder` (the order the TypeScript unit viewer build used):
+	 *  table rows are appended in this order, the last listed row of a key wins, and texts take the last listed mod
+	 *  first, so the first sorted mod wins everything. Rows and texts are symmetric here (unlike the tech trees).
+	 */
+	mods: UnitViewerModArg[],
+	/**  The finished model cache file (one entry, the latest signature). */
+	modelCachePath: string,
+	/**
+	 *  Answer only from memory or the model cache: a miss answers `ready: false` without any table work, so the
+	 *  caller can skip preparing the inputs a real build needs.
+	 */
+	cacheOnly?: boolean | null,
+	/**  The vanilla core cache file. */
+	cachePath: string,
+	/**  Stored in the cache key; a cache of another app version is ignored. */
+	appVersion: string,
+};
+
+export type UnitViewerBuildResult = {
+	/**  Identifies the model; every other command passes it back. */
+	signature: string,
+	/**  The stat icons that exist: read each `path` out of `packPath` (the last pack holding it wins). */
+	iconLoadPlan: IconLoad[],
+	/**  Whether the vanilla core came from the disk cache. */
+	coreFromCache: boolean,
+	/**  Whether the finished model came from its disk cache (no table was read). */
+	modelFromCache: boolean,
+	/**  `false` only for a `cacheOnly` build that missed: nothing was built and `signature` is empty. */
+	ready: boolean,
+	/**  The bytes of the stat icons the plan names, read by the backend (a model cache hit opens no pack). */
+	statIcons: StatIconBytes[],
+};
+
+export type UnitViewerCatalog = {
+	groups: UnitViewerCatalogGroup[],
+	lordOptions: UnitViewerLordOption[],
+	agentSubtypeUnits: { [key in string]: UnitViewerAgentSubtypeUnit },
+	unitGroups: UnitViewerUiGroup[],
+	constants: UnitViewerConstants,
+	characterExperience: UnitViewerCharacterExperience,
+	/**  Stat icon path to its asset URL, for the icons the build plan holds. */
+	statIcons: { [key in string]: string },
+};
+
+export type UnitViewerCatalogArgs = {
+	signature: string,
+	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
+	iconGeneration: number,
+};
+
+export type UnitViewerCatalogGroup = {
+	key: string,
+	name: string,
+	units: UnitViewerCatalogUnit[],
+};
+
+export type UnitViewerCatalogUnit = {
+	key: string,
+	name: string,
+	mountName?: string | null,
+	category: string,
+	caste: string,
+	subcultureKeys: string[],
+	uiGroupKey: string,
+	unitCardPath?: string | null,
+	variantMeshPath?: string | null,
+	originPackPath?: string | null,
+};
+
+export type UnitViewerCharacterExperience = {
+	tiers: UnitViewerCharacterExperienceTier[],
+	permittedSubtypes: UnitViewerPermittedSubtype[],
+};
+
+export type UnitViewerCharacterExperienceTier = {
+	agentKey: string,
+	rank: Num,
+	experienceThreshold: Num,
+	campaignKey?: string | null,
+	forArmy: boolean,
+	forNavy: boolean,
+};
+
+export type UnitViewerConstants = {
+	experienceBonuses: UnitViewerExperienceBonus[],
+	rankBonuses: UnitViewerRankBonus[],
+	fatigueEffects: { [key in string]: { [key in string]: Num } },
+	fatigueMorale: { [key in string]: Num },
+	sizeScaling: UnitViewerSizeScaling[],
+	statIconPaths: { [key in string]: string },
+};
+
+export type UnitViewerDetails = {
+	unit: UnitViewerUnitModel,
+	/**  The ability and attribute icons of the unit (deduplicated, in order). */
+	iconPaths: string[],
+};
+
+export type UnitViewerDetailsArgs = {
+	signature: string,
+	unitKey: string,
+};
+
+export type UnitViewerEngineRider = {
+	attachmentPoint: string,
+	variantMeshPath: string,
+	animationTable?: string | null,
+};
+
+export type UnitViewerEntity = {
+	key: string,
+	type: string,
+	walkSpeed: Num,
+	runSpeed: Num,
+	flySpeed: Num,
+	chargeSpeed: Num,
+	mass: Num,
+	hitPoints: Num,
+	size: string,
+};
+
+export type UnitViewerExperienceBonus = {
+	stat: string,
+	growthRate: Num,
+	growthScalar: Num,
+};
+
+export type UnitViewerFactionColour = {
+	faction: string,
+	subculture: string,
+	primary: string,
+	secondary: string,
+	tertiary: string,
+};
+
+export type UnitViewerGroundEffect = {
+	groundType: string,
+	stat: string,
+	multiplier: Num,
+};
+
+export type UnitViewerLordOption = {
+	subtype: string,
+	name: string,
+	associatedUnit: string,
+	subcultureKeys: string[],
+	associatedUnitBySubculture?: { [key in string]: string } | null,
+};
+
+export type UnitViewerMeleeWeapon = {
+	key: string,
+	baseDamage: Num,
+	apDamage: Num,
+	bonusVsLarge: Num,
+	bonusVsInfantry: Num,
+	attackInterval: Num,
+	splashTargetSize?: string | null,
+	splashMaxAttacks: Num,
+	isMagical: boolean,
+	ignitionAmount: Num,
+};
+
+export type UnitViewerMissileWeapon = {
+	key: string,
+	useSecondaryAmmoPool: boolean,
+	projectile: UnitViewerProjectile,
+};
+
+export type UnitViewerModArg = {
+	path: string,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+export type UnitViewerPainterVariantContext = {
+	unitKey: string,
+	faction: string,
+	variantName: string,
+	unitVariantName: string,
+	unitCard: string,
+	variantDetails: UnitViewerVariantDetails,
+	availableFactions: string[],
+	factionColours?: UnitViewerFactionColour[] | null,
+	unitVariantColours?: UnitViewerVariantColour[] | null,
+};
+
+export type UnitViewerParts = {
+	/**  Land-unit key to its parts; only units with two parts or more, or in a custom battle mount group. */
+	units: { [key in string]: UnitViewerUnitPartsInfo },
+};
+
+export type UnitViewerPermittedSubtype = {
+	faction: string,
+	agentKey: string,
+	subtype: string,
+};
+
+export type UnitViewerProjectile = {
+	key: string,
+	range: Num,
+	baseDamage: Num,
+	apDamage: Num,
+	projectileNumber: Num,
+	shotsPerVolley: Num,
+	burstSize: Num,
+	baseReloadTime: Num,
+	bonusVsLarge: Num,
+	bonusVsInfantry: Num,
+	explosionBaseDamage: Num,
+	explosionApDamage: Num,
+	explosionRadius: Num,
+	isMagical: boolean,
+	ignitionAmount: Num,
+};
+
+export type UnitViewerRankBonus = {
+	rank: Num,
+	fatigueModifier: Num,
+	multiplayerFixedCost: Num,
+	multiplayerCostMultiplier: Num,
+};
+
+export type UnitViewerSignatureArgs = {
+	signature: string,
+};
+
+export type UnitViewerSizeScaling = {
+	stat: string,
+	size: string,
+	singleEntityValue: Num,
+	multiEntityValue: Num,
+};
+
+export type UnitViewerUiGroup = {
+	key: string,
+	name: string,
+	order: Num,
+};
+
+export type UnitViewerUnitModel = {
+	key: string,
+	landUnitKey: string,
+	name: string,
+	mountName?: string | null,
+	mountBaseUnit?: string | null,
+	caste: string,
+	category: string,
+	numMen: Num,
+	multiplayerCost: Num,
+	recruitmentCost: Num,
+	upkeepCost: Num,
+	barrierHealth: Num,
+	isRenown: boolean,
+	isHighThreat: boolean,
+	canSiege: boolean,
+	canSkirmish: boolean,
+	accuracy: Num,
+	armour: Num,
+	shieldBlock: Num,
+	chargeBonus: Num,
+	meleeAttack: Num,
+	meleeDefence: Num,
+	leadership: Num,
+	bonusHitPoints: Num,
+	numMounts: Num,
+	numEngines: Num,
+	reload: Num,
+	primaryAmmo: Num,
+	secondaryAmmo: Num,
+	fireResistance: Num,
+	magicResistance: Num,
+	physicalResistance: Num,
+	missileResistance: Num,
+	wardSave: Num,
+	groundStatEffectGroup: string,
+	groundStatEffects: UnitViewerGroundEffect[],
+	baseEntity: UnitViewerEntity,
+	mountEntity?: UnitViewerEntity | null,
+	engineEntity?: UnitViewerEntity | null,
+	articulatedEntity?: UnitViewerEntity | null,
+	meleeWeapon: UnitViewerMeleeWeapon,
+	primaryMissileWeapon?: UnitViewerMissileWeapon | null,
+	secondaryMissileWeapon?: UnitViewerMissileWeapon | null,
+	unitCardPath: string,
+	variantMeshPath?: string | null,
+	visualParts: UnitViewerVisualPart[],
+	painterVariantContext?: UnitViewerPainterVariantContext | null,
+	attributes: UnitViewerAttribute[],
+	abilities: UnitViewerAbility[],
+};
+
+export type UnitViewerUnitPartInfo = {
+	role: string,
+	label: string,
+	variantMeshPath: string,
+	/**  `ground`, `rider`, `flying` or `riderFlying`. */
+	animationProfile: string,
+};
+
+export type UnitViewerUnitPartsInfo = {
+	mountName?: string | null,
+	/**  Land-unit key of the custom-battle base unit this unit's mount group is built around. */
+	mountGroup?: string | null,
+	parts: UnitViewerUnitPartInfo[],
+};
+
+export type UnitViewerVariantColour = {
+	faction: string,
+	subculture: string,
+	soldierType: string,
+	primary: string,
+	secondary: string,
+	tertiary: string,
+};
+
+export type UnitViewerVariantDetails = {
+	techFolder: string,
+	variantFilename: string,
+	lowPolyFilename: string,
+	mountScale: string,
+	scale: string,
+	scaleVariation: string,
+	superLowPolyFilename: string,
+};
+
+export type UnitViewerVisualPart = {
+	/**  `crew`, `rider`, `mount` or `engine`. */
+	role: string,
+	label: string,
+	variantMeshPath: string,
+	scale?: Num | null,
+	count?: Num | null,
+	animationTable?: string | null,
+	riderAttachmentPoint?: string | null,
+	draughtAttachmentPoint?: string | null,
+	engineRiders?: UnitViewerEngineRider[] | null,
+	techAnimPaths?: string[] | null,
 };
 
 export type VanillaCacheCloseResult = {
@@ -1342,6 +1774,10 @@ export const COMMAND_NAMES = [
   "tech_node_sets",
   "tech_query",
   "tech_tree",
+  "unit_viewer_build",
+  "unit_viewer_catalog",
+  "unit_viewer_details",
+  "unit_viewer_parts",
   "vanilla_cache_close",
   "vanilla_db_cache_column",
   "vanilla_db_cache_open",
@@ -1385,6 +1821,10 @@ export interface Commands {
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
   techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
   techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
+  unitViewerBuild(args: UnitViewerBuildArgs, requestId?: string): Promise<UnitViewerBuildResult>;
+  unitViewerCatalog(args: UnitViewerCatalogArgs, requestId?: string): Promise<UnitViewerCatalog>;
+  unitViewerDetails(args: UnitViewerDetailsArgs, requestId?: string): Promise<UnitViewerDetails | null>;
+  unitViewerParts(args: UnitViewerSignatureArgs, requestId?: string): Promise<UnitViewerParts>;
   vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
   vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
   vanillaDbCacheOpen(args: VanillaDbCacheOpenArgs, requestId?: string): Promise<VanillaDbCacheOpenResult>;
@@ -1443,6 +1883,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
   techTree: async (args, requestId) =>
     JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
+  unitViewerBuild: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_build", JSON.stringify(args), requestId)) as UnitViewerBuildResult,
+  unitViewerCatalog: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_catalog", JSON.stringify(args), requestId)) as UnitViewerCatalog,
+  unitViewerDetails: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_details", JSON.stringify(args), requestId)) as UnitViewerDetails | null,
+  unitViewerParts: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_parts", JSON.stringify(args), requestId)) as UnitViewerParts,
   vanillaCacheClose: async (args, requestId) =>
     JSON.parse(await transport("vanilla_cache_close", JSON.stringify(args), requestId)) as VanillaCacheCloseResult,
   vanillaDbCacheColumn: async (args, requestId) =>

@@ -817,10 +817,17 @@ const api = {
   getVisualsUnitParts: (
     enabledMods: Mod[],
   ): Promise<{ success: boolean; units?: Record<string, VisualsUnitPartsInfo>; error?: string }> =>
-    ipcRenderer.invoke("getVisualsUnitParts", enabledMods),
+    // The main process answers with the backend's JSON text; failures are plain objects.
+    ipcRenderer
+      .invoke("getVisualsUnitParts", enabledMods)
+      .then((response: unknown) =>
+        parseBackendJson<{ success: boolean; units?: Record<string, VisualsUnitPartsInfo>; error?: string }>(response)!,
+      ),
 
   getUnitViewerCatalog: (enabledMods: Mod[]): Promise<UnitViewerCatalogResponse> =>
-    ipcRenderer.invoke("getUnitViewerCatalog", enabledMods),
+    ipcRenderer
+      .invoke("getUnitViewerCatalog", enabledMods)
+      .then((response: unknown) => parseBackendJson<UnitViewerCatalogResponse>(response)!),
 
   getUnitViewerDetails: (sessionId: string, unitKey: string): Promise<UnitViewerDetailsResponse> =>
     ipcRenderer.invoke("getUnitViewerDetails", sessionId, unitKey),

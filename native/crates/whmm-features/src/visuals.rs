@@ -460,7 +460,7 @@ fn js_trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
-fn normalize_pack_file_path(value: &str) -> String {
+pub fn normalize_pack_file_path(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut previous_separator = false;
     for c in value.chars() {

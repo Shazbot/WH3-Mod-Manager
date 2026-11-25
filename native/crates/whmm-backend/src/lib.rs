@@ -12,6 +12,7 @@ mod registry;
 mod search;
 mod skills;
 mod tech;
+mod unit_viewer;
 mod visuals;
 mod vanilla_cache;
 mod vanilla_pack_cache;

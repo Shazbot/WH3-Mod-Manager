@@ -425,16 +425,22 @@ const drivers: Record<Feature, Driver> = {
   },
   async unitviewer(loaded, mods) {
     loaded.appData.enabledMods = mods;
-    const catalog = await loaded.call("getUnitViewerCatalog", mods);
+    // Since S3c the catalog and the part list are the JSON text of the response (parsed by the preload in the app).
+    const rawCatalog = await loaded.call("getUnitViewerCatalog", mods);
+    const catalog = typeof rawCatalog === "string" ? JSON.parse(rawCatalog) : rawCatalog;
     fail("getUnitViewerCatalog", catalog);
     const firstGroup = catalog.groups?.[0];
     const unitKey: string | undefined = firstGroup?.units?.[0]?.key ?? firstGroup?.units?.[0]?.unitKey;
     const details = unitKey ? await loaded.call("getUnitViewerDetails", catalog.sessionId, unitKey) : undefined;
+    const parts = await loaded.call("getVisualsUnitParts", mods);
+    const partsSize = typeof parts === "string" ? parts.length : jsonSize(parts);
+    const catalogSize = typeof rawCatalog === "string" ? rawCatalog.length : jsonSize(rawCatalog);
     return {
-      json: jsonSize(catalog) + jsonSize(details),
+      json: catalogSize + jsonSize(details) + partsSize,
       detail: {
-        catalogJsonBytes: jsonSize(catalog),
+        catalogJsonBytes: catalogSize,
         detailsJsonBytes: jsonSize(details),
+        partsJsonBytes: partsSize,
         detailsOk: String(details?.success),
       },
     };

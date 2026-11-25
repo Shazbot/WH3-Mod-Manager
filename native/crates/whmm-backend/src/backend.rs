@@ -49,6 +49,8 @@ pub(crate) struct Shared {
     pub(crate) skills: crate::skills::SkillsState,
     /// The current technology model (S3b-2).
     pub(crate) tech: crate::tech::TechState,
+    /// The current unit viewer model (S3c).
+    pub(crate) unit_viewer: crate::unit_viewer::UnitViewerState,
     // App state / more caches / open packs go here.
 }
 
@@ -91,6 +93,7 @@ impl Backend {
                 caches: Default::default(),
                 skills: Default::default(),
                 tech: Default::default(),
+                unit_viewer: Default::default(),
             }),
         }
     }

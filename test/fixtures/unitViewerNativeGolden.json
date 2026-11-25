@@ -1,0 +1,100 @@
+{
+  "scenarios": {
+    "vanilla": {
+      "units": 2802,
+      "catalogSha": "709b1f3b2cd845d7ef7df7d597f7baa6827d14ca124c48d26a8a8bec3848fa66",
+      "unitsSha": "da09e6d47bd8dd76818bd2c92dc952166c1dd011e1d00f92d397f31b9ec3f5f5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "!b_mixer.pack": {
+      "units": 2802,
+      "catalogSha": "1002da0ae6b302bd2385dbe1348ff09aabb7f015308b07af107214cef53fc440",
+      "unitsSha": "f5decf3a78ff0aa58e28e1f60777750921c37e01d2f44e77ec06329dc67291c5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "pj_console.pack": {
+      "units": 2802,
+      "catalogSha": "709b1f3b2cd845d7ef7df7d597f7baa6827d14ca124c48d26a8a8bec3848fa66",
+      "unitsSha": "da09e6d47bd8dd76818bd2c92dc952166c1dd011e1d00f92d397f31b9ec3f5f5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "pj_loadfile.pack": {
+      "units": 2802,
+      "catalogSha": "709b1f3b2cd845d7ef7df7d597f7baa6827d14ca124c48d26a8a8bec3848fa66",
+      "unitsSha": "da09e6d47bd8dd76818bd2c92dc952166c1dd011e1d00f92d397f31b9ec3f5f5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "ab_unwashed_masses.pack": {
+      "units": 2862,
+      "catalogSha": "68b99031e348354acf05c1c2b5d188e7711146a9a38c60260af9e959b091c8df",
+      "unitsSha": "b03848357d7aebddabbd0a3025837ba69b978977515d0b48fb0b2ddf92f40b19",
+      "partsSha": "7691910fadfd22a8fcd1ffc8a135addd2acb671e376e493cd66a0fc27cefb2d4"
+    },
+    "ovn_albion.pack": {
+      "units": 2879,
+      "catalogSha": "45d7b157a8be3f844da4fb16d9d285c64d0029928de8a7adf0cf5ea5abe3970d",
+      "unitsSha": "ad70cede179fb9913a192c19bd17a23b735da5b29a4f37ef66a708a450c1e502",
+      "partsSha": "5c7a1f8dcf3538b2005b82b67de1bfd65e6fb136f78158b342f826ce7f16fec8"
+    },
+    "!ak_kraka3.pack": {
+      "units": 2827,
+      "catalogSha": "96f42c357077c7ccf97179220ec12e223ab6dc2adc1fb10732bab32cf3e8e727",
+      "unitsSha": "e71f56c3f41666a420bb1035cfe6bfae05f4e873c5be73ba1aa38499d5e80e41",
+      "partsSha": "53ff65803e884d22fb0c1ff3ecbdfa4dee412a4998ab2479650e775c606bd853"
+    },
+    "ovn_fimir.pack": {
+      "units": 2848,
+      "catalogSha": "24a8d487f2c51ef05459908d2733cd95b4888ea87aa1db22807baf3805e689d8",
+      "unitsSha": "4c9f706817bbd441942492f9aae5a86c23b223ffdb5005c25f92d44881d70dcf",
+      "partsSha": "3fb7babe40d225794b90e0b1098e6c787d1f09d9ed6fd67867512189739ef2cb"
+    },
+    "!ak_teb3.pack": {
+      "units": 2954,
+      "catalogSha": "68bbf3ee3d92473ee9a27775b91bb72167fb09c9230c4e0f2937a653ed46d4b2",
+      "unitsSha": "f0065ac735eab321e5ce54b2ac174bdf49c9c6c00ba94535403906dce641730a",
+      "partsSha": "ce5efd74d3e419a35d00624f871417e6947172bf591beadf7437bd9317d314bf"
+    },
+    "groovy_mct.pack": {
+      "units": 2802,
+      "catalogSha": "709b1f3b2cd845d7ef7df7d597f7baa6827d14ca124c48d26a8a8bec3848fa66",
+      "unitsSha": "da09e6d47bd8dd76818bd2c92dc952166c1dd011e1d00f92d397f31b9ec3f5f5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "ovn_dread_king.pack": {
+      "units": 2904,
+      "catalogSha": "c3d948c66e2f7269cae0e5c12a3c01c8a5d388f5352bd8208092633dce987a13",
+      "unitsSha": "79995823161e947cd5c61dd9b9fac94cd226792968298fe63b210c28f88d0aaf",
+      "partsSha": "7bc78a24b7de7377233b0e78db2f0021503f656abdf18b3cdcaa64504e8f3639"
+    },
+    "!scm_marienburg.pack": {
+      "units": 2930,
+      "catalogSha": "1dadf19abe557fb80db760ad7bf42fc56771527253ab384be4048335b045e822",
+      "unitsSha": "d7c59a86f0d983911d2145232ef749a38d5e74ce7363ad26c8fbbef56e0dfdf9",
+      "partsSha": "26fd7e4ff8f97ead84cad900862661cd1be7d8195391916069af8b8851e57bbc"
+    },
+    "ovn_araby.pack": {
+      "units": 2930,
+      "catalogSha": "e2ca22ad306bf584ac682aa7ea650ff554c2d91d8efec60d4c6cfaa64d2eae15",
+      "unitsSha": "d97da7e5476d94c3109599aad91c73adcf491e7ac3f7256d4e4619b8cb3bd105",
+      "partsSha": "319b412a7dc78b7774da8d1be29a4158f1f653a0c027088e5a5998261dca8ec2"
+    },
+    "!audio_mixer.pack": {
+      "units": 2802,
+      "catalogSha": "709b1f3b2cd845d7ef7df7d597f7baa6827d14ca124c48d26a8a8bec3848fa66",
+      "unitsSha": "da09e6d47bd8dd76818bd2c92dc952166c1dd011e1d00f92d397f31b9ec3f5f5",
+      "partsSha": "d6d672fb567118324ff1ef5ce60d66226f5732ab839bb7da41090417a6be408c"
+    },
+    "!scm_totn.pack": {
+      "units": 3052,
+      "catalogSha": "a1ad51be26e2f67b1a6536930db6413f4a26d966df30c2fad812b8934a1defe2",
+      "unitsSha": "b3b72b4eb7a373e8f1c4a0759130c6a0d22e2b1895987604fdcee8693d577ef2",
+      "partsSha": "813e1c592775aa81281caa4209eff5a65ae1ddea1921b27bdbd08c6f51b5456d"
+    },
+    "all": {
+      "units": 3770,
+      "catalogSha": "4fa95ec980a7d4f54c563732eaae4484f91bc6c34a1a94e69c28ce4bdafb2eaf",
+      "unitsSha": "42a77b0748c954f7e6ba0c9db48f4a31a95ea6085a7bdba1a4ec46ad7ad357a8",
+      "partsSha": "80ce5a1dadae58e3f3f8f584b0ca2fd149e3f0e7b41ace7efb194133fac13282"
+    }
+  }
+}

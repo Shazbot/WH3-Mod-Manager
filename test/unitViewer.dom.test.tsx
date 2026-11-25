@@ -7,8 +7,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import appReducer, { setCurrentGameNaive, setMods } from "../src/appSlice";
 import initialState from "../src/initialAppState";
 import UnitViewerTab from "../src/components/UnitViewerTab";
-import { buildUnitViewerData, type UnitViewerTableRows } from "../src/unitViewer/data";
+import type {
+  UnitViewerCatalogGroup,
+  UnitViewerConstants,
+  UnitViewerUiGroup,
+  UnitViewerUnitModel,
+} from "../src/unitViewer/types";
+import fixtureData from "./fixtures/unitViewerDomFixtures.json";
 import { iconAssetUrl, unitAssetUrl } from "../src/assetUrls";
+
+/**
+ * The catalogs the viewer receives, frozen from the retired TypeScript builder (`buildUnitViewerData`, S3c) on small
+ * hand-made tables: `built` (two units with abilities, an attribute and stat icons), `variantBuilt` (a custom battle
+ * mount name), `orderBuilt` (lord and commander ordering) and `largeBuilt` (120 units). The Rust builder's output has
+ * the same shape (test/unitViewer/unitViewerNativeSynthetic.node.test.ts freezes that).
+ */
+const fromFixture = (name: "built" | "variantBuilt" | "orderBuilt" | "largeBuilt") => {
+  const fixture = (
+    fixtureData as unknown as Record<
+      string,
+      {
+        groups: UnitViewerCatalogGroup[];
+        unitGroups: UnitViewerUiGroup[];
+        constants: UnitViewerConstants;
+        units: Record<string, UnitViewerUnitModel>;
+      }
+    >
+  )[name];
+  return { ...fixture, units: new Map(Object.entries(fixture.units)) };
+};
 
 /** Icons reach the renderer as asset protocol URLs now, so the fixtures are URLs too. */
 const iconUrl = (name: string) => iconAssetUrl(1, `ui\\icons\\${name}.png`);
@@ -28,91 +55,7 @@ vi.mock("react-virtualized", () => ({
   }) => <div>{Array.from({ length: rowCount }, (_, index) => rowRenderer({ index, key: `${index}`, style: {} }))}</div>,
 }));
 
-const tables: UnitViewerTableRows = {
-  main_units_tables: [
-    {
-      unit: "unit_a",
-      land_unit: "land_a",
-      caste: "hero",
-      num_men: "10",
-      recruitment_cost: "100",
-      multiplayer_cost: "120",
-      ui_unit_group_land: "grouping_hero",
-    },
-    {
-      unit: "unit_b",
-      land_unit: "land_b",
-      caste: "lord",
-      num_men: "10",
-      recruitment_cost: "150",
-      multiplayer_cost: "170",
-      ui_unit_group_land: "grouping_lord",
-    },
-  ],
-  ui_unit_groupings_tables: [
-    { key: "grouping_hero", parent_group: "heroes_agents" },
-    { key: "grouping_lord", parent_group: "commander" },
-  ],
-  ui_unit_group_parents_tables: [
-    { key: "commander", order: "10" },
-    { key: "heroes_agents", order: "20" },
-  ],
-  land_units_tables: [
-    {
-      key: "land_a",
-      man_entity: "entity",
-      primary_melee_weapon: "weapon",
-      melee_attack: "20",
-      attribute_group: "group_a",
-    },
-    { key: "land_b", man_entity: "entity", primary_melee_weapon: "weapon", melee_attack: "30" },
-  ],
-  battle_entities_tables: [
-    { key: "entity", type: "man", hit_points: "100", mass: "50", run_speed: "3", charge_speed: "4" },
-  ],
-  melee_weapons_tables: [{ key: "weapon", damage: "10", ap_damage: "5", melee_attack_interval: "4" }],
-  factions_tables: [{ key: "faction", subculture: "culture" }],
-  units_custom_battle_permissions_tables: [
-    { unit: "unit_a", faction: "faction" },
-    { unit: "unit_b", faction: "faction" },
-  ],
-  land_units_to_unit_abilites_junctions_tables: [{ land_unit: "land_a", ability: "ability_without_special" }],
-  unit_abilities_tables: [
-    { key: "ability_without_special", icon_name: "ability_icon", type: "active", source_type: "unit" },
-  ],
-  special_ability_to_special_ability_phase_junctions_tables: [
-    { special_ability: "ability_without_special", phase: "ability_phase" },
-  ],
-  special_ability_phases_tables: [{ id: "ability_phase", fatigue_change_ratio: "-0.1" }],
-  special_ability_phase_stat_effects_tables: [
-    { phase: "ability_phase", stat: "stat_melee_attack", value: "1.25", how: "mult" },
-  ],
-  unit_abilities_to_additional_ui_effects_juncs_tables: [{ ability: "ability_without_special", effect: "test_effect" }],
-  unit_abilities_additional_ui_effects_tables: [{ key: "test_effect", sort_order: "1", effect_state: "positive" }],
-  unit_attributes_to_groups_junctions_tables: [{ attribute_group: "group_a", attribute: "attribute_a" }],
-  ui_unit_stats_tables: [
-    { key: "stat_health", icon: "ui/skins/default/icon_stat_health.png" },
-    { key: "stat_melee_attack", icon: "ui/skins/default/icon_stat_melee_attack.png" },
-  ],
-};
-
-const built = buildUnitViewerData(
-  tables,
-  (key) =>
-    ({
-      land_units_onscreen_name_land_a: "Alpha",
-      land_units_onscreen_name_land_b: "Beta",
-      cultures_subcultures_name_culture: "Culture",
-      ui_unit_group_parents_onscreen_name_commander: "Lords",
-      ui_unit_group_parents_onscreen_name_heroes_agents: "Heroes",
-      unit_abilities_onscreen_name_ability_without_special: "Test Ability",
-      unit_abilities_tooltip_text_ability_without_special: "Ability description",
-      unit_stat_localisations_onscreen_name_stat_melee_attack: "Melee Attack",
-      random_localisation_strings_string_fatigue: "Vigour per second",
-      unit_abilities_additional_ui_effects_localised_text_test_effect: "Test active effect",
-      unit_attributes_bullet_text_attribute_a: "Test Attribute||Attribute description",
-    })[key],
-);
+const built = fromFixture("built");
 
 const renderViewer = (mods: Mod[] = []) => {
   const store = configureStore({
@@ -447,21 +390,7 @@ describe("Unit Viewer UI", () => {
   });
 
   it("shows a custom battle mount name in the unit list and beneath the unit key", async () => {
-    const variantBuilt = buildUnitViewerData(
-      {
-        ...tables,
-        units_custom_battle_mounts_tables: [{ base_unit: "unit_b", mounted_unit: "unit_a" }],
-      },
-      (key) =>
-        ({
-          land_units_onscreen_name_land_a: "Alpha",
-          land_units_onscreen_name_land_b: "Beta",
-          cultures_subcultures_name_culture: "Culture",
-          ui_unit_group_parents_onscreen_name_commander: "Lords",
-          ui_unit_group_parents_onscreen_name_heroes_agents: "Heroes",
-          units_custom_battle_mounts_mount_name_unit_bunit_a: "On Horseback",
-        })[key],
-    );
+    const variantBuilt = fromFixture("variantBuilt");
     window.api!.getUnitViewerCatalog = vi.fn().mockResolvedValue({
       success: true,
       sessionId: "session",
@@ -572,41 +501,8 @@ describe("Unit Viewer UI", () => {
   it("requests card art in panel order rather than roster order", async () => {
     // Roster order sorts lords first; panel order follows the roster sections, so the commander
     // section comes first even though its unit is not a lord.
-    const orderTables: UnitViewerTableRows = {
-      main_units_tables: [
-        {
-          unit: "unit_lord_infantry",
-          land_unit: "land_x",
-          num_men: "1",
-          caste: "lord",
-          ui_unit_group_land: "grouping_infantry",
-        },
-        { unit: "unit_plain_commander", land_unit: "land_y", num_men: "1", ui_unit_group_land: "grouping_commander" },
-      ],
-      land_units_tables: [
-        { key: "land_x", man_entity: "entity", primary_melee_weapon: "weapon" },
-        { key: "land_y", man_entity: "entity", primary_melee_weapon: "weapon" },
-      ],
-      battle_entities_tables: [{ key: "entity", type: "man", hit_points: "100", mass: "50" }],
-      melee_weapons_tables: [{ key: "weapon", damage: "10", ap_damage: "5" }],
-      ui_unit_groupings_tables: [
-        { key: "grouping_commander", parent_group: "commander" },
-        { key: "grouping_infantry", parent_group: "infantry" },
-      ],
-      ui_unit_group_parents_tables: [
-        { key: "commander", order: "10" },
-        { key: "infantry", order: "20" },
-      ],
-      factions_tables: [{ key: "faction", subculture: "culture" }],
-      units_custom_battle_permissions_tables: [
-        { unit: "unit_lord_infantry", faction: "faction" },
-        { unit: "unit_plain_commander", faction: "faction" },
-      ],
-    };
-    const orderBuilt = buildUnitViewerData(
-      orderTables,
-      (key) => ({ cultures_subcultures_name_culture: "Culture" })[key],
-    );
+
+    const orderBuilt = fromFixture("orderBuilt");
     expect(orderBuilt.groups[0].units.map((unit) => unit.key)).toEqual(["unit_lord_infantry", "unit_plain_commander"]);
     window.api!.getUnitViewerCatalog = vi.fn().mockResolvedValue({
       success: true,
@@ -631,32 +527,8 @@ describe("Unit Viewer UI", () => {
 
   it("reads a large subculture in one pass and draws every card from its own URL", async () => {
     const unitCount = 120;
-    const largeTables: UnitViewerTableRows = {
-      main_units_tables: Array.from({ length: unitCount }, (_, index) => ({
-        unit: `unit_${index}`,
-        land_unit: `land_${index}`,
-        num_men: "10",
-        ui_unit_group_land: "grouping_lord",
-      })),
-      land_units_tables: Array.from({ length: unitCount }, (_, index) => ({
-        key: `land_${index}`,
-        man_entity: "entity",
-        primary_melee_weapon: "weapon",
-      })),
-      battle_entities_tables: [{ key: "entity", type: "man", hit_points: "100", mass: "50" }],
-      melee_weapons_tables: [{ key: "weapon", damage: "10", ap_damage: "5" }],
-      ui_unit_groupings_tables: [{ key: "grouping_lord", parent_group: "commander" }],
-      ui_unit_group_parents_tables: [{ key: "commander", order: "10" }],
-      factions_tables: [{ key: "faction", subculture: "culture" }],
-      units_custom_battle_permissions_tables: Array.from({ length: unitCount }, (_, index) => ({
-        unit: `unit_${index}`,
-        faction: "faction",
-      })),
-    };
-    const largeBuilt = buildUnitViewerData(
-      largeTables,
-      (key) => ({ cultures_subcultures_name_culture: "Culture" })[key],
-    );
+
+    const largeBuilt = fromFixture("largeBuilt");
     window.api!.getUnitViewerCatalog = vi.fn().mockResolvedValue({
       success: true,
       sessionId: "session",

@@ -311,3 +311,21 @@ Reading: the cold 16 s main-thread stall of the TypeScript build is gone (1.8 s,
 Response size: the TypeScript sent 24.0 MB for three trees (every tree repeats the catalogs, 8 MB each); Rust sends 0.24 MB for the three trees plus one 7.9 MB catalog per model (cached by the renderer), 8.2 MB in total, and the catalog request is the bulk of the Rust figure (about 0.85 to 0.95 s, 0.6 to 1.0 s of it on the main thread, for 2,098 technologies, 17,804 effects and the icon list; it is not cached in the backend, only in the renderer).
 
 Reading: every tree is now a few milliseconds instead of 2.3 s (the TypeScript rebuilt the three catalogs and the effect texts for each tree); the tab's first tree costs the build plus one catalog fetch, 1.8 s instead of 10 s with warm caches. Scratch is dominated by building the vanilla DB cache, which both sides share (later Rust builds read `technology/core-cache-<game>.bin`). The JS peak heap drops from 0.8 to 1.3 GB to 0.28 to 0.43 GB. The "hot" row is a second call of the same driver in the same process: the model is current on both sides, so the TypeScript still spends 2.3 s per tree and Rust only the catalog request.
+
+## Unit viewer data (S3c)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=unitviewer WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getUnitViewerCatalog`, `getUnitViewerDetails` for the first unit and `getVisualsUnitParts`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `476f8175` (the whole built catalog cached on disk per mod set); the harness file is the same on both sides. Rust is with the finished-model cache (the first version, without it, had warm at 2,169 ms and 1,256 ms blocked).
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| scratch (no caches at all) | 13,102 | 11,487 | 11,171 | 8,953 | 1,586 | 1,370 | 705 MB | 418 MB |
+| cold (vanilla caches only) | 3,770 | 2,659 | 3,446 | 1,518 | 1,761 | 102 | 1,114 MB | 299 MB |
+| warm (feature caches present, new process) | 625 | 500 | 436 | 284 | 353 | 136 | 1,094 MB | 352 MB |
+| hot (second call, same process) | 90 | 98 | 6 | 28 | 13 | 28 | 964 MB | 361 MB |
+| toggle (one mod newly enabled) | 4,693 | 2,342 | 4,323 | 1,364 | 2,108 | 111 | 1,784 MB | 422 MB |
+
+Response size: 4.1 MB on both sides (catalog 3.3 MB, part list 0.78 MB, one unit 15 kB); Rust sends the catalog and the part list as JSON text.
+
+Warm breakdown before the fix (main thread timestamps, 14 mods): build inputs 140 ms (vanilla DB reader 20, loc cache ensure 60 to 80, pack index 26), `unit_viewer_build` 1.6 to 2.2 s (core cache, 14 mods, assembly), stat icon read of 34 icons 45 to 75 ms. After: the model cache hit reads about 5 MB and parses only its header; a first version of the cache that parsed the units too took 0.9 s plus 0.13 s of decompression (160 MB of JSON with 14 mods), so the units are stored one blob each and decoded on demand.
+
+Reading: every build that has to read tables is faster and no longer stalls the main thread (longest stall 100 to 140 ms instead of 0.35 to 2.1 s) with a third of the heap, and warm is at the TypeScript figure or better. The `prepareBackendBuildInputs` cost (140 ms) is shared with the tech and skills warm paths; they were not changed.
