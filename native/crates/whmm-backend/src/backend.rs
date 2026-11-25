@@ -47,6 +47,8 @@ pub(crate) struct Shared {
     pub(crate) caches: crate::vanilla_cache::CacheRegistry,
     /// The current skills model (S3b-1).
     pub(crate) skills: crate::skills::SkillsState,
+    /// The current technology model (S3b-2).
+    pub(crate) tech: crate::tech::TechState,
     // App state / more caches / open packs go here.
 }
 
@@ -88,6 +90,7 @@ impl Backend {
                 pool: OnceLock::new(),
                 caches: Default::default(),
                 skills: Default::default(),
+                tech: Default::default(),
             }),
         }
     }

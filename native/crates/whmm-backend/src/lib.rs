@@ -11,6 +11,7 @@ pub mod log_bridge;
 mod registry;
 mod search;
 mod skills;
+mod tech;
 mod visuals;
 mod vanilla_cache;
 mod vanilla_pack_cache;

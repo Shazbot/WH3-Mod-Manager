@@ -154,11 +154,13 @@ Legend:
 
 ### Skills and tech trees
 
-- **I** `prefetchSkillsForSubtype` and `getSkillsEditorData` (since S3b-1 they answer the backend's **JSON text**, never parsed in main; the preload wrappers parse it, so `window.api` still returns the objects), `saveSkillsPack`, `saveSkillsChanges`, `getTechnologyNodeSets`, `getTechnologyTree`, `saveTechnologyPack`, `saveTechnologyChanges`
+- **I** `prefetchSkillsForSubtype` and `getSkillsEditorData` (since S3b-1 they answer the backend's **JSON text**, never parsed in main; the preload wrappers parse it, so `window.api` still returns the objects), `saveSkillsPack`, `saveSkillsChanges`, `getTechnologyNodeSets`, `getTechnologyTree`, `getTechnologyModelKey`, `getTechnologyCatalog` (since S3b-2 the three technology reads answer the backend's **JSON text**, never parsed in main, and the preload wrappers parse it; the tree no longer carries `allTechnologies` / `allTechnologyIcons` / `allEffects`, `getTechnologyCatalog` answers them once per model), `saveTechnologyPack`, `saveTechnologyChanges`
 - **S** `requestOpenSkillsWindow`, `skillsAreReady`, `requestSkillsData`, `getSkillsForSubtype`, `setSkillsSelection`, `createNewSkillTree`, `setSkillsViewOptions`, `requestOpenTechTreesWindow`, `techTreesAreReady`
 - **E** `setSkillsData` (the payload is the JSON text of the tree since S3b-1; `window.api.setSkillsData` parses it in the preload, `appData.queuedSkillsData` holds the text), `setSkillsViewOptions`
 
 The skills model lives in the Rust backend (`skills_*` commands, `docs/NATIVE.md` S3b-1); main keeps only a handle (`appData.skillsData`: the backend signature, the icon asset generation, the default tree). `appData.lastSkillsDataSignature` is the main-side key (mods, game and language) that decides whether the handle is current. Icon bytes are still read in main: after a build from the load plan, and after every tree, editor or ancillary-tooltip query from the backend's pending-icons queue, before the result reaches a window. `effectRange` of an ability is `null` for "unlimited" (JSON has no `Infinity`).
+
+The technology model lives in the Rust backend too (`tech_*` commands, `docs/NATIVE.md` S3b-2); main keeps a handle `{key, signature, iconGeneration}` (`technologyHandle`, key = game, language, English option, data folder and enabled mods) and drops it whenever the English option or language changes and after a save, so the next request rebuilds. The renderer fetches the catalog once per model (`src/components/techTrees/technologyCatalog.ts`, keyed by `getTechnologyModelKey` = `<signature>:<iconGeneration>`, which it asks for next to every tree; also cleared after a save and when the tab closes). The two save handlers read the model over `tech_query` (row records, effect scopes, tabs, groups, used unique indexes and the original texts); the random `unique_index` allocation and every write stay in TypeScript.
 
 ### Buildings, ancillaries, campaign map
 

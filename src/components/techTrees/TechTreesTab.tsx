@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clearTechnologyCatalogCache } from "./technologyCatalog";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { Resizable } from "re-resizable";
@@ -31,6 +32,9 @@ const TechTreesTab = memo(() => {
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [isNewNodeSetModalOpen, setIsNewNodeSetModalOpen] = useState(false);
   const [newNodeSetName, setNewNodeSetName] = useState("");
+
+  // The catalog belongs to the model that was current while this tab was open.
+  useEffect(() => clearTechnologyCatalogCache, []);
 
   useEffect(() => {
     const loadNodeSets = async () => {

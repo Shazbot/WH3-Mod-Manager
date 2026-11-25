@@ -1,0 +1,5053 @@
+{
+ "vanilla": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 10%",
+        "value": "10.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0.5,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 200,
+      "colourGreen": 100,
+      "colourBlue": 50,
+      "colourHex": "C86432",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 1%",
+        "value": "1.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 1%",
+       "value": "1.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep)",
+     "longDescription": "Long text of one",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 5%",
+       "value": "5.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 10%",
+       "value": "10.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Attack %n%",
+     "icon": "atk.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+    },
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "all": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a2",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   },
+   {
+    "key": "set_new",
+    "nodeCount": 2,
+    "campaignKey": "mod_camp",
+    "factionKey": "f_n",
+    "culture": "c3",
+    "subculture": "sub3"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a2",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 4,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 999,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 10%",
+        "value": "10.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 1,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 9,
+      "colourGreen": 8,
+      "colourBlue": 7,
+      "colourHex": "090807",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 1%",
+        "value": "1.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   },
+   "set_new": {
+    "set": {
+     "key": "set_new",
+     "nodeCount": 2,
+     "campaignKey": "mod_camp",
+     "factionKey": "f_n",
+     "culture": "c3",
+     "subculture": "sub3"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_n1",
+      "technologyKey": "t_new",
+      "setKey": "set_new",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "New Tech",
+      "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_modonly",
+        "localizedKey": "Mod effect 7%",
+        "value": "7.000",
+        "icon": "modonly.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_n2",
+      "technologyKey": "t_one",
+      "setKey": "set_new",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_n1",
+      "childKey": "n_n2",
+      "parentLinkPosition": 2,
+      "childLinkPosition": 0,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_new",
+      "sortOrder": 5,
+      "tierOffset": 0,
+      "localizedName": "Fresh Tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_new": [
+      "n_n1",
+      "n_n2"
+     ]
+    },
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_new",
+     "localizedName": "New Tech",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_modonly",
+       "localizedKey": "Mod effect 7%",
+       "value": "7.000",
+       "icon": "modonly.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+      }
+     ]
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 1%",
+       "value": "1.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod B)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep A)",
+     "longDescription": "Long one (B) (rep A)",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": true,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 50%",
+       "value": "50.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 10%",
+       "value": "10.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_modonly",
+     "localizedKey": "Mod effect %n%",
+     "icon": "modonly.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+    },
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Strike %n%",
+     "icon": "atk2.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "reversedInput": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a2",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   },
+   {
+    "key": "set_new",
+    "nodeCount": 2,
+    "campaignKey": "mod_camp",
+    "factionKey": "f_n",
+    "culture": "c3",
+    "subculture": "sub3"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a2",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 4,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 999,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 10%",
+        "value": "10.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 1,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 9,
+      "colourGreen": 8,
+      "colourBlue": 7,
+      "colourHex": "090807",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 1%",
+        "value": "1.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   },
+   "set_new": {
+    "set": {
+     "key": "set_new",
+     "nodeCount": 2,
+     "campaignKey": "mod_camp",
+     "factionKey": "f_n",
+     "culture": "c3",
+     "subculture": "sub3"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_n1",
+      "technologyKey": "t_new",
+      "setKey": "set_new",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "New Tech",
+      "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_modonly",
+        "localizedKey": "Mod effect 7%",
+        "value": "7.000",
+        "icon": "modonly.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_n2",
+      "technologyKey": "t_one",
+      "setKey": "set_new",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_n1",
+      "childKey": "n_n2",
+      "parentLinkPosition": 2,
+      "childLinkPosition": 0,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_new",
+      "sortOrder": 5,
+      "tierOffset": 0,
+      "localizedName": "Fresh Tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_new": [
+      "n_n1",
+      "n_n2"
+     ]
+    },
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_new",
+     "localizedName": "New Tech",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_modonly",
+       "localizedKey": "Mod effect 7%",
+       "value": "7.000",
+       "icon": "modonly.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+      }
+     ]
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 1%",
+       "value": "1.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod B)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep A)",
+     "longDescription": "Long one (B) (rep A)",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": true,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 50%",
+       "value": "50.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 10%",
+       "value": "10.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_modonly",
+     "localizedKey": "Mod effect %n%",
+     "icon": "modonly.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+    },
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Strike %n%",
+     "icon": "atk2.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "aOnly": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a2",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   },
+   {
+    "key": "set_new",
+    "nodeCount": 2,
+    "campaignKey": "mod_camp",
+    "factionKey": "f_n",
+    "culture": "c3",
+    "subculture": "sub3"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a2",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 4,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 999,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod A)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 10%",
+        "value": "10.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 1,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 200,
+      "colourGreen": 100,
+      "colourBlue": 50,
+      "colourHex": "C86432",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 1%",
+        "value": "1.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod A)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   },
+   "set_new": {
+    "set": {
+     "key": "set_new",
+     "nodeCount": 2,
+     "campaignKey": "mod_camp",
+     "factionKey": "f_n",
+     "culture": "c3",
+     "subculture": "sub3"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_n1",
+      "technologyKey": "t_new",
+      "setKey": "set_new",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "New Tech",
+      "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_modonly",
+        "localizedKey": "Mod effect 7%",
+        "value": "7.000",
+        "icon": "modonly.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_n2",
+      "technologyKey": "t_one",
+      "setKey": "set_new",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod A)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_n1",
+      "childKey": "n_n2",
+      "parentLinkPosition": 2,
+      "childLinkPosition": 0,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_new",
+      "sortOrder": 5,
+      "tierOffset": 0,
+      "localizedName": "tab_new"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_new": [
+      "n_n1",
+      "n_n2"
+     ]
+    },
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_new",
+     "localizedName": "New Tech",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_modonly",
+       "localizedKey": "Mod effect 7%",
+       "value": "7.000",
+       "icon": "modonly.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+      }
+     ]
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 1%",
+       "value": "1.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod A)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep A)",
+     "longDescription": "Long text of one",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": true,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 50%",
+       "value": "50.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 10%",
+       "value": "10.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Attack %n%",
+     "icon": "atk2.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+    },
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_modonly",
+     "localizedKey": "Mod effect %n%",
+     "icon": "modonly.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "bOnly": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long one (B) (rep)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 10%",
+        "value": "10.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0.5,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 9,
+      "colourGreen": 8,
+      "colourBlue": 7,
+      "colourHex": "090807",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 1%",
+        "value": "1.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long one (B) (rep)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 1%",
+       "value": "1.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod B)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep)",
+     "longDescription": "Long one (B) (rep)",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 5%",
+       "value": "5.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 10%",
+       "value": "10.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Strike %n%",
+     "icon": "atk.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "plainOnly": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 10%",
+        "value": "10.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0.5,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 200,
+      "colourGreen": 100,
+      "colourBlue": 50,
+      "colourHex": "C86432",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 1%",
+        "value": "1.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One",
+      "shortDescription": "Short (rep)",
+      "longDescription": "Long text of one",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Attack 5%",
+        "value": "5.000",
+        "icon": "atk.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 1%",
+       "value": "1.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep)",
+     "longDescription": "Long text of one",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 5%",
+       "value": "5.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Attack 10%",
+       "value": "10.000",
+       "icon": "atk.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Attack %n%",
+     "icon": "atk.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk.png"
+    },
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "french": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a2",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   },
+   {
+    "key": "set_new",
+    "nodeCount": 2,
+    "campaignKey": "mod_camp",
+    "factionKey": "f_n",
+    "culture": "c3",
+    "subculture": "sub3"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a2",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 4,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 999,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Technologie Deux",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 10%",
+        "value": "10.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 1,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 9,
+      "colourGreen": 8,
+      "colourBlue": 7,
+      "colourHex": "090807",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 1%",
+        "value": "1.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   },
+   "set_new": {
+    "set": {
+     "key": "set_new",
+     "nodeCount": 2,
+     "campaignKey": "mod_camp",
+     "factionKey": "f_n",
+     "culture": "c3",
+     "subculture": "sub3"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_n1",
+      "technologyKey": "t_new",
+      "setKey": "set_new",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "New Tech",
+      "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_modonly",
+        "localizedKey": "Mod effect 7%",
+        "value": "7.000",
+        "icon": "modonly.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_n2",
+      "technologyKey": "t_one",
+      "setKey": "set_new",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_n1",
+      "childKey": "n_n2",
+      "parentLinkPosition": 2,
+      "childLinkPosition": 0,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_new",
+      "sortOrder": 5,
+      "tierOffset": 0,
+      "localizedName": "Fresh Tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_new": [
+      "n_n1",
+      "n_n2"
+     ]
+    },
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_new",
+     "localizedName": "New Tech",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_modonly",
+       "localizedKey": "Mod effect 7%",
+       "value": "7.000",
+       "icon": "modonly.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+      }
+     ]
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 1%",
+       "value": "1.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod B)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep A)",
+     "longDescription": "Long one (B) (rep A)",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": true,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 50%",
+       "value": "50.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Technologie Deux",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 10%",
+       "value": "10.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_modonly",
+     "localizedKey": "Mod effect %n%",
+     "icon": "modonly.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+    },
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Strike %n%",
+     "icon": "atk2.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "frenchEnglish": {
+  "sets": [
+   {
+    "key": "set_a",
+    "nodeCount": 4,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_a2",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_b",
+    "nodeCount": 2,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_b",
+    "culture": "c1",
+    "subculture": "sub1"
+   },
+   {
+    "key": "set_empty",
+    "nodeCount": 0,
+    "campaignKey": "main_warhammer",
+    "factionKey": "f_e",
+    "culture": "c2",
+    "subculture": "sub2"
+   },
+   {
+    "key": "set_new",
+    "nodeCount": 2,
+    "campaignKey": "mod_camp",
+    "factionKey": "f_n",
+    "culture": "c3",
+    "subculture": "sub3"
+   }
+  ],
+  "trees": {
+   "set_a": {
+    "set": {
+     "key": "set_a",
+     "nodeCount": 4,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_a2",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_a1",
+      "technologyKey": "t_one",
+      "setKey": "set_a",
+      "tier": 4,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 999,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a2",
+      "technologyKey": "t_two",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "grp_a",
+      "localizedName": "Tech Two",
+      "shortDescription": "Short two",
+      "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 10%",
+        "value": "10.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_neg",
+        "localizedKey": "Worse 2",
+        "value": "2.000",
+        "icon": "0"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_a3",
+      "technologyKey": "t_three",
+      "setKey": "set_a",
+      "tier": 2,
+      "indent": 1,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Aardvark Three",
+      "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+      "isHidden": true,
+      "effects": []
+     },
+     {
+      "nodeKey": "n_a4",
+      "technologyKey": "t_four",
+      "setKey": "set_a",
+      "tier": 3,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 300,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Four",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health 0 ",
+        "value": "0.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a2",
+      "parentLinkPosition": 1,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a1",
+      "childKey": "n_a3",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a2",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     },
+     {
+      "parentKey": "n_a3",
+      "childKey": "n_a4",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     },
+     {
+      "key": "tab_mil",
+      "sortOrder": 2,
+      "tierOffset": 0,
+      "localizedName": "Military",
+      "tooltipString": "Military tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_mil": [
+      "n_a3",
+      "n_a4"
+     ],
+     "tab_civ": [
+      "n_a1",
+      "n_a2"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_a",
+      "colourRed": 9,
+      "colourGreen": 8,
+      "colourBlue": 7,
+      "colourHex": "090807",
+      "optionalBackgroundImage": "0",
+      "optionalDisplayName": "Group A",
+      "optionalDisplayDescription": "Group A description"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_a",
+      "topLeftNode": "n_a2",
+      "bottomRightNode": "n_a3",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_b": {
+    "set": {
+     "key": "set_b",
+     "nodeCount": 2,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_b",
+     "culture": "c1",
+     "subculture": "sub1"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_b1",
+      "technologyKey": "t_five",
+      "setKey": "set_b",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "main_warhammer",
+      "factionKey": "f_b",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech Five",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 1%",
+        "value": "1.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_b2",
+      "technologyKey": "t_one",
+      "setKey": "set_b",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_b1",
+      "childKey": "n_b2",
+      "parentLinkPosition": 3,
+      "childLinkPosition": 1,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_civ",
+      "sortOrder": 1,
+      "tierOffset": 1,
+      "localizedName": "tab_civ"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_civ": [
+      "n_b1"
+     ]
+    },
+    "uiGroups": [
+     {
+      "key": "grp_b",
+      "colourRed": 1,
+      "colourGreen": 2,
+      "colourBlue": 3,
+      "colourHex": "010203",
+      "optionalBackgroundImage": "0"
+     }
+    ],
+    "uiGroupBounds": [
+     {
+      "groupKey": "grp_b",
+      "topLeftNode": "n_b1",
+      "bottomRightNode": "n_b2",
+      "optionalTopRightNode": "0",
+      "optionalBottomLeftNode": "0"
+     }
+    ]
+   },
+   "set_empty": {
+    "set": {
+     "key": "set_empty",
+     "nodeCount": 0,
+     "campaignKey": "main_warhammer",
+     "factionKey": "f_e",
+     "culture": "c2",
+     "subculture": "sub2"
+    },
+    "nodes": [],
+    "links": [],
+    "uiTabs": [],
+    "uiTabToNodes": {},
+    "uiGroups": [],
+    "uiGroupBounds": []
+   },
+   "set_new": {
+    "set": {
+     "key": "set_new",
+     "nodeCount": 2,
+     "campaignKey": "mod_camp",
+     "factionKey": "f_n",
+     "culture": "c3",
+     "subculture": "sub3"
+    },
+    "nodes": [
+     {
+      "nodeKey": "n_n1",
+      "technologyKey": "t_new",
+      "setKey": "set_new",
+      "tier": 1,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 100,
+      "optionalUiGroup": "0",
+      "localizedName": "New Tech",
+      "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+      "isHidden": false,
+      "effects": [
+       {
+        "effectKey": "e_modonly",
+        "localizedKey": "Mod effect 7%",
+        "value": "7.000",
+        "icon": "modonly.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+       }
+      ]
+     },
+     {
+      "nodeKey": "n_n2",
+      "technologyKey": "t_one",
+      "setKey": "set_new",
+      "tier": 2,
+      "indent": 0,
+      "requiredParents": 0,
+      "campaignKey": "0",
+      "factionKey": "0",
+      "pixelOffsetX": 0,
+      "pixelOffsetY": 0,
+      "researchPointsRequired": 200,
+      "optionalUiGroup": "0",
+      "localizedName": "Tech One (mod B)",
+      "shortDescription": "Short (rep A)",
+      "longDescription": "Long one (B) (rep A)",
+      "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+      "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+      "isHidden": true,
+      "effects": [
+       {
+        "effectKey": "e_atk",
+        "localizedKey": "Strike 50%",
+        "value": "50.000",
+        "icon": "atk2.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+       },
+       {
+        "effectKey": "e_hp",
+        "localizedKey": "Health -3 ",
+        "value": "-3.000",
+        "icon": "sub/hp.png",
+        "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+       }
+      ]
+     }
+    ],
+    "links": [
+     {
+      "parentKey": "n_n1",
+      "childKey": "n_n2",
+      "parentLinkPosition": 2,
+      "childLinkPosition": 0,
+      "parentLinkPositionOffset": 0,
+      "childLinkPositionOffset": 0,
+      "initialDescentTiers": 0,
+      "visibleInUi": true
+     }
+    ],
+    "uiTabs": [
+     {
+      "key": "tab_new",
+      "sortOrder": 5,
+      "tierOffset": 0,
+      "localizedName": "Fresh Tab"
+     }
+    ],
+    "uiTabToNodes": {
+     "tab_new": [
+      "n_n1",
+      "n_n2"
+     ]
+    },
+    "uiGroups": [],
+    "uiGroupBounds": []
+   }
+  },
+  "catalog": {
+   "allTechnologies": [
+    {
+     "key": "t_three",
+     "localizedName": "Aardvark Three",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t3_missing.png",
+     "isHidden": true,
+     "effects": []
+    },
+    {
+     "key": "t_new",
+     "localizedName": "New Tech",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_modonly",
+       "localizedKey": "Mod effect 7%",
+       "value": "7.000",
+       "icon": "modonly.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+      }
+     ]
+    },
+    {
+     "key": "t_unlisted",
+     "localizedName": "t_unlisted",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png",
+     "isHidden": false,
+     "effects": []
+    },
+    {
+     "key": "t_five",
+     "localizedName": "Tech Five",
+     "researchPointsRequired": 0,
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 1%",
+       "value": "1.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      }
+     ]
+    },
+    {
+     "key": "t_four",
+     "localizedName": "Tech Four",
+     "researchPointsRequired": 0,
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health 0 ",
+       "value": "0.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_one",
+     "localizedName": "Tech One (mod B)",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short (rep A)",
+     "longDescription": "Long one (B) (rep A)",
+     "iconPath": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png",
+     "isHidden": true,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 50%",
+       "value": "50.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_hp",
+       "localizedKey": "Health -3 ",
+       "value": "-3.000",
+       "icon": "sub/hp.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+      }
+     ]
+    },
+    {
+     "key": "t_two",
+     "localizedName": "Tech Two",
+     "researchPointsRequired": 0,
+     "shortDescription": "Short two",
+     "iconPath": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png",
+     "isHidden": false,
+     "effects": [
+      {
+       "effectKey": "e_atk",
+       "localizedKey": "Strike 10%",
+       "value": "10.000",
+       "icon": "atk2.png",
+       "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+      },
+      {
+       "effectKey": "e_neg",
+       "localizedKey": "Worse 2",
+       "value": "2.000",
+       "icon": "0"
+      }
+     ]
+    }
+   ],
+   "allTechnologyIcons": [
+    {
+     "path": "ui\\campaign ui\\technologies\\mod_icon.png",
+     "name": "mod_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Cmod_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\only_in_pack.jpg",
+     "name": "only_in_pack",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Conly_in_pack.jpg"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\t1_icon.png",
+     "name": "t1_icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct1_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\T2_Icon.png",
+     "name": "T2_Icon",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Ct2_icon.png"
+    },
+    {
+     "path": "ui\\campaign ui\\technologies\\zz_extra.png",
+     "name": "zz_extra",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ctechnologies%5Czz_extra.png"
+    }
+   ],
+   "allEffects": [
+    {
+     "effectKey": "e_unused",
+     "localizedKey": "e_unused",
+     "icon": "unused.png"
+    },
+    {
+     "effectKey": "e_hp",
+     "localizedKey": "Health %+n ",
+     "icon": "sub/hp.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Csub%5Chp.png"
+    },
+    {
+     "effectKey": "e_modonly",
+     "localizedKey": "Mod effect %n%",
+     "icon": "modonly.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cmodonly.png"
+    },
+    {
+     "effectKey": "e_atk",
+     "localizedKey": "Strike %n%",
+     "icon": "atk2.png",
+     "iconData": "whmm://icon/0/ui%5Ccampaign%20ui%5Ceffect_bundles%5Catk2.png"
+    },
+    {
+     "effectKey": "e_neg",
+     "localizedKey": "Worse %n",
+     "icon": "0"
+    }
+   ]
+  },
+  "missing": "null"
+ },
+ "saves": {
+  "changes": {
+   "answer": {
+    "success": true,
+    "packName": "tech_changes.pack"
+   },
+   "written": [
+    {
+     "pack": "tech_changes.pack",
+     "files": [
+      "db\\technologies_tables\\tt=b9a23cfca7ba45487b72dae419e39373cafb6f5e0cb83baacb0976a2e6c26d18",
+      "db\\technologies_tables\\tt_new=da66c79e41e8dc71b14ba6f8e49fbc2f616e05d4757416672016164a34ab736c",
+      "db\\technology_effects_junction_tables\\tt=b10bd354f1cffb307c63bd6b1c641def58875e96af52f8a3a2dcc763116707bc",
+      "db\\technology_node_links_tables\\tt=6b0851977bc9623075d0e74d76c8bba4282af9aa495f7f16849d3075c7ffdee6",
+      "db\\technology_nodes_tables\\tt=1689bf0d450284f078c553546d4d2a5178ac57a42a04701ec2f5c7724825f7c5",
+      "db\\technology_nodes_tables\\tt_new=458ba312d95bedf2743aa5d2787eea1a0336db7cf82d8f4c0d7ad32855de7682",
+      "db\\technology_ui_tabs_to_technology_nodes_junctions_tables\\tt=746f4f0cc3e5afffcf7cc9940288ad576649d1c7151847a2c952727da8c5eb07",
+      "text\\db\\tt.loc=cf4f00c7bf28de2bc7e48ba247002301c93486162ef8308e20edcc499159c9fb"
+     ],
+     "locs": [
+      [
+       "technologies_onscreen_name_t_brand=Brand",
+       "technologies_short_description_t_brand=short",
+       "technologies_long_description_t_brand=long",
+       "technologies_onscreen_name_t_three=Renamed Three",
+       "technologies_short_description_t_three=S3",
+       "technologies_long_description_t_three=L3",
+       "technologies_onscreen_name_t_one=Tech One (mod B)"
+      ]
+     ]
+    }
+   ]
+  },
+  "cloneSet": {
+   "answer": {
+    "success": true,
+    "packName": "tech_clone.pack"
+   },
+   "written": [
+    {
+     "pack": "tech_clone.pack",
+     "files": [
+      "db\\technologies_tables\\tc=d3a59a5e2e4e7050d89210ef0b2200ba03966114875fa17f13bf4e3aaee9f8a3",
+      "db\\technology_effects_junction_tables\\tc=b716abaec1fe1ceb8b8c1fbd31c472b0e5308b33a579a871a2ccd3d27e768193",
+      "db\\technology_node_links_tables\\tc=b3fa306573878d1a06e4f6bdadbb7fe2cd62e0c162e9d4fb6aacbac29d27488a",
+      "db\\technology_node_sets_tables\\tc=6c0461b135b069266f0f41761f11d6fc08556febfd5bcadac298d6b7be85c393",
+      "db\\technology_nodes_tables\\tc=072280f8135f48c05dfe2cee63db591404e4dc8f318b880b99ba8c1afafae5db",
+      "db\\technology_ui_groups_tables\\tc=45f78ebd3a3fc6743c2c3917d0b210683b4308a102939d2530e638f8c311e50f",
+      "db\\technology_ui_groups_to_technology_nodes_junctions_tables\\tc=77e1ecc3d6ce24d3beddd06ffb902574dd143b7805a082de78080aabf7fb3a1b",
+      "db\\technology_ui_tabs_to_technology_nodes_junctions_tables\\tc=c8c061426a3d7ac081c2b6d193901b7e8f7d3f6ca33b231a866fd5cf99d88e69",
+      "text\\db\\tc.loc=5292229fec19b1ac861648ea4a57dc3542fd0e08f1a50a911acd062e2c101dc1"
+     ],
+     "locs": [
+      [
+       "technologies_onscreen_name_custom_tech_set_clone_0_4_jhR7oPKv4Kg=Tech One (mod B)",
+       "technologies_short_description_custom_tech_set_clone_0_4_jhR7oPKv4Kg=Short (rep A)",
+       "technologies_long_description_custom_tech_set_clone_0_4_jhR7oPKv4Kg=Long one (B) (rep A)",
+       "technologies_onscreen_name_custom_tech_set_clone_0_2_jhR7oPKv4Kg=Tech Two",
+       "technologies_short_description_custom_tech_set_clone_0_2_jhR7oPKv4Kg=Short two",
+       "technologies_onscreen_name_custom_tech_set_clone_1_2_jhR7oPKv4Kg=Aardvark Three",
+       "technologies_onscreen_name_custom_tech_set_clone_0_3_jhR7oPKv4Kg=Tech Four",
+       "technology_ui_groups_optional_display_name_custom_set_clone_1=",
+       "technology_ui_groups_optional_display_desctiption_custom_set_clone_1=",
+       "technology_ui_groups_optional_display_name_custom_set_clone_2=",
+       "technology_ui_groups_optional_display_desctiption_custom_set_clone_2="
+      ]
+     ]
+    }
+   ]
+  },
+  "sameSet": {
+   "answer": {
+    "success": true,
+    "packName": "tech_same.pack"
+   },
+   "written": [
+    {
+     "pack": "tech_same.pack",
+     "files": [
+      "db\\technology_effects_junction_tables\\ts=99200c70a7f4c3fae32aea5882e0489931e0319c9331bff822b668b33e17d317",
+      "db\\technology_node_links_tables\\ts=111f9dd54f2699c8cf023a6c46c5e960705f3e94d3e6fcd5802a3227d7caa3d6",
+      "db\\technology_nodes_tables\\ts=c39c17053a01288b377cbf38ae47aa683a2cbe6fcfddf3b2baacbb29aef3e79d",
+      "db\\technology_ui_groups_tables\\ts=ba10b9d3fd1a8ed859464f39ac6dfeea6127cd7a65cf3c4053ad69c740c2cf94",
+      "db\\technology_ui_groups_to_technology_nodes_junctions_tables\\ts=ca7e1c6014040178a69348e2875da407cbec8e9f7dd8c9a0c94b2902e75c058f",
+      "db\\technology_ui_tabs_to_technology_nodes_junctions_tables\\ts=1897348c8ee229764b0e62dbf17ef2c4615444c604631281cffb9ab884ebfb93",
+      "text\\db\\ts.loc=9b7d252b55a7f7057d1fa86c18153d33bd7d2fb1a51d7a7e85ae595b71b9fd13"
+     ],
+     "locs": [
+      [
+       "technologies_onscreen_name_t_one=Tech One edited",
+       "technologies_short_description_t_one=new short",
+       "technologies_long_description_t_one=Long one (B) (rep A)",
+       "technology_ui_groups_optional_display_name_0=",
+       "technology_ui_groups_optional_display_desctiption_0=",
+       "technology_ui_groups_optional_display_name_grp_a=",
+       "technology_ui_groups_optional_display_desctiption_grp_a="
+      ]
+     ]
+    }
+   ]
+  },
+  "newSet": {
+   "answer": {
+    "success": true,
+    "packName": "tech_newset.pack"
+   },
+   "written": [
+    {
+     "pack": "tech_newset.pack",
+     "files": [
+      "db\\technology_node_sets_tables\\tn=56098674d55d4ffe623ab5e47befc327dfa342e0247e84b92b66af7ce88454ce",
+      "db\\technology_nodes_tables\\tn=c3c132b7cbbc974e2d41b2d2b625e4ac55bbf11825548dc4415854273668a598",
+      "db\\technology_ui_groups_tables\\tn=ba10b9d3fd1a8ed859464f39ac6dfeea6127cd7a65cf3c4053ad69c740c2cf94",
+      "text\\db\\tn.loc=0db94d0b47af5769068a49d90c719ecdca8ef13c34816279d24c6b341d7b407a"
+     ],
+     "locs": [
+      [
+       "technology_ui_groups_optional_display_name_0=",
+       "technology_ui_groups_optional_display_desctiption_0=",
+       "technology_ui_groups_optional_display_name_grp_a=",
+       "technology_ui_groups_optional_display_desctiption_grp_a="
+      ]
+     ]
+    }
+   ]
+  }
+ }
+}

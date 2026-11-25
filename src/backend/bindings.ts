@@ -295,10 +295,29 @@ export type GlobalSearchResultsEvent = {
 	results: SearchResult[],
 };
 
+export type GroupBoundsRow = {
+	groupKey: string,
+	topLeftNode: string,
+	bottomRightNode: string,
+	optionalTopRightNode?: string | null,
+	optionalBottomLeftNode?: string | null,
+};
+
 /**  One icon to read: `path` (the pack path the TypeScript record is keyed by) out of the pack at `pack_path`. */
 export type IconLoad = {
 	path: string,
 	packPath: string,
+};
+
+export type LinkRow = {
+	parentKey: string,
+	childKey: string,
+	parentLinkPosition: number | null,
+	childLinkPosition: number | null,
+	parentLinkPositionOffset: number | null,
+	childLinkPositionOffset: number | null,
+	initialDescentTiers: number | null,
+	visibleInUi: boolean,
 };
 
 export type LocResult = {
@@ -497,6 +516,18 @@ export type SearchTarget = {
 	hasUnsavedChanges?: boolean | null,
 };
 
+export type SetRow = {
+	key: string,
+	nodeCount: number,
+	campaignKey?: string | null,
+	factionKey?: string | null,
+	culture?: string | null,
+	subculture?: string | null,
+	technologyCategory?: string | null,
+	localizedName?: string | null,
+	tooltipString?: string | null,
+};
+
 export type SkillLockTexts = {
 	rank?: string | null,
 	autoUnlock?: string | null,
@@ -661,6 +692,189 @@ export type SubtypeAndSet = {
 
 export type TargetKind = "vanilla" | "pack";
 
+export type TechBuildArgs = {
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  Part of the signature: the loc language the texts come from. */
+	language: string,
+	/**
+	 *  Part of the signature: the "English localizations" option picks which vanilla loc cache `vanilla_loc_cache_path`
+	 *  is (main chooses it); a flip must not reuse a model.
+	 */
+	useEnglishLocalizations?: boolean,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The game's `db.pack`. */
+	dbPackPath: string,
+	/**  The vanilla packs the technology tables are read from, in load order; `db.pack` alone when empty. */
+	vanillaTablePackPaths?: string[],
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. */
+	vanillaLocCachePath?: string | null,
+	/**  The vanilla pack index (`WVPI`) icons are located with; without it only the mods hold icons. */
+	vanillaPackIndexPath?: string | null,
+	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
+	vanillaPackPaths?: string[],
+	/**
+	 *  Enabled mods in the order the TypeScript tech build used them, which is the REVERSE of `sortByNameAndLoadOrder`:
+	 *  rows and icons apply in this order (the last listed wins, so the first sorted mod does) while texts take the
+	 *  first listed mod first (so the last sorted mod wins). The two are not symmetric in the TypeScript; kept as is.
+	 */
+	mods: TechModArg[],
+	/**  The vanilla core cache file. */
+	cachePath: string,
+	/**  Stored in the cache key; a cache of another app version is ignored. */
+	appVersion: string,
+};
+
+export type TechBuildResult = {
+	/**  Identifies the model; every other command passes it back. */
+	signature: string,
+	/**
+	 *  Every icon that exists (technology icons of the game and the mods, effect icons): read each `path` out of
+	 *  `packPath` (the last pack holding it wins).
+	 */
+	iconLoadPlan: IconLoad[],
+	/**  Whether the vanilla core came from the disk cache. */
+	coreFromCache: boolean,
+};
+
+/**  The set-independent lists (`allTechnologies`, `allTechnologyIcons`, `allEffects`). */
+export type TechCatalog = {
+	allTechnologies: TechCatalogEntry[],
+	allTechnologyIcons: TechIconEntry[],
+	allEffects: TechEffectOut[],
+};
+
+export type TechCatalogArgs = {
+	signature: string,
+	iconGeneration: number,
+};
+
+/**  `TechnologyCatalogEntry`. */
+export type TechCatalogEntry = {
+	key: string,
+	localizedName: string,
+	researchPointsRequired: number | null,
+	buildingLevel?: string | null,
+	shortDescription?: string | null,
+	longDescription?: string | null,
+	iconPath?: string | null,
+	iconData?: string | null,
+	isHidden: boolean,
+	effects: TechEffectOut[],
+};
+
+/**  `TechEffect`. */
+export type TechEffectOut = {
+	effectKey: string,
+	localizedKey: string,
+	value?: string | null,
+	icon?: string | null,
+	iconData?: string | null,
+};
+
+/**  `{effectKey, value?}` of `technologyToEffects`. */
+export type TechEffectRefOut = {
+	effectKey: string,
+	value?: string | null,
+};
+
+/**  `TechnologyIconEntry`. */
+export type TechIconEntry = {
+	path: string,
+	name: string,
+	iconData: string,
+};
+
+export type TechModArg = {
+	path: string,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+/**  `TechnologyNodeData`. */
+export type TechNodeOut = {
+	nodeKey: string,
+	technologyKey: string,
+	setKey: string,
+	tier: number | null,
+	indent: number | null,
+	requiredParents: number | null,
+	campaignKey?: string | null,
+	factionKey?: string | null,
+	pixelOffsetX: number | null,
+	pixelOffsetY: number | null,
+	researchPointsRequired: number | null,
+	optionalUiGroup?: string | null,
+	localizedName: string,
+	shortDescription?: string | null,
+	longDescription?: string | null,
+	iconPath?: string | null,
+	iconData?: string | null,
+	isHidden: boolean,
+	buildingLevel?: string | null,
+	effects: TechEffectOut[],
+};
+
+export type TechQueryArgs = {
+	signature: string,
+	/**
+	 *  `setRows`, `nodeRows`, `linkRows`, `technologyRows` (rows by key; all when no `keys`), `effectRows` (technology
+	 *  keys), `effectScopes` (effect keys), `technologyToEffects` (technology keys), `uiTabToNodes`, `uiGroups`,
+	 *  `usedUniqueIndexes`, `locs` (resolved texts for `keys`), `rawLocs`.
+	 */
+	kind: string,
+	keys?: string[] | null,
+};
+
+/**  Only the fields of the asked kind are present. */
+export type TechQueryResult = {
+	/**
+	 *  `setRows` / `nodeRows` / `linkRows` / `technologyRows`: the rows asked for (all when no keys), by key, in the
+	 *  order the tables gave them. A key that does not exist is left out.
+	 */
+	rows?: { [key in string]: { [key in string]: string } } | null,
+	/**  `effectRows`: technology key to effect key to the `technology_effects_junction` row. */
+	effectRows?: { [key in string]: { [key in string]: { [key in string]: string } } } | null,
+	/**  `effectScopes`: effect key to the first scope any junction row gave it. */
+	effectScopes?: { [key in string]: string } | null,
+	/**  `technologyToEffects`. */
+	technologyToEffects?: { [key in string]: TechEffectRefOut[] } | null,
+	/**  `uiTabToNodes`: the whole map. */
+	uiTabToNodes?: { [key in string]: string[] } | null,
+	/**  `uiGroups`: the groups asked for (all when no keys). */
+	uiGroups?: { [key in string]: UiGroupRow } | null,
+	/**  `usedUniqueIndexes`: every non-empty `unique_index` of the technology rows. */
+	uniqueIndexes?: string[] | null,
+	/**  `locs`: key to the text, `{{tr:}}` resolved (`resolveTechnologyLoc`); keys without a text are left out. */
+	locs?: { [key in string]: string } | null,
+	/**  `rawLocs`: key to the text as the loc chain holds it. */
+	rawLocs?: { [key in string]: string } | null,
+};
+
+export type TechSignatureArgs = {
+	signature: string,
+};
+
+/**  One set's tree (`TechnologyTreePayload` without the catalogs). */
+export type TechTree = {
+	set: SetRow,
+	nodes: TechNodeOut[],
+	links: LinkRow[],
+	uiTabs: UiTabRow[],
+	uiTabToNodes: { [key in string]: string[] },
+	uiGroups: UiGroupRow[],
+	uiGroupBounds: GroupBoundsRow[],
+};
+
+export type TechTreeArgs = {
+	signature: string,
+	setKey: string,
+	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
+	iconGeneration: number,
+};
+
 export type TextResult = {
 	packPath: string,
 	packLabel: string,
@@ -702,6 +916,25 @@ export type TreeSkill = {
  *  absent OptionalStringU8. Only describes the wire type: rows serialise straight from `TypedTable`.
  */
 export type TypedValue = string | number | null | boolean | null;
+
+export type UiGroupRow = {
+	key: string,
+	colourRed: number | null,
+	colourGreen: number | null,
+	colourBlue: number | null,
+	colourHex: string,
+	optionalBackgroundImage?: string | null,
+	optionalDisplayName?: string | null,
+	optionalDisplayDescription?: string | null,
+};
+
+export type UiTabRow = {
+	key: string,
+	sortOrder: number | null,
+	tierOffset: number | null,
+	localizedName?: string | null,
+	tooltipString?: string | null,
+};
 
 export type UniqueId = {
 	value: string,
@@ -1104,6 +1337,11 @@ export const COMMAND_NAMES = [
   "skills_query",
   "skills_stage_set",
   "skills_tree",
+  "tech_build",
+  "tech_catalog",
+  "tech_node_sets",
+  "tech_query",
+  "tech_tree",
   "vanilla_cache_close",
   "vanilla_db_cache_column",
   "vanilla_db_cache_open",
@@ -1142,6 +1380,11 @@ export interface Commands {
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
+  techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
+  techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
+  techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
+  techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
+  techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
   vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
   vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
   vanillaDbCacheOpen(args: VanillaDbCacheOpenArgs, requestId?: string): Promise<VanillaDbCacheOpenResult>;
@@ -1190,6 +1433,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
   skillsTree: async (args, requestId) =>
     JSON.parse(await transport("skills_tree", JSON.stringify(args), requestId)) as SkillsTree,
+  techBuild: async (args, requestId) =>
+    JSON.parse(await transport("tech_build", JSON.stringify(args), requestId)) as TechBuildResult,
+  techCatalog: async (args, requestId) =>
+    JSON.parse(await transport("tech_catalog", JSON.stringify(args), requestId)) as TechCatalog,
+  techNodeSets: async (args, requestId) =>
+    JSON.parse(await transport("tech_node_sets", JSON.stringify(args), requestId)) as SetRow[],
+  techQuery: async (args, requestId) =>
+    JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
+  techTree: async (args, requestId) =>
+    JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
   vanillaCacheClose: async (args, requestId) =>
     JSON.parse(await transport("vanilla_cache_close", JSON.stringify(args), requestId)) as VanillaCacheCloseResult,
   vanillaDbCacheColumn: async (args, requestId) =>

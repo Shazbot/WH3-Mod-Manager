@@ -353,26 +353,41 @@ const drivers: Record<Feature, Driver> = {
   },
   async tech(loaded, mods) {
     loaded.appData.enabledMods = mods;
-    const sets = (await loaded.call("getTechnologyNodeSets")) as { key: string }[];
+    // Since S3b-2 the answers are the backend's JSON text and the three catalogs have their own request, fetched once
+    // per model; the TypeScript build answered objects with the catalogs inside every tree.
+    const textSize = (answer: unknown) => (typeof answer === "string" ? answer.length : jsonSize(answer));
+    const setsAnswer = await loaded.call("getTechnologyNodeSets");
+    const sets = (typeof setsAnswer === "string" ? JSON.parse(setsAnswer) : setsAnswer) as { key: string }[];
     const start = performance.now();
     let total = 0;
     let largest = 0;
     // A tree's JSON can reach tens of MB, so only the first few sets are built (all of them took minutes).
     const sampled = sets.slice(0, Number(env.WHMM_PROFILE_TECH_SETS ?? 3));
     for (const set of sampled) {
-      const size = jsonSize(await loaded.call("getTechnologyTree", set.key));
+      const size = textSize(await loaded.call("getTechnologyTree", set.key));
       total += size;
       largest = Math.max(largest, size);
     }
+    const treesMs = Math.round(performance.now() - start);
+    let catalogBytes = 0;
+    let catalogMs = 0;
+    if (state.handlers.has("getTechnologyCatalog")) {
+      const catalogStart = performance.now();
+      catalogBytes = textSize(await loaded.call("getTechnologyCatalog"));
+      catalogMs = Math.round(performance.now() - catalogStart);
+    }
     return {
-      json: jsonSize(sets) + total,
+      json: textSize(setsAnswer) + total + catalogBytes,
       detail: {
         sets: sets.length,
         setsSampled: sampled.length,
-        setsJsonBytes: jsonSize(sets),
+        setsJsonBytes: textSize(setsAnswer),
         treesJsonBytes: total,
         largestTreeJsonBytes: largest,
-        allTreesMs: Math.round(performance.now() - start),
+        allTreesMs: treesMs,
+        perTreeMs: sampled.length ? Math.round(treesMs / sampled.length) : 0,
+        catalogJsonBytes: catalogBytes,
+        catalogMs,
       },
     };
   },

@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clearTechnologyCatalogCache, emptyTechnologyCatalog, loadTechnologyCatalog } from "./technologyCatalog";
 import {
   addEdge,
   Background,
@@ -197,9 +198,6 @@ const buildBlankTechnologyTree = (
   uiTabToNodes: {},
   uiGroups: [],
   uiGroupBounds: [],
-  allTechnologies: templateTree?.allTechnologies || [],
-  allTechnologyIcons: templateTree?.allTechnologyIcons || [],
-  allEffects: templateTree?.allEffects || [],
 });
 
 const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTreeCanvasProps) => {
@@ -211,6 +209,7 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
   const isBlankTree = isBlank;
   const [isLoadingTree, setIsLoadingTree] = useState(false);
   const [technologyTree, setTechnologyTree] = useState<TechnologyTreePayload | undefined>(undefined);
+  const [technologyCatalog, setTechnologyCatalog] = useState<TechnologyCatalog>(emptyTechnologyCatalog);
   const [uiTabToNodes, setUiTabToNodes] = useState<Record<string, string[]>>({});
   const [selectedUiTab, setSelectedUiTab] = useState("all");
   const [selectedScopeKey, setSelectedScopeKey] = useState("");
@@ -307,14 +306,22 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
         async () => {
           if (isBlankTree) {
             const templateTree = templateSetKey ? await window.api?.getTechnologyTree(templateSetKey) : undefined;
+            const templateCatalog = templateSetKey
+              ? await loadTechnologyCatalog(await window.api?.getTechnologyModelKey())
+              : undefined;
             if (cancelled) return;
             const blankTree = buildBlankTechnologyTree(setKey, templateTree);
             setTechnologyTree(blankTree);
+            setTechnologyCatalog(templateCatalog ?? emptyTechnologyCatalog);
             setUiTabToNodes(blankTree.uiTabToNodes);
           } else {
             const fetchedTree = await window.api?.getTechnologyTree(setKey);
+            const fetchedCatalog = fetchedTree
+              ? await loadTechnologyCatalog(await window.api?.getTechnologyModelKey())
+              : undefined;
             if (cancelled) return;
             setTechnologyTree(fetchedTree);
+            setTechnologyCatalog(fetchedCatalog ?? emptyTechnologyCatalog);
             setUiTabToNodes(fetchedTree?.uiTabToNodes || {});
           }
           setSelectedUiTab("all");
@@ -386,11 +393,11 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
 
   const allTechnologiesByKey = useMemo(() => {
     const byKey: Record<string, TechnologyCatalogEntry> = {};
-    for (const technology of technologyTree?.allTechnologies || []) {
+    for (const technology of technologyCatalog.allTechnologies) {
       byKey[technology.key] = technology;
     }
     return byKey;
-  }, [technologyTree?.allTechnologies]);
+  }, [technologyCatalog.allTechnologies]);
 
   const effectiveTechnologyNodes = useMemo(() => {
     if (!technologyTree) return [] as TechnologyNodeData[];
@@ -1717,8 +1724,13 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
           type: result.warning ? "warning" : "success",
         });
         if (!isBlankTree) {
+          // The save changed the packs: the model is rebuilt, so the catalog is fetched again with the tree.
+          clearTechnologyCatalogCache();
           const refreshedTree = await window.api?.getTechnologyTree(technologyTree.set.key);
           if (refreshedTree) {
+            setTechnologyCatalog(
+              (await loadTechnologyCatalog(await window.api?.getTechnologyModelKey())) ?? emptyTechnologyCatalog,
+            );
             setTechnologyTree(refreshedTree);
             setUiTabToNodes(refreshedTree.uiTabToNodes);
           }
@@ -1772,8 +1784,13 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
           type: result.warning ? "warning" : "success",
         });
         if (!isBlankTree) {
+          // The save changed the packs: the model is rebuilt, so the catalog is fetched again with the tree.
+          clearTechnologyCatalogCache();
           const refreshedTree = await window.api?.getTechnologyTree(technologyTree.set.key);
           if (refreshedTree) {
+            setTechnologyCatalog(
+              (await loadTechnologyCatalog(await window.api?.getTechnologyModelKey())) ?? emptyTechnologyCatalog,
+            );
             setTechnologyTree(refreshedTree);
             setUiTabToNodes(refreshedTree.uiTabToNodes);
           }
@@ -2167,10 +2184,10 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
             row: addNodeTarget.indent.toString(),
             column: addNodeTarget.tier.toString(),
           })}
-          allTechnologies={technologyTree?.allTechnologies || []}
+          allTechnologies={technologyCatalog.allTechnologies}
           reservedTechnologyKeys={addedNodes.map((node) => node.technologyKey)}
-          allTechnologyIcons={technologyTree?.allTechnologyIcons || []}
-          allEffects={technologyTree?.allEffects || []}
+          allTechnologyIcons={technologyCatalog.allTechnologyIcons}
+          allEffects={technologyCatalog.allEffects}
         />
       )}
       {editNodeTarget && (
@@ -2181,12 +2198,12 @@ const TechTreeCanvas = memo(({ setKey, isBlank = false, templateSetKey }: TechTr
           onClose={() => setEditNodeTarget(null)}
           existingNode={editNodeTarget}
           onEdit={onEditNode}
-          allTechnologies={technologyTree?.allTechnologies || []}
+          allTechnologies={technologyCatalog.allTechnologies}
           reservedTechnologyKeys={addedNodes
             .filter((node) => node.nodeKey !== editNodeTarget.nodeKey)
             .map((node) => node.technologyKey)}
-          allTechnologyIcons={technologyTree?.allTechnologyIcons || []}
-          allEffects={technologyTree?.allEffects || []}
+          allTechnologyIcons={technologyCatalog.allTechnologyIcons}
+          allEffects={technologyCatalog.allEffects}
         />
       )}
       <Modal onClose={() => setEditLinkTarget(null)} show={!!editLinkTarget} size="sm" position="center">

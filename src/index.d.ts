@@ -1298,6 +1298,10 @@ declare global {
     uiTabToNodes: Record<string, string[]>;
     uiGroups: TechnologyUiGroupData[];
     uiGroupBounds: TechnologyUiGroupBoundsData[];
+  }
+
+  /** The set-independent lists, fetched once per model (`getTechnologyCatalog`) and not part of a tree. */
+  interface TechnologyCatalog {
     allTechnologies: TechnologyCatalogEntry[];
     allTechnologyIcons: TechnologyIconEntry[];
     allEffects: TechEffect[];

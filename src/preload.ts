@@ -490,9 +490,17 @@ const api = {
     ipcRenderer.invoke("getSkillsEditorData").then((data: unknown) => parseBackendJson<SkillsEditorData>(data)),
   saveSkillsPack: (data: any) => ipcRenderer.invoke("saveSkillsPack", data),
   saveSkillsChanges: (data: any) => ipcRenderer.invoke("saveSkillsChanges", data),
-  getTechnologyNodeSets: (): Promise<TechnologyNodeSetSummary[]> => ipcRenderer.invoke("getTechnologyNodeSets"),
+  getTechnologyNodeSets: (): Promise<TechnologyNodeSetSummary[]> =>
+    ipcRenderer
+      .invoke("getTechnologyNodeSets")
+      .then((sets: unknown) => parseBackendJson<TechnologyNodeSetSummary[]>(sets) ?? []),
   getTechnologyTree: (setKey: string): Promise<TechnologyTreePayload | undefined> =>
-    ipcRenderer.invoke("getTechnologyTree", setKey),
+    ipcRenderer
+      .invoke("getTechnologyTree", setKey)
+      .then((tree: unknown) => parseBackendJson<TechnologyTreePayload | null>(tree) ?? undefined),
+  getTechnologyModelKey: (): Promise<string | undefined> => ipcRenderer.invoke("getTechnologyModelKey"),
+  getTechnologyCatalog: (): Promise<TechnologyCatalog | undefined> =>
+    ipcRenderer.invoke("getTechnologyCatalog").then((catalog: unknown) => parseBackendJson<TechnologyCatalog>(catalog)),
   saveTechnologyPack: (
     payload: SaveTechnologyPackPayload,
   ): Promise<{ success: boolean; packName?: string; packPath?: string; warning?: string; error?: string }> =>

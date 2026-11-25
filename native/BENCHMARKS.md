@@ -295,3 +295,19 @@ The response is 3,594,121 characters in both. What remains in the Rust figures i
 | toggle (one mod newly enabled) | 3,554 | 1,521 | 3,393 | 918 | 1,582 MB | 424 MB |
 
 Reading: the cold 16 s main-thread stall of the TypeScript build is gone (1.8 s, of which about 1 s is the main thread: the load plan reads about 2,000 icon files out of the packs and registers them); scratch is dominated by building the vanilla DB cache, which both sides share. The first tree is 494 KB of JSON text from Rust (the TypeScript number is for another subtype, the first key of its table). Parity details, the TypeScript cold/warm split and the differences are in `docs/NATIVE.md` ("S3b-1").
+
+## Tech tree data (S3b-2)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=tech WHMM_PROFILE_REPS=2 WHMM_PROFILE_TECH_SETS=3 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getTechnologyNodeSets`, the first three trees through `getTechnologyTree`, and with Rust one `getTechnologyCatalog`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `4026523c`, whose trees carry the three catalogs. "Per tree" is the mean of the three trees; "response" is all JSON text the three trees (and the catalog) put on the wire.
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap | TS per tree | Rust per tree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| scratch (no caches at all) | 19,883 | 12,179 | 11,430 | 10,060 | 796 MB | 426 MB | 2,260 ms | 153 ms |
+| cold (vanilla caches only) | 10,563 | 1,802 | 3,044 | 1,136 | 932 MB | 277 MB | 2,434 ms | 6 ms |
+| warm (feature caches present, new process) | 10,014 | 1,776 | 2,893 | 1,096 | 1,104 MB | 322 MB | 2,298 ms | 6 ms |
+| hot (second call, same process) | 6,936 | 1,008 | 0 | 632 | 1,148 MB | 338 MB | 2,312 ms | 7 ms |
+| toggle (one mod newly enabled) | 9,970 | 1,622 | 2,872 | 1,018 | 1,341 MB | 384 MB | 2,290 ms | 6 ms |
+
+Response size: the TypeScript sent 24.0 MB for three trees (every tree repeats the catalogs, 8 MB each); Rust sends 0.24 MB for the three trees plus one 7.9 MB catalog per model (cached by the renderer), 8.2 MB in total, and the catalog request is the bulk of the Rust figure (about 0.85 to 0.95 s, 0.6 to 1.0 s of it on the main thread, for 2,098 technologies, 17,804 effects and the icon list; it is not cached in the backend, only in the renderer).
+
+Reading: every tree is now a few milliseconds instead of 2.3 s (the TypeScript rebuilt the three catalogs and the effect texts for each tree); the tab's first tree costs the build plus one catalog fetch, 1.8 s instead of 10 s with warm caches. Scratch is dominated by building the vanilla DB cache, which both sides share (later Rust builds read `technology/core-cache-<game>.bin`). The JS peak heap drops from 0.8 to 1.3 GB to 0.28 to 0.43 GB. The "hot" row is a second call of the same driver in the same process: the model is current on both sides, so the TypeScript still spends 2.3 s per tree and Rust only the catalog request.

@@ -56,6 +56,13 @@ pub struct TableSpec {
     pub columns: &'static [&'static str],
 }
 
+/// `TableSpec::columns` that asks for every column of the table in schema order (full row records).
+pub const ALL_COLUMNS: &[&str] = &["*"];
+
+fn wants_all(columns: &[&str]) -> bool {
+    columns == ALL_COLUMNS
+}
+
 /// The requested columns of one table file, as text.
 #[derive(Debug, Clone, Default)]
 pub struct TableRows {
@@ -165,6 +172,8 @@ fn typed_from_cache(
         return None;
     }
     let mut out = TableRows { file_name: file_name.to_string(), row_count: meta.row_count as usize, columns: Vec::new() };
+    let all: Vec<&str> = if wants_all(columns) { fields.iter().map(|f| f.name.as_str()).collect() } else { Vec::new() };
+    let columns = if wants_all(columns) { all.as_slice() } else { columns };
     for name in columns {
         let Some(field) = fields.iter().find(|f| f.name == *name) else { continue };
         let values = match &field.field_type {
@@ -199,6 +208,12 @@ fn parsed_from_pack(pack: &SortedPack, entry: usize, file_name: &str, db_name: &
     let payload = pack.payload(entry)?;
     let table = parse_table_lenient(&payload, db_name, schema)?;
     let mut out = TableRows { file_name: file_name.to_string(), row_count: table.rows.len(), columns: Vec::new() };
+    if wants_all(columns) {
+        for (index, field) in table.fields.iter().enumerate() {
+            out.columns.push((field.name.clone(), table.rows.iter().map(|row| cell_text(&row[index])).collect()));
+        }
+        return Some(out);
+    }
     for name in columns {
         let Some(index) = table.fields.iter().position(|f| f.name == *name) else { continue };
         out.columns.push(((*name).to_string(), table.rows.iter().map(|row| cell_text(&row[index])).collect()));

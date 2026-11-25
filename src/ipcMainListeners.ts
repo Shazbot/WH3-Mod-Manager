@@ -329,13 +329,8 @@ import {
   getSchemaForGame,
   initializeAllSchemaForGame,
 } from "./schema";
-import {
-  formatEffectLocalization,
-  getRawEffectLocalization,
-  normalizeSkillIconPath,
-  resolveTextReplacements,
-} from "./skills";
-import { getLocsFromPacks, loadIconsFromPacks } from "./skillsData/cache";
+import { normalizeSkillIconPath } from "./skills";
+import { loadIconsFromPacks } from "./skillsData/cache";
 import {
   backendErrorCode,
   buildSkillsBuildArgs,
@@ -346,6 +341,7 @@ import {
   skillsTablePathPrefixes,
   type SkillsBuildInputs,
 } from "./backend/skills";
+import { buildTechBuildArgs, isTechModelGone, techCoreCacheRelativePath, techTablePathPrefixes } from "./backend/tech";
 import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
 import {
   clearIconAssets,
@@ -484,7 +480,6 @@ import { scheduleStartupHousekeeping } from "./workshopModOptimizer/housekeeping
 import { findGameProcessIds, isWindowsProcessRunning, terminateGameProcess } from "./utility/gameProcess";
 import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
-import type { KeyedLookup } from "./utility/trie";
 import {
   analyzeCompressionPacks,
   compressAnalyzedPack,
@@ -1530,7 +1525,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   };
   /** The inputs of `skills_build`: the vanilla caches are made current here (TypeScript) and passed by path. */
-  const prepareSkillsBuildInputs = async (mods: Mod[]): Promise<SkillsBuildInputs | undefined> => {
+  const prepareSkillsBuildInputs = (mods: Mod[]) =>
+    prepareBackendBuildInputs(mods, skillsTablePathPrefixes(), skillsCoreCacheRelativePath);
+  /** The shared part of `skills_build` / `tech_build`: which vanilla packs hold `tablePrefixes` and where the core cache lives. */
+  const prepareBackendBuildInputs = async (
+    mods: Mod[],
+    tablePrefixes: string[],
+    coreCacheRelativePath: (game: string) => string,
+  ): Promise<SkillsBuildInputs | undefined> => {
     const game = appData.currentGame;
     const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
     if (!dataFolder) return undefined;
@@ -1550,7 +1552,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       dbPackPath,
       // The packs the index says hold skills tables (`readVanillaTablePacks`); empty reads `db.pack` alone.
       vanillaTablePackPaths: vanillaIndex
-        ? selectVanillaPacksHoldingTables(vanillaIndex, skillsTablePathPrefixes(), vanillaPackPaths)
+        ? selectVanillaPacksHoldingTables(vanillaIndex, tablePrefixes, vanillaPackPaths)
         : [],
       vanillaDbCachePath:
         vanillaDbCacheReader && fsExtra.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
@@ -1558,12 +1560,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       vanillaPackIndexPath: vanillaIndex && fsExtra.existsSync(vanillaPackIndexPath) ? vanillaPackIndexPath : undefined,
       vanillaPackPaths,
       sortedMods: sortByNameAndLoadOrder(mods),
-      cachePath: nodePath.join(app.getPath("userData"), skillsCoreCacheRelativePath(game)),
+      cachePath: nodePath.join(app.getPath("userData"), coreCacheRelativePath(game)),
       appVersion: app.getVersion(),
     };
   };
   /** Reads icon bytes out of the packs the backend named and registers them for the asset protocol. */
-  const readSkillsIconLoads = async (loads: IconLoad[]) => {
+  const readIconLoadsFromPacks = async (loads: IconLoad[]) => {
     if (loads.length === 0) return undefined;
     const loaded: Record<string, AssetBytes> = {};
     for (const { packPath, paths } of groupIconLoadsByPack(loads)) {
@@ -1585,7 +1587,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       signature: handle.signature,
       kind: "pendingIcons",
     });
-    const generation = await readSkillsIconLoads(pendingIcons ?? []);
+    const generation = await readIconLoadsFromPacks(pendingIcons ?? []);
     if (generation) handle.iconGeneration = generation;
   };
   /** A query and the icon read after it run together, so one query never reads the icons another one found. */
@@ -1676,7 +1678,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       defaultSubtype: result.defaultSubtype ?? undefined,
       defaultIndex: result.defaultIndex,
     };
-    handle.iconGeneration = (await readSkillsIconLoads(result.iconLoadPlan)) ?? 0;
+    handle.iconGeneration = (await readIconLoadsFromPacks(result.iconLoadPlan)) ?? 0;
     appData.skillsData = handle;
     appData.lastSkillsDataSignature = handleKey;
     if (!handle.defaultSubtype) return;
@@ -1748,68 +1750,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     });
   };
-  type CachedTechnologyData = {
-    setsByKey: Record<string, TechnologyNodeSetSummary>;
-    setRowsByKey: Record<string, Record<string, string>>;
-    nodesByKey: Record<
-      string,
-      {
-        nodeKey: string;
-        technologyKey: string;
-        setKey: string;
-        tier: number;
-        indent: number;
-        requiredParents: number;
-        campaignKey?: string;
-        factionKey?: string;
-        pixelOffsetX: number;
-        pixelOffsetY: number;
-        researchPointsRequired: number;
-        optionalUiGroup?: string;
-      }
-    >;
-    linksByKey: Record<string, TechnologyLinkData>;
-    uiTabsByKey: Record<string, TechnologyUiTabData>;
-    uiTabToNodes: Record<string, string[]>;
-    uiGroupsByKey: Record<string, TechnologyUiGroupData>;
-    uiGroupBounds: TechnologyUiGroupBoundsData[];
-    technologiesByKey: Record<
-      string,
-      {
-        key: string;
-        iconName?: string;
-        isHidden: boolean;
-        buildingLevel?: string;
-      }
-    >;
-    nodeRowsByKey: Record<string, Record<string, string>>;
-    linkRowsByKey: Record<string, Record<string, string>>;
-    technologyRowsByKey: Record<string, Record<string, string>>;
-    technologyEffectRowsByKey: Record<string, Record<string, Record<string, string>>>;
-    technologyEffectScopesByKey: Record<string, string>;
-    locs: Record<string, KeyedLookup<string>>;
-    icons: Record<string, AssetBytes>;
-    iconGeneration: number;
-    technologyToEffects: Record<string, { effectKey: string; value?: string }[]>;
-    effectsForTech: Record<string, { icon?: string }>;
-  };
-  let cachedTechnologyData: CachedTechnologyData | undefined;
-  let cachedTechnologyDataKey: string | undefined;
-  const getSchemaFieldValue = (schemaFieldRow: AmendedSchemaField[], fieldName: string) =>
-    schemaFieldRow.find((sF) => sF.name == fieldName)?.resolvedKeyValue;
-  const parseOptionalString = (value: unknown) => {
-    if (value == null) return undefined;
-    const asString = `${value}`.trim();
-    return asString === "" ? undefined : asString;
-  };
   const parseOptionalNumber = (value: unknown, fallback = 0) => {
     if (value == null || `${value}`.trim() === "") return fallback;
     const parsed = Number.parseInt(`${value}`, 10);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-  const parseOptionalFloat = (value: unknown, fallback = 0) => {
-    if (value == null || `${value}`.trim() === "") return fallback;
-    const parsed = Number.parseFloat(`${value}`);
     return Number.isFinite(parsed) ? parsed : fallback;
   };
   const parseOptionalBool = (value: unknown, fallback = false) => {
@@ -2466,13 +2409,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   });
 
-  const TECHNOLOGY_ICON_PREFIX = "ui\\campaign ui\\technologies\\";
-  const TECHNOLOGY_ICON_EXTENSION = /\.(png|jpg|jpeg)$/i;
-  const getTechnologyIconPath = (iconName: string | undefined) => {
-    if (!iconName || iconName.trim() === "") return undefined;
-    const withoutExtension = iconName.replace(TECHNOLOGY_ICON_EXTENSION, "");
-    return `${TECHNOLOGY_ICON_PREFIX}${withoutExtension}.png`;
-  };
   const getTechnologyIconNameFromPath = (iconPath: string | null | undefined) => {
     if (!iconPath || iconPath.trim() === "") return "";
     return iconPath
@@ -2492,14 +2428,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return "wh_main_chs_port_ruin";
   };
-  const buildUsedTechnologyUniqueIndexes = (technologyRowsByKey: Record<string, Record<string, string>>) => {
-    const usedIndexes = new Set<string>();
-    for (const technologyRow of Object.values(technologyRowsByKey)) {
-      const uniqueIndex = (technologyRow.unique_index || "").trim();
-      if (uniqueIndex !== "") usedIndexes.add(uniqueIndex);
-    }
-    return usedIndexes;
-  };
   const allocateTechnologyUniqueIndex = (usedIndexes: Set<string>) => {
     let nextUniqueIndex = "";
     do {
@@ -2507,18 +2435,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     } while (usedIndexes.has(nextUniqueIndex));
     usedIndexes.add(nextUniqueIndex);
     return nextUniqueIndex;
-  };
-  const normalizeTechnologyBuildingLevel = (buildingLevel: string | undefined) => {
-    if (buildingLevel === "wh_main_human_port_ruin" || buildingLevel === "wh_main_chs_port_ruin") {
-      return undefined;
-    }
-    return buildingLevel;
-  };
-  const getLocById = (locs: Record<string, KeyedLookup<string>>, locId: string) => {
-    for (const locsInPack of Object.values(locs)) {
-      const localized = locsInPack.get(locId);
-      if (localized) return localized;
-    }
   };
   const getTechnologyDataCacheKey = () =>
     hash({
@@ -2532,332 +2448,110 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         lastChangedLocal: mod.lastChangedLocal,
       })),
     });
-  const buildTechnologyData = async (): Promise<CachedTechnologyData | undefined> => {
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    if (!dataFolder) return undefined;
-    const technologyTablesToRead = [
-      "technology_node_sets_tables",
-      "technology_nodes_tables",
-      "technology_node_links_tables",
-      "technology_ui_tabs_tables",
-      "technology_ui_tabs_to_technology_nodes_junctions_tables",
-      "technology_ui_groups_tables",
-      "technology_ui_groups_to_technology_nodes_junctions_tables",
-      "technologies_tables",
-      "effects_tables",
-      "technology_effects_junction_tables",
-    ];
-    const tablesToRead: string[] = [];
-    for (const tableName of technologyTablesToRead) {
-      for (const resolvedTable of resolveTable(tableName)) {
-        const resolvedPath = `db\\${resolvedTable}\\`;
-        if (!tablesToRead.includes(resolvedPath)) tablesToRead.push(resolvedPath);
-      }
-    }
-    const enabledMods = [...appData.enabledMods];
-    if (enabledMods.length > 0) {
-      await readMods(enabledMods, false, true, false, true, tablesToRead);
-    }
-    const vanillaPacksToRead = [...appData.allVanillaPackNames]
-      .filter(
-        (packName) =>
-          packName.startsWith("local_en") ||
-          (!packName.startsWith("audio_") &&
-            !packName.startsWith("local_") &&
-            !packName.startsWith("tile") &&
-            !packName.startsWith("warmachines") &&
-            !packName.startsWith("terrain")),
-      )
-      .map((packName) => nodePath.join(dataFolder, packName));
-    // Only the packs that hold these tables, and their rows from the vanilla db cache where it can
-    // serve them. The locs are not read here - they come from the loc cache below - and undefined
-    // means a pack something else was already reading still carries its technology tables with no
-    // rows in them. The result is held under a cache key for the rest of the session, so a tech tree
-    // built from that would stay missing the base game's technologies.
-    const vanillaPacks = await readVanillaTablePacks(dataFolder, tablesToRead, vanillaPacksToRead, true);
-    if (!vanillaPacks) {
-      console.log("buildTechnologyData: the vanilla technology tables were not read");
-      return undefined;
-    }
-    const packsByPath = new Map(appData.packsData.map((packData) => [packData.path, packData]));
-    const orderedEnabledMods = sortByNameAndLoadOrder(enabledMods).toReversed();
-    const orderedModPacks = orderedEnabledMods
-      .map((mod) => packsByPath.get(mod.path))
-      .filter((pack): pack is Pack => !!pack);
-    const orderedPacks = vanillaPacks.concat(orderedModPacks);
-    const packsTableData = getPacksTableData(orderedPacks, tablesToRead, true) || [];
-    const setsByKey: CachedTechnologyData["setsByKey"] = {};
-    const setRowsByKey: CachedTechnologyData["setRowsByKey"] = {};
-    const nodesByKey: CachedTechnologyData["nodesByKey"] = {};
-    const linksByKey: CachedTechnologyData["linksByKey"] = {};
-    const uiTabsByKey: CachedTechnologyData["uiTabsByKey"] = {};
-    const uiTabToNodes: CachedTechnologyData["uiTabToNodes"] = {};
-    const uiGroupsByKey: CachedTechnologyData["uiGroupsByKey"] = {};
-    const uiGroupBoundsByKey: Record<string, TechnologyUiGroupBoundsData> = {};
-    const technologiesByKey: CachedTechnologyData["technologiesByKey"] = {};
-    const nodeRowsByKey: CachedTechnologyData["nodeRowsByKey"] = {};
-    const linkRowsByKey: CachedTechnologyData["linkRowsByKey"] = {};
-    const technologyRowsByKey: CachedTechnologyData["technologyRowsByKey"] = {};
-    const technologyEffectRowsByKey: CachedTechnologyData["technologyEffectRowsByKey"] = {};
-    getTableRowData(packsTableData, "technology_node_sets_tables", (schemaFieldRow) => {
-      const key = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "key"));
-      if (!key) return;
-      setsByKey[key] = {
-        key,
-        nodeCount: 0,
-        campaignKey: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "campaign_key")),
-        factionKey: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "faction_key")),
-        culture: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "culture")),
-        subculture: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "subculture")),
-        technologyCategory: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "technology_category")),
-        localizedName: parseOptionalString(
-          getSchemaFieldValue(schemaFieldRow, "localised_name") ??
-            getSchemaFieldValue(schemaFieldRow, "localized_name"),
-        ),
-        tooltipString: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "tooltip_string")),
-      };
-      setRowsByKey[key] = schemaRowToRecord(schemaFieldRow);
-    });
-    getTableRowData(packsTableData, "technology_nodes_tables", (schemaFieldRow) => {
-      const nodeKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "key"));
-      const technologyKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "technology_key"));
-      const setKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "technology_node_set"));
-      if (!nodeKey || !technologyKey || !setKey) return;
-      nodesByKey[nodeKey] = {
-        nodeKey,
-        technologyKey,
-        setKey,
-        tier: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "tier")),
-        indent: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "indent")),
-        requiredParents: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "required_parents"), 0),
-        campaignKey: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "campaign_key")),
-        factionKey: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "faction_key")),
-        pixelOffsetX: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "pixel_offset_x"), 0),
-        pixelOffsetY: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "pixel_offset_y"), 0),
-        researchPointsRequired: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "research_points_required")),
-        optionalUiGroup: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "optional_ui_group")),
-      };
-      nodeRowsByKey[nodeKey] = schemaRowToRecord(schemaFieldRow);
-    });
-    const nodeCountsBySet = Object.values(nodesByKey).reduce<Record<string, number>>((counts, node) => {
-      counts[node.setKey] = (counts[node.setKey] || 0) + 1;
-      return counts;
-    }, {});
-    Object.values(setsByKey).forEach((nodeSet) => {
-      nodeSet.nodeCount = nodeCountsBySet[nodeSet.key] || 0;
-    });
-    getTableRowData(packsTableData, "technology_node_links_tables", (schemaFieldRow) => {
-      const parentKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "parent_key"));
-      const childKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "child_key"));
-      if (!parentKey || !childKey) return;
-      const linkKey = `${parentKey}|${childKey}`;
-      linksByKey[linkKey] = {
-        parentKey,
-        childKey,
-        parentLinkPosition: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "parent_link_position"), 2),
-        childLinkPosition: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "child_link_position"), 4),
-        parentLinkPositionOffset: parseOptionalFloat(
-          getSchemaFieldValue(schemaFieldRow, "parent_link_position_offset"),
-          0,
-        ),
-        childLinkPositionOffset: parseOptionalFloat(
-          getSchemaFieldValue(schemaFieldRow, "child_link_position_offset"),
-          0,
-        ),
-        initialDescentTiers: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "initial_descent_tiers"), 0),
-        visibleInUi: parseOptionalBool(getSchemaFieldValue(schemaFieldRow, "visible_in_ui"), true),
-      };
-      linkRowsByKey[linkKey] = schemaRowToRecord(schemaFieldRow);
-    });
-    getTableRowData(packsTableData, "technology_ui_tabs_tables", (schemaFieldRow) => {
-      const key = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "key"));
-      if (!key) return;
-      uiTabsByKey[key] = {
-        key,
-        sortOrder: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "sort_order")),
-        tierOffset: parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "tier_offset")),
-        localizedName: parseOptionalString(
-          getSchemaFieldValue(schemaFieldRow, "localised_name") ??
-            getSchemaFieldValue(schemaFieldRow, "localized_name"),
-        ),
-        tooltipString: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "tooltip_string")),
-      };
-    });
-    getTableRowData(packsTableData, "technology_ui_tabs_to_technology_nodes_junctions_tables", (schemaFieldRow) => {
-      const tab = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "tab"));
-      const node = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "node"));
-      if (!tab || !node) return;
-      if (!uiTabToNodes[tab]) uiTabToNodes[tab] = [];
-      if (!uiTabToNodes[tab].includes(node)) uiTabToNodes[tab].push(node);
-    });
-    getTableRowData(packsTableData, "technology_ui_groups_tables", (schemaFieldRow) => {
-      const key = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "key"));
-      if (!key) return;
-      const explicitHex = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "colour_hex"));
-      const red = parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "colour_red"), 0);
-      const green = parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "colour_green"), 0);
-      const blue = parseOptionalNumber(getSchemaFieldValue(schemaFieldRow, "colour_blue"), 0);
-      const colourHex =
-        explicitHex ??
-        [red, green, blue]
-          .map((component) => Math.max(0, Math.min(255, component)).toString(16).padStart(2, "0"))
-          .join("")
-          .toUpperCase();
-      uiGroupsByKey[key] = {
-        key,
-        colourRed: red,
-        colourGreen: green,
-        colourBlue: blue,
-        colourHex,
-        optionalBackgroundImage: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "optional_background_image")),
-        optionalDisplayName: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "optional_display_name")),
-        optionalDisplayDescription: parseOptionalString(
-          getSchemaFieldValue(schemaFieldRow, "optional_display_desctiption") ??
-            getSchemaFieldValue(schemaFieldRow, "optional_display_description"),
-        ),
-      };
-    });
-    getTableRowData(packsTableData, "technology_ui_groups_to_technology_nodes_junctions_tables", (schemaFieldRow) => {
-      const groupKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "tech_ui_group"));
-      const topLeftNode = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "top_left_node"));
-      const bottomRightNode = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "bottom_right_node"));
-      if (!groupKey || !topLeftNode || !bottomRightNode) return;
-      uiGroupBoundsByKey[groupKey] = {
-        groupKey,
-        topLeftNode,
-        bottomRightNode,
-        optionalTopRightNode: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "optional_top_right_node")),
-        optionalBottomLeftNode: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "optional_bottom_left_node")),
-      };
-    });
-    getTableRowData(packsTableData, "technologies_tables", (schemaFieldRow) => {
-      const key = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "key"));
-      if (!key) return;
-      const iconName = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "icon_name"));
-      technologiesByKey[key] = {
-        key,
-        iconName,
-        isHidden: parseOptionalBool(getSchemaFieldValue(schemaFieldRow, "is_hidden"), false),
-        buildingLevel: normalizeTechnologyBuildingLevel(
-          parseOptionalString(getSchemaFieldValue(schemaFieldRow, "building_level")),
-        ),
-      };
-      technologyRowsByKey[key] = schemaRowToRecord(schemaFieldRow);
-    });
-    const effectsForTech: Record<string, { icon?: string }> = {};
-    getTableRowData(packsTableData, "effects_tables", (schemaFieldRow) => {
-      const key = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "effect"));
-      const icon = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "icon"));
-      if (key) effectsForTech[key] = { icon };
-    });
-    const technologyToEffectsByKey: Record<string, Record<string, { effectKey: string; value?: string }>> = {};
-    const technologyEffectScopesByKey: Record<string, string> = {};
-    getTableRowData(packsTableData, "technology_effects_junction_tables", (schemaFieldRow) => {
-      const techKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "technology"));
-      const effectKey = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "effect"));
-      if (!techKey || !effectKey) return;
-      const effectScope = parseOptionalString(getSchemaFieldValue(schemaFieldRow, "effect_scope"));
-      if (!technologyToEffectsByKey[techKey]) technologyToEffectsByKey[techKey] = {};
-      technologyToEffectsByKey[techKey][effectKey] = {
-        effectKey,
-        value: parseOptionalString(getSchemaFieldValue(schemaFieldRow, "value")),
-      };
-      if (effectScope && !technologyEffectScopesByKey[effectKey]) {
-        technologyEffectScopesByKey[effectKey] = effectScope;
-      }
-      if (!technologyEffectRowsByKey[techKey]) technologyEffectRowsByKey[techKey] = {};
-      technologyEffectRowsByKey[techKey][effectKey] = schemaRowToRecord(schemaFieldRow);
-    });
-    const technologyToEffects: Record<string, { effectKey: string; value?: string }[]> = Object.fromEntries(
-      Object.entries(technologyToEffectsByKey).map(([techKey, effectsByKey]) => [techKey, Object.values(effectsByKey)]),
-    );
-    const techIconPaths = Array.from(
-      new Set(
-        Object.values(technologiesByKey)
-          .map((tech) => getTechnologyIconPath(tech.iconName))
-          .filter((iconPath): iconPath is string => !!iconPath),
-      ).values(),
-    );
-    // Every technology icon the game and the enabled mods ship, so the editor's picker can offer one
-    // the current tree does not use. Vanilla's come from the file index rather than from indexing the
-    // vanilla packs, which is what the whole vanilla set used to be read for.
-    const isTechnologyIconPath = (iconPath: string) =>
-      iconPath.toLowerCase().startsWith(TECHNOLOGY_ICON_PREFIX) && TECHNOLOGY_ICON_EXTENSION.test(iconPath);
-    const vanillaIndex = await getVanillaPackIndex();
-    const allTechnologyIconPaths = Array.from(
-      new Set(
-        (vanillaIndex
-          ? [...collectVanillaFilesUnderPrefix(vanillaIndex, TECHNOLOGY_ICON_PREFIX).keys()]
-          : vanillaPacks.flatMap((pack) => pack.packedFiles.map((packedFile) => packedFile.name))
-        )
-          .concat(orderedModPacks.flatMap((pack) => pack.packedFiles.map((packedFile) => packedFile.name)))
-          .filter(isTechnologyIconPath),
-      ).values(),
-    );
-    const effectIconPaths = Array.from(
-      new Set(
-        Object.values(technologyToEffects)
-          .flat()
-          .map((effect) => effectsForTech[effect.effectKey]?.icon)
-          .filter((icon): icon is string => !!icon)
-          .map((icon) => `ui\\campaign ui\\effect_bundles\\${icon}`),
-      ).values(),
-    );
-    const iconPaths = Array.from(new Set([...techIconPaths, ...allTechnologyIconPaths, ...effectIconPaths]).values());
-    // Mod packs are ordered from highest to lowest load priority. Put them before the vanilla
-    // lookup because getLocById intentionally returns the first matching localization.
-    const locs = {
-      ...getLocsFromPacks(orderedModPacks, getLocsTrie),
-      ...(await getVanillaLocLookup(getVanillaLocalisationPackPaths(dataFolder))),
-    };
-    // The table packs hold hardly any of these, so the packs the icons are read out of are resolved
-    // separately and indexed only if they turn out to carry one.
-    const vanillaIconPacks = await getIconPacks((await findVanillaPacksHoldingIcons(iconPaths)) ?? vanillaPacksToRead);
-    const iconPacks = vanillaIconPacks
-      .concat(vanillaPacks.filter((pack) => !vanillaIconPacks.includes(pack)))
-      .concat(orderedModPacks);
-    const icons = iconPaths.length > 0 ? await loadIconsFromPacks(iconPacks, iconPaths) : {};
-    const iconGeneration = registerIconAssets(icons);
-    // Every technology table has been read into the structures above, and the result is held in
-    // `cachedTechnologyData` for as long as it stays valid, so nothing below the row extraction
-    // touches the rows again: the icon paths come from the file index, and the locs from the loc
-    // cache. Only the packs that were parsed are released; the icon packs never were.
-    releaseParsedTables(orderedPacks, tablesToRead);
-    return {
-      setsByKey,
-      setRowsByKey,
-      nodesByKey,
-      linksByKey,
-      uiTabsByKey,
-      uiTabToNodes,
-      uiGroupsByKey,
-      uiGroupBounds: Object.values(uiGroupBoundsByKey),
-      technologiesByKey,
-      nodeRowsByKey,
-      linkRowsByKey,
-      technologyRowsByKey,
-      technologyEffectRowsByKey,
-      technologyEffectScopesByKey,
-      locs,
-      icons,
-      iconGeneration,
-      technologyToEffects,
-      effectsForTech,
-    };
+  /**
+   * The technology model lives in the Rust backend; this is its handle (the signature every tech command passes back
+   * and the icon asset generation the URLs carry), kept under the key of the mods, game, language and English option it
+   * was built for. Saves, language and mod changes drop it; the backend answers a rebuild with the same signature from
+   * memory.
+   */
+  type TechnologyHandle = { key: string; signature: string; iconGeneration: number };
+  let technologyHandle: TechnologyHandle | undefined;
+  const invalidateTechnologyData = () => {
+    technologyHandle = undefined;
   };
-  /** As for the other two: buildTechnologyData releases rows a second build beside it would need. */
+  /** One technology build at a time: the model in the backend is replaced by a build for other mods. */
   const technologyDataBuilds = createSerializedBuilds();
-  const ensureTechnologyData = async () => {
+  const ensureTechnologyHandle = async (): Promise<TechnologyHandle | undefined> => {
     const cacheKey = getTechnologyDataCacheKey();
-    if (cachedTechnologyData && cachedTechnologyDataKey == cacheKey) return cachedTechnologyData;
+    if (technologyHandle?.key === cacheKey) return technologyHandle;
     return technologyDataBuilds.run(cacheKey, async () => {
-      // The build this one queued behind may have produced exactly what it was about to read packs for.
-      if (cachedTechnologyData && cachedTechnologyDataKey == cacheKey) return cachedTechnologyData;
-      cachedTechnologyData = await buildTechnologyData();
-      cachedTechnologyDataKey = cacheKey;
-      return cachedTechnologyData;
+      // The build this one queued behind may have produced exactly what it was about to build.
+      if (technologyHandle?.key === cacheKey) return technologyHandle;
+      const inputs = await prepareBackendBuildInputs(
+        [...appData.enabledMods],
+        techTablePathPrefixes((tableName) => resolveTable(tableName)),
+        techCoreCacheRelativePath,
+      );
+      if (!inputs) return undefined;
+      const result = await createMainCommands().techBuild(
+        buildTechBuildArgs({ ...inputs, useEnglishLocalizations: !!appData.isUsingEnglishLocalizations }),
+      );
+      const iconGeneration = (await readIconLoadsFromPacks(result.iconLoadPlan)) ?? 0;
+      technologyHandle = { key: cacheKey, signature: result.signature, iconGeneration };
+      return technologyHandle;
     });
   };
+  /** Runs a call against the current model; a model the backend lost is rebuilt once and the call repeated. */
+  const runTechnologyCall = async <T>(call: (handle: TechnologyHandle) => Promise<T>): Promise<T | undefined> => {
+    const handle = await ensureTechnologyHandle();
+    if (!handle) return undefined;
+    try {
+      return await call(handle);
+    } catch (error) {
+      if (!isTechModelGone(error)) throw error;
+      if (technologyHandle === handle) technologyHandle = undefined;
+      const rebuilt = await ensureTechnologyHandle();
+      return rebuilt ? await call(rebuilt) : undefined;
+    }
+  };
+  const queryTechnology = (handle: TechnologyHandle, kind: string, keys?: string[]) =>
+    createMainCommands().techQuery({ signature: handle.signature, kind, ...(keys ? { keys } : {}) });
+  /**
+   * What `saveTechnologyPack` / `saveTechnologyChanges` read of the model: the row records, effect lookups, tabs,
+   * groups, the used unique indexes and the original texts of every technology, in the shape of the old in-process
+   * maps. Loaded once per save (a save is rare and these are a few thousand small rows).
+   */
+  const loadTechnologySaveView = async (handle: TechnologyHandle) => {
+    const [sets, setRows, nodeRows, linkRows, technologyRows, effectRows, effectScopes, technologyToEffects] =
+      await Promise.all([
+        getMainBackend().command("tech_node_sets", JSON.stringify({ signature: handle.signature }), null),
+        queryTechnology(handle, "setRows"),
+        queryTechnology(handle, "nodeRows"),
+        queryTechnology(handle, "linkRows"),
+        queryTechnology(handle, "technologyRows"),
+        queryTechnology(handle, "effectRows"),
+        queryTechnology(handle, "effectScopes"),
+        queryTechnology(handle, "technologyToEffects"),
+      ]);
+    const [uiTabToNodes, uiGroups, uniqueIndexes] = await Promise.all([
+      queryTechnology(handle, "uiTabToNodes"),
+      queryTechnology(handle, "uiGroups"),
+      queryTechnology(handle, "usedUniqueIndexes"),
+    ]);
+    const technologyRowsByKey = technologyRows.rows ?? {};
+    const locKeys = Object.keys(technologyRowsByKey).flatMap((key) => [
+      `technologies_onscreen_name_${key}`,
+      `technologies_short_description_${key}`,
+      `technologies_long_description_${key}`,
+    ]);
+    const locs = (await queryTechnology(handle, "locs", locKeys)).locs ?? {};
+    return {
+      setsByKey: Object.fromEntries(
+        (JSON.parse(sets) as TechnologyNodeSetSummary[]).map((nodeSet) => [nodeSet.key, nodeSet]),
+      ),
+      setRowsByKey: setRows.rows ?? {},
+      nodesByKey: nodeRows.rows ?? {},
+      nodeRowsByKey: nodeRows.rows ?? {},
+      linkRowsByKey: linkRows.rows ?? {},
+      technologyRowsByKey,
+      technologyEffectRowsByKey: effectRows.effectRows ?? {},
+      technologyEffectScopesByKey: effectScopes.effectScopes ?? {},
+      technologyToEffects: Object.fromEntries(
+        Object.entries(technologyToEffects.technologyToEffects ?? {}).map(([technologyKey, effects]) => [
+          technologyKey,
+          effects.map((effect) => ({ effectKey: effect.effectKey, value: effect.value ?? undefined })),
+        ]),
+      ),
+      uiTabToNodes: uiTabToNodes.uiTabToNodes ?? {},
+      uiGroupsByKey: (uiGroups.uiGroups ?? {}) as Record<string, TechnologyUiGroupData>,
+      usedUniqueIndexes: new Set(uniqueIndexes.uniqueIndexes ?? []),
+      /** `resolveTechnologyLoc`: the text with `{{tr:}}` resolved, for the keys of every technology. */
+      resolveTechnologyLoc: (locId: string): string | undefined => locs[locId],
+    };
+  };
+  type TechnologySaveView = Awaited<ReturnType<typeof loadTechnologySaveView>>;
+  const getTechnologySaveView = async (): Promise<TechnologySaveView | undefined> =>
+    runTechnologyCall((handle) => loadTechnologySaveView(handle));
 
   // --- Campaign map ----------------------------------------------------------
   const getEsfMapSignature = async (enabledMods: Mod[], campaignName: string | undefined): Promise<string> => {
@@ -7668,8 +7362,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         mainWindow?.webContents.send("fromAppConfig", appState);
         const nextUseEnglishLocalizations = !!appState.isUsingEnglishLocalizations;
         if (appData.isUsingEnglishLocalizations !== nextUseEnglishLocalizations) {
-          cachedTechnologyData = undefined;
-          cachedTechnologyDataKey = undefined;
+          invalidateTechnologyData();
         }
         appData.isUsingEnglishLocalizations = nextUseEnglishLocalizations;
         console.log("appState.currentLanguage:", appState.currentLanguage);
@@ -8986,196 +8679,42 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return { success: false, error: err.message || String(err) };
     }
   });
-  ipcMain.handle("getTechnologyNodeSets", async () => {
-    const technologyData = await ensureTechnologyData();
-    if (!technologyData) return [];
-    return Object.values(technologyData.setsByKey).sort((firstSet, secondSet) =>
-      collator.compare(firstSet.localizedName || firstSet.key, secondSet.localizedName || secondSet.key),
+  /** The three technology reads answer the backend's JSON text, which the preload parses (main never parses it). */
+  ipcMain.handle("getTechnologyNodeSets", async (): Promise<string> => {
+    return (
+      (await runTechnologyCall((handle) =>
+        getMainBackend().command("tech_node_sets", JSON.stringify({ signature: handle.signature }), null),
+      )) ?? "[]"
     );
   });
-  ipcMain.handle("getTechnologyTree", async (event, setKey: string) => {
-    const technologyData = await ensureTechnologyData();
-    if (!technologyData) return undefined;
-    const technologySet = technologyData.setsByKey[setKey];
-    if (!technologySet) return undefined;
-    const nodesInSet = Object.values(technologyData.nodesByKey).filter((node) => node.setKey == setKey);
-    const nodeSet = new Set(nodesInSet.map((node) => node.nodeKey));
-    const getLoc = (locId: string) => getLocById(technologyData.locs, locId);
-    const resolveTechnologyLoc = (locId: string) => {
-      const localized = getLoc(locId);
-      return resolveTextReplacements(localized, getLoc) || localized;
-    };
-    const mapEffectsForTechnology = (technologyKey: string): TechEffect[] => {
-      const rawEffects = technologyData.technologyToEffects[technologyKey] || [];
-      return rawEffects.map((effect) => {
-        const iconFile = technologyData.effectsForTech[effect.effectKey]?.icon;
-        const effectIconPath = iconFile ? `ui\\campaign ui\\effect_bundles\\${iconFile}` : undefined;
-        return {
-          effectKey: effect.effectKey,
-          localizedKey: formatEffectLocalization(effect.effectKey, effect.value, getLoc),
-          value: effect.value,
-          icon: iconFile,
-          iconData:
-            effectIconPath && technologyData.icons[effectIconPath]
-              ? iconAssetUrl(technologyData.iconGeneration, effectIconPath)
-              : undefined,
-        };
-      });
-    };
-    const nodes: TechnologyNodeData[] = nodesInSet.map((node) => {
-      const technology = technologyData.technologiesByKey[node.technologyKey];
-      const iconPath = getTechnologyIconPath(technology?.iconName);
-      return {
-        nodeKey: node.nodeKey,
-        technologyKey: node.technologyKey,
-        setKey: node.setKey,
-        tier: node.tier,
-        indent: node.indent,
-        requiredParents: node.requiredParents,
-        campaignKey: node.campaignKey,
-        factionKey: node.factionKey,
-        pixelOffsetX: node.pixelOffsetX,
-        pixelOffsetY: node.pixelOffsetY,
-        researchPointsRequired: node.researchPointsRequired,
-        optionalUiGroup: node.optionalUiGroup,
-        localizedName: resolveTechnologyLoc(`technologies_onscreen_name_${node.technologyKey}`) || node.technologyKey,
-        shortDescription: resolveTechnologyLoc(`technologies_short_description_${node.technologyKey}`),
-        longDescription: resolveTechnologyLoc(`technologies_long_description_${node.technologyKey}`),
-        iconPath,
-        iconData:
-          iconPath && technologyData.icons[iconPath]
-            ? iconAssetUrl(technologyData.iconGeneration, iconPath)
-            : undefined,
-        isHidden: technology?.isHidden || false,
-        buildingLevel: technology?.buildingLevel,
-        effects: mapEffectsForTechnology(node.technologyKey),
-      };
-    });
-    const allTechnologies: TechnologyCatalogEntry[] = Object.values(technologyData.technologiesByKey)
-      .map((technology) => {
-        const iconPath = getTechnologyIconPath(technology.iconName);
-        const technologyRow = technologyData.technologyRowsByKey[technology.key] || {};
-        return {
-          key: technology.key,
-          localizedName: resolveTechnologyLoc(`technologies_onscreen_name_${technology.key}`) || technology.key,
-          researchPointsRequired: parseOptionalNumber(technologyRow.research_points_required, 0),
-          buildingLevel: technology.buildingLevel,
-          shortDescription: resolveTechnologyLoc(`technologies_short_description_${technology.key}`),
-          longDescription: resolveTechnologyLoc(`technologies_long_description_${technology.key}`),
-          iconPath,
-          iconData:
-            iconPath && technologyData.icons[iconPath]
-              ? iconAssetUrl(technologyData.iconGeneration, iconPath)
-              : undefined,
-          isHidden: technology.isHidden,
-          effects: mapEffectsForTechnology(technology.key),
-        };
-      })
-      .sort((firstTechnology, secondTechnology) =>
-        collator.compare(
-          firstTechnology.localizedName || firstTechnology.key,
-          secondTechnology.localizedName || secondTechnology.key,
-        ),
-      );
-    const allTechnologyIcons: TechnologyIconEntry[] = Object.entries(technologyData.icons)
-      .filter(([iconPath]) => iconPath.toLowerCase().startsWith("ui\\campaign ui\\technologies\\"))
-      .map(([path]) => ({
-        path,
-        name: path.replace("ui\\campaign ui\\technologies\\", "").replace(/\.(png|jpg|jpeg)$/i, ""),
-        iconData: iconAssetUrl(technologyData.iconGeneration, path),
-      }))
-      .sort((firstIcon, secondIcon) => collator.compare(firstIcon.name, secondIcon.name));
-    const allEffectKeys = new Set<string>([
-      ...Object.keys(technologyData.effectsForTech),
-      ...Object.values(technologyData.technologyToEffects)
-        .flat()
-        .map((effect) => effect.effectKey),
-    ]);
-    const allEffects: TechEffect[] = [...allEffectKeys]
-      .map((effectKey) => {
-        const iconFile = technologyData.effectsForTech[effectKey]?.icon;
-        const effectIconPath = iconFile ? `ui\\campaign ui\\effect_bundles\\${iconFile}` : undefined;
-        return {
-          effectKey,
-          localizedKey: getRawEffectLocalization(effectKey, getLoc),
-          icon: iconFile,
-          iconData:
-            effectIconPath && technologyData.icons[effectIconPath]
-              ? iconAssetUrl(technologyData.iconGeneration, effectIconPath)
-              : undefined,
-        };
-      })
-      .sort((firstEffect, secondEffect) =>
-        collator.compare(
-          firstEffect.localizedKey || firstEffect.effectKey,
-          secondEffect.localizedKey || secondEffect.effectKey,
-        ),
-      );
-    const links = Object.values(technologyData.linksByKey).filter(
-      (link) => nodeSet.has(link.parentKey) && nodeSet.has(link.childKey),
+  ipcMain.handle("getTechnologyTree", async (event, setKey: string): Promise<string | undefined> => {
+    return runTechnologyCall((handle) =>
+      getMainBackend().command(
+        "tech_tree",
+        JSON.stringify({ signature: handle.signature, setKey, iconGeneration: handle.iconGeneration }),
+        null,
+      ),
     );
-    const uiTabToNodes: Record<string, string[]> = {};
-    const uiTabs = Object.values(technologyData.uiTabsByKey)
-      .filter((uiTab) => {
-        const nodesForTab = technologyData.uiTabToNodes[uiTab.key] || [];
-        const filteredNodes = nodesForTab.filter((nodeKey) => nodeSet.has(nodeKey));
-        if (filteredNodes.length < 1) return false;
-        uiTabToNodes[uiTab.key] = filteredNodes;
-        return true;
-      })
-      .sort((firstTab, secondTab) => firstTab.sortOrder - secondTab.sortOrder)
-      .map((uiTab) => ({
-        ...uiTab,
-        localizedName:
-          uiTab.localizedName ||
-          getLocById(technologyData.locs, `technology_ui_tabs_localised_name_${uiTab.key}`) ||
-          uiTab.key,
-        tooltipString:
-          uiTab.tooltipString || getLocById(technologyData.locs, `technology_ui_tabs_tooltip_string_${uiTab.key}`),
-      }));
-    const relevantGroupKeys = new Set(
-      nodesInSet
-        .map((node) => node.optionalUiGroup)
-        .filter((uiGroupKey): uiGroupKey is string => !!uiGroupKey && uiGroupKey.trim() !== ""),
+  });
+  /** Identifies the model the tree and catalog requests are answered from; the renderer keys its catalog cache by it. */
+  ipcMain.handle("getTechnologyModelKey", async (): Promise<string | undefined> => {
+    return runTechnologyCall(async (handle) => `${handle.signature}:${handle.iconGeneration}`);
+  });
+  /** The set-independent lists (technologies, technology icons, effects); the renderer fetches them once per model. */
+  ipcMain.handle("getTechnologyCatalog", async (): Promise<string | undefined> => {
+    return runTechnologyCall((handle) =>
+      getMainBackend().command(
+        "tech_catalog",
+        JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
+        null,
+      ),
     );
-    for (const bounds of technologyData.uiGroupBounds) {
-      if (nodeSet.has(bounds.topLeftNode) || nodeSet.has(bounds.bottomRightNode)) {
-        relevantGroupKeys.add(bounds.groupKey);
-      }
-    }
-    const uiGroups = Object.values(technologyData.uiGroupsByKey)
-      .filter((uiGroup) => relevantGroupKeys.has(uiGroup.key))
-      .map((uiGroup) => ({
-        ...uiGroup,
-        optionalDisplayName:
-          uiGroup.optionalDisplayName ||
-          getLocById(technologyData.locs, `technology_ui_groups_optional_display_name_${uiGroup.key}`),
-        optionalDisplayDescription:
-          uiGroup.optionalDisplayDescription ||
-          getLocById(technologyData.locs, `technology_ui_groups_optional_display_desctiption_${uiGroup.key}`),
-      }));
-    const uiGroupBounds = technologyData.uiGroupBounds.filter((bounds) => {
-      if (!relevantGroupKeys.has(bounds.groupKey)) return false;
-      return nodeSet.has(bounds.topLeftNode) && nodeSet.has(bounds.bottomRightNode);
-    });
-    return {
-      set: technologySet,
-      nodes,
-      links,
-      uiTabs,
-      uiTabToNodes,
-      uiGroups,
-      uiGroupBounds,
-      allTechnologies,
-      allTechnologyIcons,
-      allEffects,
-    } as TechnologyTreePayload;
   });
   ipcMain.handle("saveTechnologyPack", async (event, data: SaveTechnologyPackPayload) => {
     try {
       const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
       if (!dataFolder) return { success: false, error: "Data folder not found" };
-      const technologyData = await ensureTechnologyData();
+      const technologyData = await getTechnologySaveView();
       if (!technologyData) return { success: false, error: "Technology data could not be loaded" };
       if (!data.packName?.trim()) return { success: false, error: "Pack name is required" };
       const defaultModdersPrefix = normalizeGeneratedPrefix(appData.moddersPrefix);
@@ -9209,7 +8748,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const sourceSetExists = !!technologyData.setsByKey[data.setKey];
       const shouldWriteNodeSet = shouldCloneNodeSet || !sourceSetExists;
       const shouldCloneTechnologies = !!data.cloneTechnologies;
-      const usedTechnologyUniqueIndexes = buildUsedTechnologyUniqueIndexes(technologyData.technologyRowsByKey);
+      const usedTechnologyUniqueIndexes = technologyData.usedUniqueIndexes;
       const finalPackName = data.packName.endsWith(".pack") ? data.packName : `${data.packName}.pack`;
       const packPath = nodePath.join(data.packDirectory || dataFolder, finalPackName);
       const nodeKeyTemplate = data.nodeKeyTemplate?.trim() || "${prefix}_tech_node_${nodeSet}_${row}_${column}";
@@ -9621,11 +9160,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 : left.effectKey.localeCompare(right.effectKey),
             ),
         );
-      const getLoc = (locId: string) => getLocById(technologyData.locs, locId);
-      const resolveTechnologyLoc = (locId: string) => {
-        const localized = getLoc(locId);
-        return resolveTextReplacements(localized, getLoc) || localized;
-      };
+      const resolveTechnologyLoc = technologyData.resolveTechnologyLoc;
       const getOriginalTechnologyDisplayName = (technologyKey: string) =>
         resolveTechnologyLoc(`technologies_onscreen_name_${technologyKey}`) || technologyKey;
       const getOriginalTechnologyShortDescription = (technologyKey: string) =>
@@ -9780,8 +9315,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       if (packFiles.length < 1) return { success: false, error: "No technology data to save" };
       await writePack(packFiles, packPath);
-      cachedTechnologyData = undefined;
-      cachedTechnologyDataKey = undefined;
+      invalidateTechnologyData();
       return {
         success: true,
         packPath,
@@ -9800,9 +9334,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
       if (!dataFolder) return { success: false, error: "Data folder not found" };
-      const technologyData = await ensureTechnologyData();
+      const technologyData = await getTechnologySaveView();
       if (!technologyData) return { success: false, error: "Technology data could not be loaded" };
-      const usedTechnologyUniqueIndexes = buildUsedTechnologyUniqueIndexes(technologyData.technologyRowsByKey);
+      const usedTechnologyUniqueIndexes = technologyData.usedUniqueIndexes;
       const defaultModdersPrefix = normalizeGeneratedPrefix(appData.moddersPrefix);
       const generationTimestamp = Date.now().toString();
       const resolveGenerationTemplate = (
@@ -10297,8 +9831,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       if (packFiles.length < 1) return { success: false, error: "No technology changes detected" };
       await writePack(packFiles, packPath);
-      cachedTechnologyData = undefined;
-      cachedTechnologyDataKey = undefined;
+      invalidateTechnologyData();
       return {
         success: true,
         packPath,
@@ -10580,8 +10113,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     console.log("requestLanguageChange:", language);
     await i18n.changeLanguage(language);
     appData.currentLanguage = language as SupportedLanguage;
-    cachedTechnologyData = undefined;
-    cachedTechnologyDataKey = undefined;
+    invalidateTechnologyData();
     windows.mainWindow?.webContents.send("setCurrentLanguage", language);
     windows.skillsWindow?.webContents.send("setCurrentLanguage", language);
     windows.viewerWindow?.webContents.send("setCurrentLanguage", language);
