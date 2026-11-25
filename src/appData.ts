@@ -1,163 +1,17 @@
 import { Pack, PackCollisions, PackedFile } from "./packFileTypes";
-import { NodeLinks, NodeSkill, SkillAndIcons } from "./skills";
 import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGames";
 import { emptyGameConfig } from "./config/migrateAppConfig";
-import type { SkillSetCultureSources } from "./skillsData/cultures";
-import Trie, { type KeyedLookup } from "./utility/trie";
-import type { AssetBytes } from "./assetProtocol";
 
 interface AppData {
+  /**
+   * The skills model lives in the Rust backend; this is its handle: the signature every skills command passes back,
+   * the icon asset generation the tree URLs carry and the tree the first build selects.
+   */
   skillsData?: {
-    subtypesToSet: Record<string, string[]>;
-    subtypeAndSets: {
-      key: string;
-      agentSubtype: string;
-      agentKey: string;
-      campaignKey: string;
-      factionKey: string;
-      subculture: string;
-      forArmy: string;
-      forNavy: string;
-    }[];
-    skillSetCultureSources: SkillSetCultureSources;
-    setToNodes: Record<string, string[]>;
-    nodeLinks: NodeLinks;
-    nodeToSkill: Record<string, NodeSkill>;
-    skillsToEffects: Record<string, Effect[]>;
-    skills: SkillAndIcons;
-    skillsToAutoUnlocks: Record<string, SkillAutoUnlock[]>;
-    /** Image paths keyed by the tag `[[img:tag]]` draws, from `ui_tagged_images_tables`. */
-    uiTaggedImages: Record<string, string>;
-    /** The unit attribute keys each effect grants, from `effect_bonus_value_unit_attribute_junctions_tables`. */
-    effectToUnitAttributes: Record<string, string[]>;
-    locs: Record<string, KeyedLookup<string>>;
-    /** The icon files themselves. The renderer gets asset protocol URLs pointing at these. */
-    icons: Record<string, AssetBytes>;
-    /** The generation these icons were registered under, which their URLs carry. */
+    signature: string;
     iconGeneration: number;
-    effectsToEffectData: Record<string, EffectData>;
-    nodeToSkillLocks: NodeToSkillLocks;
-    skillsDataPackPaths: string[];
-    effectToUnitAbilityEnables: Record<string, AbilityEnableMapping[]>;
-    unitAbilitiesByKey: Record<
-      string,
-      {
-        key: string;
-        iconName: string;
-        type: string;
-        sourceType: string;
-        overpowerOption?: string;
-      }
-    >;
-    unitSpecialAbilitiesByKey: Record<
-      string,
-      {
-        key: string;
-        targetInterceptRange: number;
-        rechargeTime: number;
-        activeTime: number;
-        effectRange: number;
-        affectSelf: boolean;
-        numEffectedFriendlyUnits: number;
-        numEffectedEnemyUnits: number;
-        targetFriends: boolean;
-        targetEnemies: boolean;
-        targetSelf: boolean;
-        manaCost: number;
-        miscastChance: number;
-        minRange: number;
-        activatedProjectile?: string;
-        bombardment?: string;
-        vortex?: string;
-      }
-    >;
-    bombardmentsByKey: Record<
-      string,
-      {
-        key: string;
-        numProjectiles: number;
-        projectileType: string;
-      }
-    >;
-    projectilesByKey: Record<
-      string,
-      {
-        key: string;
-        damage: number;
-        apDamage: number;
-        projectileNumber: number;
-        explosionType?: string;
-        spawnedVortex?: string;
-      }
-    >;
-    explosionsByKey: Record<
-      string,
-      {
-        key: string;
-        detonationDamage: number;
-        detonationDamageAp: number;
-        detonationRadius: number;
-        detonationDuration: number;
-      }
-    >;
-    vortexesByKey: Record<
-      string,
-      {
-        key: string;
-        damage: number;
-        damageAp: number;
-        duration: number;
-        goalRadius: number;
-        startRadius: number;
-        movementSpeed: number;
-        numVortexes: number;
-      }
-    >;
-    abilityToPhaseIds: Record<string, string[]>;
-    phasesById: Record<
-      string,
-      {
-        id: string;
-        damageAmount: number;
-        maxDamagedEntities: number;
-        hpChangeFrequency: number;
-        duration: number;
-        fatigueChangeRatio: number;
-        affectsAllies: boolean;
-        affectsEnemies: boolean;
-      }
-    >;
-    phaseStatEffectsByPhaseId: Record<
-      string,
-      {
-        stat: string;
-        value: number;
-        how: string;
-      }[]
-    >;
-    uiUnitStatIconsByStat: Record<string, string>;
-    kvDirectDamageMinUnary: number;
-    kvDirectDamageLarge: number;
-    abilityToAdditionalUiEffectKeys: Record<string, string[]>;
-    additionalUiEffectsByKey: Record<
-      string,
-      {
-        key: string;
-        sortOrder: number;
-        effectState: string;
-      }
-    >;
-    abilityToGroupKeys: Record<string, string[]>;
-    specialAbilityGroupsByKey: Record<
-      string,
-      {
-        key: string;
-        iconPath: string;
-        /** Whether the group pools spells from several lores, such as a character's spell list, rather than being one lore. */
-        isComposite?: boolean;
-      }
-    >;
-    abilityToAutoDeactivateFlags: Record<string, string[]>;
+    defaultSubtype?: string;
+    defaultIndex: number;
   };
 
   // gamePaths: Record<string, string>;
@@ -225,7 +79,8 @@ interface AppData {
   openViewerPackPaths: string[];
   /** Which of those is in front, for the native window title. */
   activeViewerPackPath?: string;
-  queuedSkillsData: SkillsData | undefined;
+  /** The JSON text of the tree to send to the skills views next (the renderer side parses it). */
+  queuedSkillsData: string | undefined;
   lastSkillsSelection?: {
     currentSubtype: string;
     currentSubtypeIndex: number;

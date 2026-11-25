@@ -154,9 +154,11 @@ Legend:
 
 ### Skills and tech trees
 
-- **I** `prefetchSkillsForSubtype`, `getSkillsEditorData`, `saveSkillsPack`, `saveSkillsChanges`, `getTechnologyNodeSets`, `getTechnologyTree`, `saveTechnologyPack`, `saveTechnologyChanges`
+- **I** `prefetchSkillsForSubtype` and `getSkillsEditorData` (since S3b-1 they answer the backend's **JSON text**, never parsed in main; the preload wrappers parse it, so `window.api` still returns the objects), `saveSkillsPack`, `saveSkillsChanges`, `getTechnologyNodeSets`, `getTechnologyTree`, `saveTechnologyPack`, `saveTechnologyChanges`
 - **S** `requestOpenSkillsWindow`, `skillsAreReady`, `requestSkillsData`, `getSkillsForSubtype`, `setSkillsSelection`, `createNewSkillTree`, `setSkillsViewOptions`, `requestOpenTechTreesWindow`, `techTreesAreReady`
-- **E** `setSkillsData`, `setSkillsViewOptions`
+- **E** `setSkillsData` (the payload is the JSON text of the tree since S3b-1; `window.api.setSkillsData` parses it in the preload, `appData.queuedSkillsData` holds the text), `setSkillsViewOptions`
+
+The skills model lives in the Rust backend (`skills_*` commands, `docs/NATIVE.md` S3b-1); main keeps only a handle (`appData.skillsData`: the backend signature, the icon asset generation, the default tree). `appData.lastSkillsDataSignature` is the main-side key (mods, game and language) that decides whether the handle is current. Icon bytes are still read in main: after a build from the load plan, and after every tree, editor or ancillary-tooltip query from the backend's pending-icons queue, before the result reaches a window. `effectRange` of an ability is `null` for "unlimited" (JSON has no `Infinity`).
 
 ### Buildings, ancillaries, campaign map
 

@@ -12,6 +12,9 @@ const getIconData = (
   return fallbackIconData || "";
 };
 
+/** The backend's JSON has no `Infinity`: an unlimited effect range arrives as `null` and shows as it always did. */
+const unlimitedWhenNull = (value: number | null | undefined) => (value === null ? Infinity : value);
+
 const formatNumber = (value: number | undefined, suffix = "") => {
   if (value == undefined) return "";
   if (!Number.isFinite(value)) return "∞";
@@ -321,9 +324,13 @@ const AbilityTooltipCard = ({
             {renderValueWithDiff(ability.stats.range, compareAbility?.stats.range, "m")}
           </Row>
         )}
-        {ability.stats.effectRange != undefined && (
+        {ability.stats.effectRange !== undefined && (
           <Row label={localized.unitViewerTooltipEffectRange || "Effect range"}>
-            {renderValueWithDiff(ability.stats.effectRange, compareAbility?.stats.effectRange, "m")}
+            {renderValueWithDiff(
+              unlimitedWhenNull(ability.stats.effectRange),
+              unlimitedWhenNull(compareAbility?.stats.effectRange),
+              "m",
+            )}
           </Row>
         )}
         {ability.stats.cooldown != undefined && (

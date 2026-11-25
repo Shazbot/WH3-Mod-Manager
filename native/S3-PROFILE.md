@@ -87,3 +87,7 @@ Constraint from the F2 finding (handoff section 5, step 7): keep the response as
 ## Final order (decided at S3a)
 
 S3a = the feature input layer (`whmm-features`) plus the Visuals tab's unit list (done: `docs/NATIVE.md` "S3a"), then skills/tech (S3b), the unit viewer, ancillaries/buildings, the map. Feature disk caches are new Rust formats that keep split (vanilla + per-mod) keys; display-name sorting uses the compat collation approximation; legacy TypeScript parser quirks are fixed in Rust. Measured with this harness (`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=visuals`, see `native/BENCHMARKS.md`): visuals cold 1.97 s -> 0.44 s, warm 0.43 s -> 0.30 s, toggle 0.51 s -> 0.38 s, main-thread blocked time on a cold run 1.6-1.8 s -> 0.23-0.30 s, peak heap 440-770 MB -> 140-160 MB.
+
+## Correction (S3b-1)
+
+The skills cold-build stall is the quadratic `findIndex` dedupes in `getSkillsData` (`effects`, `skills`, `character_skill_nodes`, `character_skill_node_set_items`, the effect junction rows) and the linear `schemaFieldRow.find` field reads, not icon loading. The Rust port (`whmm-features::skills`) replaces the dedupes with hash-indexed upserts.

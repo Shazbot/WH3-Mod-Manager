@@ -228,7 +228,9 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
     isDestroyed: () => false,
   };
   const quiet = (explicit: Record<string, unknown>) =>
-    new Proxy(explicit, { get: (target, property) => (property in target ? target[property as string] : () => undefined) });
+    new Proxy(explicit, {
+      get: (target, property) => (property in target ? target[property as string] : () => undefined),
+    });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
   registerIpcMainListeners(mainWindow as never, false);
   const event = { sender: webContents, reply: () => undefined };
@@ -330,19 +332,21 @@ const drivers: Record<Feature, Driver> = {
     } else {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    // Since S3b-1 the model lives in the Rust backend and the answers are JSON text; the TypeScript build kept the
+    // whole model in `appData.skillsData` and answered objects. Both shapes are read here.
     const data = loaded.appData.skillsData;
-    const subtypes = Object.keys(data.subtypesToSet);
-    const tree = await loaded.call("prefetchSkillsForSubtype", subtypes[0], 0);
+    const firstSubtype = data.defaultSubtype ?? Object.keys(data.subtypesToSet)[0];
+    const treeAnswer = await loaded.call("prefetchSkillsForSubtype", firstSubtype, data.defaultIndex ?? 0);
+    const tree = typeof treeAnswer === "string" ? JSON.parse(treeAnswer) : treeAnswer;
+    const treeBytes = typeof treeAnswer === "string" ? treeAnswer.length : jsonSize(treeAnswer);
     return {
-      json: jsonSize(tree),
+      json: treeBytes,
       detail: {
-        subtypes: subtypes.length,
-        sets: data.subtypeAndSets.length,
-        nodes: Object.keys(data.nodeToSkill).length,
-        skills: Object.keys(data.skills).length,
-        icons: Object.keys(data.icons).length,
-        locEntries: Object.values(data.locs).reduce((sum: number, lookup: any) => sum + (lookup?.size ?? 0), 0),
-        firstTreeJsonBytes: jsonSize(tree),
+        subtypes: tree.subtypes.length,
+        sets: tree.subtypeAndSets.length,
+        skills: tree.currentSkills.length,
+        icons: Object.keys(tree.icons).length,
+        firstTreeJsonBytes: treeBytes,
         sentBytes: loaded.sent.reduce((sum, message) => sum + message.bytes, 0),
       },
     };
@@ -383,7 +387,11 @@ const drivers: Record<Feature, Driver> = {
     });
     return {
       json: jsonSize(catalog) + jsonSize(view),
-      detail: { catalogJsonBytes: jsonSize(catalog), regionViewJsonBytes: jsonSize(view), viewOk: String(view?.success) },
+      detail: {
+        catalogJsonBytes: jsonSize(catalog),
+        regionViewJsonBytes: jsonSize(view),
+        viewOk: String(view?.success),
+      },
     };
   },
   async ancillaries(loaded, mods) {
@@ -393,7 +401,11 @@ const drivers: Record<Feature, Driver> = {
     const detail = first ? await loaded.call("getAncillariesDetail", mods, first.key) : undefined;
     return {
       json: jsonSize(catalog) + jsonSize(detail),
-      detail: { catalogJsonBytes: jsonSize(catalog), detailJsonBytes: jsonSize(detail), detailOk: String(detail?.success) },
+      detail: {
+        catalogJsonBytes: jsonSize(catalog),
+        detailJsonBytes: jsonSize(detail),
+        detailOk: String(detail?.success),
+      },
     };
   },
   async unitviewer(loaded, mods) {
@@ -405,7 +417,11 @@ const drivers: Record<Feature, Driver> = {
     const details = unitKey ? await loaded.call("getUnitViewerDetails", catalog.sessionId, unitKey) : undefined;
     return {
       json: jsonSize(catalog) + jsonSize(details),
-      detail: { catalogJsonBytes: jsonSize(catalog), detailsJsonBytes: jsonSize(details), detailsOk: String(details?.success) },
+      detail: {
+        catalogJsonBytes: jsonSize(catalog),
+        detailsJsonBytes: jsonSize(details),
+        detailsOk: String(details?.success),
+      },
     };
   },
   async visuals(loaded, mods) {

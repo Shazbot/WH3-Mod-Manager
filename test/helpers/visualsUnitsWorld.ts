@@ -11,10 +11,10 @@ import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import type { DBVersion } from "../../src/packFileTypes";
 import { locTable } from "./vanillaCacheSynthetic";
 
-type Row = Record<string, string | number | boolean>;
+export type Row = Record<string, string | number | boolean>;
 export type SchemaFor = (table: string) => DBVersion;
 
-const metadata = {
+export const metadata = {
   game: "wh3" as const,
   byteMask: 3,
   refFileCount: 0,
@@ -44,7 +44,7 @@ const withDefaults = (schema: DBVersion, row: Row): Row => {
   return full;
 };
 
-const table = (schemaFor: SchemaFor, name: string, rows: Row[], file = "data", cut = 0) => {
+export const table = (schemaFor: SchemaFor, name: string, rows: Row[], file = "data", cut = 0) => {
   const schema = schemaFor(name);
   const buffer = serializeDbTable(
     schema,

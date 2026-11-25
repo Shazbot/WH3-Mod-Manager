@@ -281,3 +281,17 @@ Reading: a search that scans every vanilla text file is dominated by reading and
 | toggle (one mod newly enabled) | 514 | 382 | 414 | 254 | 853 MB | 209 MB |
 
 The response is 3,594,121 characters in both. What remains in the Rust figures is the TypeScript side of the handler (vanilla signature, opening the loc and DB caches, the identities and file-list prefill from the TypeScript cache); the unit list itself is built off the main thread and handed over as a JSON string.
+
+## Skills data (S3b-1)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=skills WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: the real `requestSkillsData` event and the first tree through `prefetchSkillsForSubtype`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `980d518f` build, Rust is this change. "Blocked" is the event-loop stall total of the main thread; the peak heap is the JS heap (`heapUsed`), so the Rust model, which lives outside it, is not in the Rust column.
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
+| --- | --- | --- | --- | --- | --- | --- |
+| scratch (no caches at all) | 26,614 | 11,103 | 24,976 | 9,098 | 1,043 MB | 419 MB |
+| cold (vanilla caches only) | 16,416 | 1,795 | 16,193 | 976 | 1,230 MB | 295 MB |
+| warm (feature caches present, new process) | 2,871 | 1,463 | 2,688 | 764 | 1,205 MB | 345 MB |
+| hot (second call, same process) | 163 | 149 | 67 | 76 | 1,055 MB | 316 MB |
+| toggle (one mod newly enabled) | 3,554 | 1,521 | 3,393 | 918 | 1,582 MB | 424 MB |
+
+Reading: the cold 16 s main-thread stall of the TypeScript build is gone (1.8 s, of which about 1 s is the main thread: the load plan reads about 2,000 icon files out of the packs and registers them); scratch is dominated by building the vanilla DB cache, which both sides share. The first tree is 494 KB of JSON text from Rust (the TypeScript number is for another subtype, the first key of its table). Parity details, the TypeScript cold/warm split and the differences are in `docs/NATIVE.md` ("S3b-1").

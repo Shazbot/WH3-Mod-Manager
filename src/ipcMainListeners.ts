@@ -242,7 +242,6 @@ import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { packDataStore } from "./components/viewer/packDataStore";
 import i18n from "./configs/i18next.config";
 import { buildDBIndirectReferences, buildDBReferenceTree, type DBIndirectReferenceCacheContext } from "./DBClone";
-import { buildAbilityTooltipDataForEffects } from "./abilityTooltips";
 import { getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
@@ -331,38 +330,23 @@ import {
   initializeAllSchemaForGame,
 } from "./schema";
 import {
-  addSkillAutoUnlock,
-  appendLocalizationsToSkills,
   formatEffectLocalization,
-  getNodesToParents,
   getRawEffectLocalization,
-  getSkillLockTexts,
-  getSkills,
-  getSubtypesToLocalizedNames,
-  NodeLinks,
-  NodeSkill,
   normalizeSkillIconPath,
-  normalizeTaggedImagePath,
-  pickEffectAttributesForSkills,
-  pickTaggedImagesForSkills,
-  pickTaggedImagesForTexts,
-  pickTreeNodeData,
   resolveTextReplacements,
-  SkillAndIcons,
 } from "./skills";
+import { getLocsFromPacks, loadIconsFromPacks } from "./skillsData/cache";
 import {
-  cloneSkillsDataCore,
-  createEmptySkillsDataCore,
-  getDefaultSkillsSubtype,
-  getLocsFromPacks,
-  getSkillAndEffectIconPaths,
-  getVanillaSkillsDataCoreFromCache,
-  loadIconsFromPacks,
-  pickIconsForSkills,
-  saveVanillaSkillsDataCoreCache,
-} from "./skillsData/cache";
-import { applyModOverlayToSkillsDataCore } from "./skillsData/overlay";
-import { createEmptySkillSetCultureSources, getSkillSetCultureData } from "./skillsData/cultures";
+  backendErrorCode,
+  buildSkillsBuildArgs,
+  buildSkillsHandleKey,
+  groupIconLoadsByPack,
+  isSkillsModelGone,
+  skillsCoreCacheRelativePath,
+  skillsTablePathPrefixes,
+  type SkillsBuildInputs,
+} from "./backend/skills";
+import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
 import {
   clearIconAssets,
   iconAssetUrl,
@@ -1157,20 +1141,6 @@ const sendAssetEditorOpenRequest = async (args: {
   });
 };
 /**
- * Icons a tooltip turned out to need that the feature's initial sweep did not cover.
- *
- * Reads them, adds them to the record and registers them for the asset protocol, returning the
- * generation their URLs have to be built with. Undefined when there was nothing left to read.
- */
-const loadMissingIconsInto = async (icons: Record<string, AssetBytes>, packs: Pack[], iconPaths: string[]) => {
-  const missing = iconPaths.filter((iconPath) => !icons[iconPath]);
-  if (missing.length === 0) return undefined;
-  const loaded = await loadIconsFromPacks(packs, missing);
-  Object.assign(icons, loaded);
-  return registerIconAssets(loaded);
-};
-
-/**
  * The vanilla packs that actually hold one of `iconPaths`, in load order.
  *
  * The skills and technology builds each want a few dozen icons and used to find them by indexing
@@ -1294,11 +1264,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   };
   // Hover prefetches build whole trees on the main thread, so only the newest waits behind the one running.
   const prefetchSkillsQueue = createLatestWinsQueue(
-    async ({ subtype, subtypeIndex }: { subtype: string; subtypeIndex: number }) => {
-      const cachedSkillsData = appData.skillsData;
-      if (!cachedSkillsData) return undefined;
-      return buildSkillsForSubtype(cachedSkillsData, subtype, subtypeIndex);
-    },
+    async ({ subtype, subtypeIndex }: { subtype: string; subtypeIndex: number }) =>
+      requestSkillsTreeJson(subtype, subtypeIndex),
   );
   let vanillaCompressionCsv: string | undefined;
   let vanillaCompressionCsvLoaded = false;
@@ -1541,1317 +1508,224 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mainWindow?.webContents.send("setModData", [...tempModDatas]);
     tempModDatas.splice(0, tempModDatas.length);
   }, 200);
-  const getCachedSkillsSelection = () => {
-    if (!appData.skillsData) return undefined;
-
-    const currentSubtype = appData.lastSkillsSelection?.currentSubtype;
-    const currentSubtypeIndex = appData.lastSkillsSelection?.currentSubtypeIndex ?? 0;
-    if (
-      currentSubtype &&
-      appData.skillsData.subtypesToSet[currentSubtype] &&
-      appData.skillsData.subtypesToSet[currentSubtype][currentSubtypeIndex]
-    ) {
-      return {
-        currentSubtype,
-        currentSubtypeIndex,
-      };
+  /** The vanilla loc cache the skills texts come from, made current here and passed by path (undefined: unavailable). */
+  const getSkillsVanillaLocCachePath = async (game: SupportedGames, dataFolder: string) => {
+    const localPackPaths = getVanillaLocalisationPackPaths(dataFolder);
+    try {
+      const exactPackSet = indexExactVanillaLocPackSet(localPackPaths, game, "gui");
+      const userDataPath = app.getPath("userData");
+      const locReader = await openOrBuildVanillaLocCache({
+        userDataPath,
+        game,
+        packPaths: localPackPaths,
+        sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
+        decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
+        orderFingerprint: exactPackSet.orderFingerprint,
+        packSet: exactPackSet,
+      });
+      return locReader ? getVanillaLocCacheFilePath(userDataPath, game, localPackPaths) : undefined;
+    } catch (error) {
+      console.log("vanilla loc cache: exact source unavailable", error);
+      return undefined;
     }
-
-    const defaultSubtype = getDefaultSkillsSubtype(appData.skillsData.subtypesToSet);
-    if (!defaultSubtype) return undefined;
-
+  };
+  /** The inputs of `skills_build`: the vanilla caches are made current here (TypeScript) and passed by path. */
+  const prepareSkillsBuildInputs = async (mods: Mod[]): Promise<SkillsBuildInputs | undefined> => {
+    const game = appData.currentGame;
+    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+    if (!dataFolder) return undefined;
+    // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
+    getMainBackend();
+    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName[game]);
+    const vanillaDbCacheReader = await getVanillaDbCacheReader();
+    const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
+    const vanillaLocCachePath = await getSkillsVanillaLocCachePath(game, dataFolder);
+    const vanillaIndex = await getVanillaPackIndex();
+    const vanillaPackIndexPath = getVanillaPackIndexFilePath(game);
+    const vanillaPackPaths = getVanillaPackPathsInLoadOrder();
     return {
-      currentSubtype: defaultSubtype,
-      currentSubtypeIndex: 0,
+      game,
+      language: appData.currentLanguage ?? "en",
+      schemaPath: getSchemaFilePath(game),
+      dbPackPath,
+      // The packs the index says hold skills tables (`readVanillaTablePacks`); empty reads `db.pack` alone.
+      vanillaTablePackPaths: vanillaIndex
+        ? selectVanillaPacksHoldingTables(vanillaIndex, skillsTablePathPrefixes(), vanillaPackPaths)
+        : [],
+      vanillaDbCachePath:
+        vanillaDbCacheReader && fsExtra.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+      vanillaLocCachePath,
+      vanillaPackIndexPath: vanillaIndex && fsExtra.existsSync(vanillaPackIndexPath) ? vanillaPackIndexPath : undefined,
+      vanillaPackPaths,
+      sortedMods: sortByNameAndLoadOrder(mods),
+      cachePath: nodePath.join(app.getPath("userData"), skillsCoreCacheRelativePath(game)),
+      appVersion: app.getVersion(),
     };
   };
+  /** Reads icon bytes out of the packs the backend named and registers them for the asset protocol. */
+  const readSkillsIconLoads = async (loads: IconLoad[]) => {
+    if (loads.length === 0) return undefined;
+    const loaded: Record<string, AssetBytes> = {};
+    for (const { packPath, paths } of groupIconLoadsByPack(loads)) {
+      const [pack] = await getIconPacks([packPath]);
+      if (!pack) continue;
+      // Pack entries are named lower case with `\`; a table row can spell the path with capitals or `/`, which the
+      // pack lookup (exact) misses, so the normalised name is tried first and the path as given after.
+      const byKey = new Map(paths.map((iconPath) => [iconPath.replaceAll("/", "\\").toLowerCase(), iconPath]));
+      const found = await loadIconsFromPacks([pack], [...byKey.keys()]);
+      for (const [key, iconPath] of byKey) if (found[key]) loaded[iconPath] = found[key];
+      const stillMissing = paths.filter((iconPath) => !loaded[iconPath]);
+      if (stillMissing.length > 0) Object.assign(loaded, await loadIconsFromPacks([pack], stillMissing));
+    }
+    return registerIconAssets(loaded);
+  };
+  /** Icons a query found for the first time are read before its result reaches a window. */
+  const absorbPendingSkillsIcons = async (handle: NonNullable<typeof appData.skillsData>) => {
+    const { pendingIcons } = await createMainCommands().skillsQuery({
+      signature: handle.signature,
+      kind: "pendingIcons",
+    });
+    const generation = await readSkillsIconLoads(pendingIcons ?? []);
+    if (generation) handle.iconGeneration = generation;
+  };
+  /** A query and the icon read after it run together, so one query never reads the icons another one found. */
+  let skillsModelChain: Promise<unknown> = Promise.resolve();
+  const runSkillsModelCall = <T>(call: (handle: NonNullable<typeof appData.skillsData>) => Promise<T>) => {
+    const run = skillsModelChain.then(async (): Promise<T | undefined> => {
+      const handle = appData.skillsData;
+      if (!handle) return undefined;
+      try {
+        return await call(handle);
+      } catch (error) {
+        if (isSkillsModelGone(error)) {
+          if (appData.skillsData === handle) {
+            appData.skillsData = undefined;
+            appData.lastSkillsDataSignature = undefined;
+          }
+          return undefined;
+        }
+        if (backendErrorCode(error) === "INVALID_ARGS") return undefined;
+        throw error;
+      }
+    });
+    skillsModelChain = run.catch(() => undefined);
+    return run;
+  };
+  const querySkills = (handle: NonNullable<typeof appData.skillsData>, query: Omit<SkillsQueryArgs, "signature">) =>
+    createMainCommands().skillsQuery({ signature: handle.signature, ...query });
+  /** One tree as the JSON text the renderer parses (main never parses it). */
+  const requestSkillsTreeJson = (subtype: string, subtypeIndex: number, requestId?: string) =>
+    runSkillsModelCall(async (handle) => {
+      const json = await getMainBackend().command(
+        "skills_tree",
+        JSON.stringify({
+          signature: handle.signature,
+          subtype,
+          subtypeIndex,
+          iconGeneration: handle.iconGeneration,
+          ...(requestId ? { requestId } : {}),
+        }),
+        null,
+      );
+      await absorbPendingSkillsIcons(handle);
+      return json;
+    });
+  const getCachedSkillsSelection = async () => {
+    const handle = appData.skillsData;
+    if (!handle) return undefined;
+    const currentSubtype = appData.lastSkillsSelection?.currentSubtype;
+    const currentSubtypeIndex = appData.lastSkillsSelection?.currentSubtypeIndex ?? 0;
+    if (currentSubtype) {
+      const info = await querySkills(handle, {
+        kind: "setInfo",
+        subtype: currentSubtype,
+        subtypeIndex: currentSubtypeIndex,
+      }).catch(() => undefined);
+      if (info?.setKey) return { currentSubtype, currentSubtypeIndex };
+    }
+    return handle.defaultSubtype ? { currentSubtype: handle.defaultSubtype, currentSubtypeIndex: 0 } : undefined;
+  };
   /**
-   * One skills build at a time, for the same reason the Unit Viewer has one: the cold path below
-   * fills vanilla rows into the shared packs, uses them across several awaits and releases them at
-   * the end, and it persists a vanilla core cache from what it read.
+   * One skills build at a time: the model in the backend is replaced by a build for other mods.
    */
   const skillsDataBuilds = createSerializedBuilds();
+  const getSkillsDataHandleKey = (mods: Mod[]) =>
+    buildSkillsHandleKey(buildSkillsDataSignature(mods, appData.currentGame), appData.currentLanguage ?? "en");
   const getSkillsData = async (mods: Mod[]) =>
-    skillsDataBuilds.run(buildSkillsDataSignature(mods, appData.currentGame), () => buildSkillsData(mods));
+    skillsDataBuilds.run(getSkillsDataHandleKey(mods), () => buildSkillsData(mods));
   const buildSkillsData = async (mods: Mod[]) => {
     console.log(
       "getSkillsData:",
       mods.map((mod) => mod.name),
     );
-    const skillsDataSignature = buildSkillsDataSignature(mods, appData.currentGame);
-    if (appData.skillsData && appData.lastSkillsDataSignature === skillsDataSignature) {
+    const handleKey = getSkillsDataHandleKey(mods);
+    if (appData.skillsData && appData.lastSkillsDataSignature === handleKey) {
       console.log("getSkillsData: using in-memory cached skills data");
-      const cachedSelection = getCachedSkillsSelection();
+      const cachedSelection = await getCachedSkillsSelection();
       if (cachedSelection) {
         await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex);
       }
       return;
     }
-    const tablesToRead = resolveTable("character_skill_node_set_items_tables").map((table) => `db\\${table}\\`);
-    const effectTablesToRead = resolveTable("character_skill_level_to_effects_junctions_tables").map(
-      (table) => `db\\${table}\\`,
-    );
-    for (const effectTable of effectTablesToRead) {
-      if (!tablesToRead.includes(effectTable)) tablesToRead.push(effectTable);
-    }
-    const nodeLinksTablesToRead = resolveTable("character_skill_node_links_tables").map((table) => `db\\${table}\\`);
-    for (const nodeLinksTable of nodeLinksTablesToRead) {
-      if (!tablesToRead.includes(nodeLinksTable)) tablesToRead.push(nodeLinksTable);
-    }
-    const skillLocksTablesToRead = resolveTable("character_skill_nodes_skill_locks_tables").map(
-      (table) => `db\\${table}\\`,
-    );
-    for (const skillLocksTable of skillLocksTablesToRead) {
-      if (!tablesToRead.includes(skillLocksTable)) tablesToRead.push(skillLocksTable);
-    }
-    const skillTooltipTablesToRead = [
-      "character_skills_to_level_reached_criterias_tables",
-      "ui_tagged_images_tables",
-      "effect_bonus_value_unit_attribute_junctions_tables",
-    ]
-      .flatMap((tableName) => resolveTable(tableName))
-      .map((table) => `db\\${table}\\`);
-    for (const table of skillTooltipTablesToRead) {
-      if (!tablesToRead.includes(table)) tablesToRead.push(table);
-    }
-    const cultureSourceTablesToRead = [
-      "faction_agent_permitted_subtypes_tables",
-      "factions_tables",
-      "cultures_subcultures_tables",
-    ]
-      .flatMap((tableName) => resolveTable(tableName))
-      .map((table) => `db\\${table}\\`);
-    for (const table of cultureSourceTablesToRead) {
-      if (!tablesToRead.includes(table)) tablesToRead.push(table);
-    }
-    const effectBonusValueIdsUnitSetsTablesToRead = resolveTable("effect_bonus_value_ids_unit_sets_tables").map(
-      (table) => `db\\${table}\\`,
-    );
-    for (const effectBonusValueIdsUnitSetsTable of effectBonusValueIdsUnitSetsTablesToRead) {
-      if (!tablesToRead.includes(effectBonusValueIdsUnitSetsTable)) tablesToRead.push(effectBonusValueIdsUnitSetsTable);
-    }
-    const abilityTooltipTablesToRead = [
-      "effect_bonus_value_unit_ability_junctions_tables",
-      "unit_abilities_tables",
-      "unit_special_abilities_tables",
-      "projectile_bombardments_tables",
-      "projectiles_tables",
-      "projectiles_explosions_tables",
-      "battle_vortexs_tables",
-      "_kv_unit_ability_scaling_rules_tables",
-      "special_ability_to_special_ability_phase_junctions_tables",
-      "special_ability_phases_tables",
-      "special_ability_phase_stat_effects_tables",
-      "ui_unit_stats_tables",
-      "unit_abilities_to_additional_ui_effects_juncs_tables",
-      "unit_abilities_additional_ui_effects_tables",
-      "special_ability_groups_to_unit_abilities_junctions_tables",
-      "special_ability_groups_tables",
-      "special_ability_to_auto_deactivate_flags_tables",
-    ];
-    for (const table of abilityTooltipTablesToRead) {
-      for (const resolvedTable of resolveTable(table).map((resolvedTable) => `db\\${resolvedTable}\\`)) {
-        if (!tablesToRead.includes(resolvedTable)) tablesToRead.push(resolvedTable);
-      }
-    }
-    // const effectsTablesToRead = resolveTable("effects_tables").map((table) => `db\\${table}\\`);
-    // for (const effectsTable of effectsTablesToRead) {
-    //   if (!tablesToRead.includes(effectsTable)) tablesToRead.push(effectsTable);
-    // }
-    console.log("RESOLVED tablesToRead:", tablesToRead);
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    if (!dataFolder) return;
-    const vanillaPacksToRead = [...appData.allVanillaPackNames]
-      .filter(
-        (packName) =>
-          packName.startsWith("local_en") ||
-          (!packName.startsWith("audio_") &&
-            !packName.startsWith("local_") &&
-            !packName.startsWith("models") &&
-            !packName.startsWith("movies") &&
-            !packName.startsWith("tile") &&
-            !packName.startsWith("variants") &&
-            !packName.startsWith("warmachines") &&
-            !packName.startsWith("terrain")),
-      )
-      .map((packName) => nodePath.join(dataFolder, packName));
-    const cachedVanillaSkillsCore = await getVanillaSkillsDataCoreFromCache({
-      dataFolder,
-      currentGame: appData.currentGame,
-      userDataPath: app.getPath("userData"),
-    });
-    if (cachedVanillaSkillsCore) {
-      console.log("getSkillsData: using cached vanilla skills core data");
-      if (mods.length > 0) {
-        await readMods(mods, false, true, false, true, tablesToRead, undefined, false);
-      }
-      const vanillaLocs = await getVanillaLocLookup(getVanillaLocalisationPackPaths(dataFolder));
-      const enabledModPacks = appData.packsData.filter((packData) => mods.some((mod) => mod.path == packData.path));
-      const mergedSkillsCore = cloneSkillsDataCore(cachedVanillaSkillsCore);
-      if (mods.length > 0) {
-        const sortedMods = sortByNameAndLoadOrder(mods);
-        const unsortedModPacksTableData = getPacksTableData(enabledModPacks, tablesToRead, true) || [];
-        const orderedModPacksTableData = [] as PackViewData[];
-        // Overlay rows are applied in order and the later row wins. Keep the game's load order
-        // (lowest priority first) so the highest-priority mod remains the final override.
-        for (const mod of sortedMods) {
-          const packTableData = unsortedModPacksTableData.find((ptd) => ptd.packPath == mod.path);
-          if (packTableData) orderedModPacksTableData.push(packTableData);
-        }
-        applyModOverlayToSkillsDataCore(mergedSkillsCore, orderedModPacksTableData, getTableRowData);
-      }
-      // Vanilla first, matching the order these were merged in before: the lookups read the record
-      // in insertion order and take the first hit.
-      const locs = { ...vanillaLocs, ...getLocsFromPacks(enabledModPacks, getLocsTrie) };
-      const skillIconPaths = getSkillAndEffectIconPaths(
-        mergedSkillsCore.skills,
-        mergedSkillsCore.skillsToEffects,
-        mergedSkillsCore.effectsToEffectData,
-      );
-      // Vanilla is read on this path for its icons and nothing else, so only the handful of packs
-      // that hold one gets indexed. The icon paths have to be known first, which is why this sits
-      // below the merge rather than beside the mod read.
-      const vanillaPacks = await getIconPacks(
-        (await findVanillaPacksHoldingIcons(skillIconPaths)) ?? vanillaPacksToRead,
-      );
-      const icons = await loadIconsFromPacks(vanillaPacks.concat(enabledModPacks), skillIconPaths);
-      appData.skillsData = {
-        ...mergedSkillsCore,
-        locs,
-        icons,
-        iconGeneration: registerIconAssets(icons),
-        skillsDataPackPaths: vanillaPacks.concat(enabledModPacks).map((pack) => pack.path),
-      };
-      appData.lastSkillsDataSignature = skillsDataSignature;
-      // The overlay has been folded into the core above, so the mod rows it was read from are done
-      // with. Vanilla was never parsed on this path - it is only read for its icons.
-      releaseParsedTables(enabledModPacks, tablesToRead);
-      const defaultSubtype = getDefaultSkillsSubtype(mergedSkillsCore.subtypesToSet);
-      if (defaultSubtype) {
-        await getSkillsForSubtype(defaultSubtype, 0);
-      }
-      return;
-    }
-    await readMods(mods, false, true, false, true, tablesToRead, undefined, false);
-    // Only the packs that hold these tables, and their rows from the vanilla db cache where it can
-    // serve them. The vanilla locs are not read here at all - they come from the loc cache below -
-    // and undefined means a pack another operation was reading was not parsed. Building on that
-    // produces skills data holding only the mods' rows, which the vanilla core cache would then
-    // persist as if it were the base game's. Give up instead: the next request rebuilds from scratch.
-    const vanillaSkillsPacks = await readVanillaTablePacks(dataFolder, tablesToRead, vanillaPacksToRead, false);
-    if (!vanillaSkillsPacks) {
-      console.log("getSkillsData: the vanilla skills tables were not read, not building");
-      return;
-    }
-    const vanillaSkillsPackPaths = new Set(vanillaSkillsPacks.map((pack) => pack.path));
-    const unsortedPacksTableData = getPacksTableData(
-      appData.packsData.filter(
-        (pack) => vanillaSkillsPackPaths.has(pack.path) || mods.some((mod) => mod.path === pack.path),
-      ),
-      tablesToRead,
-      true,
-    );
-    if (!unsortedPacksTableData) return;
-    const packsTableData = [] as PackViewData[];
-    // sort the mods by load priority
-    const sortedMods = sortByNameAndLoadOrder(mods);
-    const vanillaPacksTableData = vanillaSkillsPacks
-      .map((pack) => unsortedPacksTableData.find((ptd) => ptd.packPath == pack.path))
-      .filter((packTableData): packTableData is PackViewData => !!packTableData);
-    packsTableData.push(...vanillaPacksTableData);
-    // Overlay rows are applied in order and the later row wins. Keep the game's load order
-    // (lowest priority first) so the highest-priority mod remains the final override.
-    for (const mod of sortedMods) {
-      const packTableData = unsortedPacksTableData.find((ptd) => ptd.packPath == mod.path);
-      if (packTableData) packsTableData.push(packTableData);
-    }
-    assert(unsortedPacksTableData.length == packsTableData.length);
-    const effects: EffectData[] = [];
-    getTableRowData(packsTableData, "effects_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "effect")?.resolvedKeyValue;
-      const icon = schemaFieldRow.find((sF) => sF.name == "icon")?.resolvedKeyValue;
-      const isPositive = schemaFieldRow.find((sF) => sF.name == "is_positive_value_good")?.resolvedKeyValue;
-      const priority = schemaFieldRow.find((sF) => sF.name == "priority")?.resolvedKeyValue;
-      // Hidden effects often have no icon, but their priority still marks them as hidden.
-      if (key != undefined && isPositive != undefined && priority != undefined) {
-        const newEffect = {
-          key,
-          icon: icon ?? "",
-          isPositive,
-          priority,
-        };
-        const existingIndex = effects.findIndex((effect) => effect.key == key);
-        if (existingIndex > -1) {
-          effects.splice(existingIndex, 1, newEffect);
-        } else effects.push(newEffect);
-      }
-    });
-    const effectsToEffectData: Record<string, EffectData> = {};
-    for (const effectData of effects) {
-      effectsToEffectData[effectData.key] = effectData;
-    }
-    const effectBonusValueIdsUnitSets: { bonusValueId: string; effect: string; unitSet: string }[] = [];
-    getTableRowData(packsTableData, "effect_bonus_value_ids_unit_sets_tables", (schemaFieldRow) => {
-      const bonusValueId = schemaFieldRow.find((sF) => sF.name == "bonus_value_id")?.resolvedKeyValue;
-      const effect = schemaFieldRow.find((sF) => sF.name == "effect")?.resolvedKeyValue;
-      const unitSet = schemaFieldRow.find((sF) => sF.name == "unit_set")?.resolvedKeyValue;
-      if (bonusValueId != undefined && effect != undefined && unitSet != undefined)
-        effectBonusValueIdsUnitSets.push({
-          bonusValueId,
-          effect,
-          unitSet,
-        });
-    });
-    const effectToEffectBonusValueIdsUnitSetsData: Record<string, (typeof effectBonusValueIdsUnitSets)[0]> = {};
-    for (const effectBonusValueIdsUnitSet of effectBonusValueIdsUnitSets) {
-      effectToEffectBonusValueIdsUnitSetsData[effectBonusValueIdsUnitSet.effect] = effectBonusValueIdsUnitSet;
-    }
-    const subtypeAndSets: {
-      key: string;
-      agentSubtype: string;
-      agentKey: string;
-      campaignKey: string;
-      factionKey: string;
-      subculture: string;
-      forArmy: string;
-      forNavy: string;
-    }[] = [];
-    getTableRowData(packsTableData, "character_skill_node_sets_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const agentSubtype = schemaFieldRow.find((sF) => sF.name == "agent_subtype_key")?.resolvedKeyValue;
-      const agentKey = schemaFieldRow.find((sF) => sF.name == "agent_key")?.resolvedKeyValue || "";
-      const campaignKey = schemaFieldRow.find((sF) => sF.name == "campaign_key")?.resolvedKeyValue || "";
-      const factionKey = schemaFieldRow.find((sF) => sF.name == "faction_key")?.resolvedKeyValue || "";
-      const subculture = schemaFieldRow.find((sF) => sF.name == "subculture")?.resolvedKeyValue || "";
-      const forArmy = schemaFieldRow.find((sF) => sF.name == "for_army")?.resolvedKeyValue || "false";
-      const forNavy = schemaFieldRow.find((sF) => sF.name == "for_navy")?.resolvedKeyValue || "false";
-      if (key && agentSubtype) {
-        const newSubtypeAndSets = {
-          key,
-          agentSubtype,
-          agentKey,
-          campaignKey,
-          factionKey,
-          subculture,
-          forArmy,
-          forNavy,
-        };
-        const existingIndex = subtypeAndSets.findIndex((sas) => sas.key == key);
-        if (existingIndex > -1) {
-          subtypeAndSets.splice(existingIndex, 1, newSubtypeAndSets);
-        } else subtypeAndSets.push(newSubtypeAndSets);
-      }
-    });
-    const subtypesToSet: Record<string, string[]> = {};
-    for (const { key, agentSubtype } of subtypeAndSets) {
-      subtypesToSet[agentSubtype] = subtypesToSet[agentSubtype] || [];
-      if (!subtypesToSet[agentSubtype].includes(key)) subtypesToSet[agentSubtype].push(key);
-    }
-    const skillSetCultureSources = createEmptySkillSetCultureSources();
-    getTableRowData(packsTableData, "cultures_subcultures_tables", (schemaFieldRow) => {
-      const subculture = schemaFieldRow.find((sF) => sF.name == "subculture")?.resolvedKeyValue;
-      const culture = schemaFieldRow.find((sF) => sF.name == "culture")?.resolvedKeyValue;
-      if (subculture && culture) skillSetCultureSources.subcultureToCulture[subculture] = culture;
-    });
-    getTableRowData(packsTableData, "factions_tables", (schemaFieldRow) => {
-      const faction = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const subculture = schemaFieldRow.find((sF) => sF.name == "subculture")?.resolvedKeyValue;
-      if (faction && subculture) skillSetCultureSources.factionToSubculture[faction] = subculture;
-    });
-    getTableRowData(packsTableData, "faction_agent_permitted_subtypes_tables", (schemaFieldRow) => {
-      const faction = schemaFieldRow.find((sF) => sF.name == "faction")?.resolvedKeyValue;
-      const subtype = schemaFieldRow.find((sF) => sF.name == "subtype")?.resolvedKeyValue;
-      const modDisabled = schemaFieldRow.find((sF) => sF.name == "mod_disabled")?.resolvedKeyValue;
-      if (!faction || !subtype || modDisabled == "true" || modDisabled == "1") return;
-      const factions = (skillSetCultureSources.subtypeToFactions[subtype] ??= []);
-      if (!factions.includes(faction)) factions.push(faction);
-    });
-    const setAndNodes: { set: string; node: string; modDisabled: string }[] = [];
-    getTableRowData(packsTableData, "character_skill_node_set_items_tables", (schemaFieldRow) => {
-      const set = schemaFieldRow.find((sF) => sF.name == "set")?.resolvedKeyValue;
-      const node = schemaFieldRow.find((sF) => sF.name == "item")?.resolvedKeyValue;
-      const modDisabled = schemaFieldRow.find((sF) => sF.name == "mod_disabled")?.resolvedKeyValue;
-      if (set && node && modDisabled != undefined) {
-        const updated = { set, node, modDisabled };
-        const existingIndex = setAndNodes.findIndex((entry) => entry.set == set && entry.node == node);
-        if (existingIndex >= 0) setAndNodes.splice(existingIndex, 1, updated);
-        else setAndNodes.push(updated);
-      }
-    });
-    const setToNodes: Record<string, string[]> = {};
-    for (const setAndNode of setAndNodes) {
-      const set = setAndNode.set;
-      if (!setToNodes[set]) setToNodes[set] = [];
-      if (!setToNodes[set].includes(setAndNode.node)) setToNodes[set].push(setAndNode.node);
-    }
-    // console.log("setToNodes KF:", setToNodes["wh_main_skill_node_set_emp_karl_franz"]);
-    const nodeLinks: NodeLinks = {};
-    getTableRowData(packsTableData, "character_skill_node_links_tables", (schemaFieldRow) => {
-      const child_key = schemaFieldRow.find((sF) => sF.name == "child_key")?.resolvedKeyValue;
-      const parent_key = schemaFieldRow.find((sF) => sF.name == "parent_key")?.resolvedKeyValue;
-      const link_type = schemaFieldRow.find((sF) => sF.name == "link_type")?.resolvedKeyValue;
-      const parent_link_position = schemaFieldRow.find((sF) => sF.name == "parent_link_position")?.resolvedKeyValue;
-      const child_link_position = schemaFieldRow.find((sF) => sF.name == "child_link_position")?.resolvedKeyValue;
-      const parent_link_position_offset = schemaFieldRow.find(
-        (sF) => sF.name == "parent_link_position_offset",
-      )?.resolvedKeyValue;
-      const child_link_position_offset = schemaFieldRow.find(
-        (sF) => sF.name == "child_link_position_offset",
-      )?.resolvedKeyValue;
-      if (
-        child_key != undefined &&
-        parent_key != undefined &&
-        parent_link_position != undefined &&
-        link_type != undefined &&
-        (link_type == "REQUIRED" || link_type == "SUBSET_REQUIRED") &&
-        child_link_position != undefined
-      ) {
-        nodeLinks[parent_key] = nodeLinks[parent_key] || [];
-        const link = {
-          child: child_key,
-          childLinkPosition: child_link_position,
-          parentLinkPosition: parent_link_position,
-          childLinkPositionOffset: child_link_position_offset,
-          parentLinkPositionOffset: parent_link_position_offset,
-          linkType: link_type,
-        } as NodeLinks[string][number];
-        // parent_key + child_key are the table's composite key. A later mod row replaces the
-        // earlier row, including its type and geometry, instead of leaving two competing links.
-        nodeLinks[parent_key] = nodeLinks[parent_key].filter((iterLink) => iterLink.child !== child_key);
-        nodeLinks[parent_key].push(link);
-      }
-    });
-    const nodeAndSkills: NodeSkill[] = [];
-    getTableRowData(packsTableData, "character_skill_nodes_tables", (schemaFieldRow) => {
-      const node = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const skill = schemaFieldRow.find((sF) => sF.name == "character_skill_key")?.resolvedKeyValue;
-      const tier = schemaFieldRow.find((sF) => sF.name == "tier")?.resolvedKeyValue;
-      const indent = schemaFieldRow.find((sF) => sF.name == "indent")?.resolvedKeyValue;
-      const factionKey = schemaFieldRow.find((sF) => sF.name == "faction_key")?.resolvedKeyValue;
-      const subculture = schemaFieldRow.find((sF) => sF.name == "subculture")?.resolvedKeyValue;
-      const requiredNumParents = schemaFieldRow.find((sF) => sF.name == "required_num_parents")?.resolvedKeyValue;
-      const visibleInUI = schemaFieldRow.find((sF) => sF.name == "visible_in_ui")?.resolvedKeyValue as "0" | "1";
-      if (
-        node &&
-        skill &&
-        tier != undefined &&
-        indent != undefined &&
-        visibleInUI != undefined &&
-        factionKey != undefined &&
-        subculture != undefined &&
-        requiredNumParents != undefined &&
-        (visibleInUI == "0" || visibleInUI == "1")
-      ) {
-        const newNodeAndSkill = {
-          node,
-          skill,
-          tier,
-          indent,
-          visibleInUI,
-          factionKey,
-          subculture,
-          requiredNumParents: Number.parseInt(requiredNumParents),
-        };
-        const existingIndex = nodeAndSkills.findIndex((nas) => nas.node == node);
-        if (existingIndex > -1) {
-          nodeAndSkills.splice(existingIndex, 1, newNodeAndSkill);
-        } else nodeAndSkills.push(newNodeAndSkill);
-      }
-    });
-    const nodeToSkill: Record<string, (typeof nodeAndSkills)[0]> = {};
-    for (const nodeAndSkill of nodeAndSkills) {
-      nodeToSkill[nodeAndSkill.node] = nodeAndSkill;
-    }
-    const skills: SkillAndIcons = [];
-    getTableRowData(packsTableData, "character_skills_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const iconPath = schemaFieldRow.find((sF) => sF.name == "image_path")?.resolvedKeyValue;
-      const unlockRank = schemaFieldRow.find((sF) => sF.name == "unlocked_at_rank")?.resolvedKeyValue;
-      if (key != undefined && iconPath != undefined && unlockRank != undefined) {
-        const newSkill = {
-          key,
-          iconPath: normalizeSkillIconPath(iconPath),
-          maxLevel: 1,
-          unlockRank: Number(unlockRank),
-        };
-        const existingIndex = skills.findIndex((skill) => skill.key == key);
-        if (existingIndex > -1) {
-          skills.splice(existingIndex, 1, newSkill);
-        } else skills.push(newSkill);
-      }
-    });
-    const skillsToAutoUnlocks: Record<string, SkillAutoUnlock[]> = {};
-    getTableRowData(packsTableData, "character_skills_to_level_reached_criterias_tables", (schemaFieldRow) => {
-      const skill = schemaFieldRow.find((sF) => sF.name == "character_skill")?.resolvedKeyValue;
-      const level = schemaFieldRow.find((sF) => sF.name == "character_level")?.resolvedKeyValue;
-      if (skill != undefined && level != undefined) {
-        const upgrade = schemaFieldRow.find((sF) => sF.name == "upgrade_to_skill_level")?.resolvedKeyValue;
-        addSkillAutoUnlock(skillsToAutoUnlocks, skill, Number(level), Number(upgrade) || 1, false);
-      }
-    });
-    const uiTaggedImages: Record<string, string> = {};
-    getTableRowData(packsTableData, "ui_tagged_images_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const imagePath = schemaFieldRow.find((sF) => sF.name == "image_path")?.resolvedKeyValue;
-      if (key && imagePath) uiTaggedImages[key] = normalizeTaggedImagePath(imagePath);
-    });
-    const effectToUnitAttributes: Record<string, string[]> = {};
-    getTableRowData(packsTableData, "effect_bonus_value_unit_attribute_junctions_tables", (schemaFieldRow) => {
-      const effect = schemaFieldRow.find((sF) => sF.name == "effect")?.resolvedKeyValue;
-      const attribute = schemaFieldRow.find((sF) => sF.name == "unit_attribute")?.resolvedKeyValue;
-      if (!effect || !attribute) return;
-      effectToUnitAttributes[effect] = effectToUnitAttributes[effect] || [];
-      if (!effectToUnitAttributes[effect].includes(attribute)) effectToUnitAttributes[effect].push(attribute);
-    });
-    const nodeToSkillLocks = {} as NodeToSkillLocks;
-    getTableRowData(packsTableData, "character_skill_nodes_skill_locks_tables", (schemaFieldRow) => {
-      const skill = schemaFieldRow.find((sF) => sF.name == "character_skill")?.resolvedKeyValue;
-      const skillNode = schemaFieldRow.find((sF) => sF.name == "character_skill_node")?.resolvedKeyValue;
-      const level = schemaFieldRow.find((sF) => sF.name == "level")?.resolvedKeyValue;
-      if (skill != undefined && skillNode != undefined && level != undefined) {
-        nodeToSkillLocks[skillNode] = nodeToSkillLocks[skillNode] || [];
-        const levelAsNumber = Number(level);
-        if (
-          !nodeToSkillLocks[skillNode].find(
-            (iterSkillLevel) => iterSkillLevel[0] == skill && iterSkillLevel[1] == levelAsNumber,
-          )
-        ) {
-          nodeToSkillLocks[skillNode].push([skill, levelAsNumber]);
-        }
-      }
-    });
-    const skillsAndEffects: Effect[] = [];
-    getTableRowData(packsTableData, "character_skill_level_to_effects_junctions_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "character_skill_key")?.resolvedKeyValue;
-      const effectScope = schemaFieldRow.find((sF) => sF.name == "effect_scope")?.resolvedKeyValue;
-      const level = schemaFieldRow.find((sF) => sF.name == "level")?.resolvedKeyValue;
-      const value = schemaFieldRow.find((sF) => sF.name == "value")?.resolvedKeyValue;
-      const effectKey = schemaFieldRow.find((sF) => sF.name == "effect_key")?.resolvedKeyValue;
-      if (
-        key != undefined &&
-        effectScope != undefined &&
-        level != undefined &&
-        value != undefined &&
-        effectKey != undefined
-      ) {
-        if (!effectsToEffectData[effectKey]) {
-          console.error("MISSING ICON FOR EFFECT", effectKey);
-        }
-        const effect = {
-          key,
-          effectScope,
-          level: Number(level),
-          value,
-          effectKey,
-          iconData: "",
-          icon: effectsToEffectData[effectKey]?.icon,
-          priority: effectsToEffectData[effectKey]?.priority,
-        };
-        // character_skill_key + effect_key + level are the table's key. Mod rows replace the
-        // complete effect record (scope/value included) at that identity.
-        const existingIndex = skillsAndEffects.findIndex(
-          (iter) => iter.key === key && iter.effectKey === effectKey && iter.level === Number(level),
-        );
-        if (existingIndex >= 0) skillsAndEffects.splice(existingIndex, 1, effect);
-        else skillsAndEffects.push(effect);
-      }
-    });
-    const skillsToEffects: Record<string, (typeof skillsAndEffects)[0][]> = {};
-    for (const skillAndEffect of skillsAndEffects) {
-      const key = skillAndEffect.key;
-      if (!skillsToEffects[key]) skillsToEffects[key] = [];
-      skillsToEffects[key].push(skillAndEffect);
-    }
-    for (const skill of Object.keys(skillsToEffects)) {
-      let maxLevel = 1;
-      const effects = skillsToEffects[skill];
-      for (let i = 0; i < effects.length; i++) {
-        if (effects[i].level > maxLevel) maxLevel = effects[i].level;
-      }
-      const skillInSkills = skills.find((skillIter) => skillIter.key == skill);
-      if (skillInSkills) skillInSkills.maxLevel = maxLevel;
-    }
-    const parseNumber = (value: string | undefined) => {
-      if (value == undefined || value === "") return 0;
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : 0;
+    const inputs = await prepareSkillsBuildInputs(mods);
+    if (!inputs) return;
+    const result = await createMainCommands().skillsBuild(buildSkillsBuildArgs(inputs));
+    const handle: NonNullable<typeof appData.skillsData> = {
+      signature: result.signature,
+      iconGeneration: 0,
+      defaultSubtype: result.defaultSubtype ?? undefined,
+      defaultIndex: result.defaultIndex,
     };
-    const parseBool = (value: string | undefined) => value == "true" || value == "1";
-    const effectToUnitAbilityEnables = {} as Record<string, AbilityEnableMapping[]>;
-    getTableRowData(packsTableData, "effect_bonus_value_unit_ability_junctions_tables", (schemaFieldRow) => {
-      const effect = schemaFieldRow.find((sF) => sF.name == "effect")?.resolvedKeyValue;
-      const bonusValueId = schemaFieldRow.find((sF) => sF.name == "bonus_value_id")?.resolvedKeyValue;
-      const unitAbilityKey = schemaFieldRow.find((sF) => sF.name == "unit_ability")?.resolvedKeyValue;
-      if (!effect || !bonusValueId || !unitAbilityKey) return;
-      effectToUnitAbilityEnables[effect] = effectToUnitAbilityEnables[effect] || [];
-      if (
-        !effectToUnitAbilityEnables[effect].some(
-          (iterEntry) => iterEntry.unitAbilityKey == unitAbilityKey && iterEntry.bonusValueId == bonusValueId,
-        )
-      ) {
-        effectToUnitAbilityEnables[effect].push({
-          unitAbilityKey,
-          bonusValueId,
-        });
-      }
-    });
-    const unitAbilitiesByKey = {} as Record<
-      string,
-      { key: string; iconName: string; type: string; sourceType: string; overpowerOption?: string }
-    >;
-    getTableRowData(packsTableData, "unit_abilities_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const iconName = schemaFieldRow.find((sF) => sF.name == "icon_name")?.resolvedKeyValue;
-      const type = schemaFieldRow.find((sF) => sF.name == "type")?.resolvedKeyValue;
-      const sourceType = schemaFieldRow.find((sF) => sF.name == "source_type")?.resolvedKeyValue;
-      const overpowerOption = schemaFieldRow.find((sF) => sF.name == "overpower_option")?.resolvedKeyValue;
-      if (!key || !iconName || !type || !sourceType) return;
-      unitAbilitiesByKey[key] = {
-        key,
-        iconName,
-        type,
-        sourceType,
-        overpowerOption: overpowerOption || undefined,
-      };
-    });
-    const unitSpecialAbilitiesByKey = {} as Record<
-      string,
-      {
-        key: string;
-        targetInterceptRange: number;
-        rechargeTime: number;
-        activeTime: number;
-        effectRange: number;
-        affectSelf: boolean;
-        numEffectedFriendlyUnits: number;
-        numEffectedEnemyUnits: number;
-        targetFriends: boolean;
-        targetEnemies: boolean;
-        targetSelf: boolean;
-        manaCost: number;
-        miscastChance: number;
-        minRange: number;
-        activatedProjectile?: string;
-        bombardment?: string;
-        vortex?: string;
-      }
-    >;
-    getTableRowData(packsTableData, "unit_special_abilities_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      if (!key) return;
-      unitSpecialAbilitiesByKey[key] = {
-        key,
-        targetInterceptRange: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "target_intercept_range")?.resolvedKeyValue,
-        ),
-        rechargeTime: parseNumber(schemaFieldRow.find((sF) => sF.name == "recharge_time")?.resolvedKeyValue),
-        activeTime: parseNumber(schemaFieldRow.find((sF) => sF.name == "active_time")?.resolvedKeyValue),
-        effectRange: parseNumber(schemaFieldRow.find((sF) => sF.name == "effect_range")?.resolvedKeyValue),
-        affectSelf: parseBool(schemaFieldRow.find((sF) => sF.name == "affect_self")?.resolvedKeyValue),
-        numEffectedFriendlyUnits: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "num_effected_friendly_units")?.resolvedKeyValue,
-        ),
-        numEffectedEnemyUnits: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "num_effected_enemy_units")?.resolvedKeyValue,
-        ),
-        targetFriends: parseBool(schemaFieldRow.find((sF) => sF.name == "target_friends")?.resolvedKeyValue),
-        targetEnemies: parseBool(schemaFieldRow.find((sF) => sF.name == "target_enemies")?.resolvedKeyValue),
-        targetSelf: parseBool(schemaFieldRow.find((sF) => sF.name == "target_self")?.resolvedKeyValue),
-        manaCost: parseNumber(schemaFieldRow.find((sF) => sF.name == "mana_cost")?.resolvedKeyValue),
-        miscastChance: parseNumber(schemaFieldRow.find((sF) => sF.name == "miscast_chance")?.resolvedKeyValue),
-        minRange: parseNumber(schemaFieldRow.find((sF) => sF.name == "min_range")?.resolvedKeyValue),
-        activatedProjectile:
-          schemaFieldRow.find((sF) => sF.name == "activated_projectile")?.resolvedKeyValue || undefined,
-        bombardment: schemaFieldRow.find((sF) => sF.name == "bombardment")?.resolvedKeyValue || undefined,
-        vortex: schemaFieldRow.find((sF) => sF.name == "vortex")?.resolvedKeyValue || undefined,
-      };
-    });
-    const bombardmentsByKey = {} as Record<string, { key: string; numProjectiles: number; projectileType: string }>;
-    getTableRowData(packsTableData, "projectile_bombardments_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "bombardment_key")?.resolvedKeyValue;
-      const projectileType = schemaFieldRow.find((sF) => sF.name == "projectile_type")?.resolvedKeyValue;
-      const numProjectiles = parseNumber(schemaFieldRow.find((sF) => sF.name == "num_projectiles")?.resolvedKeyValue);
-      if (!key || !projectileType) return;
-      bombardmentsByKey[key] = {
-        key,
-        projectileType,
-        numProjectiles,
-      };
-    });
-    const projectilesByKey = {} as Record<
-      string,
-      {
-        key: string;
-        damage: number;
-        apDamage: number;
-        projectileNumber: number;
-        explosionType?: string;
-        spawnedVortex?: string;
-      }
-    >;
-    getTableRowData(packsTableData, "projectiles_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      if (!key) return;
-      projectilesByKey[key] = {
-        key,
-        damage: parseNumber(schemaFieldRow.find((sF) => sF.name == "damage")?.resolvedKeyValue),
-        apDamage: parseNumber(schemaFieldRow.find((sF) => sF.name == "ap_damage")?.resolvedKeyValue),
-        projectileNumber: parseNumber(schemaFieldRow.find((sF) => sF.name == "projectile_number")?.resolvedKeyValue),
-        explosionType: schemaFieldRow.find((sF) => sF.name == "explosion_type")?.resolvedKeyValue || undefined,
-        spawnedVortex: schemaFieldRow.find((sF) => sF.name == "spawned_vortex")?.resolvedKeyValue || undefined,
-      };
-    });
-    const explosionsByKey = {} as Record<
-      string,
-      {
-        key: string;
-        detonationDamage: number;
-        detonationDamageAp: number;
-        detonationRadius: number;
-        detonationDuration: number;
-      }
-    >;
-    getTableRowData(packsTableData, "projectiles_explosions_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      if (!key) return;
-      explosionsByKey[key] = {
-        key,
-        detonationDamage: parseNumber(schemaFieldRow.find((sF) => sF.name == "detonation_damage")?.resolvedKeyValue),
-        detonationDamageAp: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "detonation_damage_ap")?.resolvedKeyValue,
-        ),
-        detonationRadius: parseNumber(schemaFieldRow.find((sF) => sF.name == "detonation_radius")?.resolvedKeyValue),
-        detonationDuration: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "detonation_duration")?.resolvedKeyValue,
-        ),
-      };
-    });
-    const vortexesByKey = {} as Record<
-      string,
-      {
-        key: string;
-        damage: number;
-        damageAp: number;
-        duration: number;
-        goalRadius: number;
-        startRadius: number;
-        movementSpeed: number;
-        numVortexes: number;
-      }
-    >;
-    getTableRowData(packsTableData, "battle_vortexs_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "vortex_key")?.resolvedKeyValue;
-      if (!key) return;
-      vortexesByKey[key] = {
-        key,
-        damage: parseNumber(schemaFieldRow.find((sF) => sF.name == "damage")?.resolvedKeyValue),
-        damageAp: parseNumber(schemaFieldRow.find((sF) => sF.name == "damage_ap")?.resolvedKeyValue),
-        duration: parseNumber(schemaFieldRow.find((sF) => sF.name == "duration")?.resolvedKeyValue),
-        goalRadius: parseNumber(schemaFieldRow.find((sF) => sF.name == "goal_radius")?.resolvedKeyValue),
-        startRadius: parseNumber(schemaFieldRow.find((sF) => sF.name == "start_radius")?.resolvedKeyValue),
-        movementSpeed: parseNumber(schemaFieldRow.find((sF) => sF.name == "movement_speed")?.resolvedKeyValue),
-        numVortexes: parseNumber(schemaFieldRow.find((sF) => sF.name == "num_vortexes")?.resolvedKeyValue),
-      };
-    });
-    const abilityToPhaseIds = {} as Record<string, string[]>;
-    getTableRowData(packsTableData, "special_ability_to_special_ability_phase_junctions_tables", (schemaFieldRow) => {
-      const abilityKey = schemaFieldRow.find((sF) => sF.name == "special_ability")?.resolvedKeyValue;
-      const phaseId = schemaFieldRow.find((sF) => sF.name == "phase")?.resolvedKeyValue;
-      if (!abilityKey || !phaseId) return;
-      abilityToPhaseIds[abilityKey] = abilityToPhaseIds[abilityKey] || [];
-      if (!abilityToPhaseIds[abilityKey].includes(phaseId)) abilityToPhaseIds[abilityKey].push(phaseId);
-    });
-    const phasesById = {} as Record<
-      string,
-      {
-        id: string;
-        damageAmount: number;
-        maxDamagedEntities: number;
-        hpChangeFrequency: number;
-        duration: number;
-        fatigueChangeRatio: number;
-        affectsAllies: boolean;
-        affectsEnemies: boolean;
-      }
-    >;
-    getTableRowData(packsTableData, "special_ability_phases_tables", (schemaFieldRow) => {
-      const id = schemaFieldRow.find((sF) => sF.name == "id")?.resolvedKeyValue;
-      if (!id) return;
-      phasesById[id] = {
-        id,
-        damageAmount: parseNumber(schemaFieldRow.find((sF) => sF.name == "damage_amount")?.resolvedKeyValue),
-        maxDamagedEntities: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "max_damaged_entities")?.resolvedKeyValue,
-        ),
-        hpChangeFrequency: parseNumber(schemaFieldRow.find((sF) => sF.name == "hp_change_frequency")?.resolvedKeyValue),
-        duration: parseNumber(schemaFieldRow.find((sF) => sF.name == "duration")?.resolvedKeyValue),
-        fatigueChangeRatio: parseNumber(
-          schemaFieldRow.find((sF) => sF.name == "fatigue_change_ratio")?.resolvedKeyValue,
-        ),
-        affectsAllies: parseBool(schemaFieldRow.find((sF) => sF.name == "affects_allies")?.resolvedKeyValue),
-        affectsEnemies: parseBool(schemaFieldRow.find((sF) => sF.name == "affects_enemies")?.resolvedKeyValue),
-      };
-    });
-    const phaseStatEffectsByPhaseId = {} as Record<string, { stat: string; value: number; how: string }[]>;
-    getTableRowData(packsTableData, "special_ability_phase_stat_effects_tables", (schemaFieldRow) => {
-      const phase = schemaFieldRow.find((sF) => sF.name == "phase")?.resolvedKeyValue;
-      const stat = schemaFieldRow.find((sF) => sF.name == "stat")?.resolvedKeyValue;
-      const value = parseNumber(schemaFieldRow.find((sF) => sF.name == "value")?.resolvedKeyValue);
-      const how = schemaFieldRow.find((sF) => sF.name == "how")?.resolvedKeyValue;
-      if (!phase || !stat || !how) return;
-      phaseStatEffectsByPhaseId[phase] = phaseStatEffectsByPhaseId[phase] || [];
-      const existing = phaseStatEffectsByPhaseId[phase].find(
-        (iterEffect) => iterEffect.stat == stat && iterEffect.how == how,
-      );
-      if (existing) {
-        existing.value = value;
-      } else {
-        phaseStatEffectsByPhaseId[phase].push({ stat, value, how });
-      }
-    });
-    const uiUnitStatIconsByStat = {} as Record<string, string>;
-    getTableRowData(packsTableData, "ui_unit_stats_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const icon = schemaFieldRow.find((sF) => sF.name == "icon")?.resolvedKeyValue;
-      if (!key || !icon) return;
-      uiUnitStatIconsByStat[key] = icon;
-    });
-    let kvDirectDamageMinUnary = 0.5;
-    let kvDirectDamageLarge = 0.75;
-    getTableRowData(packsTableData, "_kv_unit_ability_scaling_rules_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const value = parseNumber(schemaFieldRow.find((sF) => sF.name == "value")?.resolvedKeyValue);
-      if (key == "direct_damage_damage_scale_min_unary") kvDirectDamageMinUnary = value;
-      if (key == "direct_damage_large") kvDirectDamageLarge = value;
-    });
-    const abilityToAdditionalUiEffectKeys = {} as Record<string, string[]>;
-    getTableRowData(packsTableData, "unit_abilities_to_additional_ui_effects_juncs_tables", (schemaFieldRow) => {
-      const ability = schemaFieldRow.find((sF) => sF.name == "ability")?.resolvedKeyValue;
-      const effect = schemaFieldRow.find((sF) => sF.name == "effect")?.resolvedKeyValue;
-      if (!ability || !effect) return;
-      abilityToAdditionalUiEffectKeys[ability] = abilityToAdditionalUiEffectKeys[ability] || [];
-      if (!abilityToAdditionalUiEffectKeys[ability].includes(effect)) {
-        abilityToAdditionalUiEffectKeys[ability].push(effect);
-      }
-    });
-    const additionalUiEffectsByKey = {} as Record<string, { key: string; sortOrder: number; effectState: string }>;
-    getTableRowData(packsTableData, "unit_abilities_additional_ui_effects_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "key")?.resolvedKeyValue;
-      const sortOrder = parseNumber(schemaFieldRow.find((sF) => sF.name == "sort_order")?.resolvedKeyValue);
-      const effectState = schemaFieldRow.find((sF) => sF.name == "effect_state")?.resolvedKeyValue?.toString() || "";
-      if (!key) return;
-      additionalUiEffectsByKey[key] = { key, sortOrder, effectState };
-    });
-    const abilityToAutoDeactivateFlags = {} as Record<string, string[]>;
-    getTableRowData(packsTableData, "special_ability_to_auto_deactivate_flags_tables", (schemaFieldRow) => {
-      const ability = schemaFieldRow.find((sF) => sF.name == "special_ability")?.resolvedKeyValue;
-      const deactivateFlag = schemaFieldRow.find((sF) => sF.name == "deactivate_flag")?.resolvedKeyValue;
-      if (!ability || !deactivateFlag) return;
-      abilityToAutoDeactivateFlags[ability] = abilityToAutoDeactivateFlags[ability] || [];
-      if (!abilityToAutoDeactivateFlags[ability].includes(deactivateFlag)) {
-        abilityToAutoDeactivateFlags[ability].push(deactivateFlag);
-      }
-    });
-    const abilityToGroupKeys = {} as Record<string, string[]>;
-    getTableRowData(packsTableData, "special_ability_groups_to_unit_abilities_junctions_tables", (schemaFieldRow) => {
-      const group = schemaFieldRow.find((sF) => sF.name == "special_ability_groups")?.resolvedKeyValue;
-      const ability = schemaFieldRow.find((sF) => sF.name == "unit_special_abilities")?.resolvedKeyValue;
-      if (!ability || !group) return;
-      abilityToGroupKeys[ability] = abilityToGroupKeys[ability] || [];
-      if (!abilityToGroupKeys[ability].includes(group)) abilityToGroupKeys[ability].push(group);
-    });
-    const specialAbilityGroupsByKey = {} as Record<string, { key: string; iconPath: string; isComposite?: boolean }>;
-    getTableRowData(packsTableData, "special_ability_groups_tables", (schemaFieldRow) => {
-      const key = schemaFieldRow.find((sF) => sF.name == "ability_group")?.resolvedKeyValue;
-      const iconPath = schemaFieldRow.find((sF) => sF.name == "icon_path")?.resolvedKeyValue;
-      if (!key || !iconPath) return;
-      specialAbilityGroupsByKey[key] = {
-        key,
-        iconPath,
-        isComposite: parseBool(schemaFieldRow.find((sF) => sF.name == "is_composite_group")?.resolvedKeyValue),
-      };
-    });
-    // const set = subtypeToSet["wh_main_emp_karl_franz"];
-    // const nodes = setToNodes[set];
-    // for (const node of nodes) {
-    //   const nodeAndSkill = nodeToSkill[node];
-    //   const skill = nodeAndSkill.skill;
-    //   console.log("skill", skill);
-    //   const effects = skillsToEffects[skill];
-    //   for (const effect of effects) {
-    //     console.log("effect", effect);
-    //   }
-    // }
-    const skillIconPaths = getSkillAndEffectIconPaths(skills, skillsToEffects, effectsToEffectData);
-    // const readList1 = appData.packsData.filter((packsData) =>
-    //   mods.map((mod) => mod.name).includes(packsData.name)
-    // );
-    // const readList2 = appData.packsData.filter((packsData) => vanillaPacksToRead.includes(packsData.path));
-    // console.log(
-    //   "readList1:",
-    //   readList1.map((mod) => mod.name)
-    // );
-    // console.log(
-    //   "readList2:",
-    //   readList2.map((mod) => mod.name)
-    // );
-    const enabledModPacks = appData.packsData.filter((packsData) =>
-      mods.map((mod) => mod.name).includes(packsData.name),
-    );
-    // for (const pack of enabledModPacks)
-    //   await readFromExistingPack(pack, { filesToRead: skillIconPaths, skipParsingTables: true });
-    // The packs the tables came from hold hardly any of the icons, so this is a second, separate set:
-    // the vanilla packs the file index says carry one, indexed and nothing more.
-    const vanillaIconPacks = await getIconPacks(
-      (await findVanillaPacksHoldingIcons(skillIconPaths)) ?? vanillaPacksToRead,
-    );
-    console.log(
-      "getSkillsData: vanilla packs holding skill icons:",
-      vanillaIconPacks.map((pack) => pack.name),
-    );
-    const icons = await loadIconsFromPacks(vanillaIconPacks.concat(enabledModPacks), skillIconPaths);
-    // Vanilla first, then mods, matching the cached path above. These packs were read for their
-    // tables regardless, so the saving here is the tries, which used to be retained for the session.
-    const locs = {
-      ...(await getVanillaLocLookup(getVanillaLocalisationPackPaths(dataFolder))),
-      ...getLocsFromPacks(
-        appData.packsData.filter((packsData) => mods.some((mod) => mod.name === packsData.name)),
-        getLocsTrie,
-      ),
-    };
-    // fs.writeFileSync("dumps/iconPaths.json", JSON.stringify(skillIconPaths));
-    // To dump locs, flatten them here rather than on every build: doing it unconditionally cost a
-    // ~180k entry object per pack to feed a writeFileSync that has always been commented out.
-    // fs.writeFileSync("dumps/packsTableData.json", JSON.stringify(packsTableData));
-    // fs.writeFileSync("dumps/subtypeAndSets.json", JSON.stringify(subtypeAndSets));
-    // fs.writeFileSync("dumps/setAndNodes.json", JSON.stringify(setAndNodes));
-    // fs.writeFileSync("dumps/nodeAndSkills.json", JSON.stringify(nodeAndSkills));
-    // fs.writeFileSync("dumps/skills.json", JSON.stringify(skills));
-    // fs.writeFileSync("dumps/skillsAndEffects.json", JSON.stringify(skillsAndEffects));
-    // fs.writeFileSync("dumps/subtypeAndSets.json", JSON.stringify(subtypeAndSets));
-    // fs.writeFileSync("dumps/subtypeToSet.json", JSON.stringify(subtypesToSet));
-    // fs.writeFileSync("dumps/setToNodes.json", JSON.stringify(setToNodes));
-    // fs.writeFileSync("dumps/nodeToSkill.json", JSON.stringify(nodeToSkill));
-    // fs.writeFileSync("dumps/skillsToEffects.json", JSON.stringify(skillsToEffects));
-    // fs.writeFileSync("dumps/nodeLinks.json", JSON.stringify(nodeLinks));
-    // fs.writeFileSync("dumps/effectsToEffectData.json", JSON.stringify(effectsToEffectData));
-    // fs.writeFileSync(
-    //   "dumps/effectToEffectBonusValueIdsUnitSetsData.json",
-    //   JSON.stringify(effectToEffectBonusValueIdsUnitSetsData)
-    // );
-    for (const { set, node, modDisabled } of setAndNodes) {
-      if (modDisabled == "0" || modDisabled == "false") continue;
-      setToNodes[set] = (setToNodes[set] || []).filter((currentNode) => currentNode !== node);
-    }
-    const setKF = subtypesToSet["wh_main_emp_karl_franz"][0];
-    const skillsDataPackPaths = vanillaIconPacks.concat(enabledModPacks).map((pack) => pack.path);
-    appData.skillsData = {
-      subtypesToSet,
-      subtypeAndSets,
-      skillSetCultureSources,
-      setToNodes,
-      nodeLinks,
-      nodeToSkill,
-      skillsToEffects,
-      nodeToSkillLocks,
-      skills,
-      skillsToAutoUnlocks,
-      uiTaggedImages,
-      effectToUnitAttributes,
-      locs,
-      icons,
-      iconGeneration: registerIconAssets(icons),
-      effectsToEffectData,
-      skillsDataPackPaths,
-      effectToUnitAbilityEnables,
-      unitAbilitiesByKey,
-      unitSpecialAbilitiesByKey,
-      bombardmentsByKey,
-      projectilesByKey,
-      explosionsByKey,
-      vortexesByKey,
-      abilityToPhaseIds,
-      phasesById,
-      phaseStatEffectsByPhaseId,
-      uiUnitStatIconsByStat,
-      kvDirectDamageMinUnary,
-      kvDirectDamageLarge,
-      abilityToAdditionalUiEffectKeys,
-      additionalUiEffectsByKey,
-      abilityToAutoDeactivateFlags,
-      abilityToGroupKeys,
-      specialAbilityGroupsByKey,
-    };
-    if (!cachedVanillaSkillsCore) {
-      if (mods.length === 0) {
-        void saveVanillaSkillsDataCoreCache({
-          dataFolder,
-          currentGame: appData.currentGame,
-          userDataPath: app.getPath("userData"),
-          skillsData: appData.skillsData,
-        });
-      } else if (vanillaPacksTableData.length > 0) {
-        // Seed the vanilla cache from the vanilla packs only, even on a modded cold start.
-        const vanillaCoreForCache = createEmptySkillsDataCore();
-        applyModOverlayToSkillsDataCore(vanillaCoreForCache, vanillaPacksTableData, getTableRowData);
-        void saveVanillaSkillsDataCoreCache({
-          dataFolder,
-          currentGame: appData.currentGame,
-          userDataPath: app.getPath("userData"),
-          skillsData: {
-            ...vanillaCoreForCache,
-            locs: {},
-            icons: {},
-            iconGeneration: 0,
-            skillsDataPackPaths: [],
-          },
-        });
-      }
-    }
-    // Both the live data and the vanilla core cache have been built off these rows by now, and what
-    // follows works entirely off the structures above. This is the cold path, so the rows dropped
-    // here are every skills table in the vanilla packs as well as the mods'. The icon packs are a
-    // different set and were never parsed, so they are not in this list.
-    releaseParsedTables(vanillaSkillsPacks.concat(enabledModPacks), tablesToRead);
-    const nodesKF = setToNodes[setKF];
-    // fs.writeFileSync("dumps/nodeToSkill.json", JSON.stringify(nodeToSkill));
-    // fs.writeFileSync("dumps/setToNodes.json", JSON.stringify(setToNodes));
-    // fs.writeFileSync("dumps/nodeLinks.json", JSON.stringify(nodeLinks));
-    // fs.writeFileSync("dumps/nodesKF.json", JSON.stringify(nodesKF));
-    const nodesToParents = getNodesToParents(nodesKF, nodeLinks, nodeToSkill, skillsToEffects);
-    // fs.writeFileSync("dumps/nodesToParents.json", JSON.stringify(nodesToParents));
-    const kfSkills = getSkills(
-      nodesKF,
-      nodeLinks,
-      nodeToSkill,
-      nodesToParents,
-      skillsToEffects,
-      skills,
-      skillsToAutoUnlocks,
-    );
-    // const nodeToSkillsKF = nodesKF.reduce((acc, current) => {
-    //   acc[current] = nodeToSkill[current];
-    //   return acc;
-    // }, {} as Record<string, (typeof nodeAndSkills)[0]>);
-    // fs.writeFileSync("dumps/kfSkills.json", JSON.stringify(kfSkills));
-    // fs.writeFileSync("dumps/nodeToSkillsKF.json", JSON.stringify(nodeToSkillsKF));
-    const getLoc = (locId: string) => {
-      for (const locsInPack of Object.values(locs)) {
-        const localized = locsInPack.get(locId);
-        if (localized) return localized;
-      }
-    };
-    appendLocalizationsToSkills(kfSkills, getLoc, effectsToEffectData);
-    const effectKeysForCurrentSkills = Array.from(
-      new Set(kfSkills.flatMap((skill) => skill.effects.map((effect) => effect.effectKey))),
-    );
-    const {
-      abilityTooltipsByKey: kfAbilityTooltipsByKey,
-      reducedEffectToUnitAbilityEnables: kfEffectToUnitAbilityEnables,
-      iconPathsToLoad: kfAbilityIconPaths,
-    } = buildAbilityTooltipDataForEffects({
-      effectKeys: effectKeysForCurrentSkills,
-      effectToUnitAbilityEnables,
-      unitAbilitiesByKey,
-      unitSpecialAbilitiesByKey,
-      bombardmentsByKey,
-      projectilesByKey,
-      explosionsByKey,
-      vortexesByKey,
-      abilityToPhaseIds,
-      phasesById,
-      phaseStatEffectsByPhaseId,
-      uiUnitStatIconsByStat,
-      kvDirectDamageMinUnary,
-      kvDirectDamageLarge,
-      abilityToAdditionalUiEffectKeys,
-      additionalUiEffectsByKey,
-      abilityToAutoDeactivateFlags,
-      abilityToGroupKeys,
-      specialAbilityGroupsByKey,
-      getLoc,
-    });
-    const kfEffectAttributes = pickEffectAttributesForSkills(kfSkills, effectToUnitAttributes, getLoc);
-    const kfTaggedImages = pickTaggedImagesForSkills(kfSkills, uiTaggedImages, kfEffectAttributes);
-    const kfTooltipIconPaths = kfAbilityIconPaths.concat(Object.values(kfTaggedImages));
-    // Same as on the subtype switch below: the tooltip icons are not part of the sweep the vanilla
-    // icon packs were chosen for, so whichever are still missing get their own packs looked up.
-    const missingAbilityIconPaths = kfTooltipIconPaths.filter((iconPath) => !icons[iconPath]);
-    const abilityIconPacks =
-      missingAbilityIconPaths.length > 0
-        ? await getIconPacks((await findVanillaPacksHoldingIcons(missingAbilityIconPaths)) ?? [])
-        : [];
-    const addedIconGeneration = await loadMissingIconsInto(
-      icons,
-      vanillaIconPacks
-        .concat(abilityIconPacks.filter((pack) => !vanillaIconPacks.includes(pack)))
-        .concat(enabledModPacks),
-      kfTooltipIconPaths,
-    );
-    if (addedIconGeneration) appData.skillsData.iconGeneration = addedIconGeneration;
-    const subtypes = Object.keys(subtypesToSet);
-    const subtypeToNumSets = subtypes.reduce(
-      (acc, curr) => {
-        acc[curr] = subtypesToSet[curr].length;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
-    const treeNodeData = pickTreeNodeData(nodesKF, kfSkills, nodeLinks, nodeToSkill, nodeToSkillLocks);
-    appData.queuedSkillsData = {
-      // subtypeToSkills: { wh_main_emp_karl_franz: kfSkills },
-      currentSubtype: "wh_main_emp_karl_franz",
-      currentSubtypeIndex: 0,
-      subtypeToNumSets,
-      subtypesToSet,
-      subtypeAndSets,
-      currentSkills: kfSkills,
-      ...getSkillSetCultureData(subtypeAndSets, skillSetCultureSources, getLoc),
-      ...treeNodeData,
-      icons: pickIconsForSkills(icons, appData.skillsData.iconGeneration, kfSkills, kfTooltipIconPaths),
-      subtypes,
-      abilityTooltipsByKey: kfAbilityTooltipsByKey,
-      effectToUnitAbilityEnables: kfEffectToUnitAbilityEnables,
-      taggedImages: kfTaggedImages,
-      effectAttributes: kfEffectAttributes,
-      skillLockTexts: getSkillLockTexts(getLoc),
-      subtypesToLocalizedNames: getSubtypesToLocalizedNames(subtypes, locs, getLoc),
-    };
-    appData.lastSkillsDataSignature = skillsDataSignature;
-    if (appData.queuedSkillsData) {
-      pushSkillsDataToMainWindow();
-      if (windows.skillsWindow) {
-        sendQueuedDataToSkills();
-      }
+    handle.iconGeneration = (await readSkillsIconLoads(result.iconLoadPlan)) ?? 0;
+    appData.skillsData = handle;
+    appData.lastSkillsDataSignature = handleKey;
+    if (!handle.defaultSubtype) return;
+    const defaultTree = await requestSkillsTreeJson(handle.defaultSubtype, handle.defaultIndex);
+    if (!defaultTree) return;
+    appData.queuedSkillsData = defaultTree;
+    pushSkillsDataToMainWindow();
+    if (windows.skillsWindow) {
+      sendQueuedDataToSkills();
     }
   };
   const getSkillsForSubtype = async (subtype: string, subtypeIndex: number, requestId?: string) => {
     console.log("getSkillsForSubtype:", subtype);
-    const cachedSkillsData = appData.skillsData;
-    if (!cachedSkillsData) {
-      appData.lastSkillsSelection = {
-        currentSubtype: subtype,
-        currentSubtypeIndex: subtypeIndex,
-      };
-      await getSkillsData(appData.enabledMods);
-      if (appData.skillsData) await getSkillsForSubtype(subtype, subtypeIndex, requestId);
-      return;
-    }
     appData.lastSkillsSelection = {
       currentSubtype: subtype,
       currentSubtypeIndex: subtypeIndex,
     };
-    const skillsForSubtype = await buildSkillsForSubtype(cachedSkillsData, subtype, subtypeIndex);
-    if (!skillsForSubtype) return;
-    appData.queuedSkillsData = { requestId, ...skillsForSubtype };
-    if (appData.queuedSkillsData) {
-      if (appData.skillTreesDisplayMode === "tab") {
-        pushSkillsDataToMainWindow();
-      }
-      if (windows.skillsWindow) {
-        sendQueuedDataToSkills();
-      }
+    if (!appData.skillsData) {
+      await getSkillsData(appData.enabledMods);
+      if (appData.skillsData) await getSkillsForSubtype(subtype, subtypeIndex, requestId);
+      return;
     }
-  };
-  // Builds one tree's payload without sending it or changing the last selection, so a prefetch can use it too.
-  const buildSkillsForSubtype = async (
-    cachedSkillsData: NonNullable<typeof appData.skillsData>,
-    subtype: string,
-    subtypeIndex: number,
-  ): Promise<SkillsData | undefined> => {
-    const setKF = cachedSkillsData.subtypesToSet[subtype];
-    console.log("sets for subtype:", setKF);
-    if (!setKF?.[subtypeIndex]) return;
-    const nodesKF = cachedSkillsData.setToNodes[setKF[subtypeIndex]];
-    const {
-      nodeLinks,
-      nodeToSkill,
-      skillsToEffects,
-      skills,
-      skillsToAutoUnlocks,
-      locs,
-      icons,
-      subtypesToSet,
-      nodeToSkillLocks,
-    } = cachedSkillsData;
-    const nodesToParents = getNodesToParents(nodesKF, nodeLinks, nodeToSkill, skillsToEffects);
-    const kfSkills = getSkills(
-      nodesKF,
-      nodeLinks,
-      nodeToSkill,
-      nodesToParents,
-      skillsToEffects,
-      skills,
-      skillsToAutoUnlocks,
-    );
-    const getLoc = (locId: string) => {
-      for (const locsInPack of Object.values(locs)) {
-        const localized = locsInPack.get(locId);
-        if (localized) return localized;
-      }
-    };
-    appendLocalizationsToSkills(kfSkills, getLoc, cachedSkillsData.effectsToEffectData);
-    const effectKeysForCurrentSkills = Array.from(
-      new Set(kfSkills.flatMap((skill) => skill.effects.map((effect) => effect.effectKey))),
-    );
-    const {
-      abilityTooltipsByKey,
-      reducedEffectToUnitAbilityEnables,
-      iconPathsToLoad: abilityIconPaths,
-    } = buildAbilityTooltipDataForEffects({
-      effectKeys: effectKeysForCurrentSkills,
-      effectToUnitAbilityEnables: cachedSkillsData.effectToUnitAbilityEnables,
-      unitAbilitiesByKey: cachedSkillsData.unitAbilitiesByKey,
-      unitSpecialAbilitiesByKey: cachedSkillsData.unitSpecialAbilitiesByKey,
-      bombardmentsByKey: cachedSkillsData.bombardmentsByKey,
-      projectilesByKey: cachedSkillsData.projectilesByKey,
-      explosionsByKey: cachedSkillsData.explosionsByKey,
-      vortexesByKey: cachedSkillsData.vortexesByKey,
-      abilityToPhaseIds: cachedSkillsData.abilityToPhaseIds,
-      phasesById: cachedSkillsData.phasesById,
-      phaseStatEffectsByPhaseId: cachedSkillsData.phaseStatEffectsByPhaseId,
-      uiUnitStatIconsByStat: cachedSkillsData.uiUnitStatIconsByStat,
-      kvDirectDamageMinUnary: cachedSkillsData.kvDirectDamageMinUnary,
-      kvDirectDamageLarge: cachedSkillsData.kvDirectDamageLarge,
-      abilityToAdditionalUiEffectKeys: cachedSkillsData.abilityToAdditionalUiEffectKeys,
-      additionalUiEffectsByKey: cachedSkillsData.additionalUiEffectsByKey,
-      abilityToAutoDeactivateFlags: cachedSkillsData.abilityToAutoDeactivateFlags,
-      abilityToGroupKeys: cachedSkillsData.abilityToGroupKeys,
-      specialAbilityGroupsByKey: cachedSkillsData.specialAbilityGroupsByKey,
-      getLoc,
-    });
-    const effectAttributes = pickEffectAttributesForSkills(kfSkills, cachedSkillsData.effectToUnitAttributes, getLoc);
-    const taggedImages = pickTaggedImagesForSkills(kfSkills, cachedSkillsData.uiTaggedImages, effectAttributes);
-    const tooltipIconPaths = abilityIconPaths.concat(Object.values(taggedImages));
-    // The tree's own icons were resolved when the data was built, so the build only had to index the
-    // vanilla packs holding those. A tooltip's icons are not known until a subtype is opened and can
-    // sit in a pack that set never included, so the ones still missing are looked up here rather than
-    // being lost to the narrower read.
-    const missingTooltipIconPaths = tooltipIconPaths.filter((iconPath) => !cachedSkillsData.icons[iconPath]);
-    const tooltipIconPackPaths =
-      missingTooltipIconPaths.length > 0 ? ((await findVanillaPacksHoldingIcons(missingTooltipIconPaths)) ?? []) : [];
-    const iconPackPaths = [
-      ...cachedSkillsData.skillsDataPackPaths,
-      ...tooltipIconPackPaths.filter((packPath) => !cachedSkillsData.skillsDataPackPaths.includes(packPath)),
-    ];
-    const addedIconGeneration = await loadMissingIconsInto(
-      cachedSkillsData.icons,
-      await getIconPacks(iconPackPaths),
-      tooltipIconPaths,
-    );
-    if (addedIconGeneration) cachedSkillsData.iconGeneration = addedIconGeneration;
-    const subtypes = Object.keys(subtypesToSet);
-    const subtypeToNumSets = subtypes.reduce(
-      (acc, curr) => {
-        acc[curr] = subtypesToSet[curr].length;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
-    const treeNodeData = pickTreeNodeData(nodesKF, kfSkills, nodeLinks, nodeToSkill, nodeToSkillLocks);
-    return {
-      // subtypeToSkills: { [subtype]: kfSkills },
-      currentSubtype: subtype,
-      currentSubtypeIndex: subtypeIndex,
-      currentSkills: kfSkills,
-      subtypeToNumSets,
-      subtypesToSet,
-      subtypeAndSets: cachedSkillsData.subtypeAndSets,
-      ...getSkillSetCultureData(cachedSkillsData.subtypeAndSets, cachedSkillsData.skillSetCultureSources, getLoc),
-      ...treeNodeData,
-      icons: pickIconsForSkills(icons, cachedSkillsData.iconGeneration, kfSkills, tooltipIconPaths),
-      abilityTooltipsByKey,
-      effectToUnitAbilityEnables: reducedEffectToUnitAbilityEnables,
-      taggedImages,
-      effectAttributes,
-      skillLockTexts: getSkillLockTexts(getLoc),
-      subtypes,
-      subtypesToLocalizedNames: getSubtypesToLocalizedNames(subtypes, locs, getLoc),
-    };
+    const skillsForSubtype = await requestSkillsTreeJson(subtype, subtypeIndex, requestId);
+    if (!skillsForSubtype) return;
+    appData.queuedSkillsData = skillsForSubtype;
+    if (appData.skillTreesDisplayMode === "tab") {
+      pushSkillsDataToMainWindow();
+    }
+    if (windows.skillsWindow) {
+      sendQueuedDataToSkills();
+    }
   };
   /**
    * Everything the skill tree editor's pickers offer: every skill, every character effect, and the
-   * whole icon record.
+   * whole icon record, as the JSON text the renderer parses.
    *
-   * Asked for when the editor opens rather than sent with the tree. It is several megabytes - the
-   * icons alone are around 1,600 base64 encoded images, and every skill carries its localised
-   * description - against a few dozen icons for the tree itself, and it was being rebuilt and sent on
-   * every subtype switch for a modders-only feature most sessions never open.
+   * Asked for when the editor opens rather than sent with the tree: it is several megabytes against a few
+   * dozen icons for the tree itself, for a modders-only feature most sessions never open.
    */
-  ipcMain.handle("getSkillsEditorData", async (): Promise<SkillsEditorData | undefined> => {
-    const cachedSkillsData = appData.skillsData;
-    if (!cachedSkillsData) return undefined;
-    const getLoc = (locId: string) => {
-      for (const locsInPack of Object.values(cachedSkillsData.locs)) {
-        const localized = locsInPack.get(locId);
-        if (localized) return localized;
-      }
-    };
-    const characterEffectKeys = new Set<string>();
-    for (const effects of Object.values(cachedSkillsData.skillsToEffects)) {
-      for (const effect of effects) {
-        if (effect.effectScope.startsWith("character_")) {
-          characterEffectKeys.add(effect.effectKey);
-        }
-      }
-    }
-    const allEffects = Object.values(cachedSkillsData.effectsToEffectData)
-      .filter((ed) => characterEffectKeys.has(ed.key))
-      .map((ed) => ({
-        effectKey: ed.key,
-        localizedKey: getRawEffectLocalization(ed.key, getLoc, true),
-        icon: ed.icon,
-        priority: ed.priority,
-      }));
-    const taggedImages = pickTaggedImagesForTexts(
-      allEffects.map((e) => e.localizedKey),
-      cachedSkillsData.uiTaggedImages,
-    );
-    // Effect texts can draw inline icons that the tree data never loaded, so look up the missing ones.
-    const taggedIconPaths = Object.values(taggedImages);
-    const missingTaggedIconPaths = taggedIconPaths.filter((iconPath) => !cachedSkillsData.icons[iconPath]);
-    if (missingTaggedIconPaths.length > 0) {
-      const taggedIconPackPaths = (await findVanillaPacksHoldingIcons(missingTaggedIconPaths)) ?? [];
-      const addedIconGeneration = await loadMissingIconsInto(
-        cachedSkillsData.icons,
-        await getIconPacks([
-          ...cachedSkillsData.skillsDataPackPaths,
-          ...taggedIconPackPaths.filter((packPath) => !cachedSkillsData.skillsDataPackPaths.includes(packPath)),
-        ]),
-        taggedIconPaths,
+  ipcMain.handle("getSkillsEditorData", async (): Promise<string | undefined> => {
+    return runSkillsModelCall(async (handle) => {
+      const json = await getMainBackend().command(
+        "skills_editor_data",
+        JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
+        null,
       );
-      if (addedIconGeneration) cachedSkillsData.iconGeneration = addedIconGeneration;
-    }
-    const allSkills = cachedSkillsData.skills.map((skill) => ({
-      key: skill.key,
-      localizedName: getLoc(`character_skills_localised_name_${skill.key}`) || skill.key,
-      localizedDescription: getLoc(`character_skills_localised_description_${skill.key}`) || "",
-      iconPath: skill.iconPath,
-      maxLevel: skill.maxLevel,
-      unlockRank: skill.unlockRank,
-      effects: (cachedSkillsData.skillsToEffects[skill.key] || []).map((e) => ({
-        effectKey: e.effectKey,
-        effectScope: e.effectScope,
-        level: e.level,
-        value: e.value,
-        icon: e.icon,
-        priority: e.priority,
-      })),
-    }));
-    const allSkillIcons = Object.keys(cachedSkillsData.icons)
-      .filter((iconPath) => iconPath.startsWith("ui\\campaign ui\\skills\\"))
-      .sort()
-      .map((iconPath) => ({
-        path: iconPath,
-        name: iconPath.replace("ui\\campaign ui\\skills\\", "").replace(/\.(png|jpg|jpeg)$/i, ""),
-      }));
-    const icons = Object.fromEntries(
-      Object.keys(cachedSkillsData.icons).map((iconPath) => [
-        iconPath,
-        iconAssetUrl(cachedSkillsData.iconGeneration, iconPath),
-      ]),
-    );
-    return { allEffects, allSkills, allSkillIcons, icons, taggedImages };
+      await absorbPendingSkillsIcons(handle);
+      return json;
+    });
   });
   const getTableRowData = (
     packsTableData: PackViewData[],
@@ -4712,88 +3586,22 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ): Promise<AncillaryAbilityTooltips | undefined> => {
     if (effectKeys.length === 0) return undefined;
 
-    const skillsSignature = buildSkillsDataSignature(enabledMods, appData.currentGame);
+    const skillsSignature = getSkillsDataHandleKey(enabledMods);
     if (!appData.skillsData || appData.lastSkillsDataSignature !== skillsSignature) {
       await getSkillsData(enabledMods);
     }
+    if (!appData.skillsData || appData.lastSkillsDataSignature !== skillsSignature) return undefined;
 
-    const skillsData = appData.skillsData;
-    if (!skillsData || appData.lastSkillsDataSignature !== skillsSignature) return undefined;
-
-    const getLoc = (locId: string) => {
-      for (const locsInPack of Object.values(skillsData.locs)) {
-        const localized = locsInPack.get(locId);
-        if (localized) return localized;
-      }
-      return undefined;
-    };
-    // An ancillary shows the abilities its effects grant, not the ones they only modify.
-    const effectToUnitAbilityEnables = Object.fromEntries(
-      effectKeys.map((effectKey) => [
-        effectKey,
-        (skillsData.effectToUnitAbilityEnables[effectKey] || []).filter((mapping) =>
-          mapping.bonusValueId.startsWith("enable"),
-        ),
-      ]),
-    );
-    const { abilityTooltipsByKey, reducedEffectToUnitAbilityEnables, iconPathsToLoad } =
-      buildAbilityTooltipDataForEffects({
-        effectKeys: [...new Set(effectKeys)],
-        effectToUnitAbilityEnables,
-        unitAbilitiesByKey: skillsData.unitAbilitiesByKey,
-        unitSpecialAbilitiesByKey: skillsData.unitSpecialAbilitiesByKey,
-        bombardmentsByKey: skillsData.bombardmentsByKey,
-        projectilesByKey: skillsData.projectilesByKey,
-        explosionsByKey: skillsData.explosionsByKey,
-        vortexesByKey: skillsData.vortexesByKey,
-        abilityToPhaseIds: skillsData.abilityToPhaseIds,
-        phasesById: skillsData.phasesById,
-        phaseStatEffectsByPhaseId: skillsData.phaseStatEffectsByPhaseId,
-        uiUnitStatIconsByStat: skillsData.uiUnitStatIconsByStat,
-        kvDirectDamageMinUnary: skillsData.kvDirectDamageMinUnary,
-        kvDirectDamageLarge: skillsData.kvDirectDamageLarge,
-        abilityToAdditionalUiEffectKeys: skillsData.abilityToAdditionalUiEffectKeys,
-        additionalUiEffectsByKey: skillsData.additionalUiEffectsByKey,
-        abilityToAutoDeactivateFlags: skillsData.abilityToAutoDeactivateFlags,
-        abilityToGroupKeys: skillsData.abilityToGroupKeys,
-        specialAbilityGroupsByKey: skillsData.specialAbilityGroupsByKey,
-        getLoc,
+    // An ancillary shows the abilities its effects grant, not the ones they only modify; the backend applies that.
+    return runSkillsModelCall(async (handle) => {
+      const tooltips = await createMainCommands().ancillaryAbilityTooltips({
+        signature: handle.signature,
+        effectKeys,
+        iconGeneration: handle.iconGeneration,
       });
-
-    const missingIconPaths = iconPathsToLoad.filter((iconPath) => !skillsData.icons[iconPath]);
-    if (missingIconPaths.length > 0) {
-      const vanillaIconPackPaths = (await findVanillaPacksHoldingIcons(missingIconPaths)) ?? [];
-      const iconPackPaths = [
-        ...skillsData.skillsDataPackPaths,
-        ...vanillaIconPackPaths.filter((packPath) => !skillsData.skillsDataPackPaths.includes(packPath)),
-      ];
-      const addedIconGeneration = await loadMissingIconsInto(
-        skillsData.icons,
-        await getIconPacks(iconPackPaths),
-        iconPathsToLoad,
-      );
-      if (addedIconGeneration) skillsData.iconGeneration = addedIconGeneration;
-    }
-
-    const icons: Record<string, string> = {};
-    for (const iconPath of iconPathsToLoad) {
-      if (skillsData.icons[iconPath]) icons[iconPath] = iconAssetUrl(skillsData.iconGeneration, iconPath);
-    }
-
-    const byEffect: Record<string, AbilityTooltipData[]> = {};
-    for (const effectKey of effectKeys) {
-      const seenAbilityKeys = new Set<string>();
-      const abilities = (reducedEffectToUnitAbilityEnables[effectKey] || [])
-        .map((mapping) => abilityTooltipsByKey[mapping.unitAbilityKey])
-        .filter((ability): ability is AbilityTooltipData => {
-          if (!ability || seenAbilityKeys.has(ability.key)) return false;
-          seenAbilityKeys.add(ability.key);
-          return true;
-        });
-      if (abilities.length > 0) byEffect[effectKey] = abilities;
-    }
-
-    return { byEffect, icons };
+      await absorbPendingSkillsIcons(handle);
+      return tooltips as AncillaryAbilityTooltips;
+    });
   };
 
   const buildingsBuilds = createSerializedBuilds();
@@ -9133,7 +7941,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           vanillaPackPaths,
           game,
           schemaPath: getSchemaFilePath(game),
-          vanillaDbCachePath: vanillaDbCacheReader && fs.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+          vanillaDbCachePath:
+            vanillaDbCacheReader && fs.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
           isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
           allVanillaPackNames: appData.allVanillaPackNames,
           analysisCachePath: nodePath.join(app.getPath("userData"), compatAnalysisCacheFileName(game)),
@@ -9523,7 +8332,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("getSkillsForSubtype", async (event, subtype: string, subtypeIndex: number, requestId?: string) => {
     // A click should not wait behind stale hover builds. The renderer asks again for any it dropped.
     prefetchSkillsQueue.dropQueued();
-    getSkillsForSubtype(subtype, subtypeIndex, requestId);
+    getSkillsForSubtype(subtype, subtypeIndex, requestId).catch((error) =>
+      console.log("getSkillsForSubtype failed:", error),
+    );
   });
   ipcMain.handle("prefetchSkillsForSubtype", (event, subtype: string, subtypeIndex: number) =>
     prefetchSkillsQueue.request({ subtype, subtypeIndex }),
@@ -9536,28 +8347,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     };
   });
   ipcMain.on("createNewSkillTree", async (event, subtype: string) => {
-    const cachedSkillsData = appData.skillsData;
-    if (!cachedSkillsData) return;
-    const newSetKey = `new_skill_set_${subtype}_${Date.now()}`;
-    // Copy agent type/subtype data from the existing set
-    const originalSet = cachedSkillsData.subtypeAndSets.find((s) => s.agentSubtype === subtype);
-    cachedSkillsData.subtypeAndSets.push({
-      key: newSetKey,
-      agentSubtype: subtype,
-      agentKey: originalSet?.agentKey || "",
-      campaignKey: originalSet?.campaignKey || "",
-      factionKey: originalSet?.factionKey || "",
-      subculture: originalSet?.subculture || "",
-      forArmy: originalSet?.forArmy || "false",
-      forNavy: originalSet?.forNavy || "false",
-    });
-    if (!cachedSkillsData.subtypesToSet[subtype]) {
-      cachedSkillsData.subtypesToSet[subtype] = [];
+    try {
+      const staged = await runSkillsModelCall((handle) =>
+        createMainCommands().skillsStageSet({ signature: handle.signature, subtype }),
+      );
+      if (!staged) return;
+      await getSkillsForSubtype(subtype, staged.subtypeIndex);
+    } catch (error) {
+      console.log("createNewSkillTree failed:", error);
     }
-    cachedSkillsData.subtypesToSet[subtype].push(newSetKey);
-    cachedSkillsData.setToNodes[newSetKey] = [];
-    const newSubtypeIndex = cachedSkillsData.subtypesToSet[subtype].length - 1;
-    getSkillsForSubtype(subtype, newSubtypeIndex);
   });
   ipcMain.handle("saveSkillsPack", async (event, data: SaveSkillsPackPayload) => {
     try {
@@ -9579,9 +8377,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const defaultModdersPrefix = normalizeGeneratedPrefix(appData.moddersPrefix);
       const kp = defaultModdersPrefix || "custom";
       const setSuffix = buildDefaultSkillSetSuffix(subtype);
-      const currentSetKey = appData.skillsData?.subtypesToSet?.[subtype]?.[subtypeIndex];
       const currentSetCampaignKey =
-        appData.skillsData?.subtypeAndSets?.find((set) => set.key === currentSetKey)?.campaignKey || "";
+        (await runSkillsModelCall((handle) => querySkills(handle, { kind: "setInfo", subtype, subtypeIndex })))
+          ?.campaignKey || "";
+      const usedKeysQuery = await runSkillsModelCall((handle) => querySkills(handle, { kind: "usedKeys" }));
       const tn = resolveSkillGenerationTemplate(tableNameTemplate?.trim() || "${prefix}_${setSuffix}_${timestamp}", {
         prefix: kp,
         setSuffix,
@@ -9592,11 +8391,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Build key mappings: old nodeId → new node key, index-based new skill key
       const nodeIdToNewNodeKey: Record<string, string> = {};
       const nodeIdToNewSkillKey: Record<string, string> = {};
-      const usedNodeKeys = new Set<string>(Object.keys(appData.skillsData?.nodeToSkill || {}));
+      const usedNodeKeys = new Set<string>(usedKeysQuery?.nodeKeys ?? []);
       // Existing skills that are reused must also reserve their keys so a custom template
       // cannot accidentally generate the same character skill key.
       const usedSkillKeys = new Set<string>([
-        ...(appData.skillsData?.skills || []).map((skill) => skill.key),
+        ...(usedKeysQuery?.skillKeys ?? []),
         ...nodes.flatMap((node) => (node.existingSkillKey ? [node.existingSkillKey] : [])),
       ]);
       const makeUniqueKey = (baseKey: string, usedKeys: Set<string>) => {
@@ -9708,7 +8507,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       {
         const tableName = "character_skill_node_sets_tables";
         const schema = getPreferredSchema(tableName);
-        const originalSet = appData.skillsData?.subtypeAndSets?.find((s) => s.agentSubtype === subtype);
+        const originalSet = (
+          await runSkillsModelCall((handle) => querySkills(handle, { kind: "originalSet", subtype }))
+        )?.originalSet;
         const rows = [
           buildRowFromSchema(schema.fields, {
             key: newSetKey,
@@ -9902,7 +8703,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         column: "",
       });
       // Get original set key
-      const subtypeSets = appData.skillsData?.subtypesToSet?.[subtype];
+      const subtypeSets = (await runSkillsModelCall((handle) => querySkills(handle, { kind: "subtypeSets", subtype })))
+        ?.sets;
       if (!subtypeSets || !subtypeSets[subtypeIndex]) {
         return { success: false, error: `No skill set found for ${subtype} index ${subtypeIndex}` };
       }
@@ -11733,23 +10535,25 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return;
     }
 
-    const skillsDataSignature = buildSkillsDataSignature(enabledMods, appData.currentGame);
+    const skillsDataSignature = getSkillsDataHandleKey(enabledMods);
     if (appData.skillsData && appData.lastSkillsDataSignature === skillsDataSignature) {
-      const cachedSelection = getCachedSkillsSelection();
+      const cachedSelection = await getCachedSkillsSelection();
       if (cachedSelection) {
-        await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex);
+        await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex).catch((error) =>
+          console.log("getSkillsForSubtype failed:", error),
+        );
       }
       createSkillsWindow();
       return;
     }
 
-    getSkillsData(enabledMods);
+    getSkillsData(enabledMods).catch((error) => console.log("getSkillsData failed:", error));
     createSkillsWindow();
   });
   ipcMain.on("requestSkillsData", (event, mods: Mod[]) => {
     console.log("ON requestSkillsData");
     appData.enabledMods = mods.filter((mod) => mod.isEnabled);
-    getSkillsData(mods.filter((mod) => mod.isEnabled));
+    getSkillsData(mods.filter((mod) => mod.isEnabled)).catch((error) => console.log("getSkillsData failed:", error));
   });
   ipcMain.on("requestOpenTechTreesWindow", () => {
     console.log("ON requestOpenTechTreesWindow");

@@ -45,6 +45,8 @@ pub(crate) struct Shared {
     pool: OnceLock<Arc<rayon::ThreadPool>>,
     /// Open vanilla cache readers (F2a), keyed by normalised path.
     pub(crate) caches: crate::vanilla_cache::CacheRegistry,
+    /// The current skills model (S3b-1).
+    pub(crate) skills: crate::skills::SkillsState,
     // App state / more caches / open packs go here.
 }
 
@@ -85,6 +87,7 @@ impl Backend {
                 commands,
                 pool: OnceLock::new(),
                 caches: Default::default(),
+                skills: Default::default(),
             }),
         }
     }

@@ -956,7 +956,8 @@ declare global {
       range?: number;
       cooldown?: number;
       duration?: number;
-      effectRange?: number;
+      /** `null` is unlimited: the backend's JSON has no `Infinity`. */
+      effectRange?: number | null;
       womCost?: number;
       miscastChance?: number;
       minRange?: number;

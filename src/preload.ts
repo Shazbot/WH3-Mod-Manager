@@ -40,6 +40,10 @@ import type {
 } from "./compressionAnalysis";
 import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "./wh3AssetHostClient";
 
+/** Backend results reach the renderer as JSON text (the main process never parses them); `undefined` stays so. */
+const parseBackendJson = <T>(value: unknown): T | undefined =>
+  typeof value === "string" ? (JSON.parse(value) as T) : (value as T | undefined);
+
 const createWorkshopStagingRunId = (): string => {
   try {
     if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
@@ -392,8 +396,11 @@ const api = {
   setDeletedPackFilePaths: (
     callback: (event: Electron.IpcRendererEvent, packPath: string, deletedFilePaths: string[]) => void,
   ) => ipcRenderer.on("setDeletedPackFilePaths", callback),
+  // The main process sends the tree as the backend's JSON text (it never parses it); the listener gets the object.
   setSkillsData: (callback: (event: Electron.IpcRendererEvent, skillsData: SkillsData) => void) =>
-    ipcRenderer.on("setSkillsData", callback),
+    ipcRenderer.on("setSkillsData", (event, skillsData: unknown) =>
+      callback(event, parseBackendJson<SkillsData>(skillsData) as SkillsData),
+    ),
   setPackCollisionsCheckProgress: (
     callback: (event: Electron.IpcRendererEvent, progressData: PackCollisionsCheckProgressData) => void,
   ) => ipcRenderer.on("setPackCollisionsCheckProgress", callback),
@@ -473,11 +480,14 @@ const api = {
   getSkillsForSubtype: (subtype: string, subtypeIndex: number, requestId?: string) =>
     ipcRenderer.send("getSkillsForSubtype", subtype, subtypeIndex, requestId),
   prefetchSkillsForSubtype: (subtype: string, subtypeIndex: number): Promise<SkillsData | undefined> =>
-    ipcRenderer.invoke("prefetchSkillsForSubtype", subtype, subtypeIndex),
+    ipcRenderer
+      .invoke("prefetchSkillsForSubtype", subtype, subtypeIndex)
+      .then((tree: unknown) => parseBackendJson<SkillsData>(tree)),
   setSkillsSelection: (subtype: string, subtypeIndex: number) =>
     ipcRenderer.send("setSkillsSelection", subtype, subtypeIndex),
   createNewSkillTree: (subtype: string) => ipcRenderer.send("createNewSkillTree", subtype),
-  getSkillsEditorData: (): Promise<SkillsEditorData | undefined> => ipcRenderer.invoke("getSkillsEditorData"),
+  getSkillsEditorData: (): Promise<SkillsEditorData | undefined> =>
+    ipcRenderer.invoke("getSkillsEditorData").then((data: unknown) => parseBackendJson<SkillsEditorData>(data)),
   saveSkillsPack: (data: any) => ipcRenderer.invoke("saveSkillsPack", data),
   saveSkillsChanges: (data: any) => ipcRenderer.invoke("saveSkillsChanges", data),
   getTechnologyNodeSets: (): Promise<TechnologyNodeSetSummary[]> => ipcRenderer.invoke("getTechnologyNodeSets"),
