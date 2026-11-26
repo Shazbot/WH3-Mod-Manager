@@ -15,7 +15,7 @@ import {
   ancillaryNameLocKey,
   dedupeRowsByKey,
 } from "./data";
-import type { AncillariesTableRows, BuiltAncillariesData } from "./types";
+import type { AncillariesTableRows } from "./types";
 
 /** Loc entries ride the same store as db rows; this is their pseudo-table. */
 export const LOC_TABLE = "__loc__";
@@ -172,26 +172,6 @@ export const findPendingRow = (
     if (keyColumns.every((column) => (row.values[column] ?? "") === (keyValues[column] ?? ""))) return row;
   }
   return undefined;
-};
-
-/**
- * Re-runs the extraction with the new rows appended, so the panel shows them like any other data.
- *
- * Appending rather than merging is what makes the override rule work for free: `dedupeRowsByKey`
- * keeps the last row for a key, and these are last.
- */
-export const applyNewRowsToAncillariesData = (
-  baseTables: AncillariesTableRows,
-  state: AncillariesEditState,
-  rebuild: (tables: AncillariesTableRows) => BuiltAncillariesData,
-): BuiltAncillariesData => {
-  const byTable = newRowsByTable(state);
-  const tables: AncillariesTableRows = { ...baseTables };
-  for (const [table, rows] of Object.entries(byTable)) {
-    if (table === LOC_TABLE) continue;
-    tables[table] = [...(baseTables[table] ?? []), ...rows.map((row) => row.values)];
-  }
-  return rebuild(tables);
 };
 
 /**

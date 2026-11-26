@@ -242,8 +242,12 @@ const drive = async (loaded: Loaded, mods: Mod[], withAncillaries: boolean): Pro
   const editor = asText(await loaded.call("getSkillsEditorData"));
   const ancillaries: Record<string, unknown> = {};
   if (withAncillaries && ANCILLARY_SAMPLE > 0) {
-    const catalog = await loaded.call("getAncillariesCatalog", mods);
+    // The catalog is the JSON text of the response since S3d-1 (an object in the TypeScript oracle).
+    const rawCatalog = await loaded.call("getAncillariesCatalog", mods);
+    const catalog = typeof rawCatalog === "string" ? JSON.parse(rawCatalog) : rawCatalog;
     const keys: string[] = (catalog.catalog?.ancillaries ?? []).map((a: { key: string }) => a.key);
+    // Sampled in plain code-unit order: independent of the catalog's (collation dependent) sort.
+    keys.sort();
     const step = Math.max(1, Math.floor(keys.length / ANCILLARY_SAMPLE));
     for (let i = 0; i < keys.length; i += step) {
       const response = await loaded.call("getAncillariesDetail", mods, keys[i]);
@@ -475,8 +479,13 @@ describeFidelity("skills data on real data (Rust skills_* commands)", () => {
           }
         }
         const expected = golden.scenarios[scenario.name];
-        if (expected && JSON.stringify(expected) !== JSON.stringify(next[scenario.name]))
-          mismatches.push(scenario.name);
+        if (expected && JSON.stringify(expected) !== JSON.stringify(next[scenario.name])) {
+          const actual = next[scenario.name] as Record<string, unknown>;
+          const fields = Object.keys(actual).filter(
+            (field) => JSON.stringify((expected as Record<string, unknown>)[field]) !== JSON.stringify(actual[field]),
+          );
+          mismatches.push(`${scenario.name} (fields: ${fields.join(", ")})`);
+        }
         fs.rmSync(dir, { recursive: true, force: true });
       }
       fs.rmSync(WORK_ROOT, { recursive: true, force: true });

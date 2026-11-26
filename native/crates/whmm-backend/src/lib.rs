@@ -1,6 +1,7 @@
 //! Tauri-shaped backend core: a long-lived `Backend`, a command router with serde in/out, events, cancellation, a
 //! log bridge and specta-generated TypeScript bindings. Pure Rust (no napi); `whmm-node` adapts it to Node and a
 //! future Tauri shell registers the same `#[specta::specta]` commands directly.
+mod ancillaries;
 mod backend;
 pub mod bindings;
 pub mod commands;

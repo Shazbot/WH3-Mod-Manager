@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ANCILLARY_TABLES, buildAncillariesData } from "../src/ancillariesData/data";
+import { ANCILLARY_TABLE_KEY_COLUMNS } from "../src/ancillariesData/data";
 import {
   LOC_TABLE,
   ancillariesEditReducer,
   ancillaryRenameActions,
-  applyNewRowsToAncillariesData,
   emptyAncillariesEditState,
   findKeyCollisions,
   findPendingRow,
@@ -13,13 +12,10 @@ import {
   takeNumericId,
   type AncillariesEditState,
 } from "../src/ancillariesData/edits";
-import { validateNewRows } from "../src/ancillariesData/validate";
 import type { AncillariesTableRows } from "../src/ancillariesData/types";
 
-const noLoc = () => undefined;
-
 const emptyTables = (): AncillariesTableRows =>
-  Object.fromEntries(ANCILLARY_TABLES.map((table) => [table, []])) as AncillariesTableRows;
+  Object.fromEntries(Object.keys(ANCILLARY_TABLE_KEY_COLUMNS).map((table) => [table, []])) as AncillariesTableRows;
 
 const baseTables = (): AncillariesTableRows => {
   const tables = emptyTables();
@@ -133,70 +129,6 @@ describe("findPendingRow", () => {
   });
 });
 
-describe("applyNewRowsToAncillariesData", () => {
-  const rebuild = (tables: AncillariesTableRows) => buildAncillariesData(tables, noLoc);
-
-  it("appends pending rows so they override by key", () => {
-    const state = withRows([
-      {
-        table: "ancillaries_tables",
-        origin: "editAncillary",
-        values: { key: "anc_sword", type: "type_sword", category: "weapon", subcategory: "rune" },
-      },
-    ]);
-    const data = applyNewRowsToAncillariesData(baseTables(), state, rebuild);
-
-    expect(data.ancillaries.find((ancillary) => ancillary.key === "anc_sword")?.subcategory).toBe("rune");
-  });
-
-  it("replaces an (ancillary, effect) pair rather than appending a second one", () => {
-    const state = withRows([
-      {
-        table: "ancillary_to_effects_tables",
-        origin: "editEffect",
-        values: { ancillary: "anc_sword", effect: "effect_melee", effect_scope: "scope_a", value: "99" },
-      },
-    ]);
-    const data = applyNewRowsToAncillariesData(baseTables(), state, rebuild);
-
-    const effects = data.effectsByAncillary.anc_sword;
-    expect(effects).toHaveLength(1);
-    expect(effects[0].value).toBe(99);
-  });
-
-  it("adds a new effect alongside the existing one", () => {
-    const tables = baseTables();
-    tables.effects_tables.push({ effect: "effect_leadership", icon: "", is_positive_value_good: "true" });
-    const state = withRows([
-      {
-        table: "ancillary_to_effects_tables",
-        origin: "addEffect",
-        values: { ancillary: "anc_sword", effect: "effect_leadership", effect_scope: "scope_a", value: "5" },
-      },
-    ]);
-    const data = applyNewRowsToAncillariesData(tables, state, rebuild);
-
-    expect(data.effectsByAncillary.anc_sword).toHaveLength(2);
-  });
-
-  it("leaves loc rows out of the table set; they are not a db table", () => {
-    const state = withRows([{ table: LOC_TABLE, origin: "editAncillary", values: { key: "k", text: "t" } }]);
-    const tables = baseTables();
-    const data = applyNewRowsToAncillariesData(tables, state, (merged) => {
-      expect(merged[LOC_TABLE]).toBeUndefined();
-      return rebuild(merged);
-    });
-    expect(data.ancillaries).toHaveLength(1);
-  });
-
-  it("does not mutate the base tables it was handed", () => {
-    const tables = baseTables();
-    const state = withRows([{ table: "ancillaries_tables", origin: "manual", values: { key: "anc_new" } }]);
-    applyNewRowsToAncillariesData(tables, state, rebuild);
-    expect(tables.ancillaries_tables).toHaveLength(1);
-  });
-});
-
 describe("findKeyCollisions", () => {
   it("flags a new row whose key the base data already has", () => {
     const state = withRows([{ table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_sword" } }]);
@@ -208,75 +140,6 @@ describe("findKeyCollisions", () => {
   it("says nothing about a genuinely new key", () => {
     const state = withRows([{ table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_fresh" } }]);
     expect(findKeyCollisions(baseTables(), state)).toEqual([]);
-  });
-});
-
-describe("validateNewRows", () => {
-  const base = () => buildAncillariesData(baseTables(), noLoc);
-
-  it("reports a new ancillary with no ancillary_info row", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_fresh", category: "weapon" } },
-    ]);
-    const issues = validateNewRows(base(), state);
-    expect(issues.some((issue) => issue.kind === "missingInfoRow")).toBe(true);
-  });
-
-  it("accepts a new ancillary that brings its own info row", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_fresh", category: "weapon" } },
-      { table: "ancillary_info_tables", origin: "newAncillary", values: { ancillary: "anc_fresh" } },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "missingInfoRow")).toBe(false);
-  });
-
-  it("reports a category nothing defines", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_fresh", category: "nope" } },
-      { table: "ancillary_info_tables", origin: "newAncillary", values: { ancillary: "anc_fresh" } },
-    ]);
-    const issues = validateNewRows(base(), state);
-    expect(issues.some((issue) => issue.kind === "danglingReference" && issue.column === "category")).toBe(true);
-  });
-
-  it("stays quiet about an edit to an existing ancillary, which is an override by design", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "editAncillary", values: { key: "anc_sword", category: "weapon" } },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "overridesExisting")).toBe(false);
-  });
-
-  it("still warns when a *new* ancillary silently replaces a vanilla one", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_sword", category: "weapon" } },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "overridesExisting")).toBe(true);
-  });
-
-  it("never reports an effect override, the only way to change a value", () => {
-    const state = withRows([
-      {
-        table: "ancillary_to_effects_tables",
-        origin: "editEffect",
-        values: { ancillary: "anc_sword", effect: "effect_melee", effect_scope: "scope_a", value: "99" },
-      },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "overridesExisting")).toBe(false);
-  });
-
-  it("reports two new rows that share a key, since only the last survives", () => {
-    const state = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_dup" } },
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_dup" } },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "duplicateKey")).toBe(true);
-  });
-
-  it("reports an empty identity key", () => {
-    const state: AncillariesEditState = withRows([
-      { table: "ancillaries_tables", origin: "newAncillary", values: { key: "" } },
-    ]);
-    expect(validateNewRows(base(), state).some((issue) => issue.kind === "missingKey")).toBe(true);
   });
 });
 

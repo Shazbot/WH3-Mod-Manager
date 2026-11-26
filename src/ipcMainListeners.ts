@@ -86,47 +86,15 @@ import type {
   BuildingsTableRows,
   BuiltBuildingsData,
 } from "./buildingsData/types";
+import { newRowsByTable as ancillariesNewRowsByTable, type AncillariesEditState } from "./ancillariesData/edits";
+import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./ancillariesData/types";
 import {
-  ANCILLARY_TABLES,
-  ancillaryUniquenessGroupingDescriptionLocKey,
-  ancillaryUniquenessGroupingNameLocKey,
-  buildAncillariesData,
-  categoryIconPath,
-  createAncillariesLocLookup,
-  resolveAncillaryText,
-} from "./ancillariesData/data";
-import { validateNewRows as validateAncillariesNewRows } from "./ancillariesData/validate";
-import {
-  applyNewRowsToAncillariesData,
-  LOC_TABLE as ANCILLARIES_LOC_TABLE,
-  newRowsByTable as ancillariesNewRowsByTable,
-  type AncillariesEditState,
-} from "./ancillariesData/edits";
-import {
-  clearAncillariesMemoryCache,
-  isSameIdentity,
-  loadAncillariesModSegments,
-  loadVanillaAncillariesCache,
-  mergeAncillariesSources,
-  modSegmentKey,
-  readPackIdentity,
-  saveAncillariesModSegments,
-  saveVanillaAncillariesCache,
-  type AncillariesModSegment,
-  type AncillariesModSegments,
-  type AncillariesSource,
-  type AncillariesVanillaSignatureInputs,
-} from "./ancillariesData/cache";
-import type {
-  AncillariesCatalog,
-  AncillariesCatalogResponse,
-  AncillariesDetailResponse,
-  AncillaryAbilityTooltips,
-  AncillariesTableRows,
-  AncillaryDetail,
-  AncillaryEffectRow,
-  BuiltAncillariesData,
-} from "./ancillariesData/types";
+  ANCILLARIES_TABLE_NAMES,
+  ancillariesCoreCacheRelativePath,
+  ancillariesTablePathPrefixes,
+  buildAncillariesBuildArgs,
+  isAncillariesModelGone,
+} from "./backend/ancillaries";
 import {
   clearEsfMapMemoryCache,
   loadEsfMapDiskCache,
@@ -354,11 +322,7 @@ import {
   findVanillaPackContaining,
   searchVanillaPackFileTree,
 } from "./vanillaPackIndex/format";
-import {
-  selectPackPathsToSearch,
-  selectVanillaPacksHoldingFiles,
-  selectVanillaPacksHoldingTables,
-} from "./vanillaPackIndex/select";
+import { selectPackPathsToSearch, selectVanillaPacksHoldingTables } from "./vanillaPackIndex/select";
 import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import {
@@ -689,20 +653,6 @@ const readSaveForMap = async (filePath: string) => {
   const saved = await readCampaignSaveMap(filePath, resourceBySlotTemplate);
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
 };
-type CachedAncillariesData = {
-  /** Covers the vanilla signature *and* every enabled mod's identity, so any change misses. */
-  signature: string;
-  data: BuiltAncillariesData;
-  /** Effective source rows retained so a pending table can rebuild the panel. */
-  tables: AncillariesTableRows;
-  /** Only localization keys consumed by `buildAncillariesData`, captured while the base is built. */
-  localizations: Record<string, string>;
-  originPackPathByAncillary: Record<string, string>;
-  dbPackPath: string;
-  icons: Record<string, AssetBytes>;
-  iconGeneration: number;
-};
-let cachedAncillariesData: CachedAncillariesData | undefined;
 let cachedEsfMapData: { signature: string; data: import("./esfMap/types").EsfMapPayload } | undefined;
 /**
  * A pack's file names, from the expanded vanilla cache or names-only v2 entries for mods when its
@@ -1130,23 +1080,6 @@ const sendAssetEditorOpenRequest = async (args: {
     });
   });
 };
-/**
- * The vanilla packs that actually hold one of `iconPaths`, in load order.
- *
- * The skills and technology builds each want a few dozen icons and used to find them by indexing
- * every vanilla pack their filter let through - a full index parse per pack, repeated on every
- * build, to read three or four of them. The global file index answers which pack wins for a path
- * without opening anything.
- *
- * Undefined means there is no index to ask, which callers read as "fall back to the whole set".
- */
-const findVanillaPacksHoldingIcons = async (iconPaths: readonly string[]): Promise<string[] | undefined> => {
-  if (iconPaths.length === 0) return [];
-  const vanillaIndex = await getVanillaPackIndex();
-  if (!vanillaIndex) return undefined;
-  return selectVanillaPacksHoldingFiles(vanillaIndex, iconPaths, getVanillaPackPathsInLoadOrder());
-};
-
 /**
  * The vanilla rows for `tablePathPrefixes`, from the vanilla db cache wherever it can serve them.
  *
@@ -3366,349 +3299,66 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
 
   // --- Ancillaries -----------------------------------------------------------
-  const ANCILLARY_TABLE_PREFIXES = ANCILLARY_TABLES.map((tableName) => `db\\${tableName}\\`);
-
-  /** Loc key prefixes the Ancillaries panel reads. Used to scan a mod's own loc entries. */
-  const ANCILLARY_LOC_PREFIXES = [
-    "ancillaries_onscreen_name_",
-    "ancillaries_explanation_text_",
-    "ancillaries_colour_text_",
-    "ancillaries_categories_onscreen_name_",
-    "ancillaries_subcategories_onscreen_name_",
-    "ancillary_uniqueness_groupings_onscreen_name_",
-    "ancillary_uniqueness_groupings_description_",
-    "effects_description_",
-    "ui_text_replacements_localised_text_",
-  ];
-
-  /**
-   * The rows and locs one pack contributes, read from that pack alone.
-   *
-   * `ownLocEntries` is a mod pack's complete loc table. Scanning it is what makes a *translation
-   * only* mod work: such a pack defines no ancillary rows, so a purely row-driven capture would
-   * record nothing from it and its override of a vanilla name would be lost. Vanilla has no
-   * equivalent - its loc lookup is the cache reader, which cannot be enumerated - but it does not
-   * need one, since its own rows define every key it can supply.
-   */
-  const readAncillariesSourceFromPacks = (
-    packs: Pack[],
-    getLoc: (key: string) => string | undefined,
-    ownLocEntries?: Record<string, string>,
-    typedVanillaRows?: FormattedVanillaDbRows,
-    typedVanillaPackPath?: string,
-  ) => {
-    const typedVanillaPackKey =
-      typedVanillaRows && typedVanillaPackPath ? nodePath.resolve(typedVanillaPackPath).toLowerCase() : undefined;
-    const legacyPacks = typedVanillaPackKey
-      ? packs.filter((pack) => nodePath.resolve(pack.path).toLowerCase() !== typedVanillaPackKey)
-      : packs;
-    const packsTableData =
-      legacyPacks.length > 0 ? getPacksTableData(legacyPacks, ANCILLARY_TABLE_PREFIXES, false) || [] : [];
-    const packsTableDataByPath = new Map(packsTableData.map((packViewData) => [packViewData.packPath, packViewData]));
-    const tables: AncillariesTableRows = {};
-    for (const tableName of ANCILLARY_TABLES) {
-      const legacyRowsByPackPath = new Map<string, Record<string, string>[]>();
-      for (const pack of legacyPacks) {
-        const packViewData = packsTableDataByPath.get(pack.path);
-        if (!packViewData) continue;
-        const rows: Array<Record<string, string>> = [];
-        getTableRowData([packViewData], tableName, (schemaFieldRow) => {
-          rows.push(schemaRowToRecord(schemaFieldRow));
-        });
-        legacyRowsByPackPath.set(pack.path, rows);
-      }
-      tables[tableName] = collectVanillaDbTableRowsInPackOrder(
-        tableName,
-        packs.map((pack) => pack.path),
-        typedVanillaRows ? typedVanillaPackPath : undefined,
-        typedVanillaRows,
-        legacyRowsByPackPath,
-      ).map(({ row }) => row);
-    }
-
-    // Capture only the keys this source's own rows can need. Recorded rather than retaining the loc
-    // tries, which cost far more than the handful of strings a mod actually defines.
-    const localizations: Record<string, string> = {};
-    const record = (key: string) => {
-      const value = getLoc(key);
-      if (value != undefined) localizations[key] = value;
-      return value;
-    };
-    /**
-     * Records a key, and the keys its own text is built out of.
-     *
-     * Any of these strings can be a `{{tr:...}}` token, which `resolveTextReplacements` looks up as
-     * a loc key of its own - one level of nesting included. Without recording those too, the cached
-     * snapshot resolves the token to its bare name: a category reads "{{tr:foo}}" rather than its
-     * name.
-     */
-    const recordWithReplacements = (key: string) => {
-      const text = record(key);
-      for (const match of text?.matchAll(/{{tr:(.*?)}}/gi) ?? []) {
-        const token = match[1];
-        if (!token) continue;
-        const replacement = record(`ui_text_replacements_localised_text_${token}`) ?? record(token);
-        const nested = replacement?.match(/^{{tr:(.*?)}}$/i)?.[1];
-        if (nested && record(`ui_text_replacements_localised_text_${nested}`) === undefined) record(nested);
-      }
-      return text;
-    };
-
-    for (const row of tables.ancillaries_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (!key) continue;
-      recordWithReplacements(`ancillaries_onscreen_name_${key}`);
-      recordWithReplacements(`ancillaries_explanation_text_${key}`);
-      recordWithReplacements(`ancillaries_colour_text_${key}`);
-    }
-    for (const row of tables.ancillaries_categories_tables ?? []) {
-      const key = (row.category ?? "").trim();
-      if (key) recordWithReplacements(`ancillaries_categories_onscreen_name_${key}`);
-    }
-    for (const row of tables.ancillaries_subcategories_tables ?? []) {
-      const key = (row.subcategory ?? "").trim();
-      if (key) recordWithReplacements(`ancillaries_subcategories_onscreen_name_${key}`);
-    }
-    for (const row of tables.ancillary_uniqueness_groupings_tables ?? []) {
-      const key = (row.group_key ?? "").trim();
-      if (!key) continue;
-      recordWithReplacements(ancillaryUniquenessGroupingNameLocKey(key));
-      recordWithReplacements(ancillaryUniquenessGroupingDescriptionLocKey(key));
-    }
-    // Every effect, not only the ones an ancillary already has: the "+ Add effect" picker offers
-    // all of them, and a key recorded here is the only way the panel can name one later.
-    for (const row of tables.effects_tables ?? []) {
-      const effect = (row.effect ?? "").trim();
-      if (effect) recordWithReplacements(`effects_description_${effect}`);
-    }
-    for (const [key, value] of Object.entries(ownLocEntries ?? {})) {
-      if (ANCILLARY_LOC_PREFIXES.some((prefix) => key.startsWith(prefix))) localizations[key] = value;
-    }
-    return { tables, localizations } satisfies AncillariesSource;
-  };
-
-  /**
-   * The vanilla half: db.pack plus the localisation packs, keyed on their identities alone.
-   *
-   * No mod list goes into the signature, which is the whole point of the split - enabling or
-   * disabling a mod leaves this valid and only the mod segments below are revisited.
-   */
-  const buildAncillariesVanillaSource = async (dataFolder: string): Promise<AncillariesSource> => {
-    const localizationPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3);
-    const identityPaths = [dbPackPath, ...localizationPackPaths];
-    const identities = await Promise.all(
-      identityPaths.map(async (packPath) => {
-        const [size, mtimeMs] = await readPackIdentity(packPath);
-        return [nodePath.resolve(packPath), size, mtimeMs] as const;
-      }),
-    );
-    const signatureInputs: AncillariesVanillaSignatureInputs = {
-      feature: 1,
-      game: appData.currentGame,
-      schema: getVisualsSchemaHash(appData.currentGame),
-      identities,
-    };
-    const signature = createHash("sha256").update(JSON.stringify(signatureInputs)).digest("hex");
-
-    const cached = await loadVanillaAncillariesCache(app.getPath("userData"), signature, signatureInputs);
-    if (cached) {
-      console.log("Ancillaries: reusing the vanilla cache", { signature });
-      return cached;
-    }
-
-    console.log("Ancillaries: rebuilding the vanilla half from the game's packs", { signature });
-    const typedVanillaRows: { value?: FormattedVanillaDbRows } = {};
-    const vanillaPacks = await readVanillaTablePacks(
-      dataFolder,
-      ANCILLARY_TABLE_PREFIXES,
-      [dbPackPath],
-      false,
-      typedVanillaRows,
-    );
-    if (!vanillaPacks) {
-      throw new Error("The game's ancillary tables could not be read, try again");
-    }
-    // Read separately from the tables: readVanillaPackFromCache refuses any request with readLocs,
-    // so combining the two would give up the cache for the whole build.
-    const vanillaLocLookups = Object.values(await getVanillaLocLookup(localizationPackPaths));
-    const getLoc = createAncillariesLocLookup(vanillaLocLookups);
-    const source = readAncillariesSourceFromPacks(vanillaPacks, getLoc, undefined, typedVanillaRows.value, dbPackPath);
-
-    const vanillaPacksToRelease = typedVanillaRows.value
-      ? vanillaPacks.filter(
-          (pack) => nodePath.resolve(pack.path).toLowerCase() !== nodePath.resolve(dbPackPath).toLowerCase(),
-        )
-      : vanillaPacks;
-    releaseParsedTables(vanillaPacksToRelease, ANCILLARY_TABLE_PREFIXES);
-    await saveVanillaAncillariesCache(app.getPath("userData"), signature, source, signatureInputs);
-    return source;
-  };
-
-  /**
-   * The mod half: one segment per enabled mod, each keyed on that pack's own size and mtime.
-   *
-   * Packs are read one at a time rather than in a single merged call, because a segment is only
-   * reusable if it holds exactly one pack's rows. That is the cost of not rebuilding all of them
-   * when one mod changes.
-   */
-  const buildAncillariesModSources = async (
-    dataFolder: string,
-    orderedEnabledMods: Mod[],
-  ): Promise<Array<{ packPath: string; source: AncillariesSource }>> => {
-    if (orderedEnabledMods.length === 0) return [];
-
-    const userDataPath = app.getPath("userData");
-    const segments: AncillariesModSegments = {
-      ...(await loadAncillariesModSegments(
-        userDataPath,
-        orderedEnabledMods.map((mod) => mod.path),
-      )),
-    };
-    const dirtyPackPaths: string[] = [];
-    const identities = new Map(
-      await Promise.all(orderedEnabledMods.map(async (mod) => [mod.path, await readPackIdentity(mod.path)] as const)),
-    );
-    const stale = orderedEnabledMods.filter(
-      (mod) => !isSameIdentity(segments[modSegmentKey(mod.path)]?.identity, identities.get(mod.path)),
-    );
-
-    if (stale.length > 0) {
-      console.log("Ancillaries: rebuilding mod cache segments", { count: stale.length, of: orderedEnabledMods.length });
-      await readMods(stale, false, true, false, true, ANCILLARY_TABLE_PREFIXES, undefined, false);
-      const packsByPath = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-      // Mod locs stay on the live path; the vanilla lookup is not consulted here so a segment never
-      // captures a string it did not itself define.
-      for (const mod of stale) {
-        const pack = packsByPath.get(mod.path);
-        if (!pack) continue;
-        const trie = getLocsTrie(pack);
-        const getLoc = createAncillariesLocLookup([trie]);
-        segments[modSegmentKey(mod.path)] = {
-          ...readAncillariesSourceFromPacks([pack], getLoc, trie?.getEntries()),
-          identity: identities.get(mod.path) ?? [-1, -1],
-          lastUsedMs: Date.now(),
-        };
-        dirtyPackPaths.push(mod.path);
-      }
-      releaseParsedTables(
-        stale.map((mod) => packsByPath.get(mod.path)).filter((pack): pack is Pack => !!pack),
-        ANCILLARY_TABLE_PREFIXES,
-      );
-    } else {
-      console.log("Ancillaries: every enabled mod's cache segment is current", { count: orderedEnabledMods.length });
-    }
-
-    // Refresh the LRU stamp on every segment this build used, reused or not, so the pruner drops
-    // the mods that have actually gone quiet.
-    const now = Date.now();
-    for (const mod of orderedEnabledMods) {
-      const segment = segments[modSegmentKey(mod.path)];
-      if (segment) segment.lastUsedMs = now;
-    }
-    const saved = await saveAncillariesModSegments(userDataPath, segments, dirtyPackPaths);
-
-    return orderedEnabledMods
-      .map((mod) => ({ packPath: mod.path, source: saved[modSegmentKey(mod.path)] }))
-      .filter((entry): entry is { packPath: string; source: AncillariesModSegment } => !!entry.source);
-  };
-
-  /**
-   * Loads every icon the data mentions and registers it for serving.
-   *
-   * Four sources, all addressed by exact path, so the global vanilla file index answers "which
-   * pack wins" without opening anything: the ancillary's own `ui_icon`, its category's icon, one
-   * per effect, and every ancillary type's icon for the type picker.
-   */
-  const effectIconPath = (icon: string | undefined) => (icon ? `ui\\campaign ui\\effect_bundles\\${icon}` : undefined);
-
-  const registerAncillaryIcons = async (data: BuiltAncillariesData, dataFolder: string, modPackPaths: string[]) => {
-    const wantedPaths = new Set<string>();
-    for (const ancillary of data.ancillaries) {
-      if (ancillary.iconPath) wantedPaths.add(normalizeAssetPath(ancillary.iconPath));
-    }
-    for (const category of data.categories) {
-      if (category.iconName) wantedPaths.add(normalizeAssetPath(categoryIconPath(category.iconName)));
-    }
-    // Types no ancillary uses yet still need their icon: the type picker offers all of them.
-    for (const iconPath of Object.values(data.typeIcons)) wantedPaths.add(normalizeAssetPath(iconPath));
-    // Every effect, not only the ones in use: the "+ Add effect" picker shows an icon per option.
-    // Effects share icons heavily, so the deduped set stays a fraction of the effect count.
-    for (const effect of data.effects) {
-      const iconPath = effectIconPath(effect.icon);
-      if (iconPath) wantedPaths.add(normalizeAssetPath(iconPath));
-    }
-    const paths = [...wantedPaths];
-    if (paths.length === 0) return { icons: {} as Record<string, AssetBytes>, iconGeneration: registerIconAssets({}) };
-
-    const vanillaPackPaths =
-      (await findVanillaPacksHoldingIcons(paths)) ??
-      [...appData.allVanillaPackNames].map((packName) => nodePath.join(dataFolder, packName));
-    // Mods come after vanilla so a mod that replaces an icon wins, matching game load order.
-    const icons = await loadIconsFromPacks(await getIconPacks([...vanillaPackPaths, ...modPackPaths]), paths);
-    return { icons, iconGeneration: registerIconAssets(icons) };
-  };
-
-  const buildAncillariesSessionData = async (enabledMods: Mod[]): Promise<CachedAncillariesData> => {
-    if (appData.currentGame !== "wh3") throw new Error("Ancillaries are available only for Warhammer 3");
-    const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
-    if (!dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-
-    const orderedEnabledMods = sortByNameAndLoadOrder(enabledMods).toReversed();
-    const vanilla = await buildAncillariesVanillaSource(dataFolder);
-    const modSources = await buildAncillariesModSources(dataFolder, orderedEnabledMods);
-
-    // Both halves are now current, so their identities are the whole signature. Recomputing it here
-    // rather than up front is what lets each half decide independently whether it had to rebuild.
-    const signature = createHash("sha256")
-      .update(
-        JSON.stringify({
-          game: appData.currentGame,
-          schema: getVisualsSchemaHash(appData.currentGame),
-          vanillaRows: Object.fromEntries(
-            ANCILLARY_TABLES.map((tableName) => [tableName, vanilla.tables[tableName]?.length ?? 0]),
-          ),
-          mods: modSources.map(({ packPath, source }) => [
-            nodePath.resolve(packPath),
-            source.tables.ancillaries_tables?.length ?? 0,
-            source.tables.ancillary_to_effects_tables?.length ?? 0,
-          ]),
-        }),
-      )
-      .digest("hex");
-    if (cachedAncillariesData?.signature === signature) {
-      console.log("Ancillaries: using the in-memory cache", { signature });
-      return cachedAncillariesData;
-    }
-
-    const merged = mergeAncillariesSources(vanilla, modSources);
-    const data = buildAncillariesData(
-      merged.tables,
-      (key) => merged.localizations[key],
-      merged.originPackPathByAncillary,
-    );
-    const icons = await registerAncillaryIcons(
-      data,
-      dataFolder,
-      orderedEnabledMods.map((mod) => mod.path),
-    );
-    cachedAncillariesData = {
-      signature,
-      data,
-      tables: merged.tables,
-      localizations: merged.localizations,
-      originPackPathByAncillary: merged.originPackPathByAncillary,
-      dbPackPath: nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3),
-      ...icons,
-    };
-    return cachedAncillariesData;
-  };
-
+  // The data lives in the backend (`ancillaries_build` / `_catalog` / `_detail`, docs/NATIVE.md S3d-1). Main keeps a
+  // handle `{key, signature, iconGeneration}`, the pending rows conversion, the table schemas and the ability tooltips.
+  type AncillariesHandle = { key: string; signature: string; iconGeneration: number };
+  let ancillariesHandle: AncillariesHandle | undefined;
+  /** One Ancillaries build at a time: the model in the backend is replaced by a build for other mods. */
   const ancillariesBuilds = createSerializedBuilds();
-  const ensureAncillariesData = async (enabledMods: Mod[]) =>
-    ancillariesBuilds.run(buildBuildingsBuildKey(enabledMods, appData.currentGame), () =>
-      buildAncillariesSessionData(enabledMods),
-    );
+  const ensureAncillariesHandle = async (enabledMods: Mod[]): Promise<AncillariesHandle> => {
+    if (appData.currentGame !== "wh3") throw new Error("Ancillaries are available only for Warhammer 3");
+    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
+    // The same inputs decide the model of every backend-built feature of the wh3 tabs.
+    const cacheKey = getUnitViewerHandleKey(enabledMods);
+    if (ancillariesHandle?.key === cacheKey) return ancillariesHandle;
+    return ancillariesBuilds.run(cacheKey, async () => {
+      if (ancillariesHandle?.key === cacheKey) return ancillariesHandle;
+      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
+      const prepare = (cacheOnly: boolean) =>
+        prepareBackendBuildInputs(
+          [...enabledMods],
+          ancillariesTablePathPrefixes((tableName) => resolveTable(tableName)),
+          ancillariesCoreCacheRelativePath,
+          cacheOnly,
+        );
+      const quick = await prepare(true);
+      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
+      let result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(quick, true));
+      if (!result.ready) {
+        const inputs = await prepare(false);
+        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
+        result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(inputs));
+      }
+      // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
+      const iconGeneration = registerIconAssets(
+        Object.fromEntries(
+          result.icons.map((icon) => [
+            icon.path,
+            {
+              buffer: Buffer.from(icon.bytesBase64, "base64"),
+              mimeType: getPackedFileMimeType(icon.path) || "image/png",
+            },
+          ]),
+        ),
+      );
+      ancillariesHandle = { key: cacheKey, signature: result.signature, iconGeneration };
+      return ancillariesHandle;
+    });
+  };
+  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
+  const runAncillariesCall = async <T>(
+    enabledMods: Mod[],
+    call: (handle: AncillariesHandle) => Promise<T>,
+  ): Promise<T> => {
+    const handle = await ensureAncillariesHandle(enabledMods);
+    try {
+      return await call(handle);
+    } catch (error) {
+      if (!isAncillariesModelGone(error)) throw error;
+      if (ancillariesHandle === handle) ancillariesHandle = undefined;
+      return call(await ensureAncillariesHandle(enabledMods));
+    }
+  };
 
   /**
    * The schema each ancillaries table's rows have to be written with.
@@ -3720,7 +3370,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const getAncillariesTableSchemas = async (): Promise<Record<string, DBVersion>> => {
     const defaultTableVersions = await getDefaultTableVersions();
     const schemas: Record<string, DBVersion> = {};
-    for (const tableName of ANCILLARY_TABLES) {
+    for (const tableName of ANCILLARIES_TABLE_NAMES) {
       const versions = DBNameToDBVersions[appData.currentGame][tableName];
       if (!versions || versions.length === 0) continue;
       const defaultVersion = defaultTableVersions?.[tableName];
@@ -3729,129 +3379,35 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return schemas;
   };
 
-  /** Fills in the icon URLs the renderer renders; the data itself holds only pack-relative paths. */
-  const ancillaryIconUrl = (built: CachedAncillariesData, packedFilePath: string | undefined) => {
-    if (!packedFilePath) return undefined;
-    const normalized = normalizeAssetPath(packedFilePath);
-    return built.icons[normalized] ? iconAssetUrl(built.iconGeneration, normalized) : undefined;
-  };
-
-  /** `ui\campaign ui\ancillaries\foo.png` -> `foo`, which is all the icon grid has room for. */
-  const ancillaryIconName = (iconPath: string) =>
-    (iconPath.split("\\").pop() ?? iconPath).replace(/\.(png|jpg|jpeg|tga|dds)$/i, "");
-
-  const toAncillariesCatalog = (
-    built: CachedAncillariesData,
-    data: BuiltAncillariesData,
-    tableSchemas: Record<string, DBVersion>,
-  ): AncillariesCatalog => ({
-    categories: data.categories.map((category) => ({
-      ...category,
-      iconUrl: ancillaryIconUrl(built, category.iconName ? categoryIconPath(category.iconName) : undefined),
-    })),
-    subcategories: data.subcategories,
-    uniquenessGroupings: data.uniquenessGroupings,
-    ancillaries: data.ancillaries.map((ancillary) => ({
-      ...ancillary,
-      iconUrl: ancillaryIconUrl(built, ancillary.iconPath),
-    })),
-    effects: data.effects.map((effect) => ({
-      ...effect,
-      iconUrl: ancillaryIconUrl(built, effectIconPath(effect.icon)),
-    })),
-    effectScopes: data.effectScopes,
-    types: data.typeKeys.map((key) => ({
-      key,
-      localizedName: key,
-      iconUrl: ancillaryIconUrl(built, data.typeIcons[key]),
-    })),
-    // Deduped because most icons are shared by several types, and an icon that failed to load is
-    // left out rather than offered as an empty tile.
-    icons: [...new Set(Object.values(data.typeIcons))]
-      .map((iconPath) => ({
-        path: iconPath,
-        name: ancillaryIconName(iconPath),
-        iconUrl: ancillaryIconUrl(built, iconPath),
-      }))
-      .filter((icon): icon is { path: string; name: string; iconUrl: string } => icon.iconUrl !== undefined)
-      .sort((firstIcon, secondIcon) => collator.compare(firstIcon.name, secondIcon.name)),
-    dbPackPath: built.dbPackPath,
-    tableSchemas,
-    moddersPrefix: appData.moddersPrefix,
-    nextNumericIds: data.nextNumericIds,
-  });
-
-  /**
-   * Rebuilds every structure from the effective rows. Keeping this on the same `buildAncillariesData`
-   * path used at initial load means a table cannot be consumed by the view yet forgotten by a
-   * separate incremental updater.
-   */
-  const applyPendingAncillariesRows = (built: CachedAncillariesData, pendingEdits?: AncillariesEditState) => {
-    if (!pendingEdits) return built.data;
-    const rowsByTable = ancillariesNewRowsByTable(pendingEdits);
-    if (Object.keys(rowsByTable).length === 0) return built.data;
-
-    const pendingLoc: Record<string, string> = {};
-    for (const row of rowsByTable[ANCILLARIES_LOC_TABLE] ?? []) {
-      const key = (row.values.key ?? "").trim();
-      if (key) pendingLoc[key] = row.values.text ?? "";
-    }
-    return applyNewRowsToAncillariesData(built.tables, pendingEdits, (tables) =>
-      buildAncillariesData(
-        tables,
-        (key) => (Object.prototype.hasOwnProperty.call(pendingLoc, key) ? pendingLoc[key] : built.localizations[key]),
-        built.originPackPathByAncillary,
-      ),
+  /** The pending edits as the backend's `pendingRows`; `undefined` stays undefined (no validation, no overlay). */
+  const toAncillariesPendingRows = (pendingEdits?: AncillariesEditState) => {
+    if (!pendingEdits) return undefined;
+    return Object.fromEntries(
+      Object.entries(ancillariesNewRowsByTable(pendingEdits)).map(([table, rows]) => [
+        table,
+        rows.map((row) => ({ id: row.id, values: row.values, origin: row.origin })),
+      ]),
     );
   };
 
-  /** Marks the effect rows that came from pending edits, which are the only removable ones. */
-  const markPendingEffects = (
-    effects: AncillaryEffectRow[],
-    pendingEdits: AncillariesEditState | undefined,
-  ): AncillaryEffectRow[] => {
-    if (!pendingEdits) return effects;
-    const pendingByPair = new Map<string, string>();
-    for (const row of ancillariesNewRowsByTable(pendingEdits).ancillary_to_effects_tables ?? []) {
-      pendingByPair.set(`${row.values.ancillary ?? ""}|${row.values.effect ?? ""}`, row.id);
-    }
-    return effects.map((effect) => {
-      const pendingRowId = pendingByPair.get(`${effect.ancillary}|${effect.effectKey}`);
-      return pendingRowId ? { ...effect, isPending: true, pendingRowId } : effect;
-    });
-  };
-
-  const toAncillaryDetail = (
-    built: CachedAncillariesData,
-    data: BuiltAncillariesData,
-    key: string,
-    pendingEdits?: AncillariesEditState,
-  ): AncillaryDetail | undefined => {
-    const summary = data.ancillaries.find((ancillary) => ancillary.key === key);
-    if (!summary) return undefined;
-    const getLoc = (locKey: string) => built.localizations[locKey];
-    const category = data.categories.find((row) => row.key === summary.category);
-    const subcategory = data.subcategories.find((row) => row.key === summary.subcategory);
-    return {
-      ...summary,
-      iconUrl: ancillaryIconUrl(built, summary.iconPath),
-      explanation: resolveAncillaryText(getLoc, `ancillaries_explanation_text_${key}`),
-      colourText: resolveAncillaryText(getLoc, `ancillaries_colour_text_${key}`),
-      categoryName: category?.localizedName || summary.category,
-      subcategoryName: subcategory?.localizedName,
-      effects: markPendingEffects(data.effectsByAncillary[key] ?? [], pendingEdits).map((effect) => ({
-        ...effect,
-        iconUrl: ancillaryIconUrl(built, effectIconPath(effect.icon)),
-      })),
-      rowValues: data.rowValuesByKey[key] ?? {},
-      hasInfoRow: data.infoKeys.includes(key),
-    };
-  };
-
-  ipcMain.handle("getAncillariesCatalog", async (_event, enabledMods: Mod[]): Promise<AncillariesCatalogResponse> => {
+  ipcMain.handle("getAncillariesCatalog", async (_event, enabledMods: Mod[], pendingEdits?: AncillariesEditState) => {
     try {
-      const built = await ensureAncillariesData(enabledMods);
-      return { success: true, catalog: toAncillariesCatalog(built, built.data, await getAncillariesTableSchemas()) };
+      const pendingRows = toAncillariesPendingRows(pendingEdits);
+      const text = await runAncillariesCall(enabledMods, (handle) =>
+        getMainBackend().command(
+          "ancillaries_catalog",
+          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration, pendingRows }),
+          null,
+        ),
+      );
+      const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
+      // The catalog is large: it travels as the backend's JSON text, main's fields spliced in, parsed in the preload.
+      const catalogText = withBackendJsonFields(text, {
+        dbPackPath: nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3),
+        tableSchemas: await getAncillariesTableSchemas(),
+        moddersPrefix: appData.moddersPrefix,
+      });
+      return `{"success":true,"catalog":${catalogText}}`;
     } catch (error) {
       console.log("getAncillariesCatalog failed:", error);
       return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -3867,12 +3423,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       pendingEdits?: AncillariesEditState,
     ): Promise<AncillariesDetailResponse> => {
       try {
-        const built = await ensureAncillariesData(enabledMods);
-        const data = applyPendingAncillariesRows(built, pendingEdits);
-        // Validated against the base data, not `data`: every pending row exists in the latter by
-        // construction, so an override would look like a perfectly ordinary ancillary.
-        const rowIssues = pendingEdits ? validateAncillariesNewRows(built.data, pendingEdits) : undefined;
-        const detail = toAncillaryDetail(built, data, key, pendingEdits);
+        const pendingRows = toAncillariesPendingRows(pendingEdits);
+        const { detail, rowIssues } = await runAncillariesCall(enabledMods, (handle) =>
+          createMainCommands().ancillariesDetail({
+            signature: handle.signature,
+            iconGeneration: handle.iconGeneration,
+            key,
+            pendingRows,
+          }),
+        );
         let abilityTooltips: AncillaryAbilityTooltips | undefined;
         if (detail) {
           try {
@@ -3888,10 +3447,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         return {
           success: true,
-          detail: detail && abilityTooltips ? { ...detail, abilityTooltips } : detail,
-          catalog: toAncillariesCatalog(built, data, await getAncillariesTableSchemas()),
-          rowIssues,
-        };
+          detail: detail ? (abilityTooltips ? { ...detail, abilityTooltips } : detail) : undefined,
+          rowIssues: rowIssues ?? undefined,
+        } as AncillariesDetailResponse;
       } catch (error) {
         console.log("getAncillariesDetail failed:", error);
         return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -3914,11 +3472,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       cachedBuildingsData = undefined;
       // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
       // dropped, and its vanilla half is keyed on the game being left.
-      cachedAncillariesData = undefined;
+      ancillariesHandle = undefined;
       cachedEsfMapData = undefined;
       clearEsfMapMemoryCache();
       clearBuildingsMemoryCache();
-      clearAncillariesMemoryCache();
       clearVisualsMemoryCache();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);

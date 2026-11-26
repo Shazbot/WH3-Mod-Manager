@@ -46,6 +46,143 @@ export type AdditionalUiEffectData = {
 	effectState?: string | null,
 };
 
+export type AncillariesBuildArgs = {
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  Part of the signature: the loc language the texts come from. */
+	language: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The game's `db.pack`. */
+	dbPackPath: string,
+	/**  The vanilla packs the tables are read from, in load order; `db.pack` alone when empty. */
+	vanillaTablePackPaths?: string[],
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
+	vanillaLocCachePath?: string | null,
+	/**  The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned. */
+	vanillaPackIndexPath?: string | null,
+	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
+	vanillaPackPaths?: string[],
+	/**
+	 *  Enabled mods in the REVERSE of `sortByNameAndLoadOrder` (the order the TypeScript build used): rows and texts
+	 *  are applied in this order and the last listed wins, so the first sorted mod wins everything.
+	 */
+	mods: AncillariesModArg[],
+	/**  The finished model cache file (one entry, the latest signature). */
+	modelCachePath: string,
+	/**  Answer only from memory or the model cache: a miss answers `ready: false` without any table work. */
+	cacheOnly?: boolean | null,
+	/**  The vanilla core cache file. */
+	cachePath: string,
+	/**  Stored in the cache keys; a cache of another app version is ignored. */
+	appVersion: string,
+};
+
+export type AncillariesBuildResult = {
+	/**  Identifies the model; every other command passes it back. */
+	signature: string,
+	/**  `false` only for a `cacheOnly` build that missed: nothing was built and `signature` is empty. */
+	ready: boolean,
+	/**  Whether the finished model came from its disk cache (no table was read). */
+	modelFromCache: boolean,
+	/**  Whether the vanilla core came from the disk cache. */
+	coreFromCache: boolean,
+	/**  The icons that exist: read each `path` out of `packPath` (the last pack holding it wins). */
+	iconLoadPlan: IconLoad[],
+	/**  The bytes of the icons the plan names that could be read (a model cache hit opens no pack). */
+	icons: AncillariesIconBytes[],
+};
+
+/**  `AncillariesCatalog` without `dbPackPath`, `tableSchemas` and `moddersPrefix`. */
+export type AncillariesCatalog = {
+	categories: AncillaryCategoryRow[],
+	subcategories: AncillarySubcategoryRow[],
+	uniquenessGroupings: AncillaryUniquenessGrouping[],
+	ancillaries: AncillarySummary[],
+	effects: AncillariesEffectOption[],
+	effectScopes: string[],
+	types: AncillariesOption[],
+	icons: AncillariesIconOption[],
+	/**  None of the tables uses a synthetic numeric id; always empty. */
+	nextNumericIds: { [key in string]: Num },
+};
+
+export type AncillariesCatalogArgs = {
+	signature: string,
+	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
+	iconGeneration: number,
+	/**  The rows the user has added or edited, by table (see `docs/NATIVE.md`); the model itself is never changed. */
+	pendingRows?: { [key in string]: AncillariesPendingRow[] } | null,
+};
+
+export type AncillariesDetailArgs = {
+	signature: string,
+	iconGeneration: number,
+	key: string,
+	pendingRows?: { [key in string]: AncillariesPendingRow[] } | null,
+};
+
+export type AncillariesDetailResult = {
+	/**  `null` for an unknown key. Without the ability tooltips (main adds them) and without the catalog. */
+	detail: AncillaryDetail | null,
+	/**  Problems with the pending rows, checked against the base data; only when `pendingRows` was passed. */
+	rowIssues?: AncillariesRowIssue[] | null,
+};
+
+export type AncillariesEffectOption = {
+	key: string,
+	localizedName: string,
+	iconUrl?: string | null,
+	/**  The `effects_tables.icon` file name, before the folder prefix. */
+	icon?: string | null,
+	usedByAncillaries: boolean,
+	preferredScope?: string | null,
+};
+
+/**  An icon with its bytes as base64. */
+export type AncillariesIconBytes = {
+	path: string,
+	bytesBase64: string,
+};
+
+export type AncillariesIconOption = {
+	path: string,
+	name: string,
+	iconUrl: string,
+};
+
+export type AncillariesModArg = {
+	path: string,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+export type AncillariesOption = {
+	key: string,
+	localizedName: string,
+	iconUrl?: string | null,
+};
+
+/**  One pending row (`AncillariesNewRow`). */
+export type AncillariesPendingRow = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue). */
+	origin?: string | null,
+};
+
+export type AncillariesRowIssue = {
+	rowId: string,
+	table: string,
+	column: string,
+	kind: AncillariesRowIssueKind,
+	message: string,
+};
+
+export type AncillariesRowIssueKind = "missingKey" | "duplicateKey" | "overridesExisting" | "danglingReference" | "missingInfoRow";
+
 /**  `AncillaryAbilityTooltips`. */
 export type AncillaryAbilityTooltips = {
 	byEffect: { [key in string]: AbilityTooltip[] },
@@ -56,6 +193,83 @@ export type AncillaryAbilityTooltipsArgs = {
 	signature: string,
 	effectKeys: string[],
 	iconGeneration: number,
+};
+
+export type AncillaryCategoryRow = {
+	key: string,
+	iconName?: string | null,
+	sortOrder: Num,
+	localizedName: string,
+	/**  Set by the catalog to a `whmm://icon/...` URL when the icon was loaded. */
+	iconUrl?: string | null,
+};
+
+export type AncillaryColor = {
+	r: Num,
+	g: Num,
+	b: Num,
+};
+
+/**  `AncillaryDetail`. */
+export type AncillaryDetail = {
+	key: string,
+	localizedName: string,
+	category: string,
+	subcategory: string,
+	type: string,
+	iconPath?: string | null,
+	iconUrl?: string | null,
+	originPackPath?: string | null,
+	uniquenessScore: Num,
+	uniquenessGrouping?: AncillaryUniquenessGrouping | null,
+	explanation?: string | null,
+	colourText?: string | null,
+	categoryName: string,
+	subcategoryName?: string | null,
+	effects: AncillaryEffectRow[],
+	rowValues: { [key in string]: string },
+	hasInfoRow: boolean,
+};
+
+export type AncillaryEffectRow = {
+	ancillary: string,
+	effectKey: string,
+	scope: string,
+	value: Num,
+	localizedKey: string,
+	icon?: string | null,
+	iconUrl?: string | null,
+	isPositiveValueGood: boolean,
+	isPending?: boolean | null,
+	pendingRowId?: string | null,
+};
+
+export type AncillarySubcategoryRow = {
+	key: string,
+	localizedName: string,
+};
+
+export type AncillarySummary = {
+	key: string,
+	localizedName: string,
+	category: string,
+	subcategory: string,
+	type: string,
+	iconPath?: string | null,
+	iconUrl?: string | null,
+	originPackPath?: string | null,
+	uniquenessScore: Num,
+	uniquenessGrouping?: AncillaryUniquenessGrouping | null,
+};
+
+export type AncillaryUniquenessGrouping = {
+	groupKey: string,
+	localizedName: string,
+	description?: string | null,
+	uniquenessMin: Num,
+	uniquenessMax: Num,
+	color: AncillaryColor,
+	uiState?: string | null,
 };
 
 export type AutoUnlock = {
@@ -1759,6 +1973,9 @@ export type VortexData = {
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
 export const COMMAND_NAMES = [
+  "ancillaries_build",
+  "ancillaries_catalog",
+  "ancillaries_detail",
   "ancillary_ability_tooltips",
   "compat_check",
   "dev_ticker",
@@ -1806,6 +2023,9 @@ export const COMMAND_NAMES = [
 ] as const;
 
 export interface Commands {
+  ancillariesBuild(args: AncillariesBuildArgs, requestId?: string): Promise<AncillariesBuildResult>;
+  ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
+  ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
@@ -1853,6 +2073,12 @@ export interface Commands {
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
+  ancillariesBuild: async (args, requestId) =>
+    JSON.parse(await transport("ancillaries_build", JSON.stringify(args), requestId)) as AncillariesBuildResult,
+  ancillariesCatalog: async (args, requestId) =>
+    JSON.parse(await transport("ancillaries_catalog", JSON.stringify(args), requestId)) as AncillariesCatalog,
+  ancillariesDetail: async (args, requestId) =>
+    JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
   compatCheck: async (args, requestId) =>

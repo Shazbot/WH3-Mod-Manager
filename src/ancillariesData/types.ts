@@ -1,17 +1,12 @@
 /**
  * Types for the Ancillaries panel.
  *
- * Split from `data.ts` the same way `buildingsData/types.ts` is, so the renderer can import the
- * payload shapes without dragging in anything that touches electron or pack reading.
+ * The payload shapes the backend answers with (`ancillaries_catalog` / `ancillaries_detail`, generated twins in
+ * `src/backend/bindings.ts`) and the renderer reads.
  */
 
 /** Rows as they come out of `getTableRowData` + `schemaRowToRecord`: one record per row. */
 export type AncillariesTableRows = Record<string, Array<Record<string, string>>>;
-
-/** The part of a loc trie a lookup needs. Structurally identical to the buildings one. */
-export interface AncillariesLocTrie {
-  get(key: string): string | undefined;
-}
 
 /**
  * Where a row came from.
@@ -126,41 +121,6 @@ export interface AncillaryDetail extends AncillarySummary {
   hasInfoRow: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// The built, indexed dataset
-// ---------------------------------------------------------------------------
-
-export interface BuiltAncillariesData {
-  categories: AncillaryCategoryRow[];
-  subcategories: AncillarySubcategoryRow[];
-  uniquenessGroupings: AncillaryUniquenessGrouping[];
-  /** Every ancillary, sorted by category, subcategory, uniqueness group, then localized name. */
-  ancillaries: AncillarySummary[];
-  /** The full source row per ancillary, for the inline editor and the detail card. */
-  rowValuesByKey: Record<string, Record<string, string>>;
-  /** `ancillary_info_tables.ancillary` values, so a missing info row can be reported. */
-  infoKeys: string[];
-  effectsByAncillary: Record<string, AncillaryEffectRow[]>;
-  /** `ancillary_types_tables.type` -> `ui_icon`. Absent for a type row with no icon. */
-  typeIcons: Record<string, string>;
-  /** Every `ancillary_types_tables.type`, including any without an icon. */
-  typeKeys: string[];
-  /** Every effect, flagged with whether an ancillary uses it. Named only where one does. */
-  effects: AncillariesEffectOption[];
-  /** The `effect_scope` values `ancillary_to_effects_tables` actually uses. */
-  effectScopes: string[];
-  /**
-   * Per effect an ancillary uses: its icon, and its description with the text replacements already
-   * resolved but the value not yet substituted.
-   *
-   * Kept for the same reason `BuiltBuildingsData.effectMeta` is: a *pending* effect row has to be
-   * localised after the loc tries have been released.
-   */
-  effectMeta: Record<string, { icon?: string; description?: string; isPositiveValueGood: boolean }>;
-  /** max observed + 1, per table in `gameToTablesWithNumericIds` a clone may pull in. */
-  nextNumericIds: Record<string, number>;
-}
-
 export interface AncillariesOption {
   key: string;
   localizedName: string;
@@ -225,8 +185,6 @@ export interface AncillariesDetailResponse {
   success: boolean;
   error?: string;
   detail?: AncillaryDetail;
-  /** Catalog options rebuilt from the same effective rows as the detail. */
-  catalog?: AncillariesCatalog;
   /**
    * Problems with the pending rows, checked against the data they will land in. Rides this response
    * because it is already the call that carries the pending rows to main on every edit.

@@ -76,23 +76,67 @@ const AncillariesTab = memo(({ isActive = true }: AncillariesTabProps) => {
     [catalog?.tableSchemas, cloneTableSchemas],
   );
 
-  // The catalog: rebuilt whenever the enabled mod set changes, or after pending rows are cleared.
+  /**
+   * The pending rows, settled.
+   *
+   * Every keystroke in a text field dispatches, and each refetch re-derives the whole dataset in the
+   * main process - ~2.7k ancillaries and ~4.4k effect rows. Typing a name would otherwise fire one
+   * full rebuild per character. The panel keeps showing the pending value throughout, because it
+   * reads that out of `edits` directly rather than waiting for the response.
+   */
+  const [settledEdits, setSettledEdits] = useState(edits);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledEdits(edits), 250);
+    return () => window.clearTimeout(timer);
+  }, [edits]);
+  const settledEditsRef = useRef(settledEdits);
+  useLayoutEffect(() => {
+    settledEditsRef.current = settledEdits;
+  });
+  // What the backend sees of the pending edits: the rows, not the id cursors. The catalog is fetched again only when
+  // this changes, so a detail click never refetches it.
+  const pendingRowsKey = useMemo(
+    () =>
+      JSON.stringify(
+        settledEdits.order.map((id) => {
+          const row = settledEdits.rowsById[id];
+          return row ? [row.id, row.table, row.values, row.origin] : id;
+        }),
+      ),
+    [settledEdits],
+  );
+
+  // The catalog, with the pending rows: fetched on load, when the enabled mod set changes, after the pending rows are
+  // cleared and whenever the settled pending rows change. Only a load for another mod set or after a clear shows the
+  // loading state and drops a selection the catalog no longer has; a refresh for edited rows keeps both.
+  const lastBaseRequestKey = useRef<string>(undefined);
   useEffect(() => {
     if (currentGame !== "wh3") return;
+    const baseRequestKey = `${currentGame}|${reloadNonce}|${signatureToRequest}`;
+    const isBaseLoad = lastBaseRequestKey.current !== baseRequestKey;
+    lastBaseRequestKey.current = baseRequestKey;
     let cancelled = false;
-    setIsLoading(true);
-    setError(undefined);
+    if (isBaseLoad) {
+      setIsLoading(true);
+      setError(undefined);
+    }
+    const requestedEdits = settledEditsRef.current;
     window.api
-      ?.getAncillariesCatalog(enabledModsRef.current)
+      ?.getAncillariesCatalog(enabledModsRef.current, requestedEdits)
       .then((result) => {
         if (cancelled) return;
         if (!result?.success || !result.catalog) {
           setError(result?.error || localized.ancillariesLoadFailed || "Failed to load Ancillaries");
-          setCatalog(undefined);
+          if (isBaseLoad) setCatalog(undefined);
           return;
         }
         setCatalog(result.catalog);
-        dispatchEdit({ type: "seedNumericIdCursors", numericIdCursors: result.catalog.nextNumericIds });
+        setError(undefined);
+        if (!isBaseLoad) return;
+        // The cursors are the base catalog's: with pending rows the catalog already counted them.
+        if (requestedEdits.order.length === 0) {
+          dispatchEdit({ type: "seedNumericIdCursors", numericIdCursors: result.catalog.nextNumericIds });
+        }
         // A selection the new catalog no longer has would leave the panel showing a stale card.
         setSelectedKey((current) =>
           current && result.catalog!.ancillaries.some((ancillary) => ancillary.key === current) ? current : undefined,
@@ -112,22 +156,8 @@ const AncillariesTab = memo(({ isActive = true }: AncillariesTabProps) => {
     };
     // `signatureToRequest` already encodes every enabled mod's path, load order and change stamps,
     // so it is the dependency that matters; depending on `enabledMods` too would rebuild every time
-    // pack reading handed Redux a fresh array.
-  }, [currentGame, localized.ancillariesLoadFailed, reloadNonce, signatureToRequest]);
-
-  /**
-   * The pending rows, settled.
-   *
-   * Every keystroke in a text field dispatches, and each refetch re-derives the whole dataset in the
-   * main process - ~2.7k ancillaries and ~4.4k effect rows. Typing a name would otherwise fire one
-   * full rebuild per character. The panel keeps showing the pending value throughout, because it
-   * reads that out of `edits` directly rather than waiting for the response.
-   */
-  const [settledEdits, setSettledEdits] = useState(edits);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettledEdits(edits), 250);
-    return () => window.clearTimeout(timer);
-  }, [edits]);
+    // pack reading handed Redux a fresh array. The pending rows arrive through their ref and `pendingRowsKey`.
+  }, [currentGame, localized.ancillariesLoadFailed, pendingRowsKey, reloadNonce, signatureToRequest]);
 
   // The detail card: refetched when the selection changes, and once the pending rows settle, so the
   // card and the New rows grid never disagree about what the effective row is.
@@ -147,7 +177,6 @@ const AncillariesTab = memo(({ isActive = true }: AncillariesTabProps) => {
         }
         setDetail(result.detail);
         setRowIssues(result.rowIssues);
-        if (result.catalog) setCatalog(result.catalog);
         setError(undefined);
       })
       .catch((reason) => {
@@ -236,6 +265,8 @@ const AncillariesTab = memo(({ isActive = true }: AncillariesTabProps) => {
 
   const clearPendingEdits = useCallback(() => {
     dispatchEdit({ type: "reset" });
+    // The settled copy follows at once, so the reload below does not fetch the rows being cleared.
+    setSettledEdits(emptyAncillariesEditState());
     setCloneTableSchemas({});
     setRowIssues(undefined);
     setError(undefined);

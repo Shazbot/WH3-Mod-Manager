@@ -329,3 +329,23 @@ Response size: 4.1 MB on both sides (catalog 3.3 MB, part list 0.78 MB, one unit
 Warm breakdown before the fix (main thread timestamps, 14 mods): build inputs 140 ms (vanilla DB reader 20, loc cache ensure 60 to 80, pack index 26), `unit_viewer_build` 1.6 to 2.2 s (core cache, 14 mods, assembly), stat icon read of 34 icons 45 to 75 ms. After: the model cache hit reads about 5 MB and parses only its header; a first version of the cache that parsed the units too took 0.9 s plus 0.13 s of decompression (160 MB of JSON with 14 mods), so the units are stored one blob each and decoded on demand.
 
 Reading: every build that has to read tables is faster and no longer stalls the main thread (longest stall 100 to 140 ms instead of 0.35 to 2.1 s) with a third of the heap, and warm is at the TypeScript figure or better. The `prepareBackendBuildInputs` cost (140 ms) is shared with the tech and skills warm paths; they were not changed.
+
+## Ancillaries data (S3d-1)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=ancillaries WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getAncillariesCatalog` and `getAncillariesDetail` for the first ancillary, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `c962cc53` (per mod segment caches; its detail carries the catalog); the harness file is the same on both sides.
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| scratch (no caches at all) | 18,188 | 16,315 | 15,607 | 13,550 | 1,545 | 1,390 | 1,656 MB | 1,570 MB |
+| cold (vanilla caches only) | 4,526 | 3,445 | 3,464 | 2,032 | 1,604 | 104 | 1,096 MB | 334 MB |
+| warm (feature caches present, new process) | 2,216 | 1,841 | 1,350 | 1,054 | 214 | 126 | 570 MB | 376 MB |
+| hot (second call, same process) | 209 | 139 | 34 | 93 | 28 | 44 | 582 MB | 396 MB |
+| toggle (one mod newly enabled) | 2,372 | 2,812 | 1,530 | 1,701 | 218 | 120 | 738 MB | 454 MB |
+
+Response size: TS 16.65 MB (catalog 8.32 MB, and the detail of ONE ancillary 8.33 MB because it carried the catalog again); Rust 8.33 MB (catalog 8.32 MB as JSON text parsed in the preload, detail 3.9 kB). Every click on an ancillary in the TypeScript app moved 8.3 MB; it now moves a few kB, and the catalog is fetched again only when the pending rows change.
+
+Every row includes the first detail's ability tooltips, which build the skills model on both sides (about 1.3 s with 14 mods in the cold, scratch and toggle rows; the warm row reads the skills caches).
+
+Warm breakdown (Rust, main thread): build inputs for the `cacheOnly` ask 80 to 100 ms, the finished model read from `model-cache-<game>.bin`, icon bytes registered from the build result, no vanilla pack opened. Toggle breakdown (14 mods, vanilla core from its cache): inputs 150 to 250 ms, `ancillaries_build` 0.7 s (the 14 mods read in parallel 60 ms, merge and assembly 0.4 s, 1,400 icon files read from the packs 0.26 s), the rest is the first detail's skills build. Before the cache key fix (the loc cache's folder was part of it) the benchmark's per run user data copies missed the core cache on every toggle and the build took 1.4 s; the app's stable user data folder was never affected.
+
+Reading: warm does not regress against the TypeScript (1.8 s against 2.2 s), cold and scratch are faster and no longer stall the main thread (longest stall 100 to 130 ms against 1.6 s); the JS peak heap drops from 0.6 to 1.1 GB to 0.33 to 0.45 GB. A toggle is 0.4 s slower than the TypeScript, which reused the per mod segments of the 13 unchanged mods and only read the new one; Rust applies every mod live on top of the vanilla core (the design of S3b/S3c), which costs the 0.4 s merge and the icon reads again.

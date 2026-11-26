@@ -6,6 +6,7 @@
 //! * [`loc`], [`effects`]: shared loc chain (mods over vanilla) and effect text helpers.
 #![forbid(unsafe_code)]
 
+pub mod ancillaries;
 pub mod cache;
 pub mod effects;
 pub mod icons;

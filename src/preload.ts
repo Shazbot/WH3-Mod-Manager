@@ -529,8 +529,14 @@ const api = {
     pendingEdits?: BuildingsEditState,
   ): Promise<BuildingsCaiRowsResponse> =>
     ipcRenderer.invoke("getBuildingsCaiRows", enabledMods, chainKey, pendingEdits),
-  getAncillariesCatalog: (enabledMods: Mod[]): Promise<AncillariesCatalogResponse> =>
-    ipcRenderer.invoke("getAncillariesCatalog", enabledMods),
+  getAncillariesCatalog: (
+    enabledMods: Mod[],
+    pendingEdits?: AncillariesEditState,
+  ): Promise<AncillariesCatalogResponse> =>
+    // The main process answers with the backend's JSON text (the catalog is large); failures are plain objects.
+    ipcRenderer
+      .invoke("getAncillariesCatalog", enabledMods, pendingEdits)
+      .then((response: unknown) => parseBackendJson<AncillariesCatalogResponse>(response)!),
   getAncillariesDetail: (
     enabledMods: Mod[],
     key: string,

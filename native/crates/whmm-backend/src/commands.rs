@@ -82,5 +82,6 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::skills::commands());
     commands.extend(crate::tech::commands());
     commands.extend(crate::unit_viewer::commands());
+    commands.extend(crate::ancillaries::commands());
     commands
 }

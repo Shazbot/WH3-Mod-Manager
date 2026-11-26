@@ -1,0 +1,180 @@
+{
+  "scenarios": {
+    "vanilla": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "85c8ded40519a82631d5353e3069d69dc1389839d6e262a564a901a871dfca8b",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {
+        "newAncillary": {
+          "details": 2,
+          "catalogSha": "2112ebf4050c5dca2a9cafcced00d7a61deb94d4a7822d5297b49051fe571df2",
+          "detailsSha": "fdd2cb214a36cb3fde9a592dc882c5b62d607604c21286b4548ff63565b737f5"
+        },
+        "overrides": {
+          "details": 4,
+          "catalogSha": "3e5f3fd0f6bd56052f63113d666e632b9aad417ed14bcc6f859525668828939d",
+          "detailsSha": "ec2425f92561a32800395f778b06019e8af6819459c114bdfd6edba32f128d66"
+        },
+        "issues": {
+          "details": 2,
+          "catalogSha": "ccb704fec0cb116a67d9cb5bf557b309b3855fac7591c6631db9c3f9f5704271",
+          "detailsSha": "b7877690eaee0690df9fbac052c28898dd84782e4d4aaf0374efbd75649f4c34"
+        }
+      }
+    },
+    "!b_mixer.pack": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "33ce234e86deae891c1f93ca9e4360971a391249b7f5fbc681bf3dd3fb91c0c7",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {
+        "newAncillary": {
+          "details": 2,
+          "catalogSha": "699347335824b3f9083f32a71ae6bed25d96f7ae68e0679173c610f8c138535f",
+          "detailsSha": "fdd2cb214a36cb3fde9a592dc882c5b62d607604c21286b4548ff63565b737f5"
+        },
+        "overrides": {
+          "details": 4,
+          "catalogSha": "353980fe7d09310f9c7d7fc4be890e6d821e204770f93304b437f1261727e20b",
+          "detailsSha": "ec2425f92561a32800395f778b06019e8af6819459c114bdfd6edba32f128d66"
+        },
+        "issues": {
+          "details": 2,
+          "catalogSha": "47184e008a7d176b1382c906bbd9a1993eaf1bb682fda6dc81e007b9efc9d711",
+          "detailsSha": "b7877690eaee0690df9fbac052c28898dd84782e4d4aaf0374efbd75649f4c34"
+        }
+      }
+    },
+    "pj_console.pack": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "85c8ded40519a82631d5353e3069d69dc1389839d6e262a564a901a871dfca8b",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {}
+    },
+    "pj_loadfile.pack": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "85c8ded40519a82631d5353e3069d69dc1389839d6e262a564a901a871dfca8b",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {}
+    },
+    "ab_unwashed_masses.pack": {
+      "base": {
+        "details": 2975,
+        "catalogSha": "9a832f4acfee70ca63f864287659cfb0c06345e723f2c16456e86164e337529d",
+        "detailsSha": "fb909078e620e14bd3324951a199cf5e3a90fc07a918ee60a0d20a48a24b0c4b"
+      },
+      "pending": {}
+    },
+    "ovn_albion.pack": {
+      "base": {
+        "details": 2928,
+        "catalogSha": "4651eee38b3d2c855de2f3ecdaa45a84fb05dbae0d6f09723184e79a480def8e",
+        "detailsSha": "4326a15824a8b94b24c38374f5fc647f941e32d3a9f895f68a463bcdba9794e1"
+      },
+      "pending": {}
+    },
+    "!ak_kraka3.pack": {
+      "base": {
+        "details": 2877,
+        "catalogSha": "df2d472adb1c659cc2f3f8fd09273b3834f0946a3c7968040e96e38a10416ac6",
+        "detailsSha": "60ebeaf15237cfe9850601a503530dbea063a1631393ec2bdcac190f2460ecea"
+      },
+      "pending": {}
+    },
+    "ovn_fimir.pack": {
+      "base": {
+        "details": 2880,
+        "catalogSha": "5bcc6b72c47c02096eed4c5d55710b0d9b664fc5727740c668ed0fe3b52a89bc",
+        "detailsSha": "da175b50093b85df69c2c08e89caab4f490a81328a3a942fb59279bffbe8d9b0"
+      },
+      "pending": {}
+    },
+    "!ak_teb3.pack": {
+      "base": {
+        "details": 3044,
+        "catalogSha": "50fe8ee3a66395698cb73f42447a470bad43b31058ac97332c844946dbaf493e",
+        "detailsSha": "ee2b9e2bec878fd0d90dec029c15a3132f5bc1b682736102798a7a9ad9ae5aa0"
+      },
+      "pending": {}
+    },
+    "groovy_mct.pack": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "85c8ded40519a82631d5353e3069d69dc1389839d6e262a564a901a871dfca8b",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {}
+    },
+    "ovn_dread_king.pack": {
+      "base": {
+        "details": 2907,
+        "catalogSha": "a8d84ece74d2b89add656168159fce937c657f615f37b234c1c53530d9c94ba2",
+        "detailsSha": "d3593c1ad554459f84b45dae70801d1f16e8c6d9d89ac337d0b1309124856b00"
+      },
+      "pending": {}
+    },
+    "!scm_marienburg.pack": {
+      "base": {
+        "details": 2965,
+        "catalogSha": "6f9cc46f015a8005984686f9701b88c7fa97ddd2ecfbe9602f4d5c4e399ce415",
+        "detailsSha": "94ce918da3dc31b73196540d2aa9df3bb6af619ce5ffc8159041aa6ee98e815f"
+      },
+      "pending": {}
+    },
+    "ovn_araby.pack": {
+      "base": {
+        "details": 3171,
+        "catalogSha": "f64c0462ac098022de6ce914208d2c216fc0e7ac793993f0aad898f3c96d592d",
+        "detailsSha": "a4120a0667ffac363a410be9521dbf4e07ccada2df37256d580c744391b94e7c"
+      },
+      "pending": {}
+    },
+    "!audio_mixer.pack": {
+      "base": {
+        "details": 2874,
+        "catalogSha": "85c8ded40519a82631d5353e3069d69dc1389839d6e262a564a901a871dfca8b",
+        "detailsSha": "07455e1558639b5862599dd188ca72338321443c4cfc64f502527aa22d71eb61"
+      },
+      "pending": {}
+    },
+    "!scm_totn.pack": {
+      "base": {
+        "details": 3086,
+        "catalogSha": "6c4a3a8565d35a988ca8c5dfa38d0051848099241825ddd680b4c486ab7d69d6",
+        "detailsSha": "b24b05375831257d15c432603649bb9ba7abc9d40aaa5222e0bae80c26e64416"
+      },
+      "pending": {}
+    },
+    "all": {
+      "base": {
+        "details": 3841,
+        "catalogSha": "7dd851e1795189886ce185b350da1a5e3e27bc4ba965e9e277a704921edefe30",
+        "detailsSha": "1ac6e2325b257970bfd618cb19c7b5423233da0e7b44cf15789fcf91f5a15933"
+      },
+      "pending": {
+        "newAncillary": {
+          "details": 2,
+          "catalogSha": "234c17d6db0053e48f1f34e34ffc17735e2f02b1db6d005ea281019e35412103",
+          "detailsSha": "8308ed3cbc4030d51987a7e00d35b517c5c6a57c8d867db1c492d57195b14c99"
+        },
+        "overrides": {
+          "details": 4,
+          "catalogSha": "2777de11e973f8fec04e8e44350dc9d45e0acb5ab6335dadebc60cd508b673bc",
+          "detailsSha": "3a537db5cbd9ad046e3e98d01c3f860e52d2c4feeacec2f30a523f160bcecccc"
+        },
+        "issues": {
+          "details": 2,
+          "catalogSha": "0b053e163902b42fd5c25da2cc43213d625c2640be633e9fd4ce4bcf918cb008",
+          "detailsSha": "20fe324044957dce735bb09fad6fddb779dd689e45718a989d60f4b99094db94"
+        }
+      }
+    }
+  }
+}

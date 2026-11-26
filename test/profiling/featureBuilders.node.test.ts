@@ -410,14 +410,18 @@ const drivers: Record<Feature, Driver> = {
     };
   },
   async ancillaries(loaded, mods) {
-    const catalog = await loaded.call("getAncillariesCatalog", mods);
+    // Since S3d-1 the catalog is the JSON text of the response (parsed by the preload in the app) and the detail
+    // carries no catalog (the TypeScript's detail did).
+    const rawCatalog = await loaded.call("getAncillariesCatalog", mods);
+    const catalog = typeof rawCatalog === "string" ? JSON.parse(rawCatalog) : rawCatalog;
     fail("getAncillariesCatalog", catalog);
     const first = catalog.catalog.ancillaries?.[0];
     const detail = first ? await loaded.call("getAncillariesDetail", mods, first.key) : undefined;
+    const catalogSize = typeof rawCatalog === "string" ? rawCatalog.length : jsonSize(rawCatalog);
     return {
-      json: jsonSize(catalog) + jsonSize(detail),
+      json: catalogSize + jsonSize(detail),
       detail: {
-        catalogJsonBytes: jsonSize(catalog),
+        catalogJsonBytes: catalogSize,
         detailJsonBytes: jsonSize(detail),
         detailOk: String(detail?.success),
       },

@@ -44,6 +44,22 @@ impl SortedPack {
         self.payload(*entry)
     }
 
+    /// The payloads of the files named in `wanted` (lower case, `\\` separated, compared case insensitively) in one pass
+    /// over the index; keyed by the wanted name. A file listed twice gives its first entry, like
+    /// [`SortedPack::read_file_normalized`].
+    pub fn read_files_normalized(&self, wanted: &std::collections::HashSet<&str>) -> HashMap<String, Vec<u8>> {
+        let mut out: HashMap<String, Vec<u8>> = HashMap::new();
+        for (entry, name) in &self.files {
+            let normalized = name.replace('/', "\\").to_lowercase();
+            if wanted.contains(normalized.as_str()) && !out.contains_key(&normalized) {
+                if let Some(payload) = self.payload(*entry) {
+                    out.insert(normalized, payload);
+                }
+            }
+        }
+        out
+    }
+
     fn payload(&self, entry: usize) -> Option<Vec<u8>> {
         match self.reader.read_payload(entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES) {
             Ok(payload) => Some(payload),
