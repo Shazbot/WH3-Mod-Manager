@@ -306,6 +306,10 @@ pub fn merge_loc_contributions<'a>(contributions: impl IntoIterator<Item = &'a L
 /// `{{tr:KEY}}` replacement (`resolveTextReplacements`). `get` is the loc lookup (`undefined` is `None`).
 pub fn resolve_text_replacements(text: Option<&str>, get: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     let text = text.filter(|t| !t.is_empty())?;
+    // No `{{tr:` (any ASCII case): the scan below copies every character.
+    if !text.as_bytes().windows(5).any(|w| w.eq_ignore_ascii_case(b"{{tr:")) {
+        return Some(text.to_string());
+    }
     let is_terminator = |c: char| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}');
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();

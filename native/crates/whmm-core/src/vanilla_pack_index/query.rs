@@ -361,6 +361,26 @@ pub fn select_packs_holding_files(index: &VanillaPackIndex, file_paths: &[String
     select_paths_for_pack_names(&names, pack_paths_in_load_order)
 }
 
+/// `select_packs_holding_files(index, &[path], packs).first()` for many paths: the pack path per lower-cased pack name
+/// (the first one in load order) is computed once instead of once per file.
+pub struct FirstPackPathByName(HashMap<String, String>);
+
+impl FirstPackPathByName {
+    pub fn new(pack_paths_in_load_order: &[String]) -> Self {
+        let mut first: HashMap<String, String> = HashMap::new();
+        for path in pack_paths_in_load_order {
+            first.entry(pack_name_of(path)).or_insert_with(|| path.clone());
+        }
+        FirstPackPathByName(first)
+    }
+
+    /// The pack path that `select_packs_holding_files` lists first for `file_path`.
+    pub fn first_pack_holding(&self, index: &VanillaPackIndex, file_path: &str) -> Option<String> {
+        let name = find_pack_containing(index, file_path).filter(|n| !n.is_empty()).map(js_lower)?;
+        self.0.get(&name).cloned()
+    }
+}
+
 /// `selectPackPathsToSearch`.
 pub fn select_pack_paths_to_search(
     index: &VanillaPackIndex,

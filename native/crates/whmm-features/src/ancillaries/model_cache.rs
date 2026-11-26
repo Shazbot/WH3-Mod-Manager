@@ -72,6 +72,15 @@ struct HeaderOut<'a> {
     icons: Vec<(&'a str, usize)>,
 }
 
+/// The leading fields of the header (the same order and names as [`HeaderOut`]).
+#[derive(Serialize)]
+struct HeaderKey<'a> {
+    magic: &'a str,
+    version: u32,
+    signature: &'a str,
+    app_version: &'a str,
+}
+
 #[derive(Deserialize)]
 struct HeaderIn {
     magic: String,
@@ -95,6 +104,12 @@ pub fn load(path: &str, signature: &str, app_version: &str) -> Option<CachedMode
     let header_len = read_u32(&bytes, 0)?;
     let header_end = 4usize.checked_add(header_len)?;
     let json = zstd_codec::decompress(bytes.get(4..header_end)?).ok()?;
+    // The header starts with these four fields (`HeaderOut`'s order): another signature is a miss without parsing the
+    // rest (about 100 ms for a stale file, the case of every mod toggle).
+    let prefix = serde_json::to_string(&HeaderKey { magic: CACHE_MAGIC, version: CACHE_VERSION, signature, app_version }).ok()?;
+    if !json.starts_with(&prefix.as_bytes()[..prefix.len() - 1]) {
+        return None;
+    }
     let header: HeaderIn = serde_json::from_slice(&json).ok()?;
     if header.magic != CACHE_MAGIC || header.version != CACHE_VERSION || header.signature != signature || header.app_version != app_version {
         return None;

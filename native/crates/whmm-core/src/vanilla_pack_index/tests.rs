@@ -193,6 +193,15 @@ fn selection_helpers() {
     let index = sample();
     let loads: Vec<String> = ["C:\\g\\data\\data.pack", "C:\\g\\data\\data_2.pack", "C:/g/data/local_en.pack", "C:\\mods\\mod.pack"].map(String::from).to_vec();
     assert_eq!(select_packs_holding_files(&index, &["ui\\icons\\y.png".into(), "nothing".into()], &loads), [loads[2].clone()]);
+    // the batch lookup answers what the one-path selection lists first (also with a duplicate pack name)
+    let mut dup = loads.clone();
+    dup.insert(0, "D:\\other\\LOCAL_EN.PACK".into());
+    for path in ["ui\\icons\\y.png", "ui\\icons\\x.png", "nothing"] {
+        for packs in [&loads, &dup] {
+            let by_name = FirstPackPathByName::new(packs);
+            assert_eq!(by_name.first_pack_holding(&index, path), select_packs_holding_files(&index, &[path.to_string()], packs).into_iter().next());
+        }
+    }
     assert_eq!(select_packs_holding_tables(&index, &["db\\".into()], &loads), [loads[0].clone(), loads[1].clone()]);
     let vanilla: HashSet<String> = ["data.pack", "data_2.pack", "local_en.pack"].map(String::from).into_iter().collect();
     // only the winning vanilla pack is kept; the mod is always kept

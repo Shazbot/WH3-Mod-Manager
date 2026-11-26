@@ -5,7 +5,7 @@
 // in-memory cache of an earlier run is visible.
 //
 // WHMM_PROFILE_FEATURES   comma list (default: all)         skills,tech,buildings,ancillaries,unitviewer,visuals,esfmap
-// WHMM_PROFILE_SCENARIOS  comma list (default: all)         scratch,cold,warm,hot,toggle
+// WHMM_PROFILE_SCENARIOS  comma list (default: all)         scratch,cold,warm,hot,toggle,togglelive
 // WHMM_PROFILE_REPS       repeats per scenario (default 3)
 // WHMM_PROFILE_SCRATCH_REPS  repeats of the from-scratch scenario (default 1)
 // WHMM_PROFILE_TOGGLE     file name of the mod to leave out of the pre-built state (default ovn_araby.pack)
@@ -93,7 +93,7 @@ const describeProfile = enabled ? describe : describe.skip;
 
 const ALL_FEATURES = ["skills", "tech", "buildings", "ancillaries", "unitviewer", "visuals", "esfmap"] as const;
 type Feature = (typeof ALL_FEATURES)[number];
-const ALL_SCENARIOS = ["scratch", "cold", "warm", "hot", "toggle"] as const;
+const ALL_SCENARIOS = ["scratch", "cold", "warm", "hot", "toggle", "togglelive"] as const;
 type Scenario = (typeof ALL_SCENARIOS)[number];
 
 const list = (value: string | undefined, all: readonly string[]) =>
@@ -555,13 +555,22 @@ describeProfile("S3 feature builders profile", () => {
               fs.rmSync(dir, { recursive: true, force: true });
             }
           }
-          if (scenarios.includes("toggle") && toggledOut) {
+          if ((scenarios.includes("toggle") || scenarios.includes("togglelive")) && toggledOut) {
             // Populate with every mod but one, then enable that one.
             const populated = freshDir(template);
             await timedRun(feature, populated, baseMods);
             for (let i = 0; i < REPS; i++) {
               const dir = freshDir(populated);
-              record(feature, "toggle", (await timedRun(feature, dir, allMods)).first);
+              if (scenarios.includes("toggle")) record(feature, "toggle", (await timedRun(feature, dir, allMods)).first);
+              fs.rmSync(dir, { recursive: true, force: true });
+            }
+            // The toggle inside a running app: the process already built the model for the other mods.
+            for (let i = 0; scenarios.includes("togglelive") && i < REPS; i++) {
+              const dir = freshDir(populated);
+              const loaded = await loadFresh(dir, allVanillaPackNames);
+              await drivers[feature](loaded, baseMods);
+              record(feature, "togglelive", await measure(() => drivers[feature](loaded, allMods)));
+              await settle(dir);
               fs.rmSync(dir, { recursive: true, force: true });
             }
             fs.rmSync(populated, { recursive: true, force: true });

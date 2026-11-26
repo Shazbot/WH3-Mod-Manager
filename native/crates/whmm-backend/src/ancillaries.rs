@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
-use whmm_core::vanilla_pack_index::select_packs_holding_files;
+use whmm_core::vanilla_pack_index::FirstPackPathByName;
 use whmm_features::ancillaries::assemble::{build_data, merge, tables_of, AncillariesData, Merged};
 use whmm_features::ancillaries::cache as core_cache;
 use whmm_features::ancillaries::extract::{Source, ANCILLARY_TABLE_SPECS};
@@ -74,7 +74,49 @@ pub(crate) struct AncillariesModel {
     /// The icons that were loaded (normalised paths).
     loaded: HashSet<String>,
     icons: Vec<IconBytes>,
+    /// The identity (size and mtime) each pack of the icon plan had when its icons were read, by pack path. A later
+    /// build reuses the bytes of an icon whose pack path is the same and whose pack has the same identity.
+    icon_pack_ids: HashMap<String, PackIdentity>,
     build: AncillariesBuildResult,
+}
+
+/// The bytes of the icons of `plan` that `previous` already holds: the same normalised path, read out of the same pack
+/// path, whose pack identity did not change since (a pack no longer on disk never matches). Keyed by normalised path.
+fn reusable_icons(
+    previous: Option<&AncillariesModel>,
+    plan: &[IconLoad],
+    now: &HashMap<String, Option<PackIdentity>>,
+) -> HashMap<String, Vec<u8>> {
+    let Some(previous) = previous else { return HashMap::new() };
+    let old_pack: HashMap<String, &str> =
+        previous.build.icon_load_plan.iter().map(|l| (normalize_icon_path(&l.path), l.pack_path.as_str())).collect();
+    let old_bytes: HashMap<String, &Vec<u8>> = previous.icons.iter().map(|i| (normalize_icon_path(&i.path), &i.bytes)).collect();
+    let mut out = HashMap::new();
+    for load in plan {
+        let key = normalize_icon_path(&load.path);
+        let (Some(&pack), Some(&bytes)) = (old_pack.get(&key), old_bytes.get(&key)) else { continue };
+        let unchanged = pack == load.pack_path
+            && matches!((previous.icon_pack_ids.get(pack), now.get(pack)), (Some(old), Some(Some(new))) if old == new);
+        if unchanged {
+            out.insert(key, bytes.clone());
+        }
+    }
+    out
+}
+
+/// The identity of every pack the plan reads from.
+fn identities_of_plan(plan: &[IconLoad]) -> HashMap<String, Option<PackIdentity>> {
+    let mut ids: HashMap<String, Option<PackIdentity>> = HashMap::new();
+    for load in plan {
+        if !ids.contains_key(&load.pack_path) {
+            ids.insert(load.pack_path.clone(), PackIdentity::of(&load.pack_path));
+        }
+    }
+    ids
+}
+
+fn known_identities(ids: HashMap<String, Option<PackIdentity>>) -> HashMap<String, PackIdentity> {
+    ids.into_iter().filter_map(|(path, id)| id.map(|id| (path, id))).collect()
 }
 
 /// Model cache writes in flight (they run off the build's path; tests wait for them).
@@ -282,13 +324,15 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 .map_err(|e| CommandError::invalid_args(format!("Cannot read schema {}: {e}", args.schema_path)))?;
             let hash = schema_hash(&schema_bytes);
             let signature = signature_of(&args, &hash, &db_identity, loc_identity.as_ref(), &mod_identities);
-            if let Some(model) = ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock").as_ref() {
+            let previous: Option<Arc<AncillariesModel>> = ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock").clone();
+            if let Some(model) = previous.as_ref() {
                 if model.signature == signature {
                     return Ok(model.build.clone());
                 }
             }
             // The finished model on disk: no table, schema or vanilla reader is touched on a hit.
             if let Some(cached) = model_cache::load(&args.model_cache_path, &signature, &args.app_version) {
+                let icon_pack_ids = known_identities(identities_of_plan(&cached.icon_load_plan));
                 let result = AncillariesBuildResult {
                     signature: signature.clone(),
                     ready: true,
@@ -299,6 +343,7 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 };
                 let model = AncillariesModel {
                     signature,
+                    icon_pack_ids,
                     data: cached.data,
                     localizations: cached.localizations,
                     origins: cached.origins,
@@ -420,20 +465,22 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
 
             // The icon plan (the last pack holding a path wins, mods after vanilla) and the bytes.
             let wanted = wanted_icon_paths(&data);
-            let vanilla_lookup = |path: &str| {
-                let index = index.as_ref()?;
-                select_packs_holding_files(index, &[path.to_string()], &args.vanilla_pack_paths).into_iter().next()
-            };
+            let by_name = FirstPackPathByName::new(&args.vanilla_pack_paths);
+            let vanilla_lookup = |path: &str| by_name.first_pack_holding(index.as_ref()?, path);
             let locator = IconLocator { vanilla: &vanilla_lookup, mods: &mod_icons };
             let plan = locator.plan(&wanted);
+            // Icons the previous model holds out of an unchanged pack are not read again; only the rest is.
+            let pack_ids = identities_of_plan(&plan);
+            let mut bytes_of = reusable_icons(previous.as_deref(), &plan, &pack_ids);
             let mut by_pack: Vec<(String, Vec<&IconLoad>)> = Vec::new();
-            for load in &plan {
-                match by_pack.iter_mut().find(|(p, _)| *p == load.pack_path) {
-                    Some((_, loads)) => loads.push(load),
-                    None => by_pack.push((load.pack_path.clone(), vec![load])),
-                }
+            let mut pack_slot: HashMap<&str, usize> = HashMap::new();
+            for load in plan.iter().filter(|l| !bytes_of.contains_key(&normalize_icon_path(&l.path))) {
+                let slot = *pack_slot.entry(load.pack_path.as_str()).or_insert_with(|| {
+                    by_pack.push((load.pack_path.clone(), Vec::new()));
+                    by_pack.len() - 1
+                });
+                by_pack[slot].1.push(load);
             }
-            let mut bytes_of: HashMap<String, Vec<u8>> = HashMap::new();
             for (pack_path, loads) in &by_pack {
                 ctx.check_cancelled()?;
                 let Ok(pack) = SortedPack::open(pack_path, game) else { continue };
@@ -447,16 +494,18 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 }
             }
             let Merged { tables, localizations, origins } = merged;
+            let icons_b64 = to_icon_bytes(&icons);
             let result = AncillariesBuildResult {
                 signature: signature.clone(),
                 ready: true,
                 model_from_cache: false,
                 core_from_cache,
-                icons: to_icon_bytes(&icons),
+                icons: icons_b64,
                 icon_load_plan: plan,
             };
             let model = Arc::new(AncillariesModel {
                 signature,
+                icon_pack_ids: known_identities(pack_ids),
                 data,
                 localizations,
                 origins,
@@ -867,6 +916,70 @@ mod tests {
         french.language = "fr".into();
         let other = call(&b, "ancillaries_build", build_args_json(&french)).await.unwrap();
         assert_ne!(other["signature"], rebuilt["signature"]);
+        let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    fn ui_pack_bytes(values: [u8; 4]) -> Vec<u8> {
+        build_pack(&[
+            Entry { name: "ui\\campaign ui\\ancillaries\\sword.png", payload: vec![values[0]] },
+            Entry { name: "ui\\campaign ui\\ancillaries\\other.png", payload: vec![values[1]] },
+            Entry { name: "ui\\skins\\default\\cat_icon.png", payload: vec![values[2]] },
+            Entry { name: "ui\\campaign ui\\effect_bundles\\a.png", payload: vec![values[3]] },
+        ])
+    }
+
+    /// Rewrites a pack with the same size; `keep_mtime` restores its modification time (an unchanged identity).
+    fn rewrite(path: &str, bytes: &[u8], keep_mtime: bool) {
+        let before = std::fs::metadata(path).unwrap().modified().unwrap();
+        std::fs::write(path, bytes).unwrap();
+        let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_modified(if keep_mtime { before } else { before + std::time::Duration::from_secs(5) }).unwrap();
+    }
+
+    fn icon_bytes(built: &Value) -> Vec<(String, String)> {
+        built["icons"].as_array().unwrap().iter().map(|i| (i["path"].as_str().unwrap().into(), i["bytesBase64"].as_str().unwrap().into())).collect()
+    }
+
+    #[tokio::test]
+    async fn icons_are_reused_from_the_previous_model_only_for_an_unchanged_pack() {
+        let w = world("reuse");
+        let b = backend();
+        let sword = "ui\\campaign ui\\ancillaries\\sword.png";
+        let built = call(&b, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        let first = icon_bytes(&built);
+        // other [2], sword [9] from mod_a, cat_icon [3], a.png [4] from the ui pack
+        assert_eq!(first.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Ag==", "CQ==", "Aw==", "BA=="]);
+
+        // same identity (size and mtime), other content: the bytes of the previous model are kept for a new signature
+        rewrite(&w.ui_pack, &ui_pack_bytes([5, 6, 7, 8]), true);
+        rewrite(&w.args.mods[0].path, &mod_pack("From A", "anc_a", "t_other", Some(10)), true);
+        let mut args = w.args.clone();
+        args.language = "fr".into();
+        let reused = call(&b, "ancillaries_build", build_args_json(&args)).await.unwrap();
+        assert_ne!(reused["signature"], built["signature"]);
+        assert_eq!(icon_bytes(&reused), first);
+        assert_eq!(reused["iconLoadPlan"], built["iconLoadPlan"]);
+
+        // a pack whose mtime changed is read again, the other pack keeps its bytes
+        rewrite(&w.ui_pack, &ui_pack_bytes([5, 6, 7, 8]), false);
+        args.language = "de".into();
+        let partly = call(&b, "ancillaries_build", build_args_json(&args)).await.unwrap();
+        let partly = icon_bytes(&partly);
+        assert_eq!(partly.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bg==", "CQ==", "Bw==", "CA=="]);
+        assert_eq!(partly[1].0, sword);
+
+        // the winning pack of an icon changed (mod_a left): the icon is read out of the ui pack, not reused
+        let mut without = args.clone();
+        without.language = "es".into();
+        without.mods.remove(0);
+        let moved = call(&b, "ancillaries_build", build_args_json(&without)).await.unwrap();
+        assert_eq!(moved["iconLoadPlan"][1]["path"], sword);
+        assert_eq!(moved["iconLoadPlan"][1]["packPath"], w.ui_pack.as_str());
+        assert_eq!(icon_bytes(&moved)[1], (sword.to_string(), "BQ==".to_string()));
+
+        // a new backend has no model to take bytes from: everything is read
+        let fresh = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        assert_eq!(icon_bytes(&fresh).iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bg==", "Cg==", "Bw==", "CA=="]);
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 

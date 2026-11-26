@@ -11,6 +11,10 @@ fn is_terminator(c: char) -> bool {
 
 /// `text.replaceAll(/\[\[img:.*?\]\]\[\[\/img\]\]/gi, "")`: `.` excludes line terminators, lazy.
 pub fn strip_loc_img_tags(text: &str) -> String {
+    // No `[[img:` (any ASCII case): the scan below copies every character.
+    if !text.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"[[img:")) {
+        return text.to_string();
+    }
     let chars: Vec<char> = text.chars().collect();
     let lower: Vec<char> = chars.iter().map(|c| c.to_ascii_lowercase()).collect();
     let starts = |at: usize, pat: &str| {
