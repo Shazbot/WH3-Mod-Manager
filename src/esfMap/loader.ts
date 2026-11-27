@@ -256,14 +256,18 @@ const readFileIdentity = async (filePath: string, onIncomplete?: () => void): Pr
   }
 };
 
+/**
+ * The key of the Buildings startpos rows: the loose vanilla startpos files plus only the enabled
+ * mods that hold a usable startpos candidate (path, file names, size/mtime, order among those).
+ * A mod without a startpos.esf cannot change the rows, so toggling it keeps the key.
+ */
 const getStartposRegionSlotTemplateSignature = async (
   dataFolder: string,
   vanillaCandidates: EsfFileCandidate[],
-  enabledMods: Mod[],
+  modCandidates: EsfFileCandidate[],
   currentGame: SupportedGames,
   onIncomplete?: () => void,
 ): Promise<string> => {
-  const orderedMods = sortByNameAndLoadOrder(enabledMods);
   const vanillaInputs = await Promise.all(
     vanillaCandidates.map(async (candidate) => {
       const filePath = candidate.filePath ?? candidate.fileName;
@@ -275,13 +279,20 @@ const getStartposRegionSlotTemplateSignature = async (
     }),
   );
   vanillaInputs.sort((first, second) => first.filePath.localeCompare(second.filePath));
+  // Candidates arrive in load order; a pack is listed once with all of its startpos names.
+  const fileNamesByPack = new Map<string, string[]>();
+  for (const candidate of modCandidates) {
+    if (!candidate.packPath) continue;
+    const names = fileNamesByPack.get(candidate.packPath);
+    if (names) names.push(candidate.fileName);
+    else fileNamesByPack.set(candidate.packPath, [candidate.fileName]);
+  }
   const modInputs = await Promise.all(
-    orderedMods.map(async (mod, index) => ({
-      index,
-      name: mod.name,
-      loadOrder: mod.loadOrder ?? null,
-      path: nodePath.resolve(mod.path),
-      identity: await readFileIdentity(mod.path, onIncomplete),
+    [...fileNamesByPack].map(async ([packPath, fileNames], position) => ({
+      position,
+      path: nodePath.resolve(packPath),
+      fileNames: [...fileNames].sort(),
+      identity: await readFileIdentity(packPath, onIncomplete),
     })),
   );
   return createHash("sha256")
@@ -485,10 +496,16 @@ export async function loadStartposRegionSlotTemplates(
   };
 
   const vanillaCandidates = await collectVanillaStartposCandidates(dataFolder, markInputsIncomplete);
+  // Names only: no ESF buffer is read before the cache check.
+  const modCandidates = await collectModCandidates(
+    enabledMods,
+    (fileName) => isPackedFileNamed(fileName, "startpos.esf") && !isIgnoredStartposPath(fileName),
+    markInputsIncomplete,
+  );
   const signature = await getStartposRegionSlotTemplateSignature(
     dataFolder,
     vanillaCandidates,
-    enabledMods,
+    modCandidates,
     currentGame,
     markInputsIncomplete,
   );
@@ -513,11 +530,6 @@ export async function loadStartposRegionSlotTemplates(
       }
     }
 
-    const modCandidates = await collectModCandidates(
-      enabledMods,
-      (fileName) => isPackedFileNamed(fileName, "startpos.esf") && !isIgnoredStartposPath(fileName),
-      markSourcesIncomplete,
-    );
     const candidates = await readCampaignStartposCandidates(
       [...vanillaCandidates, ...modCandidates],
       markSourcesIncomplete,

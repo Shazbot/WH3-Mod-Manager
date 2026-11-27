@@ -2,7 +2,7 @@ import * as nodePath from "node:path";
 
 import { readJsonDiskCache, writeJsonDiskCache } from "../utility/jsonDiskCache";
 
-export const STARTPOS_REGION_SLOT_TEMPLATE_CACHE_VERSION = 1;
+export const STARTPOS_REGION_SLOT_TEMPLATE_CACHE_VERSION = 2;
 export const STARTPOS_REGION_SLOT_TEMPLATE_CACHE_FILE = "startpos-region-slot-templates-cache.bin";
 
 export interface StartposRegionSlotTemplateRow extends Record<string, string> {

@@ -361,13 +361,15 @@ Reading: warm does not regress against the TypeScript (1.6 s against 2.2 s), col
 
 | Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 22,842 | 19,128 | 20,733 | 16,131 | 3,883 | 3,060 | 1,834 MB | 2,089 MB |
-| cold (vanilla caches only) | 9,741 | 6,434 | 9,108 | 5,123 | 3,885 | 3,364 | 1,460 MB | 641 MB |
-| warm (feature caches present, new process) | 1,754 | 880 | 1,078 | 538 | 362 | 112 | 850 MB | 338 MB |
-| hot (second call, same process) | 242 | 100 | 38 | 78 | 38 | 55 | 864 MB | 310 MB |
-| toggle (one mod newly enabled, new process) | 6,364 | 4,866 | 5,766 | 4,103 | 4,308 | 3,222 | 1,678 MB | 371 MB |
-| toggle live (one mod newly enabled, model of the other 13 in memory) | 6,213 | 5,153 | 5,924 | 4,515 | 4,589 | 3,619 | 1,889 MB | 880 MB |
+| scratch (no caches at all) | 22,842 | 18,096 | 20,733 | 15,191 | 3,883 | 2,946 | 1,834 MB | 1,560 MB |
+| cold (vanilla caches only) | 9,741 | 6,704 | 9,108 | 5,491 | 3,885 | 3,712 | 1,460 MB | 1,230 MB |
+| warm (feature caches present, new process) | 1,754 | 837 | 1,078 | 495 | 362 | 82 | 850 MB | 340 MB |
+| hot (second call, same process) | 242 | 94 | 38 | 71 | 38 | 54 | 864 MB | 365 MB |
+| toggle (one mod newly enabled, new process) | 6,364 | 1,545 | 5,766 | 898 | 4,308 | 103 | 1,678 MB | 307 MB |
+| toggle live (one mod newly enabled, model of the other 13 in memory) | 6,213 | 1,415 | 5,924 | 813 | 4,589 | 93 | 1,889 MB | 332 MB |
 
 Response size: TS 18.98 MB (catalog 8.0 MB, and the region view of ONE board 11 MB because it carried the catalog again); Rust 9.49 MB (catalog as JSON text parsed in the preload, view without a catalog). Every board change in the TypeScript app moved the catalog again; the catalog is now fetched on load, on a mod change, after a clear and when the settled pending rows change.
 
-Warm and hot are about twice as fast as TS and the toggle rows are 1.2 to 1.3x faster with a quarter to a half of the heap. The multi second longest stall of the cold, scratch and toggle rows is also present on the TS side and was not profiled further (the startpos template extraction stays TypeScript until S3e). A pending-rows change costs one overlay build in Rust (420 to 540 ms) and a repeat with the same rows 6 to 8 ms (the memo).
+Warm and hot are about twice as fast as TS. The Rust column was re-measured after the startpos key fix below (the TS column is the original run). Before the fix the toggle rows were 4,866 / 5,153 ms (blocked 4,103 / 4,515, longest stall 3,222 / 3,619 ms, heap 371 / 880 MB), only 1.2 to 1.3x faster than TS.
+
+Startpos stall (Phase A): `loadStartposRegionSlotTemplates` took 3.2 to 3.8 s on every toggle (its key hashed every enabled mod, so any toggle missed the memory and disk caches and `parseEsfDocument` re-parsed every vanilla startpos on the main thread), which is the whole longest stall of the toggle rows. The key now holds the vanilla startpos files plus only the mods that hold a usable `startpos.esf` (found from pack file names, no ESF reads before the cache check; disk cache version 2). The toggle of a mod without one takes 20 to 120 ms there; toggle is now about 1.5 s with a 100 ms longest stall (4.1x faster than TS, 3.2x faster than before), toggle live about 1.4 s. The cold and scratch rows still pay the 3 to 4 s startpos parse once (no startpos cache yet), which stays until S3e. One earlier togglelive repetition showed 2.6 s and 4.4 s (run to run noise, not startpos: 44 ms there); a clean rerun gave 1,411 / 1,418 ms. A pending-rows change costs one overlay build in Rust (420 to 540 ms) and a repeat with the same rows 6 to 8 ms (the memo).

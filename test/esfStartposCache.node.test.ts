@@ -164,6 +164,38 @@ describe("startpos-derived Buildings inputs", () => {
     expect(mocked.readPackedFileBuffersFromIndex).toHaveBeenCalledTimes(2);
   });
 
+  it("keys on mods holding a startpos only: an unrelated mod toggle reuses the cache", async () => {
+    const { dataFolder, userDataPath } = await createFixture([]);
+    const withStartpos = await createModPack(dataFolder, "start.pack", ["campaigns\\wh3_main_combi\\startpos.esf"]);
+    const without = await createModPack(dataFolder, "plain.pack", ["db\\foo_tables\\bar"]);
+    const another = await createModPack(dataFolder, "other.pack", ["campaigns\\wh3_main_chaos\\startpos.esf"]);
+    appData.packsData = [withStartpos.pack, without.pack, another.pack];
+    const first = await loadStartposRegionSlotTemplates([withStartpos.mod], userDataPath);
+    expect(mocked.extractStartposRegionSlotTemplates).toHaveBeenCalledTimes(1);
+
+    // Memory cache, then a fresh process (disk cache), with a startpos-less mod toggled on.
+    expect(await loadStartposRegionSlotTemplates([withStartpos.mod, without.mod], userDataPath)).toEqual(first);
+    clearStartposRegionSlotTemplatesCache();
+    expect(await loadStartposRegionSlotTemplates([without.mod, withStartpos.mod], userDataPath)).toEqual(first);
+    expect(mocked.extractStartposRegionSlotTemplates).toHaveBeenCalledTimes(1);
+    expect(mocked.readPackedFileBuffersFromIndex).toHaveBeenCalledTimes(1);
+
+    // A mod that holds a startpos misses, and the rows still come out the same shape.
+    const withMore = await loadStartposRegionSlotTemplates([withStartpos.mod, another.mod], userDataPath);
+    expect(withMore).toHaveLength(2);
+    expect(mocked.extractStartposRegionSlotTemplates).toHaveBeenCalledTimes(3);
+
+    // A changed size/mtime of a startpos mod misses; one of a startpos-less mod does not.
+    clearStartposRegionSlotTemplatesCache();
+    await fs.promises.appendFile(without.mod.path, " changed");
+    await loadStartposRegionSlotTemplates([withStartpos.mod, another.mod, without.mod], userDataPath);
+    expect(mocked.extractStartposRegionSlotTemplates).toHaveBeenCalledTimes(3);
+    clearStartposRegionSlotTemplatesCache();
+    await fs.promises.appendFile(another.mod.path, " changed");
+    await loadStartposRegionSlotTemplates([withStartpos.mod, another.mod, without.mod], userDataPath);
+    expect(mocked.extractStartposRegionSlotTemplates).toHaveBeenCalledTimes(5);
+  });
+
   it("invalidates the disk result when enabled-mod load order changes", async () => {
     const { dataFolder, userDataPath } = await createFixture([]);
     const fileName = "campaigns\\wh3_main_combi\\startpos.esf";
