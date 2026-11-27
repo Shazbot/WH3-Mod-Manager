@@ -46,7 +46,7 @@ pub fn load(path: &str, key: &CoreKey) -> Option<Source> {
 }
 
 /// Writes `bytes` to `path` through a temp file and a rename.
-pub(super) fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), String> {
     let target = Path::new(path);
     if let Some(parent) = target.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

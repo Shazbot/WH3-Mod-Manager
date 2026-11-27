@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBuildingsData } from "../src/buildingsData/data";
 import { addClimateDataToEsfMap, climateColour } from "../src/esfMap/climates";
 import type { BuiltBuildingsData } from "../src/buildingsData/types";
 import type { EsfMapPayload } from "../src/esfMap/types";
@@ -36,29 +35,6 @@ const map = {
 } as unknown as EsfMapPayload;
 
 describe("ESF map climates", () => {
-  it("reads the effective settlement-to-climate database rows", () => {
-    const data = buildBuildingsData(
-      {
-        campaign_map_settlements_tables: [
-          { settlement_id: "settlement_a", climate_type: "old" },
-          { settlement_id: "settlement_a", climate_type: "temperate" },
-          { settlement_id: "settlement_b", climate_type: "desert" },
-        ],
-        settlement_climate_types_tables: [{ type: "temperate" }, { type: "desert" }],
-      },
-      () => undefined,
-    );
-
-    expect(data.campaignMapSettlementClimates).toEqual({
-      settlement_a: "temperate",
-      settlement_b: "desert",
-    });
-    expect(data.climates).toEqual([
-      { key: "desert", localizedName: "desert" },
-      { key: "temperate", localizedName: "temperate" },
-    ]);
-  });
-
   it("joins settlement climates to regions and publishes stable colour/count options", () => {
     const enriched = addClimateDataToEsfMap(map, buildings);
 

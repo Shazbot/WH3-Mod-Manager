@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ancillaries;
+pub mod buildings;
 pub mod cache;
 pub mod effects;
 pub mod icons;

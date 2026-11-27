@@ -53,6 +53,8 @@ pub(crate) struct Shared {
     pub(crate) unit_viewer: crate::unit_viewer::UnitViewerState,
     /// The current ancillaries model (S3d-1).
     pub(crate) ancillaries: crate::ancillaries::AncillariesState,
+    /// The current buildings model (S3d-2).
+    pub(crate) buildings: crate::buildings::BuildingsState,
     // App state / more caches / open packs go here.
 }
 
@@ -97,6 +99,7 @@ impl Backend {
                 tech: Default::default(),
                 unit_viewer: Default::default(),
                 ancillaries: Default::default(),
+                buildings: Default::default(),
             }),
         }
     }

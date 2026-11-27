@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBuildingsData, BUILDINGS_TABLES } from "../src/buildingsData/data";
-import { NO_SET_KEY, resolveRegionBuildings } from "../src/buildingsData/derive";
-import { applyNewRowsToBuiltData } from "../src/buildingsData/applyEdits";
 import {
-  applyNewRowsToBuildingsData,
   buildingsEditReducer,
   emptyBuildingsEditState,
   findKeyCollisions,
@@ -31,7 +27,6 @@ import {
 } from "../src/buildingsData/editActions";
 import type { BuildingsTableRows, BuildingsTile } from "../src/buildingsData/types";
 
-const noLoc = () => undefined;
 const CAMPAIGN = "camp";
 const REGION = "region_x";
 
@@ -58,12 +53,9 @@ const baseTables = (): BuildingsTableRows => ({
   ],
 });
 
-const data = () => buildBuildingsData(baseTables(), noLoc);
-
 const withRows = (state: BuildingsEditState, rows: ReturnType<typeof addBuildingLevelRows>, groupId?: string) =>
   buildingsEditReducer(state, { type: "addRows", rows, groupId });
 
-const query = { campaign: CAMPAIGN, region: REGION, culture: "emp" };
 
 describe("buildingsEditReducer", () => {
   it("assigns one group id to every row of a single action", () => {
@@ -609,17 +601,6 @@ describe("removal actions", () => {
       exclude: "true",
     });
   });
-
-  it("actually hides the building once the disables row is applied", () => {
-    const state = withRows(
-      emptyBuildingsEditState(),
-      disableBuildingRows({ levelKey: "a_1", culture: "emp", subculture: "", faction: "" }),
-    );
-    const effective = applyNewRowsToBuildingsData(baseTables(), state, (tables) => buildBuildingsData(tables, noLoc));
-    const view = resolveRegionBuildings(effective, query);
-    expect(view.bands).toHaveLength(0);
-    expect(view.disabledLevels.map((entry) => entry.levelKey)).toEqual(["a_1"]);
-  });
 });
 
 describe("numeric-id actions", () => {
@@ -633,77 +614,6 @@ describe("numeric-id actions", () => {
   it("allocates an id for a garrison junction", () => {
     const cursors = { building_level_armed_citizenry_junctions_tables: 3 };
     expect(addGarrisonRows({ levelKey: "a_1", unitGroup: "group" }, cursors)[0].values.id).toBe("3");
-  });
-});
-
-describe("applyNewRowsToBuildingsData", () => {
-  it("puts a new building on the board", () => {
-    const state = withRows(
-      emptyBuildingsEditState(),
-      addBuildingLevelRows(
-        {
-          levelKey: "a_2",
-          chainKey: "chain_a",
-          level: 1,
-          setKey: "set_one",
-          culture: "emp",
-          subculture: "",
-          faction: "",
-          title: "Second",
-          createTime: 1,
-          createCost: 100,
-          upkeepCost: 10,
-          upgradeFromLevelKey: "a_1",
-        },
-        {},
-      ),
-    );
-    const effective = applyNewRowsToBuildingsData(baseTables(), state, (tables) => buildBuildingsData(tables, noLoc));
-    const view = resolveRegionBuildings(effective, query);
-    const levels = view.bands.flatMap((band) => band.columns.flatMap((column) => column.tiles.map((t) => t.levelKey)));
-    expect(levels.sort()).toEqual(["a_1", "a_2"]);
-    expect(view.edges).toContainEqual(
-      expect.objectContaining({ fromLevelKey: "a_1", toLevelKey: "a_2", isImplicit: false }),
-    );
-  });
-
-  it("leaves the loc pseudo-table out of the rebuilt tables", () => {
-    const state = withRows(emptyBuildingsEditState(), [
-      { table: LOC_TABLE, origin: "addBuilding", values: { key: "k", text: "v" } },
-    ]);
-    applyNewRowsToBuildingsData(baseTables(), state, (tables) => {
-      expect(tables[LOC_TABLE]).toBeUndefined();
-      return buildBuildingsData(tables, noLoc);
-    });
-  });
-
-  it("applies every Buildings source table except start_pos tables", () => {
-    const baseTablesByName: BuildingsTableRows = Object.fromEntries(
-      BUILDINGS_TABLES.map((table) => [table, [{ marker: `base:${table}` }]]),
-    );
-    const state = buildingsEditReducer(emptyBuildingsEditState(), {
-      type: "addRows",
-      rows: BUILDINGS_TABLES.map((table) => ({ table, origin: "clone" as const, values: { marker: `new:${table}` } })),
-    });
-
-    applyNewRowsToBuildingsData(baseTablesByName, state, (effectiveTables) => {
-      for (const table of BUILDINGS_TABLES) {
-        const markers = effectiveTables[table].map((row) => row.marker);
-        if (table.startsWith("start_pos_")) expect(markers).toEqual([`base:${table}`]);
-        else expect(markers).toEqual([`base:${table}`, `new:${table}`]);
-      }
-      return buildBuildingsData(effectiveTables, noLoc);
-    });
-  });
-
-  it("does not mutate the base tables", () => {
-    const base = baseTables();
-    const before = base.building_levels_tables.length;
-    const state = withRows(emptyBuildingsEditState(), [
-      { table: "building_levels_tables", origin: "addBuilding", values: { level_name: "z", chain: "chain_a" } },
-    ]);
-    applyNewRowsToBuildingsData(base, state, (tables) => buildBuildingsData(tables, noLoc));
-    expect(base.building_levels_tables).toHaveLength(before);
   });
 });
 
@@ -734,276 +644,6 @@ describe("findKeyCollisions", () => {
       },
     ]);
     expect(findKeyCollisions(baseTables(), state)).toEqual([]);
-  });
-});
-
-// The main process releases the raw rows after building, so the board's re-derivation goes through
-// this rather than through applyNewRowsToBuildingsData.
-describe("applyNewRowsToBuiltData", () => {
-  const addRows = (rows: Parameters<typeof buildingsEditReducer>[1] extends { rows: infer R } ? R : never) =>
-    buildingsEditReducer(emptyBuildingsEditState(), { type: "addRows", rows });
-
-  it("returns the same object when there is nothing pending", () => {
-    const base = data();
-    expect(applyNewRowsToBuiltData(base, emptyBuildingsEditState())).toBe(base);
-  });
-
-  it("puts an added building on the board, with its upgrade arrow and name", () => {
-    const state = addRows(
-      addBuildingLevelRows(
-        {
-          levelKey: "a_2",
-          chainKey: "chain_a",
-          level: 1,
-          setKey: "set_one",
-          isChainAlreadyInSet: true,
-          culture: "emp",
-          subculture: "",
-          faction: "",
-          title: "My Second",
-          createTime: 1,
-          createCost: 100,
-          upkeepCost: 10,
-          upgradeFromLevelKey: "a_1",
-        },
-        {},
-      ),
-    );
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(data(), state), query);
-    const tiles = view.bands.flatMap((band) => band.columns.flatMap((column) => column.tiles));
-    expect(tiles.map((tile) => tile.levelKey).sort()).toEqual(["a_1", "a_2"]);
-    expect(tiles.find((tile) => tile.levelKey === "a_2")?.title).toBe("My Second");
-    expect(view.edges).toContainEqual(
-      expect.objectContaining({ fromLevelKey: "a_1", toLevelKey: "a_2", isImplicit: false }),
-    );
-  });
-
-  it("uses a cloned building set's name, colour, order and visibility on the board", () => {
-    const state = addRows([
-      {
-        table: "building_sets_tables",
-        origin: "clone",
-        values: {
-          key: "memory_set",
-          icon: "memory.png",
-          sort_order: "7",
-          colour_hex: "123456",
-          show_in_ui: "true",
-        },
-      },
-      {
-        table: "building_set_to_building_junctions_tables",
-        origin: "clone",
-        values: { building_chain: "chain_a", building_level: "", building_set: "memory_set", exclude: "false" },
-      },
-      {
-        table: LOC_TABLE,
-        origin: "clone",
-        values: { key: "building_sets_onscreen_name_memory_set", text: "Memory Set" },
-      },
-    ]);
-
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(data(), state), query);
-    expect(view.bands.find((band) => band.setKey === "memory_set")).toEqual(
-      expect.objectContaining({
-        localizedName: "Memory Set",
-        colourR: 0x12,
-        colourG: 0x34,
-        colourB: 0x56,
-        sortOrder: 7,
-        showInUi: true,
-      }),
-    );
-  });
-
-  it("expands cloned chain-set parents and items when deciding which chains the board offers", () => {
-    const base = buildBuildingsData({ ...baseTables(), slot_template_permitted_building_chains_tables: [] }, noLoc);
-    const state = addRows([
-      {
-        table: "building_chain_sets_tables",
-        origin: "clone",
-        values: { key: "memory_parent", parent_set: "" },
-      },
-      {
-        table: "building_chain_sets_tables",
-        origin: "clone",
-        values: { key: "memory_child", parent_set: "memory_parent" },
-      },
-      {
-        table: "building_chain_set_items_tables",
-        origin: "clone",
-        values: { set: "memory_parent", chain: "chain_a", super_chain: "", remove: "false" },
-      },
-      {
-        table: "slot_template_permitted_building_chains_tables",
-        origin: "clone",
-        values: { slot_template: "tmpl", chain: "", chain_set: "memory_child", super_chain: "", remove: "false" },
-      },
-    ]);
-
-    // The fixture names no availability set, which would hide a chain reached only through a set.
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(base, state), {
-      ...query,
-      includeChainsWithoutAvailability: true,
-    });
-    expect(view.bands.flatMap((band) => band.columns.map((column) => column.chainKey))).toEqual(["chain_a"]);
-  });
-
-  it("hides a building a pending disables row covers", () => {
-    const state = addRows(disableBuildingRows({ levelKey: "a_1", culture: "emp", subculture: "", faction: "" }));
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(data(), state), query);
-    expect(view.bands).toHaveLength(0);
-    expect(view.disabledLevels.map((entry) => entry.levelKey)).toEqual(["a_1"]);
-  });
-
-  it("moves a chain out of its band on a pending exclude row", () => {
-    const state = addRows(excludeFromSetRows({ chainKey: "chain_a", setKey: "set_one" }));
-    const built = applyNewRowsToBuiltData(data(), state);
-    // Its only band gone, the chain has nowhere to be drawn - which is what excluding it means, and
-    // why the board goes empty unless the unbanded toggle is on.
-    expect(resolveRegionBuildings(built, query).bands).toEqual([]);
-    expect(
-      resolveRegionBuildings(built, { ...query, includeUnbandedLevels: true }).bands.map((band) => band.setKey),
-    ).toEqual([NO_SET_KEY]);
-  });
-
-  it("adds a pending recruitable unit to the tile", () => {
-    const state = addRows(addRecruitableUnitRows({ levelKey: "a_1", unitKey: "new_unit" }, {}));
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(data(), state), query);
-    const tile = view.bands.flatMap((band) => band.columns.flatMap((column) => column.tiles))[0];
-    expect(tile.recruitable.map((unit) => unit.unitKey)).toEqual(["new_unit"]);
-  });
-
-  it("adds a pending garrison group to the tile", () => {
-    const base = buildBuildingsData(
-      {
-        ...baseTables(),
-        main_units_tables: [{ unit: "garrison_unit", land_unit: "garrison_land" }],
-        armed_citizenry_units_to_unit_groups_junctions_tables: [
-          { id: "1", unit_group: "garrison_group", unit: "garrison_unit", priority: "1" },
-        ],
-      },
-      noLoc,
-    );
-    const state = addRows(addGarrisonRows({ levelKey: "a_1", unitGroup: "garrison_group" }, {}));
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(base, state), query);
-    const tile = view.bands.flatMap((band) => band.columns.flatMap((column) => column.tiles))[0];
-    expect(tile.garrison.map((unit) => unit.unitKey)).toEqual(["garrison_unit"]);
-  });
-
-  it("does not mutate the dataset it was given", () => {
-    const base = data();
-    const beforeLevels = Object.keys(base.levelsByKey).length;
-    const beforeUpgrades = base.upgrades.length;
-    const state = addRows(
-      addBuildingLevelRows(
-        {
-          levelKey: "a_2",
-          chainKey: "chain_a",
-          level: 1,
-          culture: "emp",
-          subculture: "",
-          faction: "",
-          title: "t",
-          createTime: 1,
-          createCost: 1,
-          upkeepCost: 1,
-          upgradeFromLevelKey: "a_1",
-        },
-        {},
-      ),
-    );
-    applyNewRowsToBuiltData(base, state);
-    expect(Object.keys(base.levelsByKey)).toHaveLength(beforeLevels);
-    expect(base.upgrades).toHaveLength(beforeUpgrades);
-    expect(base.levelKeysByChain.chain_a).toEqual(["a_1"]);
-  });
-});
-
-describe("pending effects", () => {
-  const withEffects = () =>
-    buildBuildingsData(
-      {
-        ...baseTables(),
-        effects_tables: [{ effect: "eff_growth", icon: "growth.png" }],
-        building_effects_junction_tables: [
-          { building: "a_1", effect: "eff_growth", effect_scope: "building_to_building_own", value: "2" },
-        ],
-      },
-      // The only loc the effect formatter needs.
-      (key) => (key === "effects_description_eff_growth" ? "+%n growth" : undefined),
-    );
-
-  const effectOn = (levelKey: string, value: number) => {
-    const state = buildingsEditReducer(emptyBuildingsEditState(), {
-      type: "addRows",
-      rows: [
-        {
-          table: "building_effects_junction_tables",
-          origin: "addBuilding",
-          values: {
-            building: levelKey,
-            effect: "eff_growth",
-            effect_scope: "building_to_building_own",
-            value: `${value}`,
-          },
-        },
-      ],
-    });
-    return applyNewRowsToBuiltData(withEffects(), state).effectsByLevel[levelKey]?.at(-1);
-  };
-
-  it("localizes a pending effect instead of showing its raw key", () => {
-    // Was `localizedKey: effectKey`, so a copied effect read as "eff_growth" with no icon.
-    expect(effectOn("a_1", 5)?.localizedKey).toBe("+5 growth");
-  });
-
-  it("substitutes the pending row's own value, not the one it was copied from", () => {
-    expect(effectOn("a_1", 9)?.localizedKey).toBe("+9 growth");
-  });
-
-  it("carries the icon through, so the tile can resolve its URL", () => {
-    expect(effectOn("a_1", 5)?.icon).toBe("growth.png");
-  });
-
-  it("overrides an effect the building already has rather than listing it twice", () => {
-    // How "change a vanilla effect's value" is expressed: a pack cannot edit a row, but the table
-    // keys on (building, effect), so a row naming the same pair replaces it.
-    const state = buildingsEditReducer(emptyBuildingsEditState(), {
-      type: "addRows",
-      rows: [
-        {
-          table: "building_effects_junction_tables",
-          origin: "manual",
-          values: {
-            building: "a_1",
-            effect: "eff_growth",
-            effect_scope: "building_to_building_own",
-            value: "7",
-          },
-        },
-      ],
-    });
-    const effects = applyNewRowsToBuiltData(withEffects(), state).effectsByLevel.a_1;
-    expect(effects).toHaveLength(1);
-    expect(effects[0].value).toBe(7);
-    expect(effects[0].localizedKey).toBe("+7 growth");
-  });
-
-  it("falls back to the key for an effect no building uses", () => {
-    const state = buildingsEditReducer(emptyBuildingsEditState(), {
-      type: "addRows",
-      rows: [
-        {
-          table: "building_effects_junction_tables",
-          origin: "manual",
-          values: { building: "a_1", effect: "eff_unknown", effect_scope: "s", value: "1" },
-        },
-      ],
-    });
-    const effect = applyNewRowsToBuiltData(withEffects(), state).effectsByLevel.a_1?.at(-1);
-    expect(effect?.localizedKey).toBe("eff_unknown");
-    expect(effect?.icon).toBeUndefined();
   });
 });
 
@@ -1180,33 +820,5 @@ describe("addBuildingChainRows", () => {
     expect(
       bound.find((row) => row.table === "settlement_type_to_building_chains_junctions_tables")!.values,
     ).toMatchObject({ building_chain: "custom_chain", settlement_type: "capital", exclude: "false" });
-  });
-
-  it("puts a whole new chain on the board once it has a level and a band", () => {
-    const cursors: Record<string, number> = {};
-    const rows = [
-      ...addBuildingChainRows(input, cursors),
-      ...addBuildingLevelRows(
-        {
-          levelKey: "custom_chain_1",
-          chainKey: "custom_chain",
-          level: 0,
-          setKey: "set_one",
-          culture: "emp",
-          subculture: "",
-          faction: "",
-          title: "Custom",
-          createTime: 1,
-          createCost: 100,
-          upkeepCost: 0,
-          isChainAlreadyInSet: false,
-        },
-        cursors,
-      ),
-    ];
-    const state = buildingsEditReducer(emptyBuildingsEditState(), { type: "addRows", rows });
-    const view = resolveRegionBuildings(applyNewRowsToBuiltData(data(), state), query);
-    const chains = view.bands.flatMap((band) => band.columns.map((column) => column.chainKey));
-    expect(chains).toContain("custom_chain");
   });
 });

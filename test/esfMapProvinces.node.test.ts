@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBuildingsData } from "../src/buildingsData/data";
 import { buildNeighbourAwareColours, MIN_MAP_NEIGHBOUR_COLOUR_DISTANCE } from "../src/esfMap/data";
 import { addProvinceDataToEsfMap } from "../src/esfMap/provinces";
 import type { BuiltBuildingsData } from "../src/buildingsData/types";
@@ -45,25 +44,6 @@ const colourDistance = (first: number[], second: number[]) =>
   Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]);
 
 describe("ESF map provinces", () => {
-  it("reads the effective region-to-province rows", () => {
-    const data = buildBuildingsData(
-      {
-        region_to_province_junctions_tables: [
-          { province: "old", region: "r1", is_capital: "true" },
-          { province: "p1", region: "r1", is_capital: "false" },
-          { province: "p1", region: "r2", is_capital: "true" },
-        ],
-        provinces_tables: [{ key: "p1" }],
-      },
-      () => undefined,
-    );
-    expect(data.regionProvinces).toEqual({
-      r1: { province: "p1", isCapital: false },
-      r2: { province: "p1", isCapital: true },
-    });
-    expect(data.provinces).toEqual([{ key: "p1", localizedName: "p1" }]);
-  });
-
   it("joins regions case-insensitively, keeps only on-map provinces, uses capital colour and sorts by label", () => {
     // region_c sits apart from the other province, so both keep their capital colours.
     const enriched = addProvinceDataToEsfMap(mapWith(5, paletteB), buildings);

@@ -1,12 +1,13 @@
 /**
- * The rows the user has added, and how they fold back into the derivation.
+ * The rows the user has added. The backend folds them into the derivation (`buildings_catalog` /
+ * `buildings_region_view` take them as `pendingRows`).
  *
  * One store, two views: the board and the tables sub-tab both read and write `rowsById`, so the
  * "two-way sync" the spec asks for is not a sync at all - there is only ever one copy. Pure, so the
  * renderer can re-derive the whole board after an edit without a round trip.
  */
 import { BUILDINGS_TABLE_KEY_COLUMNS, dedupeRowsByKey } from "./data";
-import type { BuildingsTableRows, BuiltBuildingsData } from "./types";
+import type { BuildingsTableRows } from "./types";
 
 /** Loc entries ride the same store as db rows; this is their pseudo-table. */
 export const LOC_TABLE = "__loc__";
@@ -188,30 +189,6 @@ export const newRowsByTable = (state: BuildingsEditState): Record<string, Buildi
     if (row) (byTable[row.table] ||= []).push(row);
   }
   return byTable;
-};
-
-/**
- * Re-runs the extraction with the new rows appended, so the board shows them like any other data.
- *
- * Appending rather than merging is what makes the override rule work for free: `dedupeRowsByKey`
- * keeps the last row for a key, and these are last.
- *
- * The main process retains these string-only source rows in the Buildings cache so this complete
- * rebuild remains the one update path. That prevents a table used by `buildBuildingsData` from
- * being omitted by a separate incremental implementation. `start_pos_*` stays immutable.
- */
-export const applyNewRowsToBuildingsData = (
-  baseTables: BuildingsTableRows,
-  state: BuildingsEditState,
-  rebuild: (tables: BuildingsTableRows) => BuiltBuildingsData,
-): BuiltBuildingsData => {
-  const byTable = newRowsByTable(state);
-  const tables: BuildingsTableRows = { ...baseTables };
-  for (const [table, rows] of Object.entries(byTable)) {
-    if (table === LOC_TABLE || table.startsWith("start_pos_")) continue;
-    tables[table] = [...(baseTables[table] ?? []), ...rows.map((row) => row.values)];
-  }
-  return rebuild(tables);
 };
 
 /** Flags a row whose key collides with one already in the base data, which would silently override. */

@@ -1,0 +1,620 @@
+{
+  "scenarios": {
+    "vanilla": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "348f939c6bd2b95d58513dec0e912cc4dc6244343a8fe54067f4cbe329dc544c"
+      },
+      "esf": {
+        "items": 1,
+        "sha": "1d665f54505d0038a453a74440b853f8b100906740ce220229a41068db502bfe"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ab357142f384c7e9336366f620c02df7cd3d413e44366156ce7e605185ae4ef2"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "050926727c5ede77ac86e4f5a3112fc28d5ba5d2564dc2067957c1fb2252d931"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "cf79c8ca150df0b0e2ffd2e0ea64f937531058d65e4b55fb1765463285c5308f"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d5e4c52cc105990dac1e60ed7c413da8c7e6df3294018015b4ee3b057fdb9a4b"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "08ec29c1132f74fa33f078beacad504c9d806b8ce66140747caadb4f1a1055f5"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "dc75960aa6bf3e43dc52ceec523ca13f48aa8a965d2d539847756d9b80ab6377"
+      },
+      "view": {
+        "items": 95,
+        "sha": "c1d9b4077636a5d0ed2f028ab6a5c43bdf56c0985059566cfba3ee6cefcde0e1"
+      }
+    },
+    "!b_mixer.pack": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "c0d485a4947f949fa024fb319a8e304042f2877cc34f50e854ae979a79857a70"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "edbe776386712ec725ddca8bb1b83c0421b18c0012aec3496a10ff0c81b25e96"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "eedd61dc422578505de00a56aa074dd8631fce300a350765ef7d72d84553a77e"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "a997b76d98cfe26cb100f06ccae4a8c49e2319238125ea8730a3c1365278d160"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "be75e864f8da8142912dc84ee928f57db1089afa4062d75f246f26939bfbe2cc"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "25d530cece4b8334d5ccf1500fd4ba83b998bdfd0a77e7a92c7f0c8cefd34421"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "a7a8f3cfe2d8f241b577c21f031e5c8f49f39b755df22673374583250a61dd85"
+      },
+      "view": {
+        "items": 102,
+        "sha": "f8f0fc82e53e994b53aa31e0582d7d047026f9a3f6510bbda412afc69ff21b3a"
+      }
+    },
+    "pj_console.pack": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "348f939c6bd2b95d58513dec0e912cc4dc6244343a8fe54067f4cbe329dc544c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ab357142f384c7e9336366f620c02df7cd3d413e44366156ce7e605185ae4ef2"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "050926727c5ede77ac86e4f5a3112fc28d5ba5d2564dc2067957c1fb2252d931"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "cf79c8ca150df0b0e2ffd2e0ea64f937531058d65e4b55fb1765463285c5308f"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d5e4c52cc105990dac1e60ed7c413da8c7e6df3294018015b4ee3b057fdb9a4b"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "08ec29c1132f74fa33f078beacad504c9d806b8ce66140747caadb4f1a1055f5"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "dc75960aa6bf3e43dc52ceec523ca13f48aa8a965d2d539847756d9b80ab6377"
+      },
+      "view": {
+        "items": 95,
+        "sha": "c1d9b4077636a5d0ed2f028ab6a5c43bdf56c0985059566cfba3ee6cefcde0e1"
+      }
+    },
+    "pj_loadfile.pack": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "348f939c6bd2b95d58513dec0e912cc4dc6244343a8fe54067f4cbe329dc544c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ab357142f384c7e9336366f620c02df7cd3d413e44366156ce7e605185ae4ef2"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "050926727c5ede77ac86e4f5a3112fc28d5ba5d2564dc2067957c1fb2252d931"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "cf79c8ca150df0b0e2ffd2e0ea64f937531058d65e4b55fb1765463285c5308f"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d5e4c52cc105990dac1e60ed7c413da8c7e6df3294018015b4ee3b057fdb9a4b"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "08ec29c1132f74fa33f078beacad504c9d806b8ce66140747caadb4f1a1055f5"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "dc75960aa6bf3e43dc52ceec523ca13f48aa8a965d2d539847756d9b80ab6377"
+      },
+      "view": {
+        "items": 95,
+        "sha": "c1d9b4077636a5d0ed2f028ab6a5c43bdf56c0985059566cfba3ee6cefcde0e1"
+      }
+    },
+    "ab_unwashed_masses.pack": {
+      "cai": {
+        "items": 158,
+        "sha": "da52ecdbdbd8480e8560ef4f2c4ead0469859e0ac5ade5cf33a9e805936e8252"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "e7735856717d8c54dd9a40a7d6c3d7b38ab2a25faeec8af98298d187c86d8140"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "eb94c8dffddb2c6d24453e2ec79563521093e324c6abb57462f55ea3fde8e3f5"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "2bb60c1a8f82194f36457914cc1eb23d68523ada1bb264716ad531f352dbdd78"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "017560b74108118d8f88d3877df8b2dbec3cda3c27841a856fb04e8577e74b06"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "a6fcaba7647dc662120f634e541790374247b0742df0574f961f1d1434fbc202"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "fc1cfa49dbb35e9230dce73d3b77664550905c04fd63546709e063c76b270916"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "12c7d3c8968f4d5812345116369bff797acd3b4e1212f88b103543fc46e5476c"
+      },
+      "view": {
+        "items": 102,
+        "sha": "d50ef7a555a14d4db5b0d793a3acac7c5b7af705e7d7e4a8b383b61439c29928"
+      }
+    },
+    "ovn_albion.pack": {
+      "cai": {
+        "items": 157,
+        "sha": "11de3d048bd84e2ac35933e0f67437ad44174c209936ebbea8d6a980188f7975"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "ed6ce1c7ff240a0782b972aab77b24e18dbb24b1d344f84ae5df5895e89fe75c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "bf29290cb71750809ad6f0048cd351b310a36eaa51734c726c7839018988d9dc"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "a5a0de026e26b1399aee7a6fa126a39d69b0a9bec5cd182db12760a61cc4a79e"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "731c19baf79105afe49334b1084d01054744c8dedb854e2df395055a82e25967"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "6fd9f87ddef86a8c0f30a28c44a177ae8d2a8cd5a488bc5e96ba3a407885c651"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "46cb9eea57dfbc9c3e51f46bc2bb48c3f294b097d482c30f85f2c258a5bb0b82"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "c8d60aeff90ad067b8d1542aeab167ac3c19b2ef7e6b77648826118be8e11a47"
+      },
+      "view": {
+        "items": 101,
+        "sha": "8cb04c5b68ba5bf1d47624dd44602d0b5c494e54923f73d75143f9e544afb0c0"
+      }
+    },
+    "!ak_kraka3.pack": {
+      "cai": {
+        "items": 155,
+        "sha": "4bb264df5521707bfdcc5523d0b8c16f5788856046fea409d4332cf78e7f10f8"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "40d8d80a535fc6932728916aca262d5d32a9bac15ff93d490fba544618ee708a"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "5d0ca09d22b6dc01ac232569a8af93e54fa5dcd4de6a918a8c6fc5fc41a957c8"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "31928149ad098a0fb52f163b4bee7fa514e389de0bae89b808a494d2b88a314c"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "d7457d992ff7792f25a5c57dd038ff389b722445b52385869a5231fb3c67fa07"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d830e56ff0aa8dadbfcb317fb97aca0d8761f99684e8a119ee5df4843c6b1655"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "2c07d036d6b6c22bce3373141a11a146e6f81ed39d7dfbaedad78e41b40539b1"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "9d1161d4d9fa252f3b0856978b05ef9cd7379ea47b8b26aa1767cd07b57d6313"
+      },
+      "view": {
+        "items": 101,
+        "sha": "b958b5389ecfe13a3d44f44a2b09f9fa6347b7dfb1f2fca655d1074ecff2759b"
+      }
+    },
+    "ovn_fimir.pack": {
+      "cai": {
+        "items": 157,
+        "sha": "73f9e38f10cde7f86176a59eef7c1ffb4495a294f97d438bb18dd753d2ef062c"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "a4a66eecb722dc951ee8ed7620ee26ebe21e3cf97f84843edf2ee1d96ac1d8ad"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "83e74ec85a03dcd0c4d7c83d107e807da5fc167dc6b71fb3958a7394b26d8c59"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "cb20206532544c4f6a7eaf7765ab92045f6fca58cedee39f89a4456cc4e35a99"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "d4b56a358975adc32918e2c2e4d314cb78eff346b64b1c71c8ea2b45091e2b77"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "b9dd86eb727bdb788cd21415b270d02929ab95a65d0d11eb8a6ffa0bf0a25526"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "a9a575e9692583f8ca865e9d8e27de900269e83297e3580c0aba3bd46a08dd15"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "1121269adc49f5d8b425d393ebba127c61ce87adb425233a0d5265c62893cbd5"
+      },
+      "view": {
+        "items": 101,
+        "sha": "2add6f6d4fe4720b85815a31ac6204a7e81ca1e7ab3a413d119927377690c655"
+      }
+    },
+    "!ak_teb3.pack": {
+      "cai": {
+        "items": 159,
+        "sha": "5a7bf0ec220be7317fc091788d9fc75b843963c506ea54050e848829fd0e5827"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "f76a8ea777e3fcc865c2136cd4fc201bee440f15713231ed417da064da3adfde"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "b13a95236fd7112f164df88a7c80276c4c5c4ab77599363d42a07da70090abf8"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "fece9b4945f6410fd4ded902a9330c9efa33444f2cd0d1714cc794adedf7bc97"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "4c508956f4e670f81536c3ad050d49c1335ae0d7544b658ea94785c6b84edb25"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "6ffcb2ca14c20e3d5dfc2c3ff4ccf3e151cb2c1b03983faba296c2b56834b986"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "6d03a052caa67a486c6866b003dacb954873c3d7c17abb08ae2dd4151a12e7c4"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "5435cad2a460ba1873cca0989dd7c811fcb6bcd8d2d3cd5ce4aa5f4e744da835"
+      },
+      "view": {
+        "items": 101,
+        "sha": "26abd89d6b13a88855e8669d7ecee9903714fe663ff5d1a08d4435739c1f8a64"
+      }
+    },
+    "groovy_mct.pack": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "348f939c6bd2b95d58513dec0e912cc4dc6244343a8fe54067f4cbe329dc544c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ab357142f384c7e9336366f620c02df7cd3d413e44366156ce7e605185ae4ef2"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "050926727c5ede77ac86e4f5a3112fc28d5ba5d2564dc2067957c1fb2252d931"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "cf79c8ca150df0b0e2ffd2e0ea64f937531058d65e4b55fb1765463285c5308f"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d5e4c52cc105990dac1e60ed7c413da8c7e6df3294018015b4ee3b057fdb9a4b"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "08ec29c1132f74fa33f078beacad504c9d806b8ce66140747caadb4f1a1055f5"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "dc75960aa6bf3e43dc52ceec523ca13f48aa8a965d2d539847756d9b80ab6377"
+      },
+      "view": {
+        "items": 95,
+        "sha": "c1d9b4077636a5d0ed2f028ab6a5c43bdf56c0985059566cfba3ee6cefcde0e1"
+      }
+    },
+    "ovn_dread_king.pack": {
+      "cai": {
+        "items": 156,
+        "sha": "550d173856e43ad8bb8925da516659b3d18585296fa0fe472e1aba44321f3e27"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "69477773ebe63a0819e602bbe6c22461160bef2b7736c07da5902625485d23a9"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "1ccb4a13ff3bc45c31d9a96cc38170f487060b9151a91b146d2864f1aacc4ea6"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "027b0c84a64deddbd9e836d11d2b31b86bf86532825a300cdc2f9cf6bfc476ee"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "71797fb82f777df3fb777a40ed0f44831bba19b13723b2a9060cb480f151589b"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "1cb916af7e196a05f79de9f26fc010c0d5de7fb5b9fdfa5112c5f5952fd1990c"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "f3581c9fbe3840031c51381ec96536c98da669582d81aa657519f14bf3de1e50"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "d17600fa7686043a8ac032d47015b1b067c2c5abeade3ac4f5978f7408ae4e79"
+      },
+      "view": {
+        "items": 101,
+        "sha": "fcdf0ae000c1368abacdc474fb99a14a2b5fa601218f9e973be7345e7138864d"
+      }
+    },
+    "!scm_marienburg.pack": {
+      "cai": {
+        "items": 155,
+        "sha": "c5a728053dd0ca51f7e7617b0046e5ffb2a5d5a7853bb119ea16430a51567c98"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "e5b970ae49e3ccbc1293c638f60d67bbaebe554ed8d7be340ca2d5ec58a1214c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ca84fe307dd78026e5ef44015e3325e973d6b4a4fa89916d165a5a967f15732b"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "60bd0b8fb95fc0a28d98a36c78be7af3615f2477cb919725103f6119ea184591"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "3f2700dc19c7a99456ebab1a64fe17e313cf00d5de5fd89e3a6a07ecc8886767"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "c7d6328b35c1d0db8278897957f025c54b686ce4965b1d429c9565fd733a3eb6"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "affff51d0035e9eb6145bdc08f402aea95ebfd283c4b95a9d3a0a40cc9560298"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "8e365466ba3ac151a81e2549fe4527dd3c80637670fc6f65befa206fced4a74b"
+      },
+      "view": {
+        "items": 101,
+        "sha": "61a4e5cfb886e7b9c0c9c569db0dca0b6cea813d40eb4e5f5f6cbd6f5ca02740"
+      }
+    },
+    "ovn_araby.pack": {
+      "cai": {
+        "items": 159,
+        "sha": "e0c69dfc915e99eb642a8eaa905039209a37b6196595425e8b812378ddaf84b7"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "1d3af15a58548660c446eddc40eb6a041e1747f5ce50d50cbcccda27c7df3a47"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "12a1e663f9f6d826b3082c1cae31fa9bfcdda2ba568c2964e4b44e2e7dd6b86a"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "7c4fc1288c64141109d96eed23c0555ce7071e7ba28d89e4cb71ad09116e6aa5"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "958944111eced96cfec91b69d0d7dc7f915c04170e1a0b8332382254a181e44b"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "1b2da00f71b1d8d0a5817d9b597a174350a06595adbbd1544ddb1c2203efdaaf"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "5da4b5c8f0b1e761dc6458e7f85a2977942dc901f003b68551dc7e34d59e7a6f"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "780f8b2bf4b8ac8186a4fab44d2f20d8f21ac4c5dca6a3c3199af6096082cb63"
+      },
+      "view": {
+        "items": 100,
+        "sha": "2aeef1e322b3305fc18965c7f4fc49cb83206c0774bf617d3a4d17d88a167563"
+      }
+    },
+    "!audio_mixer.pack": {
+      "cai": {
+        "items": 154,
+        "sha": "b296c2a089d75cec3b7e8ae6d268afcc044a315f9c70745aee5e057469648098"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "348f939c6bd2b95d58513dec0e912cc4dc6244343a8fe54067f4cbe329dc544c"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "ab357142f384c7e9336366f620c02df7cd3d413e44366156ce7e605185ae4ef2"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "050926727c5ede77ac86e4f5a3112fc28d5ba5d2564dc2067957c1fb2252d931"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "cf79c8ca150df0b0e2ffd2e0ea64f937531058d65e4b55fb1765463285c5308f"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "d5e4c52cc105990dac1e60ed7c413da8c7e6df3294018015b4ee3b057fdb9a4b"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "08ec29c1132f74fa33f078beacad504c9d806b8ce66140747caadb4f1a1055f5"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "dc75960aa6bf3e43dc52ceec523ca13f48aa8a965d2d539847756d9b80ab6377"
+      },
+      "view": {
+        "items": 95,
+        "sha": "c1d9b4077636a5d0ed2f028ab6a5c43bdf56c0985059566cfba3ee6cefcde0e1"
+      }
+    },
+    "!scm_totn.pack": {
+      "cai": {
+        "items": 156,
+        "sha": "91cf13508aeda15714ea410ba7afea209441c9f42398f41f6654d1792c1f4843"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "7212bb1c70a477db52b0374191a39c5b2cae00ffa52e8060dc4c4ffa7ff96df4"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "e399acdae279c21d00716fbe3453a08dc356acb8f6ff4a40d7b752b69ed16e6f"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "b62fec7cab269cdc69cbcf6334bd0a535d64c7fe3f726713fb34a107f49d0959"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "042bcac1a98802ed4ebf36989cdf6e4bed9013208640145a71c81893726c3077"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "18494990c143cf697bdffd2bd178f3cd87dcf264b9f009cb9e936682bfa21972"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "bd38591a3dad5e7605e8647b569ee6bdd1c9d2d4d0b4dc395949670790906913"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "c3a56758b802c8902b08a006a3bed77e6cde8761f95efee84c285ea70530d48f"
+      },
+      "view": {
+        "items": 95,
+        "sha": "b53c4eff874f2edb381957b36f1232be2c0719cb038f8e09c9f1fdb34f741004"
+      }
+    },
+    "all": {
+      "cai": {
+        "items": 157,
+        "sha": "9eed0b4b276e1f3c36397ee9c8ed1ac792000a4bed8b92fdc27f146b4f817b83"
+      },
+      "catalog": {
+        "items": 1,
+        "sha": "6c9fdc0d50c72ae130be2668b50bccc84db7732ad2e5e51cceb5ad89a4f47251"
+      },
+      "esf": {
+        "items": 1,
+        "sha": "e0a0dbc06a888e93d6e4da8a7bceac40cfd265de4c7bb01af5df4e17d5c691b2"
+      },
+      "pending:empty": {
+        "items": 2,
+        "sha": "c0c6e1aa99aa87233f517461042b4d007af78ec8a4e69c152e082ae48bf1b582"
+      },
+      "pending:invalid": {
+        "items": 13,
+        "sha": "377e821a7214801a81e373f0f6abce5231d2015337be9aff591a45590db08b53"
+      },
+      "pending:locEdits": {
+        "items": 13,
+        "sha": "786a0ac03d2c0fbd65f497d5e54860a2a733dceb8d565e5a9b614e3f230983ff"
+      },
+      "pending:newChain": {
+        "items": 13,
+        "sha": "508e1fe77b2dcd642e7dad8eeda65c807f318c54c0ce6b365544ab467ec47d9c"
+      },
+      "pending:newLevel": {
+        "items": 13,
+        "sha": "2f4eec4774574d4d667992e1a56c41faf85833543dbfb7a79c8bd5a9b3014be2"
+      },
+      "pending:variantsAndDisable": {
+        "items": 13,
+        "sha": "5db1cebb466c65236ab81cd3da108fb34d709754450d3cc7ad1557e24fbd95f3"
+      },
+      "view": {
+        "items": 104,
+        "sha": "428b985b3ca475a782aa084d615e6ace2832c0e72e17156eaabbf89a42607e1b"
+      }
+    }
+  }
+}

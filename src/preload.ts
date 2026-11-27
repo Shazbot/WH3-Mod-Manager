@@ -509,8 +509,11 @@ const api = {
     payload: SaveTechnologyChangesPayload,
   ): Promise<{ success: boolean; packName?: string; packPath?: string; warning?: string; error?: string }> =>
     ipcRenderer.invoke("saveTechnologyChanges", payload),
-  getBuildingsCatalog: (enabledMods: Mod[]): Promise<BuildingsCatalogResponse> =>
-    ipcRenderer.invoke("getBuildingsCatalog", enabledMods),
+  getBuildingsCatalog: (enabledMods: Mod[], pendingEdits?: BuildingsEditState): Promise<BuildingsCatalogResponse> =>
+    // The main process answers with the backend's JSON text (the catalog is large); failures are plain objects.
+    ipcRenderer
+      .invoke("getBuildingsCatalog", enabledMods, pendingEdits)
+      .then((response: unknown) => parseBackendJson<BuildingsCatalogResponse>(response)!),
   onBuildingsDataRebuild: (callback: (event: Electron.IpcRendererEvent, isRebuilding: boolean) => void) => {
     ipcRenderer.on("buildingsDataRebuild", callback);
     return () => {

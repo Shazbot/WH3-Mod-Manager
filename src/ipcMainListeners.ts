@@ -2,12 +2,10 @@ import assert from "assert";
 import {
   DEFAULT_DB_TABLE_ROOT,
   UNUSED_DB_TABLE_ROOT,
-  findUnparsedTablePrefixes,
   getDBPackedFilePath,
   isLocPackedFilePath,
   parseDBTablePath,
   parseLiveDBTablePath,
-  releaseParsedTables,
 } from "./utility/packFileHelpers";
 import { planSaveAs } from "./utility/saveAsPlan";
 import { planPackImport, type PackImportItem, type PackImportSource } from "./utility/packImportPlan";
@@ -50,42 +48,20 @@ import { extractBinAnimClipPaths, pickBinStandingEntry } from "./visuals/twAnimB
 import { findTechAnimationFallback, parseTwAnimSkeleton } from "./visuals/twAnimSkeleton";
 import { findUnitViewerAssetFiles, getUnitViewerAssetCandidates } from "./unitViewer/assets";
 import { buildVariantMeshCatalog, type VariantMeshCatalog } from "./visuals/variantMesh";
-import {
-  buildBuildingsData,
-  buildVariantNameLocKey,
-  createBuildingsLocLookup,
-  BUILDINGS_TABLES,
-  variantLocKey,
-} from "./buildingsData/data";
-import { resolveCulturesWithoutChains, resolveForeignSlotTypes, resolveRegionBuildings } from "./buildingsData/derive";
-import { validateNewRows } from "./buildingsData/validate";
-import { applyNewRowsToBuildingsData, LOC_TABLE, newRowsByTable, type BuildingsEditState } from "./buildingsData/edits";
-import {
-  clearBuildingsMemoryCache,
-  describeBuildingsVanillaSignatureChanges,
-  buildingsModSegmentKey,
-  isSameBuildingsIdentity,
-  loadBuildingsModSegments,
-  loadVanillaBuildingsCache,
-  mergeBuildingsSources,
-  readBuildingsPackIdentity,
-  saveBuildingsModSegments,
-  saveVanillaBuildingsCache,
-  type BuildingsModSegment,
-  type BuildingsModSegments,
-  type BuildingsSource,
-  type BuildingsVanillaSignatureInputs,
-} from "./buildingsData/cache";
+import { BUILDINGS_TABLES } from "./buildingsData/data";
+import { LOC_TABLE, newRowsByTable, type BuildingsEditState } from "./buildingsData/edits";
 import type {
-  BuildingsCatalog,
   BuildingsCaiRowsResponse,
-  BuildingsCatalogResponse,
   BuildingsRegionQuery,
-  BuildingsRegionView,
   BuildingsRegionViewResponse,
-  BuildingsTableRows,
   BuiltBuildingsData,
 } from "./buildingsData/types";
+import {
+  buildBuildingsBuildArgs,
+  buildingsCoreCacheRelativePath,
+  buildingsTablePathPrefixes,
+  isBuildingsModelGone,
+} from "./backend/buildings";
 import { newRowsByTable as ancillariesNewRowsByTable, type AncillariesEditState } from "./ancillariesData/edits";
 import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./ancillariesData/types";
 import {
@@ -105,7 +81,7 @@ import { getVanillaStartposFilePaths, loadEsfMapData, loadStartposRegionSlotTemp
 import { addClimateDataToEsfMap } from "./esfMap/climates";
 import { readCampaignSaveMap, writeCampaignSave } from "./esfMap/campaignSave";
 import { addProvinceDataToEsfMap } from "./esfMap/provinces";
-import { addFactionDataToEsfMap, factionFlagPath } from "./esfMap/factions";
+import { addFactionDataToEsfMap } from "./esfMap/factions";
 import { addSettlementTypeDataToEsfMap } from "./esfMap/settlementTypes";
 import type { EsfMapDiplomacyIconUrls, EsfMapResponse } from "./esfMap/types";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
@@ -160,18 +136,9 @@ import {
   canUseVanillaDbCacheForPack,
   closeVanillaDbCacheReaders,
   fillPackedFileFromVanillaCache,
-  fillVanillaTablesFromCache,
   getVanillaDbCacheFilePath,
   getVanillaDbCacheReader,
-  readVanillaTablesAsTypedRows,
-  type VanillaDbCacheTypedRead,
 } from "./vanillaDbCache/store";
-import {
-  collectVanillaDbTableRowsInPackOrder,
-  formatVanillaDbTypedRowsOrFallback,
-  formatVanillaDbTypedTableRows,
-  type FormattedVanillaDbRows,
-} from "./vanillaDbCache/tableRows";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
@@ -237,8 +204,6 @@ import {
   appendCollisions,
   appendPacksData,
   getDefaultTableVersions,
-  getLocsTrie,
-  getVanillaLocLookup,
   packReads,
   readModsByPath,
   readPackRegistered,
@@ -250,7 +215,6 @@ import {
   createOverwritePack,
   getDBVersion,
   getPacksInSave,
-  getPacksTableData,
   getPackViewData,
   preparePackedFileForViewer,
   mergeMods,
@@ -326,11 +290,8 @@ import { selectPackPathsToSearch, selectVanillaPacksHoldingTables } from "./vani
 import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import {
-  getPackedFileNamesFromCacheEntry,
-  getCurrentPackFilesCacheEntry,
   getCurrentVanillaPackFilesCacheEntry,
   getCachedVanillaPackIndexFromEntry,
-  rememberPackFileNames,
   releasePackFileCachesAfterLaunch,
   saveVanillaPackFilesCache,
 } from "./vanillaPackFilesCache";
@@ -454,20 +415,6 @@ import { join } from "path";
 import { createLatestWinsQueue } from "./utility/latestWinsQueue";
 import { ensureLegacyWorkshopPack, isLegacyWorkshopBin } from "./utility/legacyWorkshopPack";
 
-const formatVanillaDbRows = (typedRows: VanillaDbCacheTypedRead): FormattedVanillaDbRows => {
-  const rowsByPackedFilePath = new Map<string, Array<Record<string, string>>>();
-  const tablePathsByPrefix = new Map<string, string[]>();
-  for (const prefixRows of typedRows.prefixes) {
-    const tablePaths: string[] = [];
-    for (const table of prefixRows.tables) {
-      tablePaths.push(table.packedFilePath);
-      rowsByPackedFilePath.set(table.packedFilePath, formatVanillaDbTypedTableRows(table.columns, table.rows));
-    }
-    tablePathsByPrefix.set(prefixRows.prefix, tablePaths);
-  }
-  return { rowsByPackedFilePath, tablePathsByPrefix };
-};
-
 declare const VIEWER_WEBPACK_ENTRY: string;
 declare const VIEWER_PRELOAD_WEBPACK_ENTRY: string;
 declare const SKILLS_WEBPACK_ENTRY: string;
@@ -499,15 +446,6 @@ const buildSkillsDataSignature = (mods: Mod[], currentGame: SupportedGames) =>
       lastChangedLocal: mod.lastChangedLocal ?? null,
     })),
   });
-const buildBuildingsModsSignature = (mods: Mod[]) =>
-  JSON.stringify(
-    sortByNameAndLoadOrder(mods).map((mod) => ({
-      path: mod.path,
-      loadOrder: mod.loadOrder ?? null,
-    })),
-  );
-const buildBuildingsBuildKey = (mods: Mod[], currentGame: SupportedGames) =>
-  JSON.stringify({ currentGame, mods: buildBuildingsModsSignature(mods) });
 const resolveSkillGenerationTemplate = (
   template: string,
   variables: { prefix: string; setSuffix: string; timestamp: string; row: string; column: string },
@@ -621,30 +559,53 @@ type UnitViewerSession = {
 };
 const unitViewerSessions = new Map<string, UnitViewerSession>();
 const UNIT_VIEWER_ASSET_CACHE_MAX_BYTES = 64 * 1024 * 1024;
-type CachedBuildingsData = {
+/** The Buildings model in the backend: what main needs to ask it again and to serve its icons (S3d-2). */
+type BuildingsHandle = {
+  key: string;
   signature: string;
-  vanillaSignatureInputs?: BuildingsVanillaSignatureInputs;
-  data: BuiltBuildingsData;
-  /** Effective source rows retained so every non-start-pos pending table can rebuild the view. */
-  tables: BuildingsTableRows;
-  /** Localization snapshot merged from the cached vanilla and mod sources. */
-  localizations: Record<string, string>;
-  dbPackPath: string;
-  /** Variant `icon` cell, normalised to a bare lowercase name -> the packed file that holds it. */
-  iconPathByBaseName: Record<string, string>;
-  /** Every indexed icon under the building icon folder, including icons not used by current rows. */
-  buildingIconPaths: string[];
-  icons: Record<string, AssetBytes>;
   iconGeneration: number;
+  /** The registered icon paths of the build (the campaign map's flag lookup indexes them). */
+  iconPaths: string[];
   /** Runtime URLs for the extended map's diplomacy controls. */
   diplomacyIconUrls: EsfMapDiplomacyIconUrls;
 };
-let cachedBuildingsData: CachedBuildingsData | undefined;
+let buildingsHandle: BuildingsHandle | undefined;
+/**
+ * The whole built data of one signature, for the campaign map only (until S3e): the JSON text is parsed once and
+ * kept here. `readSaveForMap` needs only the slot template rows.
+ */
+type BuildingsMapData = {
+  signature: string;
+  slotTemplatesRows: Array<Record<string, string>>;
+  dataJson?: string;
+  data?: BuiltBuildingsData;
+};
+let buildingsMapData: BuildingsMapData | undefined;
+const loadBuildingsMapData = async (handle: BuildingsHandle, withData: boolean): Promise<BuildingsMapData> => {
+  let entry = buildingsMapData?.signature === handle.signature ? buildingsMapData : undefined;
+  if (!entry) {
+    const { dataJson, slotTemplatesRows } = await createMainCommands().buildingsData({ signature: handle.signature });
+    entry = { signature: handle.signature, slotTemplatesRows, dataJson };
+    buildingsMapData = entry;
+  }
+  if (withData && !entry.data && entry.dataJson !== undefined) {
+    entry.data = JSON.parse(entry.dataJson) as BuiltBuildingsData;
+    entry.dataJson = undefined;
+  }
+  return entry;
+};
 
 /** Reads a campaign `.save`/`.esf` into extended map JSON for the map panel. */
 const readSaveForMap = async (filePath: string) => {
-  // The map tab loads the buildings data before it can import, so its slot template rows are normally cached.
-  const slotTemplateRows = cachedBuildingsData?.tables.slot_templates_tables;
+  // The map tab loads the buildings data before it can import, so its slot template rows are normally known.
+  let slotTemplateRows: Array<Record<string, string>> | undefined;
+  if (buildingsHandle) {
+    try {
+      slotTemplateRows = (await loadBuildingsMapData(buildingsHandle, false)).slotTemplatesRows;
+    } catch (error) {
+      console.log("readSaveForMap: buildings slot templates unavailable:", error);
+    }
+  }
   const resourceBySlotTemplate = slotTemplateRows
     ? Object.fromEntries(
         slotTemplateRows.filter((row) => row.key && row.resource).map((row) => [row.key.toLowerCase(), row.resource]),
@@ -654,30 +615,6 @@ const readSaveForMap = async (filePath: string) => {
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
 };
 let cachedEsfMapData: { signature: string; data: import("./esfMap/types").EsfMapPayload } | undefined;
-/**
- * A pack's file names, from the expanded vanilla cache or names-only v2 entries for mods when its
- * size and mtime still match.
- *
- * The names are all an icon lookup needs, and reading a pack just to list them costs a full index
- * parse per pack - about 260 of them for wh3. Populates the cache for packs the startup path never
- * touched; the existing debounced writer persists those names for later calls and launches.
- */
-const getVanillaPackedFileNames = async (packPath: string): Promise<string[]> => {
-  const cachedEntry = await getCurrentPackFilesCacheEntry(packPath);
-  if (cachedEntry) return getPackedFileNamesFromCacheEntry(cachedEntry);
-
-  const alreadyRead = appData.packsData.find((pack) => pack.path == packPath);
-  const packedFileNames = alreadyRead
-    ? alreadyRead.packedFiles.map((packedFile) => packedFile.name)
-    : (await readPack(packPath, { skipParsingTables: true })).packedFiles.map((packedFile) => packedFile.name);
-  try {
-    const stat = await fs.promises.stat(packPath);
-    rememberPackFileNames(packPath, stat.size, stat.mtimeMs, packedFileNames);
-  } catch {
-    // The caller already has the names; a disappearing pack only prevents persistence.
-  }
-  return packedFileNames;
-};
 
 const visualsSessions = new Map<string, VisualsSession>();
 const visualsPackIndexes = new Map<string, { size: number; mtimeMs: number; pack: Pack }>();
@@ -1079,97 +1016,6 @@ const sendAssetEditorOpenRequest = async (args: {
       });
     });
   });
-};
-/**
- * The vanilla rows for `tablePathPrefixes`, from the vanilla db cache wherever it can serve them.
- *
- * Vanilla ships its db tables in the database pack, but this asks the file index rather than
- * assuming it, so a game or a table family that breaks the rule is read rather than missed. Only the
- * database pack can come from the cache - that is all the cache holds - and anything else is read
- * the way it always was.
- *
- * Undefined means the read did not produce every prefix's rows - usually because another operation
- * was already reading a pack this one wanted. It matters because both callers distil these rows into
- * a model they then cache: a model built without the base game's rows reads as a real answer, with
- * mods present and vanilla missing, and would be served for the rest of the session.
- */
-const readVanillaTablePacks = async (
-  dataFolder: string,
-  tablePathPrefixes: string[],
-  fallbackPackPaths: string[],
-  emitToMainWindow: boolean,
-  typedDbRowsOut?: { value?: FormattedVanillaDbRows },
-): Promise<Pack[] | undefined> => {
-  const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName[appData.currentGame]);
-  const vanillaIndex = await getVanillaPackIndex();
-
-  // No pack under any of these prefixes is not an answer worth acting on - an index built before the
-  // tables existed says the same thing as a game that genuinely has none. Read the old set.
-  const narrowed = vanillaIndex
-    ? selectVanillaPacksHoldingTables(vanillaIndex, tablePathPrefixes, getVanillaPackPathsInLoadOrder())
-    : [];
-  const packPaths = narrowed.length > 0 ? narrowed : fallbackPackPaths;
-
-  const stillToRead: string[] = [];
-  const directPacksByPath = new Map<string, Pack>();
-  for (const packPath of packPaths) {
-    if (nodePath.resolve(packPath) !== nodePath.resolve(dbPackPath)) {
-      stillToRead.push(packPath);
-      continue;
-    }
-    // The file index still comes from the pack, which is cheap; the parse, which is not, comes from
-    // the cache. Partly served is no use: the rows below are read per prefix.
-    const indexedDbPack = await readPack(packPath, { skipParsingTables: true });
-    if (typedDbRowsOut) {
-      const typedRows = await readVanillaTablesAsTypedRows(indexedDbPack, tablePathPrefixes, getDBVersion);
-      const formattedRows = formatVanillaDbTypedRowsOrFallback(
-        typedRows,
-        formatVanillaDbRows,
-        () => undefined,
-        (error) =>
-          console.log("vanilla db cache: could not format typed vanilla DB rows, falling back to the pack", error),
-      );
-      if (formattedRows) {
-        typedDbRowsOut.value = formattedRows;
-        directPacksByPath.set(packPath, indexedDbPack);
-        continue;
-      }
-    }
-    const { unservedPrefixes } = await fillVanillaTablesFromCache(indexedDbPack, tablePathPrefixes, getDBVersion);
-    if (unservedPrefixes.length === 0) {
-      indexedDbPack.readTables = [...tablePathPrefixes];
-      appendPacksData(indexedDbPack, undefined, emitToMainWindow);
-      continue;
-    }
-    console.log("readVanillaTablePacks: prefixes the vanilla db cache did not serve:", unservedPrefixes);
-    stillToRead.push(packPath);
-  }
-  if (stillToRead.length > 0) {
-    await readModsByPath(
-      stillToRead,
-      { skipParsingTables: false, tablesToRead: tablePathPrefixes },
-      true,
-      emitToMainWindow,
-    );
-  }
-
-  const packsByPath = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-  const packs = packPaths
-    .map((packPath) => directPacksByPath.get(packPath) ?? packsByPath.get(packPath))
-    .filter((pack): pack is Pack => !!pack);
-  // Only the packs that carry one of these tables. When the index was unavailable the set above is
-  // the caller's whole vanilla filter, and handing a consumer packs with nothing in them would have
-  // it build view data per pack for no rows.
-  const carriers = packs.filter((pack) =>
-    pack.packedFiles.some((packedFile) => tablePathPrefixes.some((prefix) => packedFile.name.startsWith(prefix))),
-  );
-  // Not one pack carrying any of them means the pack that does was never read, not that the game
-  // ships none of these tables: `findUnparsedTablePrefixes` has nothing to report either way, so it
-  // cannot tell those apart on its own.
-  if (carriers.length === 0) return undefined;
-  const legacyCarriers = carriers.filter((pack) => !directPacksByPath.has(pack.path));
-  if (findUnparsedTablePrefixes(legacyCarriers, tablePathPrefixes).length > 0) return undefined;
-  return carriers;
 };
 
 const getVanillaLocalisationPackPaths = (dataFolder: string) =>
@@ -1659,27 +1505,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return json;
     });
   });
-  const getTableRowData = (
-    packsTableData: PackViewData[],
-    tableName: string,
-    rowDataExtractor: (schemaFieldRow: AmendedSchemaField[], packViewData: PackViewData) => void,
-  ) => {
-    packsTableData.forEach((pTD) => {
-      const skillNodeSetsFiles = Object.keys(pTD.packedFiles).filter((pFName) =>
-        pFName.startsWith(`db\\${tableName}\\`),
-      );
-      for (const skillNodeSetFile of skillNodeSetsFiles) {
-        const packedFile = pTD.packedFiles[skillNodeSetFile];
-        const dbVersion = getDBVersion(packedFile);
-        if (dbVersion === undefined) continue;
-        const schemaFields = packedFile.schemaFields as AmendedSchemaField[];
-        const chunkedShemaFields = chunkSchemaIntoRows(schemaFields, dbVersion) as AmendedSchemaField[][];
-        for (const schemaFieldRow of chunkedShemaFields) {
-          rowDataExtractor(schemaFieldRow, pTD);
-        }
-      }
-    });
-  };
   const parseOptionalNumber = (value: unknown, fallback = 0) => {
     if (value == null || `${value}`.trim() === "") return fallback;
     const parsed = Number.parseInt(`${value}`, 10);
@@ -1691,22 +1516,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (asString === "true" || asString === "1") return true;
     if (asString === "false" || asString === "0") return false;
     return fallback;
-  };
-  const schemaRowToRecord = (schemaFieldRow: AmendedSchemaField[]) => {
-    const rowRecord: Record<string, string> = {};
-    for (const schemaField of schemaFieldRow) {
-      const value = schemaField.resolvedKeyValue;
-      if (value === undefined || value === null) {
-        rowRecord[schemaField.name] = "";
-        continue;
-      }
-      if (typeof value === "boolean") {
-        rowRecord[schemaField.name] = value ? "true" : "false";
-        continue;
-      }
-      rowRecord[schemaField.name] = `${value}`;
-    }
-    return rowRecord;
   };
   const cacheUnitViewerAsset = (
     session: UnitViewerSession,
@@ -2411,11 +2220,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getEsfMap", async (_event, enabledMods: Mod[], campaignName?: string): Promise<EsfMapResponse> => {
     try {
       const signature = await getEsfMapSignature(enabledMods, campaignName);
-      const buildings = await ensureBuildingsData(enabledMods);
+      const buildings = await runBuildingsCall(enabledMods, async (handle) => ({
+        handle,
+        ...(await loadBuildingsMapData(handle, true)),
+      }));
+      const buildingsData = buildings.data as BuiltBuildingsData;
       // Indexed rather than scanned per lookup: the faction roster asks for a flag per faction, and
       // most of the roster holds no land.
       const iconPathsByNormalizedPath = new Map<string, string>();
-      for (const iconPath of Object.keys(buildings.icons)) {
+      for (const iconPath of buildings.handle.iconPaths) {
         // First registration wins, as the scan this replaces did.
         const normalized = normalizeAssetPath(iconPath);
         if (!iconPathsByNormalizedPath.has(normalized)) iconPathsByNormalizedPath.set(normalized, iconPath);
@@ -2423,17 +2236,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const registeredIconPath = (requestedPath: string) =>
         iconPathsByNormalizedPath.get(normalizeAssetPath(requestedPath));
       const decorate = (map: import("./esfMap/types").EsfMapPayload) => {
-        const withFactions = addFactionDataToEsfMap(map, buildings.data, (flagPath) => {
+        const withFactions = addFactionDataToEsfMap(map, buildingsData, (flagPath) => {
           const registeredPath = registeredIconPath(flagPath);
-          return registeredPath ? iconAssetUrl(buildings.iconGeneration, registeredPath) : undefined;
+          return registeredPath ? iconAssetUrl(buildings.handle.iconGeneration, registeredPath) : undefined;
         });
         const withClimates = addProvinceDataToEsfMap(
-          addClimateDataToEsfMap(withFactions, buildings.data),
-          buildings.data,
+          addClimateDataToEsfMap(withFactions, buildingsData),
+          buildingsData,
         );
         return {
-          ...addSettlementTypeDataToEsfMap(withClimates, buildings.data),
-          diplomacyIconUrls: buildings.diplomacyIconUrls,
+          ...addSettlementTypeDataToEsfMap(withClimates, buildingsData),
+          diplomacyIconUrls: buildings.handle.diplomacyIconUrls,
         };
       };
       if (cachedEsfMapData?.signature === signature) {
@@ -2468,599 +2281,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
 
   // --- Buildings -------------------------------------------------------------
-  const BUILDING_FRAME_PATH = "ui\\skins\\default\\building_frame.png";
-  const BUILDING_FRAME_PACK_NAME = "ui2.pack";
-  const DIPLOMACY_ICON_PATHS = {
-    mil_access: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_soft_access.png",
-    def_ally: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_defensive_alliance.png",
-    mil_ally: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_military_alliance.png",
-    non_aggression: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_nonaggression_pact.png",
-    vassals: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_vassal.png",
-    trade: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_trade_agreement.png",
-    war: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_join_war.png",
-    peace: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_peace.png",
-    confederate: "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_confederation.png",
-  } as const;
-  /** Folders the game keeps building icons in. Scanned, not assumed: `icon` holds a bare name. */
-  const BUILDING_ICON_PREFIXES = ["ui\\campaign ui\\building_icons\\", "ui\\buildings\\"];
-  const BUILDING_ICON_BROWSE_PREFIX = "ui\\buildings\\icons\\";
-  const IMAGE_EXTENSION = /\.(png|jpg|jpeg|webp|tga)$/i;
-
-  /**
-   * `basename without extension` -> full packed file path, for every building icon in the packs.
-   *
-   * Vanilla names come from the global pack index, which answers both folder and exact-path lookups
-   * without reopening ~260 pack indices. Enabled mods are few and still inspected directly.
-   */
-  const buildBuildingIconIndex = async (dataFolder: string, vanillaPackPaths: string[], modPackPaths: string[]) => {
-    const byBaseName: Record<string, string> = {};
-    const browsePathsByNormalizedPath = new Map<string, string>();
-    const recordBuildingIcons = (packedFileNames: Iterable<string>) => {
-      for (const name of packedFileNames) {
-        const lower = name.toLowerCase();
-        if (!BUILDING_ICON_PREFIXES.some((prefix) => lower.startsWith(prefix))) continue;
-        if (!IMAGE_EXTENSION.test(lower)) continue;
-        const baseName = lower.slice(lower.lastIndexOf("\\") + 1).replace(IMAGE_EXTENSION, "");
-        byBaseName[baseName] = name;
-        if (lower.startsWith(BUILDING_ICON_BROWSE_PREFIX)) {
-          browsePathsByNormalizedPath.set(normalizeAssetPath(name), name);
-        }
-      }
-    };
-
-    const vanillaIndex = await getVanillaPackIndex();
-    const fallbackVanillaNames = new Map<string, Set<string>>();
-    if (vanillaIndex) {
-      for (const prefix of BUILDING_ICON_PREFIXES) {
-        recordBuildingIcons(collectVanillaFilesUnderPrefix(vanillaIndex, prefix).keys());
-      }
-    } else {
-      // The global index can be unavailable after a failed build. Preserve a slower path rather than
-      // losing every building image, but retain its results in the older per-pack filename cache.
-      for (const packPath of vanillaPackPaths) {
-        try {
-          const names = await getVanillaPackedFileNames(packPath);
-          fallbackVanillaNames.set(packPath, new Set(names.map(normalizeAssetPath)));
-          recordBuildingIcons(names);
-        } catch {
-          // One unreadable art pack must not take down the Buildings panel.
-        }
-      }
-    }
-
-    const modNames = new Map<string, Set<string>>();
-    for (const packPath of modPackPaths) {
-      try {
-        const names = await getVanillaPackedFileNames(packPath);
-        modNames.set(packPath, new Set(names.map(normalizeAssetPath)));
-        // Mods follow vanilla and later mods win, matching game load order.
-        recordBuildingIcons(names);
-      } catch {
-        // An unreadable mod cannot contribute an icon, but its tables were handled separately.
-      }
-    }
-
-    const sourcePackPath = (assetPath: string): string | undefined => {
-      const normalized = normalizeAssetPath(assetPath);
-      let source: string | undefined;
-      if (vanillaIndex) {
-        const packName = findVanillaPackContaining(vanillaIndex, normalized);
-        source = packName ? nodePath.join(dataFolder, packName) : undefined;
-      } else {
-        source = vanillaPackPaths.findLast((packPath) => fallbackVanillaNames.get(packPath)?.has(normalized));
-      }
-      for (const packPath of modPackPaths) {
-        if (modNames.get(packPath)?.has(normalized)) source = packPath;
-      }
-      return source;
-    };
-
-    return { byBaseName, buildingIconPaths: [...browsePathsByNormalizedPath.values()], sourcePackPath };
-  };
-
-  /** Strips any folder and extension so a raw `icon` cell can be matched against the index. */
-  const buildingIconBaseName = (icon: string) => {
-    const normalized = icon.replace(/\//g, "\\").toLowerCase();
-    return normalized.slice(normalized.lastIndexOf("\\") + 1).replace(IMAGE_EXTENSION, "");
-  };
 
   const sendBuildingsDataRebuild = (isRebuilding: boolean) => {
     if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
     mainWindow.webContents.send("buildingsDataRebuild", isRebuilding);
-  };
-
-  const buildingTablePrefixes = () =>
-    Array.from(
-      new Set(
-        BUILDINGS_TABLES.flatMap((tableName) =>
-          resolveTable(tableName).map((resolvedTable) => `db\\${resolvedTable}\\`),
-        ),
-      ),
-    );
-
-  /** Loc prefixes the Buildings panel reads, including replacement and effect text. */
-  const BUILDING_LOC_PREFIXES = [
-    "building_chains_encyclopedia_name_",
-    "building_chains_chain_tooltip_",
-    "building_culture_variants_name_",
-    "building_short_description_texts_short_description_",
-    "building_description_texts_description_",
-    "building_sets_onscreen_name_",
-    "land_units_onscreen_name_",
-    "campaigns_onscreen_name_",
-    "regions_onscreen_",
-    "cultures_name_",
-    "cultures_subcultures_name_",
-    "factions_screen_name_",
-    "settlement_types_name_",
-    "settlement_climate_types_ui_name_",
-    "effects_description_",
-    "ui_text_replacements_localised_text_",
-  ];
-
-  /**
-   * Reads one or more source packs into the raw shape stored by the split cache.
-   *
-   * `getLoc` must only see the source being captured. Mod localisation entries are copied by
-   * prefix as well as by row-driven lookup so translation-only mods survive a cache round trip.
-   */
-  const readBuildingsSourceFromPacks = (
-    packs: Pack[],
-    getLoc: (key: string) => string | undefined,
-    ownLocEntries?: Record<string, string>,
-    typedVanillaRows?: FormattedVanillaDbRows,
-    typedVanillaPackPath?: string,
-  ): BuildingsSource => {
-    const typedVanillaPackKey =
-      typedVanillaRows && typedVanillaPackPath ? nodePath.resolve(typedVanillaPackPath).toLowerCase() : undefined;
-    const legacyPacks = typedVanillaPackKey
-      ? packs.filter((pack) => nodePath.resolve(pack.path).toLowerCase() !== typedVanillaPackKey)
-      : packs;
-    const packsTableData =
-      legacyPacks.length > 0 ? getPacksTableData(legacyPacks, buildingTablePrefixes(), false) || [] : [];
-    const packsTableDataByPath = new Map(packsTableData.map((packViewData) => [packViewData.packPath, packViewData]));
-    const tables: BuildingsTableRows = {};
-    const cloneSourcePackPaths: NonNullable<BuiltBuildingsData["cloneSourcePackPaths"]> = {
-      levels: {},
-      cultureVariants: {},
-      sets: {},
-    };
-    for (const canonicalTableName of BUILDINGS_TABLES) {
-      const rows: Array<Record<string, string>> = [];
-      const recordRow = (row: Record<string, string>, packPath: string) => {
-        rows.push(row);
-        if (canonicalTableName === "building_levels_tables") {
-          const levelKey = row.level_name?.trim();
-          if (levelKey) cloneSourcePackPaths.levels[levelKey] = packPath;
-        } else if (canonicalTableName === "building_culture_variants_tables") {
-          const building = row.building?.trim() ?? "";
-          if (building) {
-            cloneSourcePackPaths.cultureVariants[
-              variantLocKey(
-                building,
-                row.culture?.trim() ?? "",
-                row.subculture?.trim() ?? "",
-                row.faction?.trim() ?? "",
-              )
-            ] = packPath;
-          }
-        } else if (canonicalTableName === "building_sets_tables") {
-          const setKey = row.key?.trim();
-          if (setKey) cloneSourcePackPaths.sets[setKey] = packPath;
-        }
-      };
-      const legacyRowsByPackPath = new Map<string, Record<string, string>[]>();
-      for (const pack of legacyPacks) {
-        const packViewData = packsTableDataByPath.get(pack.path);
-        if (!packViewData) continue;
-        const packRows: Array<Record<string, string>> = [];
-        getTableRowData([packViewData], canonicalTableName, (schemaFieldRow) => {
-          packRows.push(schemaRowToRecord(schemaFieldRow));
-        });
-        legacyRowsByPackPath.set(pack.path, packRows);
-      }
-      for (const { row, packPath } of collectVanillaDbTableRowsInPackOrder(
-        canonicalTableName,
-        packs.map((pack) => pack.path),
-        typedVanillaRows ? typedVanillaPackPath : undefined,
-        typedVanillaRows,
-        legacyRowsByPackPath,
-      )) {
-        recordRow(row, packPath);
-      }
-      tables[canonicalTableName] = rows;
-    }
-
-    const localizations: Record<string, string> = {};
-    const record = (key: string) => {
-      const value = getLoc(key);
-      if (value !== undefined) localizations[key] = value;
-      return value;
-    };
-    const recordWithReplacements = (key: string) => {
-      const text = record(key);
-      for (const match of text?.matchAll(/{{tr:(.*?)}}/gi) ?? []) {
-        const token = match[1];
-        if (!token) continue;
-        const replacement = record(`ui_text_replacements_localised_text_${token}`) ?? record(token);
-        const nested = replacement?.match(/^{{tr:(.*?)}}$/i)?.[1];
-        if (nested && record(`ui_text_replacements_localised_text_${nested}`) === undefined) record(nested);
-      }
-      return text;
-    };
-
-    for (const row of tables.building_chains_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (!key) continue;
-      recordWithReplacements(`building_chains_encyclopedia_name_${key}`);
-      recordWithReplacements(`building_chains_chain_tooltip_${key}`);
-    }
-    for (const row of tables.building_culture_variants_tables ?? []) {
-      const building = (row.building ?? "").trim();
-      if (!building) continue;
-      const culture = (row.culture ?? "").trim();
-      const subculture = (row.subculture ?? "").trim();
-      const faction = (row.faction ?? "").trim();
-      recordWithReplacements(buildVariantNameLocKey(building, culture, subculture, faction));
-      const shortDescription = (row.short_description ?? "").trim();
-      if (shortDescription) {
-        recordWithReplacements(`building_short_description_texts_short_description_${shortDescription}`);
-      }
-      const description = (row.description ?? "").trim();
-      if (description) recordWithReplacements(`building_description_texts_description_${description}`);
-    }
-    for (const row of tables.building_sets_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (key) recordWithReplacements(`building_sets_onscreen_name_${key}`);
-    }
-    for (const row of tables.main_units_tables ?? []) {
-      const unit = (row.unit ?? "").trim();
-      const landUnit = (row.land_unit ?? "").trim();
-      if (landUnit) recordWithReplacements(`land_units_onscreen_name_${landUnit}`);
-      if (unit) recordWithReplacements(`land_units_onscreen_name_${unit}`);
-    }
-    for (const row of tables.campaigns_tables ?? []) {
-      const key = (row.campaign_name ?? "").trim();
-      if (key) recordWithReplacements(`campaigns_onscreen_name_${key}`);
-    }
-    for (const row of tables.regions_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (key) recordWithReplacements(`regions_onscreen_${key}`);
-    }
-    for (const row of tables.cultures_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (key) recordWithReplacements(`cultures_name_${key}`);
-    }
-    for (const row of tables.cultures_subcultures_tables ?? []) {
-      const key = (row.subculture ?? "").trim();
-      if (key) recordWithReplacements(`cultures_subcultures_name_${key}`);
-    }
-    for (const row of tables.factions_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (key) recordWithReplacements(`factions_screen_name_${key}`);
-    }
-    for (const row of tables.settlement_types_tables ?? []) {
-      const key = (row.key ?? "").trim();
-      if (key) recordWithReplacements(`settlement_types_name_${key}`);
-    }
-    for (const row of tables.settlement_climate_types_tables ?? []) {
-      const key = (row.type ?? "").trim();
-      if (key) recordWithReplacements(`settlement_climate_types_ui_name_${key}`);
-    }
-    for (const row of tables.effects_tables ?? []) {
-      const key = (row.effect ?? "").trim();
-      if (key) recordWithReplacements(`effects_description_${key}`);
-    }
-    // An effect can be referenced by a building junction even when the effects metadata table does
-    // not carry a row for it. `buildBuildingsData` still localises that used effect, so capture it
-    // from both sources.
-    for (const row of tables.building_effects_junction_tables ?? []) {
-      const key = (row.effect ?? "").trim();
-      if (key) recordWithReplacements(`effects_description_${key}`);
-    }
-    for (const [key, value] of Object.entries(ownLocEntries ?? {})) {
-      if (BUILDING_LOC_PREFIXES.some((prefix) => key.startsWith(prefix))) {
-        // Use the same replacement walk for translation-only entries as for row-driven entries, so
-        // a mod's replacement can itself point at another loc entry in that mod.
-        recordWithReplacements(key);
-        localizations[key] = value;
-      }
-    }
-
-    return { tables, localizations, cloneSourcePackPaths };
-  };
-
-  const buildBuildingsVanillaSource = async (
-    dataFolder: string,
-    buildingFramePackPath: string,
-  ): Promise<{ source: BuildingsSource; signature: string; signatureInputs: BuildingsVanillaSignatureInputs }> => {
-    const tablePrefixes = buildingTablePrefixes();
-    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3);
-    const localizationPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-    const vanillaStartposPaths = await getVanillaStartposFilePaths(dataFolder);
-    const identityPaths = [
-      ...new Set([dbPackPath, buildingFramePackPath, ...localizationPackPaths, ...vanillaStartposPaths]),
-    ];
-    const identities = await Promise.all(
-      identityPaths.map(async (packPath) => {
-        const [size, mtimeMs] = await readBuildingsPackIdentity(packPath);
-        return [nodePath.resolve(packPath), size, mtimeMs] as const;
-      }),
-    );
-    const signatureInputs: BuildingsVanillaSignatureInputs = {
-      feature: 4,
-      game: appData.currentGame,
-      schema: getVisualsSchemaHash(appData.currentGame),
-      identities,
-    };
-    const signature = createHash("sha256").update(JSON.stringify(signatureInputs)).digest("hex");
-    const cached = await loadVanillaBuildingsCache(app.getPath("userData"), signature, signatureInputs);
-    if (cached) {
-      console.log("Buildings: reusing the vanilla cache", { signature });
-      return { source: cached, signature, signatureInputs };
-    }
-
-    console.log("Buildings: rebuilding the vanilla half from the game's packs", { signature });
-    const typedVanillaRows: { value?: FormattedVanillaDbRows } = {};
-    const vanillaPacks = await readVanillaTablePacks(dataFolder, tablePrefixes, [dbPackPath], false, typedVanillaRows);
-    if (!vanillaPacks) throw new Error("The game's building tables could not be read, try again");
-    const vanillaLocLookups = Object.values(await getVanillaLocLookup(localizationPackPaths));
-    const source = readBuildingsSourceFromPacks(
-      vanillaPacks,
-      createBuildingsLocLookup(vanillaLocLookups),
-      undefined,
-      typedVanillaRows.value,
-      dbPackPath,
-    );
-    const vanillaPacksToRelease = typedVanillaRows.value
-      ? vanillaPacks.filter(
-          (pack) => nodePath.resolve(pack.path).toLowerCase() !== nodePath.resolve(dbPackPath).toLowerCase(),
-        )
-      : vanillaPacks;
-    releaseParsedTables(vanillaPacksToRelease, tablePrefixes);
-    await saveVanillaBuildingsCache(app.getPath("userData"), signature, source, signatureInputs);
-    return { source, signature, signatureInputs };
-  };
-
-  const buildBuildingsModSources = async (
-    orderedEnabledMods: Mod[],
-  ): Promise<Array<{ packPath: string; source: BuildingsModSegment }>> => {
-    if (orderedEnabledMods.length === 0) return [];
-
-    const userDataPath = app.getPath("userData");
-    const segments: BuildingsModSegments = {
-      ...(await loadBuildingsModSegments(
-        userDataPath,
-        orderedEnabledMods.map((mod) => mod.path),
-      )),
-    };
-    const dirtyPackPaths: string[] = [];
-    const identities = new Map(
-      await Promise.all(
-        orderedEnabledMods.map(async (mod) => [mod.path, await readBuildingsPackIdentity(mod.path)] as const),
-      ),
-    );
-    const stale = orderedEnabledMods.filter(
-      (mod) => !isSameBuildingsIdentity(segments[buildingsModSegmentKey(mod.path)]?.identity, identities.get(mod.path)),
-    );
-
-    if (stale.length > 0) {
-      console.log("Buildings: rebuilding mod cache segments", { count: stale.length, of: orderedEnabledMods.length });
-      await readMods(stale, false, true, false, true, buildingTablePrefixes(), undefined, false);
-      const packsByPath = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-      for (const mod of stale) {
-        const pack = packsByPath.get(mod.path);
-        if (!pack) continue;
-        const trie = getLocsTrie(pack);
-        const source = readBuildingsSourceFromPacks([pack], createBuildingsLocLookup([trie]), trie?.getEntries());
-        segments[buildingsModSegmentKey(mod.path)] = {
-          ...source,
-          identity: identities.get(mod.path) ?? [-1, -1],
-          lastUsedMs: Date.now(),
-        };
-        dirtyPackPaths.push(mod.path);
-      }
-      releaseParsedTables(
-        stale.map((mod) => packsByPath.get(mod.path)).filter((pack): pack is Pack => !!pack),
-        buildingTablePrefixes(),
-      );
-    } else {
-      console.log("Buildings: every enabled mod's cache segment is current", { count: orderedEnabledMods.length });
-    }
-
-    const now = Date.now();
-    for (const mod of orderedEnabledMods) {
-      const segment = segments[buildingsModSegmentKey(mod.path)];
-      if (segment) segment.lastUsedMs = now;
-    }
-    const saved = await saveBuildingsModSegments(userDataPath, segments, dirtyPackPaths);
-    return orderedEnabledMods
-      .map((mod) => ({ packPath: mod.path, source: saved[buildingsModSegmentKey(mod.path)] }))
-      .filter(
-        (entry): entry is { packPath: string; source: BuildingsModSegment } =>
-          !!entry.source && isSameBuildingsIdentity(entry.source.identity, identities.get(entry.packPath)),
-      );
-  };
-
-  const buildBuildingsSessionData = async (enabledMods: Mod[]): Promise<CachedBuildingsData> => {
-    if (appData.currentGame !== "wh3") throw new Error("Buildings are available only for Warhammer 3");
-    const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
-    if (!dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-
-    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3);
-    const orderedEnabledMods = sortByNameAndLoadOrder(enabledMods).toReversed();
-    const vanillaIconPackPaths = [...appData.allVanillaPackNames]
-      .filter(
-        (packName) =>
-          !packName.startsWith("audio_") &&
-          !packName.startsWith("movies") &&
-          !packName.startsWith("terrain") &&
-          !packName.startsWith("tile"),
-      )
-      .map((packName) => nodePath.join(dataFolder, packName));
-    const modIconPackPaths = orderedEnabledMods.map((mod) => mod.path);
-    const buildingFramePackPath = nodePath.join(dataFolder, BUILDING_FRAME_PACK_NAME);
-    const vanilla = await buildBuildingsVanillaSource(dataFolder, buildingFramePackPath);
-    const modSources = await buildBuildingsModSources(orderedEnabledMods);
-    const startposSlotTemplateRows = await loadStartposRegionSlotTemplates(enabledMods, app.getPath("userData"));
-    const merged = mergeBuildingsSources(vanilla.source, modSources);
-    // Startpos is selected as one effective ESF file per campaign, rather than being an additive
-    // DB table. Resolve that selection after the independently cached DB segments are merged. Keep
-    // any DB-shaped rows as the old path did; the derived table-key dedupe lets ESF rows override
-    // matching entries while preserving rows from campaigns with no ESF candidate.
-    if (startposSlotTemplateRows.length > 0) {
-      (merged.tables.start_pos_region_slot_templates_tables ||= []).push(...startposSlotTemplateRows);
-    }
-
-    const signature = createHash("sha256")
-      .update(
-        JSON.stringify({
-          feature: 4,
-          game: appData.currentGame,
-          vanilla: vanilla.signature,
-          mods: orderedEnabledMods.map((mod) => ({
-            path: nodePath.resolve(mod.path),
-            loadOrder: mod.loadOrder ?? null,
-            identity: modSources.find((entry) => entry.packPath === mod.path)?.source.identity ?? [-1, -1],
-          })),
-          startposSlotTemplateRows,
-        }),
-      )
-      .digest("hex");
-    if (cachedBuildingsData?.signature === signature) {
-      console.log("buildBuildingsSessionData: using in-memory Buildings cache", { signature });
-      return cachedBuildingsData;
-    }
-    if (cachedBuildingsData) {
-      console.log("buildBuildingsSessionData: in-memory Buildings cache miss: signature changed", {
-        cachedSignature: cachedBuildingsData.signature,
-        requestedSignature: signature,
-        changedVanillaInputs: describeBuildingsVanillaSignatureChanges(
-          cachedBuildingsData.vanillaSignatureInputs,
-          vanilla.signatureInputs,
-        ),
-      });
-    } else {
-      console.log("buildBuildingsSessionData: in-memory Buildings cache miss: no cached data", {
-        requestedSignature: signature,
-      });
-    }
-
-    sendBuildingsDataRebuild(true);
-    try {
-      const data = buildBuildingsData(merged.tables, (key) => merged.localizations[key]);
-      data.buildingFrame = merged.buildingFrame;
-      data.cloneSourcePackPaths = merged.cloneSourcePackPaths;
-      const icons = await registerBuildingIcons(data, dataFolder, vanillaIconPackPaths, modIconPackPaths);
-
-      // The frame is part of the vanilla source. It is discovered alongside the other assets on
-      // the first build, then written back without touching the mod file.
-      if (data.buildingFrame && vanilla.source.buildingFrame !== data.buildingFrame) {
-        vanilla.source.buildingFrame = data.buildingFrame;
-        await saveVanillaBuildingsCache(
-          app.getPath("userData"),
-          vanilla.signature,
-          vanilla.source,
-          vanilla.signatureInputs,
-        );
-      }
-
-      cachedBuildingsData = {
-        signature,
-        vanillaSignatureInputs: vanilla.signatureInputs,
-        data,
-        tables: merged.tables,
-        localizations: merged.localizations,
-        dbPackPath,
-        ...icons,
-      };
-      return cachedBuildingsData;
-    } finally {
-      sendBuildingsDataRebuild(false);
-    }
-  };
-
-  /** Loads the icon bytes for every variant icon the data mentions and registers them for serving. */
-  const registerBuildingIcons = async (
-    data: BuiltBuildingsData,
-    dataFolder: string,
-    vanillaPackPaths: string[],
-    modPackPaths: string[],
-  ) => {
-    let buildingFrame: AssetBytes | undefined;
-    if (data.buildingFrame) {
-      buildingFrame = { buffer: Buffer.from(data.buildingFrame, "base64"), mimeType: "image/png" };
-    } else {
-      const vanillaUiPackPath = vanillaPackPaths.find(
-        (packPath) => nodePath.basename(packPath).toLowerCase() === BUILDING_FRAME_PACK_NAME,
-      );
-      if (vanillaUiPackPath) {
-        const uiPack = (await getIconPacks([vanillaUiPackPath]))[0];
-        if (uiPack) {
-          const loadedFrame = await loadIconsFromPacks([uiPack], [BUILDING_FRAME_PATH]);
-          buildingFrame = loadedFrame[BUILDING_FRAME_PATH];
-          if (buildingFrame) data.buildingFrame = buildingFrame.buffer.toString("base64");
-        }
-      }
-    }
-
-    const iconIndex = await buildBuildingIconIndex(dataFolder, vanillaPackPaths, modPackPaths);
-    const iconPathByBaseName: Record<string, string> = {};
-    for (const variants of Object.values(data.variantsByLevel)) {
-      for (const variant of variants) {
-        if (!variant.icon) continue;
-        const baseName = buildingIconBaseName(variant.icon);
-        const packedFilePath = iconIndex.byBaseName[baseName];
-        if (packedFilePath) iconPathByBaseName[baseName] = packedFilePath;
-      }
-    }
-    const effectIconPaths = new Set<string>();
-    for (const effects of Object.values(data.effectsByLevel)) {
-      for (const effect of effects) {
-        if (effect.icon) effectIconPaths.add(`ui\\campaign ui\\effect_bundles\\${effect.icon}`);
-      }
-    }
-    const unitCardPaths = new Set<string>();
-    for (const units of [...Object.values(data.garrisonByLevel), ...Object.values(data.recruitableByLevel)]) {
-      for (const unit of units) if (unit.cardPath) unitCardPaths.add(unit.cardPath);
-    }
-    const factionFlagPaths = new Set<string>();
-    for (const faction of data.factions) {
-      const flagPath = factionFlagPath(faction.flagPath);
-      if (flagPath) factionFlagPaths.add(flagPath);
-    }
-    const diplomacyIconPaths = Object.values(DIPLOMACY_ICON_PATHS);
-    const wantedPaths = Array.from(
-      new Set([
-        ...(buildingFrame ? [BUILDING_FRAME_PATH] : []),
-        ...iconIndex.buildingIconPaths,
-        ...Object.values(iconPathByBaseName),
-        ...effectIconPaths,
-        ...unitCardPaths,
-        ...factionFlagPaths,
-        ...diplomacyIconPaths,
-      ]),
-    );
-    const wantedPackPaths = new Set(
-      wantedPaths.map(iconIndex.sourcePackPath).filter((packPath): packPath is string => !!packPath),
-    );
-    const neededPackPaths = [...vanillaPackPaths, ...modPackPaths].filter((packPath) => wantedPackPaths.has(packPath));
-    const icons =
-      wantedPaths.length > 0 ? await loadIconsFromPacks(await getIconPacks(neededPackPaths), wantedPaths) : {};
-    if (buildingFrame) icons[BUILDING_FRAME_PATH] = buildingFrame;
-    const iconGeneration = registerIconAssets(icons);
-    const diplomacyIconUrls = Object.fromEntries(
-      Object.entries(DIPLOMACY_ICON_PATHS).flatMap(([key, iconPath]) =>
-        icons[iconPath] ? [[key, iconAssetUrl(iconGeneration, iconPath)]] : [],
-      ),
-    );
-    return {
-      iconPathByBaseName,
-      buildingIconPaths: iconIndex.buildingIconPaths,
-      icons,
-      iconGeneration,
-      diplomacyIconUrls,
-    };
   };
 
   /** The packs icon bytes are read out of, loaded lazily and only once per session. */
@@ -3106,11 +2330,80 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   };
 
+  /** One Buildings build at a time: the model in the backend is replaced by a build for other mods. */
   const buildingsBuilds = createSerializedBuilds();
-  const ensureBuildingsData = async (enabledMods: Mod[]) =>
-    buildingsBuilds.run(buildBuildingsBuildKey(enabledMods, appData.currentGame), () =>
-      buildBuildingsSessionData(enabledMods),
-    );
+  const ensureBuildingsHandle = async (enabledMods: Mod[]): Promise<BuildingsHandle> => {
+    if (appData.currentGame !== "wh3") throw new Error("Buildings are available only for Warhammer 3");
+    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
+    // The same inputs decide the model of every backend-built feature of the wh3 tabs.
+    const cacheKey = getUnitViewerHandleKey(enabledMods);
+    if (buildingsHandle?.key === cacheKey) return buildingsHandle;
+    return buildingsBuilds.run(cacheKey, async () => {
+      if (buildingsHandle?.key === cacheKey) return buildingsHandle;
+      // The startpos ESF rows are part of the model's signature; the TypeScript loader stays until the map milestone.
+      const startposRows = await loadStartposRegionSlotTemplates(enabledMods, app.getPath("userData"));
+      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
+      const prepare = (cacheOnly: boolean) =>
+        prepareBackendBuildInputs(
+          [...enabledMods],
+          buildingsTablePathPrefixes((tableName) => resolveTable(tableName)),
+          buildingsCoreCacheRelativePath,
+          cacheOnly,
+        );
+      const quick = await prepare(true);
+      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
+      // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
+      let result = await createMainCommands().buildingsBuild(
+        buildBuildingsBuildArgs({ ...quick, vanillaPackPaths: getVanillaPackPathsInLoadOrder() }, startposRows, true),
+      );
+      if (!result.ready) {
+        const inputs = await prepare(false);
+        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
+        sendBuildingsDataRebuild(true);
+        try {
+          result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(inputs, startposRows));
+        } finally {
+          sendBuildingsDataRebuild(false);
+        }
+      }
+      // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
+      const iconGeneration = registerIconAssets(
+        Object.fromEntries(
+          result.icons.map((icon) => [
+            icon.path,
+            {
+              buffer: Buffer.from(icon.bytesBase64, "base64"),
+              mimeType: getPackedFileMimeType(icon.path) || "image/png",
+            },
+          ]),
+        ),
+      );
+      buildingsHandle = {
+        key: cacheKey,
+        signature: result.signature,
+        iconGeneration,
+        iconPaths: result.icons.map((icon) => icon.path),
+        diplomacyIconUrls: Object.fromEntries(
+          result.diplomacyIcons.map(({ key, path }) => [key, iconAssetUrl(iconGeneration, path)]),
+        ) as EsfMapDiplomacyIconUrls,
+      };
+      return buildingsHandle;
+    });
+  };
+  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
+  const runBuildingsCall = async <T>(
+    enabledMods: Mod[],
+    call: (handle: BuildingsHandle) => Promise<T>,
+  ): Promise<T> => {
+    const handle = await ensureBuildingsHandle(enabledMods);
+    try {
+      return await call(handle);
+    } catch (error) {
+      if (!isBuildingsModelGone(error)) throw error;
+      if (buildingsHandle === handle) buildingsHandle = undefined;
+      return call(await ensureBuildingsHandle(enabledMods));
+    }
+  };
 
   /**
    * The schema each buildings table's rows have to be written with.
@@ -3131,117 +2424,35 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return schemas;
   };
 
-  const toBuildingsCatalog = (
-    built: CachedBuildingsData,
-    tableSchemas: Record<string, DBVersion>,
-  ): BuildingsCatalog => {
-    const assetUrl = (packedFilePath: string | undefined) =>
-      packedFilePath && built.icons[packedFilePath] ? iconAssetUrl(built.iconGeneration, packedFilePath) : undefined;
-    const buildingIcons = built.buildingIconPaths
-      .map((path) => ({
-        path,
-        name: buildingIconBaseName(path),
-        iconUrl: assetUrl(path),
-      }))
-      .filter((icon): icon is { path: string; name: string; iconUrl: string } => icon.iconUrl !== undefined)
-      .sort((first, second) => collator.compare(first.name, second.name) || collator.compare(first.path, second.path));
-    const unitGroupsByUnit: Record<string, string[]> = {};
-    for (const [unitGroup, units] of Object.entries(built.data.garrisonUnitsByGroup)) {
-      for (const unit of units) {
-        (unitGroupsByUnit[unit.unitKey] ||= []).push(unitGroup);
-      }
-    }
-
-    return {
-      tableSchemas,
-      campaigns: built.data.campaigns,
-      regions: built.data.regions,
-      cultures: built.data.cultures,
-      subcultures: built.data.subcultures,
-      factions: built.data.factions,
-      settlementTypes: built.data.settlementTypes,
-      foreignSlotTypes: resolveForeignSlotTypes(built.data),
-      units: built.data.units,
-      unitGroups: built.data.unitGroups,
-      unitGroupsByUnit,
-      cultureVariantsByBuilding: built.data.variantsByLevel,
-      buildingIcons,
-      effects: built.data.effects,
-      effectScopes: built.data.effectScopes,
-      chainKeys: Object.keys(built.data.chains).sort(),
-      dbPackPath: built.dbPackPath,
-      moddersPrefix: appData.moddersPrefix,
-      nextNumericIds: built.data.nextNumericIds,
-    };
-  };
-
-  /**
-   * Rebuilds every structure and option list from the effective rows. Keeping this as the same
-   * `buildBuildingsData` path used at initial load means a table cannot be consumed by the view yet
-   * forgotten by a separate incremental updater. `start_pos_*` rows are deliberately immutable.
-   */
-  const applyPendingBuildingsRows = (built: CachedBuildingsData, pendingEdits?: BuildingsEditState) => {
-    if (!pendingEdits) return built.data;
-    const rowsByTable = newRowsByTable(pendingEdits);
-    const hasApplicableRows = Object.keys(rowsByTable).some(
-      (table) => table === LOC_TABLE || !table.startsWith("start_pos_"),
+  /** The pending edits as the backend's `pendingRows`; `undefined` stays undefined (no validation, no overlay). */
+  const toBuildingsPendingRows = (pendingEdits?: BuildingsEditState) => {
+    if (!pendingEdits) return undefined;
+    return Object.fromEntries(
+      Object.entries(newRowsByTable(pendingEdits)).map(([table, rows]) => [
+        table,
+        rows.map((row) => ({ id: row.id, values: row.values, origin: row.origin })),
+      ]),
     );
-    if (!hasApplicableRows) return built.data;
-
-    const pendingLoc: Record<string, string> = {};
-    for (const row of rowsByTable[LOC_TABLE] ?? []) {
-      const key = (row.values.key ?? "").trim();
-      if (key) pendingLoc[key] = row.values.text ?? "";
-    }
-    const data = applyNewRowsToBuildingsData(built.tables, pendingEdits, (tables) =>
-      buildBuildingsData(tables, (key) =>
-        Object.prototype.hasOwnProperty.call(pendingLoc, key) ? pendingLoc[key] : built.localizations[key],
-      ),
-    );
-    // The shared frame is an asset added after table extraction rather than a DB-derived field.
-    data.buildingFrame = built.data.buildingFrame;
-    return data;
   };
 
-  /** Fills in the icon URLs the renderer renders; the data itself holds only pack-relative paths. */
-  const decorateBuildingsView = (view: BuildingsRegionView, built: CachedBuildingsData): BuildingsRegionView => {
-    const assetUrl = (packedFilePath: string | undefined) =>
-      packedFilePath && built.icons[packedFilePath] ? iconAssetUrl(built.iconGeneration, packedFilePath) : undefined;
-
-    view.buildingFrameUrl = assetUrl(BUILDING_FRAME_PATH);
-    for (const band of view.bands) {
-      for (const column of band.columns) {
-        for (const tile of column.tiles) {
-          const variant = tile.variant;
-          const variantSource = variant
-            ? built.data.cloneSourcePackPaths?.cultureVariants[
-                variantLocKey(tile.levelKey, variant.culture, variant.subculture, variant.faction)
-              ]
-            : undefined;
-          tile.cloneSourcePackPath =
-            variantSource ?? built.data.cloneSourcePackPaths?.levels[tile.levelKey] ?? built.dbPackPath;
-          tile.iconUrl = assetUrl(
-            tile.iconPath ? built.iconPathByBaseName[buildingIconBaseName(tile.iconPath)] : undefined,
-          );
-          for (const effect of tile.effects) {
-            effect.iconUrl = assetUrl(effect.icon ? `ui\\campaign ui\\effect_bundles\\${effect.icon}` : undefined);
-          }
-          for (const unit of [...tile.garrison, ...tile.recruitable]) {
-            unit.cardUrl = assetUrl(unit.cardPath);
-          }
-        }
-      }
-    }
-    for (const band of view.bands) {
-      band.cloneSourcePackPath = built.data.cloneSourcePackPaths?.sets[band.setKey] ?? built.dbPackPath;
-    }
-    return view;
-  };
-
-  ipcMain.handle("getBuildingsCatalog", async (_event, enabledMods: Mod[]): Promise<BuildingsCatalogResponse> => {
+  /** The catalog travels as the backend's JSON text, main's fields spliced in, parsed in the preload. */
+  ipcMain.handle("getBuildingsCatalog", async (_event, enabledMods: Mod[], pendingEdits?: BuildingsEditState) => {
     try {
-      const built = await ensureBuildingsData(enabledMods);
-      return { success: true, catalog: toBuildingsCatalog(built, await getBuildingsTableSchemas()) };
+      const pendingRows = toBuildingsPendingRows(pendingEdits);
+      const text = await runBuildingsCall(enabledMods, (handle) =>
+        getMainBackend().command(
+          "buildings_catalog",
+          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration, pendingRows }),
+          null,
+        ),
+      );
+      const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
+      const catalogText = withBackendJsonFields(text, {
+        dbPackPath: nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3),
+        tableSchemas: await getBuildingsTableSchemas(),
+        moddersPrefix: appData.moddersPrefix,
+      });
+      return `{"success":true,"catalog":${catalogText}}`;
     } catch (error) {
       console.log("getBuildingsCatalog failed:", error);
       return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -3257,17 +2468,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       pendingEdits?: BuildingsEditState,
     ): Promise<BuildingsRegionViewResponse> => {
       try {
-        const built = await ensureBuildingsData(enabledMods);
-        const data = applyPendingBuildingsRows(built, pendingEdits);
-        const view = {
-          ...resolveRegionBuildings(data, query),
-          culturesWithoutChains: resolveCulturesWithoutChains(data, query),
-        };
-        // Validated against the base data, not `data`: every pending row exists in the latter by
-        // construction, so an override would look like a perfectly ordinary key.
-        const rowIssues = pendingEdits ? validateNewRows(built.data, pendingEdits) : undefined;
-        const catalog = toBuildingsCatalog({ ...built, data }, await getBuildingsTableSchemas());
-        return { success: true, view: decorateBuildingsView(view, built), catalog, rowIssues };
+        const pendingRows = toBuildingsPendingRows(pendingEdits);
+        const { view, rowIssues } = await runBuildingsCall(enabledMods, (handle) =>
+          createMainCommands().buildingsRegionView({
+            signature: handle.signature,
+            iconGeneration: handle.iconGeneration,
+            query,
+            pendingRows,
+          }),
+        );
+        return { success: true, view, rowIssues: rowIssues ?? undefined } as BuildingsRegionViewResponse;
       } catch (error) {
         console.log("getBuildingsRegionView failed:", error);
         return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -3283,14 +2493,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       pendingEdits?: BuildingsEditState,
     ): Promise<BuildingsCaiRowsResponse> => {
       try {
-        const built = await ensureBuildingsData(enabledMods);
-        const data = applyPendingBuildingsRows(built, pendingEdits);
-        const rowsByTable: Record<string, Array<Record<string, string>>> = {};
-        const values = data.caiValuesByChain[chainKey];
-        if (values?.length) rowsByTable.cai_construction_system_building_values_tables = values;
-        const synergies = data.caiSynergiesByChain[chainKey];
-        if (synergies?.length) rowsByTable.cai_construction_system_synergies_tables = synergies;
-        return { success: true, rowsByTable, superChain: data.chains[chainKey]?.superChain };
+        const pendingRows = toBuildingsPendingRows(pendingEdits);
+        const { rowsByTable, superChain } = await runBuildingsCall(enabledMods, (handle) =>
+          createMainCommands().buildingsCaiRows({ signature: handle.signature, chainKey, pendingRows }),
+        );
+        return { success: true, rowsByTable, superChain: superChain ?? undefined };
       } catch (error) {
         console.log("getBuildingsCaiRows failed:", error);
         return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -3469,13 +2676,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // The buildings data is cached under a signature that includes the game, so coming back here
       // would otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
       console.log("Buildings cache: clearing in-memory cache because the game/folders changed", { game: newGame });
-      cachedBuildingsData = undefined;
+      buildingsHandle = undefined;
+      buildingsMapData = undefined;
       // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
       // dropped, and its vanilla half is keyed on the game being left.
       ancillariesHandle = undefined;
       cachedEsfMapData = undefined;
       clearEsfMapMemoryCache();
-      clearBuildingsMemoryCache();
       clearVisualsMemoryCache();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);

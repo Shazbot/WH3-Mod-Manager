@@ -91,3 +91,5 @@ S3a = the feature input layer (`whmm-features`) plus the Visuals tab's unit list
 ## Correction (S3b-1)
 
 The skills cold-build stall is the quadratic `findIndex` dedupes in `getSkillsData` (`effects`, `skills`, `character_skill_nodes`, `character_skill_node_set_items`, the effect junction rows) and the linear `schemaFieldRow.find` field reads, not icon loading. The Rust port (`whmm-features::skills`) replaces the dedupes with hash-indexed upserts.
+
+**Status.** S3d is done: ancillaries (S3d-1) and buildings (S3d-2) run on the Rust backend and the TypeScript builders, caches and derivations are retired (`docs/NATIVE.md`, `native/BENCHMARKS.md`). The campaign map (S3e) still reads the built Buildings data through `buildings_data`.

@@ -202,7 +202,7 @@ fn nested_token(text: &str) -> Option<String> {
 }
 
 /// Records a key and the keys its own text is built out of (one level of nesting included).
-fn record_with_replacements(get: GetLoc<'_>, loc: &mut BTreeMap<String, String>, key: &str) {
+pub fn record_with_replacements(get: GetLoc<'_>, loc: &mut BTreeMap<String, String>, key: &str) {
     let Some(text) = record(get, loc, key) else { return };
     for token in tr_tokens(&text) {
         if token.is_empty() {

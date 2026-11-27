@@ -288,6 +288,342 @@ export type BonusData = {
 	iconPath?: string | null,
 };
 
+export type BuildingVariantRow = {
+	building: string,
+	culture: string,
+	subculture: string,
+	faction: string,
+	description?: string | null,
+	shortDescription?: string | null,
+	icon?: string | null,
+	disables: boolean,
+	displayTooltip: boolean,
+	frameOverride?: string | null,
+	specificity: Num,
+	rawValues: { [key in string]: string },
+};
+
+export type BuildingsBoardMode = "normal" | "undercity" | "horde";
+
+export type BuildingsBuildArgs = {
+	/**  Game id (`wh3`, `wh2`, ...). */
+	game: string,
+	/**  Part of the signature: the loc language the texts come from. */
+	language: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The game's `db.pack`. */
+	dbPackPath: string,
+	/**  The vanilla packs the tables are read from, in load order; `db.pack` alone when empty. */
+	vanillaTablePackPaths?: string[],
+	vanillaDbCachePath?: string | null,
+	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
+	vanillaLocCachePath?: string | null,
+	/**  The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned. */
+	vanillaPackIndexPath?: string | null,
+	/**
+	 *  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). The building
+	 *  frame is read out of the one named `ui2.pack`.
+	 */
+	vanillaPackPaths?: string[],
+	/**
+	 *  Enabled mods in the REVERSE of `sortByNameAndLoadOrder` (the order the TypeScript build used): rows and texts
+	 *  are applied in this order and the last listed wins, so the first sorted mod wins everything.
+	 */
+	mods: BuildingsModArg[],
+	/**
+	 *  The region slot template rows the startpos ESF gives (`loadStartposRegionSlotTemplates`), appended to
+	 *  `start_pos_region_slot_templates_tables` after the merge. Part of the signature.
+	 */
+	startposSlotTemplateRows?: { [key in string]: string }[],
+	/**  The finished model cache file (one entry, the latest signature). */
+	modelCachePath: string,
+	/**  Answer only from memory or the model cache: a miss answers `ready: false` without any table work. */
+	cacheOnly?: boolean | null,
+	/**  The vanilla core cache file. */
+	cachePath: string,
+	/**  Stored in the cache keys; a cache of another app version is ignored. */
+	appVersion: string,
+};
+
+export type BuildingsBuildResult = {
+	/**  Identifies the model; every other command passes it back. */
+	signature: string,
+	/**  `false` only for a `cacheOnly` build that missed: nothing was built and `signature` is empty. */
+	ready: boolean,
+	/**  Whether the finished model came from its disk cache (no table was read). */
+	modelFromCache: boolean,
+	/**  Whether the vanilla core came from the disk cache. */
+	coreFromCache: boolean,
+	/**
+	 *  The icons that exist: read each `path` out of `packPath` (the last pack holding it wins). The building frame is
+	 *  first (`ui\skins\default\building_frame.png`, out of `ui2.pack`) when there is one.
+	 */
+	iconLoadPlan: IconLoad[],
+	/**  The bytes of the icons the plan names that could be read (a model cache hit opens no pack). */
+	icons: BuildingsIconBytes[],
+	/**  Variant `icon` cell as a bare lower case name -> the packed file that holds it (`iconPathByBaseName`). */
+	iconPathByBaseName: { [key in string]: string },
+	/**  Every icon of the browse folder, including icons no row uses (`buildingIconPaths`). */
+	buildingIconPaths: string[],
+	/**  The diplomacy icons that were loaded: build `diplomacyIconUrls` as `iconAssetUrl(generation, path)` per key. */
+	diplomacyIcons: DiplomacyIcon[],
+	/**  The faction flag paths that were loaded (the map's flag lookup). */
+	factionFlagPaths: string[],
+};
+
+/**  `getBuildingsCaiRows`: a chain's CAI rows, by table. */
+export type BuildingsCaiRows = {
+	rowsByTable: { [key in string]: { [key in string]: string }[] },
+	superChain?: string | null,
+};
+
+export type BuildingsCaiRowsArgs = {
+	signature: string,
+	chainKey: string,
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+/**  `BuildingsCatalog` without `dbPackPath`, `tableSchemas` and `moddersPrefix` (main adds them). */
+export type BuildingsCatalog = {
+	campaigns: BuildingsOption[],
+	regions: BuildingsRegionOption[],
+	cultures: BuildingsOption[],
+	subcultures: BuildingsSubcultureOption[],
+	factions: BuildingsFactionOption[],
+	settlementTypes: BuildingsOption[],
+	foreignSlotTypes: BuildingsForeignSlotTypeOption[],
+	units: BuildingsOption[],
+	unitGroups: BuildingsOption[],
+	unitGroupsByUnit: { [key in string]: string[] },
+	cultureVariantsByBuilding: { [key in string]: BuildingVariantRow[] },
+	buildingIcons: BuildingsIconOption[],
+	effects: BuildingsEffectOption[],
+	effectScopes: string[],
+	chainKeys: string[],
+	nextNumericIds: { [key in string]: Num },
+};
+
+export type BuildingsCatalogArgs = {
+	signature: string,
+	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
+	iconGeneration: number,
+	/**  The rows the user has added or edited, by table (see `docs/NATIVE.md`); the model itself is never changed. */
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+export type BuildingsChainColumn = {
+	chainKey: string,
+	localizedName: string,
+	sortOrder: Num,
+	tiles: BuildingsTile[],
+	sources: string[],
+};
+
+export type BuildingsDataArgs = {
+	signature: string,
+};
+
+export type BuildingsDataResult = {
+	/**
+	 *  The JSON text of the whole `BuiltBuildingsData` (what the TypeScript `JSON.stringify` gives), with the frame and
+	 *  the clone source pack paths. The campaign map consumes it until S3e.
+	 */
+	dataJson: string,
+	/**  The merged `slot_templates_tables` rows (`readSaveForMap` reads `key` and `resource`). */
+	slotTemplatesRows: { [key in string]: string }[],
+};
+
+export type BuildingsEffectOption = {
+	key: string,
+	localizedName: string,
+	usedByBuildings: boolean,
+	preferredScope?: string | null,
+};
+
+export type BuildingsFactionOption = {
+	key: string,
+	subculture: string,
+	militaryGroup: string,
+	isQuestFaction: boolean,
+	isRebel: boolean,
+	flagPath?: string | null,
+	culture: string,
+	localizedName: string,
+};
+
+export type BuildingsForeignSlotTypeOption = {
+	key: string,
+	localizedName: string,
+	slotTemplates: string[],
+	cultures: string[],
+	subcultures: string[],
+	factions: string[],
+};
+
+/**  An icon with its bytes as base64. */
+export type BuildingsIconBytes = {
+	path: string,
+	bytesBase64: string,
+};
+
+export type BuildingsIconOption = {
+	path: string,
+	name: string,
+	iconUrl: string,
+};
+
+export type BuildingsModArg = {
+	path: string,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+export type BuildingsOption = {
+	key: string,
+	localizedName: string,
+};
+
+/**  One pending row (`BuildingsNewRow` without its table and group). */
+export type BuildingsPendingRow = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `addBuilding`, `shiftBuildingLevel`, `moveBuilding`, ...; the two moves skip the "overrides existing" issue. */
+	origin?: string | null,
+};
+
+export type BuildingsRegionOption = {
+	key: string,
+	localizedName: string,
+	campaigns: string[],
+};
+
+/**  `BuildingsRegionQuery`. Absent options are `undefined`; an empty string is falsy where the TypeScript tests truth. */
+export type BuildingsRegionQuery = {
+	mode?: BuildingsBoardMode | null,
+	campaign?: string,
+	region?: string,
+	foreignSlotType?: string | null,
+	settlementType?: string | null,
+	culture?: string | null,
+	subculture?: string | null,
+	faction?: string | null,
+	primaryBuilding?: string | null,
+	includeHiddenInUi?: boolean | null,
+	includeHiddenSets?: boolean | null,
+	includeLevelsWithoutVariant?: boolean | null,
+	includeRuinLevels?: boolean | null,
+	includeUnbandedLevels?: boolean | null,
+	includeOtherCultureChains?: boolean | null,
+	includeChainsWithoutAvailability?: boolean | null,
+};
+
+export type BuildingsRegionView = {
+	query: BuildingsRegionQuery,
+	buildingFrameUrl?: string | null,
+	bands: BuildingsSetBand[],
+	edges: BuildingsUpgradeEdge[],
+	culturesWithoutChains: string[],
+	settlementTypeOptions: BuildingsOption[],
+	settlementTypeDisabled: boolean,
+	disabledLevels: DisabledLevel[],
+	existingBuildings: string[],
+	slotTemplates: RegionSlot[],
+	maxSlotCount?: Num | null,
+};
+
+export type BuildingsRegionViewArgs = {
+	signature: string,
+	iconGeneration: number,
+	query: BuildingsRegionQuery,
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+export type BuildingsRegionViewResult = {
+	/**  The board; NO catalog (user decision: the catalog is fetched on its own). */
+	view: BuildingsRegionView,
+	/**  Problems with the pending rows, checked against the base data; only when `pendingRows` was passed. */
+	rowIssues?: BuildingsRowIssue[] | null,
+};
+
+export type BuildingsRowIssue = {
+	rowId: string,
+	table: string,
+	column: string,
+	kind: BuildingsRowIssueKind,
+	message: string,
+};
+
+export type BuildingsRowIssueKind = "missingKey" | "duplicateKey" | "overridesExisting" | "danglingReference";
+
+export type BuildingsSetBand = {
+	setKey: string,
+	cloneSourcePackPath?: string | null,
+	localizedName: string,
+	colourR: Num,
+	colourG: Num,
+	colourB: Num,
+	sortOrder: Num,
+	showInUi: boolean,
+	columns: BuildingsChainColumn[],
+};
+
+export type BuildingsSubcultureOption = {
+	key: string,
+	culture: string,
+	localizedName: string,
+};
+
+export type BuildingsTile = {
+	levelKey: string,
+	chainKey: string,
+	superChainKey?: string | null,
+	setKey: string,
+	cloneSourcePackPath?: string | null,
+	level: Num,
+	tierRow: Num,
+	romanNumeral: string,
+	levelRowValues?: { [key in string]: string } | null,
+	createTime: Num,
+	createCost: Num,
+	upkeepCost: Num,
+	foodCost: Num,
+	developmentPointCost: Num,
+	onlyInCapital: boolean,
+	factionUnique: boolean,
+	visibleInUi: boolean,
+	instanceKey?: string | null,
+	instanceLimit?: Num | null,
+	title: string,
+	shortDescription?: string | null,
+	longDescription?: string | null,
+	iconUrl?: string | null,
+	iconPath?: string | null,
+	variant?: BuildingVariantRow | null,
+	variantCount: Num,
+	ownershipContentPacks?: string[] | null,
+	effects: TileEffect[],
+	garrison: TileUnit[],
+	recruitable: TileUnit[],
+	recruitableRows?: TileUnit[] | null,
+	isExistingInRegion: boolean,
+	hasNoVariant: boolean,
+	isRuin: boolean,
+	isSettlementOrPort: boolean,
+	isDuplicatedAcrossSets: boolean,
+	isForeignSlot: boolean,
+	slotTypes?: string[] | null,
+	slotTemplates?: string[] | null,
+};
+
+export type BuildingsUpgradeEdge = {
+	fromLevelKey: string,
+	toLevelKey: string,
+	raw?: Upgrade | null,
+	isImplicit: boolean,
+};
+
 export type CheckType = "Files" | "TableKeys" | "MissingKeys";
 
 export type ColumnKind = "strings" | "numbers" | "i64Strings";
@@ -391,10 +727,21 @@ export type DevTickerResult = {
 	ticks: number,
 };
 
+/**  One diplomacy icon that was loaded (`diplomacyIconUrls` is built from these by the caller). */
+export type DiplomacyIcon = {
+	key: string,
+	path: string,
+};
+
 export type DirectDamageData = {
 	dpsMin: number | null,
 	dpsMax: number | null,
 	duration?: number | null,
+};
+
+export type DisabledLevel = {
+	levelKey: string,
+	variant: BuildingVariantRow,
 };
 
 export type EditorEffect = {
@@ -650,6 +997,16 @@ export type ProjectileData = {
 	numProjectiles?: number | null,
 	explosion?: ExplosionData | null,
 	spawnedVortex?: VortexData | null,
+};
+
+export type RegionSlot = {
+	campaign: string,
+	region: string,
+	slotTemplate: string,
+	slotType: string,
+	id: string,
+	isForeignSlot?: boolean | null,
+	slotSet?: string | null,
 };
 
 export type ResultCounts = {
@@ -1111,6 +1468,28 @@ export type TextResult = {
 	excerpt: string,
 	matchStartInExcerpt: number,
 	matchEndInExcerpt: number,
+};
+
+/**  `BuildingEffectRow` as a tile carries it, with the icon URL main-side `decorateBuildingsView` sets. */
+export type TileEffect = {
+	building: string,
+	effectKey: string,
+	scope: string,
+	value: Num,
+	localizedKey: string,
+	icon?: string | null,
+	iconUrl?: string | null,
+};
+
+export type TileUnit = {
+	unitKey: string,
+	localizedName: string,
+	cardPath?: string | null,
+	cardUrl?: string | null,
+	faction?: string | null,
+	xp?: Num | null,
+	unitGroup?: string | null,
+	priority?: Num | null,
 };
 
 /**  A skill of the tree as the renderer receives it (`Skill`); `None` fields are `undefined` and omitted. */
@@ -1603,6 +1982,11 @@ export type UnitViewerVisualPart = {
 	techAnimPaths?: string[] | null,
 };
 
+export type Upgrade = {
+	from: string,
+	to: string,
+};
+
 export type VanillaCacheCloseResult = {
 	/**  False when the path was not open. */
 	closed: boolean,
@@ -1977,6 +2361,11 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "buildings_build",
+  "buildings_cai_rows",
+  "buildings_catalog",
+  "buildings_data",
+  "buildings_region_view",
   "compat_check",
   "dev_ticker",
   "global_search",
@@ -2027,6 +2416,11 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
+  buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
+  buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
+  buildingsData(args: BuildingsDataArgs, requestId?: string): Promise<BuildingsDataResult>;
+  buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
@@ -2081,6 +2475,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  buildingsBuild: async (args, requestId) =>
+    JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
+  buildingsCaiRows: async (args, requestId) =>
+    JSON.parse(await transport("buildings_cai_rows", JSON.stringify(args), requestId)) as BuildingsCaiRows,
+  buildingsCatalog: async (args, requestId) =>
+    JSON.parse(await transport("buildings_catalog", JSON.stringify(args), requestId)) as BuildingsCatalog,
+  buildingsData: async (args, requestId) =>
+    JSON.parse(await transport("buildings_data", JSON.stringify(args), requestId)) as BuildingsDataResult,
+  buildingsRegionView: async (args, requestId) =>
+    JSON.parse(await transport("buildings_region_view", JSON.stringify(args), requestId)) as BuildingsRegionViewResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   devTicker: async (args, requestId) =>

@@ -200,6 +200,35 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
   const [reloadNonce, setReloadNonce] = useState(0);
   const keyPrefix = useMemo(() => moddersPrefix.trim().replace(/_+$/, "") || "custom", [moddersPrefix]);
 
+  /**
+   * The pending rows, settled.
+   *
+   * Every keystroke in a text field dispatches, and each refetch re-derives the whole dataset in the backend (a
+   * few hundred milliseconds). Typing a name would otherwise fire one rebuild per character. The panel keeps showing
+   * the pending value throughout, because it reads that out of `edits` directly rather than waiting for the response.
+   */
+  const [settledEdits, setSettledEdits] = useState(edits);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledEdits(edits), 250);
+    return () => window.clearTimeout(timer);
+  }, [edits]);
+  const settledEditsRef = useRef(settledEdits);
+  useLayoutEffect(() => {
+    settledEditsRef.current = settledEdits;
+  });
+  // What the backend sees of the pending edits: the rows, not the id cursors. The catalog is fetched again only when
+  // this changes, so a board click never refetches it.
+  const pendingRowsKey = useMemo(
+    () =>
+      JSON.stringify(
+        settledEdits.order.map((id) => {
+          const row = settledEdits.rowsById[id];
+          return row ? [row.id, row.table, row.values, row.origin] : id;
+        }),
+      ),
+    [settledEdits],
+  );
+
   // Numeric-keyed junctions must start after the highest effective game/mod row. Seeding only while
   // there are no pending edits avoids changing allocation underneath a row the user is still editing.
   useEffect(() => {
@@ -266,6 +295,8 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
     setCloneTableSchemas({});
     setRowIssues(undefined);
     setError(undefined);
+    // The settled copy follows at once, so the reload below does not fetch the rows being cleared.
+    setSettledEdits(emptyBuildingsEditState());
     // Pending rows may have added filter/catalog options. Reload the base catalog so those options
     // disappear at the same time as the Board rows.
     setReloadNonce((previous) => previous + 1);
@@ -397,12 +428,19 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
     return window.api?.onBuildingsDataRebuild?.((_event, rebuilding) => setIsRebuildingData(rebuilding));
   }, []);
 
+  // The catalog, with the pending rows: fetched on load, when the enabled mod set changes, after the pending rows are
+  // cleared and whenever the settled pending rows change. Only a load for another mod set or after a clear shows the
+  // loading state and moves the query to what the catalog has; a refresh for edited rows keeps both.
+  const lastBaseRequestKey = useRef<string>(undefined);
   useEffect(() => {
     if (currentGame !== "wh3") return;
+    const baseRequestKey = `${currentGame}|${reloadNonce}|${signatureToRequest}`;
+    const isBaseLoad = lastBaseRequestKey.current !== baseRequestKey;
+    lastBaseRequestKey.current = baseRequestKey;
     let isCurrent = true;
-    setIsLoading(true);
+    if (isBaseLoad) setIsLoading(true);
     window.api
-      ?.getBuildingsCatalog(enabledModsRef.current)
+      ?.getBuildingsCatalog(enabledModsRef.current, settledEditsRef.current)
       .then((response) => {
         if (!isCurrent) return;
         if (!response.success || !response.catalog) {
@@ -411,6 +449,7 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
         }
         setError(undefined);
         setCatalog(response.catalog);
+        if (!isBaseLoad) return;
         // A default that does not exist in this install would leave the board permanently empty, so
         // fall back to whatever the catalog does have.
         setQuery((previous) => {
@@ -441,12 +480,14 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
         if (isCurrent) setError(reason instanceof Error ? reason.message : String(reason));
       })
       .finally(() => {
-        if (isCurrent) setIsLoading(false);
+        if (isCurrent && isBaseLoad) setIsLoading(false);
       });
     return () => {
       isCurrent = false;
     };
-  }, [currentGame, localized.buildingsLoadFailed, reloadNonce, signatureToRequest]);
+    // `signatureToRequest` already encodes every enabled mod's path, load order and change stamps. The pending rows
+    // arrive through their ref and `pendingRowsKey`.
+  }, [currentGame, localized.buildingsLoadFailed, pendingRowsKey, reloadNonce, signatureToRequest]);
 
   useEffect(() => {
     if (!catalog || !mapSelectedRegion) return;
@@ -485,7 +526,7 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
     let isCurrent = true;
     setIsLoading(true);
     window.api
-      ?.getBuildingsRegionView(enabledModsRef.current, query, edits)
+      ?.getBuildingsRegionView(enabledModsRef.current, query, settledEdits)
       .then((response) => {
         if (!isCurrent) return;
         if (!response.success || !response.view) {
@@ -493,9 +534,6 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
           return;
         }
         setError(undefined);
-        // With no pending rows the catalog-loading effect already owns this state. Updating it here
-        // would repeatedly reseed the empty edit state and request the same view again.
-        if (response.catalog && edits.order.length > 0) setCatalog(response.catalog);
         setView(response.view);
         setRowIssues(response.rowIssues);
       })
@@ -508,7 +546,7 @@ const BuildingsTab = memo(({ isActive = true }: BuildingsTabProps) => {
     return () => {
       isCurrent = false;
     };
-  }, [catalog?.dbPackPath, currentGame, edits, localized.buildingsViewFailed, query]);
+  }, [catalog?.dbPackPath, currentGame, localized.buildingsViewFailed, query, settledEdits]);
 
   if (currentGame !== "wh3") {
     return (

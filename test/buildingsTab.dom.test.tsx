@@ -81,4 +81,31 @@ describe("BuildingsTab modder gate", () => {
     act(() => emitRebuild(false));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  it("fetches the catalog once with the settled pending rows and the board without the catalog", async () => {
+    appState.isFeaturesForModdersEnabled = true;
+    const loaded: BuildingsCatalog = {
+      ...catalog,
+      dbPackPath: "C:\\game\\data\\db.pack",
+      campaigns: [{ key: "camp", localizedName: "Camp" }],
+      regions: [{ key: "region_a", localizedName: "Region A", campaigns: ["camp"] }],
+    };
+    const getBuildingsCatalog = vi.fn().mockResolvedValue({ success: true, catalog: loaded });
+    // The board answer has no catalog any more: it carries the view and the row issues only.
+    const getBuildingsRegionView = vi.fn().mockResolvedValue({
+      success: true,
+      view: { query: {}, bands: [], edges: [], slotTemplates: [], settlementTypeOptions: [], disabledLevels: [], existingBuildings: [] },
+      rowIssues: [],
+    });
+    window.api = { getBuildingsCatalog, getBuildingsRegionView, onBuildingsDataRebuild: () => () => undefined } as never;
+    render(<BuildingsTab />);
+    await waitFor(() => expect(getBuildingsRegionView).toHaveBeenCalled());
+    expect(getBuildingsCatalog).toHaveBeenCalledTimes(1);
+    expect(getBuildingsCatalog.mock.calls[0][1].order).toEqual([]);
+    expect(getBuildingsRegionView.mock.calls[0][1]).toMatchObject({ campaign: "camp", region: "region_a" });
+    expect(getBuildingsRegionView.mock.calls[0][2].order).toEqual([]);
+    // nothing else asks for the catalog while the pending rows stay as they are
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(getBuildingsCatalog).toHaveBeenCalledTimes(1);
+  });
 });

@@ -392,7 +392,10 @@ const drivers: Record<Feature, Driver> = {
     };
   },
   async buildings(loaded, mods) {
-    const catalog = await loaded.call("getBuildingsCatalog", mods);
+    // Since S3d-2 the catalog is the JSON text of the response (parsed by the preload in the app) and the region view
+    // carries no catalog (the TypeScript's did). Both shapes are read here.
+    const rawCatalog = await loaded.call("getBuildingsCatalog", mods);
+    const catalog = typeof rawCatalog === "string" ? JSON.parse(rawCatalog) : rawCatalog;
     fail("getBuildingsCatalog", catalog);
     const region = catalog.catalog.regions[0];
     const campaign = catalog.catalog.campaigns[0];
@@ -400,10 +403,11 @@ const drivers: Record<Feature, Driver> = {
       campaign: campaign?.key ?? campaign?.campaign ?? "",
       region: region?.key ?? region?.region ?? "",
     });
+    const catalogSize = typeof rawCatalog === "string" ? rawCatalog.length : jsonSize(rawCatalog);
     return {
-      json: jsonSize(catalog) + jsonSize(view),
+      json: catalogSize + jsonSize(view),
       detail: {
-        catalogJsonBytes: jsonSize(catalog),
+        catalogJsonBytes: catalogSize,
         regionViewJsonBytes: jsonSize(view),
         viewOk: String(view?.success),
       },
