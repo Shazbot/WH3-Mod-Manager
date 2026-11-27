@@ -43,6 +43,13 @@ pub(crate) struct SkillsState {
     model: Mutex<Option<Arc<SkillsModel>>>,
 }
 
+impl SkillsState {
+    /// Drops the model (the next build starts empty).
+    pub(crate) fn clear(&self) {
+        *self.model.lock().expect("model lock") = None;
+    }
+}
+
 #[derive(Default)]
 struct IconState {
     /// Icon paths as requested (exact keys, in insertion order): what the TypeScript `icons` record holds.

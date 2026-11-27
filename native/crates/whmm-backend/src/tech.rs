@@ -39,6 +39,13 @@ pub(crate) struct TechState {
     model: Mutex<Option<Arc<TechModel>>>,
 }
 
+impl TechState {
+    /// Drops the model (the next build starts empty).
+    pub(crate) fn clear(&self) {
+        *self.model.lock().expect("model lock") = None;
+    }
+}
+
 pub(crate) struct TechModel {
     signature: String,
     tech: Tech,

@@ -52,6 +52,13 @@ pub(crate) struct CacheRegistry {
     entries: Mutex<HashMap<String, Entry>>,
 }
 
+impl CacheRegistry {
+    /// Closes every open reader (in-flight reads keep their own reference).
+    pub(crate) fn clear(&self) {
+        self.entries.lock().expect("cache registry").clear();
+    }
+}
+
 /// Case-insensitive on Windows, where the file system is.
 pub(crate) fn registry_key(path: &str) -> String {
     if cfg!(windows) {

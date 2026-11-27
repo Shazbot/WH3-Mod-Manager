@@ -41,6 +41,13 @@ pub(crate) struct AncillariesState {
     model: Mutex<Option<Arc<AncillariesModel>>>,
 }
 
+impl AncillariesState {
+    /// Drops the model (the next build starts empty).
+    pub(crate) fn clear(&self) {
+        *self.model.lock().expect("model lock") = None;
+    }
+}
+
 /// The merged table files: in memory after a build, still compressed after a model cache hit (only pending rows need
 /// them).
 struct LazyTables {

@@ -147,6 +147,19 @@ impl Backend {
         }
     }
 
+    /// Drops every model, the cached map and every open vanilla reader; the backend stays usable and rebuilds on
+    /// demand. For a process that outlives a backend's usefulness (tests, benchmarks); the app never needs it.
+    pub fn release_memory(&self) {
+        let shared = &self.shared;
+        shared.skills.clear();
+        shared.tech.clear();
+        shared.unit_viewer.clear();
+        shared.ancillaries.clear();
+        shared.buildings.clear();
+        shared.esf_map.clear();
+        shared.caches.clear();
+    }
+
     /// Requests cancellation of an in-flight request. Unknown ids are ignored.
     pub fn cancel(&self, request_id: &str) {
         let token = self.shared.cancels.lock().ok().and_then(|m| m.get(request_id).cloned());

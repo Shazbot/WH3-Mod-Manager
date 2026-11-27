@@ -1291,6 +1291,15 @@ impl NativeBackend {
         })
     }
 
+    /// Drops the models and open readers (see `Backend::release_memory`). For tests and benchmarks.
+    #[napi]
+    pub fn release_memory(&self) -> Result<()> {
+        guarded(|| {
+            self.backend.release_memory();
+            Ok(())
+        })
+    }
+
     #[napi]
     pub fn command_names(&self) -> Result<Vec<String>> {
         guarded(|| Ok(self.backend.command_names()))

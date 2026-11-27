@@ -191,6 +191,8 @@ interface Loaded {
   send: (channel: string, ...args: unknown[]) => void;
   sent: { channel: string; bytes: number }[];
   appData: any;
+  /** Drops this run's models and readers: a backend of an earlier module graph stays reachable for the whole process. */
+  release: () => Promise<void>;
 }
 
 /** A fresh module graph with the listeners registered, as at app start but with no feature data built. */
@@ -237,6 +239,10 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
   return {
     appData,
     sent,
+    release: async () => {
+      const { getMainBackend } = await import("../../src/backend/main");
+      getMainBackend().releaseMemory?.();
+    },
     call: async (channel, ...args) => {
       const handler = state.handlers.get(channel);
       if (!handler) throw new Error(`no handler for ${channel}`);
@@ -532,6 +538,7 @@ describeProfile("S3 feature builders profile", () => {
         const hot: RunResult[] = [];
         for (let i = 0; i < repeatInSameProcess; i++) hot.push(await measure(() => drivers[feature](loaded, mods)));
         await settle(dir);
+        await loaded.release();
         return { first, hot };
       };
 
@@ -581,6 +588,7 @@ describeProfile("S3 feature builders profile", () => {
               await drivers[feature](loaded, baseMods);
               record(feature, "togglelive", await measure(() => drivers[feature](loaded, allMods)));
               await settle(dir);
+              await loaded.release();
               fs.rmSync(dir, { recursive: true, force: true });
             }
             fs.rmSync(populated, { recursive: true, force: true });

@@ -49,6 +49,13 @@ pub(crate) struct BuildingsState {
     model: Mutex<Option<Arc<BuildingsModel>>>,
 }
 
+impl BuildingsState {
+    /// Drops the model (the next build starts empty).
+    pub(crate) fn clear(&self) {
+        *self.model.lock().expect("model lock") = None;
+    }
+}
+
 /// The built data: parsed after a build, a zstd JSON text after a model cache hit. Both views are made on demand (a
 /// hit that only serves the text never parses it; a fresh build serialises once, for the answer and the cache file).
 pub(crate) struct LazyData {
@@ -1239,6 +1246,19 @@ mod tests {
         let other = call(&b, "buildings_build", build_args_json(&no_rows)).await.unwrap();
         assert_ne!(other["signature"], signature.as_str());
         assert!(data_of(&call(&b, "buildings_data", serde_json::json!({"signature": other["signature"]})).await.unwrap())["regionSlotTemplates"].as_object().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    #[tokio::test]
+    async fn release_memory_drops_the_model_and_the_next_build_works() {
+        let w = world("release");
+        let b = backend();
+        let built = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        b.release_memory();
+        let gone = call(&b, "buildings_data", serde_json::json!({"signature": built["signature"]})).await.unwrap_err();
+        assert_eq!(gone.code, BUILDINGS_MODEL_MISSING);
+        let again = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        assert_eq!(again["signature"], built["signature"]);
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 

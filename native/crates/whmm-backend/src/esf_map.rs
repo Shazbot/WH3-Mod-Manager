@@ -230,6 +230,13 @@ pub(crate) struct EsfMapState {
     build: Mutex<()>,
 }
 
+impl EsfMapState {
+    /// Drops the cached map.
+    pub(crate) fn clear(&self) {
+        *self.entry.lock().expect("map entry") = None;
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EsfMapDiplomacyIcon {

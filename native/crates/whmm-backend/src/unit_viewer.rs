@@ -43,6 +43,13 @@ pub(crate) struct UnitViewerState {
     model: Mutex<Option<Arc<UnitViewerModel>>>,
 }
 
+impl UnitViewerState {
+    /// Drops the model (the next build starts empty).
+    pub(crate) fn clear(&self) {
+        *self.model.lock().expect("model lock") = None;
+    }
+}
+
 pub(crate) struct UnitViewerModel {
     signature: String,
     built: Built,

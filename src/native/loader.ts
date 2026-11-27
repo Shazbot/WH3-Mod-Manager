@@ -16,6 +16,8 @@ export interface NativeBackendHandle {
   command(name: string, argsJson: string, requestId?: string | null): Promise<string>;
   cancel(requestId: string): void;
   commandNames(): string[];
+  /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */
+  releaseMemory?(): void;
 }
 
 export interface NativeBackendClass {
