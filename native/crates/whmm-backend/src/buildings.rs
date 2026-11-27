@@ -24,6 +24,7 @@ use whmm_features::buildings::types::BuiltBuildingsData;
 use whmm_features::buildings::view::{build_catalog, cai_rows, decorate_view, BuildingsCaiRows, BuildingsCatalog, DecorateCtx, IconUrls};
 use whmm_features::buildings::JsRecord;
 use whmm_features::cache::{schema_hash, PackIdentity};
+use whmm_features::esf_map::loader::{load_startpos_region_slot_templates, SlotArgs};
 use whmm_features::icons::{normalize_icon_path, IconLoad, IconLocator, ModIconFiles};
 use whmm_features::input::{read_pack_locs, read_pack_locs_exact, read_tables, SortedPack};
 use whmm_features::skills::cache::CoreKey;
@@ -118,7 +119,7 @@ pub(crate) struct BuildingsModel {
     slot_templates: Vec<JsRecord<String>>,
     facts: IconFacts,
     /// The icons that were loaded (normalised paths).
-    loaded: HashSet<String>,
+    pub(crate) loaded: HashSet<String>,
     icons: Vec<IconBytes>,
     /// The identity (size and mtime) each pack of the icon plan had when its icons were read, by pack path.
     icon_pack_ids: HashMap<String, PackIdentity>,
@@ -231,7 +232,7 @@ fn save_model_in_background(backend: &crate::backend::Backend, model: Arc<Buildi
     });
 }
 
-fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<BuildingsModel>, CommandError> {
+pub(crate) fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<BuildingsModel>, CommandError> {
     let model = ctx.backend().shared.buildings.model.lock().expect("buildings lock").clone();
     match model {
         None => Err(CommandError::new(BUILDINGS_MODEL_MISSING, "The buildings data was not built yet")),
@@ -290,9 +291,21 @@ pub struct BuildingsBuildArgs {
     /// are applied in this order and the last listed wins, so the first sorted mod wins everything.
     pub mods: Vec<BuildingsModArg>,
     /// The region slot template rows the startpos ESF gives (`loadStartposRegionSlotTemplates`), appended to
-    /// `start_pos_region_slot_templates_tables` after the merge. Part of the signature.
+    /// `start_pos_region_slot_templates_tables` after the merge. Part of the signature. Absent means the build reads
+    /// them itself from `dataFolder` and the mods (S3e: the effective startpos files, cached on disk at
+    /// `startposSlotTemplateCachePath`); `[]` means none.
     #[serde(default)]
-    pub startpos_slot_template_rows: Vec<BTreeMap<String, String>>,
+    #[specta(optional)]
+    pub startpos_slot_template_rows: Option<Vec<BTreeMap<String, String>>>,
+    /// The game's `data` folder (the loose vanilla startpos files live in `campaigns` under it). Only read when
+    /// `startposSlotTemplateRows` is absent; without it the rows are empty.
+    #[serde(default)]
+    #[specta(optional)]
+    pub data_folder: Option<String>,
+    /// The disk cache of the startpos rows (only read and written when `startposSlotTemplateRows` is absent).
+    #[serde(default)]
+    #[specta(optional)]
+    pub startpos_slot_template_cache_path: Option<String>,
     /// The finished model cache file (one entry, the latest signature).
     pub model_cache_path: String,
     /// Answer only from memory or the model cache: a miss answers `ready: false` without any table work.
@@ -356,6 +369,7 @@ fn signature_of(
     frame: Option<&PackIdentity>,
     loc: Option<&PackIdentity>,
     mods: &[Option<PackIdentity>],
+    startpos_rows: &[BTreeMap<String, String>],
 ) -> String {
     let mods: Vec<serde_json::Value> = args
         .mods
@@ -371,7 +385,7 @@ fn signature_of(
             })
         })
         .collect();
-    let startpos = serde_json::to_vec(&args.startpos_slot_template_rows).unwrap_or_default();
+    let startpos = serde_json::to_vec(startpos_rows).unwrap_or_default();
     serde_json::json!({
         "feature": "buildings",
         "game": args.game,
@@ -380,10 +394,27 @@ fn signature_of(
         "db": { "size": db.size, "mtimeMs": db.mtime_ms },
         "frame": frame.map(|f| serde_json::json!({ "size": f.size, "mtimeMs": f.mtime_ms })),
         "loc": loc.map(|l| serde_json::json!({ "size": l.size, "mtimeMs": l.mtime_ms })),
-        "startpos": { "rows": args.startpos_slot_template_rows.len(), "hash": schema_hash_of(&startpos) },
+        "startpos": { "rows": startpos_rows.len(), "hash": schema_hash_of(&startpos) },
         "mods": mods,
     })
     .to_string()
+}
+
+/// The startpos rows of a build: the ones the caller sent, else read from the effective startpos files (`mods` come
+/// in the reverse of `sortByNameAndLoadOrder`; the startpos pick wants that order).
+fn startpos_rows_of(args: &BuildingsBuildArgs, game: PackGame) -> Vec<BTreeMap<String, String>> {
+    if let Some(rows) = &args.startpos_slot_template_rows {
+        return rows.clone();
+    }
+    let sorted: Vec<String> = args.mods.iter().rev().map(|m| m.path.clone()).collect();
+    let loaded = load_startpos_region_slot_templates(&SlotArgs {
+        game_id: &args.game,
+        game,
+        data_folder: args.data_folder.as_deref().unwrap_or(""),
+        mods: &sorted,
+        cache_path: args.startpos_slot_template_cache_path.as_deref(),
+    });
+    loaded.rows.iter().map(|row| row.to_db_row()).collect()
 }
 
 fn schema_hash_of(bytes: &[u8]) -> String {
@@ -462,8 +493,16 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
             let schema_bytes = std::fs::read(&args.schema_path)
                 .map_err(|e| CommandError::invalid_args(format!("Cannot read schema {}: {e}", args.schema_path)))?;
             let hash = schema_hash(&schema_bytes);
-            let signature =
-                signature_of(&args, &hash, &db_identity, frame_identity.as_ref(), loc_identity.as_ref(), &mod_identities);
+            let startpos_rows = startpos_rows_of(&args, game);
+            let signature = signature_of(
+                &args,
+                &hash,
+                &db_identity,
+                frame_identity.as_ref(),
+                loc_identity.as_ref(),
+                &mod_identities,
+                &startpos_rows,
+            );
             let previous: Option<Arc<BuildingsModel>> = ctx.backend().shared.buildings.model.lock().expect("buildings lock").clone();
             if let Some(model) = previous.as_ref() {
                 if model.signature == signature {
@@ -597,7 +636,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                 pack_files.push((m.path.clone(), read.ui_files));
                 mod_sources.push(read.source);
             }
-            let merged = merge(vanilla_source, mod_sources, &args.startpos_slot_template_rows);
+            let merged = merge(vanilla_source, mod_sources, &startpos_rows);
             let mut data = {
                 let get = |key: &str| merged.localizations.get(key).cloned();
                 build_data(&tables_of(&merged.tables), &get)
@@ -712,40 +751,45 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
 const BUILDING_TABLE_SPECS_REF: &[whmm_features::input::TableSpec] = &BUILDINGS_TABLE_SPECS;
 
 // ---------------------------------------------------------------------------------------------------------------
-// buildings_data
+// buildings_slot_template_resources
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct BuildingsDataArgs {
+pub struct BuildingsSlotTemplateResourcesArgs {
     pub signature: String,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct BuildingsDataResult {
-    /// The JSON text of the whole `BuiltBuildingsData` (what the TypeScript `JSON.stringify` gives), with the frame and
-    /// the clone source pack paths. The campaign map consumes it until S3e.
-    pub data_json: String,
-    /// The merged `slot_templates_tables` rows (`readSaveForMap` reads `key` and `resource`).
-    pub slot_templates_rows: Vec<JsRecord<String>>,
+pub struct BuildingsSlotTemplateResource {
+    pub key: String,
+    pub resource: String,
 }
 
-/// The whole built data as JSON text, plus the merged slot template rows.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingsSlotTemplateResourcesResult {
+    /// The `slot_templates_tables` rows that name a resource, in table order (`readSaveForMap` maps the lower cased
+    /// `key` to the `resource`; a later row wins).
+    pub resources: Vec<BuildingsSlotTemplateResource>,
+}
+
+/// The slot template to resource pairs of the merged `slot_templates_tables`.
 #[specta::specta]
-pub async fn buildings_data(ctx: CommandContext, args: BuildingsDataArgs) -> Result<BuildingsDataResult, CommandError> {
+pub async fn buildings_slot_template_resources(
+    ctx: CommandContext,
+    args: BuildingsSlotTemplateResourcesArgs,
+) -> Result<BuildingsSlotTemplateResourcesResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
-    let backend = ctx.backend().clone();
-    backend
-        .spawn_cpu(move || {
-            ctx.check_cancelled()?;
-            let data_json = model
-                .data
-                .json()
-                .ok_or_else(|| CommandError::internal("The cached buildings model holds damaged data"))?
-                .to_string();
-            Ok(BuildingsDataResult { data_json, slot_templates_rows: model.slot_templates.clone() })
+    let resources = model
+        .slot_templates
+        .iter()
+        .filter_map(|row| {
+            let (key, resource) = (row.get("key")?, row.get("resource")?);
+            (!key.is_empty() && !resource.is_empty()).then(|| BuildingsSlotTemplateResource { key: key.clone(), resource: resource.clone() })
         })
-        .await?
+        .collect();
+    Ok(BuildingsSlotTemplateResourcesResult { resources })
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -773,7 +817,7 @@ fn overlay_for(model: &BuildingsModel, pending: Option<&BuildingsPendingRows>) -
     Ok(Some(data))
 }
 
-fn base_data(model: &BuildingsModel) -> Result<&BuiltBuildingsData, CommandError> {
+pub(crate) fn base_data(model: &BuildingsModel) -> Result<&BuiltBuildingsData, CommandError> {
     model.data.parsed().ok_or_else(|| CommandError::internal("The cached buildings model holds damaged data"))
 }
 
@@ -888,7 +932,7 @@ pub async fn buildings_cai_rows(ctx: CommandContext, args: BuildingsCaiRowsArgs)
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![buildings_build, buildings_data, buildings_catalog, buildings_region_view, buildings_cai_rows]
+    collect_commands![buildings_build, buildings_slot_template_resources, buildings_catalog, buildings_region_view, buildings_cai_rows]
 }
 
 #[cfg(test)]
@@ -1054,12 +1098,14 @@ mod tests {
                 BuildingsModArg { path: write(&dir, "mod_a.pack", &mod_a()), load_order: None, last_changed_local: Some(1.0) },
                 BuildingsModArg { path: write(&dir, "mod_b.pack", &mod_b()), load_order: None, last_changed_local: Some(2.0) },
             ],
-            startpos_slot_template_rows: vec![BTreeMap::from([
+            startpos_slot_template_rows: Some(vec![BTreeMap::from([
                 ("campaign".to_string(), "main".to_string()),
                 ("region".to_string(), "r1".to_string()),
                 ("slot_template".to_string(), "tmpl".to_string()),
                 ("slot_type".to_string(), "ty".to_string()),
-            ])],
+            ])]),
+            data_folder: None,
+            startpos_slot_template_cache_path: None,
             cache_path: dir.join("core.bin").to_string_lossy().into_owned(),
             model_cache_path: dir.join("model.bin").to_string_lossy().into_owned(),
             cache_only: None,
@@ -1072,7 +1118,23 @@ mod tests {
         Backend::new("1.0.0", Arc::new(NullSink))
     }
 
+    /// What the retired `buildings_data` command answered: the whole data as JSON text and the slot template rows.
+    fn buildings_data_for_test(b: &Backend, signature: &str) -> Result<Value, CommandError> {
+        let model = b.shared.buildings.model.lock().unwrap().clone();
+        match model {
+            None => Err(CommandError::new(BUILDINGS_MODEL_MISSING, "missing")),
+            Some(m) if m.signature != signature => Err(CommandError::new(BUILDINGS_MODEL_STALE, "stale")),
+            Some(m) => Ok(serde_json::json!({
+                "dataJson": m.data.json().expect("data").to_string(),
+                "slotTemplatesRows": serde_json::to_value(&m.slot_templates).unwrap(),
+            })),
+        }
+    }
+
     async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, CommandError> {
+        if name == "buildings_data" {
+            return buildings_data_for_test(b, args["signature"].as_str().unwrap());
+        }
         let answer = b.call(name, &args.to_string(), None).await.map(|s| serde_json::from_str(&s).unwrap());
         if name == "buildings_build" {
             // the model cache is written after the answer, on its own thread
@@ -1089,6 +1151,7 @@ mod tests {
             "schemaPath": args.schema_path, "dbPackPath": args.db_pack_path, "vanillaPackPaths": args.vanilla_pack_paths,
             "mods": args.mods.iter().map(|m| serde_json::json!({"path": m.path, "lastChangedLocal": m.last_changed_local})).collect::<Vec<_>>(),
             "startposSlotTemplateRows": args.startpos_slot_template_rows,
+            "dataFolder": args.data_folder, "startposSlotTemplateCachePath": args.startpos_slot_template_cache_path,
             "cachePath": args.cache_path, "modelCachePath": args.model_cache_path, "appVersion": args.app_version,
         })
     }
@@ -1172,7 +1235,7 @@ mod tests {
         assert_ne!(flipped["signature"], signature.as_str());
         assert_eq!(data_of(&call(&b, "buildings_data", serde_json::json!({"signature": flipped["signature"]})).await.unwrap())["levelsByKey"]["lvl_2"]["level"], 5);
         let mut no_rows = w.args.clone();
-        no_rows.startpos_slot_template_rows.clear();
+        no_rows.startpos_slot_template_rows = Some(Vec::new());
         let other = call(&b, "buildings_build", build_args_json(&no_rows)).await.unwrap();
         assert_ne!(other["signature"], signature.as_str());
         assert!(data_of(&call(&b, "buildings_data", serde_json::json!({"signature": other["signature"]})).await.unwrap())["regionSlotTemplates"].as_object().unwrap().is_empty());
@@ -1418,6 +1481,135 @@ mod tests {
         let mut args = build_args_json(&w.args);
         args["mods"] = serde_json::json!([{"path": w.dir.join("gone.pack").to_string_lossy()}]);
         assert_eq!(call(&b, "buildings_build", args).await.unwrap()["ready"], true);
+        let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// S3e: without `startposSlotTemplateRows` the build reads the rows itself, from the loose vanilla startpos files
+    /// and the mods (which come in the reverse of the sorted order), and the answer equals a build that was given them.
+    #[tokio::test]
+    async fn startpos_rows_are_read_by_the_build_when_absent() {
+        use whmm_features::esf_map::test_world::{pack, startpos, Region, World as MapWorld};
+        let w = world("auto-startpos");
+        let maps = MapWorld::new("bld-auto-startpos");
+        let region = |template: &'static str| {
+            vec![Region { index: 1, key: "r1", owner: "f", slots: Box::leak(vec![(template, "ty")].into_boxed_slice()), building: "" }]
+        };
+        maps.write("data/campaigns/main/startpos.esf", &startpos("main", "main_map", &region("tmpl")));
+        let b = backend();
+        let explicit = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        let mut auto = w.args.clone();
+        auto.startpos_slot_template_rows = None;
+        auto.data_folder = Some(maps.data.clone());
+        auto.startpos_slot_template_cache_path = Some(maps.path("cache/startpos.bin"));
+        let b2 = backend();
+        let built = call(&b2, "buildings_build", build_args_json(&auto)).await.unwrap();
+        assert_eq!(built["signature"], explicit["signature"], "the same rows give the same key");
+        assert!(std::path::Path::new(&maps.path("cache/startpos.bin")).exists(), "the rows are cached on disk");
+        // no data folder: no rows, another key
+        let mut bare = auto.clone();
+        bare.data_folder = None;
+        let bare = call(&backend(), "buildings_build", build_args_json(&bare)).await.unwrap();
+        assert_ne!(bare["signature"], explicit["signature"]);
+
+        // the mods are reversed before the pick: the first listed mod is the last sorted, so it wins
+        let first = maps.write("mods/first.pack", &pack(&[("campaigns\\main\\startpos.esf", startpos("main", "main_map", &region("from_first")))]));
+        let second = maps.write("mods/second.pack", &pack(&[("campaigns\\main\\startpos.esf", startpos("main", "main_map", &region("from_second")))]));
+        let mut ordered = auto.clone();
+        ordered.mods = vec![
+            BuildingsModArg { path: first, load_order: None, last_changed_local: None },
+            BuildingsModArg { path: second, load_order: None, last_changed_local: None },
+        ];
+        let rows = startpos_rows_of(&ordered, PackGame::Wh3);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["slot_template"], "from_first");
+        let _ = std::fs::remove_dir_all(&w.dir);
+    }
+    /// S3e part 2: the `esf_map` command decorates over the model, caches the undecorated payload by the effective
+    /// files (not the mod list), serves the images from content-addressed files and keeps `diplomacyIconUrls` last.
+    #[tokio::test]
+    async fn esf_map_decorates_over_the_model_and_caches_by_the_effective_files() {
+        use whmm_features::esf_map::test_world::{dds, map_data_region_areas, pack, startpos, Region, World as MapWorld};
+        let w = world("map-cmd");
+        let maps = MapWorld::new("bld-map-cmd");
+        const REGIONS: [Region<'static>; 2] = [
+            Region { index: 1, key: "wh3_main_combi_region_a", owner: "f_a", slots: &[("tmpl_main", "primary")], building: "lvl_1" },
+            Region { index: 2, key: "wh3_main_combi_region_b", owner: "fac", slots: &[("tmpl_b", "primary")], building: "" },
+        ];
+        maps.write("data/campaigns/wh3_main_combi/startpos.esf", &startpos("wh3_main_combi", "wh3_main_combi", &REGIONS));
+        let packs = maps.write(
+            "data/data_maps.pack",
+            &pack(&[
+                ("campaign_maps\\wh3_main_combi\\map_data.esf", map_data_region_areas("wh3_main_combi_region_a", "wh3_main_combi_region_b")),
+                ("campaign_maps\\wh3_main_combi\\wh3_main_combi_map.dds", dds(0xf800)),
+            ]),
+        );
+        let b = backend();
+        let built = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        let signature = built["signature"].as_str().unwrap().to_string();
+        let ask = |mods: &[String], signature: &str| {
+            serde_json::json!({
+                "build": {"game": "wh3", "dataFolder": maps.data, "vanillaPackPaths": [packs], "englishLocalizationPackPaths": [], "mods": mods.iter().map(|m| serde_json::json!({"path": m})).collect::<Vec<_>>()},
+                "buildingsSignature": signature, "iconGeneration": 3,
+                "diplomacyIconUrls": [{"key": "soft_access", "url": "whmm://icons/3/x"}],
+                "appVersion": "1.0.0", "cachePath": maps.path("cache/map.bin"), "imageDir": maps.path("cache/images"),
+            })
+        };
+        let missing = call(&b, "esf_map", ask(&[], "nope")).await.unwrap_err();
+        assert_eq!(missing.code, BUILDINGS_MODEL_STALE);
+
+        let first = call(&b, "esf_map", ask(&[], &signature)).await.unwrap();
+        assert_eq!(first["source"], "built");
+        let text = first["payloadJson"].as_str().unwrap();
+        let map: Value = serde_json::from_str(text).unwrap();
+        // the factions: the owners first (the land holders), then the landless of the table; `fac` has a flag
+        let factions: Vec<(&str, u64)> = map["factions"].as_array().unwrap().iter().map(|f| (f["key"].as_str().unwrap(), f["regionCount"].as_u64().unwrap())).collect();
+        assert_eq!(factions, [("f_a", 1), ("fac", 1)]);
+        let fac = &map["factions"][1];
+        assert_eq!(fac["flagPath"], "ui\\Flags\\Fac\\mon_64.png");
+        assert_eq!(fac["flagUrl"], "whmm://icon/3/ui%5Cflags%5Cfac%5Cmon_64.png");
+        assert!(map["factions"][0].get("flagUrl").is_none());
+        assert_eq!(map["buildingSlotCountsByRegion"], serde_json::json!({}), "no slot unlock rows in the world");
+        assert!(map["settlementSiteTypesByRegion"]["wh3_main_combi_region_a"].as_array().unwrap().is_empty());
+        assert_eq!(map["climatesByRegion"]["wh3_main_combi_region_a"], Value::Null);
+        assert_eq!(map["provincesByRegion"]["wh3_main_combi_region_b"], Value::Null);
+        let image = &map["backgroundImage"];
+        let src = image["src"].as_str().unwrap();
+        assert!(src.starts_with("whmm://map-cache/") && src.ends_with("/background.png"), "{src}");
+        let hash = src.trim_start_matches("whmm://map-cache/").trim_end_matches("/background.png");
+        assert_eq!(hash.len(), 64);
+        let file = std::fs::read(maps.path(&format!("cache/images/{hash}.png"))).unwrap();
+        assert_eq!(whmm_features::esf_map::sha256::sha256_hex(&file), hash, "the file is named by its content");
+        assert_eq!(&file[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(map["backgroundTextImage"], Value::Null);
+        assert_eq!(map["diplomacyIconUrls"], serde_json::json!({"soft_access": "whmm://icons/3/x"}));
+        assert!(text.ends_with(r#","diplomacyIconUrls":{"soft_access":"whmm://icons/3/x"}}"#), "last key");
+
+        // a mod without a map asset or startpos keeps the key: the memory entry answers, equal text
+        // a `*_map.dds` texture outside `campaign_maps\\<folder>` can never be a map background
+        let idle = maps.write("mods/idle.pack", &pack(&[("db\\x\\y", vec![1]), ("art\\ships\\ship_material_map.dds", vec![1])]));
+        let again = call(&b, "esf_map", ask(&[idle.clone()], &signature)).await.unwrap();
+        assert_eq!(again["source"], "memory");
+        assert_eq!(again["payloadJson"], first["payloadJson"]);
+        // another process (memory empty) reads the disk entry; a missing image file makes it a rebuild
+        let b2 = backend();
+        let built2 = call(&b2, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        assert_eq!(built2["signature"], built["signature"]);
+        let disk = call(&b2, "esf_map", ask(&[], &signature)).await.unwrap();
+        assert_eq!(disk["source"], "disk");
+        assert_eq!(disk["payloadJson"], first["payloadJson"]);
+        std::fs::remove_file(maps.path(&format!("cache/images/{hash}.png"))).unwrap();
+        let b3 = backend();
+        call(&b3, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        assert_eq!(call(&b3, "esf_map", ask(&[], &signature)).await.unwrap()["source"], "built");
+        assert!(std::path::Path::new(&maps.path(&format!("cache/images/{hash}.png"))).exists());
+        // a mod holding a map asset changes the key
+        let with = maps.write("mods/with.pack", &pack(&[("campaign_maps\\wh3_main_combi\\wh3_main_combi_map.dds", dds(0x07e0))]));
+        let changed = call(&b3, "esf_map", ask(&[with], &signature)).await.unwrap();
+        assert_eq!(changed["source"], "built");
+        assert_ne!(changed["payloadJson"], first["payloadJson"]);
+        // the slot template resources of the model
+        let resources = call(&b3, "buildings_slot_template_resources", serde_json::json!({"signature": signature})).await.unwrap();
+        assert_eq!(resources["resources"], serde_json::json!([{"key": "tmpl", "resource": "res"}]));
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 }

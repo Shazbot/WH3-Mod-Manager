@@ -13,6 +13,7 @@ pub mod compressed;
 pub mod edit;
 pub mod error;
 pub mod js;
+pub mod map_extract;
 pub mod recompress;
 pub mod roundtrip;
 pub mod scalar;

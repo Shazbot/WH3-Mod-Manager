@@ -26,16 +26,17 @@ export const buildingsTablePathPrefixes = (resolve: (tableName: string) => strin
 
 /**
  * `sortedMods` is in `sortByNameAndLoadOrder` order; the backend takes the mods in the order the TypeScript build used
- * them, the reverse (the first sorted mod wins rows and texts alike). `startposSlotTemplateRows` are what
- * `loadStartposRegionSlotTemplates` returns (still a TypeScript job until the map milestone).
+ * them, the reverse (the first sorted mod wins rows and texts alike). The backend reads the startpos slot template rows
+ * itself (S3e) from the game's `data` folder and the mods, and caches them at `startpos.cachePath`.
  */
 export const buildBuildingsBuildArgs = (
   inputs: SkillsBuildInputs,
-  startposSlotTemplateRows: Array<Record<string, string>>,
+  startpos: { dataFolder: string; cachePath: string },
   cacheOnly = false,
 ): BuildingsBuildArgs => ({
   ...buildSkillsBuildArgs({ ...inputs, sortedMods: inputs.sortedMods.toReversed() }),
-  startposSlotTemplateRows,
+  dataFolder: startpos.dataFolder,
+  startposSlotTemplateCachePath: startpos.cachePath,
   modelCachePath: nodePath.join(nodePath.dirname(inputs.cachePath), `model-cache-${inputs.game}.bin`),
   ...(cacheOnly ? { cacheOnly: true } : {}),
 });

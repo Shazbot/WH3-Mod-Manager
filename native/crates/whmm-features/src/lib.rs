@@ -10,6 +10,7 @@ pub mod ancillaries;
 pub mod buildings;
 pub mod cache;
 pub mod effects;
+pub mod esf_map;
 pub mod icons;
 pub mod input;
 pub mod loc;

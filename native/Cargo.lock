@@ -1094,11 +1094,14 @@ dependencies = [
 name = "whmm-features"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "log",
+ "rayon",
  "serde",
  "serde_json",
  "specta",
  "whmm-core",
+ "whmm-esf",
 ]
 
 [[package]]

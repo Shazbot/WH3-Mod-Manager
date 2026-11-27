@@ -1,0 +1,696 @@
+//! DDS to PNG for the map textures: `utility/ddsLayout.ts` (`inspectDdsLayout`), `esfMap/ddsDecode.ts` (BC1, BC2, BC3
+//! and BC7 block decoders, `decodeDds`) and `esfMap/dds.ts` (`encodeDdsAsPngImage`). The decoded RGBA equals the
+//! TypeScript's pixel for pixel; the PNG bytes differ from node's zlib (parity compares the decoded pixels).
+use std::io::Write;
+
+use rayon::prelude::*;
+
+/// A decoded image, RGBA8 top row first.
+#[derive(Debug)]
+pub struct Rgba {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<u8>,
+}
+
+const MAX_SAFE: u128 = 9_007_199_254_740_991;
+
+fn u32_at(buf: &[u8], offset: usize) -> u32 {
+    u32::from_le_bytes([buf[offset], buf[offset + 1], buf[offset + 2], buf[offset + 3]])
+}
+
+fn ascii_at(buf: &[u8], start: usize, end: usize) -> String {
+    buf[start..end].iter().map(|&b| b as char).collect()
+}
+
+/// The parts of `DdsLayout` the decoder uses.
+struct Layout {
+    mip_count: usize,
+    surface_count: usize,
+    format: String,
+    preview_supported: bool,
+    preview_unsupported_reason: Option<String>,
+    chain_bytes: u128,
+    /// `(width, height, offset, byte length)` per mip of surface zero.
+    mips: Vec<(usize, usize, u128, u128)>,
+}
+
+fn dxgi_bc(format: u32) -> Option<(String, u32, bool)> {
+    const FAMILIES: [(u32, &str, u32, bool); 7] = [
+        (70, "BC1", 8, true),
+        (73, "BC2", 16, true),
+        (76, "BC3", 16, true),
+        (79, "BC4", 8, false),
+        (82, "BC5", 16, false),
+        (94, "BC6H", 16, false),
+        (97, "BC7", 16, true),
+    ];
+    for (base, family, bytes, preview) in FAMILIES {
+        if (base..base + 3).contains(&format) {
+            let index = (format - base) as usize;
+            let suffix = match family {
+                "BC6H" => ["TYPELESS", "UF16", "SF16"][index],
+                "BC4" | "BC5" => ["TYPELESS", "UNORM", "SNORM"][index],
+                _ => ["TYPELESS", "UNORM", "UNORM_SRGB"][index],
+            };
+            return Some((format!("{family}_{suffix}"), bytes, preview));
+        }
+    }
+    None
+}
+
+fn legacy_bc(four_cc: &str) -> Option<(&'static str, u32, bool)> {
+    Some(match four_cc {
+        "DXT1" => ("BC1_UNORM", 8, true),
+        "DXT2" => ("BC2_UNORM_PREMULTIPLIED", 16, false),
+        "DXT3" => ("BC2_UNORM", 16, true),
+        "DXT4" => ("BC3_UNORM_PREMULTIPLIED", 16, false),
+        "DXT5" => ("BC3_UNORM", 16, true),
+        "ATI1" | "BC4U" => ("BC4_UNORM", 8, false),
+        "BC4S" => ("BC4_SNORM", 8, false),
+        "ATI2" | "BC5U" => ("BC5_UNORM", 16, false),
+        "BC5S" => ("BC5_SNORM", 16, false),
+        _ => return None,
+    })
+}
+
+fn dxgi_rgb(format: u32) -> Option<(&'static str, u32)> {
+    Some(match format {
+        28 => ("R8G8B8A8_UNORM", 32),
+        29 => ("R8G8B8A8_UNORM_SRGB", 32),
+        49 => ("R8G8_UNORM", 16),
+        61 => ("R8_UNORM", 8),
+        87 => ("B8G8R8A8_UNORM", 32),
+        88 => ("B8G8R8X8_UNORM", 32),
+        91 => ("B8G8R8A8_UNORM_SRGB", 32),
+        93 => ("B8G8R8X8_UNORM_SRGB", 32),
+        _ => return None,
+    })
+}
+
+/// `inspectDdsLayout` (same checks, same messages).
+fn inspect_layout(buf: &[u8]) -> Result<Layout, String> {
+    if buf.len() < 128 || &buf[0..4] != b"DDS " {
+        return Err("Invalid DDS file: missing or truncated header".to_string());
+    }
+    if u32_at(buf, 4) != 124 || u32_at(buf, 76) != 32 {
+        return Err("Invalid DDS header or pixel-format size".to_string());
+    }
+    let width = u32_at(buf, 16);
+    let height = u32_at(buf, 12);
+    if width == 0 || height == 0 {
+        return Err(format!("Invalid DDS dimensions {width}x{height}"));
+    }
+    let pixel_flags = u32_at(buf, 80);
+    let four_cc = (pixel_flags & 4 != 0).then(|| ascii_at(buf, 84, 88));
+    let mut data_offset = 128usize;
+    let caps2 = u32_at(buf, 112);
+    let mut is_cubemap = caps2 & 0x200 != 0;
+    let mut resource_dimension = if caps2 & 0x200000 != 0 { "3D" } else { "2D" };
+    let mut depth = if resource_dimension == "3D" { u32_at(buf, 24) } else { 1 };
+    let mut surface_count = 1usize;
+    let mut format = match &four_cc {
+        Some(cc) => format!("FOURCC_{cc}"),
+        None => format!("RGB_{}BIT", u32_at(buf, 88)),
+    };
+    let mut block_bytes: Option<u32> = None;
+    let mut bits_per_pixel: Option<u32> = None;
+    let mut preview_supported = false;
+    if four_cc.as_deref() == Some("DX10") {
+        if buf.len() < 148 {
+            return Err("Truncated DDS DX10 header".to_string());
+        }
+        data_offset = 148;
+        let dxgi = u32_at(buf, 128);
+        let dimension = u32_at(buf, 132);
+        if ![2, 3, 4].contains(&dimension) {
+            return Err(format!("Invalid DDS resource dimension {dimension}"));
+        }
+        resource_dimension = if dimension == 2 { "1D" } else if dimension == 3 { "2D" } else { "3D" };
+        is_cubemap = u32_at(buf, 136) & 4 != 0;
+        let array_size = u32_at(buf, 140);
+        if array_size == 0
+            || (dimension == 4 && array_size != 1)
+            || (is_cubemap && dimension != 3)
+            || (dimension == 2 && height != 1)
+        {
+            return Err("Invalid DDS DX10 array/dimension combination".to_string());
+        }
+        depth = if dimension == 4 { u32_at(buf, 24) } else { 1 };
+        surface_count = array_size as usize * if is_cubemap { 6 } else { 1 };
+        if let Some((name, bytes, preview)) = dxgi_bc(dxgi) {
+            format = name;
+            block_bytes = Some(bytes);
+            preview_supported = preview;
+        } else if let Some((name, bits)) = dxgi_rgb(dxgi) {
+            format = name.to_string();
+            bits_per_pixel = Some(bits);
+        } else {
+            format = format!("DXGI_{dxgi}");
+        }
+    } else if let Some(cc) = &four_cc {
+        if let Some((name, bytes, preview)) = legacy_bc(cc) {
+            format = name.to_string();
+            block_bytes = Some(bytes);
+            preview_supported = preview;
+        }
+    } else if pixel_flags & 0x40 != 0 && [8, 16, 24, 32].contains(&u32_at(buf, 88)) {
+        bits_per_pixel = Some(u32_at(buf, 88));
+    }
+    if is_cubemap && four_cc.as_deref() != Some("DX10") {
+        surface_count = [0x400u32, 0x800, 0x1000, 0x2000, 0x4000, 0x8000].iter().filter(|&&flag| caps2 & flag != 0).count();
+        if surface_count == 0 || resource_dimension == "3D" {
+            return Err("Invalid DDS cubemap faces/dimensions".to_string());
+        }
+    }
+    if depth == 0 {
+        return Err("Invalid DDS volume depth".to_string());
+    }
+    let declared_mip_count = u32_at(buf, 28);
+    let mip_count = if declared_mip_count == 0 { 1 } else { declared_mip_count } as usize;
+    let largest = width.max(height).max(depth);
+    if mip_count as u32 > (32 - largest.leading_zeros()) {
+        return Err("DDS mip count exceeds the dimensions' full mip chain".to_string());
+    }
+    let mut layout_supported = block_bytes.is_some() || bits_per_pixel.is_some();
+    if let Some(bits) = bits_per_pixel {
+        if u32_at(buf, 8) & 8 != 0 && u64::from(u32_at(buf, 20)) != (u64::from(width) * u64::from(bits)).div_ceil(8) {
+            layout_supported = false;
+        }
+    }
+    let mut mips = Vec::new();
+    let mut offset = data_offset as u128;
+    if layout_supported {
+        for level in 0..mip_count {
+            let w = (width >> level.min(31)).max(1) as u128;
+            let h = (height >> level.min(31)).max(1) as u128;
+            let d = (depth >> level.min(31)).max(1) as u128;
+            let (row_pitch, rows) = match block_bytes {
+                Some(bytes) => (w.div_ceil(4).max(1) * u128::from(bytes), h.div_ceil(4).max(1)),
+                None => ((w * u128::from(bits_per_pixel.unwrap_or(0))).div_ceil(8), h),
+            };
+            let byte_length = row_pitch * rows * d;
+            if offset + byte_length > MAX_SAFE {
+                return Err("DDS payload size exceeds safe integer bounds".to_string());
+            }
+            mips.push((w as usize, h as usize, offset, byte_length));
+            offset += byte_length;
+        }
+    }
+    let chain_bytes = if layout_supported { offset - data_offset as u128 } else { 0 };
+    if layout_supported && data_offset as u128 + chain_bytes * surface_count as u128 > MAX_SAFE {
+        return Err("DDS surface payload size exceeds safe integer bounds".to_string());
+    }
+    let mut reason = if preview_supported { None } else { Some(format!("PNG decoding is not supported for {format}")) };
+    if resource_dimension == "3D" {
+        preview_supported = false;
+        reason = Some("PNG preview of volume textures is unsupported".to_string());
+    }
+    if !layout_supported {
+        preview_supported = false;
+        reason = Some("Mip layout is unsupported (unknown format or padded RGB rows)".to_string());
+    }
+    Ok(Layout { mip_count, surface_count, format, preview_supported, preview_unsupported_reason: reason, chain_bytes, mips })
+}
+
+fn js_round(value: f64) -> f64 {
+    let floor = value.floor();
+    if value - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    }
+}
+
+fn colour565(value: u16) -> [i32; 3] {
+    [
+        js_round(f64::from((value >> 11) & 0x1f) * 255.0 / 31.0) as i32,
+        js_round(f64::from((value >> 5) & 0x3f) * 255.0 / 63.0) as i32,
+        js_round(f64::from(value & 0x1f) * 255.0 / 31.0) as i32,
+    ]
+}
+
+fn interpolate(first: [i32; 3], second: [i32; 3], first_weight: i32, second_weight: i32) -> [i32; 3] {
+    let mut out = [0; 3];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = js_round(f64::from(first[i] * first_weight + second[i] * second_weight) / f64::from(first_weight + second_weight)) as i32;
+    }
+    out
+}
+
+fn u16_at(buf: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([buf[offset], buf[offset + 1]])
+}
+
+/// The block rows of a block decoder run in parallel: each gets the pixel rows `4*block_y .. 4*block_y+4`.
+fn for_block_rows(width: usize, height: usize, f: impl Fn(usize, &mut [u8]) + Send + Sync) -> Vec<u8> {
+    let mut pixels = vec![0u8; width * height * 4];
+    let row_bytes = width * 4;
+    pixels.par_chunks_mut(row_bytes * 4).enumerate().for_each(|(block_y, chunk)| {
+        f(block_y, chunk);
+    });
+    pixels
+}
+
+fn put(chunk: &mut [u8], width: usize, local_y: usize, x: usize, rgba: [u8; 4]) {
+    let at = (local_y * width + x) * 4;
+    chunk[at..at + 4].copy_from_slice(&rgba);
+}
+
+fn colour_block(buf: &[u8], offset: usize, four_colour: bool) -> ([[i32; 4]; 4], u32) {
+    let c0 = u16_at(buf, offset);
+    let c1 = u16_at(buf, offset + 2);
+    let rgb0 = colour565(c0);
+    let rgb1 = colour565(c1);
+    let mid = |a: [i32; 3]| [a[0], a[1], a[2], 255];
+    let palette = if four_colour || c0 > c1 {
+        let i2 = interpolate(rgb0, rgb1, 2, 1);
+        let i3 = interpolate(rgb0, rgb1, 1, 2);
+        [mid(rgb0), mid(rgb1), mid(i2), mid(i3)]
+    } else {
+        let i2 = interpolate(rgb0, rgb1, 1, 1);
+        [mid(rgb0), mid(rgb1), mid(i2), [0, 0, 0, 0]]
+    };
+    (palette, u32_at(buf, offset + 4))
+}
+
+fn truncated(data_bytes: usize, have: usize) -> String {
+    format!("Truncated DDS data: need {data_bytes} bytes, file has {have}.")
+}
+
+fn decode_dxt1(buf: &[u8], width: usize, height: usize, data_offset: usize) -> Result<Rgba, String> {
+    let (bw, bh) = (width.div_ceil(4), height.div_ceil(4));
+    let data_bytes = bw * bh * 8;
+    if data_offset + data_bytes > buf.len() {
+        return Err(truncated(data_bytes, buf.len().saturating_sub(data_offset)));
+    }
+    let pixels = for_block_rows(width, height, |block_y, chunk| {
+        for block_x in 0..bw {
+            let (palette, bits) = colour_block(buf, data_offset + (block_y * bw + block_x) * 8, false);
+            for ly in 0..4 {
+                for lx in 0..4 {
+                    let (x, y) = (block_x * 4 + lx, block_y * 4 + ly);
+                    if x >= width || y >= height {
+                        continue;
+                    }
+                    let c = palette[((bits >> ((ly * 4 + lx) * 2)) & 3) as usize];
+                    put(chunk, width, ly, x, [c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u8]);
+                }
+            }
+        }
+    });
+    Ok(Rgba { width, height, pixels })
+}
+
+fn decode_dxt3(buf: &[u8], width: usize, height: usize, data_offset: usize) -> Result<Rgba, String> {
+    let (bw, bh) = (width.div_ceil(4), height.div_ceil(4));
+    let data_bytes = bw * bh * 16;
+    if data_offset + data_bytes > buf.len() {
+        return Err(truncated(data_bytes, buf.len().saturating_sub(data_offset)));
+    }
+    let pixels = for_block_rows(width, height, |block_y, chunk| {
+        for block_x in 0..bw {
+            let at = data_offset + (block_y * bw + block_x) * 16;
+            let alpha_first = u32_at(buf, at);
+            let alpha_second = u32_at(buf, at + 4);
+            let (palette, bits) = colour_block(buf, at + 8, true);
+            for ly in 0..4 {
+                for lx in 0..4 {
+                    let (x, y) = (block_x * 4 + lx, block_y * 4 + ly);
+                    if x >= width || y >= height {
+                        continue;
+                    }
+                    let pixel = ly * 4 + lx;
+                    let alpha_bits = if pixel < 8 { alpha_first } else { alpha_second };
+                    let alpha = ((alpha_bits >> ((pixel % 8) * 4)) & 0x0f) * 17;
+                    let c = palette[((bits >> (pixel * 2)) & 3) as usize];
+                    put(chunk, width, ly, x, [c[0] as u8, c[1] as u8, c[2] as u8, alpha as u8]);
+                }
+            }
+        }
+    });
+    Ok(Rgba { width, height, pixels })
+}
+
+fn alpha_palette(a0: u8, a1: u8) -> [u8; 8] {
+    let (v0, v1) = (i32::from(a0), i32::from(a1));
+    let mut palette = [a0, a1, 0, 0, 0, 0, 0, 0];
+    if a0 > a1 {
+        for index in 1..=6 {
+            palette[index + 1] = (((7 - index as i32) * v0 + index as i32 * v1) / 7) as u8;
+        }
+    } else {
+        for index in 1..=4 {
+            palette[index + 1] = (((5 - index as i32) * v0 + index as i32 * v1) / 5) as u8;
+        }
+        palette[6] = 0;
+        palette[7] = 255;
+    }
+    palette
+}
+
+fn decode_dxt5(buf: &[u8], width: usize, height: usize, data_offset: usize) -> Result<Rgba, String> {
+    let (bw, bh) = (width.div_ceil(4), height.div_ceil(4));
+    let data_bytes = bw * bh * 16;
+    if data_offset + data_bytes > buf.len() {
+        return Err(truncated(data_bytes, buf.len().saturating_sub(data_offset)));
+    }
+    let pixels = for_block_rows(width, height, |block_y, chunk| {
+        for block_x in 0..bw {
+            let at = data_offset + (block_y * bw + block_x) * 16;
+            let alphas = alpha_palette(buf[at], buf[at + 1]);
+            let first = u32::from(buf[at + 2]) | (u32::from(buf[at + 3]) << 8) | (u32::from(buf[at + 4]) << 16);
+            let second = u32::from(buf[at + 5]) | (u32::from(buf[at + 6]) << 8) | (u32::from(buf[at + 7]) << 16);
+            let (palette, bits) = colour_block(buf, at + 8, true);
+            for ly in 0..4 {
+                for lx in 0..4 {
+                    let (x, y) = (block_x * 4 + lx, block_y * 4 + ly);
+                    if x >= width || y >= height {
+                        continue;
+                    }
+                    let pixel = ly * 4 + lx;
+                    let alpha_bits = if pixel < 8 { first } else { second };
+                    let alpha = alphas[((alpha_bits >> ((pixel % 8) * 3)) & 7) as usize];
+                    let c = palette[((bits >> (pixel * 2)) & 3) as usize];
+                    put(chunk, width, ly, x, [c[0] as u8, c[1] as u8, c[2] as u8, alpha]);
+                }
+            }
+        }
+    });
+    Ok(Rgba { width, height, pixels })
+}
+
+const BC7_COLOR_BITS: [u32; 8] = [4, 6, 5, 7, 5, 7, 7, 5];
+const BC7_ALPHA_BITS: [u32; 8] = [0, 0, 0, 0, 6, 8, 7, 5];
+const BC7_WEIGHTS_2: [i32; 4] = [0, 21, 43, 64];
+const BC7_WEIGHTS_3: [i32; 8] = [0, 9, 18, 27, 37, 46, 55, 64];
+const BC7_WEIGHTS_4: [i32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
+
+const BC7_TWO_SUBSET_PARTITION_ROWS: [&str; 64] = [
+    "4011001100110015", "4001000100010005", "4111011101110115", "4001001100110115", "4000000100010015",
+    "4011011101111115", "4001001101111115", "4000000100110115", "4000000000010015", "4011011111111115",
+    "4000000101111115", "4000000000010115", "4001011111111115", "4000000011111115", "4000111111111115",
+    "4000000000001115", "4000100011101115", "4151000100000000", "4000000050001110", "4151001100010000",
+    "4051000100000000", "4000100050001110", "4000000050001100", "4111001100110005", "4051000100010000",
+    "4000100050001100", "4150011001100110", "4051011001101100", "4001011151101000", "4000111151110000",
+    "4151000110001110", "4051100110011100", "4101010101010105", "4000111100001115", "4101105001011010",
+    "4011001151001100", "4051110000111100", "4101010150101010", "4110100101101005", "4101101010100105",
+    "4151001111001110", "4001001151001000", "4051001001001100", "4051101111011100", "4150100110010110",
+    "4011110011000015", "4110011010011005", "4000015001100000", "4100115001000000", "4050011100100000",
+    "4000005001110010", "4000010051100100", "4110110010010015", "4011011011001005", "4150001110011100",
+    "4051100111000110", "4110110011001005", "4110001100111005", "4111111010000005", "4001100011100115",
+    "4000111100110015", "4051001111110000", "4050001011101110", "4100010001110115",
+];
+
+const BC7_THREE_SUBSET_PARTITION_ROWS: [&str; 16] = [
+    "4015001102212226", "4005001162112221", "4000200162112215", "4226002200110115", "4000000051221126",
+    "4015001100220026", "4026002211111115", "4011001162112215", "4000000051112226", "4000111151112226",
+    "4000115122222226", "4012005200120016", "4112015201120116", "4122052201220126", "4015011211221226",
+    "4015200162002220",
+];
+
+fn partitions(rows: &[&str]) -> Vec<u8> {
+    rows.iter().flat_map(|row| row.chars().map(|c| c.to_digit(16).expect("hex digit") as u8)).collect()
+}
+
+struct Bc7Reader {
+    words: [u32; 4],
+    bit_offset: usize,
+}
+
+impl Bc7Reader {
+    fn new(buf: &[u8], offset: usize) -> Self {
+        let mut words = [0u32; 4];
+        for (i, word) in words.iter_mut().enumerate() {
+            *word = u32_at(buf, offset + i * 4);
+        }
+        Bc7Reader { words, bit_offset: 0 }
+    }
+
+    fn read_bits(&mut self, count: u32) -> i32 {
+        if count == 0 {
+            return 0;
+        }
+        let word_index = self.bit_offset >> 5;
+        let bit_index = (self.bit_offset & 31) as u32;
+        let mut value = self.words.get(word_index).copied().unwrap_or(0) >> bit_index;
+        if bit_index + count > 32 {
+            value |= self.words.get(word_index + 1).copied().unwrap_or(0) << (32 - bit_index);
+        }
+        self.bit_offset += count as usize;
+        (value & ((1u32 << count) - 1)) as i32
+    }
+}
+
+fn bc7_interpolate(first: i32, second: i32, weights: &[i32], index: i32) -> i32 {
+    let w = weights[index as usize];
+    (first * (64 - w) + second * w + 32) >> 6
+}
+
+fn decode_bc7(buf: &[u8], width: usize, height: usize, data_offset: usize) -> Result<Rgba, String> {
+    let (bw, bh) = (width.div_ceil(4), height.div_ceil(4));
+    let data_bytes = bw * bh * 16;
+    if data_offset + data_bytes > buf.len() {
+        return Err(format!("Truncated BC7 data: need {data_bytes} bytes, file has {}.", buf.len().saturating_sub(data_offset)));
+    }
+    let two = partitions(&BC7_TWO_SUBSET_PARTITION_ROWS);
+    let three = partitions(&BC7_THREE_SUBSET_PARTITION_ROWS);
+    let pixels = for_block_rows(width, height, |block_y, chunk| {
+        let mut endpoints = [0i32; 24];
+        let mut indices = [0i32; 16];
+        for block_x in 0..bw {
+            let mut reader = Bc7Reader::new(buf, data_offset + (block_y * bw + block_x) * 16);
+            let mut mode = 0usize;
+            while mode < 8 && reader.read_bits(1) == 0 {
+                mode += 1;
+            }
+            if mode >= 8 {
+                continue;
+            }
+            let num_partitions = if mode == 0 || mode == 2 { 3 } else if mode == 1 || mode == 3 || mode == 7 { 2 } else { 1 };
+            let partition = if num_partitions == 1 { 0 } else { reader.read_bits(if mode == 0 || mode == 2 { 4 } else { 6 }) as usize };
+            let partition_values: &[u8] = if num_partitions == 3 { &three } else { &two };
+            let mut rotation = 0;
+            let mut index_selection_bit = 0;
+            if mode == 4 || mode == 5 {
+                rotation = reader.read_bits(2);
+                if mode == 4 {
+                    index_selection_bit = reader.read_bits(1);
+                }
+            }
+            endpoints.fill(0);
+            let color_bits = BC7_COLOR_BITS[mode];
+            let alpha_bits = BC7_ALPHA_BITS[mode];
+            let endpoint_count = num_partitions * 2;
+            for component in 0..3 {
+                for endpoint in 0..endpoint_count {
+                    endpoints[endpoint * 4 + component] = reader.read_bits(color_bits);
+                }
+            }
+            if alpha_bits > 0 {
+                for endpoint in 0..endpoint_count {
+                    endpoints[endpoint * 4 + 3] = reader.read_bits(alpha_bits);
+                }
+            }
+            let mode_has_p_bits = (0b1100_1011u32 & (1 << mode)) != 0;
+            if mode_has_p_bits {
+                for endpoint in 0..endpoint_count {
+                    for component in 0..4 {
+                        endpoints[endpoint * 4 + component] <<= 1;
+                    }
+                }
+                if mode == 1 {
+                    let first = reader.read_bits(1);
+                    let second = reader.read_bits(1);
+                    for component in 0..3 {
+                        endpoints[component] |= first;
+                        endpoints[4 + component] |= second;
+                        endpoints[8 + component] |= first;
+                        endpoints[12 + component] |= second;
+                    }
+                } else {
+                    for endpoint in 0..endpoint_count {
+                        let p_bit = reader.read_bits(1);
+                        for component in 0..4 {
+                            endpoints[endpoint * 4 + component] |= p_bit;
+                        }
+                    }
+                }
+            }
+            for endpoint in 0..endpoint_count {
+                let endpoint_color_bits = color_bits + u32::from(mode_has_p_bits);
+                for component in 0..3 {
+                    let i = endpoint * 4 + component;
+                    endpoints[i] = (endpoints[i] << (8 - endpoint_color_bits)) | (endpoints[i] >> endpoint_color_bits);
+                }
+                let endpoint_alpha_bits = alpha_bits + u32::from(mode_has_p_bits);
+                if endpoint_alpha_bits > 0 {
+                    let i = endpoint * 4 + 3;
+                    endpoints[i] = (endpoints[i] << (8 - endpoint_alpha_bits)) | (endpoints[i] >> endpoint_alpha_bits);
+                }
+            }
+            if alpha_bits == 0 {
+                for endpoint in 0..endpoint_count {
+                    endpoints[endpoint * 4 + 3] = 255;
+                }
+            }
+            let color_index_bits = if mode == 0 || mode == 1 { 3 } else if mode == 6 { 4 } else { 2 };
+            let secondary_index_bits = if mode == 4 { 3 } else if mode == 5 { 2 } else { 0 };
+            let color_weights: &[i32] = match color_index_bits {
+                2 => &BC7_WEIGHTS_2,
+                3 => &BC7_WEIGHTS_3,
+                _ => &BC7_WEIGHTS_4,
+            };
+            let secondary_weights: &[i32] = if secondary_index_bits == 2 { &BC7_WEIGHTS_2 } else { &BC7_WEIGHTS_3 };
+            let partition_value = |x: usize, y: usize| -> u8 {
+                if num_partitions == 1 {
+                    if x == 0 && y == 0 { 0x04 } else { 0 }
+                } else {
+                    partition_values[partition * 16 + y * 4 + x]
+                }
+            };
+            for y in 0..4 {
+                for x in 0..4 {
+                    let bits = color_index_bits - u32::from(partition_value(x, y) & 0x04 != 0);
+                    indices[y * 4 + x] = reader.read_bits(bits);
+                }
+            }
+            for y in 0..4 {
+                for x in 0..4 {
+                    let subset = (partition_value(x, y) & 0x03) as usize;
+                    let e = subset * 2 * 4;
+                    let color_index = indices[y * 4 + x];
+                    let (mut red, mut green, mut blue, mut alpha);
+                    if secondary_index_bits == 0 {
+                        red = bc7_interpolate(endpoints[e], endpoints[e + 4], color_weights, color_index);
+                        green = bc7_interpolate(endpoints[e + 1], endpoints[e + 5], color_weights, color_index);
+                        blue = bc7_interpolate(endpoints[e + 2], endpoints[e + 6], color_weights, color_index);
+                        alpha = bc7_interpolate(endpoints[e + 3], endpoints[e + 7], color_weights, color_index);
+                    } else {
+                        let secondary = reader.read_bits(if x == 0 && y == 0 { secondary_index_bits - 1 } else { secondary_index_bits });
+                        let (primary_index, primary_weights, alpha_index, alpha_weights) = if index_selection_bit != 0 {
+                            (secondary, secondary_weights, color_index, color_weights)
+                        } else {
+                            (color_index, color_weights, secondary, secondary_weights)
+                        };
+                        red = bc7_interpolate(endpoints[e], endpoints[e + 4], primary_weights, primary_index);
+                        green = bc7_interpolate(endpoints[e + 1], endpoints[e + 5], primary_weights, primary_index);
+                        blue = bc7_interpolate(endpoints[e + 2], endpoints[e + 6], primary_weights, primary_index);
+                        alpha = bc7_interpolate(endpoints[e + 3], endpoints[e + 7], alpha_weights, alpha_index);
+                    }
+                    match rotation {
+                        1 => std::mem::swap(&mut red, &mut alpha),
+                        2 => std::mem::swap(&mut green, &mut alpha),
+                        3 => std::mem::swap(&mut blue, &mut alpha),
+                        _ => {}
+                    }
+                    let (out_x, out_y) = (block_x * 4 + x, block_y * 4 + y);
+                    if out_x >= width || out_y >= height {
+                        continue;
+                    }
+                    put(chunk, width, y, out_x, [red as u8, green as u8, blue as u8, alpha as u8]);
+                }
+            }
+        }
+    });
+    Ok(Rgba { width, height, pixels })
+}
+
+/// `decodeDds(buffer)` (mip 0, surface 0, no pixel limit).
+pub fn decode_dds(buf: &[u8]) -> Result<Rgba, String> {
+    let layout = inspect_layout(buf)?;
+    // mip 0 and surface 0 always exist (`mipCount >= 1`, `surfaceCount >= 1` for the shapes that get here)
+    let _ = (layout.mip_count, layout.surface_count);
+    if !layout.preview_supported {
+        return Err(layout.preview_unsupported_reason.unwrap_or_else(|| "Unsupported DDS preview format".to_string()));
+    }
+    let (width, height, offset, byte_length) = layout.mips[0];
+    let _ = layout.chain_bytes;
+    if offset + byte_length > buf.len() as u128 {
+        return Err("Truncated DDS data for mip 0, surface 0".to_string());
+    }
+    let offset = offset as usize;
+    let format = layout.format.as_str();
+    if format.starts_with("BC1_") {
+        decode_dxt1(buf, width, height, offset)
+    } else if format.starts_with("BC2_") {
+        decode_dxt3(buf, width, height, offset)
+    } else if format.starts_with("BC3_") {
+        decode_dxt5(buf, width, height, offset)
+    } else if format.starts_with("BC7_") {
+        decode_bc7(buf, width, height, offset)
+    } else {
+        Err(format!("Unsupported DDS preview format {format}"))
+    }
+}
+
+/// `resizeRgba`: nearest neighbour.
+fn resize(image: &Rgba, target_width: usize, target_height: usize) -> Vec<u8> {
+    if image.width == target_width && image.height == target_height {
+        return image.pixels.clone();
+    }
+    let mut out = vec![0u8; target_width * target_height * 4];
+    for y in 0..target_height {
+        let source_y = (image.height - 1).min(y * image.height / target_height);
+        for x in 0..target_width {
+            let source_x = (image.width - 1).min(x * image.width / target_width);
+            let from = (source_y * image.width + source_x) * 4;
+            let to = (y * target_width + x) * 4;
+            out[to..to + 4].copy_from_slice(&image.pixels[from..from + 4]);
+        }
+    }
+    out
+}
+
+fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut crc = flate2::Crc::new();
+    crc.update(kind);
+    crc.update(data);
+    out.extend_from_slice(&crc.sum().to_be_bytes());
+}
+
+/// `encodePng`: 8 bit RGBA, filter 0, one IDAT.
+pub fn encode_png(pixels: &[u8], width: usize, height: usize) -> Vec<u8> {
+    let stride = width * 4 + 1;
+    let mut scanlines = vec![0u8; stride * height];
+    for y in 0..height {
+        scanlines[y * stride + 1..(y + 1) * stride].copy_from_slice(&pixels[y * width * 4..(y + 1) * width * 4]);
+    }
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::with_capacity(scanlines.len() / 4), flate2::Compression::new(3));
+    encoder.write_all(&scanlines).expect("in-memory write");
+    let compressed = encoder.finish().expect("in-memory finish");
+    let mut header = Vec::with_capacity(13);
+    header.extend_from_slice(&(width as u32).to_be_bytes());
+    header.extend_from_slice(&(height as u32).to_be_bytes());
+    header.extend_from_slice(&[8, 6, 0, 0, 0]);
+    let mut out = vec![137, 80, 78, 71, 13, 10, 26, 10];
+    png_chunk(&mut out, b"IHDR", &header);
+    png_chunk(&mut out, b"IDAT", &compressed);
+    png_chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+pub struct EncodedPng {
+    pub width: usize,
+    pub height: usize,
+    pub png: Vec<u8>,
+}
+
+/// `encodeDdsAsPngImage(buffer, width?, height?)`.
+pub fn encode_dds_as_png(buf: &[u8], width: Option<usize>, height: Option<usize>) -> Result<EncodedPng, String> {
+    encode_image(&decode_dds(buf)?, width, height)
+}
+
+/// The encoding half of [`encode_dds_as_png`], for an image that was decoded earlier.
+pub fn encode_image(image: &Rgba, width: Option<usize>, height: Option<usize>) -> Result<EncodedPng, String> {
+    let target_width = width.unwrap_or(image.width);
+    let target_height = height.unwrap_or(image.height);
+    if target_width == 0 || target_height == 0 {
+        return Err(format!("Invalid target image dimensions {target_width}x{target_height}."));
+    }
+    let pixels = resize(image, target_width, target_height);
+    Ok(EncodedPng { width: target_width, height: target_height, png: encode_png(&pixels, target_width, target_height) })
+}

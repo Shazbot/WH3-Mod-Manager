@@ -229,7 +229,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const asObject = (answer: unknown): any => (typeof answer === "string" ? JSON.parse(answer) : answer);
 /** The icon generation is a cache buster owned by the process; the URL is compared by its path. */
-const normaliseText = (text: string) => text.replace(/whmm:\/\/icon\/\d+\//g, "whmm://icon/0/");
+const normaliseText = (text: string) =>
+  text
+    .replace(/whmm:\/\/icon\/\d+\//g, "whmm://icon/0/")
+    // the map image files are named by the hash of their PNG bytes, which the encoder decides (S3e)
+    .replace(/whmm:\/\/map-cache\/[a-f0-9]{64}\//g, "whmm://map-cache/0/");
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const textOf = (value: unknown) => normaliseText(JSON.stringify(value ?? null));
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

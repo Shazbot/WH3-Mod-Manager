@@ -19,13 +19,18 @@ describe("buildings backend helpers", () => {
     cachePath: "buildings/core-cache-wh3.bin",
     appVersion: "1.0.0",
   };
-  const startpos = [{ campaign: "c", region: "r", slot_template: "t" }];
+  const startpos = { dataFolder: "K:\\game\\data", cachePath: "startpos-slot-templates.bin" };
 
-  it("builds the buildings_build arguments with the mods reversed, the startpos rows and no missing optionals", () => {
+  it("builds the buildings_build arguments with the mods reversed, the startpos source and no missing optionals", () => {
     const args = buildBuildingsBuildArgs(base, startpos);
     // the backend takes the mods in the reverse of the sorted order (the first sorted mod wins)
     expect(args.mods).toEqual([{ path: "m2.pack" }, { path: "m1.pack", loadOrder: 2 }]);
-    expect(args.startposSlotTemplateRows).toEqual(startpos);
+    // the backend reads the startpos rows itself (S3e): none are sent
+    expect(args).not.toHaveProperty("startposSlotTemplateRows");
+    expect(args).toMatchObject({
+      dataFolder: "K:\\game\\data",
+      startposSlotTemplateCachePath: "startpos-slot-templates.bin",
+    });
     expect(args.vanillaPackPaths).toEqual(["a.pack", "ui2.pack"]);
     expect(args).not.toHaveProperty("cacheOnly");
     expect(args.modelCachePath.replaceAll("\\", "/")).toBe("buildings/model-cache-wh3.bin");
@@ -49,7 +54,9 @@ describe("buildings backend helpers", () => {
 
   it("recognises the buildings model errors only", () => {
     expect(isBuildingsModelGone(new Error(JSON.stringify({ code: "BUILDINGS_MODEL_STALE", message: "x" })))).toBe(true);
-    expect(isBuildingsModelGone(new Error(JSON.stringify({ code: "BUILDINGS_MODEL_MISSING", message: "x" })))).toBe(true);
+    expect(isBuildingsModelGone(new Error(JSON.stringify({ code: "BUILDINGS_MODEL_MISSING", message: "x" })))).toBe(
+      true,
+    );
     expect(isBuildingsModelGone(new Error(JSON.stringify({ code: "ANCILLARIES_MODEL_MISSING" })))).toBe(false);
     expect(isBuildingsModelGone(new Error("plain"))).toBe(false);
   });

@@ -22,4 +22,5 @@ log = "0.4"
 rayon = "1"
 
 [dev-dependencies]
+whmm-features = { path = "../whmm-features", features = ["test-support"] }
 tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros", "rt-multi-thread"] }

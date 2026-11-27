@@ -3,6 +3,7 @@
 // free of Electron so they can be unit tested.
 import * as nodePath from "path";
 import type { IconLoad, SkillsBuildArgs } from "./bindings";
+import { BackendCommandError } from "./client";
 
 /** The vanilla core cache of one game, under the user data folder. */
 export const skillsCoreCacheRelativePath = (game: string) => nodePath.join("skills", `core-cache-${game}.bin`);
@@ -100,6 +101,7 @@ export const groupIconLoadsByPack = (loads: readonly IconLoad[]): Array<{ packPa
 
 /** The `code` of a backend command error (its message is the `CommandError` JSON), if any. */
 export const backendErrorCode = (error: unknown): string | undefined => {
+  if (error instanceof BackendCommandError) return error.code;
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : undefined;
   if (!message) return undefined;
   try {

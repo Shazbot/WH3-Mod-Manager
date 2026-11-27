@@ -8,6 +8,7 @@ pub mod bindings;
 pub mod commands;
 mod compat;
 mod error;
+mod esf_map;
 pub mod events;
 pub mod log_bridge;
 mod registry;

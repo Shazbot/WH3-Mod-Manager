@@ -373,3 +373,23 @@ Response size: TS 18.98 MB (catalog 8.0 MB, and the region view of ONE board 11 
 Warm and hot are about twice as fast as TS. The Rust column was re-measured after the startpos key fix below (the TS column is the original run). Before the fix the toggle rows were 4,866 / 5,153 ms (blocked 4,103 / 4,515, longest stall 3,222 / 3,619 ms, heap 371 / 880 MB), only 1.2 to 1.3x faster than TS.
 
 Startpos stall (Phase A): `loadStartposRegionSlotTemplates` took 3.2 to 3.8 s on every toggle (its key hashed every enabled mod, so any toggle missed the memory and disk caches and `parseEsfDocument` re-parsed every vanilla startpos on the main thread), which is the whole longest stall of the toggle rows. The key now holds the vanilla startpos files plus only the mods that hold a usable `startpos.esf` (found from pack file names, no ESF reads before the cache check; disk cache version 2). The toggle of a mod without one takes 20 to 120 ms there; toggle is now about 1.5 s with a 100 ms longest stall (4.1x faster than TS, 3.2x faster than before), toggle live about 1.4 s. The cold and scratch rows still pay the 3 to 4 s startpos parse once (no startpos cache yet), which stays until S3e. One earlier togglelive repetition showed 2.6 s and 4.4 s (run to run noise, not startpos: 44 ms there); a clean rerun gave 1,411 / 1,418 ms. A pending-rows change costs one overlay build in Rust (420 to 540 ms) and a repeat with the same rows 6 to 8 ms (the memo).
+
+## Campaign map (S3e)
+
+`WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=esfmap node vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness, `getEsfMap(mods)` with all 14 profiling mods, 3 repetitions, 1 for scratch). TS = the pristine `7b68792e` tree (its `loadEsfMapData` and decoration), Rust = this tree. Medians (ms), blocked and longest stall of the main thread, peak JS heap (MB); the response is 3.46 MB of JSON text in both.
+
+| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| scratch | 23,290 | 16,264 | 20,196 | 12,182 | 7,372 | 1,349 | 454 | 466 |
+| cold | 15,344 | 6,276 | 13,823 | 3,636 | 7,851 | 124 | 1,368 | 326 |
+| warm | 1,202 | 1,005 | 716 | 595 | 335 | 125 | 785 | 346 |
+| hot | 93 | 132 | 0 | 68 | 0 | 11 | 790 | 275 |
+| toggle (ovn_araby) | 11,700 | 1,610 | 10,613 | 976 | 8,864 | 111 | 1,181 | 401 |
+| toggle live | 12,501 | 2,645 | 11,357 | 1,612 | 9,721 | 132 | 1,375 | 491 |
+
+Toggle and toggle live Rust rows are from a second run of the same harness (1,592 / 1,574 / 1,610 and 1,482 / 2,645 / 4,218 ms); the first run had 1,663 / 2,589 / 9,854 and 14,071 / 3,828 / 3,544 ms, one repetition each of 10 to 14 s that the second run did not reproduce (cause not established; the warm row of that second run was 871 to 923 ms).
+
+The toggle mod, `ovn_araby.pack`, holds no startpos and no campaign map asset (it has 177 `*_map.dds` material textures, which can never be a map background: the key ignores them), so the map payload comes from the cache. What the toggle still pays is the Buildings model of the other mods (about 0.6 s over warm) plus a decoration of 370 ms once after a model change (70 to 80 ms otherwise). TS rebuilt the map on every toggle (its signature hashed the mod list and the startpos reads and the 6 s payload ran on the main thread). Warm does not regress (1.0 s against 1.2 s); hot is 40 ms slower: the answer is now the payload as JSON text (plan about 30 ms to know the cache key, decoration 70 to 80 ms) instead of an object cached in main, and the text travels as a string (the preload parses it); the longest stall stays at 11 ms.
+
+Phases of `esf_map` for combi with all 14 mods (ms): plan 28 to 40, built (reads, payload, PNG encode, image and cache writes) 1,850 to 2,040, decorate 70 to 80 (370 after a model change). The disk cache hit costs the plan plus about 100 ms (zstd, one parse of the payload for the decoration).
+

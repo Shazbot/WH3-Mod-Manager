@@ -54,7 +54,6 @@ import type {
   BuildingsCaiRowsResponse,
   BuildingsRegionQuery,
   BuildingsRegionViewResponse,
-  BuiltBuildingsData,
 } from "./buildingsData/types";
 import {
   buildBuildingsBuildArgs,
@@ -71,19 +70,15 @@ import {
   buildAncillariesBuildArgs,
   isAncillariesModelGone,
 } from "./backend/ancillaries";
-import {
-  clearEsfMapMemoryCache,
-  loadEsfMapDiskCache,
-  resolveEsfMapCachedImage,
-  saveEsfMapDiskCache,
-} from "./esfMap/cache";
-import { getVanillaStartposFilePaths, loadEsfMapData, loadStartposRegionSlotTemplates } from "./esfMap/loader";
-import { addClimateDataToEsfMap } from "./esfMap/climates";
+import { resolveEsfMapCachedImage } from "./esfMap/cache";
 import { readCampaignSaveMap, writeCampaignSave } from "./esfMap/campaignSave";
-import { addProvinceDataToEsfMap } from "./esfMap/provinces";
-import { addFactionDataToEsfMap } from "./esfMap/factions";
-import { addSettlementTypeDataToEsfMap } from "./esfMap/settlementTypes";
-import type { EsfMapDiplomacyIconUrls, EsfMapResponse } from "./esfMap/types";
+import type { EsfMapDiplomacyIconUrls } from "./esfMap/types";
+import {
+  buildEsfMapArgs,
+  esfMapResponseText,
+  slotTemplateResourceMap,
+  startposSlotTemplatesCachePath,
+} from "./backend/esfMap";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
 import { openOrBuildVanillaLocCache } from "./vanillaLocCache/store";
 import {
@@ -278,7 +273,6 @@ import {
   unitAssetUrl,
   type AssetBytes,
 } from "./assetProtocol";
-import { normalizeAssetPath } from "./assetUrls";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
 import {
   collectVanillaPackTreeChildren,
@@ -564,57 +558,27 @@ type BuildingsHandle = {
   key: string;
   signature: string;
   iconGeneration: number;
-  /** The registered icon paths of the build (the campaign map's flag lookup indexes them). */
-  iconPaths: string[];
   /** Runtime URLs for the extended map's diplomacy controls. */
   diplomacyIconUrls: EsfMapDiplomacyIconUrls;
 };
 let buildingsHandle: BuildingsHandle | undefined;
-/**
- * The whole built data of one signature, for the campaign map only (until S3e): the JSON text is parsed once and
- * kept here. `readSaveForMap` needs only the slot template rows.
- */
-type BuildingsMapData = {
-  signature: string;
-  slotTemplatesRows: Array<Record<string, string>>;
-  dataJson?: string;
-  data?: BuiltBuildingsData;
-};
-let buildingsMapData: BuildingsMapData | undefined;
-const loadBuildingsMapData = async (handle: BuildingsHandle, withData: boolean): Promise<BuildingsMapData> => {
-  let entry = buildingsMapData?.signature === handle.signature ? buildingsMapData : undefined;
-  if (!entry) {
-    const { dataJson, slotTemplatesRows } = await createMainCommands().buildingsData({ signature: handle.signature });
-    entry = { signature: handle.signature, slotTemplatesRows, dataJson };
-    buildingsMapData = entry;
-  }
-  if (withData && !entry.data && entry.dataJson !== undefined) {
-    entry.data = JSON.parse(entry.dataJson) as BuiltBuildingsData;
-    entry.dataJson = undefined;
-  }
-  return entry;
-};
-
 /** Reads a campaign `.save`/`.esf` into extended map JSON for the map panel. */
 const readSaveForMap = async (filePath: string) => {
-  // The map tab loads the buildings data before it can import, so its slot template rows are normally known.
-  let slotTemplateRows: Array<Record<string, string>> | undefined;
+  // The map tab loads the map (and so the Buildings model) before it can import, so the model is normally there.
+  let resourceBySlotTemplate: Record<string, string> | undefined;
   if (buildingsHandle) {
     try {
-      slotTemplateRows = (await loadBuildingsMapData(buildingsHandle, false)).slotTemplatesRows;
+      const { resources } = await createMainCommands().buildingsSlotTemplateResources({
+        signature: buildingsHandle.signature,
+      });
+      resourceBySlotTemplate = slotTemplateResourceMap(resources);
     } catch (error) {
       console.log("readSaveForMap: buildings slot templates unavailable:", error);
     }
   }
-  const resourceBySlotTemplate = slotTemplateRows
-    ? Object.fromEntries(
-        slotTemplateRows.filter((row) => row.key && row.resource).map((row) => [row.key.toLowerCase(), row.resource]),
-      )
-    : undefined;
   const saved = await readCampaignSaveMap(filePath, resourceBySlotTemplate);
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
 };
-let cachedEsfMapData: { signature: string; data: import("./esfMap/types").EsfMapPayload } | undefined;
 
 const visualsSessions = new Map<string, VisualsSession>();
 const visualsPackIndexes = new Map<string, { size: number; mtimeMs: number; pack: Pack }>();
@@ -2171,109 +2135,41 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     runTechnologyCall((handle) => loadTechnologySaveView(handle));
 
   // --- Campaign map ----------------------------------------------------------
-  const getEsfMapSignature = async (enabledMods: Mod[], campaignName: string | undefined): Promise<string> => {
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-    const englishLocalizationPackPaths = dataFolder
-      ? getVanillaLocalisationPackPathsFor(appData.allVanillaPackNames, appData.currentLanguage, dataFolder, true)
-      : [];
-    const vanillaStartposPaths = dataFolder ? await getVanillaStartposFilePaths(dataFolder) : [];
-    const vanillaPackPaths = dataFolder
-      ? [...appData.allVanillaPackNames].map((packName) => nodePath.join(dataFolder, packName))
-      : [];
-    const identityPaths = [
-      ...vanillaPackPaths,
-      ...englishLocalizationPackPaths,
-      ...vanillaStartposPaths,
-      ...enabledMods.map((mod) => mod.path),
-    ];
-    const identities = await Promise.all(
-      [...new Set(identityPaths)].map(async (filePath) => {
-        try {
-          const stat = await fs.promises.stat(filePath);
-          return [nodePath.resolve(filePath), stat.size, stat.mtimeMs] as const;
-        } catch {
-          return [nodePath.resolve(filePath), -1, -1] as const;
-        }
-      }),
-    );
-    return createHash("sha256")
-      .update(
-        JSON.stringify({
-          feature: 4,
-          game: appData.currentGame,
-          dataFolder: dataFolder ?? null,
-          currentLanguage: appData.currentLanguage ?? null,
-          useEnglishLocalizations: appData.isUsingEnglishLocalizations,
-          campaignName: campaignName ?? null,
-          vanillaPackNames: [...appData.allVanillaPackNames],
-          mods: sortByNameAndLoadOrder(enabledMods).map((mod) => ({
-            path: mod.path,
-            loadOrder: mod.loadOrder ?? null,
-            lastChangedLocal: mod.lastChangedLocal ?? null,
-          })),
-          identities,
-        }),
-      )
-      .digest("hex");
-  };
-
-  ipcMain.handle("getEsfMap", async (_event, enabledMods: Mod[], campaignName?: string): Promise<EsfMapResponse> => {
+  /**
+   * The map payload comes from the backend as JSON text (decorated over the Buildings model, images as `whmm://`
+   * cached files) and travels to the renderer as text; the preload parses it, like the Buildings catalog.
+   */
+  ipcMain.handle("getEsfMap", async (_event, enabledMods: Mod[], campaignName?: string) => {
     try {
-      const signature = await getEsfMapSignature(enabledMods, campaignName);
-      const buildings = await runBuildingsCall(enabledMods, async (handle) => ({
-        handle,
-        ...(await loadBuildingsMapData(handle, true)),
-      }));
-      const buildingsData = buildings.data as BuiltBuildingsData;
-      // Indexed rather than scanned per lookup: the faction roster asks for a flag per faction, and
-      // most of the roster holds no land.
-      const iconPathsByNormalizedPath = new Map<string, string>();
-      for (const iconPath of buildings.handle.iconPaths) {
-        // First registration wins, as the scan this replaces did.
-        const normalized = normalizeAssetPath(iconPath);
-        if (!iconPathsByNormalizedPath.has(normalized)) iconPathsByNormalizedPath.set(normalized, iconPath);
-      }
-      const registeredIconPath = (requestedPath: string) =>
-        iconPathsByNormalizedPath.get(normalizeAssetPath(requestedPath));
-      const decorate = (map: import("./esfMap/types").EsfMapPayload) => {
-        const withFactions = addFactionDataToEsfMap(map, buildingsData, (flagPath) => {
-          const registeredPath = registeredIconPath(flagPath);
-          return registeredPath ? iconAssetUrl(buildings.handle.iconGeneration, registeredPath) : undefined;
-        });
-        const withClimates = addProvinceDataToEsfMap(
-          addClimateDataToEsfMap(withFactions, buildingsData),
-          buildingsData,
-        );
-        return {
-          ...addSettlementTypeDataToEsfMap(withClimates, buildingsData),
-          diplomacyIconUrls: buildings.handle.diplomacyIconUrls,
-        };
-      };
-      if (cachedEsfMapData?.signature === signature) {
-        return { success: true, map: decorate(cachedEsfMapData.data) };
-      }
-
-      const diskData = await loadEsfMapDiskCache(app.getPath("userData"), signature);
-      if (diskData) {
-        cachedEsfMapData = { signature, data: diskData };
-        return { success: true, map: decorate(diskData) };
-      }
-
-      const extractedMap = await loadEsfMapData(enabledMods, campaignName);
-      const data = decorate(extractedMap);
-      const { diplomacyIconUrls: _diplomacyIconUrls, ...withoutDiplomacyUrls } = data;
-      const cacheData = {
-        ...withoutDiplomacyUrls,
-        factions: data.factions.map(({ flagUrl: _flagUrl, ...faction }) => faction),
-      };
-      await saveEsfMapDiskCache(app.getPath("userData"), signature, cacheData);
-      // saveEsfMapDiskCache replaces the cached copy's data URLs with whmm:// URLs. Copy those
-      // lightweight refs onto the decorated response too, so the first cold IPC response does not
-      // send the large base64 strings that were just externalised.
-      data.backgroundImage = cacheData.backgroundImage;
-      data.backgroundTextImage = cacheData.backgroundTextImage;
-      cachedEsfMapData = { signature, data: cacheData };
-      return { success: true, map: data };
+      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+      if (!dataFolder) throw new Error("The Warhammer 3 data folder is not configured.");
+      const vanillaPackIndex = await getVanillaPackIndex();
+      const vanillaPackIndexPath = getVanillaPackIndexFilePath(appData.currentGame);
+      const { payloadJson } = await runBuildingsCall(enabledMods, (handle) =>
+        createMainCommands().esfMap(
+          buildEsfMapArgs({
+            game: appData.currentGame,
+            dataFolder,
+            vanillaPackPaths: getVanillaPackPathsInLoadOrder(),
+            englishLocalizationPackPaths: getVanillaLocalisationPackPathsFor(
+              appData.allVanillaPackNames,
+              appData.currentLanguage,
+              dataFolder,
+              true,
+            ),
+            vanillaPackIndexPath:
+              vanillaPackIndex && fs.existsSync(vanillaPackIndexPath) ? vanillaPackIndexPath : undefined,
+            sortedMods: sortByNameAndLoadOrder(enabledMods),
+            campaign: campaignName,
+            buildingsSignature: handle.signature,
+            iconGeneration: handle.iconGeneration,
+            diplomacyIconUrls: handle.diplomacyIconUrls,
+            appVersion: app.getVersion(),
+            userDataPath: app.getPath("userData"),
+          }),
+        ),
+      );
+      return esfMapResponseText(payloadJson);
     } catch (error) {
       console.log("getEsfMap failed:", error);
       return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -2340,8 +2236,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (buildingsHandle?.key === cacheKey) return buildingsHandle;
     return buildingsBuilds.run(cacheKey, async () => {
       if (buildingsHandle?.key === cacheKey) return buildingsHandle;
-      // The startpos ESF rows are part of the model's signature; the TypeScript loader stays until the map milestone.
-      const startposRows = await loadStartposRegionSlotTemplates(enabledMods, app.getPath("userData"));
+      // The backend reads the startpos slot template rows itself (part of the model's signature) and caches them.
+      const startpos = {
+        dataFolder: appData.gamesToGameFolderPaths.wh3.dataFolder ?? "",
+        cachePath: startposSlotTemplatesCachePath(app.getPath("userData")),
+      };
       // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
       const prepare = (cacheOnly: boolean) =>
         prepareBackendBuildInputs(
@@ -2354,14 +2253,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!quick) throw new Error("Warhammer 3 data folder is not configured");
       // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
       let result = await createMainCommands().buildingsBuild(
-        buildBuildingsBuildArgs({ ...quick, vanillaPackPaths: getVanillaPackPathsInLoadOrder() }, startposRows, true),
+        buildBuildingsBuildArgs({ ...quick, vanillaPackPaths: getVanillaPackPathsInLoadOrder() }, startpos, true),
       );
       if (!result.ready) {
         const inputs = await prepare(false);
         if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
         sendBuildingsDataRebuild(true);
         try {
-          result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(inputs, startposRows));
+          result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(inputs, startpos));
         } finally {
           sendBuildingsDataRebuild(false);
         }
@@ -2382,7 +2281,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         key: cacheKey,
         signature: result.signature,
         iconGeneration,
-        iconPaths: result.icons.map((icon) => icon.path),
         diplomacyIconUrls: Object.fromEntries(
           result.diplomacyIcons.map(({ key, path }) => [key, iconAssetUrl(iconGeneration, path)]),
         ) as EsfMapDiplomacyIconUrls,
@@ -2391,10 +2289,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   };
   /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
-  const runBuildingsCall = async <T>(
-    enabledMods: Mod[],
-    call: (handle: BuildingsHandle) => Promise<T>,
-  ): Promise<T> => {
+  const runBuildingsCall = async <T>(enabledMods: Mod[], call: (handle: BuildingsHandle) => Promise<T>): Promise<T> => {
     const handle = await ensureBuildingsHandle(enabledMods);
     try {
       return await call(handle);
@@ -2677,12 +2572,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // would otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
       console.log("Buildings cache: clearing in-memory cache because the game/folders changed", { game: newGame });
       buildingsHandle = undefined;
-      buildingsMapData = undefined;
       // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
       // dropped, and its vanilla half is keyed on the game being left.
       ancillariesHandle = undefined;
-      cachedEsfMapData = undefined;
-      clearEsfMapMemoryCache();
       clearVisualsMemoryCache();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);

@@ -31,10 +31,10 @@ module.exports = {
     },
     {
       name: "renderer-no-main-backend",
-      comment: "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsUnits.ts (the getVisualsUnitsData handler), src/backend/skills.ts (the skills handlers), src/backend/tech.ts (the technology handlers), src/backend/unitViewer.ts (the Unit Viewer handlers), src/backend/ancillaries.ts (the Ancillaries handlers), src/backend/buildings.ts (the Buildings handlers) and src/backend/cacheHandles.ts are main-only.",
+      comment: "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsUnits.ts (the getVisualsUnitsData handler), src/backend/skills.ts (the skills handlers), src/backend/tech.ts (the technology handlers), src/backend/unitViewer.ts (the Unit Viewer handlers), src/backend/ancillaries.ts (the Ancillaries handlers), src/backend/buildings.ts (the Buildings handlers), src/backend/esfMap.ts (the campaign map handlers) and src/backend/cacheHandles.ts are main-only.",
       severity: "error",
       from: {},
-      to: { path: "^src/backend/(main|compatCheck|globalSearch|visualsUnits|skills|tech|unitViewer|ancillaries|buildings|cacheHandles)\\.ts$" },
+      to: { path: "^src/backend/(main|compatCheck|globalSearch|visualsUnits|skills|tech|unitViewer|ancillaries|buildings|esfMap|cacheHandles)\\.ts$" },
     },
   ],
   options: { ...baseOptions, tsPreCompilationDeps: false },

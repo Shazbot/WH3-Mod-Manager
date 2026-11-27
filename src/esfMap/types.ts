@@ -148,6 +148,4 @@ export interface EsfMapPayload {
   ownedRegionCount: number;
 }
 
-export type EsfMapBasePayload = Omit<EsfMapPayload, "campaignKey" | "availableCampaigns">;
-
 export type EsfMapResponse = { success: true; map: EsfMapPayload } | { success: false; error: string };

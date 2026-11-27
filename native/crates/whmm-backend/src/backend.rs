@@ -55,6 +55,8 @@ pub(crate) struct Shared {
     pub(crate) ancillaries: crate::ancillaries::AncillariesState,
     /// The current buildings model (S3d-2).
     pub(crate) buildings: crate::buildings::BuildingsState,
+    /// The cached campaign map (S3e).
+    pub(crate) esf_map: crate::esf_map::EsfMapState,
     // App state / more caches / open packs go here.
 }
 
@@ -100,6 +102,7 @@ impl Backend {
                 unit_viewer: Default::default(),
                 ancillaries: Default::default(),
                 buildings: Default::default(),
+                esf_map: Default::default(),
             }),
         }
     }

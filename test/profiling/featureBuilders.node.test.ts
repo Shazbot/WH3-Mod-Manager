@@ -468,6 +468,11 @@ const drivers: Record<Feature, Driver> = {
   async esfmap(loaded, mods) {
     loaded.appData.enabledMods = mods;
     const result = await loaded.call("getEsfMap", mods);
+    // Since S3e a success is the JSON text of the response (the preload wrapper parses it in the renderer).
+    if (typeof result === "string") {
+      if (!result.startsWith('{"success":true')) throw new Error(`getEsfMap failed: ${result.slice(0, 200)}`);
+      return { json: result.length };
+    }
     fail("getEsfMap", result);
     return { json: jsonSize(result) };
   },
@@ -565,7 +570,8 @@ describeProfile("S3 feature builders profile", () => {
             await timedRun(feature, populated, baseMods);
             for (let i = 0; i < REPS; i++) {
               const dir = freshDir(populated);
-              if (scenarios.includes("toggle")) record(feature, "toggle", (await timedRun(feature, dir, allMods)).first);
+              if (scenarios.includes("toggle"))
+                record(feature, "toggle", (await timedRun(feature, dir, allMods)).first);
               fs.rmSync(dir, { recursive: true, force: true });
             }
             // The toggle inside a running app: the process already built the model for the other mods.

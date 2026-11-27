@@ -333,9 +333,18 @@ export type BuildingsBuildArgs = {
 	mods: BuildingsModArg[],
 	/**
 	 *  The region slot template rows the startpos ESF gives (`loadStartposRegionSlotTemplates`), appended to
-	 *  `start_pos_region_slot_templates_tables` after the merge. Part of the signature.
+	 *  `start_pos_region_slot_templates_tables` after the merge. Part of the signature. Absent means the build reads
+	 *  them itself from `dataFolder` and the mods (S3e: the effective startpos files, cached on disk at
+	 *  `startposSlotTemplateCachePath`); `[]` means none.
 	 */
-	startposSlotTemplateRows?: { [key in string]: string }[],
+	startposSlotTemplateRows?: { [key in string]: string }[] | null,
+	/**
+	 *  The game's `data` folder (the loose vanilla startpos files live in `campaigns` under it). Only read when
+	 *  `startposSlotTemplateRows` is absent; without it the rows are empty.
+	 */
+	dataFolder?: string | null,
+	/**  The disk cache of the startpos rows (only read and written when `startposSlotTemplateRows` is absent). */
+	startposSlotTemplateCachePath?: string | null,
 	/**  The finished model cache file (one entry, the latest signature). */
 	modelCachePath: string,
 	/**  Answer only from memory or the model cache: a miss answers `ready: false` without any table work. */
@@ -418,20 +427,6 @@ export type BuildingsChainColumn = {
 	sortOrder: Num,
 	tiles: BuildingsTile[],
 	sources: string[],
-};
-
-export type BuildingsDataArgs = {
-	signature: string,
-};
-
-export type BuildingsDataResult = {
-	/**
-	 *  The JSON text of the whole `BuiltBuildingsData` (what the TypeScript `JSON.stringify` gives), with the frame and
-	 *  the clone source pack paths. The campaign map consumes it until S3e.
-	 */
-	dataJson: string,
-	/**  The merged `slot_templates_tables` rows (`readSaveForMap` reads `key` and `resource`). */
-	slotTemplatesRows: { [key in string]: string }[],
 };
 
 export type BuildingsEffectOption = {
@@ -567,6 +562,23 @@ export type BuildingsSetBand = {
 	sortOrder: Num,
 	showInUi: boolean,
 	columns: BuildingsChainColumn[],
+};
+
+export type BuildingsSlotTemplateResource = {
+	key: string,
+	resource: string,
+};
+
+export type BuildingsSlotTemplateResourcesArgs = {
+	signature: string,
+};
+
+export type BuildingsSlotTemplateResourcesResult = {
+	/**
+	 *  The `slot_templates_tables` rows that name a resource, in table order (`readSaveForMap` maps the lower cased
+	 *  `key` to the `resource`; a later row wins).
+	 */
+	resources: BuildingsSlotTemplateResource[],
 };
 
 export type BuildingsSubcultureOption = {
@@ -787,6 +799,121 @@ export type Effect = {
 	priority?: string | null,
 	localizedKey?: string | null,
 	isGood?: boolean | null,
+};
+
+export type EsfMapArgs = {
+	/**  The load, as for `esf_map_build`. */
+	build: EsfMapBuildArgs,
+	/**  The Buildings model the decoration reads (`buildings_build`). */
+	buildingsSignature: string,
+	/**  The icon asset generation the flag URLs carry. */
+	iconGeneration: number,
+	/**  `diplomacyIconUrls` in the order given (main builds them from the Buildings handle). */
+	diplomacyIconUrls: EsfMapDiplomacyIcon[],
+	appVersion: string,
+	/**  The disk cache file of the undecorated payload. */
+	cachePath: string,
+	/**  The folder of the content-addressed image files (`<sha256>.png`) the `whmm://map-cache/` protocol serves. */
+	imageDir: string,
+};
+
+export type EsfMapBuildArgs = {
+	/**  Game id; only `wh3` has a campaign map. */
+	game: string,
+	/**  The game's `data` folder (the loose vanilla startpos files are in `campaigns` under it). */
+	dataFolder: string,
+	/**  Every vanilla pack path in load order (scanned when there is no pack index). */
+	vanillaPackPaths?: string[],
+	/**  The English localisation pack paths (`getVanillaLocalisationPackPaths(.., true)`): the text layer of the map. */
+	englishLocalizationPackPaths?: string[],
+	/**  The vanilla pack index (`WVPI`). */
+	vanillaPackIndexPath?: string | null,
+	/**  Enabled mods in `sortByNameAndLoadOrder` order (the last one wins). */
+	mods: EsfMapModArg[],
+	/**  The requested campaign key; `wh3_main_combi` when absent. */
+	campaign?: string | null,
+};
+
+export type EsfMapBuildResult = {
+	/**
+	 *  What `JSON.stringify(await loadEsfMapData(..))` gives with both images `null`: the payload before the handler's
+	 *  decoration (settlement types, climates, provinces, factions are the loader's empty values).
+	 */
+	payloadJson: string,
+	/**  The campaign the map is of (the startpos's own spelling). */
+	campaignKey: string,
+	/**  The background layer, scaled to the map grid; `null` in the payload JSON. */
+	backgroundImage?: EsfMapPngImage | null,
+	/**  The text layer at its own resolution; `null` in the payload JSON. */
+	backgroundTextImage?: EsfMapPngImage | null,
+	/**  The files the answer depends on, for the caller's cache key. */
+	inputs: EsfMapInputFile[],
+	timings: EsfMapTiming[],
+};
+
+export type EsfMapDiplomacyIcon = {
+	key: string,
+	url: string,
+};
+
+/**  A file the answer depended on. */
+export type EsfMapInputFile = {
+	path: string,
+	/**
+	 *  `startpos` (a loose vanilla startpos), `mod` (a pack holding a startpos or a map asset, in load order) or
+	 *  `vanilla` (a vanilla pack a chosen file was read from).
+	 */
+	kind: string,
+	size?: number | null,
+	mtimeMs?: number | null,
+};
+
+export type EsfMapModArg = {
+	path: string,
+};
+
+/**  A PNG the map shows. */
+export type EsfMapPngImage = {
+	width: number,
+	height: number,
+	pngBase64: string,
+};
+
+export type EsfMapResult = {
+	/**
+	 *  The map payload as the renderer takes it (`JSON.stringify` of `EsfMapPayload`): decorated, with the images as
+	 *  `whmm://map-cache/` URLs and `diplomacyIconUrls` last.
+	 */
+	payloadJson: string,
+	/**  `memory`, `disk` or `built`. */
+	source: string,
+	timings: EsfMapTiming[],
+};
+
+export type EsfMapSlotTemplatesArgs = {
+	game: string,
+	dataFolder: string,
+	/**  Enabled mods in `sortByNameAndLoadOrder` order. */
+	mods: EsfMapModArg[],
+	/**  The disk cache file; without it only the process memory caches. */
+	cachePath?: string | null,
+};
+
+export type EsfMapSlotTemplatesResult = {
+	/**
+	 *  DB shaped rows (`campaign`, `region`, `slot_template`, `slot_type`): what `buildings_build` takes as
+	 *  `startposSlotTemplateRows`.
+	 */
+	rows: { [key in string]: string }[],
+	/**  The cache key (the effective startpos files). */
+	signature: string,
+	/**  `memory`, `disk`, `built` or `none`. */
+	source: string,
+};
+
+export type EsfMapTiming = {
+	phase: string,
+	ms: number | null,
 };
 
 export type ExplosionData = {
@@ -2364,10 +2491,13 @@ export const COMMAND_NAMES = [
   "buildings_build",
   "buildings_cai_rows",
   "buildings_catalog",
-  "buildings_data",
   "buildings_region_view",
+  "buildings_slot_template_resources",
   "compat_check",
   "dev_ticker",
+  "esf_map",
+  "esf_map_build",
+  "esf_map_slot_templates",
   "global_search",
   "native_status",
   "skills_build",
@@ -2419,10 +2549,13 @@ export interface Commands {
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
-  buildingsData(args: BuildingsDataArgs, requestId?: string): Promise<BuildingsDataResult>;
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
+  buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
+  esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
+  esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
+  esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
@@ -2481,14 +2614,20 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_cai_rows", JSON.stringify(args), requestId)) as BuildingsCaiRows,
   buildingsCatalog: async (args, requestId) =>
     JSON.parse(await transport("buildings_catalog", JSON.stringify(args), requestId)) as BuildingsCatalog,
-  buildingsData: async (args, requestId) =>
-    JSON.parse(await transport("buildings_data", JSON.stringify(args), requestId)) as BuildingsDataResult,
   buildingsRegionView: async (args, requestId) =>
     JSON.parse(await transport("buildings_region_view", JSON.stringify(args), requestId)) as BuildingsRegionViewResult,
+  buildingsSlotTemplateResources: async (args, requestId) =>
+    JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
+  esfMap: async (args, requestId) =>
+    JSON.parse(await transport("esf_map", JSON.stringify(args), requestId)) as EsfMapResult,
+  esfMapBuild: async (args, requestId) =>
+    JSON.parse(await transport("esf_map_build", JSON.stringify(args), requestId)) as EsfMapBuildResult,
+  esfMapSlotTemplates: async (args, requestId) =>
+    JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   nativeStatus: async (args, requestId) =>

@@ -84,5 +84,6 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::unit_viewer::commands());
     commands.extend(crate::ancillaries::commands());
     commands.extend(crate::buildings::commands());
+    commands.extend(crate::esf_map::commands());
     commands
 }

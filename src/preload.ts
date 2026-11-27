@@ -546,7 +546,10 @@ const api = {
     pendingEdits?: AncillariesEditState,
   ): Promise<AncillariesDetailResponse> => ipcRenderer.invoke("getAncillariesDetail", enabledMods, key, pendingEdits),
   getEsfMap: (enabledMods: Mod[], campaignName?: string): Promise<EsfMapResponse> =>
-    ipcRenderer.invoke("getEsfMap", enabledMods, campaignName),
+    // The main process answers with the backend's JSON text (the payload is large); failures are plain objects.
+    ipcRenderer
+      .invoke("getEsfMap", enabledMods, campaignName)
+      .then((response: unknown) => parseBackendJson<EsfMapResponse>(response)!),
   searchInsidePacks: (searchTerm: string, mods: Mod[]) => ipcRenderer.send("searchInsidePacks", searchTerm, mods),
   setPackSearchResults: (callback: (event: Electron.IpcRendererEvent, packNames: string[]) => void) =>
     ipcRenderer.on("setPackSearchResults", callback),

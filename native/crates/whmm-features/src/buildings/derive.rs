@@ -864,6 +864,39 @@ pub fn resolve_max_building_slot_count(data: &BuiltBuildingsData, primary_buildi
         .map(|row| row.active_slot_count)
 }
 
+/// A chain bound to more settlement types than this is a special building kept through conversion, not a site's own
+/// settlement chain (`MAX_SITE_CHAIN_SETTLEMENT_TYPES`).
+const MAX_SITE_CHAIN_SETTLEMENT_TYPES: usize = 2;
+
+/// `resolveRegionSettlementSiteTypes`: the settlement types a region's site can take: those bound to a settlement chain
+/// its primary slot can hold, sorted by the compat collation.
+pub fn resolve_region_settlement_site_types(data: &BuiltBuildingsData, campaign: &str, region: &str) -> Vec<String> {
+    let primary: Vec<RegionSlot> = data
+        .region_slot_templates
+        .get(&format!("{campaign}|{region}"))
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter(|slot| slot.slot_type == "primary")
+        .cloned()
+        .collect();
+    let chains = collect_chains_for_slot_templates(data, &primary, false);
+    let mut types: Vec<String> = Vec::new();
+    for chain in chains.candidate_chains.iter() {
+        let bound: Vec<&SettlementTypeBinding> =
+            data.settlement_type_bindings.get(chain).map_or(&[][..], Vec::as_slice).iter().filter(|b| !b.exclude).collect();
+        if bound.len() > MAX_SITE_CHAIN_SETTLEMENT_TYPES {
+            continue;
+        }
+        for binding in bound {
+            if !types.contains(&binding.settlement_type) {
+                types.push(binding.settlement_type.clone());
+            }
+        }
+    }
+    types.sort_by(|a, b| collation::compare(a, b));
+    types
+}
+
 /// `resolveCulturesWithoutChains`: the cultures this query would leave with an empty board; horde boards only. Derived
 /// by running the query once per culture (choosing a culture clears the subculture, faction and settlement type).
 pub fn resolve_cultures_without_chains(data: &BuiltBuildingsData, query: &BuildingsRegionQuery) -> Vec<String> {
