@@ -132,6 +132,15 @@ function getDataSize(data: SchemaField[]): number {
   }
   return size;
 }
+/** StringU8 payload: u16 LE UTF-8 byte length followed by the UTF-8 bytes. */
+const encodeStringU8Payload = (value: string): Buffer => {
+  const bytes = Buffer.from(value, "utf8");
+  if (bytes.length > 0xffff) throw new Error(`StringU8 value is too long: ${bytes.length} bytes`);
+  const lengthBuffer = Buffer.allocUnsafe(2);
+  lengthBuffer.writeUInt16LE(bytes.length, 0);
+  return Buffer.concat([lengthBuffer, bytes]);
+};
+
 export async function typeToBuffer(type: SCHEMA_FIELD_TYPE, value: PlainPackDataTypes): Promise<Buffer> {
   switch (type) {
     case "Boolean":
@@ -161,11 +170,7 @@ export async function typeToBuffer(type: SCHEMA_FIELD_TYPE, value: PlainPackData
       break;
     case "StringU8":
       {
-        const len = (value as string).length;
-        const strLenView = new DataView(new ArrayBuffer(2));
-        strLenView.setInt16(0, Number(len), true);
-        const strLenBuffer = Buffer.from(strLenView.buffer);
-        return Buffer.concat([strLenBuffer, Buffer.from(value as string, "ascii")]);
+        return encodeStringU8Payload(value as string);
       }
       break;
     case "OptionalStringU8":
@@ -175,11 +180,7 @@ export async function typeToBuffer(type: SCHEMA_FIELD_TYPE, value: PlainPackData
         strLenView.setUint8(0, doesExist ? 1 : 0);
         const itExistsBuffer = Buffer.from(strLenView.buffer);
         if (itExistsBuffer && doesExist) {
-          const len = (value as string).length;
-          const strLenView = new DataView(new ArrayBuffer(2));
-          strLenView.setInt16(0, Number(len), true);
-          const strLenBuffer = Buffer.from(strLenView.buffer);
-          return Buffer.concat([itExistsBuffer, strLenBuffer, Buffer.from(value as string, "ascii")]);
+          return Buffer.concat([itExistsBuffer, encodeStringU8Payload(value as string)]);
         }
         return itExistsBuffer;
       }
@@ -355,14 +356,14 @@ export function getFieldSize(value: string, type: SCHEMA_FIELD_TYPE): number {
       break;
     case "StringU8":
       {
-        return (value as string).length + 2;
+        return Buffer.byteLength(value as string, "utf8") + 2;
       }
       break;
     case "OptionalStringU8":
       {
         const stringVal = value as string;
         if (stringVal == "") return 1;
-        return stringVal.length + 2 + 1;
+        return Buffer.byteLength(stringVal, "utf8") + 2 + 1;
       }
       break;
     case "F32":

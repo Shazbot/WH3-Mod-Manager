@@ -13,6 +13,15 @@ const GUID_MARKER = Buffer.from([0xfd, 0xfe, 0xfc, 0xff]);
 const VERSION_MARKER = Buffer.from([0xfc, 0xfd, 0xfe, 0xff]);
 const fatalUtf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
+/** GUI decode: UTF-8, falling back to Latin-1 for bytes older writers emitted as one byte per char. */
+const decodeLegacyGuiStringU8 = (bytes: Buffer): string => {
+  try {
+    return fatalUtf8Decoder.decode(bytes);
+  } catch {
+    return bytes.toString("latin1");
+  }
+};
+
 const requireBytes = (buffer: Buffer, position: number, size: number, type: string): void => {
   if (!Number.isSafeInteger(position) || position < 0 || !Number.isSafeInteger(size) || size < 0) {
     throw new Error(`Invalid ${type} range at ${position} with length ${size}`);
@@ -39,7 +48,7 @@ export const parseTypeBufferExact = (
     requireBytes(buffer, at + 2, length, "StringU8 data");
     fields.push({ type: "Int16", val: length });
     const bytes = buffer.subarray(at + 2, at + 2 + length);
-    fields.push({ type: "String", val: legacyGuiEncoding ? bytes.toString("ascii") : fatalUtf8Decoder.decode(bytes) });
+    fields.push({ type: "String", val: legacyGuiEncoding ? decodeLegacyGuiStringU8(bytes) : fatalUtf8Decoder.decode(bytes) });
     return { fields, nextPosition: at + 2 + length };
   };
 
@@ -108,8 +117,18 @@ export const serializeSchemaFieldToBuffer = (schemaField: SchemaField): Buffer =
   }
 
   const parts: Buffer[] = [];
-  for (const field of schemaField.fields) {
+  // StringU8 / OptionalStringU8: the Int16 length is always derived from the String's UTF-8 bytes.
+  const isU8String = schemaField.type === "StringU8" || schemaField.type === "OptionalStringU8";
+  for (const [fieldIndex, field] of schemaField.fields.entries()) {
     const value = field.val;
+    if (isU8String && field.type === "Int16" && schemaField.fields[fieldIndex + 1]?.type === "String") {
+      const byteLength = Buffer.byteLength(String(schemaField.fields[fieldIndex + 1].val ?? ""), "utf8");
+      if (byteLength > 0xffff) throw new Error(`${schemaField.type} value is too long: ${byteLength} bytes`);
+      const data = Buffer.allocUnsafe(2);
+      data.writeUInt16LE(byteLength, 0);
+      parts.push(data);
+      continue;
+    }
     switch (field.type) {
       case "UInt8":
       case "Int8": {

@@ -10,6 +10,8 @@ import type { AmendedSchemaField, DBVersion, Field, SCHEMA_FIELD_TYPE } from "..
 /** A cell's value as the grid and the buildings edit model both hold it. */
 export type TableCellValue = string | number | boolean;
 
+const utf8Length = (s: string): number => new TextEncoder().encode(s).length;
+
 const buildFieldValues = (fieldType: SCHEMA_FIELD_TYPE, value: string | number | boolean): Field[] => {
   switch (fieldType) {
     case "Boolean":
@@ -19,7 +21,7 @@ const buildFieldValues = (fieldType: SCHEMA_FIELD_TYPE, value: string | number |
     case "StringU8": {
       const stringValue = String(value);
       return [
-        { type: "Int16", val: stringValue.length },
+        { type: "Int16", val: utf8Length(stringValue) },
         { type: "String", val: stringValue },
       ];
     }
@@ -30,7 +32,7 @@ const buildFieldValues = (fieldType: SCHEMA_FIELD_TYPE, value: string | number |
       }
       return [
         { type: "Int8", val: 1 },
-        { type: "Int16", val: stringValue.length },
+        { type: "Int16", val: utf8Length(stringValue) },
         { type: "String", val: stringValue },
       ];
     }
