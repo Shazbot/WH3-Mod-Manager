@@ -8,6 +8,7 @@ pub mod db;
 pub mod js;
 pub mod lua_check;
 pub mod pack;
+pub mod pack_write;
 pub mod search_text;
 pub mod vanilla_db_cache;
 pub mod vanilla_loc_cache;

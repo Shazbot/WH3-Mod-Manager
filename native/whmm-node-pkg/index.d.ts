@@ -89,6 +89,43 @@ export function rewriteDbTableWithSchema(
   patchesJson: string,
 ): Buffer;
 export function rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
+/** S4a: from-scratch DB table from `{ schema, rows, preamble?, guid?, version?, tableFlag? }` JSON. */
+export function encodeDbTableNative(tableJson: string): Buffer;
+/** S4a: from-scratch LOC table from `{ rows: [[key, text, tooltip]] }` JSON. */
+export function encodeLocTableNative(tableJson: string): Buffer;
+/** S4a parity hook: GUI parse (Latin-1 fallback) then GUI serialize. */
+export function reencodeDbTableGuiNative(buf: Buffer, schemaJson: string): Buffer;
+export function reencodeLocTableGuiNative(buf: Buffer): Buffer;
+export interface PackAdditionInput {
+  name: string;
+  bytes: Buffer;
+  isCompressed: boolean;
+  fileNameHash?: number | null;
+}
+export interface PackWriteOptionsInput {
+  replaceDuplicates?: boolean | null;
+  removedFileNames?: string[] | null;
+  dependencyPacks?: string[] | null;
+  /** "mod" or "movie". */
+  packType?: string | null;
+  maxIndexBytes?: number | null;
+}
+/** `rewritePackFromIndex`: writes `outputPath` directly. */
+export function rewritePackNative(
+  outputPath: string,
+  sourcePackPath: string,
+  game: string,
+  additions: PackAdditionInput[],
+  options?: PackWriteOptionsInput | null,
+): void;
+/** `writePack` (GUI save): new sorted pack, or temp file + rename append when `sourcePackPath` is set. */
+export function writePackNative(
+  path: string,
+  game: string,
+  sourcePackPath: string | null | undefined,
+  additions: PackAdditionInput[],
+  options?: PackWriteOptionsInput | null,
+): void;
 /** Benchmark hook: parse in Rust and return only the cell count. */
 export function countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchema, table: string): number;
 /** Vanilla DB cache (M6): one db.pack entry, already ordered by TypeScript (ICU collation). */

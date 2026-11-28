@@ -6,6 +6,21 @@ import type { CorePack } from "../packCore/types";
 
 export type NativeMode = "off" | "on";
 
+export interface NativePackAdditionInput {
+  name: string;
+  bytes: Buffer;
+  isCompressed: boolean;
+  fileNameHash?: number | null;
+}
+
+export interface NativePackWriteOptions {
+  replaceDuplicates?: boolean | null;
+  removedFileNames?: string[] | null;
+  dependencyPacks?: string[] | null;
+  packType?: "mod" | "movie" | null;
+  maxIndexBytes?: number | null;
+}
+
 export interface NativeCancelToken {
   cancel(): void;
   readonly cancelled: boolean;
@@ -194,6 +209,24 @@ export interface NativeBinding {
   ): Buffer;
   rewriteLocTableNative(buf: Buffer, patchesJson: string): Buffer;
   countDbTableCellsWithSchema(buf: Buffer, schema: NativeSchemaHandle, table: string): number;
+  encodeDbTableNative(tableJson: string): Buffer;
+  encodeLocTableNative(tableJson: string): Buffer;
+  reencodeDbTableGuiNative(buf: Buffer, schemaJson: string): Buffer;
+  reencodeLocTableGuiNative(buf: Buffer): Buffer;
+  rewritePackNative(
+    outputPath: string,
+    sourcePackPath: string,
+    game: string,
+    additions: NativePackAdditionInput[],
+    options?: NativePackWriteOptions | null,
+  ): void;
+  writePackNative(
+    path: string,
+    game: string,
+    sourcePackPath: string | null | undefined,
+    additions: NativePackAdditionInput[],
+    options?: NativePackWriteOptions | null,
+  ): void;
   checkXmlFiles(files: NativeXmlFileInput[]): NativeXmlCheckResult[];
   checkLuaFiles(texts: string[]): NativeLuaCheckResult[];
   removeFactionsFromStartposFile(

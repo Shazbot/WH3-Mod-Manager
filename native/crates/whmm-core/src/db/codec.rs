@@ -72,23 +72,49 @@ fn le32(buf: &[u8], at: usize) -> [u8; 4] {
     [buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]
 }
 
-fn read_string_u8(buf: &[u8], at: usize) -> Result<(String, usize), DbError> {
+/// How `StringU8` bytes and loose flags are read. `Gui` mirrors `parseTypeBuffer` in `packFileSerializer.ts`
+/// (`{ strict: false, legacyGuiEncoding: true }`): Latin-1 fallback for invalid UTF-8, any Boolean byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParseMode {
+    Strict,
+    Gui,
+}
+
+/// `decodeLegacyGuiStringU8`: strict UTF-8 (BOM kept), else Latin-1.
+pub fn decode_legacy_gui_string_u8(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_string(),
+        Err(_) => bytes.iter().map(|b| char::from(*b)).collect(),
+    }
+}
+
+fn read_string_u8(buf: &[u8], at: usize, mode: ParseMode) -> Result<(String, usize), DbError> {
     require(buf, at, 2, "StringU8 length")?;
     let len = le16(buf, at) as usize;
     require(buf, at + 2, len, "StringU8 data")?;
+    let bytes = &buf[at + 2..at + 2 + len];
+    if mode == ParseMode::Gui {
+        return Ok((decode_legacy_gui_string_u8(bytes), at + 2 + len));
+    }
     // Strict UTF-8, BOM kept: same acceptance set as TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).
-    let s = std::str::from_utf8(&buf[at + 2..at + 2 + len]).map_err(|_| DbError(INVALID_UTF8.to_string()))?;
+    let s = std::str::from_utf8(bytes).map_err(|_| DbError(INVALID_UTF8.to_string()))?;
     Ok((s.to_string(), at + 2 + len))
 }
 
 /// Port of `parseTypeBufferExact` (strict, UTF-8). Returns the value and the next position.
 pub fn parse_field(buf: &[u8], pos: usize, ty: &FieldType) -> Result<(CellValue, usize), DbError> {
+    parse_field_mode(buf, pos, ty, ParseMode::Strict)
+}
+
+/// `parse_field` with an explicit mode. In `Gui` mode an `OptionalStringU8` flag above 1 is still an error
+/// (the TS GUI keeps the raw flag byte, which `CellValue` cannot hold; such a cell must stay `RowCell::Original`).
+pub fn parse_field_mode(buf: &[u8], pos: usize, ty: &FieldType, mode: ParseMode) -> Result<(CellValue, usize), DbError> {
     let name = ty.name();
     match ty {
         FieldType::Boolean => {
             require(buf, pos, 1, name)?;
             let v = buf[pos];
-            if v > 1 {
+            if v > 1 && mode == ParseMode::Strict {
                 return err(format!("Invalid Boolean value {v} at {pos}"));
             }
             Ok((CellValue::Boolean(v), pos + 1))
@@ -106,7 +132,7 @@ pub fn parse_field(buf: &[u8], pos: usize, ty: &FieldType) -> Result<(CellValue,
             Ok((CellValue::StringU16(units), pos + 2 + byte_len))
         }
         FieldType::StringU8 => {
-            let (s, next) = read_string_u8(buf, pos)?;
+            let (s, next) = read_string_u8(buf, pos, mode)?;
             Ok((CellValue::StringU8(s), next))
         }
         FieldType::OptionalStringU8 => {
@@ -116,7 +142,7 @@ pub fn parse_field(buf: &[u8], pos: usize, ty: &FieldType) -> Result<(CellValue,
                 return err(format!("Invalid OptionalStringU8 flag {exists} at {pos}"));
             }
             if exists == 1 {
-                let (s, next) = read_string_u8(buf, pos + 1)?;
+                let (s, next) = read_string_u8(buf, pos + 1, mode)?;
                 Ok((CellValue::OptionalStringU8(Some(s)), next))
             } else {
                 Ok((CellValue::OptionalStringU8(None), pos + 1))
@@ -197,11 +223,20 @@ pub fn parse_db_table(buf: &[u8], schema: &DbVersion) -> Result<ParsedTable, DbE
 /// `game` is the optional `context.game` that TypeScript appends to the version mismatch error.
 pub fn parse_db_table_ctx(buf: &[u8], schema: &DbVersion, game: Option<&str>) -> Result<ParsedTable, DbError> {
     let preamble = read_preamble(buf)?;
-    parse_rows(buf, preamble, schema, game)
+    parse_rows(buf, preamble, schema, game, ParseMode::Strict)
 }
 
-fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&str>) -> Result<ParsedTable, DbError> {
-    if let Some(v) = preamble.version {
+/// The GUI parse: rows are read under `schema` without the version-match and row-fit checks (the GUI selects the
+/// version itself and reads `rowCount` rows), with Latin-1 fallback for `StringU8`. Unlike the GUI, a table that
+/// fails part way is an error instead of a partial table.
+pub fn parse_db_table_gui(buf: &[u8], schema: &DbVersion) -> Result<ParsedTable, DbError> {
+    let preamble = read_preamble(buf)?;
+    parse_rows(buf, preamble, schema, None, ParseMode::Gui)
+}
+
+fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&str>, mode: ParseMode) -> Result<ParsedTable, DbError> {
+    let strict = mode == ParseMode::Strict;
+    if let Some(v) = preamble.version.filter(|_| strict) {
         if v != schema.version {
             let ctx = game.map(|g| format!(" for {g}")).unwrap_or_default();
             return err(format!("DB table declares version {v}, but explicit schema version {} was provided{ctx}", schema.version));
@@ -213,7 +248,7 @@ fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&
     // None means NaN in TypeScript, which makes the fit check below false.
     let minimum: Option<usize> = schema.fields.iter().try_fold(0usize, |sum, f| f.field_type.min_bytes().map(|n| sum + n));
     let data_position = preamble.data_position();
-    if let Some(min) = minimum {
+    if let Some(min) = minimum.filter(|_| strict) {
         if min > 0 && (preamble.row_count as f64) > (buf.len() - data_position) as f64 / min as f64 {
             return err(format!("DB row count {} cannot fit in the remaining payload", preamble.row_count));
         }
@@ -224,7 +259,7 @@ fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&
         let mut cells = Vec::with_capacity(schema.fields.len());
         for (field_index, field) in schema.fields.iter().enumerate() {
             let start = position;
-            let (value, next) = parse_field(buf, position, &field.field_type)?;
+            let (value, next) = parse_field_mode(buf, position, &field.field_type, mode)?;
             position = next;
             cells.push(Cell { field_index, range: start..position, value });
         }
@@ -246,6 +281,15 @@ pub fn loc_version() -> DbVersion {
 /// (flag byte plus everything after the row-count field's header), so positions inside error
 /// messages match; cell ranges are then shifted back onto `buf`.
 pub fn parse_loc_table(buf: &[u8]) -> Result<ParsedTable, DbError> {
+    parse_loc_table_mode(buf, ParseMode::Strict)
+}
+
+/// `parse_loc_table` with the GUI reading rules (loc has no `StringU8`, so only the Boolean byte differs).
+pub fn parse_loc_table_gui(buf: &[u8]) -> Result<ParsedTable, DbError> {
+    parse_loc_table_mode(buf, ParseMode::Gui)
+}
+
+fn parse_loc_table_mode(buf: &[u8], mode: ParseMode) -> Result<ParsedTable, DbError> {
     require(buf, 0, 14, "LOC header")?;
     if buf[0] != 0xff || buf[1] != 0xfe {
         return err("LOC header has no FF FE marker");
@@ -261,7 +305,9 @@ pub fn parse_loc_table(buf: &[u8]) -> Result<ParsedTable, DbError> {
     let mut synthetic = Vec::with_capacity(buf.len() - 9);
     synthetic.push(buf[5]);
     synthetic.extend_from_slice(&buf[10..]);
-    let mut parsed = parse_db_table(&synthetic, &loc_version())?;
+    let loc = loc_version();
+    let preamble = read_preamble(&synthetic)?;
+    let mut parsed = parse_rows(&synthetic, preamble, &loc, None, mode)?;
     let shift = |r: &Range<usize>| r.start + 9..r.end + 9;
     for cell in parsed.rows.iter_mut().flatten() {
         cell.range = shift(&cell.range);
@@ -271,15 +317,13 @@ pub fn parse_loc_table(buf: &[u8]) -> Result<ParsedTable, DbError> {
     Ok(parsed)
 }
 
-fn node_range_error(max: usize, received: usize) -> DbError {
-    DbError(format!("The value of \"value\" is out of range. It must be >= 0 and <= {max}. Received {received}"))
-}
 
 /// Appends the bytes `serializeSchemaFieldToBuffer` writes for a field of type `ty`.
 pub fn serialize_cell(ty: &FieldType, value: &CellValue, out: &mut Vec<u8>) -> Result<(), DbError> {
-    fn string_u8(s: &str, out: &mut Vec<u8>) -> Result<(), DbError> {
+    // The u16 length is the UTF-8 byte length (TS master: `${type} value is too long: N bytes`).
+    fn string_u8(ty: &str, s: &str, out: &mut Vec<u8>) -> Result<(), DbError> {
         if s.len() > 0xffff {
-            return Err(node_range_error(0xffff, s.len()));
+            return err(format!("{ty} value is too long: {} bytes", s.len()));
         }
         out.extend_from_slice(&(s.len() as u16).to_le_bytes());
         out.extend_from_slice(s.as_bytes());
@@ -292,11 +336,11 @@ pub fn serialize_cell(ty: &FieldType, value: &CellValue, out: &mut Vec<u8>) -> R
         (FieldType::I64, CellValue::I64(v)) => out.extend_from_slice(&v.to_le_bytes()),
         (FieldType::F32, CellValue::F32(v)) => out.extend_from_slice(&v.to_le_bytes()),
         (FieldType::F64, CellValue::F64(v)) => out.extend_from_slice(&v.to_le_bytes()),
-        (FieldType::StringU8, CellValue::StringU8(s)) => string_u8(s, out)?,
+        (FieldType::StringU8, CellValue::StringU8(s)) => string_u8("StringU8", s, out)?,
         (FieldType::OptionalStringU8, CellValue::OptionalStringU8(None)) => out.push(0),
         (FieldType::OptionalStringU8, CellValue::OptionalStringU8(Some(s))) => {
             out.push(1);
-            string_u8(s, out)?;
+            string_u8("OptionalStringU8", s, out)?;
         }
         (FieldType::StringU16, CellValue::StringU16(units)) => {
             if units.len() > 0xffff {
@@ -407,5 +451,83 @@ pub fn patch_cells(src: &[u8], table: &ParsedTable, schema: &DbVersion, patches:
         }
     }
     out.extend_from_slice(&src[table.trailing.clone()]);
+    Ok(out)
+}
+
+/// What precedes the row count of a from-scratch DB table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DbHeader {
+    /// Verbatim preamble bytes (markers and flag, everything before the row count); wins over the other fields.
+    /// This is what the GUI writes for a table it parsed (`dbPreamble`).
+    pub preamble: Option<Vec<u8>>,
+    /// GUID as UTF-16 code units. TS never builds a GUID, it only keeps `dbPreamble`; pack GUIDs are UTF-16 text.
+    pub guid: Option<Vec<u16>>,
+    /// Version marker and i32, written when set (GUI: `packFile.version`).
+    pub version: Option<i32>,
+    /// The table flag byte after the markers (TS writes 1).
+    pub table_flag: u8,
+}
+
+impl Default for DbHeader {
+    fn default() -> Self {
+        Self { preamble: None, guid: None, version: None, table_flag: 1 }
+    }
+}
+
+fn write_row_count_value(count: usize, out: &mut Vec<u8>) -> Result<(), DbError> {
+    if count > 0x7fff_ffff {
+        return err("DB table row count exceeds the format limit");
+    }
+    out.extend_from_slice(&(count as i32).to_le_bytes());
+    Ok(())
+}
+
+/// From-scratch DB table, byte-identical to `serializePackFileDataToBuffer` / `serializeDbTable` for a table
+/// without trailing bytes. Rows must match the schema width (messages from `serializeDbTable`).
+pub fn encode_db_table(header: &DbHeader, schema: &DbVersion, rows: &[Vec<CellValue>]) -> Result<Vec<u8>, DbError> {
+    if schema.fields.is_empty() && !rows.is_empty() {
+        return err("Cannot serialize rows with an empty schema");
+    }
+    for (row_index, row) in rows.iter().enumerate() {
+        if row.len() != schema.fields.len() {
+            return err(format!("Row {row_index} has {} fields; schema requires {}", row.len(), schema.fields.len()));
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(p) = &header.preamble {
+        out.extend_from_slice(p);
+    } else {
+        if let Some(guid) = &header.guid {
+            if guid.len() > i16::MAX as usize {
+                return err(format!("DB GUID is too long: {}", guid.len()));
+            }
+            out.extend_from_slice(&GUID_MARKER);
+            out.extend_from_slice(&(guid.len() as u16).to_le_bytes());
+            for u in guid {
+                out.extend_from_slice(&u.to_le_bytes());
+            }
+        }
+        if let Some(version) = header.version {
+            out.extend_from_slice(&VERSION_MARKER);
+            out.extend_from_slice(&version.to_le_bytes());
+        }
+        out.push(header.table_flag);
+    }
+    write_row_count_value(rows.len(), &mut out)?;
+    for row in rows {
+        for (cell, field) in row.iter().zip(&schema.fields) {
+            serialize_cell(&field.field_type, cell, &mut out)?;
+        }
+    }
+    Ok(out)
+}
+
+/// From-scratch LOC table: `FF FE 'LOC' 00`, version 1, row count, then key, text, tooltip per row.
+pub fn encode_loc_table(rows: &[Vec<CellValue>]) -> Result<Vec<u8>, DbError> {
+    let schema = loc_version();
+    let mut out = vec![0xff, 0xfe, 0x4c, 0x4f, 0x43, 0x00];
+    out.extend_from_slice(&1i32.to_le_bytes());
+    let body = encode_db_table(&DbHeader { preamble: Some(Vec::new()), ..DbHeader::default() }, &schema, rows)?;
+    out.extend_from_slice(&body);
     Ok(out)
 }

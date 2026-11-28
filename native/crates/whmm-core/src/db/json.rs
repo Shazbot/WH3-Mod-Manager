@@ -300,3 +300,88 @@ pub fn rewrite_loc_table_patched(buf: &[u8], patches_json: &str) -> Result<Vec<u
     let table = parse_loc_table(buf)?;
     patch_cells(buf, &table, &schema, &patches_from_json(patches_json, &schema)?)
 }
+
+pub fn base64_decode(text: &str) -> Result<Vec<u8>, DbError> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let mut acc = 0u32;
+    let mut bits = 0u32;
+    for c in text.bytes() {
+        if c == b'=' {
+            break;
+        }
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return err("Invalid base64 value"),
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Ok(out)
+}
+
+fn rows_from_json(v: Option<&Value>, types: &[FieldType]) -> Result<Vec<Vec<CellValue>>, DbError> {
+    let rows = v.and_then(Value::as_array).ok_or_else(|| DbError("Invalid rows JSON".into()))?;
+    rows.iter()
+        .enumerate()
+        .map(|(row_index, row)| {
+            let cells = row.as_array().ok_or_else(|| DbError("Invalid rows JSON".into()))?;
+            if cells.len() != types.len() {
+                return err(format!("Row {row_index} has {} fields; schema requires {}", cells.len(), types.len()));
+            }
+            cells.iter().zip(types).map(|(cell, ty)| cell_value_from_json(ty, cell)).collect()
+        })
+        .collect()
+}
+
+/// `encodeDbTableNative` input: `{ schema: DBVersion, rows: [[value]], preamble?: base64, guid?: string,
+/// version?: number, tableFlag?: number }` with the patch value encodings.
+pub fn encode_db_table_json(json: &str) -> Result<Vec<u8>, DbError> {
+    let doc: Value = serde_json::from_str(json).map_err(|e| DbError(format!("Invalid table JSON: {e}")))?;
+    let schema_text = doc.get("schema").map(Value::to_string).unwrap_or_default();
+    let schema = DbVersion::from_json(&schema_text)?;
+    let types: Vec<FieldType> = schema.fields.iter().map(|f| f.field_type.clone()).collect();
+    let rows = rows_from_json(doc.get("rows"), &types)?;
+    let mut header = DbHeader::default();
+    if let Some(p) = doc.get("preamble").and_then(Value::as_str) {
+        header.preamble = Some(base64_decode(p)?);
+    }
+    header.guid = doc.get("guid").and_then(Value::as_str).map(|g| g.encode_utf16().collect());
+    header.version = doc.get("version").and_then(Value::as_i64).map(|v| v as i32);
+    if let Some(f) = doc.get("tableFlag").and_then(Value::as_u64) {
+        header.table_flag = f as u8;
+    }
+    encode_db_table(&header, &schema, &rows)
+}
+
+/// `encodeLocTableNative` input: `{ rows: [[key, text, tooltip]] }`.
+pub fn encode_loc_table_json(json: &str) -> Result<Vec<u8>, DbError> {
+    let doc: Value = serde_json::from_str(json).map_err(|e| DbError(format!("Invalid table JSON: {e}")))?;
+    let types: Vec<FieldType> = loc_version().fields.iter().map(|f| f.field_type.clone()).collect();
+    encode_loc_table(&rows_from_json(doc.get("rows"), &types)?)
+}
+
+fn gui_rows(table: &ParsedTable) -> Vec<Vec<CellValue>> {
+    table.rows.iter().map(|r| r.iter().map(|c| c.value.clone()).collect()).collect()
+}
+
+/// The GUI round trip: GUI parse (`parseTypeBuffer` rules), then the GUI serialize (`dbPreamble` kept
+/// verbatim, trailing bytes dropped). Test and parity hook.
+pub fn reencode_db_table_gui(buf: &[u8], schema: &DbVersion) -> Result<Vec<u8>, DbError> {
+    let table = parse_db_table_gui(buf, schema)?;
+    let header = DbHeader { preamble: Some(buf[..table.preamble.bytes_len].to_vec()), ..DbHeader::default() };
+    encode_db_table(&header, schema, &gui_rows(&table))
+}
+
+pub fn reencode_loc_table_gui(buf: &[u8]) -> Result<Vec<u8>, DbError> {
+    let table = parse_loc_table_gui(buf)?;
+    encode_loc_table(&gui_rows(&table))
+}

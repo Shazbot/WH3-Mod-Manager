@@ -664,6 +664,43 @@ pub fn rewrite_loc_table_native<'env>(env: &'env Env, buf: Buffer, patches_json:
     })
 }
 
+/// S4a: from-scratch DB table. `table_json` is `{ schema, rows, preamble?, guid?, version?, tableFlag? }` (value
+/// encodings as for patches). Parity surface; nothing in production uses it yet.
+#[napi]
+pub fn encode_db_table_native<'env>(env: &'env Env, table_json: String) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::encode_db_table_json(&table_json).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+/// S4a: from-scratch LOC table from `{ rows: [[key, text, tooltip]] }`.
+#[napi]
+pub fn encode_loc_table_native<'env>(env: &'env Env, table_json: String) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::encode_loc_table_json(&table_json).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+/// S4a parity hook: GUI parse (Latin-1 fallback, loose Boolean) then the GUI serialize of a DB table.
+#[napi]
+pub fn reencode_db_table_gui_native<'env>(env: &'env Env, buf: Buffer, schema_json: String) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::reencode_db_table_gui(buf.as_ref(), &schema_from_json(&schema_json)?).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
+/// S4a parity hook: GUI parse then serialize of a LOC table.
+#[napi]
+pub fn reencode_loc_table_gui_native<'env>(env: &'env Env, buf: Buffer) -> Result<BufferSlice<'env>> {
+    guarded(|| {
+        let out = db::reencode_loc_table_gui(buf.as_ref()).map_err(db_err)?;
+        BufferSlice::copy_from(env, &out)
+    })
+}
+
 /// Benchmark hook: parses with version selection and returns only the cell count (nothing is marshalled).
 #[napi]
 pub fn count_db_table_cells_with_schema(buf: Buffer, schema: &NativeSchema, table: String) -> Result<f64> {
@@ -1304,4 +1341,95 @@ impl NativeBackend {
     pub fn command_names(&self) -> Result<Vec<String>> {
         guarded(|| Ok(self.backend.command_names()))
     }
+}
+
+// ---- Pack writer (S4a) ----
+
+use whmm_core::pack_write::{self, PackType, PackWriteEntry, RewriteOptions};
+
+#[napi(object)]
+pub struct PackAdditionInput {
+    pub name: String,
+    pub bytes: Buffer,
+    pub is_compressed: bool,
+    pub file_name_hash: Option<u32>,
+}
+
+#[napi(object)]
+pub struct PackWriteOptionsInput {
+    pub replace_duplicates: Option<bool>,
+    pub removed_file_names: Option<Vec<String>>,
+    pub dependency_packs: Option<Vec<String>>,
+    /// `"mod"` or `"movie"`.
+    pub pack_type: Option<String>,
+    pub max_index_bytes: Option<f64>,
+}
+
+fn write_options(o: Option<PackWriteOptionsInput>) -> Result<(RewriteOptions, Option<f64>)> {
+    let Some(o) = o else { return Ok((RewriteOptions::default(), None)) };
+    let pack_type = match o.pack_type.as_deref() {
+        None => None,
+        Some("mod") => Some(PackType::Mod),
+        Some("movie") => Some(PackType::Movie),
+        Some(other) => return Err(Error::new(Status::InvalidArg, format!("Unsupported pack type: {other}"))),
+    };
+    Ok((
+        RewriteOptions {
+            replace_duplicates: o.replace_duplicates.unwrap_or(false),
+            removed_file_names: o.removed_file_names.unwrap_or_default(),
+            dependency_packs: o.dependency_packs.unwrap_or_default(),
+            pack_type,
+        },
+        o.max_index_bytes,
+    ))
+}
+
+fn additions_from(inputs: Vec<PackAdditionInput>) -> Vec<PackWriteEntry> {
+    inputs
+        .into_iter()
+        .map(|a| {
+            let mut e = PackWriteEntry::buffer(a.name, a.bytes.to_vec(), a.is_compressed);
+            e.file_name_hash = a.file_name_hash;
+            e
+        })
+        .collect()
+}
+
+/// `rewritePackFromIndex`: reads the index of `source_pack_path`, writes `output_path` directly (no temp file),
+/// retained entries copied raw, `additions` appended. Parity surface; sync.
+#[napi]
+pub fn rewrite_pack_native(
+    output_path: String,
+    source_pack_path: String,
+    game: String,
+    additions: Vec<PackAdditionInput>,
+    options: Option<PackWriteOptionsInput>,
+) -> Result<()> {
+    guarded(|| {
+        let (opts, max_index) = write_options(options)?;
+        let reader = open_reader(&source_pack_path, &game, max_index)?;
+        pack_write::rewrite_pack_from_index(&output_path, reader.index(), additions_from(additions), &opts).map_err(pack_err)
+    })
+}
+
+/// `writePack` (GUI save): a new sorted pack when `source_pack_path` is null, otherwise an append rewrite through
+/// a temp file next to `path` renamed over it. No-op when there are no additions and nothing removed.
+#[napi]
+pub fn write_pack_native(
+    path: String,
+    game: String,
+    source_pack_path: Option<String>,
+    additions: Vec<PackAdditionInput>,
+    options: Option<PackWriteOptionsInput>,
+) -> Result<()> {
+    guarded(|| {
+        let (opts, max_index) = write_options(options)?;
+        let pack_game = PackGame::from_id(&game)
+            .ok_or_else(|| Error::new(Status::InvalidArg, format!("Unsupported pack game: {game}")))?;
+        let reader = match &source_pack_path {
+            Some(p) => Some(open_reader(p, &game, max_index)?),
+            None => None,
+        };
+        pack_write::write_pack_gui(&path, pack_game, additions_from(additions), reader.as_ref(), &opts).map_err(pack_err)
+    })
 }

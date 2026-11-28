@@ -183,7 +183,7 @@ fn rewrite_and_patch() {
     assert_eq!(msg(rewrite_rows(&buf, &t, &s, &[vec![RowCell::Original(0..1)]])), "Row 0 has 1 cells; schema requires 2");
     assert_eq!(
         msg(rewrite_rows(&buf, &t, &s, &[vec![RowCell::Value(CellValue::I32(1)), RowCell::Value(CellValue::StringU8("a".repeat(70000)))]])),
-        "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received 70000"
+        "StringU8 value is too long: 70000 bytes"
     );
     let long = CellValue::StringU16(vec![0; 70000]);
     let mut o = Vec::new();
@@ -385,4 +385,150 @@ proptest! {
         }
         let _ = parse_loc_table(&buf);
     }
+}
+
+// ---- S4a: from-scratch encoder and GUI parse ----
+
+fn rows_of(types: &[FieldType], t: &ParsedTable) -> Vec<Vec<CellValue>> {
+    let _ = types;
+    t.rows.iter().map(|r| r.iter().map(|c| c.value.clone()).collect()).collect()
+}
+
+#[test]
+fn encode_db_table_round_trips_every_type() {
+    let types = [
+        FieldType::Boolean,
+        FieldType::I16,
+        FieldType::I32,
+        FieldType::I64,
+        FieldType::F32,
+        FieldType::F64,
+        FieldType::StringU8,
+        FieldType::OptionalStringU8,
+        FieldType::OptionalStringU8,
+        FieldType::StringU16,
+        FieldType::ColourRGB,
+    ];
+    let s = schema(&types);
+    let rows = vec![
+        vec![
+            CellValue::Boolean(1),
+            CellValue::I16(-5),
+            CellValue::I32(i32::MIN),
+            CellValue::I64(i64::MAX),
+            CellValue::F32(1.5),
+            CellValue::F64(-0.25),
+            CellValue::StringU8("h\u{e9}llo \u{4e16}\u{754c}".into()),
+            CellValue::OptionalStringU8(None),
+            CellValue::OptionalStringU8(Some("\u{feff}bom".into())),
+            CellValue::StringU16("\u{4e16}x".encode_utf16().collect()),
+            CellValue::I32(7),
+        ],
+        vec![
+            CellValue::Boolean(0),
+            CellValue::I16(0),
+            CellValue::I32(0),
+            CellValue::I64(-1),
+            CellValue::F32(0.0),
+            CellValue::F64(0.0),
+            CellValue::StringU8(String::new()),
+            CellValue::OptionalStringU8(Some(String::new())),
+            CellValue::OptionalStringU8(None),
+            CellValue::StringU16(vec![0xd800]),
+            CellValue::I32(-1),
+        ],
+    ];
+    for header in [
+        DbHeader::default(),
+        DbHeader { version: Some(7), ..DbHeader::default() },
+        DbHeader { guid: Some("abc".encode_utf16().collect()), version: Some(7), table_flag: 1, preamble: None },
+    ] {
+        let bytes = encode_db_table(&header, &s, &rows).unwrap();
+        let parsed = parse_db_table(&bytes, &s).unwrap();
+        assert_eq!(rows_of(&types, &parsed), rows);
+        assert_eq!(parsed.preamble.version, header.version);
+        assert_eq!(parsed.preamble.row_count, 2);
+        assert!(parsed.trailing.is_empty());
+        let again = encode_db_table(&DbHeader { preamble: Some(bytes[..parsed.preamble.bytes_len].to_vec()), ..DbHeader::default() }, &s, &rows).unwrap();
+        assert_eq!(again, bytes);
+    }
+    // Layout of the plain header: version marker, version, flag 1, row count.
+    let bytes = encode_db_table(&DbHeader { version: Some(7), ..DbHeader::default() }, &schema(&[FieldType::I32]), &[vec![CellValue::I32(9)]]).unwrap();
+    assert_eq!(bytes, [0xfc, 0xfd, 0xfe, 0xff, 7, 0, 0, 0, 1, 1, 0, 0, 0, 9, 0, 0, 0]);
+    // A GUID is the marker, the UTF-16 unit count and the units.
+    let g = encode_db_table(&DbHeader { guid: Some(vec![0x41]), ..DbHeader::default() }, &schema(&[]), &[]).unwrap();
+    assert_eq!(g, [0xfd, 0xfe, 0xfc, 0xff, 1, 0, 0x41, 0, 1, 0, 0, 0, 0]);
+}
+
+#[test]
+fn encode_db_table_errors() {
+    let s = schema(&[FieldType::I32, FieldType::StringU8]);
+    assert_eq!(msg(encode_db_table(&DbHeader::default(), &s, &[vec![CellValue::I32(1)]])), "Row 0 has 1 fields; schema requires 2");
+    assert_eq!(msg(encode_db_table(&DbHeader::default(), &schema(&[]), &[vec![]])), "Cannot serialize rows with an empty schema");
+    // The length is in UTF-8 bytes: 32768 two-byte chars do not fit, 65535 ASCII bytes do.
+    let wide = CellValue::StringU8("\u{e9}".repeat(32768));
+    assert_eq!(msg(encode_db_table(&DbHeader::default(), &s, &[vec![CellValue::I32(1), wide]])), "StringU8 value is too long: 65536 bytes");
+    let ok = CellValue::StringU8("a".repeat(65535));
+    assert!(encode_db_table(&DbHeader::default(), &s, &[vec![CellValue::I32(1), ok]]).is_ok());
+    let opt = schema(&[FieldType::OptionalStringU8]);
+    assert_eq!(
+        msg(encode_db_table(&DbHeader::default(), &opt, &[vec![CellValue::OptionalStringU8(Some("a".repeat(65536)))]])),
+        "OptionalStringU8 value is too long: 65536 bytes"
+    );
+    assert_eq!(
+        msg(encode_db_table(&DbHeader::default(), &s, &[vec![CellValue::I16(1), CellValue::StringU8(String::new())]])),
+        "Value does not match DB field type I32"
+    );
+}
+
+#[test]
+fn encode_loc_table_round_trips() {
+    let rows = vec![
+        vec![CellValue::StringU16("key_a".encode_utf16().collect()), CellValue::StringU16("T\u{e4}xt \u{1f600}".encode_utf16().collect()), CellValue::Boolean(1)],
+        vec![CellValue::StringU16(vec![]), CellValue::StringU16(vec![0xdc00]), CellValue::Boolean(0)],
+    ];
+    let bytes = encode_loc_table(&rows).unwrap();
+    assert_eq!(&bytes[..14], &[0xff, 0xfe, 0x4c, 0x4f, 0x43, 0x00, 1, 0, 0, 0, 2, 0, 0, 0]);
+    let parsed = parse_loc_table(&bytes).unwrap();
+    assert_eq!(rows_of(&[], &parsed), rows);
+    assert_eq!(parsed.preamble.row_count, 2);
+    assert_eq!(encode_loc_table(&[]).unwrap(), [0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(reencode_loc_table_gui(&bytes).unwrap(), bytes);
+}
+
+#[test]
+fn gui_parse_falls_back_to_latin1_and_keeps_original_bytes() {
+    let s = schema(&[FieldType::StringU8, FieldType::Boolean]);
+    // "caf\xe9" is invalid UTF-8; the second row holds a Boolean byte of 2 (strict rejects it).
+    let body = [4, 0, b'c', b'a', b'f', 0xe9, 1, 3, 0, 0xe4, 0xb8, 0x96, 2];
+    let buf = table_bytes(None, 1, 2, &body);
+    assert_eq!(msg(parse_db_table(&buf, &s)), "The encoded data was not valid for encoding utf-8");
+    let t = parse_db_table_gui(&buf, &s).unwrap();
+    assert_eq!(t.rows[0][0].value, CellValue::StringU8("caf\u{e9}".into()));
+    assert_eq!(t.rows[1][0].value, CellValue::StringU8("\u{4e16}".into()));
+    assert_eq!(t.rows[1][1].value, CellValue::Boolean(2));
+    // Untouched cells keep their bytes through rewrite_rows; re-encoding the Latin-1 text writes UTF-8.
+    let originals: Vec<Vec<RowCell>> = t.rows.iter().map(|r| r.iter().map(|c| RowCell::Original(c.range.clone())).collect()).collect();
+    assert_eq!(rewrite_rows(&buf, &t, &s, &originals).unwrap(), buf);
+    let re = reencode_db_table_gui(&buf, &s).unwrap();
+    assert_ne!(re, buf);
+    assert_eq!(&re[5..5 + 7], &[5, 0, b'c', b'a', b'f', 0xc3, 0xa9]);
+    assert_eq!(decode_legacy_gui_string_u8(&[0xff, 0xfe]), "\u{ff}\u{fe}");
+    assert_eq!(decode_legacy_gui_string_u8(&[0xef, 0xbb, 0xbf, b'a']), "\u{feff}a");
+}
+
+#[test]
+fn encode_json_bridge() {
+    let json = r#"{"schema":{"version":3,"fields":[{"name":"a","field_type":"I32","is_key":true},{"name":"b","field_type":"OptionalStringU8","is_key":false}]},
+        "rows":[[5,"x"],[6,null]],"version":3,"guid":"g"}"#;
+    let bytes = encode_db_table_json(json).unwrap();
+    let s = schema(&[FieldType::I32, FieldType::OptionalStringU8]);
+    let mut s3 = s.clone();
+    s3.version = 3;
+    let t = parse_db_table(&bytes, &s3).unwrap();
+    assert_eq!(t.preamble.version, Some(3));
+    assert_eq!(t.rows.len(), 2);
+    assert_eq!(base64_decode("AQID").unwrap(), [1, 2, 3]);
+    let loc = encode_loc_table_json(r#"{"rows":[["k","v",1]]}"#).unwrap();
+    assert_eq!(parse_loc_table(&loc).unwrap().rows.len(), 1);
 }
