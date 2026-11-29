@@ -12,7 +12,7 @@ whmm-search = { path = "../whmm-search" }
 whmm-features = { path = "../whmm-features" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip as in whmm-core; never preserve_order.
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive", "function"] }
 # Applies serde attributes (rename_all, tag...) to the specta type graph; the exporter below needs it.
 specta-serde = "=0.0.15"

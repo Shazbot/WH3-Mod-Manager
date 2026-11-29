@@ -234,6 +234,80 @@ pub fn parse_db_table_gui(buf: &[u8], schema: &DbVersion) -> Result<ParsedTable,
     parse_rows(buf, preamble, schema, None, ParseMode::Gui)
 }
 
+/// A GUI-parsed table that may have stopped early (see [`parse_db_table_gui_partial`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartialTable {
+    /// The preamble and the rows that were read completely; `trailing` starts where the last complete row ends.
+    pub table: ParsedTable,
+    /// Why reading stopped before `row_count` rows, with the message of the failing cell. `None` for a complete table.
+    pub error: Option<DbError>,
+}
+
+/// The GUI parse that keeps what it read: like [`parse_db_table_gui`] but a row that fails part way ends the table
+/// instead of failing it. `rows` holds the complete rows read before the failure (the failing row's cells are
+/// dropped, as `chunkSchemaIntoRows` drops a short trailing row in the TypeScript view) and `error` says why it
+/// stopped. Only an unreadable preamble is an `Err`.
+///
+/// One more difference from [`parse_db_table_gui`]: an `OptionalStringU8` flag above 1 is not an error. The TypeScript
+/// GUI keeps the raw flag byte and reads no string, which `CellValue` cannot hold, so the cell is
+/// `OptionalStringU8(None)` whose one byte `range` still holds the raw flag.
+pub fn parse_db_table_gui_partial(buf: &[u8], schema: &DbVersion) -> Result<PartialTable, DbError> {
+    let preamble = read_preamble(buf)?;
+    let position = preamble.data_position();
+    Ok(read_rows_partial(buf, preamble, schema, position))
+}
+
+/// `readLoc`'s reading of a loc file (header marker bytes checked, the version field not), keeping the rows read
+/// before a failure like [`parse_db_table_gui_partial`]. A bad header is an `Err` (`readLoc` skips such a file).
+pub fn parse_loc_table_gui_partial(buf: &[u8]) -> Result<PartialTable, DbError> {
+    if buf.len() < 14 {
+        return err("LOC header is truncated");
+    }
+    if buf[0] != 0xff || buf[1] != 0xfe {
+        return err("LOC header has no FF FE marker");
+    }
+    if buf[2..5] != *b"LOC" {
+        return err("LOC header marker is invalid");
+    }
+    let row_count = i32::from_le_bytes(le32(buf, 10));
+    let preamble = Preamble { guid: None, version: Some(i32::from_le_bytes(le32(buf, 6))), bytes_len: 10, row_count: row_count.max(0) };
+    Ok(read_rows_partial(buf, preamble, &loc_version(), 14))
+}
+
+fn read_rows_partial(buf: &[u8], preamble: Preamble, schema: &DbVersion, start: usize) -> PartialTable {
+    let mut position = start;
+    let mut rows: Vec<Vec<Cell>> = Vec::new();
+    let mut error = None;
+    if !schema.fields.is_empty() {
+        rows.reserve((preamble.row_count as usize).min(buf.len() / schema.fields.iter().filter_map(|f| f.field_type.min_bytes()).sum::<usize>().max(1)));
+        'rows: for _ in 0..preamble.row_count {
+            let mut cells = Vec::with_capacity(schema.fields.len());
+            let mut next_position = position;
+            for (field_index, field) in schema.fields.iter().enumerate() {
+                let at = next_position;
+                if field.field_type == FieldType::OptionalStringU8 && at < buf.len() && buf[at] > 1 {
+                    cells.push(Cell { field_index, range: at..at + 1, value: CellValue::OptionalStringU8(None) });
+                    next_position = at + 1;
+                    continue;
+                }
+                match parse_field_mode(buf, at, &field.field_type, ParseMode::Gui) {
+                    Ok((value, next)) => {
+                        cells.push(Cell { field_index, range: at..next, value });
+                        next_position = next;
+                    }
+                    Err(e) => {
+                        error = Some(e);
+                        break 'rows;
+                    }
+                }
+            }
+            position = next_position;
+            rows.push(cells);
+        }
+    }
+    PartialTable { table: ParsedTable { preamble, rows, trailing: position..buf.len() }, error }
+}
+
 fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&str>, mode: ParseMode) -> Result<ParsedTable, DbError> {
     let strict = mode == ParseMode::Strict;
     if let Some(v) = preamble.version.filter(|_| strict) {

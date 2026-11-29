@@ -393,3 +393,14 @@ The toggle mod, `ovn_araby.pack`, holds no startpos and no campaign map asset (i
 
 Phases of `esf_map` for combi with all 14 mods (ms): plan 28 to 40, built (reads, payload, PNG encode, image and cache writes) 1,850 to 2,040, decorate 70 to 80 (370 after a model change). The disk cache hit costs the plan plus about 100 ms (zstd, one parse of the payload for the decoration).
 
+## Open-pack read commands (S4b-1)
+
+Windows, 2026-11-29. The benchmark opened the largest stored DB table in `!scm_totn.pack` (3,236 MiB, 10,589 files). The table occupied 34,919 bytes in the pack and the Rust view occupied 1.1 MiB as JSON.
+
+| Request | TypeScript read and view | Rust open and view |
+| --- | ---: | ---: |
+| First open | 19 ms | 12 ms (6 + 6) |
+| Repeat | 13 ms | 7–8 ms (3 + 4–5) |
+
+TypeScript JSON serialization took 5 ms per request and parsing the Rust response took 3 ms. These runs used the existing OS file cache. The TypeScript repeat reread the pack, and the Rust repeat reused the reader and parsed table. S4c will compare the wired GUI against the existing retained-view path.
+

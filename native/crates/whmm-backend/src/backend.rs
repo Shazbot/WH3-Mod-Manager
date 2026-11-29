@@ -57,6 +57,8 @@ pub(crate) struct Shared {
     pub(crate) buildings: crate::buildings::BuildingsState,
     /// The cached campaign map (S3e).
     pub(crate) esf_map: crate::esf_map::EsfMapState,
+    /// Open packs of the pack viewer (S4b-1).
+    pub(crate) packs: crate::packs::PackRegistry,
     // App state / more caches / open packs go here.
 }
 
@@ -103,6 +105,7 @@ impl Backend {
                 ancillaries: Default::default(),
                 buildings: Default::default(),
                 esf_map: Default::default(),
+                packs: Default::default(),
             }),
         }
     }
@@ -158,6 +161,7 @@ impl Backend {
         shared.buildings.clear();
         shared.esf_map.clear();
         shared.caches.clear();
+        shared.packs.clear();
     }
 
     /// Requests cancellation of an in-flight request. Unknown ids are ignored.

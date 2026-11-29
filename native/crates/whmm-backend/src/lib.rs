@@ -11,6 +11,8 @@ mod error;
 mod esf_map;
 pub mod events;
 pub mod log_bridge;
+mod pack_view;
+mod packs;
 mod registry;
 mod search;
 mod skills;

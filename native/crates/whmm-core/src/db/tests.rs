@@ -532,3 +532,86 @@ fn encode_json_bridge() {
     let loc = encode_loc_table_json(r#"{"rows":[["k","v",1]]}"#).unwrap();
     assert_eq!(parse_loc_table(&loc).unwrap().rows.len(), 1);
 }
+
+// ---- GUI partial parse (S4b-1) ----
+
+#[test]
+fn gui_partial_keeps_complete_rows_and_reports_the_failing_cell() {
+    let s = schema(&[FieldType::I32, FieldType::StringU8]);
+    // two complete rows, a third with its string cut short
+    let mut body = Vec::new();
+    for (n, text) in [(1i32, "a"), (2, "bc")] {
+        body.extend_from_slice(&n.to_le_bytes());
+        body.extend_from_slice(&(text.len() as u16).to_le_bytes());
+        body.extend_from_slice(text.as_bytes());
+    }
+    body.extend_from_slice(&3i32.to_le_bytes());
+    body.extend_from_slice(&5u16.to_le_bytes());
+    body.extend_from_slice(b"xy");
+    let buf = table_bytes(Some(7), 1, 4, &body);
+    let partial = parse_db_table_gui_partial(&buf, &s).unwrap();
+    assert_eq!(partial.table.rows.len(), 2);
+    assert_eq!(partial.table.rows[1][1].value, CellValue::StringU8("bc".into()));
+    assert!(partial.error.unwrap().0.contains("Truncated StringU8 data"));
+    // the strict GUI parse fails the whole table
+    assert!(parse_db_table_gui(&buf, &s).is_err());
+    // trailing starts after the last complete row
+    assert_eq!(partial.table.trailing.start, buf.len() - 4 - 2 - 2);
+}
+
+#[test]
+fn gui_partial_complete_table_has_no_error_and_matches_the_gui_parse() {
+    let s = schema(&[FieldType::Boolean, FieldType::OptionalStringU8, FieldType::I64]);
+    let mut body = Vec::new();
+    body.extend_from_slice(&[1, 0]);
+    body.extend_from_slice(&5i64.to_le_bytes());
+    body.extend_from_slice(&[0, 1, 2, 0, b'h', b'i']);
+    body.extend_from_slice(&(-7i64).to_le_bytes());
+    let buf = table_bytes(None, 0, 2, &body);
+    let partial = parse_db_table_gui_partial(&buf, &s).unwrap();
+    let full = parse_db_table_gui(&buf, &s).unwrap();
+    assert!(partial.error.is_none());
+    assert_eq!(partial.table, full);
+}
+
+#[test]
+fn gui_partial_keeps_an_optional_flag_above_one_raw() {
+    let s = schema(&[FieldType::OptionalStringU8, FieldType::I16]);
+    let buf = table_bytes(None, 0, 1, &[7, 9, 0]);
+    let partial = parse_db_table_gui_partial(&buf, &s).unwrap();
+    assert!(partial.error.is_none());
+    let row = &partial.table.rows[0];
+    assert_eq!(row[0].value, CellValue::OptionalStringU8(None));
+    assert_eq!(buf[row[0].range.start], 7);
+    assert_eq!(row[1].value, CellValue::I16(9));
+    assert!(parse_db_table_gui(&buf, &s).is_err());
+}
+
+#[test]
+fn gui_partial_preamble_failure_is_an_error() {
+    assert!(parse_db_table_gui_partial(&[1, 2], &schema(&[FieldType::I32])).is_err());
+}
+
+#[test]
+fn loc_partial_follows_read_loc() {
+    let mut buf = vec![0xff, 0xfe, b'L', b'O', b'C', 0, 9, 0, 0, 0, 3, 0, 0, 0];
+    for (k, t) in [("k1", "one"), ("k2", "two")] {
+        for s in [k, t] {
+            buf.extend_from_slice(&(s.len() as u16).to_le_bytes());
+            for u in s.encode_utf16() {
+                buf.extend_from_slice(&u.to_le_bytes());
+            }
+        }
+        buf.push(1);
+    }
+    // third row cut after its key
+    buf.extend_from_slice(&1u16.to_le_bytes());
+    buf.extend_from_slice(&[b'z', 0]);
+    let partial = parse_loc_table_gui_partial(&buf).unwrap();
+    // the version field (9 here) is not checked, only the marker bytes are
+    assert_eq!(partial.table.rows.len(), 2);
+    assert!(partial.error.is_some());
+    assert_eq!(partial.table.rows[1][1].value, CellValue::StringU16("two".encode_utf16().collect()));
+    buf[0] = 0;
+    assert!(parse_loc_table_gui_partial(&buf).is_err());
+}

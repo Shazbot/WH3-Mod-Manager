@@ -46,6 +46,15 @@ export type AdditionalUiEffectData = {
 	effectState?: string | null,
 };
 
+/**  TypeScript `AmendedSchemaField`; documents the shape of `schemaFields` (serialised from the parsed table). */
+export type AmendedSchemaField = {
+	name: string,
+	resolvedKeyValue: string,
+	type: string,
+	fields: ViewField[],
+	isKey?: boolean | null,
+};
+
 export type AncillariesBuildArgs = {
 	/**  Game id (`wh3`, `wh2`, ...). */
 	game: string,
@@ -686,6 +695,18 @@ export type Culture = {
 	name: string,
 };
 
+export type DbFieldView = {
+	name: string,
+	field_type: string,
+	is_key: boolean,
+	default_value: string,
+	is_filename: boolean,
+	is_reference: string[] | null,
+	description: string,
+	ca_order: number | null,
+	is_bitwise: number | null,
+};
+
 export type DbIdentity = {
 	game: string,
 	dbPackPath: string,
@@ -722,6 +743,12 @@ export type DbResult = {
 	value: string,
 	matchStart: number,
 	matchEnd: number,
+};
+
+/**  TypeScript `DBVersion` (the schema's own JSON; unlisted fields are passed through). */
+export type DbVersionView = {
+	version: number,
+	fields: DbFieldView[],
 };
 
 /**  Pilot event of `dev_ticker`. */
@@ -1058,6 +1085,11 @@ export type NodeRequirement = {
  */
 export type Num = number | null;
 
+export type PackClosed = {
+	/**  Whether the pack was open. */
+	closed: boolean,
+};
+
 /**  `PackCollisions` plus `loadWarnings`. */
 export type PackCollisions = {
 	packFileCollisions: PackFileCollision[],
@@ -1079,6 +1111,11 @@ export type PackFileCollision = {
 	areSameSize: boolean,
 };
 
+export type PackFilesListArgs = {
+	path: string,
+	game: string,
+};
+
 export type PackIndexIdentityArgs = {
 	game: string,
 	dataFolder: string,
@@ -1096,6 +1133,67 @@ export type PackIndexIdentityInfo = {
 	packCount: number | null,
 };
 
+export type PackOpenArgs = {
+	path: string,
+	/**  Game id (`wh3`, ...): the pack format. */
+	game: string,
+};
+
+export type PackOpenResult = {
+	packName: string,
+	packPath: string,
+	/**  Every file name of the pack in `readPack` order. */
+	tables: string[],
+};
+
+export type PackPathArgs = {
+	path: string,
+};
+
+export type PackReadFileArgs = {
+	path: string,
+	game: string,
+	fileName: string,
+	/**  Also return the bytes (base64). Default false. */
+	wantBytes?: boolean,
+	/**  Also return the text (`decodePackedTextBuffer`). Default false. */
+	wantText?: boolean,
+};
+
+export type PackReadFileResult = {
+	/**  `false` when the pack has no such file (matched exactly, else case and slash insensitively). */
+	found: boolean,
+	/**  The file's name in the pack. */
+	name?: string | null,
+	/**  The decompressed size. */
+	size?: number | null,
+	bytesBase64?: string | null,
+	text?: string | null,
+};
+
+/**  `PackRowsForSave`: `rowsByTable` maps a table name (`__loc__` for locs) to rows of `column -> resolved value`. */
+export type PackRowsForSave = {
+	fileNames: string[],
+	rowsByTable: { [key in string]: { [key in string]: string }[] },
+};
+
+export type PackRowsForSaveArgs = {
+	path: string,
+	game: string,
+	schemaPath: string,
+	/**  Table names (`main_units_tables`), without folders. */
+	tables: string[],
+	includeLocs: boolean,
+};
+
+export type PackSelector = 
+/**  A `DBTable`: every file whose name starts with `<dbFolder>\<dbName>\<dbSubname>`. */
+{ kind: "table"; dbName: string; dbSubname: string; 
+/**  Absent means the live `db` folder; `""` is a loc one folder deep. */
+dbFolder?: string | null } | 
+/**  The file with exactly this name. */
+{ kind: "file"; fileName: string };
+
 export type PackTableCollision = {
 	firstPackName: string,
 	secondPackName: string,
@@ -1103,6 +1201,66 @@ export type PackTableCollision = {
 	secondFileName: string,
 	key: string,
 	value: string,
+};
+
+export type PackViewArgs = {
+	path: string,
+	game: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+	/**  The table to parse; none gives the pack's file list only. */
+	selector?: PackSelector | null,
+	getLocs?: boolean,
+	/**
+	 *  The vanilla DB cache (`WDBC`). Used when `path` is the pack the cache was built from, the selector names one
+	 *  existing table and no locs are asked for; any problem with it falls back to parsing the pack.
+	 */
+	vanillaDbCachePath?: string | null,
+};
+
+/**  TypeScript `PackViewData`. */
+export type PackViewData = {
+	packName: string,
+	packPath: string,
+	tables: string[],
+	packedFiles: { [key in string]: PackedFileView },
+};
+
+/**
+ *  The `pack_view` result: `PackViewData` as JSON text (serialised on the worker thread), or `null` where TypeScript's
+ *  `getPackViewData` returns `undefined` (a selected file has no schema for the viewer).
+ */
+export type PackViewJson = {
+	packName: string,
+	packPath: string,
+	tables: string[],
+	packedFiles: { [key in string]: PackedFileView },
+} | null;
+
+/**
+ *  A `PackedFile` as the viewer receives it. Key order is the TypeScript object's: the index fields, then (for a table
+ *  parsed from the pack) `guid`, `version`, `dbPreamble`, then `schemaFields` and `tableSchema`.
+ */
+export type PackedFileView = {
+	name: string,
+	file_size: number,
+	/**  A JSON number (JavaScript's `Number`; packs stay far below 2^53 bytes). */
+	start_pos: number | null,
+	is_compressed: boolean,
+	file_name_hash?: number | null,
+	guid?: string | null,
+	version?: number | null,
+	/**  The preamble bytes as a number array (TypeScript has a `Buffer`, which structured clone turns into a typed array). */
+	dbPreamble?: number[] | null,
+	schemaFields: AmendedSchemaField[],
+	tableSchema: DbVersionView,
+	/**
+	 *  New. Set when the table could not be read completely: why reading stopped. The rows listed are those read
+	 *  before that point; the file must not be edited from this view.
+	 */
+	parseError?: string | null,
+	/**  New. `true` exactly when `parseError` is set. */
+	readOnly?: boolean | null,
 };
 
 /**
@@ -2421,6 +2579,15 @@ export type VariantDetails = {
 	superLowPolyFilename: string,
 };
 
+/**  TypeScript `Field`. */
+export type ViewField = {
+	type: string,
+	/**  A number, or a string for the string types. `NaN` and the infinities are `null` (JSON has no such numbers). */
+	val: ViewFieldValue | null,
+};
+
+export type ViewFieldValue = number | null | string;
+
 /**  One enabled mod. */
 export type VisualsModArg = {
 	path: string,
@@ -2500,6 +2667,13 @@ export const COMMAND_NAMES = [
   "esf_map_slot_templates",
   "global_search",
   "native_status",
+  "pack_close",
+  "pack_files_list",
+  "pack_invalidate",
+  "pack_open",
+  "pack_read_file",
+  "pack_rows_for_save",
+  "pack_view",
   "skills_build",
   "skills_editor_data",
   "skills_query",
@@ -2558,6 +2732,13 @@ export interface Commands {
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
+  packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
+  packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
+  packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
+  packOpen(args: PackOpenArgs, requestId?: string): Promise<PackOpenResult>;
+  packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
+  packRowsForSave(args: PackRowsForSaveArgs, requestId?: string): Promise<PackRowsForSave>;
+  packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
@@ -2632,6 +2813,20 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
+  packClose: async (args, requestId) =>
+    JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
+  packFilesList: async (args, requestId) =>
+    JSON.parse(await transport("pack_files_list", JSON.stringify(args), requestId)) as string[],
+  packInvalidate: async (args, requestId) =>
+    JSON.parse(await transport("pack_invalidate", JSON.stringify(args), requestId)) as PackClosed,
+  packOpen: async (args, requestId) =>
+    JSON.parse(await transport("pack_open", JSON.stringify(args), requestId)) as PackOpenResult,
+  packReadFile: async (args, requestId) =>
+    JSON.parse(await transport("pack_read_file", JSON.stringify(args), requestId)) as PackReadFileResult,
+  packRowsForSave: async (args, requestId) =>
+    JSON.parse(await transport("pack_rows_for_save", JSON.stringify(args), requestId)) as PackRowsForSave,
+  packView: async (args, requestId) =>
+    JSON.parse(await transport("pack_view", JSON.stringify(args), requestId)) as PackViewJson,
   skillsBuild: async (args, requestId) =>
     JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
   skillsEditorData: async (args, requestId) =>
