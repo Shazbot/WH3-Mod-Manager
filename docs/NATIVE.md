@@ -719,7 +719,7 @@ The campaign map's data (`loadEsfMapData`, the handler's decoration, the startpo
 
 ## S4a: pack writer and from-scratch DB/LOC encoders (`whmm-core`)
 
-Building blocks for moving the GUI pack viewer/editor save path into `whmm-backend` (S4b/S4c). **Nothing in production uses them yet**; the napi exports are a parity and test surface, like `NativePackReader`.
+The GUI pack viewer uses these core writers through the staging and save commands. The direct napi exports provide a parity and test surface, like `NativePackReader`.
 
 **`whmm-core/src/pack_write.rs`** (pure std). Port of `writeRawPack`, `rewritePackFromIndex`, `packWriteMetadata` (`src/packCore/packFile.ts`) and of the GUI save semantics of `writePack` (`src/packFileSerializer.ts`).
 - `write_raw_pack(path, &[PackWriteEntry], &PackWriteMetadata)`: positional streaming write. An entry is `WriteData::Buffer(bytes)` or `WriteData::Source { path, start_pos, file_size }` (raw copy in 1 MiB chunks, source files opened once per path) plus `is_compressed` and `file_name_hash`. All validation (byteMask `& ~0x47`, ref count, entry count, names, sizes, filename hash, `Game <id> does not support compressed index entries`, index/dependency size limits, `Invalid pack <out>: dependency index is not null terminated`) runs before the output is created, with the TS error texts and order. Header ints are i32, the dependency count is derived from the dependency bytes (the ref count is only validated), `pack_type` forces mask 3 (mod) or 4 (movie), then the file is truncated to the written length and fsynced.
@@ -746,19 +746,19 @@ Building blocks for moving the GUI pack viewer/editor save path into `whmm-backe
 
 ## S4b-1: open-pack read commands
 
-The Rust backend owns the open-pack read model for the GUI pack viewer. S4c will connect these commands to Electron's existing viewer IPC.
+The Rust backend owns the open-pack read model for the GUI pack viewer. Electron calls these commands through its existing viewer IPC.
 
 - `pack_open` returns the pack name, path, and ordered file names. `pack_files_list` returns just the names. `pack_view` accepts a DB path prefix or exact file name and can include all localisation files. It emits the existing per-cell schema and packed-file fields as JSON on the backend transport. An unavailable TypeScript view (`undefined`) is represented as JSON `null`. The `dbPreamble` byte buffer is represented as a JSON array of bytes.
 - `pack_read_file` resolves the packed file by exact name or the viewer's normalised lookup. It can return base64 bytes, decoded text, or both. Text with a UTF-16LE BOM preserves the original code units, including unpaired surrogates. `pack_rows_for_save` returns the resolved rows of the requested DB tables and optional LOCs, plus the file names, from disk.
 - Reads run on the backend CPU pool. The registry retains one open reader and index per normalised path and reuses them for the same game, file size, and modification time. A changed pack gets a fresh reader and parsed-table cache. Parsed tables are keyed by physical file entry and schema revision. `pack_invalidate` drops the reader and parsed tables so the next read reopens the pack. `pack_close` removes the registry entry. An in-flight read can finish with its own reader, while close or invalidation prevents its open from repopulating the registry.
 - An exact vanilla DB selection can use the WDBC reader. It checks the canonical source path, game, size and modification time, plus the selected table's schema version and column layout. On a cache hit only the exact entry gets rows, as in the TypeScript viewer. Missing, stale, incompatible, or unreadable cache data falls back to the pack.
-- The viewer parser keeps complete rows when a DB or LOC read stops partway through and returns `readOnly: true` with `parseError`. A malformed header can leave no rows to show. A nonstandard optional-string flag is still reported using its original byte. The save milestone will retain the original bytes of unreadable tables.
+- The viewer parser keeps complete rows when a DB or LOC read stops partway through and returns `readOnly: true` with `parseError`. A malformed header can leave no rows to show. A nonstandard optional-string flag is still reported using its original byte. Saves retain the original bytes of unreadable tables.
 
 **Verification.** The 14 profiling mods matched TypeScript on all 4,858 viewer responses and 24 rows-for-save responses. The five largest vanilla tables matched both the TypeScript cache-fed viewer and the direct pack reader on their respective paths. The synthetic fixtures cover partial rows, lone UTF-16 surrogates, a cached selection with a prefix sibling, and direct pack fallback on a stale, mismatched, or damaged cache. See [the benchmark](../native/BENCHMARKS.md#open-pack-read-commands-s4b-1).
 
 ## S4b-2: pack staging and save
 
-The Rust backend keeps pending pack edits in memory. S4c will route the existing Electron editing and save handlers to these commands.
+The Rust backend keeps pending pack edits in memory. Electron routes its existing editing and save handlers to these commands.
 
 - `pack_stage` takes an ordered batch of byte, text, DB/LOC, and delete operations. An invalid operation rejects the whole batch. Byte upserts plus deletions support imports and renames. Packed paths use the existing case- and separator-insensitive key. Returning text to the disk value clears the edit, including when it differs only in line endings.
 - `pack_staging` returns ordered upsert names and byte sizes and the deleted paths. `pack_discard` clears pending edits. `pack_read_file` and `pack_rows_for_save` consult the staging overlay. The table viewer and file list use the disk model alongside the staging metadata.
@@ -768,3 +768,12 @@ The Rust backend keeps pending pack edits in memory. S4c will route the existing
 Existing DB edits supply the game `schemaPath` so the backend can validate the original table against the game schema before applying the submitted fields. Unique row keys let the writer carry unchanged cell bytes across row moves and deletions. A truncated DB or LOC entry rejects table edits. Save commands report `PACK_SOURCE_CHANGED` when the staged source changes and `PACK_TARGET_EXISTS` when a destination already exists and overwrite is disabled.
 
 **Verification.** The synthetic addon tests compare an in-place save byte-for-byte with the TypeScript writer and cover I64 cells across row deletions, lone UTF-16 surrogates, partial tables, batch rollback, text reverts, stale sources, and competing Save As requests. Save As matched TypeScript byte-for-byte for `!b_mixer.pack`. The read parity runs still matched all 14 profiling mods and five vanilla DB tables. See [the benchmark](../native/BENCHMARKS.md#staged-pack-save-s4b-2).
+
+## S4c: Electron pack viewer integration
+
+- Disk table requests use `pack_view` and send its JSON text through the existing viewer IPC. Preload restores the renderer's object shape and preamble bytes. Partial tables display the parse error and disable grid edits. Electron still builds and locates the vanilla cache before Rust serves eligible tables from it.
+- File lists, file previews, and rows-for-save requests use the Rust pack model. Electron retains viewer-specific routing such as selecting the vanilla source pack and preparing image previews.
+- Table and text edits, deletes, copy, rename and import update the Rust staging overlay. Electron publishes the existing staging and saved-file events using compatible snapshots for the viewer. Save and Save As use the atomic writer. `PACK_TARGET_EXISTS` lets Electron prompt for overwrite, including when a destination appears during the save. `PACK_TARGET_LOCKED` triggers the existing `_modified.pack` fallback for in-place saves.
+- The Flow editor's immediate write still saves just its own file. After that write, it rebases the existing Rust staging through one matching text operation. Unrelated pending edits keep their bytes, and a failed match leaves their source stamp in place.
+
+**Verification.** The IPC harness drives the real main handlers, preload, and addon with a simulated Electron transport. It covers DB and text staging, copying bytes from a memory pack, rename, Save, Save As overwrite confirmation, the Flow rebase, and successful and failed reloads. The Windows writer test holds the destination open without delete sharing and verifies the failure leaves its bytes intact. See [the benchmark](../native/BENCHMARKS.md#viewer-ipc-integration-s4c).

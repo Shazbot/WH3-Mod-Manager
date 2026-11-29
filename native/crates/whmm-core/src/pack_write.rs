@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Write};
+use std::path::Path;
 
 use crate::pack::{PackGame, PackIndex, PackReader, ReadAt, PFH_FILENAME_HASH_MASK, PFH_HEADER_SIZE};
 use crate::pack::PackError;
@@ -376,6 +377,7 @@ fn unique_temp(path: &str) -> Result<String, PackError> {
 #[derive(Debug)]
 pub enum PackSaveError {
     TargetExists,
+    TargetLocked(PackError),
     SourceChanged,
     Write(PackError),
 }
@@ -390,7 +392,17 @@ fn publish_without_replace(tmp: &str, path: &str) -> io::Result<()> {
 
 fn publish_temp(tmp: &str, path: &str, overwrite: bool) -> Result<(), PackSaveError> {
     if overwrite {
-        fs::rename(tmp, path).map_err(|e| PackSaveError::Write(io_err(e)))
+        fs::rename(tmp, path).map_err(|e| {
+            // Windows can report access denied, sharing violation or lock violation when a
+            // destination is open without delete sharing. Linux reports EPERM for a denied rename.
+            let blocked = (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
+                || (cfg!(unix) && e.raw_os_error() == Some(1));
+            if blocked && Path::new(path).is_file() {
+                PackSaveError::TargetLocked(io_err(e))
+            } else {
+                PackSaveError::Write(io_err(e))
+            }
+        })
     } else {
         publish_without_replace(tmp, path).map_err(|e| {
             if e.kind() == io::ErrorKind::AlreadyExists {
@@ -420,7 +432,7 @@ fn write_and_publish(
 
 fn write_via_temp(path: &str, write: impl FnOnce(&str) -> Result<(), PackError>) -> Result<(), PackError> {
     write_and_publish(path, true, write, || Ok(())).map_err(|error| match error {
-        PackSaveError::Write(error) => error,
+        PackSaveError::TargetLocked(error) | PackSaveError::Write(error) => error,
         PackSaveError::TargetExists => PackError(format!("Pack file already exists at: {path}")),
         PackSaveError::SourceChanged => PackError("Pack source changed while saving".to_string()),
     })
@@ -543,6 +555,26 @@ mod tests {
         ));
         assert_eq!(fs::read(&target).unwrap(), b"keep this");
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+
+        copy_pack_atomic(&source, &target, true, || Ok(())).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"source bytes");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn staged_publication_reports_a_locked_destination() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = Dir::new("locked-save");
+        let source = dir.file("source.pack");
+        let target = dir.file("target.pack");
+        fs::write(&source, b"source bytes").unwrap();
+        fs::write(&target, b"keep this").unwrap();
+        let lock = OpenOptions::new().read(true).share_mode(1).open(&target).unwrap();
+        assert!(matches!(copy_pack_atomic(&source, &target, true, || Ok(())), Err(PackSaveError::TargetLocked(_))));
+        assert_eq!(fs::read(&target).unwrap(), b"keep this");
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+        drop(lock);
 
         copy_pack_atomic(&source, &target, true, || Ok(())).unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"source bytes");

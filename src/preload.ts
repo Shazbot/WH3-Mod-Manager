@@ -44,6 +44,15 @@ import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "./
 const parseBackendJson = <T>(value: unknown): T | undefined =>
   typeof value === "string" ? (JSON.parse(value) as T) : (value as T | undefined);
 
+const decodePackView = (value: PackViewData | string | undefined): PackViewData | undefined => {
+  const view = parseBackendJson<PackViewData | null>(value);
+  if (!view) return undefined;
+  for (const file of Object.values(view.packedFiles)) {
+    if (Array.isArray(file.dbPreamble)) file.dbPreamble = Buffer.from(file.dbPreamble);
+  }
+  return view;
+};
+
 const createWorkshopStagingRunId = (): string => {
   try {
     if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
@@ -148,7 +157,17 @@ const api = {
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   viewerClosedPack: (packPath: string) => ipcRenderer.send("viewerClosedPack", packPath),
   reloadPackForViewer: (packPath: string): Promise<ReloadPackForViewerResult> =>
-    ipcRenderer.invoke("reloadPackForViewer", packPath),
+    ipcRenderer
+      .invoke("reloadPackForViewer", packPath)
+      .then(
+        ({
+          packData,
+          ...result
+        }: Omit<ReloadPackForViewerResult, "packData"> & { packData?: PackViewData | string }) => {
+          const view = decodePackView(packData);
+          return view ? { ...result, packData: view } : result;
+        },
+      ),
   setViewerActivePack: (packPath: string) => ipcRenderer.send("setViewerActivePack", packPath),
   requestOpenSkillsWindow: (mods: Mod[]) => ipcRenderer.send("requestOpenSkillsWindow", mods),
   requestSkillsData: (mods: Mod[]) => ipcRenderer.send("requestSkillsData", mods),
@@ -387,7 +406,12 @@ const api = {
     callback: (event: Electron.IpcRendererEvent, modLoadOrderRules: Record<string, LoadOrderRule[]>) => void,
   ) => ipcRenderer.on("setModLoadOrderRules", callback),
   setPacksData: (callback: (event: Electron.IpcRendererEvent, packsData: PackViewData[]) => void) =>
-    ipcRenderer.on("setPacksData", callback),
+    ipcRenderer.on("setPacksData", (event, packsData: (PackViewData | string | undefined)[]) =>
+      callback(
+        event,
+        packsData.map(decodePackView).filter((view): view is PackViewData => view !== undefined),
+      ),
+    ),
   applySavedPackData: (callback: (event: Electron.IpcRendererEvent, payload: ApplySavedPackDataPayload) => void) =>
     ipcRenderer.on("applySavedPackData", callback),
   setUnsavedPacksData: (

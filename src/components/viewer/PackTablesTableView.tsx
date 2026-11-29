@@ -2038,7 +2038,8 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
 
   const currentSchema = selectedPackFile?.tableSchema;
   const packName = getPackNameFromPath(packPath) ?? packPath;
-  const canEditTable = isFeaturesForModdersEnabled && !vanillaPackNames.includes(packName);
+  const canEditTable =
+    isFeaturesForModdersEnabled && !vanillaPackNames.includes(packName) && !selectedPackFile?.readOnly;
   const openedTableKey = packedFilePath ? `${packPath}|${packedFilePath}` : "";
 
   const tableCacheKey = useMemo(() => {
@@ -2648,6 +2649,11 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {activePackFile.readOnly && activePackFile.parseError && (
+        <div role="status" className="shrink-0 px-3 py-1 text-sm text-amber-200 bg-gray-800">
+          {activePackFile.parseError}
+        </div>
+      )}
       <div id="packTablesTableParent" className="flex-1 min-h-0 w-full overflow-hidden bg-gray-900">
         <AgGridWrapper
           rowData={filteredData}
@@ -2655,7 +2661,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           columnHeaders={activePreparedTableData.columnHeaders}
           columnWidthHints={activePreparedTableData.columnWidthHints}
           canEditTable={canEditTable}
-          canDeepCloneTable={!isDBCloneTableIgnored(currentDBTableSelection.dbName)}
+          canDeepCloneTable={!activePackFile.readOnly && !isDBCloneTableIgnored(currentDBTableSelection.dbName)}
           onCellValueChangedCallback={handleCellValueChangedCallback}
           onAddRow={canEditTable ? handleAddRow : undefined}
           onDeleteRows={canEditTable ? handleDeleteRows : undefined}

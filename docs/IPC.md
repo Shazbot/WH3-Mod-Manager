@@ -129,6 +129,8 @@ Legend:
 - **S** `requestOpenModInViewer`, `viewerIsReady`, `viewerClosedPack`, `setViewerActivePack`, `getPackData`, `getPackDataWithLocs`, `getTableReferences`
 - **E** `openModInViewer`, `viewerPackChangedOnDisk`, `setPacksData`, `setPacksDataRead`, `setPackDataStore`, `appendPackDataStore`, `setDBNameToDBVersions`, `vanillaDbCacheBuildProgress`
 
+Native disk views travel as JSON text inside `setPacksData` and in the `packData` field of `reloadPackForViewer`. Preload decodes them into the existing `PackViewData` contract, including table preamble bytes and the optional `readOnly` and `parseError` fields.
+
 ### Pack viewer: editing, saving, import and export
 
 - **I** `createNewPack`, `copyPackedFileToPack`, `getPackRowsForSave`, `renamePackedFiles`, `deletePackedFiles`, `renamePackedFilesInPack`, `saveDBTableEdits`, `saveTextPackedFileEdits`, `savePackWithUnsavedFiles`, `savePackAsWithUnsavedFiles`, `selectImportFiles`, `selectImportFolders`, `planPackImportFromDisk`, `applyPackImportFromDisk`, `exportPackedFilesToDirectory`, `writeTextFilesToDirectory`

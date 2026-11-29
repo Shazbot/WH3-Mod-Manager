@@ -74,7 +74,7 @@ interface AppData {
   modsToResubscribeTo: Mod[];
   isViewerReady: boolean;
   areSkillsReady: boolean;
-  queuedViewerData: (PackViewData | undefined)[];
+  queuedViewerData: { packPath: string; data: PackViewData | string }[];
   /** Packs the viewer currently has tabs for, oldest first; replayed when the viewer reloads. */
   openViewerPackPaths: string[];
   /** Which of those is in front, for the native window title. */

@@ -1,0 +1,390 @@
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { deserialize, serialize } from "node:v8";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../../src/native/loader";
+import { compress } from "../../src/native/zstd";
+import type { DBField, DBVersion } from "../../src/packFileTypes";
+import { writeRawPack } from "../../src/packCore/packFile";
+
+const state = vi.hoisted(() => {
+  type Listener = (...args: unknown[]) => unknown;
+  const handlers = new Map<string, Listener>();
+  const listeners = new Map<string, Listener>();
+  const rendererListeners = new Map<string, Listener>();
+  const sent = new Map<string, unknown[]>();
+  const webContents = {
+    isDestroyed: () => false,
+    send: (channel: string, ...args: unknown[]) => {
+      sent.set(channel, args);
+      rendererListeners.get(channel)?.({}, ...deserialize(serialize(args)));
+    },
+  };
+  const event = { sender: webContents, reply: () => undefined };
+  return { handlers, listeners, rendererListeners, sent, webContents, event, userData: "", schemaPath: "" };
+});
+
+vi.mock("electron", () => {
+  const stub = () =>
+    new Proxy(function () {}, {
+      get: (_target, property) => (property === "then" ? undefined : stub()),
+      apply: () => undefined,
+    });
+  return {
+    app: {
+      getPath: () => state.userData,
+      getVersion: () => "0.0.0",
+      getName: () => "wh3mm",
+      getAppPath: () => process.cwd(),
+      getLocale: () => "en-US",
+      isPackaged: false,
+      on: () => undefined,
+      once: () => undefined,
+      whenReady: () => Promise.resolve(),
+      setAppUserModelId: () => undefined,
+    },
+    ipcMain: {
+      removeHandler: (channel: string) => state.handlers.delete(channel),
+      handle: (channel: string, fn: (...args: unknown[]) => unknown) => state.handlers.set(channel, fn),
+      removeAllListeners: (channel: string) => state.listeners.delete(channel),
+      on: (channel: string, fn: (...args: unknown[]) => unknown) => state.listeners.set(channel, fn),
+      once: (channel: string, fn: (...args: unknown[]) => unknown) => state.listeners.set(channel, fn),
+    },
+    ipcRenderer: {
+      invoke: async (channel: string, ...args: unknown[]) => {
+        const handler = state.handlers.get(channel);
+        if (!handler) throw new Error("Missing test IPC handler " + channel);
+        return deserialize(serialize(await handler(state.event, ...args)));
+      },
+      send: (channel: string, ...args: unknown[]) => state.listeners.get(channel)?.(state.event, ...args),
+      on: (channel: string, fn: (...args: unknown[]) => unknown) => state.rendererListeners.set(channel, fn),
+    },
+    webUtils: stub(),
+    BrowserWindow: Object.assign(stub(), { getAllWindows: () => [], getFocusedWindow: () => null }),
+    clipboard: stub(),
+    dialog: stub(),
+    shell: stub(),
+    screen: stub(),
+    Menu: stub(),
+    net: stub(),
+    session: stub(),
+    protocol: stub(),
+    nativeImage: stub(),
+    powerMonitor: stub(),
+    safeStorage: stub(),
+    default: {},
+  };
+});
+
+vi.mock("electron-is-dev", () => ({ default: false }));
+vi.unmock("../../src/packsDataLoader");
+vi.mock("electron-log/preload", () => ({}));
+vi.mock("electron-log/main", () => {
+  const log = {
+    initialize: () => undefined,
+    transports: { file: {}, console: {} },
+    errorHandler: { startCatching: () => undefined },
+    functions: {},
+    scope: () => log,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+    debug: () => undefined,
+    log: () => undefined,
+  };
+  return { default: log };
+});
+vi.mock("../../src/schema", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/schema")>();
+  return { ...original, getSchemaFilePath: () => state.schemaPath };
+});
+
+const table = { dbName: "viewer_ipc_tables", dbSubname: "data" };
+const tablePath = "db\\viewer_ipc_tables\\data";
+const textPath = "script\\preview.lua";
+const keyField: DBField = {
+  name: "key",
+  field_type: "StringU8",
+  is_key: true,
+  default_value: "",
+  is_filename: false,
+  is_reference: null,
+  description: "",
+  ca_order: 0,
+  is_bitwise: 0,
+  enum_values: {},
+};
+const schema: DBVersion = {
+  version: 0,
+  fields: [keyField, { ...keyField, name: "amount", field_type: "I32", is_key: false }],
+};
+
+const openPreload = async () => {
+  vi.stubGlobal("window", {});
+  await import("../../src/preload");
+  return window.api!;
+};
+
+const dbTableBytes = (count: number, amount: number) => {
+  const header = Buffer.alloc(5);
+  header[0] = 1;
+  header.writeInt32LE(count, 1);
+  const rows = Array.from({ length: count }, (_, index) => {
+    const name = Buffer.from("row_" + index);
+    const row = Buffer.alloc(2 + name.length + 4);
+    row.writeUInt16LE(name.length);
+    name.copy(row, 2);
+    row.writeInt32LE(amount, 2 + name.length);
+    return row;
+  });
+  return Buffer.concat([header, ...rows]);
+};
+
+const makeViewer = async (dir: string, rowCount: number) => {
+  state.userData = dir;
+  state.schemaPath = path.join(dir, "schema_wh3.json.zst");
+  const source = path.join(dir, "viewer.pack");
+  await fs.writeFile(
+    state.schemaPath,
+    Buffer.from(
+      await compress(
+        Buffer.from(
+          JSON.stringify({
+            definitions: { [table.dbName]: [schema] },
+          }),
+        ),
+      ),
+    ),
+  );
+  await writeRawPack(
+    source,
+    [
+      { name: tablePath, buffer: dbTableBytes(rowCount, 6) },
+      { name: textPath, buffer: Buffer.from("original\n") },
+    ],
+    {
+      game: "wh3",
+      byteMask: 3,
+      refFileCount: 0,
+      headerBuffer: Buffer.from([255, 255, 255, 127]),
+      dependencies: [],
+    },
+  );
+
+  const { default: appData } = await import("../../src/appData");
+  const { DBNameToDBVersions } = await import("../../src/schema");
+  DBNameToDBVersions.wh3[table.dbName] = [schema];
+  const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
+  appData.currentGame = "wh3";
+  appData.gamesToGameFolderPaths.wh3 = {
+    gamePath: dir,
+    dataFolder: dir,
+    contentFolder: undefined,
+    customModFolders: [],
+    modSourceOrder: ["data", "workshop"],
+  };
+  const main = new Proxy(
+    { webContents: state.webContents, isDestroyed: () => false },
+    {
+      get: (target, key) => Reflect.get(target, key) ?? (() => undefined),
+    },
+  );
+  registerIpcMainListeners(main as never, false);
+  const api = await openPreload();
+  const nextView = () => {
+    const deliver = new Promise<PackViewData>((resolve) => api.setPacksData((_event, [view]) => resolve(view)));
+    api.getPackData(source, table);
+    return deliver;
+  };
+  return { api, source, nextView };
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  for (const map of [state.handlers, state.listeners, state.rendererListeners, state.sent]) map.clear();
+});
+
+describe("viewer pack preload", () => {
+  it("accepts retained object events and restores the native table preamble and parse status", async () => {
+    const api = await openPreload();
+    const legacy = { packName: "old.pack", packPath: "old.pack", tables: [], packedFiles: {} };
+    const native = {
+      packName: "new.pack",
+      packPath: "new.pack",
+      tables: [tablePath],
+      packedFiles: {
+        [tablePath]: {
+          name: tablePath,
+          file_size: 5,
+          start_pos: 32,
+          dbPreamble: [1],
+          readOnly: true,
+          parseError: "Truncated row",
+        },
+      },
+    };
+    const listener = vi.fn();
+    api.setPacksData(listener);
+    state.webContents.send("setPacksData", [legacy, JSON.stringify(native)]);
+    expect(listener).toHaveBeenCalledWith({}, [
+      legacy,
+      { ...native, packedFiles: { [tablePath]: { ...native.packedFiles[tablePath], dbPreamble: Buffer.from([1]) } } },
+    ]);
+    state.handlers.set("reloadPackForViewer", () => ({ success: true, packData: JSON.stringify(native) }));
+    const reloaded = await api.reloadPackForViewer("new.pack");
+    expect(reloaded.packData?.packedFiles[tablePath].dbPreamble).toEqual(Buffer.from([1]));
+  });
+});
+
+describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC", () => {
+  it(
+    "reads native JSON, stages through Rust, then updates the viewer and disk on save",
+    { timeout: 30_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-viewer-ipc-"));
+      try {
+        const { api, source, nextView } = await makeViewer(dir, 2);
+        const { createMainCommands } = await import("../../src/backend/main");
+        const view = await nextView();
+        expect(typeof (state.sent.get("setPacksData")?.[0] as unknown[])[0]).toBe("string");
+        expect(view.packedFiles[tablePath].schemaFields?.[1].fields[0].val).toBe(6);
+        expect(await api.getPackFilesList(source)).toEqual([tablePath, textPath]);
+
+        const edited = view.packedFiles[tablePath];
+        edited.schemaFields![1].fields[0].val = 17;
+        expect(await api.saveDBTableEdits(source, edited)).toMatchObject({ success: true });
+        expect(await api.saveTextPackedFileEdits(source, textPath, "updated\n")).toMatchObject({ success: true });
+        expect((await createMainCommands().packStaging({ path: source })).upserts.map(({ name }) => name)).toEqual([
+          tablePath,
+          textPath,
+        ]);
+        expect(await api.readFileFromPack(source, textPath)).toMatchObject({ success: true, text: "updated\n" });
+        expect((await api.getPackRowsForSave(source, [table.dbName], false)).rowsByTable[table.dbName]).toEqual([
+          { key: "row_0", amount: "17" },
+          { key: "row_1", amount: "6" },
+        ]);
+        expect(await api.savePackWithUnsavedFiles(source)).toMatchObject({ success: true, replacedOriginal: true });
+        expect(await createMainCommands().packStaging({ path: source })).toEqual({ upserts: [], deleted: [] });
+        expect(state.sent.has("applySavedPackData")).toBe(true);
+        expect((await nextView()).packedFiles[tablePath].schemaFields?.[1].fields[0].val).toBe(17);
+
+        const renamed = "script\\renamed.lua";
+        expect(await api.renamePackedFilesInPack(source, [{ originalPath: textPath, newPath: renamed }])).toMatchObject(
+          {
+            success: true,
+          },
+        );
+        expect(await api.readFileFromPack(source, textPath)).toMatchObject({ success: false });
+        expect(await api.readFileFromPack(source, renamed)).toMatchObject({ success: true, text: "updated\n" });
+        const copy = path.join(dir, "copy.pack");
+        await fs.copyFile(source, copy);
+        const originalCopy = await fs.readFile(copy);
+        expect(await api.savePackAsWithUnsavedFiles(source, "copy", dir)).toMatchObject({
+          success: false,
+          alreadyExists: true,
+          savedPath: copy,
+        });
+        expect(await fs.readFile(copy)).toEqual(originalCopy);
+        expect(await api.savePackAsWithUnsavedFiles(source, "copy", dir, true)).toMatchObject({
+          success: true,
+          savedPath: copy,
+        });
+        expect(await api.readFileFromPack(copy, renamed)).toMatchObject({ success: true, text: "updated\n" });
+        expect(await api.readFileFromPack(source, textPath)).toMatchObject({ success: true, text: "updated\n" });
+
+        const memorySource = "memory://viewer-ipc-copy-source";
+        expect(await api.saveTextPackedFileEdits(memorySource, textPath, "snapshot\n")).toMatchObject({
+          success: true,
+        });
+        await createMainCommands().packStage({
+          path: memorySource,
+          game: "wh3",
+          operations: [{ kind: "upsertText", name: textPath, text: "native overlay\n" }],
+        });
+        expect(await api.copyPackedFileToPack(memorySource, textPath, copy)).toMatchObject({ success: true });
+        expect(await api.savePackWithUnsavedFiles(copy)).toMatchObject({ success: true });
+        expect(await api.readFileFromPack(copy, textPath)).toMatchObject({ success: true, text: "native overlay\n" });
+
+        expect(await api.saveTextPackedFileEdits(source, textPath, "pending text\n")).toMatchObject({ success: true });
+        expect(await api.saveNodeFlow("example", '{"nodes":[]}', source)).toMatchObject({ success: true });
+        expect((await createMainCommands().packStaging({ path: source })).upserts).toHaveLength(2);
+        await expect(
+          createMainCommands().packStage({
+            path: source,
+            game: "wh3",
+            rebaseSource: true,
+            operations: [],
+          }),
+        ).rejects.toMatchObject({ code: "INVALID_ARGS" });
+        const immediate = await api.saveFlowToPack(source, "example", '{"nodes":[]}', true);
+        expect(immediate).toMatchObject({ success: true });
+        expect((await createMainCommands().packStaging({ path: source })).upserts.map(({ name }) => name)).toEqual([
+          textPath,
+        ]);
+        expect(await api.savePackWithUnsavedFiles(source)).toMatchObject({ success: true });
+        expect(await api.readFileFromPack(source, textPath)).toMatchObject({ success: true, text: "pending text\n" });
+        expect(await api.saveTextPackedFileEdits(source, textPath, "discard me\n")).toMatchObject({ success: true });
+        const reloaded = await api.reloadPackForViewer(source);
+        expect(reloaded).toMatchObject({ success: true, packData: { packPath: source } });
+        expect(await createMainCommands().packStaging({ path: source })).toEqual({ upserts: [], deleted: [] });
+        expect(await api.readFileFromPack(source, textPath)).toMatchObject({ success: true, text: "pending text\n" });
+
+        expect(await api.saveTextPackedFileEdits(source, textPath, "keep pending\n")).toMatchObject({ success: true });
+        await fs.rename(source, path.join(dir, "moved.pack"));
+        expect(await api.reloadPackForViewer(source)).toMatchObject({ success: false });
+        expect((await createMainCommands().packStaging({ path: source })).upserts.map(({ name }) => name)).toEqual([
+          textPath,
+        ]);
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  const env = process.env;
+  it.skipIf(env.WHMM_BENCH !== "1")(
+    "measures a repeated table view against the retained TypeScript view",
+    {
+      timeout: 30_000,
+    },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-viewer-ipc-bench-"));
+      try {
+        const rowCount = 20_000;
+        const { source, nextView } = await makeViewer(dir, rowCount);
+        const { readPack, getPackViewData } = await import("../../src/packFileSerializer");
+        const parsed = await readPack(source, { tablesToRead: [tablePath], skipVanillaIndexCache: true });
+        const retained = getPackViewData(parsed, table);
+        expect(retained?.packedFiles[tablePath].schemaFields).toHaveLength(rowCount * schema.fields.length);
+        expect((await nextView()).packedFiles[tablePath].schemaFields).toHaveLength(rowCount * schema.fields.length);
+
+        const legacy: number[] = [];
+        const native: number[] = [];
+        for (let run = 0; run < 5; run++) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          const legacyStart = performance.now();
+          state.webContents.send("setPacksData", [retained]);
+          legacy.push(performance.now() - legacyStart);
+          const nativeStart = performance.now();
+          await nextView();
+          native.push(performance.now() - nativeStart);
+        }
+        const median = (times: number[]) => [...times].sort((a, b) => a - b)[2].toFixed(1);
+        console.info(
+          "Repeated viewer request with %d rows and V8 IPC serialization: retained TS %s ms, Rust %s ms (medians).",
+          rowCount,
+          median(legacy),
+          median(native),
+        );
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+});

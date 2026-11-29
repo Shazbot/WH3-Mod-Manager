@@ -39,6 +39,8 @@ export interface PackedFile {
   tableSchema?: DBVersion;
   text?: string;
   buffer?: Buffer;
+  readOnly?: boolean;
+  parseError?: string;
 }
 
 export interface PackHeader {

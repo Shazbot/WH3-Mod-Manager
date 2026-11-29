@@ -1179,6 +1179,9 @@ pub struct PackStageArgs {
     pub game: String,
     #[specta(optional)]
     pub schema_path: Option<String>,
+    /// The caller just completed a known external write and wants the existing overlay rebased to its new stamp.
+    #[serde(default)]
+    pub rebase_source: bool,
     #[serde(default)]
     pub operations: Vec<PackStageOperation>,
 }
@@ -1428,6 +1431,13 @@ pub async fn pack_stage(ctx: CommandContext, args: PackStageArgs) -> Result<Stag
         let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
         let pack = (!path.starts_with("memory://")).then(|| backend.shared.packs.open_slot(&path, game, &slot)).transpose()?;
         let initial_stamp = pack.as_ref().map(|pack| pack.stamp);
+        if args.rebase_source
+            && !matches!(args.operations.as_slice(), [PackStageOperation::UpsertText { .. }])
+        {
+            return Err(CommandError::invalid_args(
+                "Source rebasing requires exactly one text upsert operation",
+            ));
+        }
         enum Prepared { Upsert(String, Vec<u8>), Text(String, String, Option<String>), Delete(String) }
         let mut prepared = Vec::with_capacity(args.operations.len());
         for op in args.operations {
@@ -1452,11 +1462,22 @@ pub async fn pack_stage(ctx: CommandContext, args: PackStageArgs) -> Result<Stag
         }
         let mut state = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
         let mut next = state.staging.clone();
+        if args.rebase_source {
+            next.source_stamp = initial_stamp;
+        }
         for op in prepared {
             match op {
                 Prepared::Upsert(name, bytes) => stage_upsert(&mut next, name, bytes),
                 Prepared::Delete(name) => stage_delete(&mut next, name),
                 Prepared::Text(name, text, original) => {
+                    if args.rebase_source
+                        && !original.as_deref().is_some_and(|source| normalize_text(source) == normalize_text(&text))
+                    {
+                        return Err(CommandError::new(
+                            "PACK_REBASE_MISMATCH",
+                            "The rebased text does not match the newly written pack contents",
+                        ));
+                    }
                     let key = normalize_pack_file_path_key(&name);
                     if original.is_some_and(|source| normalize_text(&source) == normalize_text(&text)) {
                         next.upserts.retain(|f| normalize_pack_file_path_key(&f.name) != key);
@@ -1529,6 +1550,7 @@ fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
     use whmm_core::pack_write::PackSaveError;
     match error {
         PackSaveError::TargetExists => CommandError::new("PACK_TARGET_EXISTS", "Pack file already exists at the save destination"),
+        PackSaveError::TargetLocked(error) => CommandError::new("PACK_TARGET_LOCKED", format!("Pack save failed: {}", error.0)),
         PackSaveError::SourceChanged => CommandError::new("PACK_SOURCE_CHANGED", "Pack source changed after staging; reload it before saving"),
         PackSaveError::Write(error) => CommandError::internal(format!("Pack save failed: {}", error.0)),
     }

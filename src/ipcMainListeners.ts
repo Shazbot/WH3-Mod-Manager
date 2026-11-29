@@ -14,7 +14,6 @@ import type { PackFileRenameEntry } from "./utility/packFileRenamePlan";
 import { resolveExportOutputPath } from "./utility/exportPaths";
 import { buildRpfmTsvContent, getRpfmTsvExportPath } from "./utility/rpfmTsv";
 import { buildImportedPackedFile } from "./utility/packImportStaging";
-import { applyTextPackedFileEdit } from "./utility/textPackStaging";
 import { compareFilesByteForByte } from "./utility/fileComparison";
 import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
 import { invalidateCustomizableModPath } from "./utility/customizableModsState";
@@ -23,7 +22,7 @@ import { inspectDdsLayout } from "./utility/ddsLayout";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
-import { clonePackIndexForTable } from "./components/viewer/viewerPackIndex";
+import type { PackStageOperation } from "./backend/bindings";
 import {
   findExistingPackedFlowName,
   isPackedFlowName,
@@ -130,7 +129,6 @@ import {
 import {
   canUseVanillaDbCacheForPack,
   closeVanillaDbCacheReaders,
-  fillPackedFileFromVanillaCache,
   getVanillaDbCacheFilePath,
   getVanillaDbCacheReader,
 } from "./vanillaDbCache/store";
@@ -1113,6 +1111,45 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (remainingPaths.length > 0) appData.deletedPackFilePaths[packPath] = remainingPaths;
     else delete appData.deletedPackFilePaths[packPath];
   };
+  const stagePackOperations = async (
+    packPath: string,
+    operations: PackStageOperation[],
+    snapshotFiles: PackedFile[] = [],
+    rebaseSource = false,
+  ) => {
+    const game = appData.currentGame;
+    const state = await createMainCommands().packStage({
+      path: packPath,
+      game,
+      schemaPath: getSchemaFilePath(game),
+      ...(rebaseSource ? { rebaseSource: true } : {}),
+      operations,
+    });
+    const upsertKeys = new Set(state.upserts.map((file) => normalizePackFilePathKey(file.name)));
+    const snapshotsByKey = new Map(
+      (appData.unsavedPacksData[packPath] ?? [])
+        .filter((file) => upsertKeys.has(normalizePackFilePathKey(file.name)))
+        .map((file) => [normalizePackFilePathKey(file.name), file] as const),
+    );
+    for (const file of snapshotFiles) {
+      const key = normalizePackFilePathKey(file.name);
+      if (upsertKeys.has(key)) snapshotsByKey.set(key, file);
+    }
+    const unsavedFiles = state.upserts.map((stagedFile) => {
+      const snapshot = snapshotsByKey.get(normalizePackFilePathKey(stagedFile.name));
+      return {
+        ...(snapshot ?? { name: stagedFile.name, start_pos: -1, is_compressed: false }),
+        name: stagedFile.name,
+        file_size: stagedFile.size,
+      } as PackedFile;
+    });
+    if (unsavedFiles.length) appData.unsavedPacksData[packPath] = unsavedFiles;
+    else delete appData.unsavedPacksData[packPath];
+    if (state.deleted.length) appData.deletedPackFilePaths[packPath] = state.deleted;
+    else delete appData.deletedPackFilePaths[packPath];
+    broadcastPackStagingState(packPath);
+    return state;
+  };
   const getPackNameForLoadOrderRules = (packPath: string, fallbackPackName?: string) => {
     const mod = appData.allMods.find((candidate) => packPathKey(candidate.path) === packPathKey(packPath));
     return mod?.name ?? findPackByPath(packPath)?.name ?? fallbackPackName;
@@ -1151,36 +1188,34 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     sourcePackPath: string,
     filePath: string,
     destinationFilePath: string,
-    preloadedSourceFiles?: Map<string, PackedFile>,
   ): Promise<PackedFile> => {
     const normalizedFilePath = normalizePackFilePath(filePath);
     const normalizedDestinationFilePath = normalizePackFilePath(destinationFilePath);
-    const isDBFile = parseDBTablePath(normalizedFilePath) != undefined;
-    const sourceUnsavedFiles = appData.unsavedPacksData[sourcePackPath] || [];
-    let sourcePackedFile = findPackedFileInList(sourceUnsavedFiles, normalizedFilePath);
-    const sourcePack = findPackByPath(sourcePackPath);
-    if (!sourcePackedFile) sourcePackedFile = preloadedSourceFiles?.get(normalizePackFilePathKey(normalizedFilePath));
-    if (!sourcePackedFile && sourcePack) {
-      sourcePackedFile = findPackedFileInList(sourcePack.packedFiles, normalizedFilePath);
+    const isMemoryPack = sourcePackPath.startsWith("memory://");
+    const sourcePackedFile = isMemoryPack
+      ? (findPackedFileInList(appData.unsavedPacksData[sourcePackPath] ?? [], normalizedFilePath) ??
+        findPackedFileInList(findPackByPath(sourcePackPath)?.packedFiles ?? [], normalizedFilePath))
+      : undefined;
+    let sourceBuffer: Buffer | undefined;
+    // The native overlay is authoritative for staged DB bytes (including I64 cells), so copy from
+    // it before consulting any compatibility snapshot retained by the main process.
+    const readSource = (path: string) =>
+      createMainCommands().packReadFile({
+        path,
+        game: appData.currentGame,
+        fileName: normalizedFilePath,
+        wantBytes: true,
+      });
+    let nativeFile = await readSource(sourcePackPath);
+    if (nativeFile.bytesBase64 == null && !isMemoryPack) {
+      const vanillaSourcePath = await resolveVanillaViewerFilePackPath(sourcePackPath, normalizedFilePath);
+      if (vanillaSourcePath !== sourcePackPath) nativeFile = await readSource(vanillaSourcePath);
     }
-
-    const makeViewerReadyDBFile = (
-      packedFile: PackedFile | undefined,
-      allowEmptyParsed = false,
-    ): PackedFile | undefined => {
-      if (!isDBFile || !packedFile) return packedFile;
-      return preparePackedFileForViewer(
-        sourcePack ?? { name: nodePath.basename(sourcePackPath), path: sourcePackPath },
-        packedFile,
-        allowEmptyParsed,
-      );
-    };
-
-    sourcePackedFile = makeViewerReadyDBFile(sourcePackedFile);
-
-    let sourceBuffer = sourcePackedFile?.buffer;
-    if (!sourceBuffer && sourcePackedFile?.text != null) sourceBuffer = Buffer.from(sourcePackedFile.text, "utf8");
-    if (!sourceBuffer && sourcePackedFile?.schemaFields && sourcePackedFile.tableSchema) {
+    if (nativeFile.bytesBase64 != null) sourceBuffer = Buffer.from(nativeFile.bytesBase64, "base64");
+    sourceBuffer ??= sourcePackedFile?.buffer;
+    if (isMemoryPack && !sourceBuffer && sourcePackedFile?.text != null)
+      sourceBuffer = Buffer.from(sourcePackedFile.text, "utf8");
+    if (isMemoryPack && !sourceBuffer && sourcePackedFile?.schemaFields && sourcePackedFile.tableSchema) {
       sourceBuffer = serializePackFileDataToBuffer({
         name: sourcePackedFile.name,
         schemaFields: sourcePackedFile.schemaFields,
@@ -1189,39 +1224,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       });
     }
 
-    if (!sourceBuffer || (isDBFile && (!sourcePackedFile?.schemaFields || !sourcePackedFile.tableSchema))) {
-      if (preloadedSourceFiles) {
-        throw new Error(`Could not read "${normalizedFilePath}" from the source pack`);
-      }
-      if (sourcePackPath.startsWith("memory://")) {
-        throw new Error(`The source file "${normalizedFilePath}" has no saved payload`);
-      }
-
-      const sourceReadPath = await resolveVanillaViewerFilePackPath(sourcePackPath, normalizedFilePath);
-      const sourceRead = await readPack(
-        sourceReadPath,
-        isDBFile
-          ? {
-              tablesToRead: [normalizedFilePath],
-              filesToRead: [normalizedFilePath],
-              readLocs: isLocPackedFilePath(normalizedFilePath),
-            }
-          : { skipParsingTables: true, filesToRead: [normalizedFilePath] },
-      );
-      sourcePackedFile = findPackedFileInList(sourceRead.packedFiles, normalizedFilePath);
-      sourcePackedFile = makeViewerReadyDBFile(sourcePackedFile, true);
-      sourceBuffer = sourcePackedFile?.buffer;
-    }
-
-    if (!sourcePackedFile || !sourceBuffer) {
+    if (!sourceBuffer) {
+      if (isMemoryPack) throw new Error(`The source file "${normalizedFilePath}" has no saved payload`);
       throw new Error(`Could not read "${normalizedFilePath}" from the source pack`);
-    }
-    if (isDBFile && (!sourcePackedFile.schemaFields || !sourcePackedFile.tableSchema)) {
-      throw new Error(`Could not prepare DB table "${normalizedFilePath}" for the viewer`);
     }
 
     const copiedFile: PackedFile = {
-      ...sourcePackedFile,
+      ...(sourcePackedFile ?? { name: normalizedFilePath, is_compressed: false }),
       name: normalizedDestinationFilePath,
       file_size: sourceBuffer.length,
       start_pos: -1,
@@ -3825,8 +3834,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.handle("getPackFilesList", async (event, packPath: string) => {
     try {
-      const pack = await readPack(packPath, { skipParsingTables: true });
-      return pack.packedFiles.map((pf) => pf.name);
+      if (packPath.startsWith("memory://"))
+        return appData.packsData.find((pack) => pack.path === packPath)?.packedFiles.map((file) => file.name) ?? [];
+      return await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
     } catch (error) {
       console.error("Failed to get pack files list:", error);
       throw error;
@@ -3836,53 +3846,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     "getPackRowsForSave",
     async (event, packPath: string, tableNames: string[], includeLocs: boolean): Promise<PackRowsForSave> => {
       try {
-        const requestedTables = new Set(tableNames);
-        const tablesToRead = tableNames.map((tableName) => `db\\${tableName}\\`);
-        const pack = await readPack(packPath, { tablesToRead, readLocs: includeLocs });
-        const unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
-        const filesByName = new Map<string, PackedFile>();
-        for (const packedFile of pack.packedFiles) filesByName.set(packedFile.name.toLowerCase(), packedFile);
-        // An unsaved file replaces the disk file with the same path when the pack is written.
-        for (const packedFile of unsavedFiles) filesByName.set(packedFile.name.toLowerCase(), packedFile);
-        const rowsByTable: PackRowsForSave["rowsByTable"] = {};
-
-        const collectRows = (packedFile: PackedFile) => {
-          let tableName: string | undefined;
-          let tableSchema: DBVersion | undefined;
-          if (isLocPackedFilePath(packedFile.name)) {
-            if (!includeLocs) return;
-            tableName = LOC_TABLE;
-            tableSchema = LocVersion;
-          } else {
-            const parsed = parseLiveDBTablePath(packedFile.name);
-            if (!parsed || !requestedTables.has(parsed.dbName)) return;
-            tableName = parsed.dbName;
-            tableSchema = packedFile.tableSchema ?? getDBVersion(packedFile);
-          }
-          if (!tableName || !tableSchema || !packedFile.schemaFields) return;
-
-          for (const schemaRow of chunkSchemaIntoRows(packedFile.schemaFields, tableSchema)) {
-            if (schemaRow.length !== tableSchema.fields.length) continue;
-            const row: Record<string, string> = {};
-            let complete = true;
-            tableSchema.fields.forEach((field, index) => {
-              const schemaField = schemaRow[index];
-              if (!schemaField?.fields?.length) {
-                complete = false;
-                return;
-              }
-              row[field.name] = resolveKeyValue(field.field_type, schemaField.fields);
-            });
-            if (complete) (rowsByTable[tableName] ||= []).push(row);
-          }
-        };
-
-        for (const packedFile of filesByName.values()) collectRows(packedFile);
-
-        return {
-          fileNames: [...filesByName.values()].map((packedFile) => packedFile.name),
-          rowsByTable,
-        };
+        return await createMainCommands().packRowsForSave({
+          path: packPath,
+          game: appData.currentGame,
+          schemaPath: getSchemaFilePath(appData.currentGame),
+          tables: tableNames,
+          includeLocs,
+        });
       } catch (error) {
         console.error("Failed to get pack rows for save:", error);
         throw error;
@@ -3921,47 +3891,27 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           return { success: false, error: "A pack and file path list are required" };
         }
 
-        const requestedKeys = new Set(filePaths.map(normalizePackFilePathKey).filter(Boolean));
-        let unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
-        const removedPaths: string[] = [];
-        const removedKeys = new Set<string>();
-        const addRemovedPath = (path: string) => {
-          const key = normalizePackFilePathKey(path);
-          if (!key || removedKeys.has(key)) return;
-          removedKeys.add(key);
-          removedPaths.push(path);
-        };
-
-        unsavedFiles = unsavedFiles.filter((packedFile) => {
-          if (!requestedKeys.has(normalizePackFilePathKey(packedFile.name))) return true;
-          addRemovedPath(packedFile.name);
-          return false;
-        });
-        if (unsavedFiles.length > 0) appData.unsavedPacksData[packPath] = unsavedFiles;
-        else delete appData.unsavedPacksData[packPath];
-
-        let indexedPack = findPackByPath(packPath);
-        if (!indexedPack && !packPath.startsWith("memory://")) {
-          try {
-            indexedPack = await readPack(packPath, { skipParsingTables: true });
-          } catch {
-            // A missing index is reported through the paths that could actually be staged. The
-            // viewer will surface a failed save if the pack itself is no longer readable.
-          }
+        const names = [...new Set(filePaths.map(normalizePackFilePath).filter(Boolean))];
+        const requestedKeys = new Set(names.map(normalizePackFilePathKey));
+        let existingNames: string[] = [];
+        try {
+          existingNames = packPath.startsWith("memory://")
+            ? (findPackByPath(packPath)?.packedFiles ?? []).map((file) => file.name)
+            : await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
+        } catch {
+          existingNames = (findPackByPath(packPath)?.packedFiles ?? []).map((file) => file.name);
         }
-        const deletedFilePaths = [...(appData.deletedPackFilePaths[packPath] ?? [])];
-        const deletedKeys = new Set(deletedFilePaths.map(normalizePackFilePathKey));
-        for (const packedFile of indexedPack?.packedFiles ?? []) {
-          const key = normalizePackFilePathKey(packedFile.name);
-          if (!requestedKeys.has(key) || deletedKeys.has(key)) continue;
-          deletedFilePaths.push(packedFile.name);
-          deletedKeys.add(key);
-          addRemovedPath(packedFile.name);
-        }
-        if (deletedFilePaths.length > 0) appData.deletedPackFilePaths[packPath] = deletedFilePaths;
-        else delete appData.deletedPackFilePaths[packPath];
-
-        broadcastPackStagingState(packPath);
+        const knownByKey = new Map<string, string>();
+        for (const file of appData.unsavedPacksData[packPath] ?? [])
+          knownByKey.set(normalizePackFilePathKey(file.name), file.name);
+        for (const name of existingNames) knownByKey.set(normalizePackFilePathKey(name), name);
+        const removedPaths = [...requestedKeys]
+          .map((key) => knownByKey.get(key))
+          .filter((name): name is string => name != undefined);
+        await stagePackOperations(
+          packPath,
+          names.map((name) => ({ kind: "delete", name })),
+        );
         return { success: true, removedPaths };
       } catch (error) {
         console.error("Error deleting packed files:", error);
@@ -3985,19 +3935,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
 
         const existingUnsavedFiles = appData.unsavedPacksData[packPath] ?? [];
-        let indexedPack = findPackByPath(packPath);
-        if (!indexedPack && !packPath.startsWith("memory://")) {
-          try {
-            indexedPack = await readPack(packPath, { skipParsingTables: true });
-          } catch {
-            // Materialization below will provide the useful per-file read error.
-          }
-        }
+        const existingFileNames = packPath.startsWith("memory://")
+          ? (findPackByPath(packPath)?.packedFiles ?? []).map((file) => file.name)
+          : await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
         const deletedKeys = new Set((appData.deletedPackFilePaths[packPath] ?? []).map(normalizePackFilePathKey));
         const packFilesByKey = new Map(
-          (indexedPack?.packedFiles ?? [])
-            .filter((packedFile) => !deletedKeys.has(normalizePackFilePathKey(packedFile.name)))
-            .map((packedFile) => [normalizePackFilePathKey(packedFile.name), packedFile] as const),
+          existingFileNames
+            .filter((name) => !deletedKeys.has(normalizePackFilePathKey(name)))
+            .map((name) => [normalizePackFilePathKey(name), { name } as PackedFile] as const),
         );
         const unsavedFilesByKey = new Map(
           existingUnsavedFiles.map((packedFile) => [normalizePackFilePathKey(packedFile.name), packedFile] as const),
@@ -4033,55 +3978,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           destinationKeys.add(destinationKey);
         }
 
-        // Read pack-resident sources in batches before changing the staged lists. A selection such
-        // as a→b, b→c must still observe the original bytes, while one index scan is enough for
-        // every source in a large folder.
-        const preloadedSourceFiles = new Map<string, PackedFile>();
-        const packSourcePaths = [...sourceKeys]
-          .filter((sourceKey) => !unsavedFilesByKey.has(sourceKey))
-          .map((sourceKey) => packFilesByKey.get(sourceKey))
-          .filter((packedFile): packedFile is PackedFile => packedFile != undefined)
-          .map((packedFile) => packedFile.name);
-        for (const packedFile of packFilesByKey.values()) {
-          const sourceKey = normalizePackFilePathKey(packedFile.name);
-          if (sourceKeys.has(sourceKey)) preloadedSourceFiles.set(sourceKey, packedFile);
-        }
-        if (packSourcePaths.length > 0 && !packPath.startsWith("memory://")) {
-          const rawSourcePack = await readPack(packPath, {
-            skipParsingTables: true,
-            filesToRead: packSourcePaths,
-          });
-          for (const packedFile of rawSourcePack.packedFiles) {
-            const sourceKey = normalizePackFilePathKey(packedFile.name);
-            if (sourceKeys.has(sourceKey)) preloadedSourceFiles.set(sourceKey, packedFile);
-          }
-
-          const dbSourcePaths = packSourcePaths.filter((sourcePath) => parseDBTablePath(sourcePath) != undefined);
-          if (dbSourcePaths.length > 0) {
-            const dbSourceKeys = new Set(dbSourcePaths.map(normalizePackFilePathKey));
-            const parsedSourcePack = await readPack(packPath, {
-              tablesToRead: dbSourcePaths,
-              filesToRead: dbSourcePaths,
-              readLocs: dbSourcePaths.some(isLocPackedFilePath),
-            });
-            for (const packedFile of parsedSourcePack.packedFiles) {
-              const sourceKey = normalizePackFilePathKey(packedFile.name);
-              if (dbSourceKeys.has(sourceKey)) preloadedSourceFiles.set(sourceKey, packedFile);
-            }
-          }
-        }
-
         const materializedFiles = await Promise.all(
-          entries.map((entry) =>
-            materializePackedFileForStaging(packPath, entry.originalPath, entry.newPath, preloadedSourceFiles),
-          ),
+          entries.map((entry) => materializePackedFileForStaging(packPath, entry.originalPath, entry.newPath)),
         );
 
-        let unsavedFiles = existingUnsavedFiles.filter(
-          (packedFile) => !sourceKeys.has(normalizePackFilePathKey(packedFile.name)),
-        );
-        const deletedFilePaths = [...(appData.deletedPackFilePaths[packPath] ?? [])];
-        const deletedPathKeys = new Set(deletedFilePaths.map(normalizePackFilePathKey));
         const removedPaths: string[] = [];
         const removedPathKeys = new Set<string>();
         const addRemovedPath = (path: string) => {
@@ -4094,26 +3994,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         for (const entry of entries) {
           const originalKey = normalizePackFilePathKey(entry.originalPath);
           const indexedSource = packFilesByKey.get(originalKey);
-          if (indexedSource && !deletedPathKeys.has(originalKey)) {
-            deletedFilePaths.push(indexedSource.name);
-            deletedPathKeys.add(originalKey);
-          }
           addRemovedPath(unsavedFilesByKey.get(originalKey)?.name ?? indexedSource?.name ?? entry.originalPath);
         }
 
-        for (const materializedFile of materializedFiles) {
-          const destinationKey = normalizePackFilePathKey(materializedFile.name);
-          unsavedFiles = unsavedFiles.filter(
-            (packedFile) => normalizePackFilePathKey(packedFile.name) !== destinationKey,
-          );
-          unsavedFiles.push(materializedFile);
-        }
-
-        if (unsavedFiles.length > 0) appData.unsavedPacksData[packPath] = unsavedFiles;
-        else delete appData.unsavedPacksData[packPath];
-        if (deletedFilePaths.length > 0) appData.deletedPackFilePaths[packPath] = deletedFilePaths;
-        else delete appData.deletedPackFilePaths[packPath];
-        broadcastPackStagingState(packPath);
+        const operations: PackStageOperation[] = [
+          ...[...sourceKeys].map((key) => ({
+            kind: "delete" as const,
+            name: unsavedFilesByKey.get(key)?.name ?? packFilesByKey.get(key)?.name ?? key,
+          })),
+          ...materializedFiles.map((file) => ({
+            kind: "upsertBytes" as const,
+            name: file.name,
+            bytesBase64: (file.buffer ?? Buffer.alloc(0)).toString("base64"),
+          })),
+        ];
+        await stagePackOperations(packPath, operations, materializedFiles);
         return { success: true, removedPaths };
       } catch (error) {
         console.error("Error renaming packed files in pack:", error);
@@ -4230,31 +4125,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         return { success: false, error: "Enter a valid flow name" };
       }
 
-      let unsavedFiles = appData.unsavedPacksData[packPath];
-      if (!unsavedFiles) {
-        unsavedFiles = [];
-        appData.unsavedPacksData[packPath] = unsavedFiles;
-      }
-      const existingFileIndex = unsavedFiles.findIndex(
-        (file) => normalizePackFilePathKey(file.name) === normalizePackFilePathKey(normalizedFlowName),
-      );
-      const storedFlowName = existingFileIndex >= 0 ? unsavedFiles[existingFileIndex].name : normalizedFlowName;
+      const oldSnapshot = findPackedFileInList(appData.unsavedPacksData[packPath] ?? [], normalizedFlowName);
+      const storedFlowName = oldSnapshot?.name ?? normalizedFlowName;
       const buffer = Buffer.from(flowData);
-      const newFile = {
-        name: storedFlowName,
-        file_size: buffer.length,
-        start_pos: -1,
-        text: flowData,
-      } as PackedFile;
-      if (existingFileIndex != -1) {
-        unsavedFiles.splice(existingFileIndex, 1, newFile);
-      } else {
-        unsavedFiles.push(newFile);
-      }
-      // Editing a file after deleting it is an explicit re-add, so the deletion must not win when
-      // the staged pack is eventually written.
-      clearDeletedPackFilePath(packPath, storedFlowName);
-      broadcastPackStagingState(packPath);
+      const newFile = { name: storedFlowName, file_size: buffer.length, start_pos: -1, text: flowData } as PackedFile;
+      await stagePackOperations(packPath, [{ kind: "upsertText", name: storedFlowName, text: flowData }], [newFile]);
       return { success: true, filePath: storedFlowName };
     } catch (error) {
       console.error("Error saving node flow:", error);
@@ -4266,17 +4141,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.handle("saveDBTableEdits", async (event, packPath: string, packedFile: PackedFile) => {
     try {
+      if (packedFile.readOnly || packedFile.parseError) {
+        return { success: false, error: `Cannot save unreadable DB table "${packedFile.name}"` };
+      }
       if (!packedFile.schemaFields || !packedFile.tableSchema) {
         return {
           success: false,
           error: `Cannot save DB table "${packedFile.name}" without schema fields and table schema`,
         };
-      }
-
-      let unsavedFiles = appData.unsavedPacksData[packPath];
-      if (!unsavedFiles) {
-        unsavedFiles = [];
-        appData.unsavedPacksData[packPath] = unsavedFiles;
       }
 
       const buffer = serializePackFileDataToBuffer({
@@ -4291,16 +4163,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         buffer,
         file_size: buffer.length,
       } as PackedFile;
-
-      const existingFileIndex = unsavedFiles.findIndex((file) => file.name == packedFile.name);
-      if (existingFileIndex != -1) {
-        unsavedFiles.splice(existingFileIndex, 1, nextUnsavedFile);
-      } else {
-        unsavedFiles.push(nextUnsavedFile);
-      }
-
-      clearDeletedPackFilePath(packPath, packedFile.name);
-      broadcastPackStagingState(packPath);
+      await stagePackOperations(
+        packPath,
+        [
+          {
+            kind: isLocPackedFilePath(packedFile.name) ? "upsertLoc" : "upsertDb",
+            name: packedFile.name,
+            schemaFields: packedFile.schemaFields,
+            tableSchema: packedFile.tableSchema,
+            ...(!isLocPackedFilePath(packedFile.name)
+              ? { version: packedFile.version ?? null, dbPreamble: Array.from(packedFile.dbPreamble ?? []) }
+              : {}),
+          } as unknown as PackStageOperation,
+        ],
+        [nextUnsavedFile],
+      );
 
       return { success: true };
     } catch (error) {
@@ -4313,33 +4190,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.handle("saveTextPackedFileEdits", async (event, packPath: string, filePath: string, text: string) => {
     try {
-      let originalText: string | undefined;
-      if (!packPath.startsWith("memory://")) {
-        try {
-          // Text files in the app's pack index usually carry only their position and size, so read
-          // the original payload before deciding whether this edit is a no-op. Use the indexed
-          // spelling when available because readPack's targeted lookup is case-sensitive.
-          const indexedFile = findPackedFileInList(findPackByPath(packPath)?.packedFiles ?? [], filePath);
-          const originalPack = await readPack(packPath, {
-            skipParsingTables: true,
-            filesToRead: [indexedFile?.name ?? filePath],
-          });
-          const originalFile = findPackedFileCaseInsensitive(originalPack, filePath);
-          if (originalFile) originalText = decodePackedFileText(originalFile);
-        } catch (error) {
-          // Failing to read the source should not discard a user's edit. In that case the previous
-          // staging behavior is retained and the next save can try again.
-          console.warn("Could not read original text file while staging edit:", filePath, error);
-        }
-      }
-
-      const unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
-      const nextUnsavedFiles = applyTextPackedFileEdit(unsavedFiles, filePath, text, originalText);
-      if (nextUnsavedFiles.length > 0) appData.unsavedPacksData[packPath] = nextUnsavedFiles;
-      else delete appData.unsavedPacksData[packPath];
-
-      clearDeletedPackFilePath(packPath, filePath);
-      broadcastPackStagingState(packPath);
+      const buffer = Buffer.from(text, "utf8");
+      const snapshot = { name: filePath, file_size: buffer.length, start_pos: -1, text } as PackedFile;
+      await stagePackOperations(packPath, [{ kind: "upsertText", name: filePath, text }], [snapshot]);
 
       return { success: true };
     } catch (error) {
@@ -4355,6 +4208,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    * so the next read sees the new contents instead of the old ones.
    */
   const invalidateCachedPackData = async (packPath: string) => {
+    try {
+      await createMainCommands().packInvalidate({ path: packPath });
+    } catch (error) {
+      // Older non-viewer writers can still run without the addon; keep their established cache
+      // cleanup even when there is no Rust registry entry to invalidate.
+      console.warn("Could not invalidate Rust pack reader:", packPath, error);
+    }
     appData.packsData = appData.packsData.filter((packData) => packData.path !== packPath);
     const hadCustomizableMod = packPath in appData.customizableMods;
     invalidateCustomizableModPath(appData, packPath);
@@ -4378,6 +4238,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       await saveFlowExecutionCache();
     }
   };
+  const invalidateAfterPackWrite = async (packPath: string) => {
+    try {
+      await invalidateCachedPackData(packPath);
+    } catch (error) {
+      console.warn("Pack was written, but cache invalidation was incomplete:", packPath, error);
+    }
+  };
   ipcMain.handle("savePackWithUnsavedFiles", async (event, packPath: string) => {
     try {
       console.log("savePackWithUnsavedFiles:", packPath);
@@ -4396,46 +4263,35 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           error: "No unsaved files found for this pack",
         };
       }
-      // Read the original pack
-      const pack = await readPack(packPath, { skipParsingTables: true });
-      // Convert unsaved files to format for writePack (similar to DBClone.ts)
-      const filesToSave = unsavedFiles.map((file) => {
-        const buffer = file.buffer || Buffer.from(file.text || "");
-        return {
-          name: file.name,
-          buffer: buffer,
-          file_size: buffer.length,
-        };
-      });
-      // Sort files by name (as done in DBClone.ts)
-      const sortedFilesToSave = filesToSave.toSorted((firstPf, secondPf) => {
-        return comparePackedFileNames(firstPf.name, secondPf.name);
-      });
-      // Try to replace the existing pack
       let savePath = packPath;
       let replacedOriginal = true;
       try {
-        // Write the pack with unsaved files appended/overwritten
-        await writePack(sortedFilesToSave, savePath, pack, true, [], deletedPaths);
-        if (replacedOriginal) await rememberProgrammaticPackWrite(savePath);
-        console.log(`Pack saved to: ${savePath}`);
+        const result = await createMainCommands().packSave({ path: packPath, game: appData.currentGame });
+        savePath = result.savedPath;
+        replacedOriginal = result.replacedOriginal;
       } catch (error) {
         // If we can't overwrite (file in use/locked), save as _modified instead
-        if (error instanceof Error && error.message.includes("EPERM")) {
+        if (error instanceof BackendCommandError && error.code === "PACK_TARGET_LOCKED") {
           console.log("Cannot overwrite pack (file in use), saving as _modified instead");
           const packDir = nodePath.dirname(packPath);
           const packName = nodePath.basename(packPath, ".pack");
           savePath = nodePath.join(packDir, `${packName}_modified.pack`);
           replacedOriginal = false;
-          await writePack(sortedFilesToSave, savePath, pack, true, [], deletedPaths);
+          await createMainCommands().packSave({
+            path: packPath,
+            game: appData.currentGame,
+            destination: savePath,
+            overwrite: true,
+          });
           console.log(`Pack saved to: ${savePath}`);
         } else {
           throw error;
         }
       }
+      if (replacedOriginal) await rememberProgrammaticPackWrite(savePath);
       if (replacedOriginal) {
-        await invalidateCachedPackData(savePath);
-        updateSavedPackLoadOrderRules(savePath, unsavedFiles, deletedPaths, pack.name);
+        await invalidateAfterPackWrite(savePath);
+        updateSavedPackLoadOrderRules(savePath, unsavedFiles, deletedPaths, nodePath.basename(packPath, ".pack"));
         broadcastSavedPackData(packPath, unsavedFiles, deletedPaths);
       }
       // Clear unsaved files for this pack
@@ -4495,8 +4351,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             warning: "There were no unsaved changes, so the pack was left as it is.",
           };
         }
+        let saveResult;
+        try {
+          saveResult = await createMainCommands().packSave({
+            path: packPath,
+            game: appData.currentGame,
+            destination: savePath,
+            overwrite: !!overwriteExisting,
+          });
+        } catch (error) {
+          if (error instanceof BackendCommandError && error.code === "PACK_TARGET_EXISTS") {
+            return { success: false, alreadyExists: true, savedPath: savePath, error: error.message };
+          }
+          throw error;
+        }
         if (plan.action === "copyPack") {
-          await fsExtra.copy(packPath, savePath, { overwrite: true });
           // A file copy carries the source's last-modified time over on Windows, so a pack saved
           // just now shows up as however old the pack it came from was. The written path gets a
           // current timestamp for free, and mod load order and update checks read this date, so the
@@ -4504,31 +4373,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           const savedAt = new Date();
           await fsExtra.utimes(savePath, savedAt, savedAt);
           console.log(`Pack copied to: ${savePath}`);
-          if (overwriteExisting) await invalidateCachedPackData(savePath);
+          if (overwriteExisting) await invalidateAfterPackWrite(savePath);
           return { success: true, savedPath: savePath };
         }
 
-        // For memory packs, don't use fast append mode since there's no source pack to clone
-        const pack = isMemoryPack ? undefined : await readPack(packPath, { skipParsingTables: true });
-        const useFastAppendMode = !isMemoryPack;
-        // Convert unsaved files to format for writePack (similar to DBClone.ts)
-        const filesToSave = unsavedFiles.map((file) => {
-          const buffer = file.buffer || Buffer.from(file.text || "");
-          return {
-            name: file.name,
-            buffer: buffer,
-            file_size: buffer.length,
-          };
-        });
-        // Sort files by name (as done in DBClone.ts)
-        const sortedFilesToSave = filesToSave.toSorted((firstPf, secondPf) => {
-          return comparePackedFileNames(firstPf.name, secondPf.name);
-        });
-        // Write the pack with unsaved files appended/overwritten (as done in DBClone.ts)
-        await writePack(sortedFilesToSave, savePath, pack, useFastAppendMode, [], deletedPaths);
         console.log(`Pack saved to: ${savePath}`);
         // Whatever was read from the pack we just wrote over describes the old file now.
-        if (overwriteExisting) await invalidateCachedPackData(savePath);
+        if (overwriteExisting || saveResult.replacedOriginal) await invalidateAfterPackWrite(savePath);
         updateSavedPackLoadOrderRules(savePath, unsavedFiles, deletedPaths);
         // Clear unsaved files for this pack
         delete appData.unsavedPacksData[packPath];
@@ -4892,31 +4743,38 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const sourceDBTable = parseDBTablePath(normalizedFilePath);
         const destinationDBTable = parseDBTablePath(normalizedDestinationFilePath);
         const targetUnsavedFiles = appData.unsavedPacksData[targetPackPath] || [];
-        let targetPackedFiles = [...targetUnsavedFiles];
-        let targetPackedFile = findPackedFileInList(targetUnsavedFiles, normalizedDestinationFilePath);
         const targetPack = appData.packsData.find(
           (pack) => pack.path === targetPackPath || packPathKey(pack.path) === packPathKey(targetPackPath),
         );
-        if (!targetPackedFile && targetPack) {
-          targetPackedFiles = [...targetPackedFiles, ...targetPack.packedFiles];
-          targetPackedFile = findPackedFileInList(targetPack.packedFiles, normalizedDestinationFilePath);
-        }
-        if (!targetPackedFile && !targetPackPath.startsWith("memory://")) {
-          const targetRead = await readPack(targetPackPath, { skipParsingTables: true });
-          targetPackedFiles = [...targetPackedFiles, ...targetRead.packedFiles];
-          targetPackedFile = findPackedFileInList(targetRead.packedFiles, normalizedDestinationFilePath);
-        }
+        const targetDeletedKeys = new Set(
+          (appData.deletedPackFilePaths[targetPackPath] ?? []).map(normalizePackFilePathKey),
+        );
+        const targetFileNames = targetPackPath.startsWith("memory://")
+          ? (targetPack?.packedFiles ?? []).map((file) => file.name)
+          : await createMainCommands().packFilesList({ path: targetPackPath, game: appData.currentGame });
+        const targetNames = new Set([
+          ...targetFileNames
+            .filter((name) => !targetDeletedKeys.has(normalizePackFilePathKey(name)))
+            .map(normalizePackFilePathKey),
+          ...targetUnsavedFiles
+            .filter((file) => !targetDeletedKeys.has(normalizePackFilePathKey(file.name)))
+            .map((file) => normalizePackFilePathKey(file.name)),
+        ]);
+        const destinationKey = normalizePackFilePathKey(normalizedDestinationFilePath);
+        const targetHasDestination = targetNames.has(destinationKey);
         if (
           sourceDBTable &&
           (sourceDBTable.dbFolder === DEFAULT_DB_TABLE_ROOT || sourceDBTable.dbFolder === UNUSED_DB_TABLE_ROOT) &&
           destinationFilePath &&
           !overwriteExisting &&
-          targetPackedFiles.some((targetFile) => {
-            const targetDBTable = parseDBTablePath(targetFile.name);
-            return (
-              destinationDBTable && targetDBTable?.dbName.toLowerCase() === destinationDBTable.dbName.toLowerCase()
-            );
-          })
+          [...targetFileNames, ...targetUnsavedFiles.map((file) => file.name)]
+            .filter((targetName) => !targetDeletedKeys.has(normalizePackFilePathKey(targetName)))
+            .some((targetName) => {
+              const targetDBTable = parseDBTablePath(targetName);
+              return (
+                destinationDBTable && targetDBTable?.dbName.toLowerCase() === destinationDBTable.dbName.toLowerCase()
+              );
+            })
         ) {
           return {
             success: false,
@@ -4930,10 +4788,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           (sourceDBTable.dbFolder === DEFAULT_DB_TABLE_ROOT || sourceDBTable.dbFolder === UNUSED_DB_TABLE_ROOT) &&
           !destinationFilePath &&
           !overwriteExisting &&
-          targetPackedFiles.some((targetFile) => {
-            const targetDBTable = parseDBTablePath(targetFile.name);
-            return targetDBTable?.dbName.toLowerCase() === sourceDBTable.dbName.toLowerCase();
-          })
+          [...targetFileNames, ...targetUnsavedFiles.map((file) => file.name)]
+            .filter((targetName) => !targetDeletedKeys.has(normalizePackFilePathKey(targetName)))
+            .some((targetName) => {
+              const targetDBTable = parseDBTablePath(targetName);
+              return targetDBTable?.dbName.toLowerCase() === sourceDBTable.dbName.toLowerCase();
+            })
         ) {
           return {
             success: false,
@@ -4943,7 +4803,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             tableName: sourceDBTable.dbName,
           };
         }
-        if (targetPackedFile && !overwriteExisting) {
+        if (targetHasDestination && !overwriteExisting) {
           return {
             success: false,
             overwriteRequired: true,
@@ -4959,16 +4819,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         );
         const copiedFileName = copiedFile.name;
 
-        const existingTargetIndex = targetUnsavedFiles.findIndex(
-          (targetFile) => normalizePackFilePathKey(targetFile.name) === normalizePackFilePathKey(copiedFileName),
+        const copiedBytes = copiedFile.buffer;
+        if (!copiedBytes) throw new Error(`Could not read "${normalizedFilePath}" from the source pack`);
+        await stagePackOperations(
+          targetPackPath,
+          [{ kind: "upsertBytes", name: copiedFileName, bytesBase64: copiedBytes.toString("base64") }],
+          [copiedFile],
         );
-        if (existingTargetIndex >= 0) {
-          targetUnsavedFiles.splice(existingTargetIndex, 1, copiedFile);
-        } else {
-          targetUnsavedFiles.push(copiedFile);
-        }
-        appData.unsavedPacksData[targetPackPath] = targetUnsavedFiles;
-        broadcastPackStagingState(targetPackPath);
 
         return { success: true, targetPackPath, filePath: copiedFileName };
       } catch (error) {
@@ -5183,52 +5040,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("readFileFromPack", async (event, packPath: string, fileName: string) => {
     try {
       console.log("readFileFromPack:", packPath, fileName);
-      const unsavedFile = findPackedFileInList(appData.unsavedPacksData[packPath] || [], fileName);
-      if (unsavedFile) {
-        const viewerKind = getPackedFileViewerKind(fileName);
-        if (!viewerKind) {
-          return {
-            success: false,
-            error: "Unsupported file type",
-          };
-        }
-        const unsavedBuffer =
-          unsavedFile.buffer || (unsavedFile.text != null ? Buffer.from(unsavedFile.text, "utf8") : undefined);
-        if (!unsavedBuffer) {
-          return {
-            success: false,
-            error: "File has no readable content",
-          };
-        }
-        if (viewerKind === "image") {
-          const image = getPackedFileImageData(unsavedBuffer, fileName);
-          return {
-            success: true,
-            base64: image.buffer.toString("base64"),
-            mimeType: image.mimeType,
-          };
-        }
-        return { success: true, text: decodePackedFileText(unsavedFile) };
-      }
-      const deletedFileKeys = new Set((appData.deletedPackFilePaths[packPath] ?? []).map(normalizePackFilePathKey));
-      if (deletedFileKeys.has(normalizePackFilePathKey(fileName))) {
-        return {
-          success: false,
-          error: `File "${fileName}" was deleted from the pack and has not been saved yet`,
-        };
-      }
       // The viewer's db.pack tree also contains files whose winning bytes live in another vanilla
       // pack. Resolve that source here, keeping the full payload read lazy until this request.
       const sourcePackPath = await resolveVanillaViewerFilePackPath(packPath, fileName);
-      const pack = await readPack(sourcePackPath, { filesToRead: [fileName] });
-      // Find the file
-      const file = findPackedFileCaseInsensitive(pack, fileName);
-      if (!file) {
-        return {
-          success: false,
-          error: `File "${fileName}" not found in pack`,
-        };
-      }
       const viewerKind = getPackedFileViewerKind(fileName);
       if (!viewerKind) {
         return {
@@ -5236,30 +5050,40 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           error: "Unsupported file type",
         };
       }
+      const file = await createMainCommands().packReadFile({
+        path: sourcePackPath,
+        game: appData.currentGame,
+        fileName,
+        wantBytes: viewerKind === "image",
+        wantText: viewerKind !== "image",
+      });
+      if (!file.found) {
+        return {
+          success: false,
+          error: `File "${fileName}" not found in pack`,
+        };
+      }
       if (viewerKind === "image") {
-        if (!file.buffer) {
+        if (file.bytesBase64 == null) {
           return {
             success: false,
             error: "Image data is unavailable",
           };
         }
-        const image = getPackedFileImageData(file.buffer, fileName);
+        const image = getPackedFileImageData(Buffer.from(file.bytesBase64, "base64"), fileName);
         return {
           success: true,
           base64: image.buffer.toString("base64"),
           mimeType: image.mimeType,
         };
       }
-      if (file.text != null) {
-        return { success: true, text: file.text };
-      }
-      if (!file.buffer) {
+      if (file.text == null) {
         return {
           success: false,
           error: "File has no readable content",
         };
       }
-      return { success: true, text: decodePackedTextBuffer(file.buffer) };
+      return { success: true, text: file.text };
     } catch (error) {
       console.error("Error reading file from pack:", error);
       return {
@@ -5856,20 +5680,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           [],
           [flowNameToWrite],
         );
-        await invalidateCachedPackData(normalizedPackPath);
-        clearDeletedPackFilePath(normalizedPackPath, flowNameToWrite);
-
-        if (unsavedFiles.length > 0) {
-          const remainingUnsavedFiles = unsavedFiles.filter(
-            (file) => normalizePackFilePathKey(file.name) !== normalizePackFilePathKey(flowNameToWrite),
-          );
-          if (remainingUnsavedFiles.length > 0) {
-            appData.unsavedPacksData[normalizedPackPath] = remainingUnsavedFiles;
-          } else {
-            delete appData.unsavedPacksData[normalizedPackPath];
-          }
-        }
-        broadcastPackStagingState(normalizedPackPath);
+        await invalidateAfterPackWrite(normalizedPackPath);
+        await stagePackOperations(
+          normalizedPackPath,
+          [{ kind: "upsertText", name: flowNameToWrite, text: flowData }],
+          [],
+          true,
+        );
 
         return {
           success: true,
@@ -8583,6 +8400,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // The user confirmed the edits are gone, so main must not keep them and later write them.
     delete appData.unsavedPacksData[packPath];
     delete appData.deletedPackFilePaths[packPath];
+    void createMainCommands()
+      .packClose({ path: packPath })
+      .catch((error) => console.warn("Could not close viewer pack state:", packPath, error));
     broadcastPackStagingState(packPath);
     updateViewerTitle();
   });
@@ -8695,39 +8515,25 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return dataFolder && vanillaPackName ? nodePath.join(dataFolder, vanillaPackName) : packPath;
   };
   type PackDataDestination = "main" | "viewer";
-  const sendPackViewData = (packViewData: PackViewData | undefined, destination: PackDataDestination) => {
-    if (!packViewData) return;
+  const sendPackViewData = (
+    packViewJson: string | PackViewData | undefined,
+    destination: PackDataDestination,
+    packPath: string,
+  ) => {
+    if (!packViewJson || packViewJson === "null") return;
     if (destination === "main") {
-      mainWindow?.webContents.send("setPacksData", [packViewData]);
+      mainWindow?.webContents.send("setPacksData", [packViewJson]);
       return;
     }
 
     const viewerWindow = getLiveViewerWindow();
     if (!viewerWindow) return;
 
-    viewerWindow.webContents.send("setPacksData", [packViewData]);
+    viewerWindow.webContents.send("setPacksData", [packViewJson]);
     if (!appData.isViewerReady) {
       console.log("VIEWER NOT READY, QUEUEING");
-      appData.queuedViewerData = [packViewData];
+      appData.queuedViewerData = [{ packPath, data: packViewJson }];
     }
-  };
-
-  const getLoadedPackViewData = (pack: Pack, table: DBTable): PackViewData | undefined => {
-    const packedFilePath = dbTableToString(table);
-    const packedFiles = pack.packedFiles.filter(
-      (packedFile) =>
-        packedFile.name.startsWith(packedFilePath) &&
-        packedFile.tableSchema != undefined &&
-        packedFile.schemaFields != undefined,
-    );
-    if (packedFiles.length === 0) return undefined;
-
-    return {
-      packName: pack.name,
-      packPath: pack.path,
-      tables: pack.packedFiles.map((packedFile) => packedFile.name),
-      packedFiles: Object.fromEntries(packedFiles.map((packedFile) => [packedFile.name, packedFile])),
-    };
   };
 
   const getPackData = async (
@@ -8741,87 +8547,85 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (table && isLocPackedFilePath(dbTableToString(table))) getLocs = true;
     const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
     if (table) console.log("GETTING TABLE ", table.dbName, table.dbSubname);
+    let resolvedPackPath = packPath;
     for (const vanillaPackData of gameToVanillaPacksData[appData.currentGame]) {
       const baseVanillaPackName = vanillaPackData.name;
-      if (packPath == baseVanillaPackName || nodePath.basename(packPath) == baseVanillaPackName) {
+      const basename = nodePath.win32.basename(packPath.replaceAll("/", "\\")) || nodePath.basename(packPath);
+      if (packPath == baseVanillaPackName || basename == baseVanillaPackName) {
         if (!dataFolder) {
           console.log("WAIT FOR DATAFOLDER TO BE SET");
           await new Promise((resolve) => setTimeout(resolve, 1000));
           console.log("DONE WAITING FOR DATAFOLDER");
-          getPackData(packPath, table, getLocs, destination);
-          return;
+          return getPackData(packPath, table, getLocs, destination);
         }
-        if (packPath == baseVanillaPackName) {
+        if (!nodePath.isAbsolute(packPath) && !nodePath.win32.isAbsolute(packPath)) {
           console.log("data folder is", dataFolder);
-          packPath = nodePath.join(dataFolder as string, baseVanillaPackName);
+          resolvedPackPath = nodePath.join(dataFolder as string, baseVanillaPackName);
         }
       }
     }
     console.log("CURRENTLY READING:", packReads.reading());
-    if (!packPath.includes("\\")) {
-      // if we provided pack name instead of pack path as argument
+    if (
+      !resolvedPackPath.startsWith("memory://") &&
+      !nodePath.isAbsolute(resolvedPackPath) &&
+      !nodePath.win32.isAbsolute(resolvedPackPath)
+    ) {
       if (!dataFolder) {
         console.log("WAIT FOR DATAFOLDER TO BE SET");
         await new Promise((resolve) => setTimeout(resolve, 1000));
         console.log("DONE WAITING FOR DATAFOLDER");
-        getPackData(packPath, table, getLocs, destination);
-        return;
+        return getPackData(packPath, table, getLocs, destination);
       }
-      packPath = nodePath.join(dataFolder as string, packPath);
+      resolvedPackPath =
+        resolvedPackPath.includes("/") || resolvedPackPath.includes("\\")
+          ? nodePath.resolve(resolvedPackPath)
+          : nodePath.join(dataFolder as string, resolvedPackPath);
     }
     const packedFilePath = table ? dbTableToString(table) : "";
-    const requestKey = JSON.stringify([destination, packPath, packedFilePath, Boolean(getLocs)]);
+    const requestKey = JSON.stringify([destination, resolvedPackPath, packedFilePath, Boolean(getLocs)]);
     await viewerTableRequests.run(requestKey, async () => {
-      const packData = appData.packsData.find((pack) => pack.path === packPath);
-
-      if (packData && !table) {
-        sendPackViewData(getPackViewData(packData, undefined, getLocs), destination);
+      console.log(`READING ${resolvedPackPath}${packedFilePath ? `:${packedFilePath}` : ""}`);
+      if (resolvedPackPath.startsWith("memory://")) {
+        const virtualPack = appData.packsData.find((pack) => pack.path === resolvedPackPath);
+        sendPackViewData(
+          virtualPack ? getPackViewData(virtualPack, table, getLocs) : undefined,
+          destination,
+          resolvedPackPath,
+        );
         return;
       }
-
-      // A parsed table retained by the main process is already in renderer-ready form. Do not amend
-      // every cell again merely because a second window asked for it.
-      if (packData && table && !getLocs) {
-        const loaded = getLoadedPackViewData(packData, table);
-        if (loaded) {
-          sendPackViewData(loaded, destination);
-          return;
+      const game = appData.currentGame;
+      let vanillaDbCachePath: string | undefined;
+      if (table && !getLocs && canUseVanillaDbCacheForPack(resolvedPackPath)) {
+        try {
+          const reader = await getVanillaDbCacheReader();
+          const cachePath = getVanillaDbCacheFilePath(game);
+          if (reader && fsExtra.existsSync(cachePath)) vanillaDbCachePath = cachePath;
+        } catch (error) {
+          console.warn("Could not prepare vanilla DB cache for pack viewer:", error);
         }
       }
-
-      console.log(`READING ${packPath}${packedFilePath ? `:${packedFilePath}` : ""}`);
-      // The retained pack supplies the file index. Only when this is the first request for the pack
-      // do we read that index from disk. The selected descriptor is cloned because filling and view
-      // preparation mutate it.
-      const readFromCache = async () => {
-        if (!packedFilePath || getLocs || !canUseVanillaDbCacheForPack(packPath)) return undefined;
-
-        const indexedPack = packData ?? (await readPack(packPath, { skipParsingTables: true }));
-        const cloned = clonePackIndexForTable(indexedPack, packedFilePath);
-        if (!cloned) return undefined;
-        // getDBVersion is the same resolver getPackViewData uses below, so a disagreement about the
-        // layout is caught here rather than chunking the rows by the wrong field count.
-        const filled = await fillPackedFileFromVanillaCache(packPath, packedFilePath, cloned.packedFile, getDBVersion);
-        if (!filled) return undefined;
-        console.log(`vanilla db cache served ${packedFilePath}`);
-        return cloned.pack;
-      };
-
-      const newPack =
-        (await readFromCache()) ??
-        // Opening a pack only needs its file index for the tree. Parse DB payloads lazily when the
-        // selected table is requested; parsing the whole pack here blocks the first tab switch.
-        (await readPack(
-          packPath,
-          table
-            ? { tablesToRead: [packedFilePath], readLocs: getLocs }
-            : { skipParsingTables: true, readLocs: getLocs },
-        ));
-      if (appData.packsData.every((pack) => pack.path != packPath)) {
-        console.log("APPENDING packsData", packPath);
-        appendPacksData(newPack);
-      }
-      sendPackViewData(getPackViewData(newPack, table, getLocs), destination);
+      const selector = table
+        ? {
+            kind: "table",
+            dbName: table.dbName,
+            dbSubname: table.dbSubname,
+            ...(table.dbFolder !== undefined ? { dbFolder: table.dbFolder } : {}),
+          }
+        : undefined;
+      const jsonText = await getMainBackend().command(
+        "pack_view",
+        JSON.stringify({
+          path: resolvedPackPath,
+          game,
+          schemaPath: getSchemaFilePath(game),
+          ...(selector ? { selector } : {}),
+          ...(getLocs ? { getLocs: true } : {}),
+          ...(vanillaDbCachePath ? { vanillaDbCachePath } : {}),
+        }),
+        null,
+      );
+      sendPackViewData(jsonText, destination, resolvedPackPath);
     });
   };
   const getPackDataDestination = (sender: Electron.WebContents): PackDataDestination =>
@@ -8829,29 +8633,39 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const VANILLA_FILE_SEARCH_MAX_RESULTS = 1000;
 
   ipcMain.on("getPackData", (event, packPath: string, table?: DBTable) => {
-    getPackData(packPath, table, undefined, getPackDataDestination(event.sender));
+    void getPackData(packPath, table, undefined, getPackDataDestination(event.sender)).catch((error) =>
+      console.error("Failed to load pack viewer data:", packPath, error),
+    );
   });
-  ipcMain.handle("reloadPackForViewer", async (_event, packPath: string): Promise<ReloadPackForViewerResult> => {
-    try {
-      await invalidateCachedPackData(packPath);
-      const pack = await readPack(packPath, { skipParsingTables: true });
-
-      delete appData.unsavedPacksData[packPath];
-      delete appData.deletedPackFilePaths[packPath];
-      appendPacksData(pack, undefined, false);
-      broadcastPackStagingState(packPath);
-
-      return { success: true, packData: getPackViewData(pack) };
-    } catch (error) {
-      console.error("Failed to reload viewer pack from disk:", error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to reload pack from disk",
-      };
-    }
-  });
+  ipcMain.handle(
+    "reloadPackForViewer",
+    async (_event, packPath: string): Promise<Omit<ReloadPackForViewerResult, "packData"> & { packData?: string }> => {
+      try {
+        await invalidateCachedPackData(packPath);
+        const game = appData.currentGame;
+        const packData = await getMainBackend().command(
+          "pack_view",
+          JSON.stringify({ path: packPath, game, schemaPath: getSchemaFilePath(game) }),
+          null,
+        );
+        await createMainCommands().packDiscard({ path: packPath });
+        delete appData.unsavedPacksData[packPath];
+        delete appData.deletedPackFilePaths[packPath];
+        broadcastPackStagingState(packPath);
+        return { success: true, packData };
+      } catch (error) {
+        console.error("Failed to reload viewer pack from disk:", error);
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : "Failed to reload pack from disk",
+        };
+      }
+    },
+  );
   ipcMain.on("getPackDataWithLocs", (event, packPath: string, table?: DBTable) => {
-    getPackData(packPath, table, true, getPackDataDestination(event.sender));
+    void getPackData(packPath, table, true, getPackDataDestination(event.sender)).catch((error) =>
+      console.error("Failed to load pack viewer loc data:", packPath, error),
+    );
   });
   ipcMain.handle(
     "getVanillaPackFileTree",
@@ -9036,11 +8850,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!appData.openViewerPackPaths.includes(queuedPackPath)) appData.openViewerPackPaths.push(queuedPackPath);
       appData.activeViewerPackPath = queuedPackPath;
     }
-    const queuedPackPaths = new Set(
-      appData.queuedViewerData.map((packViewData) => packViewData?.packPath).filter((path): path is string => !!path),
-    );
+    const queuedPackPaths = new Set(appData.queuedViewerData.map((queued) => queued.packPath));
     windows.viewerWindow?.webContents.send("setCurrentGameNaive", appData.currentGame);
-    windows.viewerWindow?.webContents.send("setPacksData", appData.queuedViewerData);
+    windows.viewerWindow?.webContents.send(
+      "setPacksData",
+      appData.queuedViewerData.map((queued) => queued.data),
+    );
     replayOpenPacksToViewer(queuedPackPaths);
     windows.viewerWindow?.focus();
     appData.queuedViewerData = [];
@@ -11674,28 +11489,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       try {
         const unsavedPath = appData.unsavedPacksData[packPath] ?? [];
         const deletedKeys = new Set((appData.deletedPackFilePaths[packPath] ?? []).map(normalizePackFilePathKey));
-        const packPathKey = packPath.replaceAll("/", "\\").toLowerCase();
-        const loadedPack = appData.packsData.find(
-          (pack) => pack.path === packPath || pack.path.replaceAll("/", "\\").toLowerCase() === packPathKey,
-        );
-        let packFilePaths = loadedPack?.packedFiles
-          .filter((packedFile) => !deletedKeys.has(normalizePackFilePathKey(packedFile.name)))
-          .map((packedFile) => packedFile.name);
-        if (!packFilePaths && !packPath.startsWith("memory://")) {
-          try {
-            packFilePaths = (await readPack(packPath, { skipParsingTables: true })).packedFiles
-              .filter((packedFile) => !deletedKeys.has(normalizePackFilePathKey(packedFile.name)))
-              .map((packedFile) => packedFile.name);
-          } catch {
-            packFilePaths = [];
-          }
-        }
+        const packFilePaths = packPath.startsWith("memory://")
+          ? (findPackByPath(packPath)?.packedFiles ?? []).map((file) => file.name)
+          : await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
 
         return await planPackImport({
           sources,
           targetFolder,
           existingPackFilePaths: {
-            pack: packFilePaths ?? [],
+            pack: packFilePaths.filter((name) => !deletedKeys.has(normalizePackFilePathKey(name))),
             unsaved: unsavedPath.map((packedFile) => packedFile.name),
           },
           readDir: async (directoryPath) =>
@@ -11723,7 +11525,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     async (event, packPath: string, items: PackImportItem[]): Promise<PackImportApplyResult> => {
       const errors: Array<{ diskPath: string; message: string }> = [];
       let importedCount = 0;
-      const unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
       let tableSchemasPromise: Promise<Record<string, DBVersion[]>> | undefined;
 
       try {
@@ -11744,12 +11545,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               ? await (tableSchemasPromise ??= getSchemaForGame(appData.currentGame))
               : {};
             const importedFile = buildImportedPackedFile(item, buffer, tableSchemas, decodePackedFileText);
-
-            const existingIndex = unsavedFiles.findIndex(
-              (packedFile) => normalizePackFilePathKey(packedFile.name) === normalizePackFilePathKey(importedFile.name),
+            if (!importedFile.buffer) throw new Error("Imported file has no payload");
+            await stagePackOperations(
+              packPath,
+              [{ kind: "upsertBytes", name: importedFile.name, bytesBase64: importedFile.buffer.toString("base64") }],
+              [importedFile],
             );
-            if (existingIndex >= 0) unsavedFiles.splice(existingIndex, 1, importedFile);
-            else unsavedFiles.push(importedFile);
             importedCount += 1;
           } catch (error) {
             errors.push({
@@ -11759,8 +11560,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           }
         }
 
-        appData.unsavedPacksData[packPath] = unsavedFiles;
-        broadcastPackStagingState(packPath);
         return { success: errors.length === 0, importedCount, errors };
       } catch (error) {
         console.error("Error applying pack import:", error);

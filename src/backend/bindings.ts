@@ -1210,6 +1210,8 @@ export type PackStageArgs = {
 	path: string,
 	game: string,
 	schemaPath?: string | null,
+	/**  The caller just completed a known external write and wants the existing overlay rebased to its new stamp. */
+	rebaseSource?: boolean,
 	operations?: PackStageOperation[],
 };
 

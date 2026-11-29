@@ -408,3 +408,7 @@ TypeScript JSON serialization took 5 ms per request and parsing the Rust respons
 
 Windows, 2026-11-29. Save As on `!b_mixer.pack` (26.3 MiB, 165 entries) added one file and removed one. The TypeScript index and Rust staging were prepared before timing. The final run took 197 ms for the TypeScript rewrite and 120 ms for the Rust save, including atomic publication. The outputs matched byte-for-byte. This is a single fixture measurement.
 
+## Viewer IPC integration (S4c)
+
+Windows. Five repeats of a 20,000-row synthetic table through `test/backend/viewerPackIpc.node.test.ts` measured a median of 91.2 ms for the retained TypeScript view and 71.6 ms for the Rust request. The test uses the actual main handler and preload, with Node's V8 serialization as a proxy for Electron's process transport. The measurement excludes grid rendering and includes decoding in preload.
+
