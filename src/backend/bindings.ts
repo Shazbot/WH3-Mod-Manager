@@ -1186,6 +1186,18 @@ export type PackRowsForSaveArgs = {
 	includeLocs: boolean,
 };
 
+export type PackSaveArgs = {
+	path: string,
+	game: string,
+	destination?: string | null,
+	overwrite?: boolean,
+};
+
+export type PackSaveResult = {
+	savedPath: string,
+	replacedOriginal: boolean,
+};
+
 export type PackSelector = 
 /**  A `DBTable`: every file whose name starts with `<dbFolder>\<dbName>\<dbSubname>`. */
 { kind: "table"; dbName: string; dbSubname: string; 
@@ -1193,6 +1205,15 @@ export type PackSelector =
 dbFolder?: string | null } | 
 /**  The file with exactly this name. */
 { kind: "file"; fileName: string };
+
+export type PackStageArgs = {
+	path: string,
+	game: string,
+	schemaPath?: string | null,
+	operations?: PackStageOperation[],
+};
+
+export type PackStageOperation = { kind: "upsertBytes"; name: string; bytesBase64: string } | { kind: "upsertText"; name: string; text: string } | { kind: "upsertDb"; name: string; schemaFields: AmendedSchemaField[]; tableSchema: DbVersionView; version?: number | null; dbPreamble?: number[] | null } | { kind: "upsertLoc"; name: string; schemaFields: AmendedSchemaField[]; tableSchema?: DbVersionView | null } | { kind: "delete"; name: string };
 
 export type PackTableCollision = {
 	firstPackName: string,
@@ -1540,6 +1561,16 @@ export type SkippedFile = {
 };
 
 export type Stage = "planning" | "vanillaDb" | "vanillaLoc" | "pack" | "done";
+
+export type StagedPackFile = {
+	name: string,
+	size: number,
+};
+
+export type StagedPackState = {
+	upserts: StagedPackFile[],
+	deleted: string[],
+};
 
 /**  A stat icon with its bytes as base64. */
 export type StatIconBytes = {
@@ -2668,11 +2699,15 @@ export const COMMAND_NAMES = [
   "global_search",
   "native_status",
   "pack_close",
+  "pack_discard",
   "pack_files_list",
   "pack_invalidate",
   "pack_open",
   "pack_read_file",
   "pack_rows_for_save",
+  "pack_save",
+  "pack_stage",
+  "pack_staging",
   "pack_view",
   "skills_build",
   "skills_editor_data",
@@ -2733,11 +2768,15 @@ export interface Commands {
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
+  packDiscard(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
   packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packOpen(args: PackOpenArgs, requestId?: string): Promise<PackOpenResult>;
   packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
   packRowsForSave(args: PackRowsForSaveArgs, requestId?: string): Promise<PackRowsForSave>;
+  packSave(args: PackSaveArgs, requestId?: string): Promise<PackSaveResult>;
+  packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
+  packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
@@ -2815,6 +2854,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>
     JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
+  packDiscard: async (args, requestId) =>
+    JSON.parse(await transport("pack_discard", JSON.stringify(args), requestId)) as StagedPackState,
   packFilesList: async (args, requestId) =>
     JSON.parse(await transport("pack_files_list", JSON.stringify(args), requestId)) as string[],
   packInvalidate: async (args, requestId) =>
@@ -2825,6 +2866,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_read_file", JSON.stringify(args), requestId)) as PackReadFileResult,
   packRowsForSave: async (args, requestId) =>
     JSON.parse(await transport("pack_rows_for_save", JSON.stringify(args), requestId)) as PackRowsForSave,
+  packSave: async (args, requestId) =>
+    JSON.parse(await transport("pack_save", JSON.stringify(args), requestId)) as PackSaveResult,
+  packStage: async (args, requestId) =>
+    JSON.parse(await transport("pack_stage", JSON.stringify(args), requestId)) as StagedPackState,
+  packStaging: async (args, requestId) =>
+    JSON.parse(await transport("pack_staging", JSON.stringify(args), requestId)) as StagedPackState,
   packView: async (args, requestId) =>
     JSON.parse(await transport("pack_view", JSON.stringify(args), requestId)) as PackViewJson,
   skillsBuild: async (args, requestId) =>

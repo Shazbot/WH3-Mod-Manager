@@ -10,6 +10,7 @@
 //! same size inside one timestamp tick is not noticed; `pack_invalidate` forces it). The staging area survives a
 //! reopen, because staged edits do not depend on the bytes on disk.
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
@@ -136,6 +137,8 @@ impl OpenPack {
         &self.reader.index().entries
     }
 
+    fn reader(&self) -> &PackReader { &self.reader }
+
     /// `(entry index, entry)` in name order.
     fn sorted(&self) -> impl Iterator<Item = (usize, &PackEntry)> {
         self.order.iter().map(|i| (*i, &self.entries()[*i]))
@@ -180,71 +183,111 @@ impl OpenPack {
     }
 }
 
+type ReaderSlot = Arc<Mutex<Option<Arc<OpenPack>>>>;
+
 pub(crate) struct Slot {
-    /// `None` after `pack_invalidate`: the next command reopens the file.
-    pack: Option<Arc<OpenPack>>,
+    /// Invalidating detaches this holder while keeping the pending edits.
+    reader: ReaderSlot,
+    staging: Staging,
+    /// Serialises stage, discard, and save for this path.
+    operation: Arc<Mutex<()>>,
+}
+
+#[derive(Default, Clone)]
+struct Staging {
+    upserts: Vec<StagedFile>,
+    deleted: Vec<String>,
+    source_stamp: Option<Stamp>,
+}
+
+#[derive(Clone)]
+struct StagedFile {
+    name: String,
+    bytes: Arc<[u8]>,
 }
 
 #[derive(Default)]
 pub(crate) struct PackRegistry {
     slots: Mutex<HashMap<String, Arc<Mutex<Slot>>>>,
+    save_gate: Mutex<()>,
 }
 
 impl PackRegistry {
-    /// The open pack for `path`, reopened when the file changed since it was opened.
-    pub(crate) fn open(&self, path: &str, game: PackGame) -> Result<Arc<OpenPack>, CommandError> {
+    fn slot(&self, path: &str) -> Result<Arc<Mutex<Slot>>, CommandError> {
         let key = registry_key(path);
-        let slot_arc = {
-            let mut slots = self.slots.lock().map_err(|_| CommandError::internal("pack registry poisoned"))?;
-            slots.entry(key.clone()).or_insert_with(|| Arc::new(Mutex::new(Slot { pack: None }))).clone()
-        };
-        let mut slot = slot_arc.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        let mut slots = self.slots.lock().map_err(|_| CommandError::internal("pack registry poisoned"))?;
+        Ok(slots.entry(key).or_insert_with(|| Arc::new(Mutex::new(Slot {
+            reader: Arc::default(), staging: Staging::default(), operation: Arc::new(Mutex::new(())),
+        }))).clone())
+    }
+
+    fn find_slot(&self, path: &str) -> Result<Option<Arc<Mutex<Slot>>>, CommandError> {
+        self.slots.lock().map(|slots| slots.get(&registry_key(path)).cloned())
+            .map_err(|_| CommandError::internal("pack registry poisoned"))
+    }
+
+    fn staging(&self, path: &str) -> Result<Staging, CommandError> {
+        let Some(slot) = self.find_slot(path)? else { return Ok(Staging::default()) };
+        let state = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        Ok(state.staging.clone())
+    }
+
+    /// The open pack for this path, reopened when its file stamp or game changes.
+    pub(crate) fn open(&self, path: &str, game: PackGame) -> Result<Arc<OpenPack>, CommandError> {
+        self.open_slot(path, game, &self.slot(path)?)
+    }
+
+    fn open_slot(&self, path: &str, game: PackGame, slot: &Arc<Mutex<Slot>>) -> Result<Arc<OpenPack>, CommandError> {
+        let holder = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.reader.clone();
+        let mut reader = holder.lock().map_err(|_| CommandError::internal("pack reader slot poisoned"))?;
         loop {
-            let stamp = match stamp_of(path) {
-                Ok(stamp) => stamp,
+            let open = stamp_of(path).and_then(|stamp| {
+                if let Some(pack) = reader.as_ref().filter(|pack| pack.stamp == stamp && pack.game == game) {
+                    return Ok(pack.clone());
+                }
+                OpenPack::open(path, game, stamp).map(Arc::new)
+            });
+            let pack = match open {
+                Ok(pack) => pack,
                 Err(error) => {
-                    slot.pack = None;
-                    drop(slot);
-                    self.forget_empty_slot(&key, &slot_arc);
+                    *reader = None;
+                    drop(reader);
+                    self.forget_empty_slot(path, slot);
                     return Err(error);
                 }
             };
-            if let Some(pack) = slot.pack.as_ref().filter(|p| p.stamp == stamp && p.game == game) {
-                return Ok(pack.clone());
-            }
-            let pack = match OpenPack::open(path, game, stamp) {
-                Ok(pack) => Arc::new(pack),
-                Err(error) => {
-                    drop(slot);
-                    self.forget_empty_slot(&key, &slot_arc);
-                    return Err(error);
-                }
-            };
-            // Avoid publishing a reader for a file changed while its index was being opened.
-            if stamp_of(path).ok().as_ref() != Some(&stamp) {
+            if stamp_of(path).ok() != Some(pack.stamp) {
                 continue;
             }
-            slot.pack = Some(pack.clone());
+            *reader = Some(pack.clone());
             return Ok(pack);
         }
     }
 
-    fn forget_empty_slot(&self, key: &str, slot: &Arc<Mutex<Slot>>) {
+    fn forget_empty_slot(&self, path: &str, slot: &Arc<Mutex<Slot>>) {
         let Ok(mut slots) = self.slots.lock() else { return };
-        let Some(current) = slots.get(key) else { return };
-        if Arc::ptr_eq(current, slot) && current.lock().is_ok_and(|slot| slot.pack.is_none()) {
-            slots.remove(key);
+        let key = registry_key(path);
+        if slots.get(&key).is_some_and(|current| Arc::ptr_eq(current, slot))
+            && Arc::strong_count(slot) == 2
+            && slot.try_lock().is_ok_and(|value| value.staging.upserts.is_empty() && value.staging.deleted.is_empty()
+                && value.reader.try_lock().is_ok_and(|reader| reader.is_none()))
+        {
+            slots.remove(&key);
         }
     }
 
-    /// Drops the open pack and detaches its slot. `true` when it was open.
+    /// Detaches the pending edits and reader for this path.
     pub(crate) fn remove(&self, path: &str) -> bool {
         self.slots.lock().map(|mut slots| slots.remove(&registry_key(path)).is_some()).unwrap_or(false)
     }
 
-    /// Drops the parsed tables and detaches the slot so the next command opens a fresh reader.
+    /// Detaches the current reader holder, including from earlier opens.
     pub(crate) fn invalidate(&self, path: &str) -> bool {
-        self.remove(path)
+        let Ok(Some(slot)) = self.find_slot(path) else { return false };
+        let Ok(mut value) = slot.lock() else { return false };
+        let previous = std::mem::take(&mut value.reader);
+        let open = previous.try_lock().map_or(true, |reader| reader.is_some());
+        open
     }
 
     pub(crate) fn clear(&self) {
@@ -256,7 +299,7 @@ impl PackRegistry {
     /// Open packs (tests).
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
-        self.slots.lock().map(|s| s.values().filter(|slot| slot.lock().is_ok_and(|s| s.pack.is_some())).count()).unwrap_or(0)
+        self.slots.lock().map(|s| s.values().filter(|slot| slot.lock().is_ok_and(|s| s.reader.lock().is_ok_and(|r| r.is_some()))).count()).unwrap_or(0)
     }
 }
 
@@ -273,8 +316,15 @@ fn msg(e: DbError) -> String {
 
 /// What `readDBPackedFiles` makes of one table file, keeping a partial table's rows.
 fn read_db_table(pack: &OpenPack, index: usize, db_name: &str, schema: &ViewSchema) -> TableData {
+    match pack.payload(index) {
+        Ok(buf) => read_db_table_bytes(buf, db_name, schema),
+        Err(error) => TableData { buf: Vec::new(), table: None, version: None, guid: None, preamble: None, parse_version: None, error: Some(error) },
+    }
+}
+
+fn read_db_table_bytes(buf: Vec<u8>, db_name: &str, schema: &ViewSchema) -> TableData {
     let mut data = TableData {
-        buf: Vec::new(),
+        buf,
         table: None,
         version: None,
         guid: None,
@@ -282,13 +332,6 @@ fn read_db_table(pack: &OpenPack, index: usize, db_name: &str, schema: &ViewSche
         parse_version: None,
         error: None,
     };
-    match pack.payload(index) {
-        Ok(buf) => data.buf = buf,
-        Err(e) => {
-            data.error = Some(e);
-            return data;
-        }
-    }
     let preamble = match read_preamble(&data.buf) {
         Ok(preamble) => preamble,
         Err(e) => {
@@ -319,8 +362,15 @@ fn read_db_table(pack: &OpenPack, index: usize, db_name: &str, schema: &ViewSche
 }
 
 fn read_loc_table(pack: &OpenPack, index: usize) -> TableData {
+    match pack.payload(index) {
+        Ok(buf) => read_loc_table_bytes(buf),
+        Err(error) => TableData { buf: Vec::new(), table: None, version: None, guid: None, preamble: None, parse_version: None, error: Some(error) },
+    }
+}
+
+fn read_loc_table_bytes(buf: Vec<u8>) -> TableData {
     let mut data = TableData {
-        buf: Vec::new(),
+        buf,
         table: None,
         version: None,
         guid: None,
@@ -328,13 +378,6 @@ fn read_loc_table(pack: &OpenPack, index: usize) -> TableData {
         parse_version: None,
         error: None,
     };
-    match pack.payload(index) {
-        Ok(buf) => data.buf = buf,
-        Err(e) => {
-            data.error = Some(e);
-            return data;
-        }
-    }
     match parse_loc_table_gui_partial(&data.buf) {
         Ok(partial) => {
             data.table = Some(partial.table);
@@ -836,15 +879,26 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// The pack read of `readFileFromPack`: the file, found exactly or case and slash insensitively, and its bytes and/or
-/// text. The caller (main) keeps the staged/deleted overlay, the viewer kind and image handling.
+/// text. Pending replacements and deletions take precedence over disk. Main handles the viewer kind and images.
 #[specta::specta]
 pub async fn pack_read_file(ctx: CommandContext, args: PackReadFileArgs) -> Result<PackReadFileResult, CommandError> {
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
         .spawn_cpu(move || {
-            let pack = ctx.backend().shared.packs.open(&args.path, game)?;
             let target = normalize_pack_file_path_key(&args.file_name);
+            let staging = ctx.backend().shared.packs.staging(&args.path)?;
+            if let Some(staged) = staging.upserts.iter().find(|f| normalize_pack_file_path_key(&f.name) == target) {
+                return Ok(PackReadFileResult {
+                    found: true, name: Some(staged.name.clone()), size: Some(staged.bytes.len() as u32),
+                    bytes_base64: args.want_bytes.then(|| base64(&staged.bytes)),
+                    text: args.want_text.then(|| decode_packed_text(&staged.bytes)),
+                });
+            }
+            if staging.deleted.iter().any(|name| normalize_pack_file_path_key(name) == target) || args.path.starts_with("memory://") {
+                return Ok(PackReadFileResult { found: false, name: None, size: None, bytes_base64: None, text: None });
+            }
+            let pack = ctx.backend().shared.packs.open(&args.path, game)?;
             let hit = pack
                 .sorted()
                 .find(|(_, e)| e.name == args.file_name)
@@ -960,8 +1014,8 @@ fn collect_rows(data: &TableData, columns: &[Column], out: &mut Vec<Vec<(String,
     }
 }
 
-/// `getPackRowsForSave` for a pack on disk (no staged files): the resolved rows of the named tables (and locs), and
-/// the file names. A partly readable table gives the rows read before it failed, like the chunking of the TypeScript.
+/// Resolved rows from the effective pack and its ordered file names.
+/// A partly readable table contributes the rows read before the failure.
 #[specta::specta]
 pub async fn pack_rows_for_save(ctx: CommandContext, args: PackRowsForSaveArgs) -> Result<PackRowsForSave, CommandError> {
     let game = game_of(&args.game)?;
@@ -969,40 +1023,73 @@ pub async fn pack_rows_for_save(ctx: CommandContext, args: PackRowsForSaveArgs) 
     backend
         .spawn_cpu(move || {
             let schema = view_schema(&args.schema_path)?;
-            let pack = ctx.backend().shared.packs.open(&args.path, game)?;
+            let registry = &ctx.backend().shared.packs;
+            let pack = (!args.path.starts_with("memory://")).then(|| registry.open(&args.path, game)).transpose()?;
+            let staging = registry.staging(&args.path)?;
             let requested: std::collections::HashSet<&str> = args.tables.iter().map(String::as_str).collect();
             let prefixes: Vec<String> = args.tables.iter().map(|t| format!("db\\{t}\\")).collect();
             let identity = schema.revision;
-            // `filesByName`: keyed by lower case name, first position, last value (no staging here, so values are the entries).
-            let mut by_name: Vec<(String, usize)> = Vec::new();
-            for (index, entry) in pack.sorted() {
-                let key = entry.name.to_lowercase();
-                match by_name.iter_mut().find(|(k, _)| *k == key) {
-                    Some(slot) => slot.1 = index,
-                    None => by_name.push((key, index)),
+            enum FileBytes<'a> {
+                Disk(usize),
+                Staged(&'a [u8]),
+            }
+            let deleted: std::collections::HashSet<_> = staging.deleted.iter().map(|name| normalize_pack_file_path_key(name)).collect();
+            let mut files = Vec::new();
+            if let Some(pack) = &pack {
+                let mut positions = HashMap::new();
+                for (index, entry) in pack.sorted() {
+                    if deleted.contains(&normalize_pack_file_path_key(&entry.name)) { continue; }
+                    let file = (entry.name.as_str(), FileBytes::Disk(index));
+                    if let Some(&position) = positions.get(&entry.name.to_lowercase()) {
+                        files[position] = file;
+                    } else {
+                        positions.insert(entry.name.to_lowercase(), files.len());
+                        files.push(file);
+                    }
                 }
             }
+            for staged in &staging.upserts {
+                let key = normalize_pack_file_path_key(&staged.name);
+                let file = (staged.name.as_str(), FileBytes::Staged(&staged.bytes));
+                if let Some(existing) = files.iter_mut().find(|(name, _)| normalize_pack_file_path_key(name) == key) {
+                    *existing = file;
+                } else {
+                    files.push(file);
+                }
+            }
+
             let mut tables: RowsByTable = RowsByTable::default();
-            let mut file_names = Vec::with_capacity(by_name.len());
-            for (_, index) in &by_name {
-                let entry = &pack.entries()[*index];
-                file_names.push(entry.name.clone());
+            let mut file_names = Vec::with_capacity(files.len());
+            for (name, source) in files {
+                file_names.push(name.to_string());
                 let (table_name, columns, data): (String, Arc<[Column]>, Arc<TableData>);
-                if is_loc_name(&entry.name) {
-                    if !args.include_locs || !entry.name.ends_with(".loc") {
+                if is_loc_name(name) {
+                    if !args.include_locs || !name.ends_with(".loc") {
                         continue;
                     }
                     table_name = LOC_TABLE.to_string();
                     columns = loc_columns();
-                    data = pack.table((*index, 0), || read_loc_table(&pack, *index));
+                    data = match source {
+                        FileBytes::Staged(bytes) => Arc::new(read_loc_table_bytes(bytes.to_vec())),
+                        FileBytes::Disk(index) => {
+                            let pack = pack.as_ref().expect("disk file has a reader");
+                            pack.table((index, 0), || read_loc_table(pack, index))
+                        }
+                    };
                 } else {
                     // `parseLiveDBTablePath`, and the file was read because it sits under a requested table's folder.
-                    let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-                    if !requested.contains(db_name) || !prefixes.iter().any(|p| entry.name.starts_with(p.as_str())) {
+                    let Some(("db", db_name, _)) = parse_db_table_path(name) else { continue };
+                    if !requested.contains(db_name) || !prefixes.iter().any(|p| name.starts_with(p.as_str())) {
                         continue;
                     }
                     let Some(versions) = schema.tables.get(db_name) else { continue };
-                    let read = pack.table((*index, identity), || read_db_table(&pack, *index, db_name, &schema));
+                    let read = match source {
+                        FileBytes::Staged(bytes) => Arc::new(read_db_table_bytes(bytes.to_vec(), db_name, &schema)),
+                        FileBytes::Disk(index) => {
+                            let pack = pack.as_ref().expect("disk file has a reader");
+                            pack.table((index, identity), || read_db_table(pack, index, db_name, &schema))
+                        }
+                    };
                     let Some(view_index) = view_version_index(versions, read.version) else { continue };
                     if read.parse_version != Some(view_index) {
                         continue;
@@ -1033,6 +1120,490 @@ pub struct PackPathArgs {
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum PackStageOperation {
+    UpsertBytes { name: String, bytes_base64: String },
+    UpsertText { name: String, text: String },
+    UpsertDb {
+        name: String,
+        #[specta(type = Vec<crate::pack_view::AmendedSchemaField>)]
+        schema_fields: Box<RawValue>,
+        #[specta(type = crate::pack_view::DbVersionView)]
+        table_schema: serde_json::Value,
+        #[specta(optional)]
+        version: Option<i32>,
+        #[specta(optional)]
+        db_preamble: Option<Vec<u8>>,
+    },
+    UpsertLoc {
+        name: String,
+        #[specta(type = Vec<crate::pack_view::AmendedSchemaField>)]
+        schema_fields: Box<RawValue>,
+        #[specta(type = Option<crate::pack_view::DbVersionView>, optional)]
+        table_schema: Option<serde_json::Value>,
+    },
+    Delete { name: String },
+}
+
+impl<'de> Deserialize<'de> for PackStageOperation {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)] struct Kind { kind: String }
+        let raw = Box::<RawValue>::deserialize(deserializer)?;
+        let kind: Kind = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
+        // Parse variants from the original JSON slice. This keeps nested JS strings with lone UTF-16
+        // surrogates opaque until their string fields are decoded individually.
+        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Bytes { name: String, bytes_base64: String }
+        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Text { name: String, text: JsTextOwned }
+        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Db { name: String, schema_fields: Box<RawValue>, table_schema: serde_json::Value, version: Option<i32>, db_preamble: Option<Vec<u8>> }
+        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Loc { name: String, schema_fields: Box<RawValue>, table_schema: Option<serde_json::Value> }
+        #[derive(Deserialize)] struct Delete { name: String }
+        fn parse<T: for<'a> Deserialize<'a>, E: Error>(raw: &RawValue) -> Result<T, E> {
+            serde_json::from_str(raw.get()).map_err(E::custom)
+        }
+        Ok(match kind.kind.as_str() {
+            "upsertBytes" => { let v: Bytes = parse(raw.as_ref())?; Self::UpsertBytes { name: v.name, bytes_base64: v.bytes_base64 } }
+            "upsertText" => { let v: Text = parse(raw.as_ref())?; Self::UpsertText { name: v.name, text: String::from_utf16_lossy(&v.text.0) } }
+            "upsertDb" => { let v: Db = parse(raw.as_ref())?; Self::UpsertDb { name: v.name, schema_fields: v.schema_fields, table_schema: v.table_schema, version: v.version, db_preamble: v.db_preamble } }
+            "upsertLoc" => { let v: Loc = parse(raw.as_ref())?; Self::UpsertLoc { name: v.name, schema_fields: v.schema_fields, table_schema: v.table_schema } }
+            "delete" => { let v: Delete = parse(raw.as_ref())?; Self::Delete { name: v.name } }
+            _ => return Err(D::Error::custom(format!("Unknown pack stage operation kind {}", kind.kind))),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackStageArgs {
+    pub path: String,
+    pub game: String,
+    #[specta(optional)]
+    pub schema_path: Option<String>,
+    #[serde(default)]
+    pub operations: Vec<PackStageOperation>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StagedPackState {
+    pub upserts: Vec<StagedPackFile>,
+    pub deleted: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StagedPackFile {
+    pub name: String,
+    pub size: u32,
+}
+
+fn staged_state(staging: &Staging) -> StagedPackState {
+    StagedPackState {
+        upserts: staging.upserts.iter().map(|f| StagedPackFile { name: f.name.clone(), size: f.bytes.len() as u32 }).collect(),
+        deleted: staging.deleted.clone(),
+    }
+}
+
+fn stage_upsert(staging: &mut Staging, name: String, bytes: Vec<u8>) {
+    let key = normalize_pack_file_path_key(&name);
+    let bytes: Arc<[u8]> = bytes.into();
+    if let Some(index) = staging.upserts.iter().position(|f| normalize_pack_file_path_key(&f.name) == key) {
+        staging.upserts[index] = StagedFile { name, bytes };
+    } else {
+        staging.upserts.push(StagedFile { name: name.clone(), bytes });
+    }
+    staging.deleted.retain(|n| normalize_pack_file_path_key(n) != key);
+}
+
+fn stage_delete(staging: &mut Staging, name: String) {
+    let key = normalize_pack_file_path_key(&name);
+    staging.upserts.retain(|f| normalize_pack_file_path_key(&f.name) != key);
+    if !staging.deleted.iter().any(|n| normalize_pack_file_path_key(n) == key) {
+        staging.deleted.push(name);
+    }
+}
+
+#[derive(Deserialize)]
+struct IncomingSchemaField { fields: Vec<IncomingFieldValue> }
+
+#[derive(Deserialize)]
+struct IncomingFieldValue { val: Box<RawValue> }
+
+fn view_field_value(fields: &[IncomingFieldValue], ty: &FieldType) -> Result<CellValue, CommandError> {
+    let value = |i: usize| fields.get(i).map(|f| f.val.as_ref());
+    let last = || value(fields.len().saturating_sub(1)).ok_or_else(|| CommandError::invalid_args("Invalid schemaFields cell value"));
+    let parse_i = |v: &RawValue| serde_json::from_str::<i64>(v.get()).map_err(|_| CommandError::invalid_args("Invalid schemaFields integer"));
+    let parse_f = |v: &RawValue| serde_json::from_str::<f64>(v.get()).map_err(|_| CommandError::invalid_args("Invalid schemaFields number"));
+    let parse_text = |v: &RawValue| serde_json::from_str::<JsTextOwned>(v.get()).map(|s| String::from_utf16_lossy(&s.0)).map_err(|e| CommandError::invalid_args(format!("Invalid schemaFields string: {e}")));
+    Ok(match ty {
+        FieldType::Boolean => CellValue::Boolean(u8::try_from(parse_i(last()?)?).map_err(|_| CommandError::invalid_args("Boolean schemaFields value is out of range"))?),
+        FieldType::I16 => CellValue::I16(i16::try_from(parse_i(last()?)?).map_err(|_| CommandError::invalid_args("I16 schemaFields value is out of range"))?),
+        FieldType::I32 | FieldType::ColourRGB => CellValue::I32(i32::try_from(parse_i(last()?)?).map_err(|_| CommandError::invalid_args("I32 schemaFields value is out of range"))?),
+        FieldType::I64 => {
+            let v = last()?;
+            let n = serde_json::from_str::<String>(v.get()).ok().and_then(|s| s.parse::<i64>().ok()).or_else(|| parse_i(v).ok()).ok_or_else(|| CommandError::invalid_args("Invalid I64 schemaFields value"))?;
+            CellValue::I64(n)
+        }
+        FieldType::F32 => CellValue::F32(parse_f(last()?)? as f32),
+        FieldType::F64 => CellValue::F64(parse_f(last()?)?),
+        FieldType::StringU8 => CellValue::StringU8(parse_text(last()?)?),
+        FieldType::OptionalStringU8 => {
+            match value(0).map(parse_i).transpose()?.unwrap_or(0) {
+                0 => CellValue::OptionalStringU8(None),
+                1 => CellValue::OptionalStringU8(Some(parse_text(last()?)?)),
+                _ => return Err(CommandError::invalid_args("Invalid OptionalStringU8 flag")),
+            }
+        }
+        FieldType::StringU16 => {
+            let v = last()?;
+            let units = if v.get().starts_with('"') { serde_json::from_str::<JsTextOwned>(v.get()).map_err(|e| CommandError::invalid_args(format!("Invalid StringU16 schemaFields value: {e}")))?.0 }
+            else {
+                #[derive(Deserialize)] struct Units { u16: Vec<u16> }
+                serde_json::from_str::<Units>(v.get()).map_err(|_| CommandError::invalid_args("Invalid StringU16 schemaFields value"))?.u16
+            };
+            CellValue::StringU16(units)
+        }
+        FieldType::Unknown(name) => return Err(CommandError::invalid_args(format!("Unsupported DB field type {name}"))),
+    })
+}
+
+fn incoming_fields(fields: &RawValue, width: usize) -> Result<Vec<IncomingSchemaField>, CommandError> {
+    let fields: Vec<IncomingSchemaField> = serde_json::from_str(fields.get())
+        .map_err(|e| CommandError::invalid_args(format!("Invalid schemaFields: {e}")))?;
+    if (!fields.is_empty() && width == 0) || fields.len() % width.max(1) != 0 {
+        return Err(CommandError::invalid_args(format!("schemaFields has {} fields for a {width}-column table", fields.len())));
+    }
+    Ok(fields)
+}
+
+fn edit_cell(
+    field: &IncomingSchemaField,
+    kind: &FieldType,
+    original: Option<&whmm_core::db::Cell>,
+    payload: &[u8],
+) -> Result<whmm_core::db::RowCell, CommandError> {
+    use whmm_core::db::RowCell;
+
+    let raw = field.fields.last().map(|value| value.val.get()).unwrap_or_default();
+    if let Some(old) = original {
+        let original_bytes = || RowCell::Original(old.range.clone());
+        match &old.value {
+            // JavaScript receives I64 as a Number. A decimal-string edit, in contrast, carries its exact value.
+            CellValue::I64(n) if !raw.starts_with('"') && serde_json::from_str::<f64>(raw).ok() == Some(*n as f64) => {
+                return Ok(original_bytes());
+            }
+            CellValue::F32(n) if !n.is_finite() && raw == "null" => return Ok(original_bytes()),
+            CellValue::F64(n) if !n.is_finite() && raw == "null" => return Ok(original_bytes()),
+            CellValue::OptionalStringU8(None) if payload[old.range.start] > 1 => {
+                if field.fields.len() == 1 && serde_json::from_str::<u8>(raw).ok() == Some(payload[old.range.start]) {
+                    return Ok(original_bytes());
+                }
+                return Ok(RowCell::Value(view_field_value(&field.fields, kind)?));
+            }
+            _ => {}
+        }
+        let value = view_field_value(&field.fields, kind)?;
+        return Ok(if old.value == value { original_bytes() } else { RowCell::Value(value) });
+    }
+    view_field_value(&field.fields, kind).map(RowCell::Value)
+}
+
+fn original_row_indices(
+    incoming: &[IncomingSchemaField],
+    schema: &whmm_core::db::DbVersion,
+    originals: &[Vec<whmm_core::db::Cell>],
+) -> Vec<Option<usize>> {
+    let width = schema.fields.len().max(1);
+    let mut key_columns: Vec<_> = schema.fields.iter().enumerate()
+        .filter_map(|(column, field)| field.is_key.then_some(column)).collect();
+    if key_columns.is_empty() {
+        key_columns.extend(0..schema.fields.len());
+    }
+    let mut by_key = HashMap::new();
+    for (index, row) in originals.iter().enumerate() {
+        let key: Vec<_> = key_columns.iter().map(|&column| cell_text(&row[column].value)).collect();
+        by_key.entry(key).and_modify(|index| *index = None).or_insert(Some(index));
+    }
+    let mut used = std::collections::HashSet::new();
+    let mut origins: Vec<_> = incoming.chunks(width).map(|row| {
+        let key: Vec<_> = key_columns.iter().map(|&column| {
+            view_field_value(&row[column].fields, &schema.fields[column].field_type).ok().map(|value| cell_text(&value))
+        }).collect::<Option<_>>()?;
+        by_key.get(&key).copied().flatten().filter(|index| used.insert(*index))
+    }).collect();
+    // A key can itself be edited. For same-length updates, use a still-unmatched row in place.
+    if origins.len() == originals.len() {
+        for (index, origin) in origins.iter_mut().enumerate() {
+            if origin.is_none() && used.insert(index) {
+                *origin = Some(index);
+            }
+        }
+    }
+    origins
+}
+
+fn pack_file_index(pack: &OpenPack, name: &str) -> Option<usize> {
+    let key = normalize_pack_file_path_key(name);
+    pack.sorted().find(|(_, entry)| entry.name == name)
+        .or_else(|| pack.sorted().find(|(_, entry)| normalize_pack_file_path_key(&entry.name) == key))
+        .map(|(index, _)| index)
+}
+
+fn encode_view_table(
+    pack: Option<&OpenPack>,
+    schema_path: Option<&str>,
+    op: PackStageOperation,
+) -> Result<(String, Vec<u8>), CommandError> {
+    let (name, fields, db) = match op {
+        PackStageOperation::UpsertDb { name, schema_fields, table_schema, version, db_preamble } => {
+            (name, schema_fields, Some((table_schema, version, db_preamble)))
+        }
+        PackStageOperation::UpsertLoc { name, schema_fields, .. } => (name, schema_fields, None),
+        _ => return Err(CommandError::invalid_args("Expected a DB or LOC table")),
+    };
+    let invalid = |error: whmm_core::db::DbError| CommandError::invalid_args(error.to_string());
+    let payload = pack.and_then(|pack| {
+        let index = pack_file_index(pack, &name)?;
+        Some(pack.payload(index))
+    }).transpose().map_err(CommandError::internal)?;
+    let (schema, original, header) = if let Some((provided, version, preamble)) = db {
+        let (_, db_name, _) = parse_db_table_path(&name).ok_or_else(|| CommandError::invalid_args("Expected a DB table path"))?;
+        let schema = whmm_core::db::DbVersion::from_json(&provided.to_string()).map_err(invalid)?;
+        let original = if let Some(payload) = &payload {
+            let schema_path = schema_path.ok_or_else(|| CommandError::invalid_args("schemaPath is required to edit a DB table on disk"))?;
+            let trusted = view_schema(schema_path)?;
+            let versions = trusted.tables.get(db_name).ok_or_else(|| CommandError::invalid_args(format!("No schema for {db_name}")))?;
+            let parsed_version = read_preamble(payload).map_err(invalid)?.version;
+            let trusted = parse_version_index(versions, parsed_version)
+                .map(|index| &versions[index].db)
+                .ok_or_else(|| CommandError::invalid_args(format!("Cannot edit {name} with an unsupported table version")))?;
+            if schema.version != trusted.version || schema.fields.len() != trusted.fields.len()
+                || schema.fields.iter().zip(&trusted.fields).any(|(a, b)| a.name != b.name || a.field_type != b.field_type)
+            {
+                return Err(CommandError::invalid_args(format!("The edit schema for {name} does not match the original table")));
+            }
+            Some(parse_db_table_gui_partial(payload, trusted).map_err(invalid)?)
+        } else { None };
+        (schema, original, Some(whmm_core::db::DbHeader { preamble, version, ..Default::default() }))
+    } else {
+        if !is_loc_name(&name) { return Err(CommandError::invalid_args("Expected a LOC file path")); }
+        let original = payload.as_deref().map(parse_loc_table_gui_partial).transpose().map_err(invalid)?;
+        (whmm_core::db::loc_version(), original, None)
+    };
+    let incoming = incoming_fields(&fields, schema.fields.len())?;
+    let width = schema.fields.len().max(1);
+    let bytes = if let (Some(original), Some(payload)) = (original, payload) {
+        if let Some(error) = original.error {
+            return Err(CommandError::invalid_args(format!("Cannot edit an incomplete table {name}: {error}")));
+        }
+        let table = original.table;
+        let origins = original_row_indices(&incoming, &schema, &table.rows);
+        let rows: Vec<Vec<whmm_core::db::RowCell>> = incoming.chunks(width).enumerate().map(|(row_index, row)| {
+            row.iter().zip(&schema.fields).enumerate().map(|(column, (field, definition))| {
+                let old = origins[row_index].and_then(|index| table.rows[index].get(column));
+                edit_cell(field, &definition.field_type, old, &payload)
+            }).collect::<Result<_, _>>()
+        }).collect::<Result<_, _>>()?;
+        whmm_core::db::rewrite_rows(&payload, &table, &schema, &rows).map_err(invalid)?
+    } else {
+        let rows: Vec<Vec<CellValue>> = incoming.chunks(width).map(|row| {
+            row.iter().zip(&schema.fields).map(|(field, definition)| view_field_value(&field.fields, &definition.field_type)).collect::<Result<_, _>>()
+        }).collect::<Result<_, _>>()?;
+        match header {
+            Some(header) => whmm_core::db::encode_db_table(&header, &schema, &rows).map_err(invalid)?,
+            None => whmm_core::db::encode_loc_table(&rows).map_err(invalid)?,
+        }
+    };
+    Ok((name, bytes))
+}
+
+#[specta::specta]
+pub async fn pack_stage(ctx: CommandContext, args: PackStageArgs) -> Result<StagedPackState, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    let path = args.path;
+    backend.clone().spawn_cpu(move || {
+        let slot = backend.shared.packs.slot(&path)?;
+        let operation = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+        let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+        let pack = (!path.starts_with("memory://")).then(|| backend.shared.packs.open_slot(&path, game, &slot)).transpose()?;
+        let initial_stamp = pack.as_ref().map(|pack| pack.stamp);
+        enum Prepared { Upsert(String, Vec<u8>), Text(String, String, Option<String>), Delete(String) }
+        let mut prepared = Vec::with_capacity(args.operations.len());
+        for op in args.operations {
+            match op {
+                PackStageOperation::UpsertBytes { name, bytes_base64 } => {
+                    let bytes = whmm_core::db::base64_decode(&bytes_base64).map_err(|e| CommandError::invalid_args(e.to_string()))?;
+                    prepared.push(Prepared::Upsert(name, bytes));
+                }
+                PackStageOperation::UpsertText { name, text } => {
+                    let original = pack.as_deref().and_then(|pack| original_text(pack, &name));
+                    prepared.push(Prepared::Text(name, text, original));
+                }
+                op @ (PackStageOperation::UpsertDb { .. } | PackStageOperation::UpsertLoc { .. }) => {
+                    let (name, bytes) = encode_view_table(pack.as_deref(), args.schema_path.as_deref(), op)?;
+                    prepared.push(Prepared::Upsert(name, bytes));
+                }
+                PackStageOperation::Delete { name } => prepared.push(Prepared::Delete(name)),
+            }
+        }
+        if initial_stamp.is_some_and(|stamp| stamp_of(&path).ok() != Some(stamp)) {
+            return Err(writer_error(whmm_core::pack_write::PackSaveError::SourceChanged));
+        }
+        let mut state = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        let mut next = state.staging.clone();
+        for op in prepared {
+            match op {
+                Prepared::Upsert(name, bytes) => stage_upsert(&mut next, name, bytes),
+                Prepared::Delete(name) => stage_delete(&mut next, name),
+                Prepared::Text(name, text, original) => {
+                    let key = normalize_pack_file_path_key(&name);
+                    if original.is_some_and(|source| normalize_text(&source) == normalize_text(&text)) {
+                        next.upserts.retain(|f| normalize_pack_file_path_key(&f.name) != key);
+                        next.deleted.retain(|n| normalize_pack_file_path_key(n) != key);
+                    } else {
+                        let spelling = next.upserts.iter().find(|f| normalize_pack_file_path_key(&f.name) == key).map(|f| f.name.clone()).unwrap_or(name);
+                        stage_upsert(&mut next, spelling, text.into_bytes());
+                    }
+                }
+            }
+        }
+        if next.source_stamp.is_none() && (!next.upserts.is_empty() || !next.deleted.is_empty()) {
+            next.source_stamp = initial_stamp;
+        }
+        if next.upserts.is_empty() && next.deleted.is_empty() {
+            next.source_stamp = None;
+        }
+        state.staging = next;
+        Ok(staged_state(&state.staging))
+    }).await?
+}
+
+fn normalize_text(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+fn original_text(pack: &OpenPack, name: &str) -> Option<String> {
+    let bytes = pack.payload(pack_file_index(pack, name)?).ok()?;
+    Some(String::from_utf16_lossy(&decode_packed_text(&bytes).0))
+}
+
+#[specta::specta]
+pub async fn pack_staging(ctx: CommandContext, args: PackPathArgs) -> Result<StagedPackState, CommandError> {
+    Ok(staged_state(&ctx.backend().shared.packs.staging(&args.path)?))
+}
+
+#[specta::specta]
+pub async fn pack_discard(ctx: CommandContext, args: PackPathArgs) -> Result<StagedPackState, CommandError> {
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        if let Some(slot) = backend.shared.packs.find_slot(&args.path)? {
+            let operation = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+            let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+            slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.staging = Staging::default();
+            backend.shared.packs.forget_empty_slot(&args.path, &slot);
+        }
+        Ok(staged_state(&Staging::default()))
+    }).await?
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackSaveArgs {
+    pub path: String,
+    pub game: String,
+    #[serde(default)]
+    pub destination: Option<String>,
+    #[serde(default)]
+    pub overwrite: bool,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackSaveResult {
+    pub saved_path: String,
+    pub replaced_original: bool,
+}
+
+fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
+    use whmm_core::pack_write::PackSaveError;
+    match error {
+        PackSaveError::TargetExists => CommandError::new("PACK_TARGET_EXISTS", "Pack file already exists at the save destination"),
+        PackSaveError::SourceChanged => CommandError::new("PACK_SOURCE_CHANGED", "Pack source changed after staging; reload it before saving"),
+        PackSaveError::Write(error) => CommandError::internal(format!("Pack save failed: {}", error.0)),
+    }
+}
+
+#[specta::specta]
+pub async fn pack_save(ctx: CommandContext, args: PackSaveArgs) -> Result<PackSaveResult, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let source_is_memory = args.path.starts_with("memory://");
+        let destination = args.destination.as_deref().unwrap_or(&args.path).to_string();
+        let explicit_destination = args.destination.is_some();
+        let same_source = explicit_destination && !source_is_memory && same_path(&destination, &args.path);
+        let save_as = explicit_destination && !same_source;
+        if !save_as && source_is_memory {
+            return Err(CommandError::invalid_args("Memory packs must use Save As to specify a destination"));
+        }
+        let _saving = backend.shared.packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+        let source_slot = backend.shared.packs.slot(&args.path)?;
+        let operation = source_slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+        let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+        let staging = source_slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.staging.clone();
+        let no_edits = staging.upserts.is_empty() && staging.deleted.is_empty();
+        if explicit_destination && !args.overwrite && Path::new(&destination).symlink_metadata().is_ok() {
+            return Err(writer_error(whmm_core::pack_write::PackSaveError::TargetExists));
+        }
+        if same_source && no_edits {
+            stamp_of(&args.path)?;
+            return Ok(PackSaveResult { saved_path: destination, replaced_original: false });
+        }
+        if no_edits && !save_as {
+            return Err(CommandError::invalid_args("No unsaved files found for this pack"));
+        }
+        if staging.source_stamp.is_some_and(|stamp| stamp_of(&args.path).ok() != Some(stamp)) {
+            return Err(writer_error(whmm_core::pack_write::PackSaveError::SourceChanged));
+        }
+        let reader = if source_is_memory { None } else { Some(backend.shared.packs.open_slot(&args.path, game, &source_slot)?) };
+        if let Some(reader) = &reader {
+            let current = stamp_of(&args.path).map_err(|_| CommandError::new("PACK_SOURCE_CHANGED", "Pack source changed after staging; reload it before saving"))?;
+            if current != reader.stamp || staging.source_stamp.is_some_and(|stamp| stamp != current) {
+                return Err(CommandError::new("PACK_SOURCE_CHANGED", "Pack source changed after staging; reload it before saving"));
+            }
+        }
+        if save_as && staging.upserts.is_empty() && staging.deleted.is_empty() {
+            let source = reader.as_ref().ok_or_else(|| CommandError::invalid_args("Cannot copy a memory pack with no staged files"))?;
+            let expected = source.stamp;
+            let source_path = args.path.clone();
+            whmm_core::pack_write::copy_pack_atomic(&args.path, &destination, args.overwrite, move || {
+                if stamp_of(&source_path).ok() != Some(expected) { return Err(whmm_core::pack_write::PackSaveError::SourceChanged); }
+                Ok(())
+            }).map_err(writer_error)?;
+        } else {
+            let mut additions: Vec<_> = staging.upserts.iter().map(|f| whmm_core::pack_write::PackWriteEntry::buffer(f.name.clone(), f.bytes.to_vec(), false)).collect();
+            additions.sort_by(|a, b| compare_packed_file_names(&a.name, &b.name));
+            let options = whmm_core::pack_write::RewriteOptions { replace_duplicates: true, removed_file_names: staging.deleted.clone(), ..Default::default() };
+            let expected = reader.as_ref().map(|source| source.stamp);
+            let source_path = args.path.clone();
+            whmm_core::pack_write::write_pack_gui_as(&destination, game, additions, reader.as_ref().map(|r| r.reader()), &options, args.overwrite || !save_as, move || {
+                if expected.is_some_and(|expected| stamp_of(&source_path).ok() != Some(expected)) { return Err(whmm_core::pack_write::PackSaveError::SourceChanged); }
+                Ok(())
+            }).map_err(writer_error)?;
+        }
+        let mut slot = source_slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        slot.staging = Staging::default();
+        if !save_as {
+            slot.reader = Arc::default();
+        }
+        drop(slot);
+        if save_as { backend.shared.packs.invalidate(&destination); }
+        Ok(PackSaveResult { saved_path: destination, replaced_original: !save_as })
+    }).await?
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackClosed {
     /// Whether the pack was open.
@@ -1053,7 +1624,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_close, pack_invalidate]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate]
 }
 
 #[cfg(test)]
@@ -1314,21 +1885,21 @@ mod tests {
         let game = PackGame::Wh3;
         for invalidate in [false, true] {
             let registry = PackRegistry::default();
-            let key = registry_key(&path);
-            let old_pack = Arc::new(OpenPack::open(&path, game, stamp_of(&path).unwrap()).unwrap());
-            let old_slot = Arc::new(Mutex::new(Slot { pack: Some(old_pack) }));
-            registry.slots.lock().unwrap().insert(key.clone(), old_slot.clone());
-            // An in-flight open has cloned this slot before the close/invalidate removes it.
-            let in_flight_slot = old_slot.clone();
-            assert!(if invalidate { registry.invalidate(&path) } else { registry.remove(&path) });
+            let old = registry.open(&path, game).unwrap();
+            let slot = registry.slot(&path).unwrap();
+            let mut state = slot.lock().unwrap();
+            state.staging.deleted.push("script\\a.lua".to_string());
+            let reader = state.reader.clone();
+            drop(state);
 
-            // Simulate that old open completing after the slot was detached.
-            let late_pack = Arc::new(OpenPack::open(&path, game, stamp_of(&path).unwrap()).unwrap());
-            in_flight_slot.lock().unwrap().pack = Some(late_pack.clone());
+            let mut in_flight = reader.lock().unwrap();
+            assert!(if invalidate { registry.invalidate(&path) } else { registry.remove(&path) });
+            *in_flight = Some(old.clone());
+            drop(in_flight);
+
             let current = registry.open(&path, game).unwrap();
-            assert!(!Arc::ptr_eq(&late_pack, &current));
-            assert!(!Arc::ptr_eq(&old_slot, registry.slots.lock().unwrap().get(&key).unwrap()));
-            assert!(Arc::ptr_eq(&late_pack, in_flight_slot.lock().unwrap().pack.as_ref().unwrap()));
+            assert!(!Arc::ptr_eq(&old, &current));
+            assert_eq!(registry.staging(&path).unwrap().deleted.len(), usize::from(invalidate));
         }
     }
 

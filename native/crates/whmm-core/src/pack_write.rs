@@ -5,7 +5,7 @@
 //! Streaming and positional: raw entries are copied from a source pack range in 1 MiB chunks without
 //! decoding or recompressing, in-memory entries are written as given. Pure std.
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 
 use crate::pack::{PackGame, PackIndex, PackReader, ReadAt, PFH_FILENAME_HASH_MASK, PFH_HEADER_SIZE};
@@ -357,21 +357,120 @@ pub fn compare_packed_file_names(a: &str, b: &str) -> std::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
-/// Writes through `<path>.whmm-tmp-<pid>` and renames it over `path`, so a failed save never leaves a
-/// truncated pack at the target. The temp file is removed on failure.
-fn write_via_temp(path: &str, write: impl FnOnce(&str) -> Result<(), PackError>) -> Result<(), PackError> {
-    let tmp = format!("{path}.whmm-tmp-{}", std::process::id());
-    let result = write(&tmp).and_then(|()| fs::rename(&tmp, path).map_err(io_err));
+/// Reserves a unique sibling so concurrent writes can each build a complete output before publishing.
+fn unique_temp(path: &str) -> Result<String, PackError> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    for _ in 0..1024 {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = format!("{path}.whmm-tmp-{}-{n}", std::process::id());
+        match OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            Ok(_) => return Ok(tmp),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(io_err(e)),
+        }
+    }
+    Err(PackError(format!("Cannot create temporary file for {path}: too many collisions")))
+}
+
+/// A failed publication leaves the caller's pending edits available for a retry.
+#[derive(Debug)]
+pub enum PackSaveError {
+    TargetExists,
+    SourceChanged,
+    Write(PackError),
+}
+
+fn publish_without_replace(tmp: &str, path: &str) -> io::Result<()> {
+    fs::hard_link(tmp, path)?;
+    // The target is already committed. A failure to remove the temporary link must not turn a
+    // complete save into an apparent failure.
+    let _ = fs::remove_file(tmp);
+    Ok(())
+}
+
+fn publish_temp(tmp: &str, path: &str, overwrite: bool) -> Result<(), PackSaveError> {
+    if overwrite {
+        fs::rename(tmp, path).map_err(|e| PackSaveError::Write(io_err(e)))
+    } else {
+        publish_without_replace(tmp, path).map_err(|e| {
+            if e.kind() == io::ErrorKind::AlreadyExists {
+                PackSaveError::TargetExists
+            } else {
+                PackSaveError::Write(io_err(e))
+            }
+        })
+    }
+}
+
+fn write_and_publish(
+    path: &str,
+    overwrite: bool,
+    write: impl FnOnce(&str) -> Result<(), PackError>,
+    before_publish: impl FnOnce() -> Result<(), PackSaveError>,
+) -> Result<(), PackSaveError> {
+    let tmp = unique_temp(path).map_err(PackSaveError::Write)?;
+    let result = write(&tmp).map_err(PackSaveError::Write)
+        .and_then(|()| before_publish())
+        .and_then(|()| publish_temp(&tmp, path, overwrite));
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     result
 }
 
+fn write_via_temp(path: &str, write: impl FnOnce(&str) -> Result<(), PackError>) -> Result<(), PackError> {
+    write_and_publish(path, true, write, || Ok(())).map_err(|error| match error {
+        PackSaveError::Write(error) => error,
+        PackSaveError::TargetExists => PackError(format!("Pack file already exists at: {path}")),
+        PackSaveError::SourceChanged => PackError("Pack source changed while saving".to_string()),
+    })
+}
+
+/// Atomically publishes an edited or new pack after the caller revalidates the source.
+pub fn write_pack_gui_as(
+    path: &str,
+    game: PackGame,
+    additions: Vec<PackWriteEntry>,
+    existing: Option<&PackReader>,
+    options: &RewriteOptions,
+    overwrite: bool,
+    before_publish: impl FnOnce() -> Result<(), PackSaveError>,
+) -> Result<(), PackSaveError> {
+    write_and_publish(path, overwrite, |tmp| match existing {
+        Some(reader) => rewrite_pack_from_index(tmp, reader.index(), additions, options),
+        None => write_new_pack(tmp, game, additions, &options.dependency_packs, options.pack_type.unwrap_or(PackType::Mod)),
+    }, before_publish)
+}
+
+/// Atomically copies a source pack to a new Save As target, with the same no-clobber guarantee.
+pub fn copy_pack_atomic(
+    source: &str,
+    path: &str,
+    overwrite: bool,
+    before_publish: impl FnOnce() -> Result<(), PackSaveError>,
+) -> Result<(), PackSaveError> {
+    write_and_publish(path, overwrite, |tmp| {
+        let mut input = File::open(source).map_err(io_err)?;
+        let mut output = File::create(tmp).map_err(io_err)?;
+        io::copy(&mut input, &mut output).map_err(io_err)?;
+        output.sync_all().map_err(io_err)
+    }, before_publish)
+}
+
 /// `writePackSorted`: a new pack, entries sorted by name (stable), uncompressed, mask 3 (mod) or 4 (movie),
 /// header buffer `FF FF FF 7F`. Unlike TS, which writes straight to `path`, this goes through a temp file and
 /// a rename (user decision, S4a).
 pub fn write_pack_sorted(
+    path: &str,
+    game: PackGame,
+    files: Vec<PackWriteEntry>,
+    dependency_packs: &[String],
+    pack_type: PackType,
+) -> Result<(), PackError> {
+    write_via_temp(path, |tmp| write_new_pack(tmp, game, files, dependency_packs, pack_type))
+}
+
+fn write_new_pack(
     path: &str,
     game: PackGame,
     mut files: Vec<PackWriteEntry>,
@@ -389,12 +488,12 @@ pub fn write_pack_sorted(
         trailing_bytes: None,
         pack_type: None,
     };
-    write_via_temp(path, |tmp| write_raw_pack(tmp, &files, &metadata))
+    write_raw_pack(path, &files, &metadata)
 }
 
 /// `writePackAppendFast`: rewrites `existing` into a temp file next to `path` (additions uncompressed,
 /// appended after the retained entries, no re-sort), then moves it over `path`. TS names the temp file
-/// `<path>_ddMMyy_HHmmss`; the name is not observable, so this uses `<path>.whmm-tmp-<pid>`.
+/// `<path>_ddMMyy_HHmmss`; the name is not observable, so this uses a unique sibling.
 pub fn write_pack_append_fast(
     path: &str,
     existing: &PackIndex,
@@ -428,6 +527,27 @@ mod tests {
     use crate::pack::{read_pack_index_from, DEFAULT_MAX_INDEX_BYTES};
 
     struct Dir(std::path::PathBuf);
+
+    #[test]
+    fn staged_publication_keeps_existing_targets_and_cleans_up_on_failed_validation() {
+        let dir = Dir::new("checked-save");
+        let source = dir.file("source.pack");
+        let target = dir.file("target.pack");
+        fs::write(&source, b"source bytes").unwrap();
+        fs::write(&target, b"keep this").unwrap();
+
+        assert!(matches!(copy_pack_atomic(&source, &target, false, || Ok(())), Err(PackSaveError::TargetExists)));
+        assert!(matches!(
+            copy_pack_atomic(&source, &target, true, || Err(PackSaveError::SourceChanged)),
+            Err(PackSaveError::SourceChanged)
+        ));
+        assert_eq!(fs::read(&target).unwrap(), b"keep this");
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+
+        copy_pack_atomic(&source, &target, true, || Ok(())).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"source bytes");
+    }
+
     impl Dir {
         fn new(name: &str) -> Self {
             let p = std::env::temp_dir().join(format!("whmm-pack-write-{}-{name}", std::process::id()));

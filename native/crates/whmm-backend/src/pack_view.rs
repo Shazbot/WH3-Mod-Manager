@@ -342,6 +342,58 @@ impl Serialize for JsTextOwned {
     }
 }
 
+impl<'de> Deserialize<'de> for JsTextOwned {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+
+        let raw = Box::<RawValue>::deserialize(deserializer)?;
+        if let Ok(text) = serde_json::from_str::<String>(raw.get()) {
+            return Ok(Self(text.encode_utf16().collect()));
+        }
+
+        // RawValue has already validated the JSON syntax. Decode each Unicode escape as its original
+        // code unit because a JavaScript string can contain a surrogate without its partner.
+        let source = raw.get().strip_prefix('"').and_then(|s| s.strip_suffix('"')).ok_or_else(|| D::Error::custom("Expected a string"))?;
+        let mut units = Vec::with_capacity(source.len());
+        let mut chars = source.chars();
+        while let Some(ch) = chars.next() {
+            let ch = if ch == '\\' {
+                match chars.next() {
+                    Some('u') => {
+                        let mut unit = 0_u16;
+                        for _ in 0..4 {
+                            let digit = chars.next().and_then(|digit| digit.to_digit(16)).ok_or_else(|| D::Error::custom("Invalid Unicode escape"))?;
+                            unit = (unit << 4) | digit as u16;
+                        }
+                        units.push(unit);
+                        continue;
+                    }
+                    Some('b') => '\u{08}',
+                    Some('f') => '\u{0c}',
+                    Some('n') => '\n',
+                    Some('r') => '\r',
+                    Some('t') => '\t',
+                    Some(ch @ ('"' | '\\' | '/')) => ch,
+                    _ => return Err(D::Error::custom("Invalid string escape")),
+                }
+            } else {
+                ch
+            };
+            units.extend_from_slice(ch.encode_utf16(&mut [0; 2]));
+        }
+        Ok(Self(units))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn js_text_reads_unpaired_surrogates_and_standard_escapes() {
+    let original = r#""é\uD800\n\\\uDC00🚀""#;
+    let decoded: JsTextOwned = serde_json::from_str(original).unwrap();
+    assert_eq!(decoded.0, [0x00e9, 0xd800, 10, 92, 0xdc00, 0xd83d, 0xde80]);
+    assert!(serde_json::from_str::<JsTextOwned>("null").is_err());
+}
+
 struct TypedVal<'a> {
     ty: &'static str,
     val: Val<'a>,

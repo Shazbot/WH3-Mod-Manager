@@ -404,3 +404,7 @@ Windows, 2026-11-29. The benchmark opened the largest stored DB table in `!scm_t
 
 TypeScript JSON serialization took 5 ms per request and parsing the Rust response took 3 ms. These runs used the existing OS file cache. The TypeScript repeat reread the pack, and the Rust repeat reused the reader and parsed table. S4c will compare the wired GUI against the existing retained-view path.
 
+## Staged pack save (S4b-2)
+
+Windows, 2026-11-29. Save As on `!b_mixer.pack` (26.3 MiB, 165 entries) added one file and removed one. The TypeScript index and Rust staging were prepared before timing. The final run took 197 ms for the TypeScript rewrite and 120 ms for the Rust save, including atomic publication. The outputs matched byte-for-byte. This is a single fixture measurement.
+
