@@ -791,3 +791,11 @@ Rust resolves reverse links through `db_clone_reverse_refs` in `whmm-backend/src
 The direct tree, indirect preview, and duplication execution share one main-side command adapter in `src/DBClone.ts`. Electron chooses reference columns from the game schema and resolves vanilla source paths once per table per operation. It still assembles the direct tree and cloned rows. The native scan parses committed pack data and keeps complete rows from partly readable tables. A missing selected pack gives an empty result, and unreadable secondary packs are skipped.
 
 `test/dbCloneReverseRefs.node.test.ts` checks the native result against the prior TypeScript index and covers source and schema replacement, pending viewer edits, partial rows, I64 resolution, and lone UTF-16 surrogates. The viewer IPC test exercises the preview handler and existing-reference filtering. The installed WH3 fixture matched all 16 queries. [Benchmark](../native/BENCHMARKS.md#db-clone-reverse-lookup-s4d-2)
+
+## S4d-3: DB Clone forward rows
+
+`db_clone_forward_rows` selects a root row by offset or key and resolves forward references in selected-pack and routed vanilla order. A forward key lookup returns all matching rows in the first file containing that key, in file row order. The response includes the winning pack and file so root and expansion requests can pin that source. The command reads committed data and returns the requested rows with resolved cell values and schema references. Partial tables contribute their complete rows. Single-column key queries reuse the source- and schema-aware row indexes from S4d-2.
+
+`buildDBReferenceTree` uses these rows to assemble the existing tree, including canonical nodes, indirect expansion and already-seen references. Clone-row generation and its table readers remain in TypeScript.
+
+`test/dbCloneForwardRows.node.test.ts` checks root selection, the winning file and pack, schema links and lone UTF-16 values against the prior TypeScript reader. The viewer IPC fixture checks the same tree before and after migration, including cycles, duplicate keys and indirect expansion through another row in the winning file. All 16 installed WH3 probes matched. [Benchmark](../native/BENCHMARKS.md#db-clone-forward-lookup-s4d-3)

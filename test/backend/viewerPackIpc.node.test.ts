@@ -5,7 +5,8 @@ import { deserialize, serialize } from "node:v8";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
-import type { DBField, DBVersion } from "../../src/packFileTypes";
+import { serializeDbTable } from "../../src/packCore/dbCodec";
+import type { DBField, DBVersion, Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
 
 const state = vi.hoisted(() => {
@@ -239,6 +240,135 @@ describe("viewer pack preload", () => {
 });
 
 describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC", () => {
+  it(
+    "builds a DB Clone tree from the first matching file and preserves its canonical descendants",
+    { timeout: 30_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-db-clone-tree-ipc-"));
+      try {
+        const { api, source } = await makeViewer(dir, 1);
+        const rootTable = "clone_tree_roots_tables";
+        const linkTable = "clone_tree_links_tables";
+        const leafTable = "clone_tree_leaves_tables";
+        const reference = (name: string, tableName: string): DBField => ({
+          ...keyField,
+          name,
+          is_key: false,
+          is_reference: [tableName.slice(0, -"_tables".length), "key"],
+        });
+        const definitions: Record<string, DBVersion[]> = {
+          [rootTable]: [{ version: 0, fields: [keyField, reference("link", linkTable)] }],
+          [linkTable]: [{ version: 0, fields: [keyField, reference("leaf", leafTable)] }],
+          [leafTable]: [{ version: 0, fields: [keyField, reference("root", rootTable)] }],
+        };
+        const packed = (tableName: string, fileName: string, rows: string[][]) => {
+          const stringCell = (val: string): Field[] => [
+            { type: "Int16", val: Buffer.byteLength(val) },
+            { type: "String", val },
+          ];
+          return {
+            name: `db\\${tableName}\\${fileName}`,
+            buffer: serializeDbTable(
+              definitions[tableName][0],
+              rows.map((row) => row.map(stringCell)),
+            ),
+          };
+        };
+        await fs.writeFile(state.schemaPath, await compress(Buffer.from(JSON.stringify({ definitions }))));
+        const metadata = {
+          game: "wh3" as const,
+          byteMask: 3,
+          refFileCount: 0,
+          headerBuffer: Buffer.from([255, 255, 255, 127]),
+          dependencies: [],
+        };
+        await writeRawPack(
+          source,
+          [
+            packed(linkTable, "z_duplicate", [["link_1", "skipped"]]),
+            packed(rootTable, "rows", [
+              ["start", "link_1"],
+              ["sibling", ""],
+            ]),
+            packed(leafTable, "rows", [
+              ["leaf_1", "start"],
+              ["leaf_1", "sibling"],
+              ["leaf_2", "start"],
+              ["skipped", "start"],
+            ]),
+            packed(linkTable, "a_first", [
+              ["link_1", "leaf_1"],
+              ["link_1", "leaf_2"],
+            ]),
+          ],
+          metadata,
+        );
+        await writeRawPack(path.join(dir, "db.pack"), [], metadata);
+        const { DBNameToDBVersions, gameToDBFieldsReferencedBy, gameToDBFieldsThatReference, gameToReferences } =
+          await import("../../src/schema");
+        for (const [tableName, versions] of Object.entries(definitions)) {
+          DBNameToDBVersions.wh3[tableName] = versions.map((version) => ({
+            ...version,
+            fields: version.fields.map((field) => ({
+              ...field,
+              is_reference: field.is_reference ? [`${field.is_reference[0]}_tables`, field.is_reference[1]] : null,
+            })),
+          }));
+          gameToReferences.wh3[tableName] = ["key"];
+        }
+        gameToDBFieldsReferencedBy.wh3[rootTable] = {};
+        gameToDBFieldsThatReference.wh3[rootTable] = { link: [linkTable, "key"] };
+        const node = (
+          tableName: string,
+          value: string,
+          children: IViewerTreeNodeWithData[] = [],
+        ): IViewerTreeNodeWithData => ({
+          tableName,
+          columnName: "key",
+          value,
+          name: `${tableName} key : ${value}`,
+          children,
+        });
+        const firstLeaf = node(leafTable, "leaf_1", [node(rootTable, "sibling")]);
+
+        const tree = await api.buildDBReferenceTree(
+          source,
+          { dbName: rootTable, dbSubname: "rows", packPath: source },
+          { row: 0, col: 0 },
+          [],
+          [],
+        );
+        expect(tree).toEqual({
+          name: "key",
+          tableName: "",
+          columnName: "",
+          value: "",
+          children: [node(rootTable, "start", [node(linkTable, "link_1", [firstLeaf, node(leafTable, "leaf_2")])])],
+        });
+
+        gameToDBFieldsReferencedBy.wh3[rootTable] = { key: [[leafTable, "root"]] };
+        const expanded = await api.buildDBReferenceTree(
+          source,
+          { dbName: rootTable, dbSubname: "rows", packPath: source },
+          { row: -1, col: -1 },
+          [[leafTable, "key", "skipped"]],
+          [node(rootTable, "start")],
+        );
+        expect(expanded).toEqual({
+          name: "key",
+          tableName: "",
+          columnName: "",
+          value: "",
+          children: [node(rootTable, "start", [firstLeaf, { ...node(leafTable, "leaf_2"), isIndirectRef: true }])],
+        });
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it(
     "reads native JSON, stages through Rust, then updates the viewer and disk on save",
     { timeout: 30_000 },

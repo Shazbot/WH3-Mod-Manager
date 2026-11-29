@@ -700,6 +700,37 @@ export type DbCloneFile = {
 	bytesBase64: string,
 };
 
+export type DbCloneForwardCell = {
+	columnName: string,
+	value: string,
+	reference?: string[] | null,
+};
+
+export type DbCloneForwardQuery = { kind: "row"; row: number; column: number } | { kind: "key"; columns: string[]; value: string; firstRowOnly?: boolean };
+
+export type DbCloneForwardRow = {
+	cells: DbCloneForwardCell[],
+	matchColumnIndex: number,
+};
+
+export type DbCloneForwardRows = {
+	packPath: string,
+	fileName: string,
+	rows: DbCloneForwardRow[],
+};
+
+export type DbCloneForwardRowsArgs = {
+	packPaths: string[],
+	game: string,
+	schemaPath: string,
+	tableName: string,
+	/**  Root-table subname, including the empty string that selects the first physical table file. */
+	subname: string | null,
+	/**  Pins a later lookup to the physical file returned by a previous request. */
+	fileName: string | null,
+	query: DbCloneForwardQuery,
+};
+
 export type DbCloneReverseRef = {
 	targetColumn: string,
 	value: string,
@@ -2722,6 +2753,7 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
+  "db_clone_forward_rows",
   "db_clone_reverse_refs",
   "db_clone_write",
   "dev_ticker",
@@ -2793,6 +2825,7 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
+  dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
   dbCloneWrite(args: DbCloneWriteArgs, requestId?: string): Promise<null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
@@ -2874,6 +2907,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
+  dbCloneForwardRows: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
   dbCloneWrite: async (args, requestId) =>

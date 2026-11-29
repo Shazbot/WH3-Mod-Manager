@@ -420,3 +420,7 @@ Windows, one isolated append of two generated files to a 26.3 MiB `!b_mixer.pack
 
 Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`, querying `land_unit` and returning `unit`. The retained TypeScript index took 178.85 ms to parse the table and build the index. Rust answered the first query in 61.78 ms and the following 15 in a median of 0.26 ms through the addon. All 16 responses matched. The test measures the lookup in isolation from tree construction and vanilla source routing. Run `test/dbCloneReverseRefs.node.test.ts` with `WHMM_FIDELITY=1`.
 
+## DB Clone forward lookup (S4d-3)
+
+Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All 16 `unit` key probes matched, including returned fields and schema references. TypeScript took 189.87 ms to parse and answer all probes. Rust took 60.51 ms through the addon, with 55.57 ms for the first query and a 0.32 ms median for the other 15. The test measures row lookup in isolation from tree construction and vanilla source routing. Run `test/dbCloneForwardRows.node.test.ts` with `WHMM_FIDELITY=1`.
+

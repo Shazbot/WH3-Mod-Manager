@@ -1,6 +1,6 @@
 import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
-import type { DbCloneReverseRef } from "./backend/bindings";
+import type { DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef } from "./backend/bindings";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
 import { chunkSchemaIntoRows, getPacksTableData, serializePackFileDataToBuffer } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE, Pack } from "./packFileTypes";
@@ -17,7 +17,7 @@ import {
   gameToTablesWithNumericIds,
   getSchemaFilePath,
 } from "./schema";
-import { getDBNameFromString, getDBPackedFilePath, getDBVersion } from "./utility/packFileHelpers";
+import { getDBNameFromString, getDBVersion } from "./utility/packFileHelpers";
 import Queue from "./utility/queue";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
@@ -120,14 +120,56 @@ const getVanillaPackPathsForDBTable = async (tableName: string): Promise<string[
   return getVanillaPackNamesForDBTable(vanillaIndex, tableName).map((packName) => nodePath.join(dataFolder, packName));
 };
 
-type DBCloneReverseReferenceQuery = (tableName: string, reverseRefColumn: string, value: string) => Promise<DbCloneReverseRef[]>;
+type DBCloneReverseReferenceQuery = (
+  tableName: string,
+  reverseRefColumn: string,
+  value: string,
+) => Promise<DbCloneReverseRef[]>;
+
+type DBCloneForwardReferenceQuery = (
+  tableName: string,
+  columnName: string,
+  value: string,
+  options?: { subname?: string; fileName?: string; packPaths?: string[]; firstRowOnly?: boolean },
+) => Promise<DbCloneForwardRows | null>;
+
+const createDBCloneForwardReferenceQuery = (selectedPackPath: string): DBCloneForwardReferenceQuery => {
+  const packPathsByTable = new Map<string, Promise<string[]>>();
+  const getPackPaths = async (tableName: string) => {
+    let packPathsPromise = packPathsByTable.get(tableName);
+    if (!packPathsPromise) {
+      packPathsPromise = getVanillaPackPathsForDBTable(tableName).then((paths) => [
+        selectedPackPath,
+        ...paths.filter((path) => nodePath.relative(selectedPackPath, path) != ""),
+      ]);
+      packPathsByTable.set(tableName, packPathsPromise);
+    }
+    return packPathsPromise;
+  };
+  const query: DBCloneForwardReferenceQuery = async (tableName, columnName, value, options = {}) => {
+    const packPaths = options.packPaths ?? (await getPackPaths(tableName));
+    const game = appData.currentGame;
+    return createMainCommands().dbCloneForwardRows({
+      packPaths,
+      game,
+      schemaPath: getSchemaFilePath(game),
+      tableName,
+      subname: options.subname ?? null,
+      fileName: options.fileName ?? null,
+      query: { kind: "key", columns: [columnName], value, firstRowOnly: options.firstRowOnly },
+    });
+  };
+  return query;
+};
 
 const createDBCloneReverseReferenceQuery = (selectedPackPath: string): DBCloneReverseReferenceQuery => {
   const packPathsByTable = new Map<string, Promise<string[]>>();
   return async (tableName, reverseRefColumn, value) => {
     let packPathsPromise = packPathsByTable.get(tableName);
     if (!packPathsPromise) {
-      packPathsPromise = getVanillaPackPathsForDBTable(tableName).then((paths) => [...new Set([selectedPackPath, ...paths])]);
+      packPathsPromise = getVanillaPackPathsForDBTable(tableName).then((paths) => [
+        ...new Set([selectedPackPath, ...paths]),
+      ]);
       packPathsByTable.set(tableName, packPathsPromise);
     }
     const game = appData.currentGame;
@@ -210,623 +252,213 @@ const buildDBReferenceTreeInternal = async (
   selectedNodesByName: IViewerTreeNodeWithData[],
   existingTree?: IViewerTreeNodeWithData,
 ): Promise<IViewerTreeNodeWithData | undefined> => {
-  console.log("ENTER buildDBReferenceTree");
-  console.log("args:", packPath, currentDBTableSelection, deepCloneTarget, selectedNodesByName);
   if (shouldIgnoreDBCloneTable(currentDBTableSelection.dbName)) return;
   await ensureDBCloneSchemaReady();
-  const DBNameToDBVersions = gameToDBNameToDBVersions[appData.currentGame];
-  const DBFieldsReferencedBy = gameToDBFieldsReferencedBy[appData.currentGame];
-  const tableToreferencedColumns = gameToReferences[appData.currentGame];
-  const packedFilePath = getDBPackedFilePath(currentDBTableSelection);
+  const game = appData.currentGame;
+  if (!appData.gamesToGameFolderPaths[game]?.dataFolder) return;
+  const DBFieldsReferencedBy = gameToDBFieldsReferencedBy[game];
+  const tableToReferencedColumns = gameToReferences[game];
+  if (!gameToDBNameToDBVersions[game]?.[currentDBTableSelection.dbName]) return;
 
-  const gameFolderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
-  if (!gameFolderPaths || !gameFolderPaths.dataFolder) return;
-
+  const commands = createMainCommands();
+  const directRoot = deepCloneTarget.row >= 0 && deepCloneTarget.col >= 0;
+  const rootQuery = directRoot
+    ? { kind: "row" as const, row: deepCloneTarget.row, column: deepCloneTarget.col }
+    : {
+        kind: "key" as const,
+        columns: tableToReferencedColumns[currentDBTableSelection.dbName] ?? [],
+        value: selectedNodesByName[0]?.value ?? "",
+        firstRowOnly: true,
+      };
+  const rootResult = await commands.dbCloneForwardRows({
+    packPaths: [packPath],
+    game,
+    schemaPath: getSchemaFilePath(game),
+    tableName: currentDBTableSelection.dbName,
+    subname: currentDBTableSelection.dbSubname ?? "",
+    fileName: null,
+    query: rootQuery,
+  });
+  const rootRow = rootResult?.rows[0];
+  if (!rootResult || !rootRow || rootRow.cells.length === 0) return;
+  const rootCell = rootRow.cells[rootRow.matchColumnIndex];
+  if (!rootCell) return;
+  const rootColumnName = rootCell.columnName;
   const isStartingSearchIndirect = selectedNodesByName.length > 0;
 
-  console.log("isStartingSearchIndirect:", isStartingSearchIndirect);
-
-  let existingPack = appData.packsData.find((pack) => pack.path == packPath);
-  if (!existingPack) {
-    await readModsByPath([packPath], { skipParsingTables: true }, true);
-
-    existingPack = appData.packsData.find((pack) => pack.path == packPath);
-    if (!existingPack) {
-      console.log("buildDBReferenceTree: no existingPack");
-      return;
-    }
-  }
-
-  const getSelectedPackFile = (packToSearch: Pack) => {
-    let selectedPackFile = packToSearch.packedFiles.find(
-      (pf) => pf.name == `db\\${currentDBTableSelection.dbName}\\${currentDBTableSelection.dbSubname}`,
-    );
-    if (!selectedPackFile && currentDBTableSelection.dbSubname == "") {
-      selectedPackFile = packToSearch.packedFiles.find((pf) =>
-        pf.name.startsWith(`db\\${currentDBTableSelection.dbName}\\`),
-      );
-    }
-    if (!selectedPackFile) {
-      // check case where we have just the pack file name as instead of full path (e.g. 'data.pack')
-      for (const [iterPackedFilePath, iterPackedFile] of Object.entries(packToSearch.packedFiles)) {
-        if (iterPackedFilePath.startsWith(`${packedFilePath}`)) {
-          selectedPackFile = iterPackedFile;
-          break;
-        }
-      }
-    }
-    return selectedPackFile;
-  };
-
-  let packFile = getSelectedPackFile(existingPack);
-  if (!packFile) {
-    console.log("buildDBReferenceTree: no packFile found:", packedFilePath);
-    return;
-  }
-
-  let schema = packFile.tableSchema;
-  if (!schema || !packFile.schemaFields) {
-    console.log("buildDBReferenceTree: selected table is not parsed, reading it now", packFile.name);
-    const selectedPackFileName = packFile.name;
-    const refreshedPack = await loadDBTablesForClone(packPath, [selectedPackFileName]);
-    if (!refreshedPack) {
-      console.log("buildDBReferenceTree: failed to refresh pack");
-      return;
-    }
-
-    existingPack = refreshedPack;
-    getPacksTableData([existingPack], [selectedPackFileName]);
-    packFile = getSelectedPackFile(existingPack);
-    if (!packFile) {
-      console.log("buildDBReferenceTree: no packFile found after refresh:", packedFilePath);
-      return;
-    }
-
-    schema = packFile.tableSchema;
-    if (!schema || !packFile.schemaFields) {
-      console.log("buildDBReferenceTree: selected table is still not parsed after refresh", selectedPackFileName, {
-        hasSchema: !!schema,
-        hasSchemaFields: !!packFile.schemaFields,
-      });
-      return;
-    }
-  }
-
-  const rows = chunkSchemaIntoRows(packFile.schemaFields, schema) as AmendedSchemaField[][];
-
-  let toClone = null as AmendedSchemaField | null;
-  if (deepCloneTarget.row == -1 || deepCloneTarget.col == -1) {
-    const tableToKeyColumns = await getReferencesForGame(appData.currentGame);
-    const tableKeyColumns = tableToKeyColumns[currentDBTableSelection.dbName];
-    if (!tableKeyColumns || tableKeyColumns.length == 0) {
-      console.log("ERROR: no key columns from for table", currentDBTableSelection.dbName);
-      return;
-    }
-    for (let i = 0; i < rows.length; i++) {
-      for (let j = 0; j < schema.fields.length; j++) {
-        const field = schema.fields[j];
-        if (tableKeyColumns.indexOf(field.name) > -1) {
-          if (rows[i][j].resolvedKeyValue == selectedNodesByName[0].value) {
-            toClone = rows[i][j];
-            deepCloneTarget.row = i;
-            deepCloneTarget.col = j;
-            break;
-          }
-        }
-        if (toClone) break;
-      }
-    }
-  } else {
-    toClone = rows[deepCloneTarget.row][deepCloneTarget.col];
-  }
-  if (!toClone) {
-    console.log("ERROR: cannot resolve toClone", deepCloneTarget);
-    return;
-  }
-
-  console.log("toClone is", toClone);
-
-  const getRef = async (newTableName: string, pack: Pack) => {
-    console.log("DBClone: getting ref", newTableName);
-    const tableToRead = `db\\${newTableName}`;
-
-    const packPath = pack.path;
-
-    if (!isPackTableResolved(packPath, tableToRead)) {
-      await loadDBTablesForClone(packPath, [tableToRead]);
-    }
-
-    const newPack = appData.packsData.find((pack) => pack.path == packPath);
-    if (!newPack) {
-      console.log("DBClone: readModsByPath failed, no pack in appData.packsData for pack", packPath);
-      return;
-    }
-    const tableDataResult = getPacksTableData([newPack], [tableToRead]);
-    if (!tableDataResult) {
-      console.log("DBClone: getPacksTableData failed");
-    } else {
-      console.log(
-        "tableDataResult:",
-        tableDataResult.map((tdr) => Object.keys(tdr.packedFiles)),
-      );
-    }
-
-    // await readModsByPath([existingPack.path], false, true, false, false, [`tablesToRead`]);
-  };
-
-  // console.log("found row is", rows[deepCloneTarget.row]);
-
-  // get refs that are in the base DB row
-  if (!isStartingSearchIndirect) {
-    const row = rows[deepCloneTarget.row];
-    for (let i = 0; i < row.length; i++) {
-      const reference = schema.fields[i].is_reference;
-      if (!reference) continue;
-      const [tableName] = reference;
-      if (shouldIgnoreDBCloneTable(tableName)) continue;
-
-      await getRef(tableName, existingPack);
-    }
-  }
-  // rows[deepCloneTarget.row].reduce((acc, currentField, currentFieldIndex) => {
-  //   if (!schema.fields[currentFieldIndex].is_reference) return acc;
-  //   const [tableName, tableColumnName] = schema.fields[currentFieldIndex].is_reference;
-
-  //   await getRef(tableName)
-  //   return acc;
-  // }, [] as TableReferenceRequest[]);
-
-  const field = schema.fields[deepCloneTarget.col];
+  const rootNode = {
+    name: `${currentDBTableSelection.dbName} ${rootColumnName} : ${rootCell.value}`,
+    children: [],
+    tableName: currentDBTableSelection.dbName,
+    columnName: rootColumnName,
+    value: rootCell.value,
+  } as IViewerTreeNodeWithData;
   const tree: IViewerTreeNodeWithData = {
-    name: field.name,
-    children: [] as IViewerTreeNodeWithData[],
+    name: rootColumnName,
+    children: [rootNode],
     tableName: "",
     columnName: "",
     value: "",
   };
+  const nodesByKey = new Map<string, IViewerTreeNodeWithData>([[getDBCloneNodeKey(rootNode), rootNode]]);
+  const refsToUse: DBCell[] = [];
 
-  const nodesByKey = new Map<string, IViewerTreeNodeWithData>();
-
-  const refsQueue = new Queue<
-    [acc: DBCell[], packFile: PackedFile, dbCell: DBCell, treeParent: IViewerTreeNodeWithData, isIndirect: boolean]
-  >();
-
-  const addRefsRecursively = async (
-    acc: DBCell[],
-    packFile: PackedFile,
+  type QueuedRow = [
+    rows: DbCloneForwardRow[],
     dbCell: DBCell,
     treeParent: IViewerTreeNodeWithData,
-    isIndirectRefSearch: boolean,
+    isIndirect: boolean,
+  ];
+  const refsQueue = new Queue<QueuedRow>();
+  const queryForward = createDBCloneForwardReferenceQuery(packPath);
+
+  const addNewChildNode = (
+    rows: DbCloneForwardRow[],
+    dbCell: DBCell,
+    treeParent: IViewerTreeNodeWithData,
+    isIndirect: boolean,
   ) => {
-    const [tableName, tableColumnName, resolvedKeyValue] = dbCell;
-    if (shouldIgnoreDBCloneTable(tableName)) return;
-    console.log("addRefsRecursively for", tableName, tableColumnName, resolvedKeyValue, packFile.name);
-    const dbVersion = packFile.tableSchema || getDBVersion(packFile, DBNameToDBVersions);
-    if (!dbVersion || !packFile.schemaFields) {
-      console.log("NO dbversion", dbVersion, !!packFile.schemaFields);
-      return;
+    const [tableName, columnName, value] = dbCell;
+    const child = {
+      name: `${tableName} ${columnName} : ${value}`,
+      children: [],
+      tableName,
+      columnName,
+      value,
+    } as IViewerTreeNodeWithData;
+    const added = addUniqueDBCloneNode(treeParent, child, nodesByKey).added;
+    if (!added) return;
+    if (!refsToUse.some((ref) => ref[0] == tableName && ref[1] == columnName && ref[2] == value)) {
+      refsToUse.push(dbCell);
     }
-    const rows = chunkSchemaIntoRows(packFile.schemaFields, dbVersion);
-
-    for (const row of rows as AmendedSchemaField[][]) {
-      const cellWithKey = row.find((cell) => cell.name == tableColumnName) as AmendedSchemaField;
-      if (!cellWithKey) continue;
-      if (cellWithKey.resolvedKeyValue != resolvedKeyValue) continue;
-
-      console.log("FOUND ROW FOR", tableName, tableColumnName, resolvedKeyValue);
-
-      if (isIndirectRefSearch) {
-        const references = DBFieldsReferencedBy[tableName] && DBFieldsReferencedBy[tableName][tableColumnName];
-
-        if (references) {
-          console.log("REFERENCES FOR", tableName, tableColumnName, references);
-          for (const [refTableName, refTableColumnName] of references) {
-            if (shouldIgnoreDBCloneTable(refTableName)) continue;
-
-            console.log("REFERENCE:", refTableName, refTableColumnName, resolvedKeyValue);
-
-            if (existingTree) {
-              const parentOfParentNode = findParentOfNode(existingTree, treeParent.name) as
-                IViewerTreeNodeWithData | undefined;
-
-              // are we looking up the reference to the parent in the tree, if so we can skip it
-              if (parentOfParentNode?.tableName == refTableName) {
-                console.log(
-                  "parentOfParentNode points to the same table, skipping this refence:",
-                  parentOfParentNode.name,
-                );
-                continue;
-              }
-            }
-
-            await addNewCellFromReference(acc, treeParent, refTableName, refTableColumnName, resolvedKeyValue, true);
-          }
-        }
-        return;
-      }
-
-      for (let i = 0; i < row.length; i++) {
-        const cell = row[i];
-        if (i >= dbVersion.fields.length) continue;
-        const field = dbVersion.fields[i];
-
-        if (!field || !field.is_reference || field.is_reference.length == 0) continue;
-        // if (cell.name == tableColumnName) {
-        //   console.log("cell:", cell.resolvedKeyValue, resolvedKeyValue);
-        // }
-        // if (cell.resolvedKeyValue == resolvedKeyValue) {
-        //   console.log("resolvedKeyValue:", cell.name, tableColumnName);
-        // }
-        if (cell.name != tableColumnName) {
-          const newTableName = field.is_reference[0];
-          const newTableColumnName = field.is_reference[1];
-
-          console.log("ELSE addNewCellFromReference:", newTableName, newTableColumnName, cell.resolvedKeyValue);
-          await addNewCellFromReference(
-            acc,
-            treeParent,
-            newTableName,
-            newTableColumnName,
-            cell.resolvedKeyValue,
-            false,
-          );
-        }
-      }
-    }
-  };
-
-  const tryGetPackWithReference = async (
-    pack: Pack,
-    newTableName: string,
-    newTableColumnName: string,
-    resolvedKeyValue: string,
-  ) => {
-    console.log("tryGetPackWithReference:", pack.path, newTableName, newTableColumnName, resolvedKeyValue);
-
-    const findPackFile = (packToSearch: Pack) =>
-      packToSearch.packedFiles.find(
-        (pf) =>
-          getDBNameFromString(pf.name) == newTableName &&
-          pf.schemaFields
-            ?.filter((sF) => (sF as AmendedSchemaField).name == newTableColumnName)
-            .some((sF) => (sF as AmendedSchemaField).resolvedKeyValue == resolvedKeyValue),
-      );
-
-    let newPackFile = findPackFile(pack);
-
-    if (!newPackFile || !newPackFile.schemaFields) {
-      console.log("CALLING getRef");
-      await getRef(newTableName, pack);
-
-      // readModsByPath may replace the Pack object in appData rather than mutating the object passed
-      // to it. Always search the refreshed object so a newly parsed dependency is not missed.
-      const refreshedPack = appData.packsData.find((candidate) => candidate.path == pack.path) ?? pack;
-      newPackFile = findPackFile(refreshedPack);
-
-      return newPackFile;
-    }
-
-    return newPackFile;
+    if (!isIndirect) refsQueue.enqueue([rows, dbCell, child, false]);
   };
 
   const addNewCellFromReference = async (
-    acc: DBCell[],
     treeParent: IViewerTreeNodeWithData,
-    newTableName: string,
-    newTableColumnName: string,
-    resolvedKeyValue: string,
-    isIndirectReference: boolean,
+    tableName: string,
+    columnName: string,
+    value: string,
+    isIndirect: boolean,
   ) => {
-    if (shouldIgnoreDBCloneTable(newTableName)) return;
-    // if (!isIndirectReference) {
-    let newPackFile = await tryGetPackWithReference(existingPack, newTableName, newTableColumnName, resolvedKeyValue);
+    if (shouldIgnoreDBCloneTable(tableName)) return;
+    const result = await queryForward(tableName, columnName, value);
+    if (!result?.rows.length) return;
 
-    if (!newPackFile || !newPackFile.schemaFields) {
-      console.log("tryGetPackWithReference with selected pack failed, checking indexed vanilla packs");
-      const vanillaPackPaths = await getVanillaPackPathsForDBTable(newTableName);
-      for (const vanillaPackPath of vanillaPackPaths) {
-        if (nodePath.relative(packPath, vanillaPackPath) == "") continue;
-        const vanillaPack = await loadDBTablesForClone(vanillaPackPath, [newTableName]);
-        if (!vanillaPack) continue;
-        newPackFile = await tryGetPackWithReference(vanillaPack, newTableName, newTableColumnName, resolvedKeyValue);
-        if (newPackFile?.schemaFields) break;
-      }
-
-      if (!newPackFile || !newPackFile.schemaFields) {
-        console.log(
-          "DBClone: couldn't get ref:",
-          newPackFile?.name,
-          newTableName,
-          newTableColumnName,
-          resolvedKeyValue,
-        );
-        return;
-      }
+    if (!isIndirect) {
+      addNewChildNode(result.rows, [tableName, columnName, value], treeParent, false);
+      return;
     }
 
-    // return addNewChildNode(acc, newPackFile, treeParent, newTableName, newTableColumnName, resolvedKeyValue);
-
-    if (!isIndirectReference) {
-      return addNewChildNode(acc, newPackFile, treeParent, newTableName, newTableColumnName, resolvedKeyValue, false);
+    // Indirect expansion starts from the first matching row in the winning file, matching the legacy row.find.
+    const row = result.rows[0];
+    const referencedColumns = tableToReferencedColumns[tableName] || [];
+    if (referencedColumns.length === 0) {
+      addNewChildNode([row], [tableName, columnName, value], treeParent, true);
+      return;
     }
+    for (const referencedColumn of referencedColumns) {
+      const keyCell = row.cells.find((cell) => cell.columnName == referencedColumn);
+      if (!keyCell?.value) return;
+      const remappedValue = keyCell.value;
+      if (refsToUse.some((ref) => ref[0] == tableName && ref[1] == referencedColumn && ref[2] == remappedValue))
+        continue;
+      refsToUse.push([tableName, referencedColumn, remappedValue]);
 
-    if (newPackFile.schemaFields) {
-      const dbVersion = newPackFile.tableSchema || getDBVersion(newPackFile, DBNameToDBVersions);
-      if (!dbVersion) {
-        console.log("NO dbVersion for", newPackFile.name);
-        return;
+      // This legacy remap can point at other rows in the same winning physical file, so pin that file explicitly.
+      const remappedRows = await queryForward(tableName, referencedColumn, remappedValue, {
+        packPaths: [result.packPath],
+        fileName: result.fileName,
+      });
+      if (remappedRows?.rows.length) {
+        addNewChildNode(remappedRows.rows, [tableName, referencedColumn, remappedValue], treeParent, false);
       }
-      const rows = chunkSchemaIntoRows(newPackFile.schemaFields, dbVersion) as AmendedSchemaField[][];
+    }
+  };
 
-      const row = rows.find(
-        (row) => row.find((cell) => cell.name == newTableColumnName)?.resolvedKeyValue == resolvedKeyValue,
-      );
-
-      if (!row) {
-        console.log("no row:", newPackFile.name, newTableColumnName, resolvedKeyValue);
-        // if (newTableColumnName == "unit") console.log(dbVersion);
-        return;
-      }
-      if (row) {
-        const referencedColumns = tableToreferencedColumns[newTableName] || [];
-        // if (!referencedColumns || referencedColumns.length == 0) {
-        //   console.log("referencedColumns NOT USABLE");
-        //   return;
-        // }
-        // if (referencedColumns.length > 1) {
-        //   console.log("MORE THAN ONE REFERENCED COLUMN");
-        //   return;
-        // }
-        // const referencedColumn = referencedColumns[0];
-        console.log("referenced columns are:", referencedColumns);
-
-        if (referencedColumns.length == 0) {
-          addNewChildNode(acc, newPackFile, treeParent, newTableName, newTableColumnName, resolvedKeyValue, true);
-        } else {
-          for (const referencedColumn of referencedColumns) {
-            const resolvedKeyValueOfColumnKey = row.find((cell) => cell.name == referencedColumn)?.resolvedKeyValue;
-            if (!resolvedKeyValueOfColumnKey) {
-              console.log("no resoldevedKeyValueOfColumnKey");
-              return;
-            }
-
-            console.log("for column", referencedColumn, "key is", resolvedKeyValueOfColumnKey);
-
-            if (
-              acc.some(
-                (dbCell) =>
-                  dbCell[0] == newTableName &&
-                  dbCell[1] == referencedColumn &&
-                  dbCell[2] == resolvedKeyValueOfColumnKey,
-              )
-            ) {
-              console.log("SKIPPING, this ref already exists");
-              continue;
-            }
-
-            acc.push([newTableName, referencedColumn, resolvedKeyValueOfColumnKey]);
-
-            console.log(
-              "adding new referenced node:",
-              newPackFile.name,
-              newTableName,
-              referencedColumn,
-              resolvedKeyValueOfColumnKey,
-            );
-            logUsedRefs(acc);
-            // await addNewCellFromReference(
-            //   acc,
-            //   treeParent,
-            //   newTableName,
-            //   referencedColumn,
-            //   resolvedKeyValueOfColumnKey
-            // );
-
-            addNewChildNode(
-              acc,
-              newPackFile,
-              treeParent,
-              newTableName,
-              referencedColumn,
-              resolvedKeyValueOfColumnKey,
-              false,
-            );
+  const addRefsRecursively = async (
+    rows: DbCloneForwardRow[],
+    dbCell: DBCell,
+    treeParent: IViewerTreeNodeWithData,
+    isIndirect: boolean,
+  ) => {
+    const [tableName, columnName, value] = dbCell;
+    if (shouldIgnoreDBCloneTable(tableName)) return;
+    for (const row of rows) {
+      if (isIndirect) {
+        const references = DBFieldsReferencedBy[tableName]?.[columnName] || [];
+        for (const [refTableName, refColumnName] of references) {
+          if (shouldIgnoreDBCloneTable(refTableName)) continue;
+          if (existingTree) {
+            const parentOfParentNode = findParentOfNode(existingTree, treeParent.name) as
+              IViewerTreeNodeWithData | undefined;
+            if (parentOfParentNode?.tableName == refTableName) continue;
           }
+          await addNewCellFromReference(treeParent, refTableName, refColumnName, value, true);
         }
-      } else {
-        console.log("NO row FOUND");
-      }
-    } else {
-      console.log("NO schemaFields");
-    }
-  };
-
-  const addNewChildNode = (
-    acc: DBCell[],
-    newPackFile: PackedFile,
-    treeParent: IViewerTreeNodeWithData,
-    newTableName: string,
-    newTableColumnName: string,
-    resolvedKeyValue: string,
-    isIndirectRefSearch: boolean,
-  ) => {
-    console.log("addNewChildNode", newTableName, newTableColumnName, resolvedKeyValue, treeParent.name);
-    const newChild = {
-      name: `${newTableName} ${newTableColumnName} : ${resolvedKeyValue}`,
-      children: [],
-      tableName: newTableName,
-      columnName: newTableColumnName,
-      value: resolvedKeyValue,
-    } as IViewerTreeNodeWithData;
-    const addResult = addUniqueDBCloneNode(treeParent, newChild, nodesByKey);
-    if (addResult.added) {
-      if (
-        !acc.some(
-          (dbCell) => dbCell[0] == newTableName && dbCell[1] == newTableColumnName && dbCell[2] == resolvedKeyValue,
-        )
-      ) {
-        acc.push([newTableName, newTableColumnName, resolvedKeyValue]);
-      }
-      // console.log("enqueue 1:", acc);
-      if (!isIndirectRefSearch) {
-        console.log("ENQUEUE", newTableName, newTableColumnName, resolvedKeyValue);
-        refsQueue.enqueue([
-          acc,
-          newPackFile,
-          [newTableName, newTableColumnName, resolvedKeyValue],
-          newChild,
-          isIndirectRefSearch,
-        ]);
-      }
-      // addRefsRecursively(acc, newPackFile, [newTableName, newTableColumnName, resolvedKeyValue], newChild);
-    } else {
-      console.log("not adding tree child, it alreadyexists");
-    }
-  };
-
-  // console.log(
-  //   "packDataStore:",
-  //   packDataStore[packData.packPath]?.packedFiles
-  //     ?.filter((pf) => pf.name.startsWith("db\\") && pf.schemaFields)
-  //     .map((pf) => pf.name)
-  // );
-
-  const childrenToAdd: [pf: PackedFile, dbCell: DBCell, newChild: IViewerTreeNodeWithData][] = [];
-
-  const rootNode = {
-    name: `${currentDBTableSelection.dbName} ${field.name} : ${toClone.resolvedKeyValue}`,
-    children: [],
-    tableName: currentDBTableSelection.dbName,
-    columnName: field.name,
-    value: toClone.resolvedKeyValue,
-  } as IViewerTreeNodeWithData;
-  tree.children.push(rootNode);
-  nodesByKey.set(getDBCloneNodeKey(rootNode), rootNode);
-
-  // the starting refs we'll add to the queue, these will be then recursed from to find new refs
-  let refsToUse = [] as DBCell[];
-  if (isStartingSearchIndirect) {
-    refsToUse = [[currentDBTableSelection.dbName, field.name, toClone.resolvedKeyValue] as DBCell]; // if it's an indirect ref search just add the root node
-  } else {
-    // otherwise it's a normal ref search and we add all the direct references in the starting DB row
-    const row = rows[deepCloneTarget.row];
-    for (let currentFieldIndex = 0; currentFieldIndex < row.length; currentFieldIndex++) {
-      const currentField = row[currentFieldIndex];
-
-      // rows[deepCloneTarget.row].reduce((acc, currentField, currentFieldIndex) => {
-      if (selectedNodesByName.length > 0) continue;
-      const reference = schema.fields[currentFieldIndex].is_reference;
-      if (!reference) continue;
-      const [tableName, tableColumnName] = reference;
-      if (shouldIgnoreDBCloneTable(tableName)) continue;
-
-      const packsToGet = [] as Pack[];
-      const packToGetCurrent = appData.packsData.find((pack) => pack.path == packPath);
-
-      if (!packToGetCurrent) {
-        console.log(`no ${packPath} in packDataStore`);
         continue;
       }
-
-      packsToGet.push(packToGetCurrent);
-
-      for (const vanillaPackPath of await getVanillaPackPathsForDBTable(tableName)) {
-        if (packsToGet.some((candidate) => nodePath.relative(candidate.path, vanillaPackPath) == "")) continue;
-        const vanillaPack = await loadDBTablesForClone(vanillaPackPath, [tableName]);
-        if (vanillaPack) packsToGet.push(vanillaPack);
+      for (const cell of row.cells) {
+        if (cell.columnName == columnName || !cell.reference || cell.reference.length < 2) continue;
+        const [refTableName, refColumnName] = cell.reference;
+        if (shouldIgnoreDBCloneTable(refTableName)) continue;
+        await addNewCellFromReference(treeParent, refTableName, refColumnName, cell.value, false);
       }
+    }
+  };
 
-      for (const packToGet of packsToGet) {
-        const pf = packToGet.packedFiles.find(
-          (pf) =>
-            getDBNameFromString(pf.name) == tableName &&
-            pf.schemaFields
-              ?.filter((sF) => (sF as AmendedSchemaField).name == tableColumnName)
-              .some((sF) => (sF as AmendedSchemaField).resolvedKeyValue == currentField.resolvedKeyValue),
-        );
-        if (pf) {
-          const dbCell: DBCell = [tableName, tableColumnName, currentField.resolvedKeyValue];
-          console.log("acc push:", tableName, tableColumnName, currentField.resolvedKeyValue);
-          refsToUse.push([tableName, tableColumnName, currentField.resolvedKeyValue]);
-          const newChild = {
-            name: `${tableName} ${tableColumnName} : ${currentField.resolvedKeyValue}`,
-            children: [],
-            tableName,
-            columnName: tableColumnName,
-            value: currentField.resolvedKeyValue,
-          } as IViewerTreeNodeWithData;
-
-          if (addUniqueDBCloneNode(rootNode, newChild, nodesByKey).added) {
-            childrenToAdd.push([pf, dbCell, newChild]);
-            // addRefsRecursively(acc, pf, dbCell, newChild);
-          }
-        } else {
-          console.log("DBClone: no pf for", tableName, tableColumnName, currentField.resolvedKeyValue);
-          console.log(
-            "packsToGet:",
-            packsToGet.map((pack) => pack.name),
-          );
-        }
-      }
+  if (!isStartingSearchIndirect) {
+    for (const cell of rootRow.cells) {
+      if (!cell.reference || cell.reference.length < 2) continue;
+      const [tableName, columnName] = cell.reference;
+      if (shouldIgnoreDBCloneTable(tableName)) continue;
+      await addNewCellFromReference(rootNode, tableName, columnName, cell.value, false);
+    }
+  } else {
+    const selectedNode = selectedNodesByName[0];
+    const selectedNodeRows = await queryForward(
+      currentDBTableSelection.dbName,
+      selectedNode.columnName,
+      selectedNode.value,
+      {
+        packPaths: [packPath],
+        fileName: rootResult.fileName,
+        firstRowOnly: true,
+      },
+    );
+    if (selectedNodeRows?.rows.length) {
+      refsQueue.enqueue([
+        selectedNodeRows.rows,
+        [selectedNode.tableName, selectedNode.columnName, selectedNode.value],
+        rootNode,
+        true,
+      ]);
     }
   }
 
-  // root node value
-  refsToUse.push([currentDBTableSelection.dbName, field.name, toClone.resolvedKeyValue]);
-
-  // already existing refs
+  const rootRef: DBCell = [currentDBTableSelection.dbName, rootColumnName, rootCell.value];
+  if (!refsToUse.some((ref) => ref[0] == rootRef[0] && ref[1] == rootRef[1] && ref[2] == rootRef[2])) {
+    refsToUse.push(rootRef);
+  }
   for (const existingRef of existingRefs) {
-    if (
-      !refsToUse.some(
-        (dbCell) => dbCell[0] == existingRef[0] && dbCell[1] == existingRef[1] && dbCell[2] == existingRef[2],
-      )
-    )
+    if (!refsToUse.some((ref) => ref[0] == existingRef[0] && ref[1] == existingRef[1] && ref[2] == existingRef[2])) {
       refsToUse.push(existingRef);
+    }
   }
-
-  for (const [packFile, dbCell, newChild] of childrenToAdd) {
-    // console.log("enqueue 2:", refsToUse);
-    refsQueue.enqueue([refsToUse, packFile, dbCell, newChild, false]);
-    // addRefsRecursively(refsToUse, packFile, dbCell, newChild);
-  }
-
-  if (selectedNodesByName.length > 0) {
-    const selectedNodeByName = selectedNodesByName[0];
-    const dbCell: DBCell = [selectedNodeByName.tableName, selectedNodeByName.columnName, selectedNodeByName.value];
-    // console.log("enqueue 3:", refsToUse);
-    refsQueue.enqueue([refsToUse, packFile, dbCell, rootNode, true]);
-  }
-
-  console.log(
-    "refsQueue at START:",
-    refsQueue.queue.map((rq) => rq[0]),
-  );
 
   while (!refsQueue.isEmpty()) {
-    // console.log(
-    //   "refsQueue:",
-    //   refsQueue.queue.map((rq) => rq[0])
-    // );
     await addRefsRecursively(...refsQueue.dequeue()!);
   }
 
-  // The flow deep-clone engine resolves reverse references as one dependency pass over every row
-  // whose key is being renamed. Do the same here while all table/row indexes are hot, instead of
-  // waiting for the user to expand each node and issuing another IPC request. Indirect rows keep
-  // their own keys, so they do not recursively introduce another generation of rename dependencies.
   const queryReverseReferences = createDBCloneReverseReferenceQuery(packPath);
   const directNodes = getUniqueDBCloneNodes(rootNode).filter((node) => !node.isIndirectRef);
   for (const directNode of directNodes) {
     const indirectNodes = await buildDBIndirectReferences(packPath, directNode, refsToUse, queryReverseReferences);
     for (const indirectNode of indirectNodes) {
       const addResult = addUniqueDBCloneNode(directNode, indirectNode, nodesByKey);
-      if (!addResult.added) continue;
-      refsToUse.push([indirectNode.tableName, indirectNode.columnName, indirectNode.value]);
+      if (addResult.added) refsToUse.push([indirectNode.tableName, indirectNode.columnName, indirectNode.value]);
     }
   }
-
-  console.log("biuldDBReferenceTree result:", tree);
-
   return tree;
 };
 
@@ -1755,13 +1387,4 @@ export async function executeDBDuplication(
     });
     return { ok: false, error: describeDBCloneSaveError(e) };
   }
-}
-
-function logUsedRefs(acc: DBCell[]) {
-  console.log("current used refs:");
-  for (const cell of acc) {
-    const [tableName, tableColumnName, resolveKeyValue] = cell;
-    console.log(tableName, tableColumnName, resolveKeyValue);
-  }
-  console.log("current used refs DONE =======================");
 }
