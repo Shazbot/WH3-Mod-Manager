@@ -782,4 +782,12 @@ Existing DB edits supply the game `schemaPath` so the backend can validate the o
 
 `executeDBDuplication` in `src/DBClone.ts` sends generated DB and LOC bytes to `db_clone_write`. The command shares the Rust save gate and atomic pack writer. With Append enabled, it retains existing bytes and metadata, checks the source stamp at publication, and adds underscores to colliding file names. Append to a new path protects a destination created concurrently. A normal save replaces the destination atomically. Both paths preserve viewer staging, and a subsequent viewer save detects that the source changed.
 
-TypeScript still handles reference discovery, row construction, and the Buildings in-memory result. The real-addon tests in `test/dbCloneSave.node.test.ts` cover new packs, replacement, append collisions, failures, and pending viewer edits. With `WHMM_FIDELITY=1`, appending to a temporary copy of `!b_mixer.pack` also matches the TypeScript writer byte for byte.
+TypeScript handles row construction and the Buildings in-memory result. The real-addon tests in `test/dbCloneSave.node.test.ts` cover new packs, replacement, append collisions, failures, and pending viewer edits. With `WHMM_FIDELITY=1`, appending to a temporary copy of `!b_mixer.pack` also matches the TypeScript writer byte for byte.
+
+## S4d-2: DB Clone reverse references
+
+Rust resolves reverse links through `db_clone_reverse_refs` in `whmm-backend/src/packs.rs`. The command reads the selected pack first and then the vanilla packs Electron finds for that table. It matches resolved values using the viewer's cell rules, keeps the order of packs, files, rows and target columns, and drops repeated column/value pairs. When a table version has none of the requested target columns, it returns the matched reverse column itself.
+
+The direct tree, indirect preview, and duplication execution share one main-side command adapter in `src/DBClone.ts`. Electron chooses reference columns from the game schema and resolves vanilla source paths once per table per operation. It still assembles the direct tree and cloned rows. The native scan parses committed pack data and keeps complete rows from partly readable tables. A missing selected pack gives an empty result, and unreadable secondary packs are skipped.
+
+`test/dbCloneReverseRefs.node.test.ts` checks the native result against the prior TypeScript index and covers source and schema replacement, pending viewer edits, partial rows, I64 resolution, and lone UTF-16 surrogates. The viewer IPC test exercises the preview handler and existing-reference filtering. The installed WH3 fixture matched all 16 queries. [Benchmark](../native/BENCHMARKS.md#db-clone-reverse-lookup-s4d-2)

@@ -158,7 +158,7 @@ import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { packDataStore } from "./components/viewer/packDataStore";
 import i18n from "./configs/i18next.config";
-import { buildDBIndirectReferences, buildDBReferenceTree, type DBIndirectReferenceCacheContext } from "./DBClone";
+import { buildDBIndirectReferences, buildDBReferenceTree } from "./DBClone";
 import { getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
@@ -666,16 +666,6 @@ const sendWorkshopStagingProgress = (sender: Electron.WebContents, progress: Wor
 };
 /** Serializes the handoff between overlapping invocations from one viewer sender. */
 const globalSearchStartLockByWebContentsId = new Map<number, Promise<void>>();
-const dbIndirectReferenceCacheByWebContentsId = new Map<number, DBIndirectReferenceCacheContext>();
-const createDBIndirectReferenceCacheContext = (): DBIndirectReferenceCacheContext => ({
-  packByPath: new Map<string, Pack>(),
-  tableFilesByPackAndTable: new Map<string, PackedFile[]>(),
-  rowsByPackedFile: new WeakMap<PackedFile, AmendedSchemaField[][]>(),
-  columnIndexesByPackedFile: new WeakMap<PackedFile, Map<string, number>>(),
-  reverseRefIndexByKey: new Map(),
-  reverseRefTtlMs: 5 * 60 * 1000,
-  maxReverseRefEntries: 32,
-});
 const decodePackedFileText = (packedFile: PackedFile) => {
   if (packedFile.text != null) return packedFile.text;
   if (!packedFile.buffer) return undefined;
@@ -8239,7 +8229,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       evt.preventDefault();
     });
     viewerWindow.on("closed", () => {
-      dbIndirectReferenceCacheByWebContentsId.delete(viewerWebContentsId);
       dbDuplicationCancelStateByWebContentsId.delete(viewerWebContentsId);
       const globalSearchState = globalSearchCancelStateByWebContentsId.get(viewerWebContentsId);
       if (globalSearchState) cancelGlobalSearchRun(globalSearchState);
@@ -9870,15 +9859,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle(
     "buildDBIndirectReferences",
-    async (event, packPath: string, selectedNode: IViewerTreeNodeWithData, existingRefs: DBCell[]) => {
-      const webContentsId = event.sender.id;
-      let cacheContext = dbIndirectReferenceCacheByWebContentsId.get(webContentsId);
-      if (!cacheContext) {
-        cacheContext = createDBIndirectReferenceCacheContext();
-        dbIndirectReferenceCacheByWebContentsId.set(webContentsId, cacheContext);
-      }
-      return buildDBIndirectReferences(packPath, selectedNode, existingRefs, cacheContext);
-    },
+    async (_event, packPath: string, selectedNode: IViewerTreeNodeWithData, existingRefs: DBCell[]) =>
+      buildDBIndirectReferences(packPath, selectedNode, existingRefs),
   );
   ipcMain.handle("getDBNameToDBVersions", async (event) => {
     return DBNameToDBVersions[appData.currentGame];

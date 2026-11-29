@@ -416,3 +416,7 @@ Windows. Five repeats of a 20,000-row synthetic table through `test/backend/view
 
 Windows, one isolated append of two generated files to a 26.3 MiB `!b_mixer.pack` with 165 existing entries. The Rust command and TypeScript writer produced identical bytes. The TypeScript rewrite took 221.5 ms and the Rust command took 205.9 ms. The measurement covers pack output only. Run `test/dbCloneSave.node.test.ts` with `WHMM_FIDELITY=1`.
 
+## DB Clone reverse lookup (S4d-2)
+
+Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`, querying `land_unit` and returning `unit`. The retained TypeScript index took 178.85 ms to parse the table and build the index. Rust answered the first query in 61.78 ms and the following 15 in a median of 0.26 ms through the addon. All 16 responses matched. The test measures the lookup in isolation from tree construction and vanilla source routing. Run `test/dbCloneReverseRefs.node.test.ts` with `WHMM_FIDELITY=1`.
+

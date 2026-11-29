@@ -476,12 +476,12 @@ impl Serialize for FieldsSer<'_> {
 }
 
 /// `resolveKeyValue` of a cell.
-enum Resolved<'a> {
+pub(crate) enum Resolved<'a> {
     Text(String),
     Units(&'a [u16]),
 }
 
-fn resolved_key_value<'a>(value: &'a CellValue, raw: Option<(&[u8], usize)>) -> Resolved<'a> {
+pub(crate) fn resolved_key_value<'a>(value: &'a CellValue, raw: Option<(&[u8], usize)>) -> Resolved<'a> {
     match value {
         CellValue::StringU16(units) => Resolved::Units(units),
         // A flag above 1 (kept raw by the GUI parse) resolves to the flag itself.

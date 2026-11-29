@@ -1,5 +1,6 @@
 import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
+import type { DbCloneReverseRef } from "./backend/bindings";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
 import { chunkSchemaIntoRows, getPacksTableData, serializePackFileDataToBuffer } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE, Pack } from "./packFileTypes";
@@ -14,6 +15,7 @@ import {
   gameToDBFieldsThatReference,
   tablesToIgnore,
   gameToTablesWithNumericIds,
+  getSchemaFilePath,
 } from "./schema";
 import { getDBNameFromString, getDBPackedFilePath, getDBVersion } from "./utility/packFileHelpers";
 import Queue from "./utility/queue";
@@ -118,6 +120,29 @@ const getVanillaPackPathsForDBTable = async (tableName: string): Promise<string[
   return getVanillaPackNamesForDBTable(vanillaIndex, tableName).map((packName) => nodePath.join(dataFolder, packName));
 };
 
+type DBCloneReverseReferenceQuery = (tableName: string, reverseRefColumn: string, value: string) => Promise<DbCloneReverseRef[]>;
+
+const createDBCloneReverseReferenceQuery = (selectedPackPath: string): DBCloneReverseReferenceQuery => {
+  const packPathsByTable = new Map<string, Promise<string[]>>();
+  return async (tableName, reverseRefColumn, value) => {
+    let packPathsPromise = packPathsByTable.get(tableName);
+    if (!packPathsPromise) {
+      packPathsPromise = getVanillaPackPathsForDBTable(tableName).then((paths) => [...new Set([selectedPackPath, ...paths])]);
+      packPathsByTable.set(tableName, packPathsPromise);
+    }
+    const game = appData.currentGame;
+    return createMainCommands().dbCloneReverseRefs({
+      packPaths: await packPathsPromise,
+      game,
+      schemaPath: getSchemaFilePath(game),
+      tableName,
+      reverseRefColumn,
+      targetColumns: gameToReferences[game][tableName] || [],
+      value,
+    });
+  };
+};
+
 /**
  * Makes requested DB tables available in appData. Vanilla db.pack gets its rows from the DB cache;
  * only prefixes the cache cannot serve fall back to parsing the pack itself.
@@ -165,21 +190,6 @@ const loadDBTablesForClone = async (packPath: string, tableNamesOrPrefixes: stri
 interface DBCloneExecutionContext {
   isCanceled?: () => boolean;
   report?: (progress: DBDuplicationProgress) => void;
-}
-
-interface DBIndirectReferenceCacheEntry {
-  createdAt: number;
-  valueToTargets: Map<string, Set<string>>;
-}
-
-export interface DBIndirectReferenceCacheContext {
-  packByPath: Map<string, Pack>;
-  tableFilesByPackAndTable: Map<string, PackedFile[]>;
-  rowsByPackedFile: WeakMap<PackedFile, AmendedSchemaField[][]>;
-  columnIndexesByPackedFile: WeakMap<PackedFile, Map<string, number>>;
-  reverseRefIndexByKey: Map<string, DBIndirectReferenceCacheEntry>;
-  reverseRefTtlMs: number;
-  maxReverseRefEntries: number;
 }
 
 const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);
@@ -804,18 +814,10 @@ const buildDBReferenceTreeInternal = async (
   // whose key is being renamed. Do the same here while all table/row indexes are hot, instead of
   // waiting for the user to expand each node and issuing another IPC request. Indirect rows keep
   // their own keys, so they do not recursively introduce another generation of rename dependencies.
-  const indirectReferenceCache: DBIndirectReferenceCacheContext = {
-    packByPath: new Map(),
-    tableFilesByPackAndTable: new Map(),
-    rowsByPackedFile: new WeakMap(),
-    columnIndexesByPackedFile: new WeakMap(),
-    reverseRefIndexByKey: new Map(),
-    reverseRefTtlMs: 5 * 60 * 1000,
-    maxReverseRefEntries: 128,
-  };
+  const queryReverseReferences = createDBCloneReverseReferenceQuery(packPath);
   const directNodes = getUniqueDBCloneNodes(rootNode).filter((node) => !node.isIndirectRef);
   for (const directNode of directNodes) {
-    const indirectNodes = await buildDBIndirectReferences(packPath, directNode, refsToUse, indirectReferenceCache);
+    const indirectNodes = await buildDBIndirectReferences(packPath, directNode, refsToUse, queryReverseReferences);
     for (const indirectNode of indirectNodes) {
       const addResult = addUniqueDBCloneNode(directNode, indirectNode, nodesByKey);
       if (!addResult.added) continue;
@@ -860,175 +862,20 @@ export const buildDBIndirectReferences = async (
   packPath: string,
   selectedNode: IViewerTreeNodeWithData,
   existingRefs: DBCell[],
-  cacheContext?: DBIndirectReferenceCacheContext,
+  queryReverseReferences = createDBCloneReverseReferenceQuery(packPath),
 ): Promise<IViewerTreeNodeWithData[]> => {
   if (shouldIgnoreDBCloneTable(selectedNode.tableName)) return [];
   await ensureDBCloneSchemaReady();
   const DBFieldsReferencedBy = gameToDBFieldsReferencedBy[appData.currentGame];
-  const tableToreferencedColumns = gameToReferences[appData.currentGame];
-
   const references = DBFieldsReferencedBy[selectedNode.tableName]?.[selectedNode.columnName];
   if (!references || references.length == 0) return [];
 
   const gameFolderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
-  if (!gameFolderPaths || !gameFolderPaths.dataFolder) return [];
-
-  const currentGame = appData.currentGame;
-
-  const packByPath = cacheContext?.packByPath ?? new Map<string, Pack>();
-  const tableFilesByPackAndTable = cacheContext?.tableFilesByPackAndTable ?? new Map<string, PackedFile[]>();
-  const rowsByPackedFile = cacheContext?.rowsByPackedFile ?? new WeakMap<PackedFile, AmendedSchemaField[][]>();
-  const columnIndexesByPackedFile =
-    cacheContext?.columnIndexesByPackedFile ?? new WeakMap<PackedFile, Map<string, number>>();
-  const reverseRefIndexByKey = cacheContext?.reverseRefIndexByKey ?? new Map<string, DBIndirectReferenceCacheEntry>();
-  const reverseRefTtlMs = cacheContext?.reverseRefTtlMs ?? 5 * 60 * 1000;
-  const maxReverseRefEntries = cacheContext?.maxReverseRefEntries ?? 32;
+  if (!gameFolderPaths?.dataFolder) return [];
 
   const getCellLookupKey = (tableName: string, columnName: string, value: string) => {
     return getDBCloneNodeKey({ tableName, columnName, value });
   };
-
-  const getPackByPath = async (targetPackPath: string) => {
-    const cachedPack = packByPath.get(targetPackPath);
-    if (cachedPack) return cachedPack;
-
-    let targetPack = appData.packsData.find((pack) => pack.path == targetPackPath);
-    if (!targetPack) {
-      await readModsByPath([targetPackPath], { skipParsingTables: true }, true);
-      targetPack = appData.packsData.find((pack) => pack.path == targetPackPath);
-    }
-    if (targetPack) {
-      packByPath.set(targetPackPath, targetPack);
-    }
-    return targetPack;
-  };
-
-  const getRowsForPackedFile = (packedFile: PackedFile) => {
-    const existingRows = rowsByPackedFile.get(packedFile);
-    if (existingRows) return existingRows;
-    if (!packedFile.schemaFields || !packedFile.tableSchema) return [] as AmendedSchemaField[][];
-
-    const rows = chunkSchemaIntoRows(packedFile.schemaFields, packedFile.tableSchema) as AmendedSchemaField[][];
-    rowsByPackedFile.set(packedFile, rows);
-    return rows;
-  };
-
-  const getColumnIndexForPackedFile = (packedFile: PackedFile, columnName: string) => {
-    let columnLookup = columnIndexesByPackedFile.get(packedFile);
-    if (!columnLookup) {
-      columnLookup = new Map<string, number>();
-      if (packedFile.tableSchema) {
-        packedFile.tableSchema.fields.forEach((field, index) => {
-          columnLookup?.set(field.name, index);
-        });
-      }
-      columnIndexesByPackedFile.set(packedFile, columnLookup);
-    }
-    return columnLookup.get(columnName) ?? -1;
-  };
-
-  const getTableFilesForPackAndTable = async (targetPackPath: string, tableName: string) => {
-    const cacheKey = `${currentGame}|${targetPackPath}|${tableName}`;
-    const cachedFiles = tableFilesByPackAndTable.get(cacheKey);
-    if (cachedFiles) return cachedFiles;
-
-    const targetPack = await getPackByPath(targetPackPath);
-    if (!targetPack) {
-      tableFilesByPackAndTable.set(cacheKey, []);
-      return [] as PackedFile[];
-    }
-
-    const tableToRead = `db\\${tableName}`;
-    const refreshedPack = await loadDBTablesForClone(targetPackPath, [tableToRead]);
-    if (!refreshedPack) {
-      tableFilesByPackAndTable.set(cacheKey, []);
-      return [] as PackedFile[];
-    }
-
-    getPacksTableData([refreshedPack], [tableToRead]);
-    packByPath.set(targetPackPath, refreshedPack);
-
-    const tableFiles = refreshedPack.packedFiles.filter(
-      (packedFile) =>
-        packedFile.name.startsWith(`db\\${tableName}\\`) && packedFile.schemaFields && packedFile.tableSchema,
-    );
-    tableFilesByPackAndTable.set(cacheKey, tableFiles);
-    return tableFiles;
-  };
-
-  const ensureReverseIndexEntryFitsCache = () => {
-    while (reverseRefIndexByKey.size > maxReverseRefEntries) {
-      const oldestKey = reverseRefIndexByKey.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      reverseRefIndexByKey.delete(oldestKey);
-    }
-  };
-
-  const getReverseRefIndexCacheKey = (refTableName: string, refTableColumnName: string) => {
-    return `${currentGame}|${packPath}|${refTableName}|${refTableColumnName}`;
-  };
-
-  const encodeTarget = (columnName: string, value: string) => `${columnName}|${value}`;
-  const decodeTarget = (encodedTarget: string) => {
-    const delimiterIndex = encodedTarget.indexOf("|");
-    if (delimiterIndex < 0) return undefined;
-    return [encodedTarget.slice(0, delimiterIndex), encodedTarget.slice(delimiterIndex + 1)] as const;
-  };
-
-  const getReverseRefIndex = async (refTableName: string, refTableColumnName: string) => {
-    const cacheKey = getReverseRefIndexCacheKey(refTableName, refTableColumnName);
-    const cachedIndex = reverseRefIndexByKey.get(cacheKey);
-    if (cachedIndex) {
-      const isExpired = Date.now() - cachedIndex.createdAt > reverseRefTtlMs;
-      if (!isExpired) {
-        reverseRefIndexByKey.delete(cacheKey);
-        reverseRefIndexByKey.set(cacheKey, cachedIndex);
-        return cachedIndex.valueToTargets;
-      }
-      reverseRefIndexByKey.delete(cacheKey);
-    }
-
-    const referencedColumns = tableToreferencedColumns[refTableName] || [];
-    const valueToTargets = new Map<string, Set<string>>();
-    const packPathsToSearch = [...new Set([packPath, ...(await getVanillaPackPathsForDBTable(refTableName))])];
-
-    for (const targetPackPath of packPathsToSearch) {
-      const tableFiles = await getTableFilesForPackAndTable(targetPackPath, refTableName);
-      for (const tableFile of tableFiles) {
-        const refColumnIndex = getColumnIndexForPackedFile(tableFile, refTableColumnName);
-        if (refColumnIndex < 0) continue;
-
-        const referencedColumnIndexes = referencedColumns
-          .map((columnName) => [columnName, getColumnIndexForPackedFile(tableFile, columnName)] as const)
-          .filter(([, columnIndex]) => columnIndex >= 0);
-
-        const rows = getRowsForPackedFile(tableFile);
-        for (const row of rows) {
-          const refCell = row[refColumnIndex];
-          if (!refCell) continue;
-
-          const existingTargets = valueToTargets.get(refCell.resolvedKeyValue) ?? new Set<string>();
-          if (referencedColumnIndexes.length == 0) {
-            existingTargets.add(encodeTarget(refTableColumnName, refCell.resolvedKeyValue));
-          } else {
-            for (const [referencedColumnName, referencedColumnIndex] of referencedColumnIndexes) {
-              const referencedCell = row[referencedColumnIndex];
-              if (!referencedCell) continue;
-              existingTargets.add(encodeTarget(referencedColumnName, referencedCell.resolvedKeyValue));
-            }
-          }
-          valueToTargets.set(refCell.resolvedKeyValue, existingTargets);
-        }
-      }
-    }
-
-    reverseRefIndexByKey.set(cacheKey, { createdAt: Date.now(), valueToTargets });
-    ensureReverseIndexEntryFitsCache();
-    return valueToTargets;
-  };
-
-  const selectedPack = await getPackByPath(packPath);
-  if (!selectedPack) return [];
 
   const seenRefs = new Set(
     existingRefs.map(([tableName, columnName, value]) => getCellLookupKey(tableName, columnName, value)),
@@ -1057,15 +904,9 @@ export const buildDBIndirectReferences = async (
 
   for (const [refTableName, refTableColumnName] of references) {
     if (shouldIgnoreDBCloneTable(refTableName)) continue;
-    const valueToTargets = await getReverseRefIndex(refTableName, refTableColumnName);
-    const targets = valueToTargets.get(selectedNode.value);
-    if (!targets) continue;
-
-    for (const encodedTarget of targets) {
-      const decodedTarget = decodeTarget(encodedTarget);
-      if (!decodedTarget) continue;
-      const [targetColumn, targetValue] = decodedTarget;
-      addNewNode(refTableName, targetColumn, targetValue);
+    const targets = await queryReverseReferences(refTableName, refTableColumnName, selectedNode.value);
+    for (const target of targets) {
+      addNewNode(refTableName, target.targetColumn, target.value);
     }
   }
 
@@ -1387,53 +1228,7 @@ export async function executeDBDuplication(
 
     const DBFieldsReferencedBy = gameToDBFieldsReferencedBy[appData.currentGame];
     const tableToreferencedColumns = gameToReferences[appData.currentGame];
-    const reverseRefIndexByRefTableColumn = new Map<string, Map<string, Set<string>>>();
-    const encodeIndirectRefTarget = (columnName: string, value: string) => `${columnName}|${value}`;
-    const decodeIndirectRefTarget = (encoded: string) => {
-      const indexOfSeparator = encoded.indexOf("|");
-      if (indexOfSeparator < 0) return undefined;
-      return [encoded.slice(0, indexOfSeparator), encoded.slice(indexOfSeparator + 1)] as const;
-    };
-
-    const getReverseRefIndex = async (refTableName: string, refTableColumnName: string) => {
-      const cacheKey = `${refTableName}|${refTableColumnName}`;
-      const existingCache = reverseRefIndexByRefTableColumn.get(cacheKey);
-      if (existingCache) return existingCache;
-
-      const valueToTargets = new Map<string, Set<string>>();
-      const referencedColumns = tableToreferencedColumns[refTableName] || [];
-      const tableFiles = await getTableFilesAcrossSearchPacks(refTableName);
-
-      for (const tableFile of tableFiles) {
-        const refColumnIndex = getColumnIndexForPackedFile(tableFile, refTableColumnName);
-        if (refColumnIndex < 0) continue;
-
-        const referencedColumnIndexes = referencedColumns
-          .map((columnName) => [columnName, getColumnIndexForPackedFile(tableFile, columnName)] as const)
-          .filter(([, columnIndex]) => columnIndex >= 0);
-
-        const rows = getRowsForPackedFile(tableFile);
-        for (const row of rows) {
-          const refCell = row[refColumnIndex];
-          if (!refCell) continue;
-
-          const existingTargets = valueToTargets.get(refCell.resolvedKeyValue) ?? new Set<string>();
-          if (referencedColumnIndexes.length == 0) {
-            existingTargets.add(encodeIndirectRefTarget(refTableColumnName, refCell.resolvedKeyValue));
-          } else {
-            for (const [columnName, columnIndex] of referencedColumnIndexes) {
-              const referencedCell = row[columnIndex];
-              if (!referencedCell) continue;
-              existingTargets.add(encodeIndirectRefTarget(columnName, referencedCell.resolvedKeyValue));
-            }
-          }
-          valueToTargets.set(refCell.resolvedKeyValue, existingTargets);
-        }
-      }
-
-      reverseRefIndexByRefTableColumn.set(cacheKey, valueToTargets);
-      return valueToTargets;
-    };
+    const queryReverseReferences = createDBCloneReverseReferenceQuery(packPath);
 
     report("discovering_indirect", "Discovering indirect references", 0, nodeRefsToHandle.length);
     const indirectSearchQueue = [...nodeRefsToHandle];
@@ -1461,15 +1256,9 @@ export async function executeDBDuplication(
 
       for (const [refTableName, refTableColumnName] of references) {
         if (shouldIgnoreDBCloneTable(refTableName)) continue;
+        const indirectTargets = await queryReverseReferences(refTableName, refTableColumnName, currentNode.value);
 
-        const valueToTargets = await getReverseRefIndex(refTableName, refTableColumnName);
-        const indirectTargets = valueToTargets.get(currentNode.value);
-        if (!indirectTargets || indirectTargets.size == 0) continue;
-
-        for (const indirectTarget of indirectTargets) {
-          const decodedTarget = decodeIndirectRefTarget(indirectTarget);
-          if (!decodedTarget) continue;
-          const [columnName, value] = decodedTarget;
+        for (const { targetColumn: columnName, value } of indirectTargets) {
           const newIndirectNode = {
             name: `${refTableName} ${columnName} : ${value}`,
             children: [],

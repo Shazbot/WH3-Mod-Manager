@@ -270,6 +270,31 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect(state.sent.has("applySavedPackData")).toBe(true);
         expect((await nextView()).packedFiles[tablePath].schemaFields?.[1].fields[0].val).toBe(17);
 
+        const { gameToDBFieldsReferencedBy, gameToDBFieldsThatReference, gameToReferences } =
+          await import("../../src/schema");
+        const parentTable = "viewer_ipc_parent_tables";
+        gameToDBFieldsReferencedBy.wh3[parentTable] = { id: [[table.dbName, "amount"]] };
+        gameToDBFieldsThatReference.wh3[table.dbName] = { amount: [parentTable, "id"] };
+        gameToReferences.wh3[table.dbName] = ["key"];
+        const selected = {
+          name: `${parentTable} id : 17`,
+          children: [],
+          tableName: parentTable,
+          columnName: "id",
+          value: "17",
+        };
+        expect(await api.buildDBIndirectReferences(source, selected, [])).toEqual([
+          {
+            name: `${table.dbName} key : row_0`,
+            children: [],
+            tableName: table.dbName,
+            columnName: "key",
+            value: "row_0",
+            isIndirectRef: true,
+          },
+        ]);
+        expect(await api.buildDBIndirectReferences(source, selected, [[table.dbName, "key", "row_0"]])).toEqual([]);
+
         const renamed = "script\\renamed.lua";
         expect(await api.renamePackedFilesInPack(source, [{ originalPath: textPath, newPath: renamed }])).toMatchObject(
           {

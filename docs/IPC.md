@@ -144,6 +144,8 @@ Native disk views travel as JSON text inside `setPacksData` and in the `packData
 
 For a pack destination, `executeDBDuplication` passes its generated DB and LOC files to Rust `db_clone_write`. For a Buildings destination, it returns the generated rows through the existing result fields. Progress and cancellation still use the existing IPC channels.
 
+The direct tree, indirect preview, and duplication execution use `db_clone_reverse_refs` for reverse row lookups. Electron supplies the ordered source paths and reference columns and assembles the existing tree nodes from the returned links.
+
 ### Search
 
 - **I** `runGlobalSearch`

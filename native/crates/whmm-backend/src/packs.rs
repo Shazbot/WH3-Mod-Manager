@@ -9,7 +9,7 @@
 //! opened at; when either differs the parsed tables are dropped and the pack is reopened (a pack rewritten with the
 //! same size inside one timestamp tick is not noticed; `pack_invalidate` forces it). The staging area survives a
 //! reopen, because staged edits do not depend on the bytes on disk.
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -112,6 +112,60 @@ struct TableCache {
     cost: usize,
 }
 
+const REVERSE_REF_CACHE_CAP: usize = 32 * 1024 * 1024;
+const REVERSE_REF_CACHE_ENTRIES: usize = 16;
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct ReverseRefIndexKey(usize, u64, String);
+
+struct CachedReverseRefIndex {
+    index: Arc<HashMap<Vec<u16>, Vec<usize>>>,
+    estimated_payload_cost: usize,
+}
+
+#[derive(Default)]
+struct ReverseRefIndexCache {
+    by_column: HashMap<ReverseRefIndexKey, CachedReverseRefIndex>,
+    order: VecDeque<ReverseRefIndexKey>,
+    cost: usize,
+}
+
+impl ReverseRefIndexCache {
+    fn get_or_build(&mut self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
+        if let Some(index) = self.by_column.get(&key).map(|entry| entry.index.clone()) {
+            self.order.retain(|k| k != &key);
+            self.order.push_back(key);
+            return index;
+        }
+        let mut index = HashMap::<Vec<u16>, Vec<usize>>::new();
+        if let Some(table) = &data.table {
+            for (row_index, row) in table.rows.iter().enumerate() {
+                let Some(cell) = row.get(column_index) else { continue };
+                let resolved = crate::pack_view::resolved_key_value(&cell.value, Some((&data.buf, cell.range.start)));
+                let units = match resolved {
+                    crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect(),
+                    crate::pack_view::Resolved::Units(units) => units.to_vec(),
+                };
+                index.entry(units).or_default().push(row_index);
+            }
+        }
+        // The cap estimates UTF-16 key and row-index payload; allocator/hash-map overhead is additional.
+        let cost = index.iter().map(|(key, rows)| 64usize.saturating_add(key.len().saturating_mul(2)).saturating_add(rows.len().saturating_mul(8))).sum::<usize>();
+        let index = Arc::new(index);
+        if cost > REVERSE_REF_CACHE_CAP { return index; }
+        while self.cost.saturating_add(cost) > REVERSE_REF_CACHE_CAP || self.by_column.len() >= REVERSE_REF_CACHE_ENTRIES {
+            let Some(oldest) = self.order.pop_front() else { break };
+            if let Some(removed) = self.by_column.remove(&oldest) {
+                self.cost = self.cost.saturating_sub(removed.estimated_payload_cost);
+            }
+        }
+        self.cost = self.cost.saturating_add(cost);
+        self.order.push_back(key.clone());
+        self.by_column.insert(key, CachedReverseRefIndex { index: index.clone(), estimated_payload_cost: cost });
+        index
+    }
+}
+
 /// One version of an opened pack file.
 pub(crate) struct OpenPack {
     pub path: String,
@@ -121,6 +175,7 @@ pub(crate) struct OpenPack {
     /// Entry indices in the order `readPack` sorts them (UTF-16 order of the names, stable).
     order: Vec<usize>,
     cache: Mutex<TableCache>,
+    reverse_ref_cache: Mutex<ReverseRefIndexCache>,
 }
 
 impl OpenPack {
@@ -130,7 +185,7 @@ impl OpenPack {
         let mut order: Vec<usize> = (0..reader.index().entries.len()).collect();
         let entries = &reader.index().entries;
         order.sort_by(|a, b| compare_packed_file_names(&entries[*a].name, &entries[*b].name));
-        Ok(Self { path: path.to_string(), game, stamp, reader, order, cache: Mutex::new(TableCache::default()) })
+        Ok(Self { path: path.to_string(), game, stamp, reader, order, cache: Mutex::new(TableCache::default()), reverse_ref_cache: Mutex::new(ReverseRefIndexCache::default()) })
     }
 
     fn entries(&self) -> &[PackEntry] {
@@ -174,6 +229,11 @@ impl OpenPack {
             cache.tables.insert(key, data.clone());
         }
         data
+    }
+
+    fn reverse_rows(&self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
+        self.reverse_ref_cache.lock().map(|mut cache| cache.get_or_build(key, data, column_index))
+            .unwrap_or_else(|_| Arc::new(HashMap::new()))
     }
 
     /// Number of table files parsed and kept (tests and diagnostics).
@@ -1576,6 +1636,90 @@ pub struct DbCloneFile {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct DbCloneReverseRefsArgs {
+    /// Ordered selected pack followed by routed vanilla pack paths.
+    pub pack_paths: Vec<String>,
+    pub game: String,
+    pub schema_path: String,
+    pub table_name: String,
+    pub reverse_ref_column: String,
+    pub target_columns: Vec<String>,
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneReverseRef {
+    pub target_column: String,
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+}
+
+/// Finds reverse references in ordered packs using the same partial GUI parse and resolved cell values as pack view.
+/// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision.
+#[specta::specta]
+pub async fn db_clone_reverse_refs(ctx: CommandContext, args: DbCloneReverseRefsArgs) -> Result<Vec<DbCloneReverseRef>, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let Some(selected_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
+        // The selected pack is authoritative: the UI's existing missing-pack behavior is an empty result.
+        let selected = match backend.shared.packs.open(selected_path, game) {
+            Ok(pack) => pack,
+            Err(_) => return Ok(Vec::new()),
+        };
+        let schema = view_schema(&args.schema_path)?;
+        let mut packs = vec![selected];
+        for path in args.pack_paths.iter().skip(1) {
+            if let Ok(pack) = backend.shared.packs.open(path, game) { packs.push(pack); }
+        }
+        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
+        let target_units = &args.value.0;
+        let mut result = Vec::new();
+        let mut seen = HashSet::<(String, Vec<u16>)>::new();
+        for pack in packs {
+            for (index, entry) in pack.sorted() {
+                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
+                if db_name != args.table_name { continue; }
+                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
+                let Some(version) = versions.get(version_index) else { continue };
+                // The GUI's amended schema map keeps the last duplicate field name.
+                let field_index = |name: &str| version.db.fields.iter().rposition(|field| field.name == name);
+                let Some(reverse_index) = field_index(&args.reverse_ref_column) else { continue };
+                let target_indexes: Vec<(String, usize)> = args.target_columns.iter()
+                    .filter_map(|name| field_index(name).map(|index| (name.clone(), index)))
+                    .collect();
+                let reverse_rows = pack.reverse_rows(ReverseRefIndexKey(index, schema.revision, args.reverse_ref_column.clone()), &data, reverse_index);
+                for row_index in reverse_rows.get(target_units).into_iter().flatten() {
+                    let Some(row) = parsed.rows.get(*row_index) else { continue };
+                    if target_indexes.is_empty() {
+                        if seen.insert((args.reverse_ref_column.clone(), target_units.clone())) {
+                            result.push(DbCloneReverseRef { target_column: args.reverse_ref_column.clone(), value: args.value.clone() });
+                        }
+                    } else {
+                        for (column_name, column_index) in &target_indexes {
+                            let Some(cell) = row.get(*column_index) else { continue };
+                            let resolved = crate::pack_view::resolved_key_value(&cell.value, Some((&data.buf, cell.range.start)));
+                            let units = match resolved {
+                                crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect::<Vec<_>>(),
+                                crate::pack_view::Resolved::Units(units) => units.to_vec(),
+                            };
+                            if seen.insert((column_name.clone(), units.clone())) {
+                                result.push(DbCloneReverseRef { target_column: column_name.clone(), value: JsTextOwned(units) });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(result)
+    }).await?
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct DbCloneWriteArgs {
     pub path: String,
     pub game: String,
@@ -1715,7 +1859,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_reverse_refs, db_clone_write]
 }
 
 #[cfg(test)]
@@ -1828,6 +1972,90 @@ mod tests {
 
     async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, crate::CommandError> {
         b.call(name, &args.to_string(), None).await.map(|t| serde_json::from_str(&t).unwrap())
+    }
+
+    #[tokio::test]
+    async fn db_clone_reverse_refs_preserves_pack_order_deduplicates_and_reopens_stale_sources() {
+        let dir = temp_dir("db-clone-reverse-refs");
+        let schema = schema_file(&dir);
+        let selected_path = dir.join("selected.pack");
+        let vanilla_path = dir.join("vanilla.pack");
+        let corrupt_path = dir.join("corrupt-secondary.pack");
+        let selected_entries = [
+            Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
+            Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
+        ];
+        let vanilla_entries = [
+            Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
+        ];
+        let corrupt_entries = [Entry { name: "db\\things_tables\\data__", payload: b"not a db table".to_vec() }];
+        std::fs::write(&selected_path, build_pack(&selected_entries)).unwrap();
+        std::fs::write(&vanilla_path, build_pack(&vanilla_entries)).unwrap();
+        std::fs::write(&corrupt_path, build_pack(&corrupt_entries)).unwrap();
+        let selected_path = selected_path.to_string_lossy().into_owned();
+        let vanilla_path = vanilla_path.to_string_lossy().into_owned();
+        let corrupt_path = corrupt_path.to_string_lossy().into_owned();
+        let missing_path = dir.join("missing.pack").to_string_lossy().into_owned();
+        let b = backend();
+
+        let args = json!({
+            "packPaths": [selected_path, missing_path, corrupt_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+            "tableName": "things_tables", "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+        });
+        let result = call(&b, "db_clone_reverse_refs", args.clone()).await.unwrap();
+        assert_eq!(result, json!([
+            {"targetColumn": "key", "value": "mod_first"},
+            {"targetColumn": "key", "value": "duplicate"},
+            {"targetColumn": "key", "value": "mod_second_file"},
+            {"targetColumn": "key", "value": "vanilla_last"}
+        ]));
+
+        let fallback = call(&b, "db_clone_reverse_refs", json!({
+            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+            "reverseRefColumn": "n", "targetColumns": [], "value": "1"
+        })).await.unwrap();
+        assert_eq!(fallback, json!([{"targetColumn": "n", "value": "1"}]));
+
+        let missing_selected = call(&b, "db_clone_reverse_refs", json!({
+            "packPaths": [missing_path, vanilla_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+            "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+        })).await.unwrap();
+        assert_eq!(missing_selected, json!([]));
+
+        // Reopening after a source-size change replaces the parsed-table and reverse-row caches.
+        let replacement = [Entry { name: "db\\things_tables\\data__", payload: things(&[("fresh_after_reopen", 1, 0.0, None)], 0) }];
+        std::fs::write(&selected_path, build_pack(&replacement)).unwrap();
+        let reopened = call(&b, "db_clone_reverse_refs", json!({
+            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+            "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+        })).await.unwrap();
+        assert_eq!(reopened, json!([{"targetColumn": "key", "value": "fresh_after_reopen"}]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn db_clone_reverse_row_index_preserves_utf16_and_gui_i64_resolution() {
+        let data = TableData {
+            buf: Vec::new(),
+            table: Some(whmm_core::db::ParsedTable {
+                preamble: whmm_core::db::Preamble { guid: None, version: None, bytes_len: 0, row_count: 2 },
+                rows: vec![
+                    vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::StringU16(vec![0xd800]) }],
+                    vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::I64(9_007_199_254_740_993) }],
+                ],
+                trailing: 0..0,
+            }),
+            version: None,
+            guid: None,
+            preamble: None,
+            parse_version: Some(0),
+            error: None,
+        };
+        let mut cache = ReverseRefIndexCache::default();
+        let index = cache.get_or_build(ReverseRefIndexKey(0, 1, "ref".into()), &data, 0);
+        assert_eq!(index.get(&vec![0xd800]), Some(&vec![0]));
+        assert_eq!(index.get(&"9007199254740992".encode_utf16().collect::<Vec<_>>()), Some(&vec![1]));
+        assert_eq!(serde_json::to_string(&JsTextOwned(vec![0xd800])).unwrap(), "\"\\ud800\"");
     }
 
     fn backend() -> Backend {
