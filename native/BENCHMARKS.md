@@ -412,3 +412,7 @@ Windows, 2026-11-29. Save As on `!b_mixer.pack` (26.3 MiB, 165 entries) added on
 
 Windows. Five repeats of a 20,000-row synthetic table through `test/backend/viewerPackIpc.node.test.ts` measured a median of 91.2 ms for the retained TypeScript view and 71.6 ms for the Rust request. The test uses the actual main handler and preload, with Node's V8 serialization as a proxy for Electron's process transport. The measurement excludes grid rendering and includes decoding in preload.
 
+## DB Clone pack append (S4d-1)
+
+Windows, one isolated append of two generated files to a 26.3 MiB `!b_mixer.pack` with 165 existing entries. The Rust command and TypeScript writer produced identical bytes. The TypeScript rewrite took 221.5 ms and the Rust command took 205.9 ms. The measurement covers pack output only. Run `test/dbCloneSave.node.test.ts` with `WHMM_FIDELITY=1`.
+

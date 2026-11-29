@@ -1,7 +1,7 @@
 import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
-import { chunkSchemaIntoRows, getPacksTableData } from "./packFileSerializer";
+import { chunkSchemaIntoRows, getPacksTableData, serializePackFileDataToBuffer } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE, Pack } from "./packFileTypes";
 import {
   DBNameToDBVersions as gameToDBNameToDBVersions,
@@ -19,7 +19,6 @@ import { getDBNameFromString, getDBPackedFilePath, getDBVersion } from "./utilit
 import Queue from "./utility/queue";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
-import * as fs from "fs";
 import * as nodePath from "path";
 import { createLocLookup } from "./unitViewer/data";
 import {
@@ -33,9 +32,9 @@ import {
 import { getVanillaPackNamesForDBTable, isDBCloneTableIgnored, toDBTablePrefix } from "./utility/dbCloneTableRouting";
 import { canUseVanillaDbCacheForPack, fillVanillaTablesFromCache } from "./vanillaDbCache/store";
 import { getVanillaPackIndex } from "./vanillaPackIndex/store";
-import { describeDBCloneSaveError, writeDBClonePackAtomically } from "./utility/dbCloneSave";
+import { describeDBCloneSaveError } from "./utility/dbCloneSave";
+import { createMainCommands } from "./backend/main";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
-import { comparePackedFileNames } from "./utility/packFileSorting";
 
 const shouldIgnoreDBCloneTable = (tableName: string) =>
   isDBCloneTableIgnored(tableName) || tablesToIgnore.includes(tableName);
@@ -1274,11 +1273,6 @@ export async function executeDBDuplication(
       version?: number;
       tableSchema: DBVersion;
     }
-    interface SavePackedFileDataWithBuffer {
-      name: string;
-      file_size: number;
-      buffer?: Buffer;
-    }
 
     const toSaveWithSchema = [] as SavePackedFileDataWithSchema[];
     const toSaveWithSchemaByName = new Map<string, SavePackedFileDataWithSchema>();
@@ -1927,8 +1921,6 @@ export async function executeDBDuplication(
 
     console.log("DONE BEFORE toSave");
 
-    const toSave = toSaveWithSchema as (SavePackedFileDataWithSchema | SavePackedFileDataWithBuffer)[];
-
     const packFileBaseName =
       DBCloneSaveOptions.savePackFileName != "" ? DBCloneSaveOptions.savePackFileName : `dbclone_${timestamp}`;
 
@@ -1945,76 +1937,21 @@ export async function executeDBDuplication(
       return { ok: true, generatedPackedFiles };
     }
 
-    // console.log("toSave", toSave);
-
-    const { writePack } = await import("./packFileSerializer");
-
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder as string;
-    const newPackPath = nodePath.join(dataFolder, `${packFileBaseName}.pack`);
-
-    let existingPack = undefined as Pack | undefined;
-    if (DBCloneSaveOptions.isAppendSave && fs.existsSync(newPackPath)) {
-      const existingPacks = await readModsByPath([newPackPath], { skipParsingTables: true }, true);
-      existingPack = existingPacks[0];
-
-      if (existingPack) {
-        // existingPacks = await readModsByPath(
-        //   [newPackPath],
-        //   { filesToRead: existingPack.packedFiles.map((pf) => pf.name) },
-        //   true
-        // );
-        // existingPack = existingPacks[0];
-      }
-      if (existingPack) {
-        for (const packedFileToAdd of existingPack.packedFiles) {
-          let duplicatePackedFile = null;
-          do {
-            duplicatePackedFile = toSave.find((inToSave) => inToSave.name == packedFileToAdd.name);
-            if (duplicatePackedFile) {
-              const lastIndexOfDot = duplicatePackedFile.name.lastIndexOf(".");
-              if (lastIndexOfDot != -1) {
-                duplicatePackedFile.name =
-                  duplicatePackedFile.name.slice(0, lastIndexOfDot) +
-                  "_" +
-                  duplicatePackedFile.name.slice(lastIndexOfDot);
-              } else {
-                duplicatePackedFile.name += "_";
-              }
-            }
-          } while (duplicatePackedFile);
-
-          // if (packedFileToAdd.schemaFields && packedFileToAdd.tableSchema) {
-          //   toSave.push({
-          //     name: packedFileToAdd.name,
-          //     schemaFields: packedFileToAdd.schemaFields as AmendedSchemaField[],
-          //     file_size: packedFileToAdd.file_size,
-          //     version: packedFileToAdd.version,
-          //     tableSchema: packedFileToAdd.tableSchema,
-          //   } as SavePackedFileDataWithSchema);
-          // } else if (packedFileToAdd.buffer) {
-          //   toSave.push({
-          //     name: packedFileToAdd.name,
-          //     file_size: packedFileToAdd.file_size,
-          //     buffer: packedFileToAdd.buffer,
-          //   } as SavePackedFileDataWithBuffer);
-          // } else {
-          //   console.log("CANNOT APPEND DBCLONE PACK WITH", packedFileToAdd.name);
-          // }
-        }
-      }
-    }
-
-    const sortedToSave = toSave.toSorted((firstPf, secondPf) => {
-      return comparePackedFileNames(firstPf.name, secondPf.name);
-    });
+    const newPackPath = nodePath.join(dataPath, `${packFileBaseName}.pack`);
     if (isCanceled()) {
       report("canceled", "Canceled");
       return { ok: false, error: "Canceled" };
     }
     report("writing", "Writing pack file");
-    await writeDBClonePackAtomically(newPackPath, (temporaryPath) =>
-      writePack(sortedToSave, temporaryPath, existingPack),
-    );
+    await createMainCommands().dbCloneWrite({
+      path: newPackPath,
+      game: appData.currentGame,
+      append: DBCloneSaveOptions.isAppendSave,
+      files: toSaveWithSchema.map((file) => ({
+        name: file.name,
+        bytesBase64: serializePackFileDataToBuffer(file).toString("base64"),
+      })),
+    });
     if (isCanceled()) {
       report("canceled", "Canceled after write started");
       return { ok: false, error: "Canceled (too late to stop writing)" };

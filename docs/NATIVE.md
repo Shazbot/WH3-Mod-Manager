@@ -777,3 +777,9 @@ Existing DB edits supply the game `schemaPath` so the backend can validate the o
 - The Flow editor's immediate write still saves just its own file. After that write, it rebases the existing Rust staging through one matching text operation. Unrelated pending edits keep their bytes, and a failed match leaves their source stamp in place.
 
 **Verification.** The IPC harness drives the real main handlers, preload, and addon with a simulated Electron transport. It covers DB and text staging, copying bytes from a memory pack, rename, Save, Save As overwrite confirmation, the Flow rebase, and successful and failed reloads. The Windows writer test holds the destination open without delete sharing and verifies the failure leaves its bytes intact. See [the benchmark](../native/BENCHMARKS.md#viewer-ipc-integration-s4c).
+
+## S4d-1: DB Clone pack output
+
+`executeDBDuplication` in `src/DBClone.ts` sends generated DB and LOC bytes to `db_clone_write`. The command shares the Rust save gate and atomic pack writer. With Append enabled, it retains existing bytes and metadata, checks the source stamp at publication, and adds underscores to colliding file names. Append to a new path protects a destination created concurrently. A normal save replaces the destination atomically. Both paths preserve viewer staging, and a subsequent viewer save detects that the source changed.
+
+TypeScript still handles reference discovery, row construction, and the Buildings in-memory result. The real-addon tests in `test/dbCloneSave.node.test.ts` cover new packs, replacement, append collisions, failures, and pending viewer edits. With `WHMM_FIDELITY=1`, appending to a temporary copy of `!b_mixer.pack` also matches the TypeScript writer byte for byte.

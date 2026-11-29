@@ -9,7 +9,7 @@
 //! opened at; when either differs the parsed tables are dropped and the pack is reopened (a pack rewritten with the
 //! same size inside one timestamp tick is not noticed; `pack_invalidate` forces it). The staging area survives a
 //! reopen, because staged edits do not depend on the bytes on disk.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -19,7 +19,7 @@ use serde_json::value::RawValue;
 use whmm_core::db::{
     parse_db_table_gui_partial, parse_loc_table_gui_partial, read_preamble, CellValue, DbError, FieldType,
 };
-use whmm_core::pack_write::{compare_packed_file_names, normalize_pack_file_path_key};
+use whmm_core::pack_write::{compare_packed_file_names, normalize_pack_file_path_key, PackSaveError, PackWriteEntry, RewriteOptions, write_pack_gui_as};
 use whmm_core::pack::{PackEntry, PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::vanilla_db_cache::reader::{TypedColumn, TypedTable, VanillaDbCache};
 use whmm_features::input::cell_text;
@@ -1547,13 +1547,82 @@ pub struct PackSaveResult {
 }
 
 fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
-    use whmm_core::pack_write::PackSaveError;
     match error {
         PackSaveError::TargetExists => CommandError::new("PACK_TARGET_EXISTS", "Pack file already exists at the save destination"),
         PackSaveError::TargetLocked(error) => CommandError::new("PACK_TARGET_LOCKED", format!("Pack save failed: {}", error.0)),
         PackSaveError::SourceChanged => CommandError::new("PACK_SOURCE_CHANGED", "Pack source changed after staging; reload it before saving"),
-        PackSaveError::Write(error) => CommandError::internal(format!("Pack save failed: {}", error.0)),
+        PackSaveError::Write(error) => {
+            // PackError carries the formatted std::io::Error, including its raw OS code.
+            let disk_full = if cfg!(windows) {
+                error.0.ends_with("(os error 112)") || error.0.ends_with("(os error 39)")
+            } else {
+                error.0.ends_with("(os error 28)")
+            };
+            if disk_full {
+                CommandError::new("PACK_DISK_FULL", error.0)
+            } else {
+                CommandError::internal(format!("Pack save failed: {}", error.0))
+            }
+        }
     }
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneFile {
+    pub name: String,
+    pub bytes_base64: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneWriteArgs {
+    pub path: String,
+    pub game: String,
+    pub append: bool,
+    pub files: Vec<DbCloneFile>,
+}
+
+/// Writes generated clone output without changing staged viewer edits. Append retains the source pack bytes and
+/// chooses an unused name for every incoming entry.
+#[specta::specta]
+pub async fn db_clone_write(ctx: CommandContext, args: DbCloneWriteArgs) -> Result<(), CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let _saving = backend.shared.packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+        let exists = Path::new(&args.path).try_exists().map_err(|e| CommandError::internal(format!("Cannot inspect clone destination {}: {e}", args.path)))?;
+        let existing = if args.append && exists { Some(backend.shared.packs.open(&args.path, game)?) } else { None };
+        let mut names: HashSet<_> = existing.iter().flat_map(|pack| pack.entries()).map(|file| file.name.clone()).collect();
+        let mut additions = Vec::with_capacity(args.files.len());
+        for file in args.files {
+            let mut name = file.name;
+            while !names.insert(name.clone()) {
+                let at = name.rfind('.').unwrap_or(name.len());
+                name.insert(at, '_');
+            }
+            let bytes = whmm_core::db::base64_decode(&file.bytes_base64).map_err(|e| CommandError::invalid_args(e.to_string()))?;
+            additions.push(PackWriteEntry::buffer(name, bytes, false));
+        }
+        additions.sort_by(|a, b| compare_packed_file_names(&a.name, &b.name));
+        let expected = existing.as_ref().map(|pack| pack.stamp);
+        write_pack_gui_as(
+            &args.path,
+            game,
+            additions,
+            existing.as_deref().map(OpenPack::reader),
+            &RewriteOptions::default(),
+            !args.append || existing.is_some(),
+            || {
+                if expected.is_some_and(|stamp| stamp_of(&args.path).ok() != Some(stamp)) {
+                    return Err(PackSaveError::SourceChanged);
+                }
+                Ok(())
+            },
+        ).map_err(writer_error)?;
+        backend.shared.packs.invalidate(&args.path);
+        Ok(())
+    }).await?
 }
 
 #[specta::specta]
@@ -1646,7 +1715,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_write]
 }
 
 #[cfg(test)]

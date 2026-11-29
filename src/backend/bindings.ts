@@ -695,6 +695,18 @@ export type Culture = {
 	name: string,
 };
 
+export type DbCloneFile = {
+	name: string,
+	bytesBase64: string,
+};
+
+export type DbCloneWriteArgs = {
+	path: string,
+	game: string,
+	append: boolean,
+	files: DbCloneFile[],
+};
+
 export type DbFieldView = {
 	name: string,
 	field_type: string,
@@ -2694,6 +2706,7 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
+  "db_clone_write",
   "dev_ticker",
   "esf_map",
   "esf_map_build",
@@ -2763,6 +2776,7 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
+  dbCloneWrite(args: DbCloneWriteArgs, requestId?: string): Promise<null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
@@ -2842,6 +2856,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
+  dbCloneWrite: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_write", JSON.stringify(args), requestId)) as null,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
   esfMap: async (args, requestId) =>
