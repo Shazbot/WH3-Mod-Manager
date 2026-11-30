@@ -211,13 +211,12 @@ impl VanillaLocCache {
         scan_end
     }
 
-    fn find_rank(&self, key: &str) -> Option<usize> {
-        let target: Vec<u16> = key.encode_utf16().collect();
-        let rank = self.lower_bound(&target);
+    fn find_rank(&self, key: &[u16]) -> Option<usize> {
+        let rank = self.lower_bound(key);
         if rank >= self.count as usize {
             return None;
         }
-        (self.key_at(rank) == target).then_some(rank)
+        (self.key_at(rank) == key).then_some(rank)
     }
 
     // -- values ----------------------------------------------------------------------------------------------------
@@ -241,6 +240,11 @@ impl VanillaLocCache {
 
     /// `get`: `Ok(None)` when the key is not in the cache.
     pub fn get(&self, key: &str) -> Result<Option<String>, String> {
+        self.get_utf16(&key.encode_utf16().collect::<Vec<_>>())
+    }
+
+    /// Looks up the original UTF-16 code units, including lone surrogates.
+    pub fn get_utf16(&self, key: &[u16]) -> Result<Option<String>, String> {
         match self.find_rank(key) {
             Some(rank) => self.value_at(rank).map(Some),
             None => Ok(None),
@@ -249,7 +253,7 @@ impl VanillaLocCache {
 
     /// `getEntry`.
     pub fn get_entry(&self, key: &str) -> Result<Option<LocEntryInfo>, String> {
-        let Some(rank) = self.find_rank(key) else { return Ok(None) };
+        let Some(rank) = self.find_rank(&key.encode_utf16().collect::<Vec<_>>()) else { return Ok(None) };
         Ok(Some(LocEntryInfo {
             value: self.value_at(rank)?,
             source_label: self.source_label(rank),

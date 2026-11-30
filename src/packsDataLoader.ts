@@ -24,6 +24,7 @@ import {
   EXACT_VANILLA_LOC_SOURCE_FORMAT,
   indexExactVanillaLocPackSet,
 } from "./vanillaLocCache/exactSource";
+import { getVanillaLocCacheFilePath } from "./vanillaLocCache/identity";
 import { openOrBuildVanillaLocCache } from "./vanillaLocCache/store";
 
 export const appendCollisions = async (newPack: Pack) => {
@@ -131,6 +132,26 @@ export const appendPacksData = (newPack: Pack, mod?: Mod, emitToMainWindow = tru
   }
 };
 
+export const getVanillaLocCache = async (vanillaPackPaths: string[]) => {
+  const game = appData.currentGame;
+  try {
+    const userDataPath = app.getPath("userData");
+    const exactPackSet = indexExactVanillaLocPackSet(vanillaPackPaths, game, "gui");
+    const reader = await openOrBuildVanillaLocCache({
+      userDataPath,
+      game,
+      packPaths: vanillaPackPaths,
+      sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
+      decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
+      orderFingerprint: exactPackSet.orderFingerprint,
+      packSet: exactPackSet,
+    });
+    if (reader) return { reader, path: getVanillaLocCacheFilePath(userDataPath, game, vanillaPackPaths) };
+  } catch (error) {
+    console.log("vanilla loc cache: exact source unavailable", error);
+  }
+};
+
 /**
  * The game's own locs, as an entry for the `locs` record consumers look keys up in.
  *
@@ -151,22 +172,8 @@ export const getVanillaLocLookup = async (vanillaPackPaths: string[]): Promise<R
     return vanillaPackPaths.map((packPath) => loadedByPath.get(packPath)).filter((pack): pack is Pack => !!pack);
   };
 
-  let reader: Awaited<ReturnType<typeof openOrBuildVanillaLocCache>>;
-  try {
-    const exactPackSet = indexExactVanillaLocPackSet(vanillaPackPaths, appData.currentGame, "gui");
-    reader = await openOrBuildVanillaLocCache({
-      userDataPath: app.getPath("userData"),
-      game: appData.currentGame,
-      packPaths: vanillaPackPaths,
-      sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-      decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-      orderFingerprint: exactPackSet.orderFingerprint,
-      packSet: exactPackSet,
-    });
-  } catch (error) {
-    console.log("vanilla loc cache: exact source unavailable", error);
-  }
-  if (reader) return { "vanilla-loc-cache": reader };
+  const cache = await getVanillaLocCache(vanillaPackPaths);
+  if (cache) return { "vanilla-loc-cache": cache.reader };
   return getLocsFromPacks(await readVanillaLocPacks(), getLocsTrie);
 };
 

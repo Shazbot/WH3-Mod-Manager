@@ -33,7 +33,7 @@ use crate::pack_view::{
     PackedFileView, PackedFilesMap, RawText, Rows, TableData, VanillaPackedFileView, ViewSchema, JsTextOwned, LOC_VERSION_JSON,
 };
 use crate::registry::Command;
-use crate::vanilla_cache::{db_reader, registry_key};
+use crate::vanilla_cache::{db_reader, loc_reader, registry_key};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Paths
@@ -196,7 +196,7 @@ impl OpenPack {
     fn reader(&self) -> &PackReader { &self.reader }
 
     /// `(entry index, entry)` in name order.
-    fn sorted(&self) -> impl Iterator<Item = (usize, &PackEntry)> {
+    fn sorted(&self) -> impl DoubleEndedIterator<Item = (usize, &PackEntry)> {
         self.order.iter().map(|i| (*i, &self.entries()[*i]))
     }
 
@@ -1989,6 +1989,126 @@ pub async fn db_clone_localization_keys(
         .await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneLocalizationTextsArgs {
+    pub game: String,
+    pub vanilla_pack_path: String,
+    pub vanilla_cache_path: Option<String>,
+    pub selected_pack_path: Option<String>,
+    #[specta(type = Vec<String>)]
+    pub keys: Vec<JsTextOwned>,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+pub struct DbCloneLocalizationTexts {
+    /// Null when the vanilla localization source is unavailable.
+    #[specta(type = Option<Vec<String>>)]
+    pub texts: Option<Vec<JsTextOwned>>,
+}
+
+fn fill_db_clone_localization(
+    pack: &OpenPack,
+    wanted: &mut HashSet<&[u16]>,
+    values: &mut HashMap<Vec<u16>, Vec<u16>>,
+) {
+    let mut visited = HashSet::new();
+    // The last file of each name is visible, and the last matching row in file order wins.
+    for (index, entry) in pack.sorted().rev() {
+        if wanted.is_empty() {
+            break;
+        }
+        if !entry.name.ends_with(".loc") || !visited.insert(entry.name.as_str()) {
+            continue;
+        }
+        let Some(table) = read_loc_table(pack, index).table else {
+            continue;
+        };
+        for row in table.rows.into_iter().rev() {
+            let mut cells = row.into_iter();
+            let (Some(key), Some(text)) = (cells.next(), cells.next()) else {
+                continue;
+            };
+            if let (CellValue::StringU16(key), CellValue::StringU16(text)) = (key.value, text.value)
+            {
+                if wanted.remove(key.as_slice()) {
+                    values.insert(key, text);
+                }
+            }
+        }
+    }
+}
+
+#[specta::specta]
+pub async fn db_clone_localization_texts(
+    ctx: CommandContext,
+    args: DbCloneLocalizationTextsArgs,
+) -> Result<DbCloneLocalizationTexts, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend
+        .clone()
+        .spawn_cpu(move || {
+            let cache = args
+                .vanilla_cache_path
+                .as_deref()
+                .and_then(|path| loc_reader(&backend.shared.caches, path).ok());
+            let open_vanilla = || {
+                backend
+                    .shared
+                    .packs
+                    .open(&args.vanilla_pack_path, game)
+                    .ok()
+            };
+            let vanilla = if cache.is_none() {
+                let Some(pack) = open_vanilla() else {
+                    return Ok(DbCloneLocalizationTexts { texts: None });
+                };
+                Some(pack)
+            } else {
+                None
+            };
+            let mut wanted: HashSet<_> = args
+                .keys
+                .iter()
+                .map(|key| key.0.as_slice())
+                .filter(|key| !key.is_empty())
+                .collect();
+            let mut values = HashMap::new();
+            if let Some(path) = args.selected_pack_path.as_deref() {
+                let pack = backend.shared.packs.open(path, game)?;
+                fill_db_clone_localization(&pack, &mut wanted, &mut values);
+            }
+            let mut fallback = cache.is_none();
+            if let Some(cache) = cache {
+                wanted.retain(|key| match cache.get_utf16(key) {
+                    Ok(Some(text)) => {
+                        values.insert(key.to_vec(), text.encode_utf16().collect());
+                        false
+                    }
+                    Ok(None) => true,
+                    Err(_) => {
+                        fallback = true;
+                        true
+                    }
+                });
+            }
+            if fallback {
+                let Some(pack) = vanilla.or_else(open_vanilla) else {
+                    return Ok(DbCloneLocalizationTexts { texts: None });
+                };
+                fill_db_clone_localization(&pack, &mut wanted, &mut values);
+            }
+            let texts = args
+                .keys
+                .iter()
+                .map(|key| JsTextOwned(values.get(&key.0).cloned().unwrap_or_default()))
+                .collect();
+            Ok(DbCloneLocalizationTexts { texts: Some(texts) })
+        })
+        .await?
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneCellEdit {
@@ -2550,7 +2670,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
 }
 
 #[cfg(test)]

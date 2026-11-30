@@ -830,4 +830,8 @@ Electron carries propagated rename keys into the second pass. `db_clone_encode_c
 
 ## S4d-9: DB Clone localization keys
 
-`db_clone_localization_keys` constructs the output and source keys from the emitted rows. Electron selects each schema's localization key columns and sends their values and ordered rewrite pairs. Rust reverses each rewrite by taking the first original value for its replacement, concatenates composite keys as UTF-16, and returns the keys in file, localization field and row order. When output keys repeat, each row uses the final source key mapped to that output. Electron resolves the text with the existing vanilla and selected-pack lookup and sends the LOC cells to the Rust encoder.
+`db_clone_localization_keys` constructs the output and source keys from the emitted rows. Electron selects each schema's localization key columns and sends their values and ordered rewrite pairs. Rust reverses each rewrite by taking the first original value for its replacement, concatenates composite keys as UTF-16, and returns the keys in file, localization field and row order. When output keys repeat, each row uses the final source key mapped to that output.
+
+## S4d-10: DB Clone localization text
+
+`db_clone_localization_texts` reads the requested UTF-16 keys from the selected mod, the exact vanilla English cache, or the vanilla pack when the cache is unavailable. The selected mod takes precedence, including explicit empty translations. A direct pack scan walks files and rows in reverse so it can stop when every requested key has been found. Missing keys yield empty text. Electron prepares the validated cache path, retains the existing localization error when the vanilla source is unavailable, and sends the LOC cells to the Rust encoder.

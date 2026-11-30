@@ -783,6 +783,19 @@ export type DbCloneLocalizationKeysArgs = {
 	files: DbCloneLocalizationFile[],
 };
 
+export type DbCloneLocalizationTexts = {
+	/**  Null when the vanilla localization source is unavailable. */
+	texts: string[] | null,
+};
+
+export type DbCloneLocalizationTextsArgs = {
+	game: string,
+	vanillaPackPath: string,
+	vanillaCachePath: string | null,
+	selectedPackPath: string | null,
+	keys: string[],
+};
+
 export type DbCloneRename = {
 	tableName: string,
 	columnName: string,
@@ -2871,6 +2884,7 @@ export const COMMAND_NAMES = [
   "db_clone_encode_cells",
   "db_clone_forward_rows",
   "db_clone_localization_keys",
+  "db_clone_localization_texts",
   "db_clone_reverse_refs",
   "db_clone_rewrite_rows",
   "db_clone_source_rows",
@@ -2949,6 +2963,7 @@ export interface Commands {
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneLocalizationKeys(args: DbCloneLocalizationKeysArgs, requestId?: string): Promise<DbCloneLocalizationKey[]>;
+  dbCloneLocalizationTexts(args: DbCloneLocalizationTextsArgs, requestId?: string): Promise<DbCloneLocalizationTexts>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
   dbCloneRewriteRows(args: DbCloneRewriteRowsArgs, requestId?: string): Promise<DbCloneRowRewrite[][]>;
   dbCloneSourceRows(args: DbCloneSourceRowsArgs, requestId?: string): Promise<DbCloneSourceFile[]>;
@@ -3042,6 +3057,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneLocalizationKeys: async (args, requestId) =>
     JSON.parse(await transport("db_clone_localization_keys", JSON.stringify(args), requestId)) as DbCloneLocalizationKey[],
+  dbCloneLocalizationTexts: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_localization_texts", JSON.stringify(args), requestId)) as DbCloneLocalizationTexts,
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
   dbCloneRewriteRows: async (args, requestId) =>

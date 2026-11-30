@@ -8,6 +8,7 @@ import { compress } from "../../src/native/zstd";
 import { serializeDbTable, serializePackFileDataToBuffer } from "../../src/packCore/dbCodec";
 import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
+import { getVanillaLocCacheFilePath } from "../../src/vanillaLocCache/identity";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -255,7 +256,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
             { ...keyField, name: "exact", field_type: "I64", is_key: false },
             { ...keyField, name: "linked", is_key: false },
           ],
-          localised_fields: [{ ...keyField, name: "label" }],
+          localised_fields: ["label", "blank"].map((name) => ({ ...keyField, name })),
           localised_key_order: [0],
         };
         await fs.writeFile(
@@ -298,30 +299,50 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
               ],
             ]),
           );
-        const locBytes = (name: string, key: string, text: string) =>
+        const locBytes = (name: string, ...rows: [string, string][]) =>
           serializePackFileDataToBuffer({
             name,
             tableSchema: LocVersion,
-            schemaFields: [
+            schemaFields: rows.flatMap(([key, text]) => [
               { type: "StringU16", fields: [{ type: "String", val: key }] },
               { type: "StringU16", fields: [{ type: "String", val: text }] },
               { type: "Boolean", fields: [{ type: "UInt8", val: 0 }] },
-            ],
+            ]),
           });
-        await writeRawPack(source, [{ name: tablePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) }], metadata);
+        const sourceLoc = "text\\db\\source.loc";
+        const labelKey = "viewer_ipc_label_row_0";
+        const blankKey = "viewer_ipc_blank_row_0";
+        const modSurrogateKey = "viewer_ipc_\ud800";
+        const vanillaSurrogatePairKey = "viewer_ipc_😀";
+        await writeRawPack(
+          source,
+          [
+            { name: tablePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) },
+            {
+              name: sourceLoc,
+              buffer: locBytes(sourceLoc, [blankKey, "Earlier"], [blankKey, ""], [modSurrogateKey, "Mod \ud800"]),
+            },
+          ],
+          metadata,
+        );
         await writeRawPack(
           path.join(dir, "db.pack"),
           [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42], ["row_0", 420]) }],
           metadata,
         );
-        const originalLoc = "text\\db\\source.loc";
         const originalLabel = "Original label é";
+        const vanillaPath = path.join(dir, "local_en.pack");
         await writeRawPack(
-          path.join(dir, "local_en.pack"),
+          vanillaPath,
           [
             {
-              name: originalLoc,
-              buffer: locBytes(originalLoc, "viewer_ipc_label_row_0", originalLabel),
+              name: sourceLoc,
+              buffer: locBytes(
+                sourceLoc,
+                [labelKey, originalLabel],
+                [blankKey, "Vanilla text"],
+                [vanillaSurrogatePairKey, "Vanilla UTF-16 key"],
+              ),
             },
           ],
           metadata,
@@ -356,6 +377,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         const outputDb = `db\\${table.dbName}\\cloned`;
         const outputLoc = "text\\db\\cloned.loc";
         const renamedLoc = "viewer_ipc_label_renamed";
+        const renamedBlank = "viewer_ipc_blank_renamed";
         expect(memory).toMatchObject({ ok: true });
         const expectNewId = (value: number) => {
           expect(Number.isInteger(value)).toBe(true);
@@ -374,7 +396,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           })),
         ).toEqual([
           { name: outputDb, values: ["renamed", memoryId, "9007199254740992", "renamed"] },
-          { name: outputLoc, values: [renamedLoc, originalLabel, "false"] },
+          { name: outputLoc, values: [renamedLoc, originalLabel, "false", renamedBlank, "", "false"] },
         ]);
 
         const destination = path.join(dir, "clone_result.pack");
@@ -390,8 +412,34 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect(savedBytes).toEqual(dbBytes(["renamed", savedId]));
         expect(await readOutput(outputLoc)).toMatchObject({
           found: true,
-          bytesBase64: locBytes(outputLoc, renamedLoc, originalLabel).toString("base64"),
+          bytesBase64: locBytes(outputLoc, [renamedLoc, originalLabel], [renamedBlank, ""]).toString("base64"),
         });
+
+        const lookup = {
+          game: "wh3",
+          vanillaPackPath: vanillaPath,
+          vanillaCachePath: path.join(dir, "missing-cache.bin"),
+          selectedPackPath: source,
+          keys: [labelKey, blankKey, "missing", labelKey, modSurrogateKey],
+        };
+        expect(await commands.dbCloneLocalizationTexts(lookup)).toEqual({
+          texts: [originalLabel, "", "", originalLabel, "Mod \ud800"],
+        });
+        expect(await commands.dbCloneLocalizationTexts({ ...lookup, selectedPackPath: null })).toEqual({
+          texts: [originalLabel, "Vanilla text", "", originalLabel, ""],
+        });
+        const missingVanillaPath = path.join(dir, "missing-vanilla.pack");
+        expect(await commands.dbCloneLocalizationTexts({ ...lookup, vanillaPackPath: missingVanillaPath })).toEqual({
+          texts: null,
+        });
+        expect(
+          await commands.dbCloneLocalizationTexts({
+            ...lookup,
+            vanillaPackPath: missingVanillaPath,
+            vanillaCachePath: getVanillaLocCacheFilePath(state.userData, "wh3", [vanillaPath]),
+            keys: [labelKey, blankKey, vanillaSurrogatePairKey],
+          }),
+        ).toEqual({ texts: [originalLabel, "", "Vanilla UTF-16 key"] });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();

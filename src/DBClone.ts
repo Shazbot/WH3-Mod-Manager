@@ -7,7 +7,7 @@ import type {
   DbCloneReverseRef,
   DbCloneSourceFile,
 } from "./backend/bindings";
-import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
+import { getVanillaLocCache } from "./packsDataLoader";
 import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, SCHEMA_FIELD_TYPE } from "./packFileTypes";
 import {
@@ -28,7 +28,6 @@ import Queue from "./utility/queue";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
 import * as nodePath from "path";
-import { createLocLookup } from "./unitViewer/data";
 import {
   addUniqueDBCloneNode,
   buildDBCloneDirectRenameMap,
@@ -1098,31 +1097,31 @@ export async function executeDBDuplication(
     if (!dataPath) return { ok: false, error: "No data folder configured for current game" };
 
     const localePath = nodePath.join(dataPath, "local_en.pack");
-
-    const vanillaLocLookups = Object.values(await getVanillaLocLookup([localePath]));
-    if (vanillaLocLookups.length < 1) {
-      console.log("ERROR: couldn't read local_en.pack");
-      return { ok: false, error: "Could not read locale packs for localization keys" };
+    const cache = await getVanillaLocCache([localePath]);
+    const { texts } = await commands.dbCloneLocalizationTexts({
+      game: appData.currentGame,
+      vanillaPackPath: localePath,
+      vanillaCachePath: cache?.path ?? null,
+      selectedPackPath: isCurrentPackDataPack ? null : packPath,
+      keys: localizationKeys.map(({ source }) => source),
+    });
+    if (isCanceled()) {
+      report("canceled", "Canceled");
+      return { ok: false, error: "Canceled" };
     }
-
-    const selectedPackLocLookups = isCurrentPackDataPack
-      ? []
-      : (await readModsByPath([packPath], { skipParsingTables: true, readLocs: true }, true)).map((selectedPack) =>
-          getLocsTrie(selectedPack),
-        );
-    const getLoc = createLocLookup([...vanillaLocLookups, ...selectedPackLocLookups]);
+    if (!texts) return { ok: false, error: "Could not read locale packs for localization keys" };
 
     const locFields = [] as AmendedSchemaField[];
     const locEdits: CellEdit[] = [];
 
     report("localizing", "Building localization rows", 0, localizationKeys.length);
-    for (const [locIndex, { output, source }] of localizationKeys.entries()) {
+    for (const [locIndex, { output }] of localizationKeys.entries()) {
       if (isCanceled()) {
         report("canceled", "Canceled");
         return { ok: false, error: "Canceled" };
       }
       report("localizing", "Building localization rows", locIndex + 1, localizationKeys.length);
-      const text = source ? (getLoc(source) ?? "") : "";
+      const text = texts[locIndex];
       const values = [output, text, "0"];
       const resolvedValues = [output, text, "false"];
 
