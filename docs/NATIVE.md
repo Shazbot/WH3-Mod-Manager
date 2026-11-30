@@ -807,3 +807,9 @@ The direct tree, indirect preview, and duplication execution share one main-side
 Each selected cell carries its GUI-resolved value and original encoded bytes. The TypeScript clone operation uses the resolved values for rename and identity decisions and retains the bytes of unchanged cells. This preserves I64 values above JavaScript's safe-integer range and floating-point bit patterns on disk. TypeScript still applies rewrites, assigns numeric IDs, assembles localization, and returns the existing Buildings memory result.
 
 The real-addon fixture covers source order, overlapping selectors, partial rows, staged edits, UTF-16 keys, I64 bytes, and floating-point bits. The IPC fixture tests vanilla rename collisions, localized Buildings output, and saved DB and LOC bytes. [Benchmark](../native/BENCHMARKS.md#db-clone-execution-inputs-s4d-4)
+
+## S4d-5: DB Clone cell encoding
+
+`db_clone_encode_cells` encodes batches of renamed DB cells, generated numeric IDs, and generated LOC cells. Electron applies the existing JavaScript numeric coercion before calling the command. Rust uses the DB codec for the binary layout and keeps the legacy DB Clone big-endian `ColourRGB` representation. UTF-16 cells keep their original code units, and oversized UTF-16 values return an error before a pack can be written.
+
+The clone still uses the original encoded bytes for unchanged DB cells. TypeScript selects the replacements, allocates IDs, resolves localization, and assembles the pack and Buildings results. The addon parity test compares the supported cell types against the old encoder, and the viewer IPC test exercises both destinations.

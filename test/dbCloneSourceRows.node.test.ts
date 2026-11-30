@@ -7,7 +7,7 @@ import { createNativeBackend } from "../src/backend/native";
 import { getNativeBinding } from "../src/native/loader";
 import { compress } from "../src/native/zstd";
 import { serializeSchemaFieldToBuffer, writeRawPack } from "../src/packCore";
-import { chunkSchemaIntoRows, getPacksTableData, readPack } from "../src/packFileSerializer";
+import { chunkSchemaIntoRows, getPacksTableData, readPack, typeToBuffer } from "../src/packFileSerializer";
 import type { AmendedSchemaField, DBField, DBVersion } from "../src/packFileTypes";
 import { getSchemaFilePath, getSchemaForGame } from "../src/schema";
 import { GAME_DIR } from "./helpers/compatPacks";
@@ -75,6 +75,34 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
     await fs.rm(dir, { recursive: true, force: true });
   }
 };
+
+it.skipIf(!isNative)("encodes clone edits with the existing DB and LOC byte layouts", () =>
+  withBackend(async (_dir, commands) => {
+    const inputs = [
+      ["Boolean", "true", "1"],
+      ["I16", "65535", "-1"],
+      ["I32", "4294967295", "-1"],
+      ["I64", "9007199254740993", "9007199254740993"],
+      ["ColourRGB", "16909060", "16909060"],
+      ["F32", "-0", "-0"],
+      ["F64", "Infinity", "Infinity"],
+      ["F64", "invalid", "NaN"],
+      ["StringU8", "é\ud800", "é\ud800"],
+      ["OptionalStringU8", "", ""],
+      ["OptionalStringU8", "é", "é"],
+      ["StringU16", "é\ud800", "é\ud800"],
+    ] as const;
+    const expected = await Promise.all(
+      inputs.map(async ([type, input]) => (await typeToBuffer(type, input)).toString("base64")),
+    );
+    expect(
+      await commands.dbCloneEncodeCells({ cells: inputs.map(([fieldType, , value]) => ({ fieldType, value })) }),
+    ).toEqual(expected);
+    await expect(
+      commands.dbCloneEncodeCells({ cells: [{ fieldType: "StringU16", value: "a".repeat(65536) }] }),
+    ).rejects.toMatchObject({ code: "INVALID_ARGS" });
+  }),
+);
 
 it.skipIf(!isNative)("selects committed source rows in pack order and preserves the exact bytes of each cell", () =>
   withBackend(async (dir, commands) => {

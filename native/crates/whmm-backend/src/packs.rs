@@ -1787,6 +1787,52 @@ pub struct DbCloneColumnValues {
     pub values: Vec<JsTextOwned>,
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneCellEdit {
+    pub field_type: String,
+    /// Numeric strings have already undergone the GUI's JavaScript coercion and wrapping.
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct DbCloneEncodeCellsArgs {
+    pub cells: Vec<DbCloneCellEdit>,
+}
+
+fn encode_db_clone_cell(cell: DbCloneCellEdit) -> Result<String, CommandError> {
+    let field = FieldType::from_name(&cell.field_type);
+    let text = || String::from_utf16_lossy(&cell.value.0);
+    let invalid = || CommandError::invalid_args(format!("Invalid DB Clone {} value", cell.field_type));
+    let value = match field {
+        FieldType::StringU8 => CellValue::StringU8(text()),
+        FieldType::StringU16 => CellValue::StringU16(cell.value.0),
+        FieldType::OptionalStringU8 => CellValue::OptionalStringU8((!cell.value.0.is_empty()).then(text)),
+        FieldType::Boolean => CellValue::Boolean(text().parse().map_err(|_| invalid())?),
+        FieldType::I16 => CellValue::I16(text().parse().map_err(|_| invalid())?),
+        FieldType::I32 => CellValue::I32(text().parse().map_err(|_| invalid())?),
+        FieldType::I64 => CellValue::I64(text().parse().map_err(|_| invalid())?),
+        FieldType::F32 => CellValue::F32(text().parse::<f64>().map_err(|_| invalid())? as f32),
+        FieldType::F64 => CellValue::F64(text().parse().map_err(|_| invalid())?),
+        // Preserve the byte order of the original DB Clone typeToBuffer path.
+        FieldType::ColourRGB => {
+            let colour: i32 = text().parse().map_err(|_| invalid())?;
+            return Ok(base64(&colour.to_be_bytes()));
+        }
+        FieldType::Unknown(_) => return Err(invalid()),
+    };
+    let mut bytes = Vec::new();
+    whmm_core::db::serialize_cell(&field, &value, &mut bytes)
+        .map_err(|error| CommandError::invalid_args(error.to_string()))?;
+    Ok(base64(&bytes))
+}
+
+#[specta::specta]
+pub async fn db_clone_encode_cells(ctx: CommandContext, args: DbCloneEncodeCellsArgs) -> Result<Vec<String>, CommandError> {
+    ctx.backend().spawn_cpu(move || args.cells.into_iter().map(encode_db_clone_cell).collect()).await?
+}
+
 /// Reads every selected source row in pack and physical-file order, keeping original encoded cell bytes.
 #[specta::specta]
 pub async fn db_clone_source_rows(ctx: CommandContext, args: DbCloneSourceRowsArgs) -> Result<Vec<DbCloneSourceFile>, CommandError> {
@@ -2205,7 +2251,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_reverse_refs, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_reverse_refs, db_clone_encode_cells, db_clone_write]
 }
 
 #[cfg(test)]

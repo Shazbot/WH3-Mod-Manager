@@ -3,7 +3,7 @@ import appData from "./appData";
 import type { DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef, DbCloneSourceFile } from "./backend/bindings";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
 import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "./packFileSerializer";
-import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE } from "./packFileTypes";
+import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, SCHEMA_FIELD_TYPE } from "./packFileTypes";
 import {
   DBNameToDBVersions as gameToDBNameToDBVersions,
   gameToDBFieldsReferencedBy,
@@ -786,7 +786,36 @@ export async function executeDBDuplication(
       }
     }
 
-    const { typeToBuffer, getFieldSize } = await import("./packFileSerializer");
+    type CellEdit = { cell: AmendedSchemaField; fieldType: SCHEMA_FIELD_TYPE; value: string };
+    const coerceCellValue = (fieldType: SCHEMA_FIELD_TYPE, value: string): string => {
+      switch (fieldType) {
+        case "Boolean":
+          return String((value === "true" ? 1 : value === "false" ? 0 : Number(value)) & 0xff);
+        case "I16":
+          return String((Number(value) << 16) >> 16);
+        case "I32":
+        case "ColourRGB":
+          return String(Number(value) | 0);
+        case "I64":
+          return BigInt.asIntN(64, BigInt(value)).toString();
+        case "F32":
+        case "F64": {
+          const number = Number(value);
+          return Object.is(number, -0) ? "-0" : String(number);
+        }
+        default:
+          return value;
+      }
+    };
+    const encodeCloneCells = async (edits: CellEdit[]) => {
+      if (!edits.length) return;
+      const encoded = await commands.dbCloneEncodeCells({
+        cells: edits.map(({ fieldType, value }) => ({ fieldType, value: coerceCellValue(fieldType, value) })),
+      });
+      edits.forEach(({ cell }, index) => {
+        cell.fields = [{ type: "Buffer", val: Buffer.from(encoded[index], "base64") }];
+      });
+    };
     const DBFieldsThatReference = gameToDBFieldsThatReference[appData.currentGame];
     const originalValueLookup = {} as Record<string, Record<string, Record<string, string>>>;
 
@@ -887,6 +916,7 @@ export async function executeDBDuplication(
         for (const packedFile of packedFiles) {
           const { rows } = packedFile;
           const rowsToSave = [] as AmendedSchemaField[][];
+          const edits: CellEdit[] = [];
 
           const numericIdFieldName = numericIdTables[tableName];
           const numericIdFieldIndex =
@@ -943,7 +973,7 @@ export async function executeDBDuplication(
               const field = packedFile.tableSchema.fields[i];
               if (!field) continue;
 
-              cellToReplaceValue.fields = [{ type: "Buffer", val: await typeToBuffer(field.field_type, newValue) }];
+              edits.push({ cell: cellToReplaceValue, fieldType: field.field_type, value: newValue });
               cellToReplaceValue.resolvedKeyValue = newValue;
             }
 
@@ -961,7 +991,7 @@ export async function executeDBDuplication(
               originalValueLookup[tableName][cell.name] = originalValueLookup[tableName][cell.name] ?? {};
               originalValueLookup[tableName][cell.name][cell.resolvedKeyValue] = newValue;
 
-              cellToReplaceValue.fields = [{ type: "Buffer", val: await typeToBuffer(field.field_type, newValue) }];
+              edits.push({ cell: cellToReplaceValue, fieldType: field.field_type, value: newValue });
               cellToReplaceValue.resolvedKeyValue = newValue;
             }
 
@@ -985,18 +1015,14 @@ export async function executeDBDuplication(
                 throw new Error(`Could not generate unique numeric id for ${tableName}.${numericIdField.name}`);
               }
 
-              field.fields = [
-                {
-                  type: "Buffer",
-                  val: await typeToBuffer(numericIdField.field_type, newNumericIdAsString),
-                },
-              ];
+              edits.push({ cell: field, fieldType: numericIdField.field_type, value: newNumericIdAsString });
               field.resolvedKeyValue = newNumericIdAsString;
             }
 
             rowsToSave.push(clonedRow);
           }
 
+          await encodeCloneCells(edits);
           let rowsSize = 0;
           for (const clonedRow of rowsToSave) {
             for (let i = 0; i < clonedRow.length; i++) {
@@ -1161,7 +1187,7 @@ export async function executeDBDuplication(
     });
 
     const locFields = [] as AmendedSchemaField[];
-    let locFileSize = 0;
+    const locEdits: CellEdit[] = [];
 
     report("localizing", "Building localization rows", 0, locs.length);
     for (let locIndex = 0; locIndex < locs.length; locIndex++) {
@@ -1180,36 +1206,29 @@ export async function executeDBDuplication(
 
       const origLoc = origLocToNewLoc[loc] ? (getLoc(origLocToNewLoc[loc]) ?? "") : "";
 
-      const fields = [
-        { type: "Buffer" as FIELD_TYPE, val: await typeToBuffer("StringU16", loc) },
-        {
-          type: "Buffer" as FIELD_TYPE,
-          val: await typeToBuffer("StringU16", origLoc),
-        },
-        { type: "Buffer" as FIELD_TYPE, val: await typeToBuffer("Boolean", "0") },
-      ];
+      const values = [loc, origLoc, "0"];
       const resolvedValues = [loc, origLoc, "false"];
-
-      const currentLocSize =
-        getFieldSize(loc, "StringU16") + getFieldSize(origLoc, "StringU16") + getFieldSize("0", "Boolean");
-
-      locFileSize += currentLocSize;
-
-      console.log("currentLocSize:", loc, currentLocSize);
 
       for (let i = 0; i < LocFields.length; i++) {
         const locField = LocFields[i];
 
-        locFields.push({
+        const cell: AmendedSchemaField = {
           name: locField.name,
           resolvedKeyValue: resolvedValues[i],
           type: "Buffer",
-          fields: [fields[i]],
+          fields: [],
           isKey: locField.is_key,
-        });
+        };
+        locFields.push(cell);
+        locEdits.push({ cell, fieldType: locField.field_type, value: values[i] });
       }
     }
 
+    await encodeCloneCells(locEdits);
+    const locFileSize = locFields.reduce((size, cell) => {
+      const bytes = cell.fields[0]?.val;
+      return size + (Buffer.isBuffer(bytes) ? bytes.length : 0);
+    }, 0);
     toSaveWithSchema.push({
       name: `text\\db\\${packedFileBaseName}.loc`,
       schemaFields: locFields,

@@ -146,6 +146,8 @@ For a pack destination, `executeDBDuplication` passes its generated DB and LOC f
 
 `executeDBDuplication` reads matching source rows with `db_clone_source_rows` and checks collisions with `db_clone_column_values`. Rust supplies the resolved values and the original cell bytes needed to preserve unchanged fields in the generated file.
 
+`executeDBDuplication` batches changed DB cells and generated LOC cells through `db_clone_encode_cells`. The existing pack and memory results carry those encoded bytes.
+
 The direct tree, indirect preview, and duplication execution use `db_clone_reverse_refs` for reverse row lookups. Electron supplies the ordered source paths and reference columns and assembles the existing tree nodes from the returned links.
 
 `buildDBReferenceTree` uses `db_clone_forward_rows` to read its starting cell and resolve forward dependencies. Rust returns the matching rows and schema links, and Electron assembles the same tree and applies existing-reference filtering.

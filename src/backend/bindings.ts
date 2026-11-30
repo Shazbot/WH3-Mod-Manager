@@ -695,6 +695,12 @@ export type Culture = {
 	name: string,
 };
 
+export type DbCloneCellEdit = {
+	fieldType: string,
+	/**  Numeric strings have already undergone the GUI's JavaScript coercion and wrapping. */
+	value: string,
+};
+
 export type DbCloneColumnValues = {
 	values: string[],
 };
@@ -706,6 +712,10 @@ export type DbCloneColumnValuesArgs = {
 	schemaPath: string,
 	tableName: string,
 	columnName: string,
+};
+
+export type DbCloneEncodeCellsArgs = {
+	cells: DbCloneCellEdit[],
 };
 
 export type DbCloneFile = {
@@ -2794,6 +2804,7 @@ export const COMMAND_NAMES = [
   "buildings_slot_template_resources",
   "compat_check",
   "db_clone_column_values",
+  "db_clone_encode_cells",
   "db_clone_forward_rows",
   "db_clone_reverse_refs",
   "db_clone_source_rows",
@@ -2868,6 +2879,7 @@ export interface Commands {
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
+  dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
   dbCloneSourceRows(args: DbCloneSourceRowsArgs, requestId?: string): Promise<DbCloneSourceFile[]>;
@@ -2953,6 +2965,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   dbCloneColumnValues: async (args, requestId) =>
     JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
+  dbCloneEncodeCells: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_encode_cells", JSON.stringify(args), requestId)) as string[],
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneReverseRefs: async (args, requestId) =>
