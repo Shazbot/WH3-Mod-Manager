@@ -11,7 +11,7 @@ mod output;
 pub(crate) mod refs;
 mod rewrite;
 mod routing;
-mod source;
+pub(crate) mod source;
 #[cfg(test)]
 mod execute_tests;
 #[cfg(test)]

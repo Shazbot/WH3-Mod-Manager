@@ -7,7 +7,6 @@ import {
   getDBFieldsThatReferenceForGame,
   getReferencesForGame,
   getSchemaFileName,
-  getSchemaFilePath,
   getSchemaForGame,
 } from "../src/schema";
 import type { DBVersion } from "../src/packFileTypes";
@@ -26,9 +25,6 @@ import { supportedGames } from "../src/supportedGames";
  * Digest: FNV-1a 64 over those bytes (offset 0xcbf29ce484222325, prime 0x100000001b3), as 16 lower-case hex digits.
  * `outer` is the number of outer keys and `entries` the number of lines.
  * Counts of the schema itself (`tables`, `versions`, `fields`) show a version that the Rust parse dropped.
- * `schemaFileExists` is false when `getSchemaFileName(game)` names no bundled file: rome2 maps to schema_rome2.json.zst
- * but the bundled file is schema_rom2.json.zst, so TypeScript loads an empty schema for rome2 and the golden records
- * empty maps. The Rust test then requires the file to stay missing, so fixing the name forces a golden update.
  * `WHMM_UPDATE_GOLDEN=1` rewrites the golden from the TypeScript maps.
  *
  * `localised` is the same kind of digest over the localisation data of every version, which DB Clone needs to name
@@ -36,7 +32,7 @@ import { supportedGames } from "../src/supportedGames";
  * (kind `key`), in `Object.entries` order of the tables and the position of the version in its table's list:
  *   <table> TAB <version> TAB <position> TAB <kind> TAB <index> TAB <value>
  * `outer` is the number of versions that have any localisation data. `unparsedVersions` lists the versions the Rust
- * schema parser drops (a field whose `field_type` is an object, `SequenceU32`) with their localisation counts, so
+ * schema parser drops (a field whose `field_type` is an object, `SequenceU32`; attila, thrones and rome2) with their localisation counts, so
  * the Rust test can require that nothing is lost with them and can rebuild the TypeScript positions.
  */
 const env = process.env;
@@ -121,7 +117,6 @@ const computeGame = async (game: (typeof supportedGames)[number]) => {
   }
   return {
     schemaFile: getSchemaFileName(game),
-    schemaFileExists: fs.existsSync(getSchemaFilePath(game)),
     tables: Object.keys(schema).length,
     versions,
     fields,
@@ -142,7 +137,7 @@ it.skipIf(!getNativeBinding())("matches the ordered schema reference graph golde
   const golden = JSON.parse(fs.readFileSync(goldenPath, "utf8")) as { games: typeof games };
   expect(games).toEqual(golden.games);
   for (const game of supportedGames) {
-    if (games[game].schemaFileExists) expect(games[game].references.entries).toBeGreaterThan(0);
+    expect(games[game].references.entries).toBeGreaterThan(0);
     expect(games[game].referencedBy.entries).toBe(games[game].thatReference.entries);
   }
 });

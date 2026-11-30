@@ -43,7 +43,7 @@ export const getSchemaFileName = (game: SupportedGames): string => {
     troy: "schema_troy.json.zst",
     pharaoh: "schema_ph.json.zst",
     dynasties: "schema_ph_dyn.json.zst",
-    rome2: "schema_rome2.json.zst",
+    rome2: "schema_rom2.json.zst",
     shogun2: "schema_sho2.json.zst",
     thrones: "schema_tob.json.zst",
   };

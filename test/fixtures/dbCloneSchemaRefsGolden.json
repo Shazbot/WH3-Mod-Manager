@@ -2,7 +2,6 @@
   "games": {
     "wh3": {
       "schemaFile": "schema_wh3.json.zst",
-      "schemaFileExists": true,
       "tables": 1745,
       "versions": 2343,
       "fields": 15379,
@@ -30,7 +29,6 @@
     },
     "wh2": {
       "schemaFile": "schema_wh2.json.zst",
-      "schemaFileExists": true,
       "tables": 1092,
       "versions": 1318,
       "fields": 8339,
@@ -58,7 +56,6 @@
     },
     "threeKingdoms": {
       "schemaFile": "schema_3k.json.zst",
-      "schemaFileExists": true,
       "tables": 1819,
       "versions": 2185,
       "fields": 11816,
@@ -86,7 +83,6 @@
     },
     "attila": {
       "schemaFile": "schema_att.json.zst",
-      "schemaFileExists": true,
       "tables": 1069,
       "versions": 1284,
       "fields": 7274,
@@ -129,7 +125,6 @@
     },
     "troy": {
       "schemaFile": "schema_troy.json.zst",
-      "schemaFileExists": true,
       "tables": 1126,
       "versions": 1397,
       "fields": 9294,
@@ -157,7 +152,6 @@
     },
     "pharaoh": {
       "schemaFile": "schema_ph.json.zst",
-      "schemaFileExists": true,
       "tables": 1211,
       "versions": 1557,
       "fields": 10645,
@@ -185,7 +179,6 @@
     },
     "dynasties": {
       "schemaFile": "schema_ph_dyn.json.zst",
-      "schemaFileExists": true,
       "tables": 1230,
       "versions": 1588,
       "fields": 10969,
@@ -212,36 +205,42 @@
       }
     },
     "rome2": {
-      "schemaFile": "schema_rome2.json.zst",
-      "schemaFileExists": false,
-      "tables": 0,
-      "versions": 0,
-      "fields": 0,
+      "schemaFile": "schema_rom2.json.zst",
+      "tables": 1121,
+      "versions": 1424,
+      "fields": 8377,
       "localised": {
-        "digest": "cbf29ce484222325",
-        "outer": 0,
-        "entries": 0
+        "digest": "27344e305251a511",
+        "outer": 118,
+        "entries": 340
       },
-      "unparsedVersions": [],
+      "unparsedVersions": [
+        {
+          "table": "models_building_tables",
+          "version": 3,
+          "position": 1,
+          "fields": 0,
+          "keys": 0
+        }
+      ],
       "references": {
-        "digest": "cbf29ce484222325",
-        "outer": 0,
-        "entries": 0
+        "digest": "655f45bbcb563f32",
+        "outer": 454,
+        "entries": 459
       },
       "thatReference": {
-        "digest": "cbf29ce484222325",
-        "outer": 0,
-        "entries": 0
+        "digest": "7271cce3d41bf8d1",
+        "outer": 752,
+        "entries": 1905
       },
       "referencedBy": {
-        "digest": "cbf29ce484222325",
-        "outer": 0,
-        "entries": 0
+        "digest": "913947e1fb8fa3e7",
+        "outer": 453,
+        "entries": 1905
       }
     },
     "shogun2": {
       "schemaFile": "schema_sho2.json.zst",
-      "schemaFileExists": true,
       "tables": 1245,
       "versions": 1630,
       "fields": 9780,
@@ -269,7 +268,6 @@
     },
     "thrones": {
       "schemaFile": "schema_tob.json.zst",
-      "schemaFileExists": true,
       "tables": 1079,
       "versions": 1306,
       "fields": 7484,

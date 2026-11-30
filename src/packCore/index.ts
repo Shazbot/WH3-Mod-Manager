@@ -47,6 +47,7 @@ export {
 } from "./rmv2Codec";
 export {
   dbPreambleMarkers,
+  findUnsupportedFieldType,
   parseDbTable,
   parseLocTable,
   parseTypeBufferExact,

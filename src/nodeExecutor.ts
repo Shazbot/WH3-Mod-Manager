@@ -4,7 +4,9 @@ import {
   chunkSchemaIntoRows,
   getDBVersion,
   getPacksTableData,
+  isUndecodableDBTable,
   readPack,
+  readPackedFileBuffersFromIndex,
   readDBPackedFilesFromIndex,
   typeToBuffer,
   writePack,
@@ -881,6 +883,19 @@ const loadExistingOutputPackFiles = async (
       version: packedFile.version,
       tableSchema: packedFile.tableSchema,
     }));
+
+  // A table the reader could not decode has no cells to re-serialise. Carry its bytes through instead of emptying it
+  // or dropping it from the rewritten pack.
+  const unparsedTableNames = existingPack.packedFiles
+    .filter((packedFile) => packedFile.name.toLowerCase().startsWith("db\\") && isUndecodableDBTable(packedFile))
+    .map((packedFile) => packedFile.name);
+  if (unparsedTableNames.length > 0) {
+    const buffers = await readPackedFileBuffersFromIndex(existingPack, unparsedTableNames);
+    for (const name of unparsedTableNames) {
+      const buffer = buffers.get(name);
+      if (buffer) outputFiles.push({ name, buffer, file_size: buffer.length });
+    }
+  }
 
   // Flow contributions are raw pack entries. Keep them when another Save Changes node merges
   // into this output, including context-free append calls, despite their lack of DB schemas.

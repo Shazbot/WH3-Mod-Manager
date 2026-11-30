@@ -44,6 +44,7 @@ import { comparePackedFileNames } from "./utility/packFileSorting";
 import bs from "binary-search";
 import {
   decompressPackedPayload as decompressPackedPayloadCore,
+  findUnsupportedFieldType,
   parseTypeBufferExact,
   readDbTablePreamble,
   readPackIndex,
@@ -512,6 +513,21 @@ export const getDBVersion = (packFile: PackedFile) => {
   return getDBVersionByTableName(packFile, dbName);
 };
 /**
+ * Whether the reader left this DB table's rows unread because no schema version can decode them: none matches the
+ * file (`getDBVersion` may still offer the newest one for display), or the matching one has an unsupported field type.
+ * Its missing cells do not mean an empty table, so it must never be re-serialised; only its original bytes are safe.
+ */
+export const isUndecodableDBTable = (packFile: PackedFile): boolean => {
+  if (packFile.schemaFields) return false;
+  const dbName = getDBName(packFile);
+  const dbversions = dbName ? DBNameToDBVersions[appData.currentGame][dbName] : undefined;
+  if (!dbversions) return false;
+  const parsedVersion = resolveParsedDBVersion(packFile.version, dbversions);
+  if (parsedVersion) return !!findUnsupportedFieldType(parsedVersion);
+  // Without a preamble the file was never read, so its version is unknown.
+  return packFile.dbPreamble != undefined;
+};
+/**
  * Cells split into rows of the schema's width.
  *
  * A trailing row with fewer cells than the schema has fields is dropped rather than handed back
@@ -633,6 +649,12 @@ export const getPacksTableData = (packs: Pack[], tables: (DBTable | string)[], g
         if (!dbversion) {
           console.log("no dbversion for", packedFile.name);
           return;
+        }
+        if (isUndecodableDBTable(packedFile)) {
+          // Left unparsed by the reader: no cells, so nothing a flow could write back as a table with missing rows.
+          packedFile.tableSchema = dbversion;
+          result.packedFiles[packedFile.name] = packedFile;
+          continue;
         }
         const chunkedSchemaIntoRows = chunkSchemaIntoRows(packedFile.schemaFields || [], dbversion);
         // console.log("chunked into ", chunkedSchemaIntoRows.length);
@@ -2097,6 +2119,13 @@ const readDBPackedFiles = async (
     // if (version == null) continue;
     const dbversion = resolveParsedDBVersion(version, dbversions);
     if (!dbversion) continue;
+    // A field the codec cannot decode stops the first row partway, and a writer would then re-serialise the cells
+    // read so far as a table with no rows. Leave the table unparsed instead; its bytes stay in the pack.
+    const unsupportedType = findUnsupportedFieldType(dbversion);
+    if (unsupportedType) {
+      console.log(`skipping ${pack_file.name}: version ${dbversion.version} has unsupported field type ${unsupportedType}`);
+      continue;
+    }
     // if (version == null) {
     //   console.log("USING VERSION", dbversion.version, dbName, pack_file.name, modPath);
     // }

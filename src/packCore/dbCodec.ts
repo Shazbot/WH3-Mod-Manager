@@ -437,3 +437,30 @@ export const rewriteDbTableRows = (table: ParsedDbTable, rows: readonly (readonl
 };
 
 export const dbPreambleMarkers = { guid: Buffer.from(GUID_MARKER), version: Buffer.from(VERSION_MARKER) };
+
+/** The field types `parseTypeBufferExact` decodes; the record type keeps this in step with `SCHEMA_FIELD_TYPE`. */
+const decodableFieldTypes: Record<SCHEMA_FIELD_TYPE, true> = {
+  Boolean: true,
+  OptionalStringU8: true,
+  StringU8: true,
+  F32: true,
+  I16: true,
+  I32: true,
+  I64: true,
+  F64: true,
+  ColourRGB: true,
+  StringU16: true,
+};
+
+/**
+ * The first field type of a schema version that `parseTypeBufferExact` cannot decode (a name such as
+ * `OptionalStringU16`, or the JSON of an object type such as `SequenceU32`), or undefined when every field decodes.
+ * Parsing such a table would stop partway through its first row, so callers leave it unparsed.
+ */
+export const findUnsupportedFieldType = (version: DBVersion): string | undefined => {
+  for (const { field_type: type } of version.fields) {
+    if (typeof type === "string" && Object.prototype.hasOwnProperty.call(decodableFieldTypes, type)) continue;
+    return typeof type === "string" ? type : JSON.stringify(type);
+  }
+  return undefined;
+};

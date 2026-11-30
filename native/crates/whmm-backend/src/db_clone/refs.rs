@@ -521,7 +521,7 @@ mod tests {
     /// Versions that `ViewSchema::from_json` drops because a field's `field_type` is a JSON object (`SequenceU32`) and
     /// not a string: `(game, versions, fields)`. TypeScript keeps them; none has a reference field, so the graph is
     /// unaffected. Any other difference in the counts fails the test.
-    const DROPPED_VERSIONS: [(&str, usize, usize); 2] = [("attila", 2, 10), ("thrones", 2, 10)];
+    const DROPPED_VERSIONS: [(&str, usize, usize); 3] = [("attila", 2, 10), ("thrones", 2, 10), ("rome2", 1, 6)];
 
     #[test]
     fn bundled_schema_graph_matches_typescript_golden() {
@@ -534,12 +534,6 @@ mod tests {
         let mut compared = 0;
         for (game, expected) in games {
             let file = root.join("schema").join(expected["schemaFile"].as_str().unwrap());
-            if !expected["schemaFileExists"].as_bool().unwrap() {
-                // TypeScript loads an empty schema for a game whose file name matches no bundled file (rome2).
-                assert!(!file.exists(), "{game}: {} now exists, regenerate the golden with WHMM_UPDATE_GOLDEN=1", file.display());
-                assert_eq!(expected["tables"], 0);
-                continue;
-            }
             assert!(file.exists(), "{game}: bundled schema {} is missing", file.display());
             let schema = view_schema(&file.to_string_lossy()).unwrap();
             let versions: usize = schema.tables.values().map(Vec::len).sum();
@@ -570,6 +564,6 @@ mod tests {
             assert_eq!(referenced_by, expected["referencedBy"], "{game}: referencedBy");
             compared += 1;
         }
-        assert_eq!(compared, 9);
+        assert_eq!(compared, 10);
     }
 }

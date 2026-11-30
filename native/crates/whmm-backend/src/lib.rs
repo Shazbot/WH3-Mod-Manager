@@ -33,3 +33,5 @@ pub use registry::{Command, CommandSignature};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unsupported_tables_tests;
