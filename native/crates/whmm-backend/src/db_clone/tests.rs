@@ -3,7 +3,7 @@ use whmm_core::db::CellValue;
 
 use crate::pack_view::{JsTextOwned, TableData};
 use crate::packs::tests::{backend, build_pack, call, schema_file, temp_dir, things, Entry};
-use crate::packs::{ReverseRefIndexCache, ReverseRefIndexKey};
+use crate::packs::{parse_db_table_path, ReverseRefIndexCache, ReverseRefIndexKey};
 
 #[tokio::test]
 async fn db_clone_reverse_refs_preserves_pack_order_deduplicates_and_reopens_stale_sources() {
@@ -198,4 +198,48 @@ fn db_clone_reverse_row_index_preserves_utf16_and_gui_i64_resolution() {
     assert_eq!(index.get(&vec![0xd800]), Some(&vec![0]));
     assert_eq!(index.get(&"9007199254740992".encode_utf16().collect::<Vec<_>>()), Some(&vec![1]));
     assert_eq!(serde_json::to_string(&JsTextOwned(vec![0xd800])).unwrap(), "\"\\ud800\"");
+}
+
+/// A large clone looks up more columns than the first cache held (16), over and over. Each index must be built once.
+#[test]
+fn reverse_row_indexes_of_many_columns_are_reused() {
+    let data = TableData {
+        buf: Vec::new(),
+        table: Some(whmm_core::db::ParsedTable {
+            preamble: whmm_core::db::Preamble { guid: None, version: None, bytes_len: 0, row_count: 1 },
+            rows: vec![vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::I64(1) }]],
+            trailing: 0..0,
+        }),
+        version: None,
+        guid: None,
+        preamble: None,
+        parse_version: Some(0),
+        error: None,
+    };
+    let mut cache = ReverseRefIndexCache::default();
+    let mut pass = || (0..200).map(|entry| cache.get_or_build(ReverseRefIndexKey(entry, 1, "ref".into()), &data, 0)).collect::<Vec<_>>();
+    let (first, second) = (pass(), pass());
+    assert!(first.iter().zip(&second).all(|(a, b)| std::sync::Arc::ptr_eq(a, b)));
+}
+
+/// `db_entries` must list the same files in the same order as the scan over all sorted entries it replaced.
+#[test]
+fn db_entries_match_the_full_scan() {
+    let dir = temp_dir("db-clone-db-entries");
+    let path = dir.join("entries.pack");
+    let names = [
+        "db\\things_tables\\zz", "db\\things_tables\\data__", "db\\things_tables\\B", "db\\things_tables\\a",
+        "db\\other_tables\\data__", "db\\things_tables_extra\\data__", "text\\db\\things_tables.loc", "script\\things_tables\\a",
+    ];
+    let entries = names.map(|name| Entry { name, payload: things(&[("k", 1, 0.0, None)], 0) });
+    std::fs::write(&path, build_pack(&entries)).unwrap();
+    let pack = backend().shared.packs.open(&path.to_string_lossy(), whmm_core::pack::PackGame::Wh3).unwrap();
+    for table in ["things_tables", "other_tables", "things_tables_extra", "absent_tables"] {
+        let scanned: Vec<usize> = pack.sorted()
+            .filter(|(_, entry)| matches!(parse_db_table_path(&entry.name), Some(("db", name, _)) if name == table))
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(pack.db_entries(table), scanned, "{table}");
+    }
+    assert_eq!(pack.db_entries("things_tables").len(), 4);
 }

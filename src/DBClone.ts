@@ -1,15 +1,7 @@
-import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
+import { findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
-import type {
-  DbCloneForwardRow,
-  DbCloneForwardRows,
-  DbCloneLocalizationFile,
-  DbCloneReverseRef,
-  DbCloneSourceFile,
-} from "./backend/bindings";
+import type { DbCloneExecuteResult, DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef } from "./backend/bindings";
 import { getVanillaLocCache } from "./packsDataLoader";
-import { chunkSchemaIntoRows } from "./packFileSerializer";
-import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, SCHEMA_FIELD_TYPE } from "./packFileTypes";
 import {
   DBNameToDBVersions as gameToDBNameToDBVersions,
   gameToDBFieldsReferencedBy,
@@ -18,43 +10,30 @@ import {
   getDBFieldsThatReferenceForGame,
   getSchemaForGame,
   getReferencesForGame,
-  gameToDBFieldsThatReference,
   tablesToIgnore,
-  gameToTablesWithNumericIds,
   getSchemaFilePath,
 } from "./schema";
-import { getDBNameFromString } from "./utility/packFileHelpers";
 import Queue from "./utility/queue";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
 import * as nodePath from "path";
-import {
-  addUniqueDBCloneNode,
-  buildDBCloneDirectRenameMap,
-  getDBCloneNodeKey,
-  getUniqueDBCloneNodes,
-} from "./utility/dbCloneTree";
+import * as fs from "fs";
+import { randomUUID } from "node:crypto";
+import { addUniqueDBCloneNode, getDBCloneNodeKey, getUniqueDBCloneNodes } from "./utility/dbCloneTree";
 import { getVanillaPackNamesForDBTable, isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
-import { getVanillaPackIndex } from "./vanillaPackIndex/store";
+import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
 import { describeDBCloneSaveError } from "./utility/dbCloneSave";
-import { createMainCommands } from "./backend/main";
+import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
+import {
+  buildDbCloneExecuteArgs,
+  createDbCloneProgressListener,
+  rebuildGeneratedPackedFiles,
+  terminalDbCloneProgress,
+} from "./backend/dbClone";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 
 const shouldIgnoreDBCloneTable = (tableName: string) =>
   isDBCloneTableIgnored(tableName) || tablesToIgnore.includes(tableName);
-
-const rehydrateDBCloneSourceFile = (sourceFile: DbCloneSourceFile) => {
-  const tableSchema = JSON.parse(sourceFile.tableSchema) as DBVersion;
-  const rows = sourceFile.rows.map((row): AmendedSchemaField[] =>
-    row.map((cell) => ({
-      name: cell.columnName,
-      type: "Buffer",
-      fields: [{ type: "Buffer", val: Buffer.from(cell.bytesBase64, "base64") }],
-      resolvedKeyValue: cell.value,
-    })),
-  );
-  return { version: sourceFile.version ?? undefined, tableSchema, rows };
-};
 
 /**
  * DB clone can be launched from the main window, before the viewer's schema-ready handshake has
@@ -192,16 +171,6 @@ interface DBCloneExecutionContext {
   isCanceled?: () => boolean;
   report?: (progress: DBDuplicationProgress) => void;
 }
-
-const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);
-
-const hasInvalidFileNameChar = (value: string) => {
-  for (const char of value) {
-    if (invalidFileNameChars.has(char)) return true;
-    if (char.charCodeAt(0) <= 31) return true;
-  }
-  return false;
-};
 
 const buildDBReferenceTreeInternal = async (
   packPath: string,
@@ -504,6 +473,9 @@ export const buildDBIndirectReferences = async (
   return newNodes;
 };
 
+/** How often a pending cancel is forwarded; a cancel that lands before the backend registered the id is lost. */
+const DB_CLONE_CANCEL_REPEAT_MS = 100;
+
 export async function executeDBDuplication(
   packPath: string,
   nodesNamesToDuplicate: string[],
@@ -514,670 +486,87 @@ export async function executeDBDuplication(
   DBCloneSaveOptions: DBCloneSaveOptions,
   executionContext?: DBCloneExecutionContext,
 ): Promise<DBCloneExecutionResult> {
+  const isCanceled = () => executionContext?.isCanceled?.() ?? false;
+  const report = (progress: DBDuplicationProgress) => executionContext?.report?.(progress);
+  // The command reports "Preparing clone" itself; a run that is cancelled before it starts reports it here.
+  const canceledBeforeStart = (): DBCloneExecutionResult => {
+    report({ stage: "validating", message: "Preparing clone" });
+    report({ stage: "canceled", message: "Canceled" });
+    return { ok: false, error: "Canceled" };
+  };
+
+  let unsubscribe: (() => void) | undefined;
+  let cancelTimer: ReturnType<typeof setInterval> | undefined;
   try {
-    await ensureDBCloneSchemaReady();
-    const isCanceled = () => executionContext?.isCanceled?.() ?? false;
-    const report = (stage: DBDuplicationProgress["stage"], message?: string, current?: number, total?: number) => {
-      executionContext?.report?.({ stage, message, current, total });
-    };
+    const game = appData.currentGame;
+    if (isCanceled()) return canceledBeforeStart();
 
-    report("validating", "Preparing clone");
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
+    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder || null;
+    let vanillaLocCachePath: string | null = null;
+    if (dataFolder) {
+      const cache = await getVanillaLocCache([nodePath.join(dataFolder, "local_en.pack")]);
+      vanillaLocCachePath = cache?.path ?? null;
+      if (isCanceled()) return canceledBeforeStart();
     }
+    // Rust does not check the index's identity, so it only gets an index that is loaded and on disk.
+    let vanillaPackIndexPath: string | null = null;
+    if (await getVanillaPackIndex()) {
+      const indexPath = getVanillaPackIndexFilePath(game);
+      if (fs.existsSync(indexPath)) vanillaPackIndexPath = indexPath;
+    }
+    if (isCanceled()) return canceledBeforeStart();
 
-    const timestamp = format(new Date(), "ddMMyy_HHmmss");
-    const packedFileBaseName =
-      DBCloneSaveOptions.savePackedFileName != "" ? DBCloneSaveOptions.savePackedFileName : `dbclone_${timestamp}_`;
-
+    const args = buildDbCloneExecuteArgs({
+      packPath,
+      game,
+      schemaPath: getSchemaFilePath(game),
+      dataFolder,
+      dbPackName: gameToPackWithDBTablesName[game],
+      vanillaPackIndexPath,
+      vanillaLocCachePath,
+      nodesNamesToDuplicate,
+      nodeNameToRef,
+      nodeNameToRenameValue,
+      defaultNodeNameToRenameValue,
+      treeData,
+      saveOptions: DBCloneSaveOptions,
+      timestamp: format(new Date(), "ddMMyy_HHmmss"),
+    });
+    const requestId = `db-clone-${randomUUID()}`;
     const commands = createMainCommands();
+
+    unsubscribe = subscribeBackendEvents(createDbCloneProgressListener(requestId, report));
+    cancelTimer = setInterval(() => {
+      if (isCanceled()) getMainBackend().cancel(requestId);
+    }, DB_CLONE_CANCEL_REPEAT_MS);
+
+    let result: DbCloneExecuteResult;
     try {
-      await commands.packOpen({ path: packPath, game: appData.currentGame });
-    } catch {
-      return { ok: false, error: `Could not read selected pack: ${packPath}` };
+      const pending = commands.dbCloneExecute(args, requestId);
+      if (isCanceled()) getMainBackend().cancel(requestId);
+      result = await pending;
+      // Native events and the command's promise travel through different queues; let events that were emitted
+      // before the command returned arrive while the listener is still subscribed.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    } finally {
+      clearInterval(cancelTimer);
+      cancelTimer = undefined;
+      unsubscribe();
+      unsubscribe = undefined;
     }
 
-    const gameFolderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
-    if (!gameFolderPaths || !gameFolderPaths.dataFolder) {
-      return { ok: false, error: "No data folder configured for current game" };
+    const terminal = terminalDbCloneProgress(result);
+    if (terminal) report(terminal);
+    if (result.status !== "done") return { ok: false, error: result.error ?? result.message ?? "Clone failed" };
+    if (args.destination === "memory") {
+      return { ok: true, generatedPackedFiles: rebuildGeneratedPackedFiles(result.generatedFiles ?? []) };
     }
-    const dataPackPath = nodePath.join(gameFolderPaths.dataFolder, gameToPackWithDBTablesName[appData.currentGame]);
-    const isCurrentPackDataPack = nodePath.relative(packPath, dataPackPath) == "";
-
-    const validateOptionalFileName = (value: string, label: string) => {
-      if (value == "") return undefined;
-      if (value.trim() != value) return `${label} cannot start or end with whitespace`;
-      if (value.includes("..")) return `${label} cannot include '..'`;
-      if (hasInvalidFileNameChar(value)) {
-        return `${label} contains invalid characters (< > : " / \\ | ? * or control characters)`;
-      }
-      return undefined;
-    };
-
-    const invalidPackedFileName = validateOptionalFileName(DBCloneSaveOptions.savePackedFileName, "Table base name");
-    if (invalidPackedFileName) {
-      report("error", invalidPackedFileName);
-      return { ok: false, error: invalidPackedFileName };
-    }
-    const invalidPackFileName = validateOptionalFileName(DBCloneSaveOptions.savePackFileName, "Pack file name");
-    if (invalidPackFileName) {
-      report("error", invalidPackFileName);
-      return { ok: false, error: invalidPackFileName };
-    }
-
-    const getCellLookupKey = (tableName: string, columnName: string, value: string) => {
-      return getDBCloneNodeKey({ tableName, columnName, value });
-    };
-
-    const searchPackPathsByTable = new Map<string, Promise<string[]>>();
-    const getSearchPackPaths = (tableName: string) => {
-      let packPaths = searchPackPathsByTable.get(tableName);
-      if (!packPaths) {
-        packPaths = getVanillaPackPathsForDBTable(tableName).then((paths) => [...new Set([packPath, ...paths])]);
-        searchPackPathsByTable.set(tableName, packPaths);
-      }
-      return packPaths;
-    };
-
-    const getTableFilesAcrossSearchPacks = async (
-      tableName: string,
-      selection: { columnName: string; value: string }[],
-    ) => {
-      const sourceFiles = await commands.dbCloneSourceRows({
-        packPaths: await getSearchPackPaths(tableName),
-        game: appData.currentGame,
-        schemaPath: getSchemaFilePath(appData.currentGame),
-        tableName,
-        selection,
-      });
-      return sourceFiles.map((sourceFile) => rehydrateDBCloneSourceFile(sourceFile));
-    };
-
-    const tableColumnValuesCache = new Map<string, Set<string>>();
-    const getExistingValuesForTableColumn = async (tableName: string, columnName: string) => {
-      const cacheKey = `${tableName}|${columnName}`;
-      const existingCache = tableColumnValuesCache.get(cacheKey);
-      if (existingCache) return existingCache;
-
-      const existingValues = new Set<string>();
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return existingValues;
-      }
-      const result = await commands.dbCloneColumnValues({
-        packPaths: await getSearchPackPaths(tableName),
-        game: appData.currentGame,
-        schemaPath: getSchemaFilePath(appData.currentGame),
-        tableName,
-        columnName,
-      });
-      result.values.forEach((value) => existingValues.add(value));
-      tableColumnValuesCache.set(cacheKey, existingValues);
-      return existingValues;
-    };
-
-    interface SavePackedFileDataWithSchema {
-      name: string;
-      schemaFields: AmendedSchemaField[];
-      file_size: number;
-      version?: number;
-      tableSchema: DBVersion;
-    }
-
-    const outputBatches: Omit<SavePackedFileDataWithSchema, "file_size">[] = [];
-
-    const numericIdTables = gameToTablesWithNumericIds[appData.currentGame];
-
-    const getIndirectChildrenNodes = (node: IViewerTreeNodeWithData) => {
-      const getIndirectChildrenNodesIter = (acc: IViewerTreeNodeWithData[], node: IViewerTreeNodeWithData) => {
-        for (const child of node.children as IViewerTreeNodeWithData[]) {
-          if (child.isIndirectRef && !acc.includes(child)) {
-            acc.push(child);
-            acc.push(...getIndirectChildrenNodesIter(acc, child));
-          }
-        }
-
-        return acc;
-      };
-
-      return getIndirectChildrenNodesIter([], node);
-    };
-
-    const nodeRefsToHandle = [] as IViewerTreeNodeWithData[];
-    const nodeRefSet = new Set<string>();
-    const addNodeRefToHandle = (node: IViewerTreeNodeWithData) => {
-      if (shouldIgnoreDBCloneTable(node.tableName)) return false;
-      const key = getCellLookupKey(node.tableName, node.columnName, node.value);
-      if (nodeRefSet.has(key)) return false;
-      nodeRefSet.add(key);
-      nodeRefsToHandle.push(node);
-      return true;
-    };
-
-    const nodesToDuplicate = [] as IViewerTreeNodeWithData[];
-    for (const nodeName of nodesNamesToDuplicate) {
-      const node = nodeNameToRef[nodeName];
-      if (!node || shouldIgnoreDBCloneTable(node.tableName)) continue;
-      nodesToDuplicate.push(node);
-    }
-    if (nodesToDuplicate.length == 0) {
-      const errorMessage = "No cloneable tables selected";
-      report("error", errorMessage);
-      return { ok: false, error: errorMessage };
-    }
-    const selectedNodeLookupKeys = new Set(
-      nodesToDuplicate.map((node) => getCellLookupKey(node.tableName, node.columnName, node.value)),
-    );
-    for (const nodeNameToDupe of nodesNamesToDuplicate) {
-      const nodeToDupe = findNodeInTree(treeData, nodeNameToDupe) as IViewerTreeNodeWithData;
-      if (!nodeToDupe) {
-        console.log("CANNOT FIND NODE", nodeNameToDupe);
-        continue;
-      }
-      addNodeRefToHandle(nodeToDupe);
-    }
-
-    const renamedValueGroups = new Map<string, Set<string>>();
-    for (const nodeToDuplicate of nodesToDuplicate) {
-      if (nodeToDuplicate.isIndirectRef) continue;
-
-      const newValue =
-        nodeNameToRenameValue[nodeToDuplicate.name] != null
-          ? nodeNameToRenameValue[nodeToDuplicate.name]
-          : defaultNodeNameToRenameValue[nodeToDuplicate.name];
-
-      if (!newValue || newValue.trim() == "") {
-        const errorMessage = `Missing rename value for ${nodeToDuplicate.name}`;
-        report("error", errorMessage);
-        return { ok: false, error: errorMessage };
-      }
-      if (newValue == nodeToDuplicate.value) {
-        const errorMessage = `Rename value for ${nodeToDuplicate.name} must differ from original key`;
-        report("error", errorMessage);
-        return { ok: false, error: errorMessage };
-      }
-
-      const groupKey = `${nodeToDuplicate.tableName}|${nodeToDuplicate.columnName}`;
-      const valuesInGroup = renamedValueGroups.get(groupKey) ?? new Set<string>();
-      if (valuesInGroup.has(newValue)) {
-        const errorMessage = `Duplicate rename value '${newValue}' for ${nodeToDuplicate.tableName}.${nodeToDuplicate.columnName}`;
-        report("error", errorMessage);
-        return { ok: false, error: errorMessage };
-      }
-      valuesInGroup.add(newValue);
-      renamedValueGroups.set(groupKey, valuesInGroup);
-    }
-
-    report("validating", "Checking key collisions", 0, renamedValueGroups.size);
-    let collisionGroupIndex = 0;
-    for (const [groupKey, valuesToCheck] of renamedValueGroups.entries()) {
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return { ok: false, error: "Canceled" };
-      }
-
-      collisionGroupIndex += 1;
-      const [tableName, columnName] = groupKey.split("|");
-      report("validating", `Checking ${tableName}.${columnName}`, collisionGroupIndex, renamedValueGroups.size);
-
-      const existingValues = await getExistingValuesForTableColumn(tableName, columnName);
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return { ok: false, error: "Canceled" };
-      }
-      for (const valueToCheck of valuesToCheck) {
-        if (existingValues.has(valueToCheck)) {
-          const errorMessage = `Key collision: ${tableName}.${columnName} already contains '${valueToCheck}'`;
-          report("error", errorMessage);
-          return { ok: false, error: errorMessage };
-        }
-      }
-    }
-
-    const DBFieldsReferencedBy = gameToDBFieldsReferencedBy[appData.currentGame];
-    const tableToreferencedColumns = gameToReferences[appData.currentGame];
-    const queryReverseReferences = createDBCloneReverseReferenceQuery(packPath);
-
-    report("discovering_indirect", "Discovering indirect references", 0, nodeRefsToHandle.length);
-    const indirectSearchQueue = [...nodeRefsToHandle];
-    const processedIndirectNodes = new Set<string>();
-    while (indirectSearchQueue.length > 0) {
-      const currentNode = indirectSearchQueue.shift();
-      if (!currentNode) continue;
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return { ok: false, error: "Canceled" };
-      }
-
-      const nodeKey = getCellLookupKey(currentNode.tableName, currentNode.columnName, currentNode.value);
-      if (processedIndirectNodes.has(nodeKey)) continue;
-      processedIndirectNodes.add(nodeKey);
-      report(
-        "discovering_indirect",
-        `Processing ${currentNode.tableName}.${currentNode.columnName}`,
-        processedIndirectNodes.size,
-        Math.max(processedIndirectNodes.size, processedIndirectNodes.size + indirectSearchQueue.length),
-      );
-
-      const references = DBFieldsReferencedBy[currentNode.tableName]?.[currentNode.columnName];
-      if (!references || references.length == 0) continue;
-
-      for (const [refTableName, refTableColumnName] of references) {
-        if (shouldIgnoreDBCloneTable(refTableName)) continue;
-        const indirectTargets = await queryReverseReferences(refTableName, refTableColumnName, currentNode.value);
-
-        for (const { targetColumn: columnName, value } of indirectTargets) {
-          const newIndirectNode = {
-            name: `${refTableName} ${columnName} : ${value}`,
-            children: [],
-            tableName: refTableName,
-            columnName,
-            value,
-            isIndirectRef: true,
-          } as IViewerTreeNodeWithData;
-          const newIndirectNodeKey = getCellLookupKey(
-            newIndirectNode.tableName,
-            newIndirectNode.columnName,
-            newIndirectNode.value,
-          );
-          if (!selectedNodeLookupKeys.has(newIndirectNodeKey)) continue;
-          if (addNodeRefToHandle(newIndirectNode)) {
-            indirectSearchQueue.push(newIndirectNode);
-          }
-        }
-      }
-    }
-
-    type CellEdit = { cell: AmendedSchemaField; fieldType: SCHEMA_FIELD_TYPE; value: string };
-    const coerceCellValue = (fieldType: SCHEMA_FIELD_TYPE, value: string): string => {
-      switch (fieldType) {
-        case "Boolean":
-          return String((value === "true" ? 1 : value === "false" ? 0 : Number(value)) & 0xff);
-        case "I16":
-          return String((Number(value) << 16) >> 16);
-        case "I32":
-        case "ColourRGB":
-          return String(Number(value) | 0);
-        case "I64":
-          return BigInt.asIntN(64, BigInt(value)).toString();
-        case "F32":
-        case "F64": {
-          const number = Number(value);
-          return Object.is(number, -0) ? "-0" : String(number);
-        }
-        default:
-          return value;
-      }
-    };
-    const encodeCloneCells = async (edits: CellEdit[]) => {
-      if (!edits.length) return;
-      const encoded = await commands.dbCloneEncodeCells({
-        cells: edits.map(({ fieldType, value }) => ({ fieldType, value: coerceCellValue(fieldType, value) })),
-      });
-      edits.forEach(({ cell }, index) => {
-        cell.fields = [{ type: "Buffer", val: Buffer.from(encoded[index], "base64") }];
-      });
-    };
-    const DBFieldsThatReference = gameToDBFieldsThatReference[appData.currentGame];
-    const originalValueLookup = {} as Record<string, Record<string, Record<string, string>>>;
-
-    const newNodesToDuplicate = [] as IViewerTreeNodeWithData[];
-    const newNodesToDuplicateSet = new Set<string>();
-    const occupiedNumericIdsByTable = new Map<string, Set<string>>();
-    const emittedSourceRows = new Map<string, Set<string>>();
-
-    const handleRefs = async (
-      nodeRefsToHandle: IViewerTreeNodeWithData[],
-      nodesToDuplicate: IViewerTreeNodeWithData[],
-    ) => {
-      const renameValueByCellKey = buildDBCloneDirectRenameMap(
-        nodesToDuplicate,
-        nodeNameToRenameValue,
-        defaultNodeNameToRenameValue,
-      );
-
-      const renames = Array.from(renameValueByCellKey, ([key, replacement]) => {
-        const [tableName, columnName, original] = JSON.parse(key) as DBCell;
-        return { tableName, columnName, original, replacement };
-      });
-
-      const tableNamesToHandle = Array.from(
-        new Set(
-          nodeRefsToHandle.map((node) => node.tableName).filter((tableName) => !shouldIgnoreDBCloneTable(tableName)),
-        ),
-      );
-
-      for (let tableIndex = 0; tableIndex < tableNamesToHandle.length; tableIndex++) {
-        if (isCanceled()) {
-          report("canceled", "Canceled");
-          return { canceled: true as const };
-        }
-
-        const tableName = tableNamesToHandle[tableIndex];
-        report("cloning", `Cloning ${tableName}`, tableIndex + 1, tableNamesToHandle.length);
-        const referencesForCurrentTable = DBFieldsThatReference[tableName];
-        const selection = nodeRefsToHandle
-          .filter((node) => node.tableName === tableName)
-          .map((node) => ({ columnName: node.columnName, value: node.value }));
-        const packedFiles = await getTableFilesAcrossSearchPacks(tableName, selection);
-
-        let seen = emittedSourceRows.get(tableName);
-        if (!seen) {
-          seen = new Set();
-          emittedSourceRows.set(tableName, seen);
-        }
-        const plannedFiles = await commands.dbCloneRewriteRows({
-          tableName,
-          files: packedFiles.map(({ tableSchema, rows }) => {
-            const columns = tableSchema.fields.map((field) => field.name);
-            return {
-              columns,
-              references: columns.map((column): [string, string] | null => {
-                const reference = referencesForCurrentTable?.[column];
-                return reference && reference.length >= 2 ? [reference[0], reference[1]] : null;
-              }),
-              identityColumns: [
-                ...(tableToreferencedColumns[tableName] ?? []),
-                ...tableSchema.fields.filter((field) => field.is_key).map((field) => field.name),
-              ],
-              rows: rows.map((row) => row.map((cell) => cell.resolvedKeyValue)),
-            };
-          }),
-          renames,
-          seenIdentities: [...seen],
-        });
-        const numericIdFieldName = numericIdTables[tableName];
-        const numericIdFieldIndexes = packedFiles.map(({ tableSchema }) =>
-          tableSchema.fields.reduce(
-            (lastIndex, field, index) => (field.name === numericIdFieldName ? index : lastIndex),
-            -1,
-          ),
-        );
-        const numericIdTypes = packedFiles.flatMap(({ tableSchema }, fileIndex) => {
-          const field = tableSchema.fields[numericIdFieldIndexes[fileIndex]];
-          if (!field) return [];
-          return plannedFiles[fileIndex].flatMap(({ sourceIdentity }) =>
-            sourceIdentity == null ? [] : [field.field_type],
-          );
-        });
-        let allocatedIds: string[] = [];
-        if (numericIdFieldName != null && numericIdTypes.length > 0) {
-          let occupiedIds = occupiedNumericIdsByTable.get(tableName);
-          if (!occupiedIds) {
-            occupiedIds = new Set(await getExistingValuesForTableColumn(tableName, numericIdFieldName));
-            occupiedNumericIdsByTable.set(tableName, occupiedIds);
-          }
-          const ids = await commands.dbCloneAllocateIds({
-            tableName,
-            columnName: numericIdFieldName,
-            fieldTypes: numericIdTypes,
-            occupied: [...occupiedIds],
-          });
-          allocatedIds = ids.map(({ value, collisionKey }) => {
-            occupiedIds.add(collisionKey);
-            return value;
-          });
-        }
-        let nextId = 0;
-        for (const [fileIndex, packedFile] of packedFiles.entries()) {
-          const { rows } = packedFile;
-          const rowsToSave = [] as AmendedSchemaField[][];
-          const edits: CellEdit[] = [];
-
-          const numericIdFieldIndex = numericIdFieldIndexes[fileIndex];
-          const numericIdField = packedFile.tableSchema.fields[numericIdFieldIndex];
-          for (const { rowIndex, changes, sourceIdentity } of plannedFiles[fileIndex]) {
-            const row = rows[rowIndex];
-            const clonedRow = row.map((cell) => ({ ...cell }));
-            for (const { columnIndex, value, propagated } of changes) {
-              const cell = row[columnIndex];
-              originalValueLookup[tableName] = originalValueLookup[tableName] ?? {};
-              originalValueLookup[tableName][cell.name] = originalValueLookup[tableName][cell.name] ?? {};
-              originalValueLookup[tableName][cell.name][cell.resolvedKeyValue] = value;
-
-              if (propagated) {
-                const newNodeLookupKey = getCellLookupKey(tableName, cell.name, cell.resolvedKeyValue);
-                if (!newNodesToDuplicateSet.has(newNodeLookupKey)) {
-                  const newNode: IViewerTreeNodeWithData = {
-                    name: `${tableName} ${cell.name} : ${cell.resolvedKeyValue}`,
-                    children: [],
-                    isIndirectRef: false,
-                    tableName,
-                    columnName: cell.name,
-                    value: cell.resolvedKeyValue,
-                  };
-                  newNodesToDuplicateSet.add(newNodeLookupKey);
-                  newNodesToDuplicate.push(newNode);
-                  if (!nodeNameToRenameValue[newNode.name]) nodeNameToRenameValue[newNode.name] = value;
-                }
-              }
-
-              const target = clonedRow[columnIndex];
-              edits.push({ cell: target, fieldType: packedFile.tableSchema.fields[columnIndex].field_type, value });
-              target.resolvedKeyValue = value;
-            }
-
-            // Duplicates still propagate changes into the second pass.
-            if (sourceIdentity == null) continue;
-            seen.add(sourceIdentity);
-
-            if (numericIdField) {
-              const field = clonedRow[numericIdFieldIndex];
-              const value = allocatedIds[nextId++];
-              edits.push({ cell: field, fieldType: numericIdField.field_type, value });
-              field.resolvedKeyValue = value;
-            }
-
-            rowsToSave.push(clonedRow);
-          }
-
-          await encodeCloneCells(edits);
-          if (rowsToSave.length > 0) {
-            outputBatches.push({
-              name: `db\\${tableName}\\${packedFileBaseName}`,
-              schemaFields: rowsToSave.flat(),
-              version: packedFile.version,
-              tableSchema: packedFile.tableSchema,
-            });
-          }
-        }
-      }
-
-      return { canceled: false as const };
-    };
-
-    const firstPassResult = await handleRefs(nodeRefsToHandle, nodesToDuplicate);
-    if (firstPassResult.canceled) return { ok: false, error: "Canceled" };
-
-    const indirectRefsToHandle = [] as IViewerTreeNodeWithData[];
-    const indirectRefsToHandleSet = new Set<string>();
-    for (const node of nodeRefsToHandle.filter((node) => node.isIndirectRef)) {
-      const indirectChildren = getIndirectChildrenNodes(node);
-      for (const indirectChild of indirectChildren) {
-        const indirectChildNode = indirectChild as IViewerTreeNodeWithData;
-        if (shouldIgnoreDBCloneTable(indirectChildNode.tableName)) continue;
-        const key = getCellLookupKey(
-          indirectChildNode.tableName,
-          indirectChildNode.columnName,
-          indirectChildNode.value,
-        );
-        if (!selectedNodeLookupKeys.has(key)) continue;
-        if (indirectRefsToHandleSet.has(key)) continue;
-        indirectRefsToHandleSet.add(key);
-        indirectRefsToHandle.push(indirectChildNode);
-      }
-    }
-
-    if (indirectRefsToHandle.length > 0) {
-      const secondPassResult = await handleRefs(indirectRefsToHandle, newNodesToDuplicate);
-      if (secondPassResult.canceled) return { ok: false, error: "Canceled" };
-    }
-
-    const outputGroups = outputBatches.length
-      ? await commands.dbCloneGroupOutput({
-          batches: outputBatches.map(({ name, version, tableSchema, schemaFields }) => ({
-            name,
-            version: version ?? null,
-            columnCount: tableSchema.fields.length,
-            cellCount: schemaFields.length,
-            cellBytes: schemaFields.reduce((size, cell) => {
-              const bytes = cell.fields[0]?.val;
-              return size + (Buffer.isBuffer(bytes) ? bytes.length : 0);
-            }, 0),
-          })),
-        })
-      : [];
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
-    }
-    const dbOutput = outputGroups.map(({ batchIndexes, fileSize, rowCount }) => ({
-      file: {
-        ...outputBatches[batchIndexes[0]],
-        schemaFields: batchIndexes.flatMap((index) => outputBatches[index].schemaFields),
-        file_size: fileSize,
-      },
-      rowCount,
-    }));
-    outputBatches.length = 0;
-
-    const localizationFiles: DbCloneLocalizationFile[] = [];
-    report("localizing", "Generating localization keys", 0, dbOutput.length);
-
-    for (const [tableIndex, { file: packedFile }] of dbOutput.entries()) {
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return { ok: false, error: "Canceled" };
-      }
-      report("localizing", "Generating localization keys", tableIndex + 1, dbOutput.length);
-      const tableName = getDBNameFromString(packedFile.name);
-      const { tableSchema, schemaFields } = packedFile;
-      if (!tableName || !tableSchema.localised_fields?.length) continue;
-
-      const referencedColumns = tableToreferencedColumns[tableName] ?? [];
-      const fallbackKey =
-        (referencedColumns.length === 1 ? referencedColumns[0] : undefined) ||
-        tableSchema.fields.find((field) => field.is_key)?.name;
-      const fallbackIndex = tableSchema.fields.findIndex((field) => field.name === fallbackKey);
-      const keyIndexes = tableSchema.localised_key_order?.length
-        ? tableSchema.localised_key_order
-        : fallbackIndex >= 0
-          ? [fallbackIndex]
-          : [];
-      const keyColumnRewrites = keyIndexes.map((index) => {
-        const column = tableSchema.fields[index];
-        if (!column) throw new Error(`Invalid localization key column ${index} for ${tableName}`);
-        const rewrites = originalValueLookup[tableName]?.[column.name];
-        return rewrites ? Object.entries(rewrites) : null;
-      });
-      const rows = chunkSchemaIntoRows(schemaFields, tableSchema) as AmendedSchemaField[][];
-      localizationFiles.push({
-        tableName,
-        fields: tableSchema.localised_fields.map((field) => field.name),
-        keyColumnRewrites,
-        rows: rows.map((row) => keyIndexes.map((index) => row[index].resolvedKeyValue)),
-      });
-    }
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
-    }
-
-    const dataPath = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    if (!dataPath) return { ok: false, error: "No data folder configured for current game" };
-
-    const localePath = nodePath.join(dataPath, "local_en.pack");
-    const cache = await getVanillaLocCache([localePath]);
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
-    }
-
-    const locName = `text\\db\\${packedFileBaseName}.loc`;
-    const isMemory = DBCloneSaveOptions.destination == "memory";
-    report("localizing", "Building localization rows");
-    const { encoded: encodedLoc, previewRows } = await commands.dbCloneBuildLocalization({
-      files: localizationFiles,
-      sources: {
-        game: appData.currentGame,
-        vanillaPackPath: localePath,
-        vanillaCachePath: cache?.path ?? null,
-        selectedPackPath: isCurrentPackDataPack ? null : packPath,
-      },
-      includePreviewRows: isMemory,
-    });
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
-    }
-    if (!encodedLoc) return { ok: false, error: "Could not read locale packs for localization keys" };
-
-    const packFileBaseName =
-      DBCloneSaveOptions.savePackFileName != "" ? DBCloneSaveOptions.savePackFileName : `dbclone_${timestamp}`;
-
-    if (isMemory) {
-      report("writing", "Preparing generated rows for the Buildings tab");
-      const locBytes = Buffer.from(encodedLoc.bytesBase64, "base64");
-      const locFields = previewRows.flatMap(([key, text], rowIndex) => {
-        const values = [key, text, "false"];
-        const offsets = encodedLoc.rowCellOffsets[rowIndex];
-        return LocFields.map((field, column): AmendedSchemaField => ({
-          name: field.name,
-          resolvedKeyValue: values[column],
-          type: "Buffer",
-          fields: [{ type: "Buffer", val: locBytes.subarray(offsets[column], offsets[column + 1]) }],
-          isKey: field.is_key,
-        }));
-      });
-      const locFile: SavePackedFileDataWithSchema = {
-        name: locName,
-        schemaFields: locFields,
-        file_size: locBytes.length,
-        version: 1,
-        tableSchema: LocVersion,
-      };
-      const generatedPackedFiles = [...dbOutput.map(({ file }) => file), locFile].map(
-        (packedFile) =>
-          ({
-            ...packedFile,
-            start_pos: -1,
-          }) as PackedFile,
-      );
-      report("done", "Generated rows are ready in the Buildings tab");
-      return { ok: true, generatedPackedFiles };
-    }
-
-    const newPackPath = nodePath.join(dataPath, `${packFileBaseName}.pack`);
-    if (isCanceled()) {
-      report("canceled", "Canceled");
-      return { ok: false, error: "Canceled" };
-    }
-    report("writing", "Writing pack file");
-    await commands.dbCloneWrite({
-      path: newPackPath,
-      game: appData.currentGame,
-      append: DBCloneSaveOptions.isAppendSave,
-      dbFiles: dbOutput.map(({ file, rowCount }) => ({
-        name: file.name,
-        version: file.version ?? null,
-        rowCount,
-        cellsBase64: Buffer.concat(file.schemaFields.map((cell) => cell.fields[0].val as Buffer)).toString("base64"),
-      })),
-      files: [{ name: locName, bytesBase64: encodedLoc.bytesBase64 }],
-    });
-    if (isCanceled()) {
-      report("canceled", "Canceled after write started");
-      return { ok: false, error: "Canceled (too late to stop writing)" };
-    }
-    report("done", "Clone completed");
-    return { ok: true, outputPackPath: newPackPath };
+    return { ok: true, outputPackPath: result.outputPackPath ?? undefined };
   } catch (e) {
     console.log(e);
-    executionContext?.report?.({
-      stage: "error",
-      message: e instanceof Error ? e.message : String(e),
-    });
+    if (cancelTimer) clearInterval(cancelTimer);
+    unsubscribe?.();
+    report({ stage: "error", message: e instanceof Error ? e.message : String(e) });
     return { ok: false, error: describeDBCloneSaveError(e) };
   }
 }

@@ -249,32 +249,25 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
       try {
         const { api, source } = await makeViewer(dir, 2);
         const { createMainCommands } = await import("../../src/backend/main");
+        // The clone reads the schema file only: the references are in the file, and `names_tables.id` is one of the
+        // game's numeric-ID columns.
+        const cloneTable = { dbName: "names_tables" };
+        const clonePath = "db\\names_tables\\data";
         const cloneSchema: DBVersion = {
           ...schema,
           fields: [
-            ...schema.fields,
+            keyField,
+            { ...keyField, name: "id", field_type: "I32", is_key: false },
             { ...keyField, name: "exact", field_type: "I64", is_key: false },
-            { ...keyField, name: "linked", is_key: false },
+            { ...keyField, name: "linked", is_key: false, is_reference: ["names", "key"] },
           ],
           localised_fields: ["label", "blank"].map((name) => ({ ...keyField, name })),
           localised_key_order: [0],
         };
         await fs.writeFile(
           state.schemaPath,
-          await compress(Buffer.from(JSON.stringify({ definitions: { [table.dbName]: [cloneSchema] } }))),
+          await compress(Buffer.from(JSON.stringify({ definitions: { [cloneTable.dbName]: [cloneSchema] } }))),
         );
-        const {
-          DBNameToDBVersions,
-          gameToReferences,
-          gameToDBFieldsReferencedBy,
-          gameToDBFieldsThatReference,
-          gameToTablesWithNumericIds,
-        } = await import("../../src/schema");
-        DBNameToDBVersions.wh3[table.dbName] = [cloneSchema];
-        gameToReferences.wh3[table.dbName] = ["key"];
-        gameToDBFieldsReferencedBy.wh3[table.dbName] = {};
-        gameToDBFieldsThatReference.wh3[table.dbName] = { linked: [table.dbName, "key"] };
-        gameToTablesWithNumericIds.wh3[table.dbName] = "amount";
         const metadata = {
           game: "wh3" as const,
           byteMask: 3,
@@ -310,14 +303,14 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
             ]),
           });
         const sourceLoc = "text\\db\\source.loc";
-        const labelKey = "viewer_ipc_label_row_0";
-        const blankKey = "viewer_ipc_blank_row_0";
-        const modSurrogateKey = "viewer_ipc_\ud800";
-        const vanillaSurrogatePairKey = "viewer_ipc_😀";
+        const labelKey = "names_label_row_0";
+        const blankKey = "names_blank_row_0";
+        const modSurrogateKey = "names_\ud800";
+        const vanillaSurrogatePairKey = "names_😀";
         await writeRawPack(
           source,
           [
-            { name: tablePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) },
+            { name: clonePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) },
             {
               name: sourceLoc,
               buffer: locBytes(sourceLoc, [blankKey, "Earlier"], [blankKey, ""], [modSurrogateKey, "Mod \ud800"]),
@@ -327,7 +320,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         );
         await writeRawPack(
           path.join(dir, "db.pack"),
-          [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42], ["row_0", 420]) }],
+          [{ name: clonePath, buffer: dbBytes(["vanilla_taken", 42], ["row_0", 420]) }],
           metadata,
         );
         const originalLabel = "Original label é";
@@ -349,9 +342,9 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         );
 
         const node: IViewerTreeNodeWithData = {
-          name: `${table.dbName} key : row_0`,
+          name: `${cloneTable.dbName} key : row_0`,
           children: [],
-          tableName: table.dbName,
+          tableName: cloneTable.dbName,
           columnName: "key",
           value: "row_0",
         };
@@ -371,13 +364,13 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           });
         expect(await clone("vanilla_taken", "memory")).toMatchObject({
           ok: false,
-          error: `Key collision: ${table.dbName}.key already contains 'vanilla_taken'`,
+          error: `Key collision: ${cloneTable.dbName}.key already contains 'vanilla_taken'`,
         });
         const memory = await clone("renamed", "memory");
-        const outputDb = `db\\${table.dbName}\\cloned`;
+        const outputDb = `db\\${cloneTable.dbName}\\cloned`;
         const outputLoc = "text\\db\\cloned.loc";
-        const renamedLoc = "viewer_ipc_label_renamed";
-        const renamedBlank = "viewer_ipc_blank_renamed";
+        const renamedLoc = "names_label_renamed";
+        const renamedBlank = "names_blank_renamed";
         expect(memory).toMatchObject({ ok: true });
         const expectNewId = (value: number) => {
           expect(Number.isInteger(value)).toBe(true);
@@ -448,7 +441,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         const buildArgs = {
           files: [
             {
-              tableName: table.dbName,
+              tableName: cloneTable.dbName,
               fields: ["label", "blank"],
               keyColumnRewrites: [[["row_0", "renamed"]] as [string, string][]],
               rows: [["renamed"]],

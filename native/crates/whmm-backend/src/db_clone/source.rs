@@ -1,5 +1,6 @@
 //! Source side of DB Clone: selected source rows, column values, forward rows and reverse references.
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -405,26 +406,38 @@ pub(crate) fn reverse_refs(
     target_columns: &[String],
     value: &[u16],
 ) -> Result<Vec<DbCloneReverseRef>, CommandError> {
-    let Some(selected_path) = pack_paths.first() else { return Ok(Vec::new()) };
-    // The selected pack is authoritative: the UI's existing missing-pack behavior is an empty result.
-    let selected = match shared.packs.open(selected_path, game) {
-        Ok(pack) => pack,
-        Err(_) => return Ok(Vec::new()),
-    };
+    let Some(packs) = open_reverse_packs(shared, game, pack_paths) else { return Ok(Vec::new()) };
     let schema = view_schema(schema_path)?;
+    reverse_refs_in(&packs, &schema, table_name, reverse_ref_column, target_columns, value)
+}
+
+/// The packs of a reverse lookup in order: the selected pack must open (a missing one is an empty result, `None`),
+/// the others are skipped when they cannot be opened. `db_clone_execute` opens them once per table and run.
+pub(crate) fn open_reverse_packs(shared: &Shared, game: PackGame, pack_paths: &[String]) -> Option<Vec<Arc<OpenPack>>> {
+    let selected = shared.packs.open(pack_paths.first()?, game).ok()?;
     let mut packs = vec![selected];
     for path in pack_paths.iter().skip(1) {
         if let Ok(pack) = shared.packs.open(path, game) { packs.push(pack); }
     }
+    Some(packs)
+}
+
+pub(crate) fn reverse_refs_in(
+    packs: &[Arc<OpenPack>],
+    schema: &ViewSchema,
+    table_name: &str,
+    reverse_ref_column: &str,
+    target_columns: &[String],
+    value: &[u16],
+) -> Result<Vec<DbCloneReverseRef>, CommandError> {
     let Some(versions) = schema.tables.get(table_name) else { return Ok(Vec::new()) };
     let target_units = value.to_vec();
     let mut result = Vec::new();
     let mut seen = HashSet::<(String, Vec<u16>)>::new();
     for pack in packs {
-        for (index, entry) in pack.sorted() {
-            let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != table_name { continue; }
-            let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+        for &index in pack.db_entries(table_name) {
+            let db_name = table_name;
+            let data = pack.table((index, schema.revision), || read_db_table(pack, index, db_name, schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
             // The GUI's amended schema map keeps the last duplicate field name.

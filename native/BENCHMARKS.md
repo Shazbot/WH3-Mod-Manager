@@ -428,3 +428,22 @@ Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All
 
 Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All 2,802 occupied `unit` keys and rows for 16 selected keys matched, including the encoded cells. TypeScript took 192.28 ms to parse and collect both results. Rust took 85.10 ms through the addon. Run `test/dbCloneSourceRows.node.test.ts` with `WHMM_FIDELITY=1`.
 
+## DB Clone execution wiring (S4d-16b)
+
+Windows, installed WH3, `executeDBDuplication` with the same saved tree and selection in three trees: the original TypeScript (`74412197`), the pre-wiring HEAD (`34f4fa43`, many small commands) and the new single `db_clone_execute` call. Opt-in: `WHMM_BENCH=1`, `test/dbCloneExecuteBench.node.test.ts` (case from a parity dump, one process per run). Cold is the first run of a new process (caches already on disk in a temp userData, nothing open in memory); warm is the next three runs of that process. 5 processes per row (5 cold, 15 warm); medians with min to max in ms. Small: `vanilla.effects`, 1 selected node, 3 rows, with localisation. Large: `vanilla.units` direct plus indirect, 600 selected nodes, 1,137 rows in 48 files, with localisation. Pack runs write to a temp data folder of hard links to the vanilla packs, never to the game folder.
+
+| Case, destination | Run | Original TS | Pre-wiring HEAD | New |
+| --- | --- | --- | --- | --- |
+| small, memory | cold | 823 (790 to 872) | 280 (260 to 282) | 276 (256 to 328) |
+| small, memory | warm | 166 (145 to 256) | 59 (56 to 66) | 19 (16 to 33) |
+| small, pack | cold | 864 (844 to 940) | 272 (259 to 290) | 274 (260 to 284) |
+| small, pack | warm | 172 (160 to 187) | 60 (58 to 77) | 22 (20 to 24) |
+| large, memory | cold | 3,624 (3,475 to 3,951) | 14,281 (14,142 to 15,969) | 862 (838 to 902) |
+| large, memory | warm | 1,543 (1,439 to 1,756) | 13,682 (13,486 to 14,352) | 349 (336 to 406) |
+| large, pack | cold | 3,720 (3,415 to 4,015) | 14,406 (14,263 to 15,189) | 856 (779 to 910) |
+| large, pack | warm | 1,632 (1,489 to 1,796) | 13,978 (13,741 to 14,977) | 336 (310 to 435) |
+
+Backend calls and bytes (per run, from a wrapper around the backend's `command` in the harness): the original makes none; the pre-wiring HEAD makes 63 calls (21 KB sent, 410 KB received) for the small case and 15,474 (6.9 MB sent, 5.4 MB received) for the large one; the new version makes 1 call (1.7 KB and 5.5 KB small; 3.0 MB sent and 2.3 MB received large, memory; 118 bytes received for a pack). Longest event-loop gap during a run, median: small 3 to 4 ms warm and about 80 ms cold (original TS: 33 ms to 697 ms), large 25 ms warm and 92 ms cold (original TS: up to 3.5 s on a pack write, 0 ms warm elsewhere because it runs synchronously between timer ticks). Peak RSS of the process: small 270 MB (original 427 to 507 MB), large 460 to 500 MB (original 1.07 to 1.6 GB).
+
+Measured: the whole `executeDBDuplication` call including the cache preparation in main (loc cache, vanilla index), the argument build (the tree clone happens before the clock starts), the command, and the result rebuild. Not measured: tree building, IPC to the renderer, the dialog. The first version of the new call took 10.4 s warm on the large case; the benchmark showed the cause (a reverse-reference index cache of 16 columns that 600 nodes overflowed) and the numbers above are after the fix, see `docs/NATIVE.md` S4d-16b. An earlier cold run with caches rebuilt in every process (about 8 s for the vanilla pack index) is not representative and was dropped.
+

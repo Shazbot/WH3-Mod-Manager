@@ -112,8 +112,8 @@ struct TableCache {
     cost: usize,
 }
 
-const REVERSE_REF_CACHE_CAP: usize = 32 * 1024 * 1024;
-const REVERSE_REF_CACHE_ENTRIES: usize = 16;
+const REVERSE_REF_CACHE_CAP: usize = 128 * 1024 * 1024;
+const REVERSE_REF_CACHE_ENTRIES: usize = 256;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct ReverseRefIndexKey(pub(crate) usize, pub(crate) u64, pub(crate) String);
@@ -176,6 +176,7 @@ pub(crate) struct OpenPack {
     order: Vec<usize>,
     cache: Mutex<TableCache>,
     reverse_ref_cache: Mutex<ReverseRefIndexCache>,
+    db_tables: OnceLock<HashMap<String, Vec<usize>>>,
 }
 
 impl OpenPack {
@@ -185,7 +186,7 @@ impl OpenPack {
         let mut order: Vec<usize> = (0..reader.index().entries.len()).collect();
         let entries = &reader.index().entries;
         order.sort_by(|a, b| compare_packed_file_names(&entries[*a].name, &entries[*b].name));
-        Ok(Self { path: path.to_string(), game, stamp, reader, order, cache: Mutex::new(TableCache::default()), reverse_ref_cache: Mutex::new(ReverseRefIndexCache::default()) })
+        Ok(Self { path: path.to_string(), game, stamp, reader, order, cache: Mutex::new(TableCache::default()), reverse_ref_cache: Mutex::new(ReverseRefIndexCache::default()), db_tables: OnceLock::new() })
     }
 
     pub(crate) fn entries(&self) -> &[PackEntry] {
@@ -197,6 +198,20 @@ impl OpenPack {
     /// `(entry index, entry)` in name order.
     pub(crate) fn sorted(&self) -> impl DoubleEndedIterator<Item = (usize, &PackEntry)> {
         self.order.iter().map(|i| (*i, &self.entries()[*i]))
+    }
+
+    /// The entry indexes of the table's files (`db\<table>\<file>`) in name order, from an index built on first use.
+    pub(crate) fn db_entries(&self, table: &str) -> &[usize] {
+        let map = self.db_tables.get_or_init(|| {
+            let mut map: HashMap<String, Vec<usize>> = HashMap::new();
+            for (index, entry) in self.sorted() {
+                if let Some(("db", name, _)) = parse_db_table_path(&entry.name) {
+                    map.entry(name.to_string()).or_default().push(index);
+                }
+            }
+            map
+        });
+        map.get(table).map_or(&[], Vec::as_slice)
     }
 
     pub(crate) fn names(&self) -> Vec<String> {

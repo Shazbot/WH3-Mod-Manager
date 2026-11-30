@@ -26,12 +26,12 @@ use super::output::{db_file_payload, encode_cell_text, group_output, write_outpu
 use super::refs::{is_ignored_table, numeric_id_column};
 use super::rewrite::{rewrite_file, DbCloneRename, FileShape, RenameIndex};
 use super::routing::{join_path, same_path, vanilla_pack_paths};
-use super::source::{column_values, reverse_refs, source_rows, SourceCell};
+use super::source::{column_values, open_reverse_packs, reverse_refs_in, source_rows, SourceCell};
 use crate::backend::Shared;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
 use crate::pack_view::{JsTextOwned, ViewSchema};
-use crate::packs::{base64, game_of, parse_db_table_path, view_schema};
+use crate::packs::{base64, game_of, parse_db_table_path, view_schema, OpenPack};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Wire types
@@ -467,6 +467,7 @@ pub(crate) fn execute_db_clone(shared: &Shared, args: &DbCloneExecuteArgs, repor
         data_folder: args.data_folder.as_deref().filter(|folder| !folder.is_empty()),
         search_paths: HashMap::new(),
         existing: HashMap::new(),
+        reverse_packs: HashMap::new(),
         rename_values: args.rename_values.iter().map(|[name, value]| (name.0.clone(), value.0.clone())).collect(),
         default_rename_values: args.default_rename_values.iter().map(|[name, value]| (name.0.clone(), value.0.clone())).collect(),
         node_refs: Vec::new(),
@@ -498,6 +499,8 @@ struct Run<'a> {
     search_paths: HashMap<String, Rc<Vec<String>>>,
     /// `tableColumnValuesCache`.
     existing: HashMap<(String, String), Rc<HashSet<Vec<u16>>>>,
+    /// The opened packs of each table's reverse lookups, opened once per run (`None`: the selected pack cannot be read).
+    reverse_packs: HashMap<String, Option<Rc<Vec<Arc<OpenPack>>>>>,
     rename_values: HashMap<Vec<u16>, Vec<u16>>,
     default_rename_values: HashMap<Vec<u16>, Vec<u16>>,
     node_refs: Vec<RefNode>,
@@ -558,10 +561,19 @@ impl Run<'_> {
 
     /// `queryReverseReferences`.
     fn reverse(&mut self, table: &str, reverse_column: &str, value: &[u16]) -> Result<Vec<super::source::DbCloneReverseRef>, Stop> {
-        let paths = self.search_paths(table);
+        let packs = match self.reverse_packs.get(table) {
+            Some(packs) => packs.clone(),
+            None => {
+                let paths = self.search_paths(table);
+                let packs = open_reverse_packs(self.shared, self.game, &paths).map(Rc::new);
+                self.reverse_packs.insert(table.to_string(), packs.clone());
+                packs
+            }
+        };
+        let Some(packs) = packs else { return Ok(Vec::new()) };
         let schema = self.schema.clone();
         let targets = schema.refs().references().get(table).map_or(&[][..], Vec::as_slice);
-        Ok(reverse_refs(self.shared, self.game, &paths, &self.args.schema_path, table, reverse_column, targets, value)?)
+        Ok(reverse_refs_in(&packs, &schema, table, reverse_column, targets, value)?)
     }
 
     /// `addNodeRefToHandle`.

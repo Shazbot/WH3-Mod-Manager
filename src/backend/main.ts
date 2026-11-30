@@ -13,11 +13,12 @@ let knownNames: Set<string> | undefined;
 export type BackendEventListener = (name: string, payloadJson: string) => void;
 
 const eventListeners = new Set<BackendEventListener>();
-/** Events main-process code consumes itself (`getCompatData`'s and `runGlobalSearch`'s progress); they are not sent to windows. */
+/** Events main-process code consumes itself (`getCompatData`'s, `runGlobalSearch`'s and `executeDBDuplication`'s progress); they are not sent to windows. */
 const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "compat_progress",
   "global_search_progress",
   "global_search_results",
+  "db_clone_progress",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */
