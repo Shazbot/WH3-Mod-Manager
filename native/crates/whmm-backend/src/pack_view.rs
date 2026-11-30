@@ -423,7 +423,7 @@ impl Serialize for JsText<'_> {
 }
 
 /// Owned JS UTF-16 text for command results that may contain unpaired surrogates.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct JsTextOwned(pub Vec<u16>);
 
 impl Serialize for JsTextOwned {

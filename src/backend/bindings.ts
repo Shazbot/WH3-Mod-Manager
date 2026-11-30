@@ -695,6 +695,13 @@ export type Culture = {
 	name: string,
 };
 
+/**  A `DBCell` (`[table, column, value]`). */
+export type DbCloneCellRef = {
+	tableName: string,
+	columnName: string,
+	value: string,
+};
+
 export type DbCloneDestination = "pack" | "memory";
 
 export type DbCloneExecuteArgs = {
@@ -796,6 +803,17 @@ export type DbCloneGeneratedFile = {
 
 export type DbCloneGeneratedKind = "db" | "loc";
 
+export type DbCloneIndirectRefsArgs = {
+	packPath: string,
+	game: string,
+	schemaPath: string,
+	dataFolder: string | null,
+	dbPackName: string,
+	vanillaPackIndexPath: string | null,
+	selectedNode: DbCloneCellRef,
+	existingRefs: DbCloneCellRef[],
+};
+
 /**  A non-terminal `DBDuplicationProgress`. `requestId` is the id of the command call. */
 export type DbCloneProgress = {
 	requestId: string | null,
@@ -835,6 +853,28 @@ export type DbCloneSelectedNode = {
 
 export type DbCloneStatus = "done" | "error" | "canceled";
 
+export type DbCloneTreeArgs = {
+	packPath: string,
+	game: string,
+	schemaPath: string,
+	/**  The game's data folder; null (or empty) when none is configured. */
+	dataFolder: string | null,
+	/**  `gameToPackWithDBTablesName`. */
+	dbPackName: string,
+	vanillaPackIndexPath: string | null,
+	/**  `currentDBTableSelection.dbName` / `dbSubname` (an absent subname selects the first physical file). */
+	dbName: string,
+	dbSubname: string | null,
+	/**  `deepCloneTarget`: a root cell when both are >= 0, otherwise a key lookup of the first selected node's value. */
+	row: number,
+	col: number,
+	existingRefs: DbCloneCellRef[],
+	/**  `selectedNodesByName`: only the first one's value is used, and whether the list is empty (indirect start). */
+	selectedNodes: DbCloneCellRef[],
+	/**  `existingTree` as a flat pre-order list; empty when there is none. */
+	existingTree: DbCloneTreeWireNode[],
+};
+
 /**
  *  One node of the clone tree. The tree is sent as a flat pre-order list (every parent before its children), because
  *  a nested tree can be thousands of levels deep and JSON parsers stop at a fixed depth.
@@ -846,6 +886,24 @@ export type DbCloneTreeNode = {
 	value: string,
 	isIndirectRef: boolean,
 	/**  Index of the parent in the list, which must come before this node; null for a root. */
+	parent: number | null,
+};
+
+/**
+ *  One node of a tree as a flat pre-order list (every parent before its children). Unlike `DbCloneTreeNode`
+ *  (the `db_clone_execute` input), `isIndirectRef` can be absent: the TypeScript tree has it unset on direct nodes
+ *  and `false` on an upgraded one.
+ */
+export type DbCloneTreeWireNode = {
+	name: string,
+	tableName: string,
+	columnName: string,
+	value: string,
+	isIndirectRef?: boolean | null,
+	/**
+	 *  Index of the parent in the list, which must come before this node; null for the root (and for every node
+	 *  of an indirect-references result, which has no parents).
+	 */
 	parent: number | null,
 };
 
@@ -2879,7 +2937,9 @@ export const COMMAND_NAMES = [
   "compat_check",
   "db_clone_execute",
   "db_clone_forward_rows",
+  "db_clone_indirect_refs",
   "db_clone_reverse_refs",
+  "db_clone_tree",
   "dev_ticker",
   "esf_map",
   "esf_map_build",
@@ -2953,7 +3013,9 @@ export interface Commands {
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
+  dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
+  dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
@@ -3039,8 +3101,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
+  dbCloneIndirectRefs: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_indirect_refs", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[],
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
+  dbCloneTree: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_tree", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[] | null,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
   esfMap: async (args, requestId) =>

@@ -12,10 +12,13 @@ pub(crate) mod refs;
 mod rewrite;
 mod routing;
 pub(crate) mod source;
+mod tree;
 #[cfg(test)]
 mod execute_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tree_tests;
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
@@ -25,6 +28,7 @@ use crate::registry::Command;
 
 pub use execute::*;
 use source::*;
+pub use tree::*;
 
 /// Reads full partial-table rows and forward matches in sorted pack order, reusing pack-view tables and bounded
 /// single-column row indexes. A successful key search is confined to the first file containing a match.
@@ -44,6 +48,21 @@ pub async fn db_clone_reverse_refs(ctx: CommandContext, args: DbCloneReverseRefs
     backend.clone().spawn_cpu(move || {
         reverse_refs(&backend.shared, game, &args.pack_paths, &args.schema_path, &args.table_name, &args.reverse_ref_column, &args.target_columns, &args.value.0)
     }).await?
+}
+
+/// Builds the reference tree of a DB Clone (`buildDBReferenceTree`) as a flat pre-order list, or null where the
+/// TypeScript returns undefined. Not used by the app yet (S4d-18).
+#[specta::specta]
+pub async fn db_clone_tree(ctx: CommandContext, args: DbCloneTreeArgs) -> Result<Option<Vec<DbCloneTreeWireNode>>, CommandError> {
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || build_tree(&backend.shared, &args)).await?
+}
+
+/// Finds the indirect references of one node (`buildDBIndirectReferences`), in order, as parentless nodes.
+#[specta::specta]
+pub async fn db_clone_indirect_refs(ctx: CommandContext, args: DbCloneIndirectRefsArgs) -> Result<Vec<DbCloneTreeWireNode>, CommandError> {
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || build_indirect_refs(&backend.shared, &args)).await?
 }
 
 /// Reports the non-terminal progress of a run as `db_clone_progress` events and reads the request's cancellation.
@@ -77,5 +96,5 @@ pub async fn db_clone_execute(ctx: CommandContext, args: DbCloneExecuteArgs) -> 
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![db_clone_execute, db_clone_forward_rows, db_clone_reverse_refs]
+    collect_commands![db_clone_execute, db_clone_forward_rows, db_clone_indirect_refs, db_clone_reverse_refs, db_clone_tree]
 }

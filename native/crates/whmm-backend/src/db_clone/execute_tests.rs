@@ -16,20 +16,20 @@ use crate::{Backend, CommandError, EventSink};
 
 const STAMP: &str = "010125_120000";
 
-fn units(text: &str) -> Vec<u16> {
+pub(super) fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-fn entry(name: &str, payload: Vec<u8>) -> Entry {
+pub(super) fn entry(name: &str, payload: Vec<u8>) -> Entry {
     Entry { name: Box::leak(name.to_string().into_boxed_str()), payload }
 }
 
-fn cell(field_type: &str, text: &str) -> Vec<u8> {
+pub(super) fn cell(field_type: &str, text: &str) -> Vec<u8> {
     encode_cell_text(&FieldType::from_name(field_type), &units(text)).unwrap()
 }
 
 /// A version 0 table file; every row is a list of encoded cells.
-fn table(rows: &[Vec<Vec<u8>>]) -> Vec<u8> {
+pub(super) fn table(rows: &[Vec<Vec<u8>>]) -> Vec<u8> {
     let mut out = db_header_bytes(Some(0), rows.len()).unwrap();
     for row in rows {
         for cell in row {
@@ -43,12 +43,12 @@ fn s8(text: &str) -> Vec<u8> {
     cell("StringU8", text)
 }
 
-fn fld(name: &str, field_type: &str, key: bool, reference: Option<(&str, &str)>) -> Value {
+pub(super) fn fld(name: &str, field_type: &str, key: bool, reference: Option<(&str, &str)>) -> Value {
     json!({"name": name, "field_type": field_type, "is_key": key, "default_value": "", "is_filename": false,
            "is_reference": reference.map(|(t, c)| json!([t, c])), "description": "", "ca_order": 0, "is_bitwise": 0, "enum_values": {}})
 }
 
-fn def(fields: Vec<Value>, localised: &[&str], key_order: Option<Vec<i64>>) -> Value {
+pub(super) fn def(fields: Vec<Value>, localised: &[&str], key_order: Option<Vec<i64>>) -> Value {
     let mut version = json!({"version": 0, "fields": fields});
     if !localised.is_empty() {
         version["localised_fields"] = json!(localised.iter().map(|name| json!({"name": name})).collect::<Vec<_>>());
@@ -79,7 +79,7 @@ fn write_schema(dir: &std::path::Path) -> String {
 }
 
 /// A WVPI with one checkpoint: `(path, pack id)` entries and the pack names.
-fn index_bytes(entries: &[(&str, u16)], names: &[&str]) -> Vec<u8> {
+pub(super) fn index_bytes(entries: &[(&str, u16)], names: &[&str]) -> Vec<u8> {
     let identity = r#"{"game":"wh3","dataFolder":"d","manifestSize":1,"manifestMtimeMs":2,"packCount":2}"#;
     let mut sorted: Vec<(&str, u16)> = entries.to_vec();
     sorted.sort();
