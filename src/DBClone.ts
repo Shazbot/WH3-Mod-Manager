@@ -1111,9 +1111,7 @@ export async function executeDBDuplication(
     }
     if (!texts) return { ok: false, error: "Could not read locale packs for localization keys" };
 
-    const locFields = [] as AmendedSchemaField[];
-    const locEdits: CellEdit[] = [];
-
+    const locRows: [string, string][] = [];
     report("localizing", "Building localization rows", 0, localizationKeys.length);
     for (const [locIndex, { output }] of localizationKeys.entries()) {
       if (isCanceled()) {
@@ -1121,45 +1119,44 @@ export async function executeDBDuplication(
         return { ok: false, error: "Canceled" };
       }
       report("localizing", "Building localization rows", locIndex + 1, localizationKeys.length);
-      const text = texts[locIndex];
-      const values = [output, text, "0"];
-      const resolvedValues = [output, text, "false"];
-
-      for (let i = 0; i < LocFields.length; i++) {
-        const locField = LocFields[i];
-
-        const cell: AmendedSchemaField = {
-          name: locField.name,
-          resolvedKeyValue: resolvedValues[i],
-          type: "Buffer",
-          fields: [],
-          isKey: locField.is_key,
-        };
-        locFields.push(cell);
-        locEdits.push({ cell, fieldType: locField.field_type, value: values[i] });
-      }
+      locRows.push([output, texts[locIndex]]);
     }
 
-    await encodeCloneCells(locEdits);
-    const locFileSize = locFields.reduce((size, cell) => {
-      const bytes = cell.fields[0]?.val;
-      return size + (Buffer.isBuffer(bytes) ? bytes.length : 0);
-    }, 0);
-    toSaveWithSchema.push({
-      name: `text\\db\\${packedFileBaseName}.loc`,
-      schemaFields: locFields,
-      file_size: locFileSize + 14,
-      version: 1,
-      tableSchema: LocVersion,
+    const locName = `text\\db\\${packedFileBaseName}.loc`;
+    const isMemory = DBCloneSaveOptions.destination == "memory";
+    const encodedLoc = await commands.dbCloneEncodeLocalization({
+      rows: locRows,
+      includeCellOffsets: isMemory,
     });
-
-    console.log("DONE BEFORE toSave");
+    if (isCanceled()) {
+      report("canceled", "Canceled");
+      return { ok: false, error: "Canceled" };
+    }
 
     const packFileBaseName =
       DBCloneSaveOptions.savePackFileName != "" ? DBCloneSaveOptions.savePackFileName : `dbclone_${timestamp}`;
 
-    if (DBCloneSaveOptions.destination == "memory") {
+    if (isMemory) {
       report("writing", "Preparing generated rows for the Buildings tab");
+      const locBytes = Buffer.from(encodedLoc.bytesBase64, "base64");
+      const locFields = locRows.flatMap(([key, text], rowIndex) => {
+        const values = [key, text, "false"];
+        const offsets = encodedLoc.rowCellOffsets[rowIndex];
+        return LocFields.map((field, column): AmendedSchemaField => ({
+          name: field.name,
+          resolvedKeyValue: values[column],
+          type: "Buffer",
+          fields: [{ type: "Buffer", val: locBytes.subarray(offsets[column], offsets[column + 1]) }],
+          isKey: field.is_key,
+        }));
+      });
+      toSaveWithSchema.push({
+        name: locName,
+        schemaFields: locFields,
+        file_size: locBytes.length,
+        version: 1,
+        tableSchema: LocVersion,
+      });
       const generatedPackedFiles = toSaveWithSchema.map(
         (packedFile) =>
           ({
@@ -1181,10 +1178,13 @@ export async function executeDBDuplication(
       path: newPackPath,
       game: appData.currentGame,
       append: DBCloneSaveOptions.isAppendSave,
-      files: toSaveWithSchema.map((file) => ({
-        name: file.name,
-        bytesBase64: serializePackFileDataToBuffer(file).toString("base64"),
-      })),
+      files: [
+        ...toSaveWithSchema.map((file) => ({
+          name: file.name,
+          bytesBase64: serializePackFileDataToBuffer(file).toString("base64"),
+        })),
+        { name: locName, bytesBase64: encodedLoc.bytesBase64 },
+      ],
     });
     if (isCanceled()) {
       report("canceled", "Canceled after write started");

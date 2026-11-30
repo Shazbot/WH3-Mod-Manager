@@ -76,6 +76,19 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
   }
 };
 
+it.skipIf(!isNative)("encodes empty localization files and rejects oversized cells", () =>
+  withBackend(async (_dir, commands) => {
+    const encoded = await commands.dbCloneEncodeLocalization({ rows: [], includeCellOffsets: true });
+    expect(Buffer.from(encoded.bytesBase64, "base64")).toEqual(
+      Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
+    );
+    expect(encoded.rowCellOffsets).toEqual([]);
+    await expect(
+      commands.dbCloneEncodeLocalization({ rows: [["key", "x".repeat(65536)]], includeCellOffsets: false }),
+    ).rejects.toMatchObject({ code: "INVALID_ARGS" });
+  }),
+);
+
 it.skipIf(!isNative)("plans composite localization keys and preserves duplicate outputs", () =>
   withBackend(async (_dir, commands) => {
     const files = [

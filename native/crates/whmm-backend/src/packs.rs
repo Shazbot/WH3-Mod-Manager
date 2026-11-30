@@ -2155,6 +2155,68 @@ pub async fn db_clone_encode_cells(ctx: CommandContext, args: DbCloneEncodeCells
     ctx.backend().spawn_cpu(move || args.cells.into_iter().map(encode_db_clone_cell).collect()).await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneEncodeLocalizationArgs {
+    #[specta(type = Vec<[String; 2]>)]
+    pub rows: Vec<[JsTextOwned; 2]>,
+    pub include_cell_offsets: bool,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneEncodedLocalization {
+    pub bytes_base64: String,
+    /// Byte offsets of the key, text, tooltip, and end of each row.
+    #[specta(type = Vec<[u32; 4]>)]
+    pub row_cell_offsets: Vec<[usize; 4]>,
+}
+
+#[specta::specta]
+pub async fn db_clone_encode_localization(
+    ctx: CommandContext,
+    args: DbCloneEncodeLocalizationArgs,
+) -> Result<DbCloneEncodedLocalization, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            let rows: Vec<_> = args
+                .rows
+                .into_iter()
+                .map(|[key, text]| {
+                    vec![
+                        CellValue::StringU16(key.0),
+                        CellValue::StringU16(text.0),
+                        CellValue::Boolean(0),
+                    ]
+                })
+                .collect();
+            let bytes = whmm_core::db::encode_loc_table(&rows)
+                .map_err(|error| CommandError::invalid_args(error.to_string()))?;
+            let mut row_cell_offsets = Vec::new();
+            if args.include_cell_offsets {
+                let table = whmm_core::db::parse_loc_table_gui(&bytes)
+                    .map_err(|error| CommandError::internal(error.to_string()))?;
+                row_cell_offsets = table
+                    .rows
+                    .iter()
+                    .map(|row| {
+                        [
+                            row[0].range.start,
+                            row[1].range.start,
+                            row[2].range.start,
+                            row[2].range.end,
+                        ]
+                    })
+                    .collect();
+            }
+            Ok(DbCloneEncodedLocalization {
+                bytes_base64: base64(&bytes),
+                row_cell_offsets,
+            })
+        })
+        .await?
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneRename {
@@ -2670,7 +2732,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_write]
 }
 
 #[cfg(test)]

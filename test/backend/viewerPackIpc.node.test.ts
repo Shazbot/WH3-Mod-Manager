@@ -398,6 +398,10 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           { name: outputDb, values: ["renamed", memoryId, "9007199254740992", "renamed"] },
           { name: outputLoc, values: [renamedLoc, originalLabel, "false", renamedBlank, "", "false"] },
         ]);
+        const expectedLocBytes = locBytes(outputLoc, [renamedLoc, originalLabel], [renamedBlank, ""]);
+        const memoryLoc = memory.generatedPackedFiles!.find(({ name }) => name === outputLoc)!;
+        expect(memoryLoc.file_size).toBe(expectedLocBytes.length);
+        expect(serializePackFileDataToBuffer(memoryLoc)).toEqual(expectedLocBytes);
 
         const destination = path.join(dir, "clone_result.pack");
         expect(await clone("renamed", "pack")).toMatchObject({ ok: true, outputPackPath: destination });
@@ -412,7 +416,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect(savedBytes).toEqual(dbBytes(["renamed", savedId]));
         expect(await readOutput(outputLoc)).toMatchObject({
           found: true,
-          bytesBase64: locBytes(outputLoc, [renamedLoc, originalLabel], [renamedBlank, ""]).toString("base64"),
+          bytesBase64: expectedLocBytes.toString("base64"),
         });
 
         const lookup = {

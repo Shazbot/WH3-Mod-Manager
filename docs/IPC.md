@@ -146,13 +146,13 @@ For a pack destination, `executeDBDuplication` passes its generated DB and LOC f
 
 `executeDBDuplication` reads matching source rows with `db_clone_source_rows` and checks collisions with `db_clone_column_values`. Rust supplies the resolved values and the original cell bytes needed to preserve unchanged fields in the generated file.
 
-`executeDBDuplication` batches changed DB cells and generated LOC cells through `db_clone_encode_cells`. The existing pack and memory results carry those encoded bytes.
+`executeDBDuplication` batches changed DB cells through `db_clone_encode_cells`. The existing pack and memory results carry those encoded bytes.
 
 Both duplication passes use `db_clone_rewrite_rows` to resolve direct renames, reference changes, and duplicate source rows. Electron supplies the identities emitted by the earlier pass and carries forward rewrite effects from duplicate rows.
 
 For tables with a configured numeric ID, each pass uses `db_clone_allocate_ids` to allocate IDs for emitted rows. Electron includes occupied column values from the search packs and carries the returned collision keys into the second pass.
 
-After both passes, `db_clone_localization_keys` generates output and source keys. `db_clone_localization_texts` resolves the source keys against the selected mod and vanilla English localization. Electron includes the encoded LOC rows in the existing result.
+After both passes, `db_clone_localization_keys` generates output and source keys. `db_clone_localization_texts` resolves the source keys against the selected mod and vanilla English localization. `db_clone_encode_localization` returns a complete LOC payload for pack saves and cell offsets for the Buildings memory result.
 
 The direct tree, indirect preview, and duplication execution use `db_clone_reverse_refs` for reverse row lookups. Electron supplies the ordered source paths and reference columns and assembles the existing tree nodes from the returned links.
 

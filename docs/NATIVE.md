@@ -810,7 +810,7 @@ The real-addon fixture covers source order, overlapping selectors, partial rows,
 
 ## S4d-5: DB Clone cell encoding
 
-`db_clone_encode_cells` encodes batches of renamed DB cells, generated numeric IDs, and generated LOC cells. Electron applies the existing JavaScript numeric coercion before calling the command. Rust uses the DB codec for the binary layout and keeps the legacy DB Clone big-endian `ColourRGB` representation. UTF-16 cells keep their original code units, and oversized UTF-16 values return an error before a pack can be written.
+`db_clone_encode_cells` encodes batches of renamed DB cells and generated numeric IDs. Electron applies the existing JavaScript numeric coercion before calling the command. Rust uses the DB codec for the binary layout and keeps the legacy DB Clone big-endian `ColourRGB` representation. UTF-16 cells keep their original code units, and oversized UTF-16 values return an error before a pack can be written. Generated LOC files use `db_clone_encode_localization` as of S4d-11.
 
 The clone still uses the original encoded bytes for unchanged DB cells. The addon parity test compares the supported cell types against the old encoder, and the viewer IPC test exercises both destinations.
 
@@ -834,4 +834,8 @@ Electron carries propagated rename keys into the second pass. `db_clone_encode_c
 
 ## S4d-10: DB Clone localization text
 
-`db_clone_localization_texts` reads the requested UTF-16 keys from the selected mod, the exact vanilla English cache, or the vanilla pack when the cache is unavailable. The selected mod takes precedence, including explicit empty translations. A direct pack scan walks files and rows in reverse so it can stop when every requested key has been found. Missing keys yield empty text. Electron prepares the validated cache path, retains the existing localization error when the vanilla source is unavailable, and sends the LOC cells to the Rust encoder.
+`db_clone_localization_texts` reads the requested UTF-16 keys from the selected mod, the exact vanilla English cache, or the vanilla pack when the cache is unavailable. The selected mod takes precedence, including explicit empty translations. A direct pack scan walks files and rows in reverse so it can stop when every requested key has been found. Missing keys yield empty text. Electron prepares the validated cache path and retains the existing localization error when the vanilla source is unavailable.
+
+## S4d-11: DB Clone localization payloads
+
+`db_clone_encode_localization` builds the complete version 1 LOC file from ordered key and text pairs using the core LOC codec. It writes false tooltip flags and emits the same header even when there are no rows. For Buildings requests Rust also returns each cell's byte offsets. Electron uses those offsets to construct the existing in-memory fields. Pack saves pass the complete LOC bytes to `db_clone_write`.

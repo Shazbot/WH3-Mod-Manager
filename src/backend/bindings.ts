@@ -730,6 +730,17 @@ export type DbCloneEncodeCellsArgs = {
 	cells: DbCloneCellEdit[],
 };
 
+export type DbCloneEncodeLocalizationArgs = {
+	rows: ([string, string])[],
+	includeCellOffsets: boolean,
+};
+
+export type DbCloneEncodedLocalization = {
+	bytesBase64: string,
+	/**  Byte offsets of the key, text, tooltip, and end of each row. */
+	rowCellOffsets: ([number, number, number, number])[],
+};
+
 export type DbCloneFile = {
 	name: string,
 	bytesBase64: string,
@@ -2882,6 +2893,7 @@ export const COMMAND_NAMES = [
   "db_clone_allocate_ids",
   "db_clone_column_values",
   "db_clone_encode_cells",
+  "db_clone_encode_localization",
   "db_clone_forward_rows",
   "db_clone_localization_keys",
   "db_clone_localization_texts",
@@ -2961,6 +2973,7 @@ export interface Commands {
   dbCloneAllocateIds(args: DbCloneAllocateIdsArgs, requestId?: string): Promise<DbCloneAllocatedId[]>;
   dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
+  dbCloneEncodeLocalization(args: DbCloneEncodeLocalizationArgs, requestId?: string): Promise<DbCloneEncodedLocalization>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneLocalizationKeys(args: DbCloneLocalizationKeysArgs, requestId?: string): Promise<DbCloneLocalizationKey[]>;
   dbCloneLocalizationTexts(args: DbCloneLocalizationTextsArgs, requestId?: string): Promise<DbCloneLocalizationTexts>;
@@ -3053,6 +3066,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
   dbCloneEncodeCells: async (args, requestId) =>
     JSON.parse(await transport("db_clone_encode_cells", JSON.stringify(args), requestId)) as string[],
+  dbCloneEncodeLocalization: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_encode_localization", JSON.stringify(args), requestId)) as DbCloneEncodedLocalization,
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneLocalizationKeys: async (args, requestId) =>
