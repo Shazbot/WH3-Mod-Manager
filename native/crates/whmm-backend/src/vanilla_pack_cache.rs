@@ -209,6 +209,10 @@ pub struct PathFilter {
     #[serde(default)]
     #[specta(optional)]
     pub exclude_branches: Option<Vec<String>>,
+    /// Exclude paths recognized by the pack viewer's DB/LOC table parser. LOC paths require a folder.
+    #[serde(default)]
+    #[specta(optional)]
+    pub exclude_viewer_tables: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -448,8 +452,27 @@ fn tree_predicates(filter: &Option<PathFilter>) -> (impl Fn(&[u16]) -> bool, imp
     let filter = filter.clone().unwrap_or_default();
     let files = normalised_list(&filter.exclude_file_prefixes);
     let branches = normalised_list(&filter.exclude_branches);
+    let exclude_viewer_tables = filter.exclude_viewer_tables.unwrap_or(false);
+    let unusedtables = "unusedtables\\".encode_utf16().collect::<Vec<_>>();
     (
-        move |path: &[u16]| !files.iter().any(|prefix| path.starts_with(prefix)),
+        move |path: &[u16]| {
+            if files.iter().any(|prefix| path.starts_with(prefix)) { return false; }
+            if !exclude_viewer_tables { return true; }
+            let db_root = path.starts_with(&[b'd' as u16, b'b' as u16, b'\\' as u16])
+                || path.starts_with(&unusedtables);
+            let loc_suffix = path.len() >= 4 && path[path.len() - 4..].iter().zip(b".loc")
+                .all(|(actual, expected)| (*actual | 0x20) == *expected as u16);
+            if loc_suffix {
+                if path.iter().rposition(|unit| *unit == b'\\' as u16 || *unit == b'/' as u16).is_some_and(|separator| separator > 0) {
+                    return false;
+                }
+            }
+            if db_root {
+                let name = String::from_utf16_lossy(path);
+                return crate::packs::parse_db_table_path(&name).is_none();
+            }
+            true
+        },
         move |folder: &[u16]| !branches.iter().any(|branch| folder == branch.as_slice()),
     )
 }
@@ -832,4 +855,30 @@ pub fn commands() -> Vec<Command> {
         vanilla_pack_files_cache_pack,
         vanilla_pack_files_cache_validate,
     ]
+}
+
+#[cfg(test)]
+mod viewer_filter_tests {
+    use super::{tree_predicates, PathFilter};
+
+    fn units(path: &str) -> Vec<u16> {
+        path.encode_utf16().collect()
+    }
+
+    #[test]
+    fn viewer_table_filter_matches_db_and_loc_path_rules() {
+        let filter = Some(PathFilter {
+            exclude_branches: Some(vec!["db".into(), "unusedtables".into()]),
+            exclude_viewer_tables: Some(true),
+            ..Default::default()
+        });
+        let (include_file, include_branch) = tree_predicates(&filter);
+        for path in ["db\\units_tables\\data__", "unusedtables\\units_tables\\spare", "text\\db\\mymod.loc", "\\\\folder\\\\sample.loc"] {
+            assert!(!include_file(&units(path)), "{path}");
+        }
+        assert!(include_file(&units("loose.loc")));
+        assert!(!include_branch(&units("db")));
+        assert!(!include_branch(&units("unusedtables")));
+        assert!(include_branch(&units("other")));
+    }
 }

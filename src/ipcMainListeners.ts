@@ -24,7 +24,6 @@ import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
 import type { PackStageOperation } from "./backend/bindings";
 import {
-  findExistingPackedFlowName,
   isPackedFlowName,
   normalizePackedFlowName,
   orderFlowPackCatalog,
@@ -212,7 +211,6 @@ import {
   preparePackedFileForViewer,
   mergeMods,
   readFromExistingPack,
-  forEachPackedFileBuffer,
   decompressPackedPayload,
   readPack,
   resolveKeyValue,
@@ -273,14 +271,12 @@ import {
 } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
 import {
-  collectVanillaPackTreeChildren,
   collectVanillaFilesUnderPrefix,
-  findVanillaPackContaining,
-  searchVanillaPackFileTree,
 } from "./vanillaPackIndex/format";
 import { selectPackPathsToSearch, selectVanillaPacksHoldingTables } from "./vanillaPackIndex/select";
 import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
+import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
   getCurrentVanillaPackFilesCacheEntry,
   getCachedVanillaPackIndexFromEntry,
@@ -5635,45 +5631,29 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
 
         const normalizedPackPath = packPath.toLowerCase().endsWith(".pack") ? packPath : `${packPath}.pack`;
-        const targetExists = fsExtra.existsSync(normalizedPackPath);
-        const existingPack = targetExists ? await readPack(normalizedPackPath, { skipParsingTables: true }) : undefined;
-        const unsavedFiles = appData.unsavedPacksData[normalizedPackPath] || [];
-        const deletedFileKeys = new Set(
-          (appData.deletedPackFilePaths[normalizedPackPath] ?? []).map(normalizePackFilePathKey),
-        );
-        const existingFlowName = findExistingPackedFlowName(
-          [
-            ...(existingPack?.packedFiles || [])
-              .filter((file) => !deletedFileKeys.has(normalizePackFilePathKey(file.name)))
-              .map((file) => file.name),
-            ...unsavedFiles.map((file) => file.name),
-          ],
-          normalizedFlowName,
-        );
-        if (existingFlowName && !overwriteExisting) {
+        // Match Buffer.from(flowData, "utf8") semantics before crossing JSON/Rust, including lone UTF-16 units.
+        const committedFlowText = Buffer.from(flowData, "utf8").toString("utf8");
+        await fsExtra.ensureDir(nodePath.dirname(normalizedPackPath));
+        const written = await createMainCommands().packWriteCommittedFlow({
+          path: normalizedPackPath,
+          game: appData.currentGame,
+          name: normalizedFlowName,
+          text: committedFlowText,
+          overwriteExisting: !!overwriteExisting,
+        });
+        if (written.alreadyExists) {
           return {
             success: false,
             alreadyExists: true,
             packPath: normalizedPackPath,
-            flowName: existingFlowName,
+            flowName: written.flowName,
           };
         }
-        const flowNameToWrite = existingFlowName || normalizedFlowName;
-
-        await fsExtra.ensureDir(nodePath.dirname(normalizedPackPath));
-        const buffer = Buffer.from(flowData, "utf8");
-        await writePack(
-          [{ name: flowNameToWrite, buffer, file_size: buffer.length }],
-          normalizedPackPath,
-          existingPack,
-          !!existingPack,
-          [],
-          [flowNameToWrite],
-        );
+        const flowNameToWrite = written.flowName;
         await invalidateAfterPackWrite(normalizedPackPath);
         await stagePackOperations(
           normalizedPackPath,
-          [{ kind: "upsertText", name: flowNameToWrite, text: flowData }],
+          [{ kind: "upsertText", name: flowNameToWrite, text: committedFlowText }],
           [],
           true,
         );
@@ -8495,12 +8475,36 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return getDBPackedFilePath(dbTable as DBTableSelection);
   };
   const viewerTableRequests = createInFlightTableRequests();
+  const openVanillaViewerIndex = async (game: string, dataFolder: string | undefined) => {
+    if (!dataFolder || appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
+      return undefined;
+    const vanillaIndex = await getVanillaPackIndex();
+    if (
+      !vanillaIndex ||
+      appData.currentGame !== game ||
+      appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder ||
+      vanillaIndex.identity.game !== game ||
+      vanillaIndex.identity.dataFolder !== dataFolder
+    ) return undefined;
+    const opened = await createMainCommands().vanillaPackIndexOpen({
+      path: getVanillaPackIndexFilePath(game),
+      identity: vanillaIndex.identity,
+    });
+    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return undefined;
+    return opened.status === "ready" ? opened : undefined;
+  };
   const resolveVanillaViewerFilePackPath = async (packPath: string, fileName: string): Promise<string> => {
     if (!canUseVanillaDbCacheForPack(packPath)) return packPath;
-
-    const vanillaIndex = await getVanillaPackIndex();
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-    const vanillaPackName = vanillaIndex ? findVanillaPackContaining(vanillaIndex, fileName) : undefined;
+    const game = appData.currentGame;
+    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+    const opened = await openVanillaViewerIndex(game, dataFolder);
+    if (!opened) return packPath;
+    const { packs } = await createMainCommands().vanillaPackIndexFind({
+      path: getVanillaPackIndexFilePath(game),
+      files: [fileName],
+    });
+    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return packPath;
+    const vanillaPackName = packs[0] ?? undefined;
     return dataFolder && vanillaPackName ? nodePath.join(dataFolder, vanillaPackName) : packPath;
   };
   type PackDataDestination = "main" | "viewer";
@@ -8666,17 +8670,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       try {
         if (!canUseVanillaDbCacheForPack(packPath)) return { success: false, error: "Not the current DB pack" };
 
-        const vanillaIndex = await getVanillaPackIndex();
-        if (!vanillaIndex) return { success: true, children: [] };
+        const game = appData.currentGame;
+        const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+        const opened = await openVanillaViewerIndex(game, dataFolder);
+        if (!opened) return { success: true, children: [] };
+        const { children } = await createMainCommands().vanillaPackIndexTreeChildrenAll({
+          path: getVanillaPackIndexFilePath(game),
+          prefix,
+          filter: { excludeViewerTables: true, excludeBranches: ["db", "unusedtables"] },
+        });
+        if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
+          return { success: true, children: [] };
 
         return {
           success: true,
-          children: collectVanillaPackTreeChildren(
-            vanillaIndex,
-            prefix,
-            (filePath) => parseDBTablePath(filePath) == undefined,
-            (folderPath) => folderPath !== "db" && folderPath !== "unusedtables",
-          ),
+          children,
         };
       } catch (error) {
         console.error("Could not load vanilla pack file tree:", error);
@@ -8703,17 +8711,24 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       try {
         if (!canUseVanillaDbCacheForPack(packPath)) return { success: false, error: "Not the current DB pack" };
 
-        const vanillaIndex = await getVanillaPackIndex();
-        if (!vanillaIndex) return { success: true, filePaths: [], folderPaths: [], truncated: false };
+        const game = appData.currentGame;
+        const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+        const opened = await openVanillaViewerIndex(game, dataFolder);
+        if (!opened) return { success: true, filePaths: [], folderPaths: [], truncated: false };
+        const result = await createMainCommands().vanillaPackIndexSearch({
+          path: getVanillaPackIndexFilePath(game),
+          query,
+          maxResults: VANILLA_FILE_SEARCH_MAX_RESULTS,
+          filter: { excludeViewerTables: true },
+        });
+        if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
+          return { success: true, filePaths: [], folderPaths: [], truncated: false };
 
         return {
           success: true,
-          ...searchVanillaPackFileTree(
-            vanillaIndex,
-            query,
-            VANILLA_FILE_SEARCH_MAX_RESULTS,
-            (filePath) => parseDBTablePath(filePath) == undefined,
-          ),
+          filePaths: result.filePaths,
+          folderPaths: result.folderPaths,
+          truncated: result.truncated,
         };
       } catch (error) {
         console.error("Could not search vanilla pack files:", error);
@@ -11567,6 +11582,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const skipped: Array<{ name: string; reason: string }> = [];
       let writtenCount = 0;
       const writeErrors: string[] = [];
+      let nativePackReader: Awaited<ReturnType<typeof openNativePackReaderAsync>> = undefined;
 
       const addSkipped = (name: string, reason: string) => skipped.push({ name, reason });
       const writeOutput = async (name: string, relativePath: string, contents: string | Buffer) => {
@@ -11592,15 +11608,34 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           return { success: false, writtenCount, skipped, error: "Invalid export file list" };
         }
 
+        const game = appData.currentGame;
+        const schemaPath = getSchemaFilePath(game);
+
         const unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
         const deletedKeys = new Set((appData.deletedPackFilePaths[packPath] ?? []).map(normalizePackFilePathKey));
         const packPathKey = packPath.replaceAll("/", "\\").toLowerCase();
         let indexedPack = appData.packsData.find(
           (pack) => pack.path === packPath || pack.path.replaceAll("/", "\\").toLowerCase() === packPathKey,
         );
-        if (!indexedPack && !packPath.startsWith("memory://")) {
+        let indexedFiles = indexedPack?.packedFiles;
+        let coreEntries: CorePackEntry[] = [];
+        const coreEntryIndexByName = new Map<string, number>();
+        if (!packPath.startsWith("memory://")) {
           try {
-            indexedPack = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
+            nativePackReader = await openNativePackReaderAsync(packPath, { game });
+            if (!nativePackReader) throw new Error("WHMM native addon is unavailable for pack export");
+            coreEntries = nativePackReader.toCorePack().entries;
+            for (const [entryIndex, entry] of coreEntries.entries()) {
+              const key = normalizePackFilePathKey(entry.name);
+              if (!coreEntryIndexByName.has(key)) coreEntryIndexByName.set(key, entryIndex);
+            }
+            indexedFiles ??= coreEntries.map((entry) => ({
+              name: entry.name,
+              file_size: entry.file_size,
+              start_pos: entry.start_pos,
+              is_compressed: entry.is_compressed,
+              file_name_hash: entry.file_name_hash,
+            } as PackedFile));
           } catch (error) {
             writeErrors.push(error instanceof Error ? error.message : "Could not read pack index");
           }
@@ -11614,11 +11649,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           if (requestedKeys && !requestedKeys.has(key)) continue;
           candidates.set(key, { name: packedFile.name, source: "unsaved", packedFile });
         }
-        for (const packedFile of indexedPack?.packedFiles ?? []) {
+        for (const packedFile of indexedFiles ?? []) {
           const key = normalizePackFilePathKey(packedFile.name);
           if (deletedKeys.has(key)) continue;
           if (requestedKeys && !requestedKeys.has(key)) continue;
-          if (!candidates.has(key)) candidates.set(key, { name: packedFile.name, source: "pack" });
+          if (!candidates.has(key)) candidates.set(key, { name: packedFile.name, source: "pack", packedFile });
         }
         if (requestedKeys) {
           for (const requestedPath of filePaths) {
@@ -11668,62 +11703,82 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           await writeOutput(candidate.name, candidate.name.replaceAll("\\", "/"), buffer);
         }
 
-        const rawNames = rawCandidates
-          .filter(
-            (candidate) => candidate.source === "pack" && !unsavedKeys.has(normalizePackFilePathKey(candidate.name)),
-          )
-          .map((candidate) => {
+        const rawNames = rawCandidates.filter(
+          (candidate) => candidate.source === "pack" && !unsavedKeys.has(normalizePackFilePathKey(candidate.name)),
+        );
+        for (const candidate of rawNames) rawPackKeys.add(normalizePackFilePathKey(candidate.name));
+        if (packPath.startsWith("memory://")) {
+          for (const candidate of rawNames) {
             const key = normalizePackFilePathKey(candidate.name);
-            rawPackKeys.add(key);
-            return key;
-          });
-        const rawNameKeys = new Set(rawNames);
-        if (rawNameKeys.size > 0 && !packPath.startsWith("memory://")) {
-          try {
-            await forEachPackedFileBuffer(
-              packPath,
-              (name) => rawNameKeys.has(normalizePackFilePathKey(name)),
-              async (packedFile, buffer) => {
-                const key = normalizePackFilePathKey(packedFile.name);
-                await writeOutput(packedFile.name, packedFile.name.replaceAll("\\", "/"), buffer);
-                rawPackKeys.delete(key);
-              },
-              {
-                onSkipped: (packedFile, reason) => {
-                  rawPackKeys.delete(normalizePackFilePathKey(packedFile.name));
-                  addSkipped(packedFile.name, reason === "tooLarge" ? "File is too large" : "Could not read payload");
-                },
-              },
-            );
-          } catch (error) {
-            writeErrors.push(error instanceof Error ? error.message : "Could not read raw pack files");
+            const packedFile = candidate.packedFile;
+            const contents = packedFile?.buffer ?? (packedFile?.text != null ? Buffer.from(packedFile.text, "utf8") : undefined);
+            if (contents) {
+              await writeOutput(candidate.name, candidate.name.replaceAll("\\", "/"), contents);
+              rawPackKeys.delete(key);
+            }
+          }
+        } else if (rawPackKeys.size > 0 && nativePackReader) {
+          for (const candidate of rawNames) {
+            const key = normalizePackFilePathKey(candidate.name);
+            const entryIndex = coreEntryIndexByName.get(key);
+            if (entryIndex === undefined) continue;
+            const entry = coreEntries[entryIndex];
+            try {
+              const buffer = await nativePackReader.readPayload(entryIndex);
+              await writeOutput(entry.name, entry.name.replaceAll("\\", "/"), buffer);
+              rawPackKeys.delete(key);
+            } catch (error) {
+              rawPackKeys.delete(key);
+              const message = error instanceof Error ? error.message : "";
+              addSkipped(entry.name, message.includes("exceeds configured") ? "File is too large" : "Could not read payload");
+            }
           }
         }
         for (const key of rawPackKeys) {
-          const candidate = rawCandidates.find((entry) => normalizePackFilePathKey(entry.name) === key);
+          const candidate = candidates.get(key);
           if (candidate) addSkipped(candidate.name, "File was not found in the pack");
         }
 
         const packDBCandidates = dbCandidates.filter((entry) => entry.source === "pack");
         for (let start = 0; start < packDBCandidates.length; start += 50) {
           const chunk = packDBCandidates.slice(start, start + 50);
-          const tablePaths = chunk.map((candidate) => candidate.name);
-          const chunkHasLoc = chunk.some((candidate) => isLocPackedFilePath(candidate.name));
-          let parsedPack: Pack;
-          try {
-            parsedPack = await readPack(packPath, { tablesToRead: tablePaths, readLocs: chunkHasLoc });
-          } catch (error) {
-            for (const candidate of chunk) {
-              addSkipped(candidate.name, error instanceof Error ? error.message : "Could not read DB table");
+          let packedFilesByKey = new Map<string, PackedFile>();
+          if (!packPath.startsWith("memory://")) {
+            try {
+              const view = await createMainCommands().packView({
+                path: packPath,
+                game,
+                schemaPath,
+                selector: { kind: "files", fileNames: chunk.map((candidate) => candidate.name) },
+                tsvExport: true,
+              });
+              packedFilesByKey = new Map(
+                Object.values(view?.packedFiles ?? {}).map((packedFile) => [
+                  normalizePackFilePathKey(packedFile.name),
+                  packedFile as unknown as PackedFile,
+                ]),
+              );
+            } catch (error) {
+              for (const candidate of chunk)
+                addSkipped(candidate.name, error instanceof Error ? error.message : "Could not read DB table");
+              continue;
             }
-            continue;
           }
 
           for (const candidate of chunk) {
-            const packedFile = findPackedFileInList(parsedPack.packedFiles, candidate.name);
+            const packedFile = packPath.startsWith("memory://")
+              ? candidate.packedFile
+              : packedFilesByKey.get(normalizePackFilePathKey(candidate.name));
             const parsedPath = parseDBTablePath(candidate.name);
-            const schema = isLocPackedFilePath(candidate.name) ? LocVersion : packedFile && getDBVersion(packedFile);
-            if (!packedFile?.schemaFields || !schema || !parsedPath) {
+            const schema = isLocPackedFilePath(candidate.name)
+              ? LocVersion
+              : (packedFile?.tableSchema ?? (packedFile && appData.currentGame === game && getDBVersion(packedFile)));
+            if (
+              !packedFile?.schemaFields ||
+              !schema ||
+              !parsedPath ||
+              (packedFile.parseError && packedFile.schemaFields.length === 0)
+            ) {
               addSkipped(candidate.name, "No matching parsed table schema");
               continue;
             }
@@ -11751,6 +11806,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           skipped,
           error: error instanceof Error ? error.message : "Failed to export packed files",
         };
+      } finally {
+        nativePackReader?.close();
       }
     },
   );
@@ -12111,15 +12168,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         };
       }
       // Create an empty pack file
-      const { writePack } = await import("./packFileSerializer");
-      await writePack([], savePath);
+      const created = await createMainCommands().packCreateEmpty({ path: savePath, game: appData.currentGame });
       console.log(`Pack created at: ${savePath}`);
-      return { success: true, packPath: savePath };
+      return { success: true, packPath: created.savedPath };
     } catch (error) {
       console.error("Error creating pack:", error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Failed to create pack",
+        error:
+          error instanceof BackendCommandError && error.code === "PACK_TARGET_EXISTS"
+            ? `Pack file already exists at: ${nodePath.join(packDirectory, `${packName}.pack`)}`
+            : error instanceof Error
+              ? error.message
+              : "Failed to create pack",
       };
     }
   });

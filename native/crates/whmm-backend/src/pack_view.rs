@@ -387,6 +387,7 @@ pub(crate) enum Rows {
 pub(crate) struct CellsView {
     pub cols: Arc<[Column]>,
     pub rows: Rows,
+    pub tsv_export: bool,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -515,6 +516,15 @@ impl Serialize for TypedVal<'_> {
 struct FieldsSer<'a> {
     value: &'a CellValue,
     raw: Option<(&'a [u8], usize)>,
+    tsv_export: bool,
+}
+
+fn float_val<'a>(value: f64, tsv_export: bool) -> Val<'a> {
+    if tsv_export && !value.is_finite() {
+        Val::Text(if value.is_nan() { "NaN".into() } else if value.is_sign_negative() { "-Infinity".into() } else { "Infinity".into() })
+    } else {
+        Val::Float(value)
+    }
 }
 
 impl FieldsSer<'_> {
@@ -538,8 +548,8 @@ impl Serialize for FieldsSer<'_> {
             CellValue::I16(v) => one(s, "I16", Val::Int(i64::from(*v))),
             CellValue::I32(v) => one(s, "I32", Val::Int(i64::from(*v))),
             CellValue::I64(v) => one(s, "I64", Val::Int(*v)),
-            CellValue::F32(v) => one(s, "F32", Val::Float(f64::from(*v))),
-            CellValue::F64(v) => one(s, "F64", Val::Float(*v)),
+            CellValue::F32(v) => one(s, "F32", float_val(f64::from(*v), self.tsv_export)),
+            CellValue::F64(v) => one(s, "F64", float_val(*v, self.tsv_export)),
             CellValue::StringU16(units) => one(s, "String", Val::Units(units)),
             CellValue::StringU8(text) => {
                 let length = self.u8_length(self.raw.map_or(0, |(_, at)| at), text);
@@ -586,6 +596,7 @@ struct CellSer<'a> {
     col: &'a Column,
     value: &'a CellValue,
     raw: Option<(&'a [u8], usize)>,
+    tsv_export: bool,
 }
 
 impl Serialize for CellSer<'_> {
@@ -597,7 +608,7 @@ impl Serialize for CellSer<'_> {
             Resolved::Units(units) => map.serialize_entry("resolvedKeyValue", &JsText(units))?,
         }
         map.serialize_entry("type", self.col.ty.name())?;
-        map.serialize_entry("fields", &FieldsSer { value: self.value, raw: self.raw })?;
+        map.serialize_entry("fields", &FieldsSer { value: self.value, raw: self.raw, tsv_export: self.tsv_export })?;
         if self.col.is_key {
             map.serialize_entry("isKey", &true)?;
         }
@@ -628,6 +639,7 @@ impl Serialize for CellsView {
                                 col,
                                 value: &cell.value,
                                 raw: Some((&data.buf, cell.range.start)),
+                                tsv_export: self.tsv_export,
                             })?;
                         }
                     }
@@ -636,7 +648,7 @@ impl Serialize for CellsView {
             Rows::Typed(rows) => {
                 for row in rows {
                     for (col, value) in self.cols.iter().zip(row) {
-                        seq.serialize_element(&CellSer { col, value, raw: None })?;
+                        seq.serialize_element(&CellSer { col, value, raw: None, tsv_export: self.tsv_export })?;
                     }
                 }
             }

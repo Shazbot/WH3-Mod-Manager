@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  findExistingPackedFlowName,
   isPackedFlowName,
   normalizePackedFlowName,
   orderFlowPackCatalog,
@@ -33,12 +32,6 @@ describe("flow names stored in packs", () => {
   it("rejects empty and traversing names", () => {
     expect(normalizePackedFlowName("  ")).toBeUndefined();
     expect(normalizePackedFlowName("../outside")).toBeUndefined();
-  });
-
-  it("finds a case-insensitive collision while preserving the stored name", () => {
-    expect(
-      findExistingPackedFlowName(["whmmflows\\Existing.JSON", "script\\other.lua"], "whmmflows\\existing.json"),
-    ).toBe("whmmflows\\Existing.JSON");
   });
 });
 

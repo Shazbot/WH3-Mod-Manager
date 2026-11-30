@@ -1258,6 +1258,15 @@ export type PackCollisions = {
 	loadWarnings: string[],
 };
 
+export type PackCreateEmptyArgs = {
+	path: string,
+	game: string,
+};
+
+export type PackCreateEmptyResult = {
+	savedPath: string,
+};
+
 export type PackFileCollision = {
 	firstPackName: string,
 	secondPackName: string,
@@ -1352,13 +1361,15 @@ export type PackSaveResult = {
 	replacedOriginal: boolean,
 };
 
-export type PackSelector = 
+export type PackSelector =
 /**  A `DBTable`: every file whose name starts with `<dbFolder>\<dbName>\<dbSubname>`. */
-{ kind: "table"; dbName: string; dbSubname: string; 
+{ kind: "table"; dbName: string; dbSubname: string;
 /**  Absent means the live `db` folder; `""` is a loc one folder deep. */
-dbFolder?: string | null } | 
+dbFolder?: string | null } |
 /**  The file with exactly this name. */
-{ kind: "file"; fileName: string };
+{ kind: "file"; fileName: string } |
+/**  Bounded exact-file batch used by the viewer's TSV export. */
+{ kind: "files"; fileNames: string[] };
 
 export type PackStageArgs = {
 	path: string,
@@ -1388,6 +1399,8 @@ export type PackViewArgs = {
 	/**  The table to parse; none gives the pack's file list only. */
 	selector?: PackSelector | null,
 	getLocs?: boolean,
+	/**  Serialize non-finite float cell values as text for legacy TSV export. */
+	tsvExport?: boolean,
 	/**
 	 *  The vanilla DB cache (`WDBC`). Used when `path` is the pack the cache was built from, the selector names one
 	 *  existing table and no locs are asked for; any problem with it falls back to parsing the pack.
@@ -1413,6 +1426,20 @@ export type PackViewJson = {
 	tables: string[],
 	packedFiles: { [key in string]: PackedFileView },
 } | null;
+
+export type PackWriteCommittedFlowArgs = {
+	path: string,
+	game: string,
+	name: string,
+	text: string,
+	overwriteExisting?: boolean,
+};
+
+export type PackWriteCommittedFlowResult = {
+	savedPath: string,
+	flowName: string,
+	alreadyExists: boolean,
+};
 
 /**
  *  A `PackedFile` as the viewer receives it. Key order is the TypeScript object's: the index fields, then (for a table
@@ -1449,6 +1476,8 @@ export type PathFilter = {
 	excludeFilePrefixes?: string[] | null,
 	/**  A folder is left out when its path equals one of these (`["db", "unusedtables"]`). */
 	excludeBranches?: string[] | null,
+	/**  Exclude paths recognized by the pack viewer's DB/LOC table parser. LOC paths require a folder. */
+	excludeViewerTables?: boolean | null,
 };
 
 export type ProjectileData = {
@@ -2858,6 +2887,7 @@ export const COMMAND_NAMES = [
   "global_search",
   "native_status",
   "pack_close",
+  "pack_create_empty",
   "pack_discard",
   "pack_files_list",
   "pack_invalidate",
@@ -2868,6 +2898,7 @@ export const COMMAND_NAMES = [
   "pack_stage",
   "pack_staging",
   "pack_view",
+  "pack_write_committed_flow",
   "skills_build",
   "skills_editor_data",
   "skills_query",
@@ -2930,6 +2961,7 @@ export interface Commands {
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
+  packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
   packDiscard(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
   packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
@@ -2940,6 +2972,7 @@ export interface Commands {
   packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
   packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
+  packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
@@ -3022,6 +3055,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>
     JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
+  packCreateEmpty: async (args, requestId) =>
+    JSON.parse(await transport("pack_create_empty", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
   packDiscard: async (args, requestId) =>
     JSON.parse(await transport("pack_discard", JSON.stringify(args), requestId)) as StagedPackState,
   packFilesList: async (args, requestId) =>
@@ -3042,6 +3077,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_staging", JSON.stringify(args), requestId)) as StagedPackState,
   packView: async (args, requestId) =>
     JSON.parse(await transport("pack_view", JSON.stringify(args), requestId)) as PackViewJson,
+  packWriteCommittedFlow: async (args, requestId) =>
+    JSON.parse(await transport("pack_write_committed_flow", JSON.stringify(args), requestId)) as PackWriteCommittedFlowResult,
   skillsBuild: async (args, requestId) =>
     JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
   skillsEditorData: async (args, requestId) =>

@@ -12,12 +12,14 @@ import {
 import {
   collectVanillaFilesMatching,
   collectVanillaFilesUnderPrefix,
+  collectVanillaPackTreeChildren,
   collectVanillaPackTreeChildrenPageFromFlat,
   decodeVanillaPackIndex,
   findVanillaPackContaining,
   searchVanillaPackFileTree,
   type VanillaPackIndexIdentity,
 } from "../src/vanillaPackIndex/format";
+import { parseDBTablePath } from "../src/utility/packFileHelpers";
 import { firstDifference, wellFormed } from "./helpers/vanillaCacheParity";
 import { prng } from "./helpers/vanillaPackCacheFixtures";
 import { commands, dumpRustIndex, dumpTsIndex, type IndexProbes } from "./helpers/vanillaPackCacheParity";
@@ -139,6 +141,33 @@ describe.skipIf(!enabled)("Rust vanilla pack readers on the real caches", () => 
           'search "zzzznothing" (full scan)',
           () => searchVanillaPackFileTree(tsIndex!, "zzzznothing", 1000),
           () => c.vanillaPackIndexSearch({ path: indexFile, query: "zzzznothing", maxResults: 1000 }),
+        ],
+        [
+          "viewer tree (root, hide valid DB/LOC entries)",
+          () =>
+            collectVanillaPackTreeChildren(
+              tsIndex!,
+              "",
+              (filePath) => parseDBTablePath(filePath) == undefined,
+              (folderPath) => folderPath !== "db" && folderPath !== "unusedtables",
+            ),
+          () =>
+            c.vanillaPackIndexTreeChildrenAll({
+              path: indexFile,
+              prefix: "",
+              filter: { excludeViewerTables: true, excludeBranches: ["db", "unusedtables"] },
+            }),
+        ],
+        [
+          'viewer search "loc" (full scan, hide valid LOC entries)',
+          () => searchVanillaPackFileTree(tsIndex!, "loc", 1000, (filePath) => parseDBTablePath(filePath) == undefined),
+          () =>
+            c.vanillaPackIndexSearch({
+              path: indexFile,
+              query: "loc",
+              maxResults: 1000,
+              filter: { excludeViewerTables: true },
+            }),
         ],
         [
           "files matching .rigid_model_v2",

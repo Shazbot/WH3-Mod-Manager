@@ -21,7 +21,7 @@ export {
   decompressPackedPayload,
   NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES,
 } from "./compression";
-export { openNativePackReader, readPackIndexNative, type NativePackReader } from "./nativePackReader";
+export { openNativePackReader, openNativePackReaderAsync, readPackIndexNative, type NativePackReader } from "./nativePackReader";
 export { getNativeBinding } from "../native/loader";
 export { UnsupportedPackCodecError } from "./compression";
 export {

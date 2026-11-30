@@ -412,9 +412,15 @@ Windows, 2026-11-29. Save As on `!b_mixer.pack` (26.3 MiB, 165 entries) added on
 
 Windows. Five repeats of a 20,000-row synthetic table through `test/backend/viewerPackIpc.node.test.ts` measured a median of 91.2 ms for the retained TypeScript view and 71.6 ms for the Rust request. The test uses the actual main handler and preload, with Node's V8 serialization as a proxy for Electron's process transport. The measurement excludes grid rendering and includes decoding in preload.
 
+## Viewer export and index fidelity (F3)
+
+`WHMM_FIDELITY=1 vitest test/vanillaPackCacheFidelity.node.test.ts` reads the existing WVPI cache under `%APPDATA%\wh3mm` without modifying it. In addition to the full query parity checks, the warm per-operation report compares the viewer's root tree filter and a full `loc` search against the Rust `excludeViewerTables` filter. In a Windows release-addon run over 399,916 files in 271 packs, all compared query results matched. With both readers warm, the root viewer tree took 3 ms in both TypeScript and Rust. The viewer search for `loc` took 126 ms in TypeScript and 68 ms in Rust. Rust timings include the JSON round trip.
+
+The real-addon IPC case in `test/backend/viewerPackIpc.node.test.ts` also checks staged and memory overlays, selected DB/LOC TSV output, exact raw bytes, an unsupported table alongside valid files, invalid output paths, and write failures. Synthetic Rust coverage checks the bounded exact-file selector and per-file skipping for unsupported schema paths.
+
 ## DB Clone pack append (S4d-1)
 
-Windows, one isolated append of two generated files to a 26.3 MiB `!b_mixer.pack` with 165 existing entries. The Rust command and TypeScript writer produced identical bytes. The TypeScript rewrite took 221.5 ms and the Rust command took 205.9 ms. The measurement covers pack output only. Run `test/dbCloneSave.node.test.ts` with `WHMM_FIDELITY=1`.
+Windows, one isolated append of two generated files to a 26.3 MiB `!b_mixer.pack` with 165 existing entries. The Rust command and TypeScript writer produced identical bytes. The TypeScript rewrite took 221.5 ms and the Rust command took 205.9 ms. The measurement covers pack output only. The historical fixture was `test/dbCloneSave.node.test.ts` at `6410d005`, with `WHMM_FIDELITY=1`.
 
 ## DB Clone reverse lookup (S4d-2)
 

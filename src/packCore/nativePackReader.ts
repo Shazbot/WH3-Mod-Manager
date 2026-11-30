@@ -32,3 +32,13 @@ export const openNativePackReader = (packPath: string, context: PackCoreContext)
   if (!binding) return undefined;
   return binding.NativePackReader.open(packPath, context.game, resolveMaxIndexBytes(context));
 };
+
+/** Opens a Rust-owned reader without doing index IO on Electron's main thread. */
+export const openNativePackReaderAsync = async (
+  packPath: string,
+  context: PackCoreContext,
+): Promise<NativePackReader | undefined> => {
+  const binding = getNativeBinding();
+  if (!binding) return undefined;
+  return binding.NativePackReader.openAsync(packPath, context.game, resolveMaxIndexBytes(context));
+};

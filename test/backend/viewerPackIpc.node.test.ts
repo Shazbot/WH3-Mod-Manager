@@ -241,6 +241,239 @@ describe("viewer pack preload", () => {
 
 describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC", () => {
   it(
+    "queries vanilla viewer tree/search through the indexed Rust reader and returns empty results on an identity miss",
+    { timeout: 30_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-vanilla-viewer-index-"));
+      try {
+        state.userData = dir;
+        const { buildVanillaPackIndex, encodeVanillaPackIndex } = await import("../../src/vanillaPackIndex/format");
+        const index = buildVanillaPackIndex(
+          { game: "wh3", dataFolder: dir, manifestSize: 10, manifestMtimeMs: 20, packCount: 2 },
+          [
+            {
+              packName: "db.pack",
+              fileNames: [
+                "assets\\raw.bin",
+                "db\\viewer_ipc_tables\\data",
+                "unusedtables\\viewer_ipc_tables\\spare",
+                "loose.loc",
+                "text\\db\\sample.loc",
+              ],
+            },
+            { packName: "viewer.pack", fileNames: [textPath] },
+          ],
+        );
+        const cachePath = path.join(dir, "vanilla-pack-index-wh3.bin");
+        await fs.writeFile(cachePath, Buffer.from(await compress(encodeVanillaPackIndex(index), 1)));
+        vi.doMock("../../src/vanillaPackIndex/store", () => ({
+          getVanillaPackIndex: async () => index,
+          getVanillaPackIndexFilePath: () => cachePath,
+        }));
+        const { api } = await makeViewer(dir, 1);
+        const dbPackPath = path.join(dir, "db.pack");
+        const tree = await api.getVanillaPackFileTree(dbPackPath, "");
+        expect(tree).toEqual({
+          success: true,
+          children: [
+            { path: "assets", isBranch: true },
+            { path: "loose.loc", isBranch: false },
+            { path: "script", isBranch: true },
+          ],
+        });
+        expect(await api.searchVanillaPackFiles(dbPackPath, "loc")).toMatchObject({
+          success: true,
+          filePaths: ["loose.loc"],
+          truncated: false,
+        });
+
+        expect(await api.readFileFromPack(dbPackPath, textPath)).toMatchObject({ success: true, text: "original\n" });
+
+        const { createMainCommands } = await import("../../src/backend/main");
+        await createMainCommands().vanillaCacheClose({ path: cachePath });
+        const stale = buildVanillaPackIndex(
+          { game: "wh3", dataFolder: dir, manifestSize: 11, manifestMtimeMs: 20, packCount: 1 },
+          [{ packName: "db.pack", fileNames: ["assets\\raw.bin"] }],
+        );
+        await fs.writeFile(cachePath, Buffer.from(await compress(encodeVanillaPackIndex(stale), 1)));
+        expect(await api.getVanillaPackFileTree(dbPackPath, "")).toEqual({ success: true, children: [] });
+        expect(await api.searchVanillaPackFiles(dbPackPath, "loc")).toEqual({
+          success: true,
+          filePaths: [],
+          folderPaths: [],
+          truncated: false,
+        });
+      } finally {
+        vi.doUnmock("../../src/vanillaPackIndex/store");
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    "exports selected DB/LOC and raw files from the native reader with staged values taking precedence",
+    { timeout: 30_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-viewer-export-"));
+      try {
+        const { api, source, nextView } = await makeViewer(dir, 1);
+        const exportSchema: DBVersion = {
+          version: 0,
+          fields: [
+            keyField,
+            { ...keyField, name: "optional", field_type: "OptionalStringU8", is_key: false },
+            { ...keyField, name: "value", field_type: "F32", is_key: false },
+          ],
+        };
+        const { DBNameToDBVersions } = await import("../../src/schema");
+        DBNameToDBVersions.wh3[table.dbName] = [exportSchema];
+        const locPath = "text\\db\\mod.loc";
+        const rawPath = "script\\disk.bin";
+        const stagedRawPath = "script\\staged.lua";
+        const locBytes = serializePackFileDataToBuffer({
+          name: locPath,
+          tableSchema: LocVersion,
+          schemaFields: [
+            { type: "StringU16", fields: [{ type: "String", val: "greeting" }] },
+            { type: "StringU16", fields: [{ type: "String", val: "Hello" }] },
+            { type: "Boolean", fields: [{ type: "Int8", val: 0 }] },
+          ],
+        });
+        const rows: Field[][][] = [
+          [
+            [{ type: "Int16", val: 5 }, { type: "String", val: "row_0" }],
+            [{ type: "Int8", val: 1 }, { type: "Int16", val: 0 }, { type: "String", val: "" }],
+            [{ type: "F32", val: 0.1 }],
+          ],
+        ];
+        const specialPath = "db\\viewer_ipc_special_tables\\data";
+        const specialTable = "viewer_ipc_special_tables";
+        DBNameToDBVersions.wh3[specialTable] = [exportSchema];
+        await fs.writeFile(
+          state.schemaPath,
+          Buffer.from(
+            await compress(
+              Buffer.from(
+                JSON.stringify({
+                  definitions: { [table.dbName]: [exportSchema], [specialTable]: [exportSchema] },
+                }),
+              ),
+            ),
+          ),
+        );
+        const specialRows: Field[][][] = [
+          [
+            [{ type: "Int16", val: 5 }, { type: "String", val: "special_inf" }],
+            [{ type: "Int8", val: 0 }],
+            [{ type: "F32", val: Number.POSITIVE_INFINITY }],
+          ],
+          [
+            [{ type: "Int16", val: 5 }, { type: "String", val: "special_optional" }],
+            [{ type: "Int8", val: 2 }],
+            [{ type: "F32", val: 1.5 }],
+          ],
+        ];
+        await writeRawPack(
+          source,
+          [
+            { name: tablePath, buffer: serializeDbTable(exportSchema, rows, { version: 0 }) },
+            { name: specialPath, buffer: serializeDbTable(exportSchema, specialRows, { version: 0 }) },
+            { name: locPath, buffer: locBytes },
+            { name: rawPath, buffer: Buffer.from([0, 255, 1, 2]) },
+            { name: "..\\escape.bin", buffer: Buffer.from("invalid path") },
+            { name: "db\\viewer_ipc_tables\\broken", buffer: Buffer.from("not a table") },
+          ],
+          { game: "wh3", byteMask: 3, refFileCount: 0, headerBuffer: Buffer.from([255, 255, 255, 127]), dependencies: [] },
+        );
+
+        const view = await nextView();
+        const edited = view.packedFiles[tablePath];
+        edited.schemaFields![2].fields[0].val = 0.25;
+        expect(await api.saveDBTableEdits(source, edited)).toMatchObject({ success: true });
+        await api.saveTextPackedFileEdits(source, stagedRawPath, "staged payload");
+        const output = path.join(dir, "exported");
+        const result = await api.exportPackedFilesToDirectory(
+          source,
+          output,
+          [tablePath, specialPath, locPath, rawPath, stagedRawPath, "db\\viewer_ipc_tables\\broken", "missing\\absent.bin", "..\\escape.bin"],
+        );
+        expect(result.success).toBe(true);
+        expect(result.writtenCount).toBe(5);
+        expect(result.skipped).toEqual(
+          expect.arrayContaining([
+            { name: "db\\viewer_ipc_tables\\broken", reason: "No matching parsed table schema" },
+            { name: "missing\\absent.bin", reason: "File was not found in the pack" },
+            { name: "..\\escape.bin", reason: "Invalid output path" },
+          ]),
+        );
+        const dbTsv = await fs.readFile(path.join(output, "db", "viewer_ipc_tables", "data.tsv"), "utf8");
+        expect(dbTsv).toContain("0.250");
+        expect(dbTsv).toContain("\t\t0.250"); // present empty OptionalStringU8 remains distinct from the absent value.
+        const specialTsv = await fs.readFile(path.join(output, "db", "viewer_ipc_special_tables", "data.tsv"), "utf8");
+        expect(specialTsv).toContain("Infinity");
+        expect(specialTsv).toContain("\t2\t1.500");
+        expect(await fs.readFile(path.join(output, "text", "db", "mod.loc.tsv"), "utf8")).toContain("Hello");
+        expect(await fs.readFile(path.join(output, "script", "disk.bin"))).toEqual(Buffer.from([0, 255, 1, 2]));
+        expect(await fs.readFile(path.join(output, "script", "staged.lua"), "utf8")).toBe("staged payload");
+
+        const memorySource = "memory://viewer-export-source";
+        await api.saveTextPackedFileEdits(memorySource, stagedRawPath, "memory overlay");
+        const memoryOutput = path.join(dir, "memory-export");
+        expect(await api.exportPackedFilesToDirectory(memorySource, memoryOutput, [stagedRawPath])).toMatchObject({
+          success: true,
+          writtenCount: 1,
+        });
+        expect(await fs.readFile(path.join(memoryOutput, "script", "staged.lua"), "utf8")).toBe("memory overlay");
+
+        const blocker = path.join(dir, "not-a-directory");
+        await fs.writeFile(blocker, "file");
+        const failedWrite = await api.exportPackedFilesToDirectory(source, blocker, [rawPath]);
+        expect(failedWrite.success).toBe(false);
+        expect(failedWrite.error).toContain(rawPath);
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    "creates an empty pack and commits or overwrites one flow without clearing unrelated staging",
+    { timeout: 30_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-viewer-flow-write-"));
+      try {
+        const { api } = await makeViewer(dir, 1);
+        const created = await api.createNewPack("created", dir);
+        expect(created).toMatchObject({ success: true });
+        const packPath = created.packPath!;
+        expect(await api.getPackFilesList(packPath)).toEqual([]);
+        await api.saveTextPackedFileEdits(packPath, textPath, "pending");
+        expect(await api.saveFlowToPack(packPath, "example", "first")).toMatchObject({ success: true, flowName: "whmmflows\\example.json" });
+        expect(await api.saveFlowToPack(packPath, "EXAMPLE", "collision")).toMatchObject({
+          success: false,
+          alreadyExists: true,
+          packPath,
+          flowName: "whmmflows\\example.json",
+        });
+        expect(await api.saveFlowToPack(packPath, "example", "updated", true)).toMatchObject({ success: true });
+        const { createMainCommands } = await import("../../src/backend/main");
+        expect((await createMainCommands().packStaging({ path: packPath })).upserts.map(({ name }) => name)).toEqual([
+          textPath,
+        ]);
+        expect(await api.readFileFromPack(packPath, "whmmflows\\example.json")).toMatchObject({ success: true, text: "updated" });
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
     "clones rows and localization to memory and disk and detects vanilla key collisions",
     { timeout: 60_000 },
     async () => {

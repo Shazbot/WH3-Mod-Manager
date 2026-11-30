@@ -9,7 +9,7 @@
 //! opened at; when either differs the parsed tables are dropped and the pack is reopened (a pack rewritten with the
 //! same size inside one timestamp tick is not noticed; `pack_invalidate` forces it). The staging area survives a
 //! reopen, because staged edits do not depend on the bytes on disk.
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -499,7 +499,12 @@ pub enum PackSelector {
     /// The file with exactly this name.
     #[serde(rename_all = "camelCase")]
     File { file_name: String },
+    /// Bounded exact-file batch used by the viewer's TSV export.
+    #[serde(rename_all = "camelCase")]
+    Files { file_names: Vec<String> },
 }
+
+const MAX_EXACT_FILE_SELECTOR_PATHS: usize = 50;
 
 /// `getDBPackedFilePath`.
 fn table_path(db_name: &str, db_subname: &str, db_folder: Option<&str>) -> String {
@@ -555,6 +560,10 @@ pub struct PackViewArgs {
     pub selector: Option<PackSelector>,
     #[serde(default)]
     pub get_locs: bool,
+    /// Serialize non-finite float cell values as text for legacy TSV export.
+    #[serde(default)]
+    #[specta(optional)]
+    pub tsv_export: bool,
     /// The vanilla DB cache (`WDBC`). Used when `path` is the pack the cache was built from, the selector names one
     /// existing table and no locs are asked for; any problem with it falls back to parsing the pack.
     #[serde(default)]
@@ -703,16 +712,29 @@ fn build_view(
         Some(PackSelector::File { file_name }) => Some(file_name.as_str()),
         _ => None,
     };
+    let exact_files = match &args.selector {
+        Some(PackSelector::Files { file_names }) => Some(file_names),
+        _ => None,
+    };
+    let exact_file_keys = exact_files.map(|names| names.iter().map(|name| normalize_pack_file_path_key(name)).collect::<HashSet<_>>());
+    let export_batch = args.tsv_export && exact_files.is_some();
 
     let mut selected: Vec<Selected> = Vec::new();
     for (index, entry) in pack.sorted() {
-        let hit = match (&prefix, exact) {
-            (Some(p), _) => entry.name.starts_with(p.as_str()),
-            (_, Some(n)) => entry.name == n,
+        let hit = match (&prefix, exact, exact_files) {
+            (Some(p), _, _) => entry.name.starts_with(p.as_str()),
+            (_, Some(n), _) => entry.name == n,
+            (_, _, Some(_)) => exact_file_keys.as_ref().is_some_and(|keys| keys.contains(&normalize_pack_file_path_key(&entry.name))),
             _ => false,
         };
         if hit {
-            selected.push(Selected { index, name: entry.name.clone(), is_loc: false });
+            // Exact TSV export batches name LOC files explicitly, without enabling the viewer's all-LOC mode.
+            // Keep those selected entries on the LOC reader path while leaving unrelated LOC files untouched.
+            selected.push(Selected {
+                index,
+                name: entry.name.clone(),
+                is_loc: export_batch && is_loc_name(&entry.name),
+            });
         }
     }
     let selected_count = selected.len();
@@ -758,7 +780,7 @@ fn build_view(
                     start_pos,
                     is_compressed,
                     file_name_hash,
-                    schema_fields: CellsView { cols: fill.columns, rows: Rows::Typed(fill.rows) },
+                    schema_fields: CellsView { cols: fill.columns, rows: Rows::Typed(fill.rows), tsv_export: args.tsv_export },
                     table_schema: RawText(version.json()),
                     version: fill.version,
                     guid: fill.guid,
@@ -769,9 +791,18 @@ fn build_view(
         // The GUI cache path clones the index and fills one exact descriptor. Prefix siblings remain index-only and
         // are prepared with their viewer schema but no parsed rows.
         if !file.is_loc && vanilla_index.is_some() {
-            let Some((_, db_name, _)) = parse_db_table_path(&file.name) else { return Ok(None) };
-            let Some(versions) = schema.tables.get(db_name) else { return Ok(None) };
-            let Some(view_index) = view_version_index(versions, None) else { return Ok(None) };
+            let Some((_, db_name, _)) = parse_db_table_path(&file.name) else {
+                if export_batch { continue; }
+                return Ok(None);
+            };
+            let Some(versions) = schema.tables.get(db_name) else {
+                if export_batch { continue; }
+                return Ok(None);
+            };
+            let Some(view_index) = view_version_index(versions, None) else {
+                if export_batch { continue; }
+                return Ok(None);
+            };
             put(
                 name.clone(),
                 PackedFileEntry::Pack(PackedFileView {
@@ -783,7 +814,7 @@ fn build_view(
                     guid: None,
                     version: None,
                     db_preamble: None,
-                    schema_fields: CellsView { cols: db_columns(schema, db_name, view_index), rows: Rows::Empty },
+                    schema_fields: CellsView { cols: db_columns(schema, db_name, view_index), rows: Rows::Empty, tsv_export: args.tsv_export },
                     table_schema: RawText(versions[view_index].json()),
                     parse_error: None,
                     read_only: None,
@@ -805,7 +836,7 @@ fn build_view(
                     guid: None,
                     version: None,
                     db_preamble: None,
-                    schema_fields: CellsView { cols: loc_columns(), rows: Rows::Parsed(data.clone()) },
+                    schema_fields: CellsView { cols: loc_columns(), rows: Rows::Parsed(data.clone()), tsv_export: args.tsv_export },
                     table_schema: RawText(Arc::from(LOC_VERSION_JSON)),
                     parse_error: data.error.clone(),
                     read_only: read_only.then_some(true),
@@ -826,7 +857,7 @@ fn build_view(
                     guid: None,
                     version: None,
                     db_preamble: None,
-                    schema_fields: CellsView { cols: loc_columns(), rows: Rows::Empty },
+                    schema_fields: CellsView { cols: loc_columns(), rows: Rows::Empty, tsv_export: args.tsv_export },
                     table_schema: RawText(Arc::from(LOC_VERSION_JSON)),
                     parse_error: None,
                     read_only: None,
@@ -835,10 +866,19 @@ fn build_view(
             continue;
         }
         // A file with no schema for the viewer: `getPackViewData` gives up on the whole view.
-        let Some((_, db_name, _)) = parse_db_table_path(&file.name) else { return Ok(None) };
-        let Some(versions) = schema.tables.get(db_name) else { return Ok(None) };
+        let Some((_, db_name, _)) = parse_db_table_path(&file.name) else {
+            if export_batch { continue; }
+            return Ok(None);
+        };
+        let Some(versions) = schema.tables.get(db_name) else {
+            if export_batch { continue; }
+            return Ok(None);
+        };
         let data = pack.table((file.index, identity), || read_db_table(pack, file.index, db_name, schema));
-        let Some(view_index) = view_version_index(versions, data.version) else { return Ok(None) };
+        let Some(view_index) = view_version_index(versions, data.version) else {
+            if export_batch { continue; }
+            return Ok(None);
+        };
         let columns = db_columns(schema, db_name, view_index);
         // Rows only exist when the parse used the layout the view shows (always, but for an unusable version).
         let rows = match (&data.table, data.parse_version) {
@@ -857,7 +897,7 @@ fn build_view(
                 guid: data.guid.clone(),
                 version: data.version,
                 db_preamble: data.preamble.clone(),
-                schema_fields: CellsView { cols: columns, rows },
+                schema_fields: CellsView { cols: columns, rows, tsv_export: args.tsv_export },
                 table_schema: RawText(versions[view_index].json()),
                 parse_error: data.error.clone(),
                 read_only: read_only.then_some(true),
@@ -867,7 +907,7 @@ fn build_view(
     Ok(Some(PackViewData {
         pack_name: base_name(&args.path),
         pack_path: args.path.clone(),
-        tables: pack.names(),
+        tables: if args.tsv_export { Vec::new() } else { pack.names() },
         packed_files: PackedFilesMap(packed),
     }))
 }
@@ -877,6 +917,9 @@ fn build_view(
 /// `parseError` and `readOnly: true`. `null` where `getPackViewData` returns `undefined`.
 #[specta::specta]
 pub async fn pack_view(ctx: CommandContext, args: PackViewArgs) -> Result<PackViewJson, CommandError> {
+    if matches!(args.selector.as_ref(), Some(PackSelector::Files { file_names }) if file_names.len() > MAX_EXACT_FILE_SELECTOR_PATHS) {
+        return Err(CommandError::invalid_args(format!("At most {MAX_EXACT_FILE_SELECTOR_PATHS} exact files can be selected at once")));
+    }
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
@@ -1621,6 +1664,124 @@ pub struct PackSaveResult {
     pub replaced_original: bool,
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackWriteCommittedFlowArgs {
+    pub path: String,
+    pub game: String,
+    pub name: String,
+    pub text: String,
+    #[serde(default)]
+    pub overwrite_existing: bool,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackWriteCommittedFlowResult {
+    pub saved_path: String,
+    pub flow_name: String,
+    pub already_exists: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackCreateEmptyArgs {
+    pub path: String,
+    pub game: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackCreateEmptyResult {
+    pub saved_path: String,
+}
+
+/// Creates an empty pack without replacing a path another writer created concurrently.
+#[specta::specta]
+pub async fn pack_create_empty(ctx: CommandContext, args: PackCreateEmptyArgs) -> Result<PackCreateEmptyResult, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let path = args.path;
+        let slot = backend.shared.packs.slot(&path)?;
+        let _saving = backend.shared.packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+        let operation = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+        let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+        if std::fs::symlink_metadata(&path).is_ok() {
+            return Err(writer_error(PackSaveError::TargetExists));
+        }
+        whmm_core::pack_write::write_pack_gui_as(
+            &path,
+            game,
+            Vec::new(),
+            None,
+            &whmm_core::pack_write::RewriteOptions::default(),
+            false,
+            || Ok(()),
+        ).map_err(writer_error)?;
+        Ok(PackCreateEmptyResult { saved_path: path })
+    }).await?
+}
+
+/// Atomically commits one text flow while leaving the viewer's staging overlay untouched.
+#[specta::specta]
+pub async fn pack_write_committed_flow(
+    ctx: CommandContext,
+    args: PackWriteCommittedFlowArgs,
+) -> Result<PackWriteCommittedFlowResult, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let path = args.path;
+        let slot = backend.shared.packs.slot(&path)?;
+        let _saving = backend.shared.packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+        let operation = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+        let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+        let exists = std::fs::symlink_metadata(&path).is_ok();
+        let staging = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.staging.clone();
+        let reader = if exists { Some(backend.shared.packs.open_slot(&path, game, &slot)?) } else { None };
+        let requested_key = normalize_pack_file_path_key(&args.name);
+        let deleted = staging.deleted.iter().map(|name| normalize_pack_file_path_key(name)).collect::<std::collections::HashSet<_>>();
+        let existing_name = reader.as_ref().and_then(|pack| pack.sorted()
+            .find(|(_, entry)| normalize_pack_file_path_key(&entry.name) == requested_key
+                && !deleted.contains(&normalize_pack_file_path_key(&entry.name)))
+            .map(|(_, entry)| entry.name.clone()))
+            .or_else(|| staging.upserts.iter().find(|file| normalize_pack_file_path_key(&file.name) == requested_key).map(|file| file.name.clone()));
+        if existing_name.is_some() && !args.overwrite_existing {
+            return Ok(PackWriteCommittedFlowResult {
+                saved_path: path,
+                flow_name: existing_name.unwrap(),
+                already_exists: true,
+            });
+        }
+        let name = existing_name.unwrap_or(args.name);
+        let expected = reader.as_ref().map(|pack| pack.stamp);
+        let source_path = path.clone();
+        let additions = vec![whmm_core::pack_write::PackWriteEntry::buffer(name.clone(), args.text.into_bytes(), false)];
+        let options = whmm_core::pack_write::RewriteOptions {
+            replace_duplicates: true,
+            ..Default::default()
+        };
+        whmm_core::pack_write::write_pack_gui_as(
+            &path,
+            game,
+            additions,
+            reader.as_ref().map(|pack| pack.reader()),
+            &options,
+            exists,
+            move || {
+                if expected.is_some_and(|stamp| stamp_of(&source_path).ok() != Some(stamp)) {
+                    return Err(whmm_core::pack_write::PackSaveError::SourceChanged);
+                }
+                Ok(())
+            },
+        ).map_err(writer_error)?;
+        let mut state = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        state.reader = Arc::default();
+        Ok(PackWriteCommittedFlowResult { saved_path: path, flow_name: name, already_exists: false })
+    }).await?
+}
+
 pub(crate) fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
     match error {
         PackSaveError::TargetExists => CommandError::new("PACK_TARGET_EXISTS", "Pack file already exists at the save destination"),
@@ -1732,7 +1893,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_create_empty, pack_write_committed_flow, pack_close, pack_invalidate]
 }
 
 #[cfg(test)]
@@ -1902,6 +2063,15 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(view["packedFiles"].as_object().unwrap().len(), 1);
 
+        let export_view = call(
+            &b,
+            "pack_view",
+            json!({"path": pack, "game": "wh3", "schemaPath": schema, "selector": {"kind": "files", "fileNames": ["db\\things_tables\\data__", "db\\missing_tables\\unknown", "text\\db\\mod.loc"]}, "tsvExport": true}),
+        ).await.unwrap();
+        assert_eq!(export_view["tables"], json!([]));
+        assert_eq!(export_view["packedFiles"].as_object().unwrap().keys().collect::<Vec<_>>(), ["db\\things_tables\\data__", "text\\db\\mod.loc"]);
+        assert_eq!(export_view["packedFiles"]["text\\db\\mod.loc"]["schemaFields"].as_array().unwrap().len(), 6);
+
         // locs
         let view = call(&b, "pack_view", json!({"path": pack, "game": "wh3", "schemaPath": schema, "getLocs": true})).await.unwrap();
         let loc = &view["packedFiles"]["text\\db\\mod.loc"];
@@ -2040,6 +2210,30 @@ pub(crate) mod tests {
         assert_eq!(loc[0], json!({"key": "k1", "text": "one", "tooltip": "0"}));
         let no_locs = call(&b, "pack_rows_for_save", json!({"path": pack, "game": "wh3", "schemaPath": schema, "tables": ["things_tables"], "includeLocs": false})).await.unwrap();
         assert!(no_locs["rowsByTable"].get("__loc__").is_none());
+    }
+
+    #[tokio::test]
+    async fn committed_flow_writes_are_atomic_and_leave_pending_staging() {
+        let dir = temp_dir("committed-flow");
+        let path = dir.join("new.pack").to_string_lossy().into_owned();
+        let b = backend();
+        assert_eq!(call(&b, "pack_create_empty", json!({"path": path.clone(), "game": "wh3"})).await.unwrap()["savedPath"], path);
+        assert_eq!(call(&b, "pack_create_empty", json!({"path": path.clone(), "game": "wh3"})).await.unwrap_err().code, "PACK_TARGET_EXISTS");
+        let first = call(&b, "pack_write_committed_flow", json!({"path": path.clone(), "game": "wh3", "name": "flows\\a.json", "text": "first"})).await.unwrap();
+        assert_eq!(first["alreadyExists"], false);
+        call(&b, "pack_write_committed_flow", json!({"path": path.clone(), "game": "wh3", "name": "flows\\b.json", "text": "other"})).await.unwrap();
+        let collision = call(&b, "pack_write_committed_flow", json!({"path": path.clone(), "game": "wh3", "name": "FLOWS/a.json", "text": "collision"})).await.unwrap();
+        assert_eq!(collision["alreadyExists"], true);
+        assert_eq!(collision["flowName"], "flows\\a.json");
+        call(&b, "pack_stage", json!({"path": path.clone(), "game": "wh3", "operations": [{"kind": "upsertText", "name": "flows\\pending.json", "text": "pending"}]})).await.unwrap();
+        call(&b, "pack_write_committed_flow", json!({"path": path.clone(), "game": "wh3", "name": "flows\\a.json", "text": "replacement", "overwriteExisting": true})).await.unwrap();
+        let staging = call(&b, "pack_staging", json!({"path": path.clone()})).await.unwrap();
+        assert_eq!(staging["upserts"][0]["name"], "flows\\pending.json");
+        let saved = call(&b, "pack_read_file", json!({"path": path.clone(), "game": "wh3", "fileName": "flows\\a.json", "wantText": true})).await.unwrap();
+        assert_eq!(saved["text"], "replacement");
+        let other = call(&b, "pack_read_file", json!({"path": path, "game": "wh3", "fileName": "flows\\b.json", "wantText": true})).await.unwrap();
+        assert_eq!(other["text"], "other");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

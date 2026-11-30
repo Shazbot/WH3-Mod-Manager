@@ -131,9 +131,15 @@ Legend:
 
 Native disk views travel as JSON text inside `setPacksData` and in the `packData` field of `reloadPackForViewer`. Preload decodes them into the existing `PackViewData` contract, including table preamble bytes and the optional `readOnly` and `parseError` fields.
 
+The vanilla tree, file search and exact-file routing use the TypeScript-prepared WVPI through the Rust `vanilla_pack_index_*` commands. A stale or unavailable index keeps the previous empty tree/search or source-pack fallback response.
+
 ### Pack viewer: editing, saving, import and export
 
 - **I** `createNewPack`, `copyPackedFileToPack`, `getPackRowsForSave`, `renamePackedFiles`, `deletePackedFiles`, `renamePackedFilesInPack`, `saveDBTableEdits`, `saveTextPackedFileEdits`, `savePackWithUnsavedFiles`, `savePackAsWithUnsavedFiles`, `selectImportFiles`, `selectImportFolders`, `planPackImportFromDisk`, `applyPackImportFromDisk`, `exportPackedFilesToDirectory`, `writeTextFilesToDirectory`
+
+`createNewPack` and the flow save operation `saveFlowToPack` publish through the atomic Rust pack writer. A flow overwrite commits its selected entry under the pack save gate, then rebases the matching staged text edit while retaining unrelated staging; the existing `{alreadyExists, packPath, flowName}` collision response is preserved.
+
+`exportPackedFilesToDirectory` keeps staged values ahead of disk entries and exports selected disk payloads/tables through the Rust pack reader in bounded batches. Its existing output path validation and per-file skip and write-error result shapes stay in the IPC handler.
 - **E** `applySavedPackData`, `setUnsavedPacksData`, `setDeletedPackFilePaths`
 
 ### DB duplication and references
