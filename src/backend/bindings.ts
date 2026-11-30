@@ -777,12 +777,18 @@ export type DbCloneReverseRefsArgs = {
 	value: string,
 };
 
-export type DbCloneRewriteRowsArgs = {
-	tableName: string,
+export type DbCloneRewriteFile = {
 	columns: string[],
 	references: ([string, string] | null)[],
+	identityColumns: string[],
 	rows: string[][],
+};
+
+export type DbCloneRewriteRowsArgs = {
+	tableName: string,
+	files: DbCloneRewriteFile[],
 	renames: DbCloneRename[],
+	seenIdentities: string[],
 };
 
 export type DbCloneRowChange = {
@@ -794,6 +800,8 @@ export type DbCloneRowChange = {
 export type DbCloneRowRewrite = {
 	rowIndex: number,
 	changes: DbCloneRowChange[],
+	/**  A duplicate still carries changes for cross-pass propagation, but contributes no output row. */
+	sourceIdentity: string | null,
 };
 
 export type DbCloneSelection = {
@@ -2909,7 +2917,7 @@ export interface Commands {
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
-  dbCloneRewriteRows(args: DbCloneRewriteRowsArgs, requestId?: string): Promise<DbCloneRowRewrite[]>;
+  dbCloneRewriteRows(args: DbCloneRewriteRowsArgs, requestId?: string): Promise<DbCloneRowRewrite[][]>;
   dbCloneSourceRows(args: DbCloneSourceRowsArgs, requestId?: string): Promise<DbCloneSourceFile[]>;
   dbCloneWrite(args: DbCloneWriteArgs, requestId?: string): Promise<null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
@@ -3000,7 +3008,7 @@ export const createCommands = (transport: CommandTransport): Commands => ({
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
   dbCloneRewriteRows: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_rewrite_rows", JSON.stringify(args), requestId)) as DbCloneRowRewrite[],
+    JSON.parse(await transport("db_clone_rewrite_rows", JSON.stringify(args), requestId)) as DbCloneRowRewrite[][],
   dbCloneSourceRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_source_rows", JSON.stringify(args), requestId)) as DbCloneSourceFile[],
   dbCloneWrite: async (args, requestId) =>

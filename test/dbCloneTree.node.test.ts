@@ -4,7 +4,6 @@ import {
   addUniqueDBCloneNode,
   buildDBCloneDirectRenameMap,
   getDBCloneNodeKey,
-  getDBCloneSourceRowKey,
   getUniqueDBCloneNodes,
   isDBCloneSourceRowSelected,
 } from "../src/utility/dbCloneTree";
@@ -62,22 +61,6 @@ describe("DB clone tree identity", () => {
     expect(addUniqueDBCloneNode(root, node("D", "two"), nodesByKey).added).toBe(true);
     expect(addUniqueDBCloneNode(root, node("OtherD", "one"), nodesByKey).added).toBe(true);
     expect(getUniqueDBCloneNodes(root)).toHaveLength(4);
-  });
-
-  it("deduplicates source rows by their declared key instead of their other values", () => {
-    const first = [
-      { name: "key", resolvedKeyValue: "same-d" },
-      { name: "attribute", resolvedKeyValue: "mod override" },
-    ];
-    const second = [
-      { name: "key", resolvedKeyValue: "same-d" },
-      { name: "attribute", resolvedKeyValue: "vanilla value" },
-    ];
-
-    expect(getDBCloneSourceRowKey("D", first, ["key"])).toBe(getDBCloneSourceRowKey("D", second, ["key"]));
-    expect(getDBCloneSourceRowKey("D", first, ["key"])).not.toBe(
-      getDBCloneSourceRowKey("D", [{ name: "key", resolvedKeyValue: "other-d" }], ["key"]),
-    );
   });
 
   it("does not select a sibling row merely because it references a selected parent", () => {

@@ -79,14 +79,19 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
 it.skipIf(!isNative)("plans reference changes before direct renames against the original cells", () =>
   withBackend(async (_dir, commands) => {
     const original = "old\ud800";
-    const args = {
-      tableName: "source_tables",
+    const file = {
       columns: ["key", "parent"],
       references: [null, ["target_tables", "key"] as [string, string]],
+      identityColumns: ["key"],
       rows: [
         ["unchanged", "unchanged"],
         [original, original],
       ],
+    };
+    const args = {
+      tableName: "source_tables",
+      files: [file, { ...file, rows: [[original, "vanilla value"]] }],
+      seenIdentities: [],
       renames: [
         { tableName: "target_tables", columnName: "key", original, replacement: "propagated" },
         { tableName: "source_tables", columnName: "key", original, replacement: "renamed" },
@@ -95,16 +100,46 @@ it.skipIf(!isNative)("plans reference changes before direct renames against the 
       ],
     };
     expect(await commands.dbCloneRewriteRows(args)).toEqual([
-      {
-        rowIndex: 1,
-        changes: [
-          { columnIndex: 1, value: "propagated", propagated: true },
-          { columnIndex: 0, value: "renamed", propagated: false },
-          { columnIndex: 1, value: "direct\ud800", propagated: false },
-        ],
-      },
+      [
+        {
+          rowIndex: 1,
+          sourceIdentity: JSON.stringify([["key", original]]),
+          changes: [
+            { columnIndex: 1, value: "propagated", propagated: true },
+            { columnIndex: 0, value: "renamed", propagated: false },
+            { columnIndex: 1, value: "direct\ud800", propagated: false },
+          ],
+        },
+      ],
+      [
+        {
+          rowIndex: 0,
+          sourceIdentity: null,
+          changes: [{ columnIndex: 0, value: "renamed", propagated: false }],
+        },
+      ],
     ]);
-    await expect(commands.dbCloneRewriteRows({ ...args, rows: [[original]] })).rejects.toMatchObject({
+    const [[repeated]] = await commands.dbCloneRewriteRows({
+      ...args,
+      files: [file],
+      seenIdentities: [JSON.stringify([["key", original]])],
+    });
+    expect(repeated.sourceIdentity).toBeNull();
+    expect(repeated.changes[0]).toMatchObject({ propagated: true, value: "propagated" });
+
+    const [, [keyless]] = await commands.dbCloneRewriteRows({
+      ...args,
+      files: args.files.map((source) => ({ ...source, identityColumns: ["absent"] })),
+    });
+    expect(keyless.sourceIdentity).toBe(
+      JSON.stringify([
+        ["key", original],
+        ["parent", "vanilla value"],
+      ]),
+    );
+    await expect(
+      commands.dbCloneRewriteRows({ ...args, files: [{ ...file, rows: [[original]] }] }),
+    ).rejects.toMatchObject({
       code: "INVALID_ARGS",
     });
   }),

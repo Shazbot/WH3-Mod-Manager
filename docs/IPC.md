@@ -148,7 +148,7 @@ For a pack destination, `executeDBDuplication` passes its generated DB and LOC f
 
 `executeDBDuplication` batches changed DB cells and generated LOC cells through `db_clone_encode_cells`. The existing pack and memory results carry those encoded bytes.
 
-Both duplication passes use `db_clone_rewrite_rows` to resolve direct renames and reference changes. Electron applies the ordered changes and carries propagated keys into the next pass.
+Both duplication passes use `db_clone_rewrite_rows` to resolve direct renames, reference changes, and duplicate source rows. Electron supplies the identities emitted by the earlier pass and carries forward rewrite effects from duplicate rows.
 
 The direct tree, indirect preview, and duplication execution use `db_clone_reverse_refs` for reverse row lookups. Electron supplies the ordered source paths and reference columns and assembles the existing tree nodes from the returned links.
 

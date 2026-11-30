@@ -3,21 +3,6 @@ import type { AmendedSchemaField } from "../packFileTypes";
 export const getDBCloneNodeKey = (node: Pick<IViewerTreeNodeWithData, "tableName" | "columnName" | "value">): string =>
   JSON.stringify([node.tableName, node.columnName, node.value]);
 
-export const getDBCloneSourceRowKey = (
-  tableName: string,
-  row: Array<Pick<AmendedSchemaField, "name" | "resolvedKeyValue">>,
-  identityColumns: Iterable<string>,
-): string => {
-  const columns = [...new Set(identityColumns)]
-    .filter((columnName) => row.some((cell) => cell.name == columnName))
-    .toSorted();
-  const identity =
-    columns.length > 0
-      ? columns.map((columnName) => [columnName, row.find((cell) => cell.name == columnName)?.resolvedKeyValue ?? ""])
-      : row.map((cell) => [cell.name, cell.resolvedKeyValue]);
-  return JSON.stringify([tableName, identity]);
-};
-
 /** A checked tree node selects its own source row, not every sibling that references the same parent. */
 export const isDBCloneSourceRowSelected = (
   tableName: string,

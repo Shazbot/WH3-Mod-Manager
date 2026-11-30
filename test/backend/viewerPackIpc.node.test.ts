@@ -305,7 +305,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         await writeRawPack(source, [{ name: tablePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) }], metadata);
         await writeRawPack(
           path.join(dir, "db.pack"),
-          [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42]) }],
+          [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42], ["row_0", 420]) }],
           metadata,
         );
         const originalLoc = "text\\db\\source.loc";

@@ -27,7 +27,6 @@ import {
   addUniqueDBCloneNode,
   buildDBCloneDirectRenameMap,
   getDBCloneNodeKey,
-  getDBCloneSourceRowKey,
   getUniqueDBCloneNodes,
 } from "./utility/dbCloneTree";
 import { getVanillaPackNamesForDBTable, isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
@@ -822,7 +821,7 @@ export async function executeDBDuplication(
     const newNodesToDuplicate = [] as IViewerTreeNodeWithData[];
     const newNodesToDuplicateSet = new Set<string>();
     const generatedNumericIdsByTableField = new Map<string, Set<string>>();
-    const emittedSourceRows = new Set<string>();
+    const emittedSourceRows = new Map<string, Set<string>>();
 
     const createUniqueNumericId = async (tableName: string, fieldType: string, fieldName: string) => {
       const cacheKey = `${tableName}|${fieldName}`;
@@ -918,7 +917,32 @@ export async function executeDBDuplication(
           .map((node) => ({ columnName: node.columnName, value: node.value }));
         const packedFiles = await getTableFilesAcrossSearchPacks(tableName, selection);
 
-        for (const packedFile of packedFiles) {
+        let seen = emittedSourceRows.get(tableName);
+        if (!seen) {
+          seen = new Set();
+          emittedSourceRows.set(tableName, seen);
+        }
+        const plannedFiles = await commands.dbCloneRewriteRows({
+          tableName,
+          files: packedFiles.map(({ tableSchema, rows }) => {
+            const columns = tableSchema.fields.map((field) => field.name);
+            return {
+              columns,
+              references: columns.map((column): [string, string] | null => {
+                const reference = referencesForCurrentTable?.[column];
+                return reference && reference.length >= 2 ? [reference[0], reference[1]] : null;
+              }),
+              identityColumns: [
+                ...(tableToreferencedColumns[tableName] ?? []),
+                ...tableSchema.fields.filter((field) => field.is_key).map((field) => field.name),
+              ],
+              rows: rows.map((row) => row.map((cell) => cell.resolvedKeyValue)),
+            };
+          }),
+          renames,
+          seenIdentities: [...seen],
+        });
+        for (const [fileIndex, packedFile] of packedFiles.entries()) {
           const { rows } = packedFile;
           const rowsToSave = [] as AmendedSchemaField[][];
           const edits: CellEdit[] = [];
@@ -935,23 +959,7 @@ export async function executeDBDuplication(
             numericIdFieldIndex >= 0 && packedFile.tableSchema.fields[numericIdFieldIndex]
               ? packedFile.tableSchema.fields[numericIdFieldIndex]
               : undefined;
-          const identityColumns = new Set(tableToreferencedColumns[tableName] || []);
-          for (const field of packedFile.tableSchema.fields) {
-            if (field.is_key) identityColumns.add(field.name);
-          }
-
-          const columns = packedFile.tableSchema.fields.map((field) => field.name);
-          const rewrites = await commands.dbCloneRewriteRows({
-            tableName,
-            columns,
-            references: columns.map((column): [string, string] | null => {
-              const reference = referencesForCurrentTable?.[column];
-              return reference && reference.length >= 2 ? [reference[0], reference[1]] : null;
-            }),
-            rows: rows.map((row) => row.map((cell) => cell.resolvedKeyValue)),
-            renames,
-          });
-          for (const { rowIndex, changes } of rewrites) {
+          for (const { rowIndex, changes, sourceIdentity } of plannedFiles[fileIndex]) {
             const row = rows[rowIndex];
             const clonedRow = row.map((cell) => ({ ...cell }));
             for (const { columnIndex, value, propagated } of changes) {
@@ -982,12 +990,9 @@ export async function executeDBDuplication(
               target.resolvedKeyValue = value;
             }
 
-            // A row can be reached by several selected keys and can also exist in both the mod and
-            // base-game packs. Match the deep-clone node's seen-row behavior: materialize that source
-            // identity once, after applying every key/reference rewrite to the one clone.
-            const sourceRowKey = getDBCloneSourceRowKey(tableName, row, identityColumns);
-            if (emittedSourceRows.has(sourceRowKey)) continue;
-            emittedSourceRows.add(sourceRowKey);
+            // Duplicates still propagate changes into the second pass.
+            if (sourceIdentity == null) continue;
+            seen.add(sourceIdentity);
 
             if (numericIdField && numericIdFieldIndex >= 0) {
               const field = clonedRow[numericIdFieldIndex];
