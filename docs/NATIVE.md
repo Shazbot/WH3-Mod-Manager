@@ -812,4 +812,10 @@ The real-addon fixture covers source order, overlapping selectors, partial rows,
 
 `db_clone_encode_cells` encodes batches of renamed DB cells, generated numeric IDs, and generated LOC cells. Electron applies the existing JavaScript numeric coercion before calling the command. Rust uses the DB codec for the binary layout and keeps the legacy DB Clone big-endian `ColourRGB` representation. UTF-16 cells keep their original code units, and oversized UTF-16 values return an error before a pack can be written.
 
-The clone still uses the original encoded bytes for unchanged DB cells. TypeScript selects the replacements, allocates IDs, resolves localization, and assembles the pack and Buildings results. The addon parity test compares the supported cell types against the old encoder, and the viewer IPC test exercises both destinations.
+The clone still uses the original encoded bytes for unchanged DB cells. The addon parity test compares the supported cell types against the old encoder, and the viewer IPC test exercises both destinations.
+
+## S4d-6: DB Clone rewrite rules
+
+Both clone passes use `db_clone_rewrite_rows` to match renames against the original row values. Rust returns changes in row order, with reference changes before direct renames. A direct rename takes precedence when both rules apply to the same cell. Matching and returned values retain JS UTF-16 code units.
+
+Electron carries propagated rename keys into the second pass, deduplicates source rows, allocates numeric IDs and builds localization. `db_clone_encode_cells` encodes the resulting changes. The viewer IPC test verifies a renamed reference in both the Buildings memory result and the saved pack.

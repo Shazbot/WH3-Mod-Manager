@@ -76,6 +76,40 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
   }
 };
 
+it.skipIf(!isNative)("plans reference changes before direct renames against the original cells", () =>
+  withBackend(async (_dir, commands) => {
+    const original = "old\ud800";
+    const args = {
+      tableName: "source_tables",
+      columns: ["key", "parent"],
+      references: [null, ["target_tables", "key"] as [string, string]],
+      rows: [
+        ["unchanged", "unchanged"],
+        [original, original],
+      ],
+      renames: [
+        { tableName: "target_tables", columnName: "key", original, replacement: "propagated" },
+        { tableName: "source_tables", columnName: "key", original, replacement: "renamed" },
+        { tableName: "source_tables", columnName: "parent", original, replacement: "direct\ud800" },
+        { tableName: "source_tables", columnName: "parent", original: "propagated", replacement: "wrong" },
+      ],
+    };
+    expect(await commands.dbCloneRewriteRows(args)).toEqual([
+      {
+        rowIndex: 1,
+        changes: [
+          { columnIndex: 1, value: "propagated", propagated: true },
+          { columnIndex: 0, value: "renamed", propagated: false },
+          { columnIndex: 1, value: "direct\ud800", propagated: false },
+        ],
+      },
+    ]);
+    await expect(commands.dbCloneRewriteRows({ ...args, rows: [[original]] })).rejects.toMatchObject({
+      code: "INVALID_ARGS",
+    });
+  }),
+);
+
 it.skipIf(!isNative)("encodes clone edits with the existing DB and LOC byte layouts", () =>
   withBackend(async (_dir, commands) => {
     const inputs = [

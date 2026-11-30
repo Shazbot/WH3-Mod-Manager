@@ -250,7 +250,11 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         const { createMainCommands } = await import("../../src/backend/main");
         const cloneSchema: DBVersion = {
           ...schema,
-          fields: [...schema.fields, { ...keyField, name: "exact", field_type: "I64", is_key: false }],
+          fields: [
+            ...schema.fields,
+            { ...keyField, name: "exact", field_type: "I64", is_key: false },
+            { ...keyField, name: "linked", is_key: false },
+          ],
           localised_fields: [{ ...keyField, name: "label" }],
           localised_key_order: [0],
         };
@@ -263,7 +267,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         DBNameToDBVersions.wh3[table.dbName] = [cloneSchema];
         gameToReferences.wh3[table.dbName] = ["key"];
         gameToDBFieldsReferencedBy.wh3[table.dbName] = {};
-        gameToDBFieldsThatReference.wh3[table.dbName] = {};
+        gameToDBFieldsThatReference.wh3[table.dbName] = { linked: [table.dbName, "key"] };
         const metadata = {
           game: "wh3" as const,
           byteMask: 3,
@@ -282,6 +286,10 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
               ],
               [{ type: "I32", val }],
               [{ type: "I64", val: exact }],
+              [
+                { type: "Int16", val: Buffer.byteLength(key) },
+                { type: "String", val: key },
+              ],
             ]),
           );
         const locBytes = (name: string, key: string, text: string) =>
@@ -349,7 +357,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
             values: (schemaFields as AmendedSchemaField[]).map((cell) => cell.resolvedKeyValue),
           })),
         ).toEqual([
-          { name: outputDb, values: ["renamed", "6", "9007199254740992"] },
+          { name: outputDb, values: ["renamed", "6", "9007199254740992", "renamed"] },
           { name: outputLoc, values: [renamedLoc, originalLabel, "false"] },
         ]);
 

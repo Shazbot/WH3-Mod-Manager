@@ -1833,6 +1833,77 @@ pub async fn db_clone_encode_cells(ctx: CommandContext, args: DbCloneEncodeCells
     ctx.backend().spawn_cpu(move || args.cells.into_iter().map(encode_db_clone_cell).collect()).await?
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneRename {
+    pub table_name: String,
+    pub column_name: String,
+    #[specta(type = String)]
+    pub original: JsTextOwned,
+    #[specta(type = String)]
+    pub replacement: JsTextOwned,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneRewriteRowsArgs {
+    pub table_name: String,
+    pub columns: Vec<String>,
+    pub references: Vec<Option<[String; 2]>>,
+    #[specta(type = Vec<Vec<String>>)]
+    pub rows: Vec<Vec<JsTextOwned>>,
+    pub renames: Vec<DbCloneRename>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneRowChange {
+    #[specta(type = u32)]
+    pub column_index: usize,
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+    pub propagated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneRowRewrite {
+    #[specta(type = u32)]
+    pub row_index: usize,
+    pub changes: Vec<DbCloneRowChange>,
+}
+
+#[specta::specta]
+pub async fn db_clone_rewrite_rows(ctx: CommandContext, args: DbCloneRewriteRowsArgs) -> Result<Vec<DbCloneRowRewrite>, CommandError> {
+    ctx.backend().spawn_cpu(move || {
+        if args.references.len() != args.columns.len() || args.rows.iter().any(|row| row.len() != args.columns.len()) {
+            return Err(CommandError::invalid_args("DB Clone rewrite rows and references must match the column count"));
+        }
+        let renames: HashMap<_, _> = args.renames.iter().map(|rename| (
+            (rename.table_name.as_str(), rename.column_name.as_str(), rename.original.0.as_slice()),
+            &rename.replacement,
+        )).collect();
+        let mut rewrites = Vec::new();
+        for (row_index, row) in args.rows.iter().enumerate() {
+            let mut changes = Vec::new();
+            for (column_index, (value, reference)) in row.iter().zip(&args.references).enumerate() {
+                let Some([table, column]) = reference else { continue };
+                if let Some(&replacement) = renames.get(&(table.as_str(), column.as_str(), value.0.as_slice())) {
+                    changes.push(DbCloneRowChange { column_index, value: replacement.clone(), propagated: true });
+                }
+            }
+            // Match both rules against the original row. Direct renames override reference changes.
+            for (column_index, (value, column)) in row.iter().zip(&args.columns).enumerate() {
+                if let Some(&replacement) = renames.get(&(args.table_name.as_str(), column.as_str(), value.0.as_slice())) {
+                    changes.push(DbCloneRowChange { column_index, value: replacement.clone(), propagated: false });
+                }
+            }
+            if !changes.is_empty() { rewrites.push(DbCloneRowRewrite { row_index, changes }); }
+        }
+        Ok(rewrites)
+    }).await?
+}
+
 /// Reads every selected source row in pack and physical-file order, keeping original encoded cell bytes.
 #[specta::specta]
 pub async fn db_clone_source_rows(ctx: CommandContext, args: DbCloneSourceRowsArgs) -> Result<Vec<DbCloneSourceFile>, CommandError> {
@@ -2251,7 +2322,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_reverse_refs, db_clone_encode_cells, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
 }
 
 #[cfg(test)]

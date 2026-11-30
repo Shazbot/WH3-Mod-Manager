@@ -893,6 +893,11 @@ export async function executeDBDuplication(
         defaultNodeNameToRenameValue,
       );
 
+      const renames = Array.from(renameValueByCellKey, ([key, replacement]) => {
+        const [tableName, columnName, original] = JSON.parse(key) as DBCell;
+        return { tableName, columnName, original, replacement };
+      });
+
       const tableNamesToHandle = Array.from(
         new Set(
           nodeRefsToHandle.map((node) => node.tableName).filter((tableName) => !shouldIgnoreDBCloneTable(tableName)),
@@ -935,67 +940,47 @@ export async function executeDBDuplication(
             if (field.is_key) identityColumns.add(field.name);
           }
 
-          for (const row of rows) {
-            let clonedRow = null as AmendedSchemaField[] | null;
-
-            for (let i = 0; i < row.length; i++) {
-              const cell = row[i];
-              if (!referencesForCurrentTable) continue;
-
-              const reference = referencesForCurrentTable[cell.name];
-              if (!reference) continue;
-
-              const replacementKey = getCellLookupKey(reference[0], reference[1], cell.resolvedKeyValue);
-              const newValue = renameValueByCellKey.get(replacementKey);
-              if (newValue == null) continue;
-
+          const columns = packedFile.tableSchema.fields.map((field) => field.name);
+          const rewrites = await commands.dbCloneRewriteRows({
+            tableName,
+            columns,
+            references: columns.map((column): [string, string] | null => {
+              const reference = referencesForCurrentTable?.[column];
+              return reference && reference.length >= 2 ? [reference[0], reference[1]] : null;
+            }),
+            rows: rows.map((row) => row.map((cell) => cell.resolvedKeyValue)),
+            renames,
+          });
+          for (const { rowIndex, changes } of rewrites) {
+            const row = rows[rowIndex];
+            const clonedRow = row.map((cell) => ({ ...cell }));
+            for (const { columnIndex, value, propagated } of changes) {
+              const cell = row[columnIndex];
               originalValueLookup[tableName] = originalValueLookup[tableName] ?? {};
               originalValueLookup[tableName][cell.name] = originalValueLookup[tableName][cell.name] ?? {};
-              originalValueLookup[tableName][cell.name][cell.resolvedKeyValue] = newValue;
+              originalValueLookup[tableName][cell.name][cell.resolvedKeyValue] = value;
 
-              const newNodeLookupKey = getCellLookupKey(tableName, cell.name, cell.resolvedKeyValue);
-              if (!newNodesToDuplicateSet.has(newNodeLookupKey)) {
-                const newNode = {
-                  name: `${tableName} ${cell.name} : ${cell.resolvedKeyValue}`,
-                  children: [],
-                  isIndirectRef: false,
-                  tableName,
-                  columnName: cell.name,
-                  value: cell.resolvedKeyValue,
-                } as IViewerTreeNodeWithData;
-                newNodesToDuplicateSet.add(newNodeLookupKey);
-                newNodesToDuplicate.push(newNode);
-                if (!nodeNameToRenameValue[newNode.name]) nodeNameToRenameValue[newNode.name] = newValue;
+              if (propagated) {
+                const newNodeLookupKey = getCellLookupKey(tableName, cell.name, cell.resolvedKeyValue);
+                if (!newNodesToDuplicateSet.has(newNodeLookupKey)) {
+                  const newNode: IViewerTreeNodeWithData = {
+                    name: `${tableName} ${cell.name} : ${cell.resolvedKeyValue}`,
+                    children: [],
+                    isIndirectRef: false,
+                    tableName,
+                    columnName: cell.name,
+                    value: cell.resolvedKeyValue,
+                  };
+                  newNodesToDuplicateSet.add(newNodeLookupKey);
+                  newNodesToDuplicate.push(newNode);
+                  if (!nodeNameToRenameValue[newNode.name]) nodeNameToRenameValue[newNode.name] = value;
+                }
               }
 
-              clonedRow = clonedRow || row.map((cell) => ({ ...cell }));
-              const cellToReplaceValue = clonedRow[i];
-              const field = packedFile.tableSchema.fields[i];
-              if (!field) continue;
-
-              edits.push({ cell: cellToReplaceValue, fieldType: field.field_type, value: newValue });
-              cellToReplaceValue.resolvedKeyValue = newValue;
+              const target = clonedRow[columnIndex];
+              edits.push({ cell: target, fieldType: packedFile.tableSchema.fields[columnIndex].field_type, value });
+              target.resolvedKeyValue = value;
             }
-
-            for (let i = 0; i < row.length; i++) {
-              const cell = row[i];
-              const newValue = renameValueByCellKey.get(getCellLookupKey(tableName, cell.name, cell.resolvedKeyValue));
-              if (newValue == null) continue;
-
-              clonedRow = clonedRow || row.map((cell) => ({ ...cell }));
-              const cellToReplaceValue = clonedRow[i];
-              const field = packedFile.tableSchema.fields[i];
-              if (!field) continue;
-
-              originalValueLookup[tableName] = originalValueLookup[tableName] ?? {};
-              originalValueLookup[tableName][cell.name] = originalValueLookup[tableName][cell.name] ?? {};
-              originalValueLookup[tableName][cell.name][cell.resolvedKeyValue] = newValue;
-
-              edits.push({ cell: cellToReplaceValue, fieldType: field.field_type, value: newValue });
-              cellToReplaceValue.resolvedKeyValue = newValue;
-            }
-
-            if (!clonedRow) continue;
 
             // A row can be reached by several selected keys and can also exist in both the mod and
             // base-game packs. Match the deep-clone node's seen-row behavior: materialize that source
