@@ -1889,6 +1889,106 @@ pub async fn db_clone_allocate_ids(
         .await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+pub struct DbCloneLocalizationKeysArgs {
+    pub files: Vec<DbCloneLocalizationFile>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneLocalizationFile {
+    pub table_name: String,
+    pub fields: Vec<String>,
+    /// Ordered original/replacement pairs per key column, if the column has rewrites.
+    #[specta(type = Vec<Option<Vec<[String; 2]>>>)]
+    pub key_column_rewrites: Vec<Option<Vec<[JsTextOwned; 2]>>>,
+    #[specta(type = Vec<Vec<String>>)]
+    pub rows: Vec<Vec<JsTextOwned>>,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+pub struct DbCloneLocalizationKey {
+    #[specta(type = String)]
+    pub output: JsTextOwned,
+    #[specta(type = String)]
+    pub source: JsTextOwned,
+}
+
+fn plan_db_clone_localization(
+    args: DbCloneLocalizationKeysArgs,
+) -> Result<Vec<DbCloneLocalizationKey>, CommandError> {
+    let mut output_keys = Vec::new();
+    let mut source_keys = HashMap::new();
+    for file in args.files {
+        let table = file
+            .table_name
+            .rsplit_once("_tables")
+            .map_or(file.table_name.as_str(), |(prefix, _)| prefix);
+        let reverse_columns: Vec<_> = file
+            .key_column_rewrites
+            .iter()
+            .map(|column| {
+                column.as_ref().map(|rewrites| {
+                    let mut originals = HashMap::new();
+                    for [original, replacement] in rewrites {
+                        originals
+                            .entry(replacement.0.as_slice())
+                            .or_insert(original.0.as_slice());
+                    }
+                    originals
+                })
+            })
+            .collect();
+        if file
+            .rows
+            .iter()
+            .any(|row| row.len() != reverse_columns.len())
+        {
+            return Err(CommandError::invalid_args(
+                "DB Clone localization rows must match the key columns",
+            ));
+        }
+        for field in file.fields {
+            let prefix: Vec<_> = format!("{table}_{field}_").encode_utf16().collect();
+            for row in &file.rows {
+                let mut output = prefix.clone();
+                let mut source = prefix.clone();
+                for (value, originals) in row.iter().zip(&reverse_columns) {
+                    output.extend_from_slice(&value.0);
+                    match originals {
+                        None => source.extend_from_slice(&value.0),
+                        Some(originals) => {
+                            if let Some(original) = originals.get(value.0.as_slice()) {
+                                source.extend_from_slice(original);
+                            }
+                        }
+                    }
+                }
+                source_keys.insert(output.clone(), source);
+                output_keys.push(output);
+            }
+        }
+    }
+    // Preserve output order and repeats. The last source mapped to a repeated output key wins.
+    Ok(output_keys
+        .into_iter()
+        .map(|output| DbCloneLocalizationKey {
+            source: JsTextOwned(source_keys[&output].clone()),
+            output: JsTextOwned(output),
+        })
+        .collect())
+}
+
+#[specta::specta]
+pub async fn db_clone_localization_keys(
+    ctx: CommandContext,
+    args: DbCloneLocalizationKeysArgs,
+) -> Result<Vec<DbCloneLocalizationKey>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || plan_db_clone_localization(args))
+        .await?
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneCellEdit {
@@ -2450,7 +2550,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_reverse_refs, db_clone_encode_cells, db_clone_rewrite_rows, db_clone_write]
 }
 
 #[cfg(test)]

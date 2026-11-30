@@ -76,6 +76,41 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
   }
 };
 
+it.skipIf(!isNative)("plans composite localization keys and preserves duplicate outputs", () =>
+  withBackend(async (_dir, commands) => {
+    const files = [
+      {
+        tableName: "clone_tables",
+        fields: ["label", "tooltip"],
+        keyColumnRewrites: [
+          [
+            ["first\ud800", "renamed\ud800"],
+            ["second", "renamed\ud800"],
+          ] as [string, string][],
+          null,
+        ],
+        rows: [
+          ["renamed\ud800", "suffix"],
+          ["unmapped", "suffix"],
+        ],
+      },
+      {
+        tableName: "clone_tables",
+        fields: ["label"],
+        keyColumnRewrites: [[["later", "renamed\ud800"]] as [string, string][], null],
+        rows: [["renamed\ud800", "suffix"]],
+      },
+    ];
+    expect(await commands.dbCloneLocalizationKeys({ files })).toEqual([
+      { output: "clone_label_renamed\ud800suffix", source: "clone_label_latersuffix" },
+      { output: "clone_label_unmappedsuffix", source: "clone_label_suffix" },
+      { output: "clone_tooltip_renamed\ud800suffix", source: "clone_tooltip_first\ud800suffix" },
+      { output: "clone_tooltip_unmappedsuffix", source: "clone_tooltip_suffix" },
+      { output: "clone_label_renamed\ud800suffix", source: "clone_label_latersuffix" },
+    ]);
+  }),
+);
+
 it.skipIf(!isNative)("allocates distinct encoded IDs across schema versions and clone passes", () =>
   withBackend(async (_dir, commands) => {
     const read = {

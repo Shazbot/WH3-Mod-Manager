@@ -1,6 +1,12 @@
 import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
-import type { DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef, DbCloneSourceFile } from "./backend/bindings";
+import type {
+  DbCloneForwardRow,
+  DbCloneForwardRows,
+  DbCloneLocalizationFile,
+  DbCloneReverseRef,
+  DbCloneSourceFile,
+} from "./backend/bindings";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
 import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, SCHEMA_FIELD_TYPE } from "./packFileTypes";
@@ -1043,101 +1049,50 @@ export async function executeDBDuplication(
       if (secondPassResult.canceled) return { ok: false, error: "Canceled" };
     }
 
-    const locs = [] as string[];
-    const origLocToNewLoc = {} as Record<string, string>;
+    const localizationFiles: DbCloneLocalizationFile[] = [];
     report("localizing", "Generating localization keys", 0, toSaveWithSchema.length);
 
-    for (let tableIndex = 0; tableIndex < toSaveWithSchema.length; tableIndex++) {
+    for (const [tableIndex, packedFile] of toSaveWithSchema.entries()) {
       if (isCanceled()) {
         report("canceled", "Canceled");
         return { ok: false, error: "Canceled" };
       }
       report("localizing", "Generating localization keys", tableIndex + 1, toSaveWithSchema.length);
-      const pf = toSaveWithSchema[tableIndex];
-      const tableName = getDBNameFromString(pf.name);
-      if (!tableName) {
-        console.log("ERROR: no tableName");
-        continue;
-      }
-      console.log(tableName, pf.tableSchema.localised_fields, pf.tableSchema.localised_key_order);
+      const tableName = getDBNameFromString(packedFile.name);
+      const { tableSchema, schemaFields } = packedFile;
+      if (!tableName || !tableSchema.localised_fields?.length) continue;
 
-      if (!pf.tableSchema.localised_fields || pf.tableSchema.localised_fields.length < 1) continue;
-
-      const tableToreferencedColumns = gameToReferences[appData.currentGame];
-      const referencedColumns = tableToreferencedColumns[tableName] || [];
-
-      let keyColumn = undefined as undefined | string;
-
-      if (referencedColumns && referencedColumns.length == 1) {
-        keyColumn = referencedColumns[0];
-      }
-
-      if (!keyColumn) {
-        keyColumn = pf.tableSchema.fields.find((field) => field.is_key)?.name;
-      }
-
-      if (!keyColumn) {
-        console.log("CANNOT FIND keyColumn for", tableName);
-      }
-
-      let tableNameNoSuffix = tableName;
-      const indexOfTableSuffix = tableName.lastIndexOf("_tables");
-      if (indexOfTableSuffix > -1) tableNameNoSuffix = tableName.substring(0, indexOfTableSuffix);
-
-      let keyColumns = [] as number[];
-
-      if (pf.tableSchema.localised_key_order && pf.tableSchema.localised_key_order.length > 0) {
-        keyColumns = pf.tableSchema.localised_key_order;
-      } else {
-        const keyField = pf.tableSchema.fields.findIndex((field) => field.name == keyColumn);
-        if (keyField > -1) keyColumns = [keyField];
-      }
-
-      for (const locFieldName of pf.tableSchema.localised_fields) {
-        const newLocNoValue = `${tableNameNoSuffix}_${locFieldName.name}_`;
-
-        const rows = chunkSchemaIntoRows(pf.schemaFields, pf.tableSchema) as AmendedSchemaField[][];
-        for (const row of rows) {
-          let newLoc = newLocNoValue;
-          let newLocLookup = newLocNoValue;
-          for (const keyOrder of keyColumns) {
-            newLoc = newLoc + row[keyOrder].resolvedKeyValue;
-            // console.log("keyOrder is", keyOrder, row[keyOrder].name);
-
-            if (originalValueLookup[tableName][row[keyOrder].name]) {
-              for (const [origValue, newValue] of Object.entries(originalValueLookup[tableName][row[keyOrder].name])) {
-                if (newValue == row[keyOrder].resolvedKeyValue) {
-                  newLocLookup += origValue;
-                  break;
-                }
-              }
-            } else {
-              newLocLookup += row[keyOrder].resolvedKeyValue;
-            }
-            // newLocLookup.push(newLocLookup);
-          }
-          console.log("newLoc:", newLoc);
-          origLocToNewLoc[newLoc] = newLocLookup;
-          locs.push(newLoc);
-        }
-      }
+      const referencedColumns = tableToreferencedColumns[tableName] ?? [];
+      const fallbackKey =
+        (referencedColumns.length === 1 ? referencedColumns[0] : undefined) ||
+        tableSchema.fields.find((field) => field.is_key)?.name;
+      const fallbackIndex = tableSchema.fields.findIndex((field) => field.name === fallbackKey);
+      const keyIndexes = tableSchema.localised_key_order?.length
+        ? tableSchema.localised_key_order
+        : fallbackIndex >= 0
+          ? [fallbackIndex]
+          : [];
+      const keyColumnRewrites = keyIndexes.map((index) => {
+        const column = tableSchema.fields[index];
+        if (!column) throw new Error(`Invalid localization key column ${index} for ${tableName}`);
+        const rewrites = originalValueLookup[tableName]?.[column.name];
+        return rewrites ? Object.entries(rewrites) : null;
+      });
+      const rows = chunkSchemaIntoRows(schemaFields, tableSchema) as AmendedSchemaField[][];
+      localizationFiles.push({
+        tableName,
+        fields: tableSchema.localised_fields.map((field) => field.name),
+        keyColumnRewrites,
+        rows: rows.map((row) => keyIndexes.map((index) => row[index].resolvedKeyValue)),
+      });
     }
-
-    // const schema = await getSchemaForGame(appData.currentGame);
-    // for (const [tableName, dbversions] of Object.entries(schema)) {
-    //   if (dbversions.length < 1) continue;
-    //   const version = dbversions[0];
-
-    //   if (!version.localised_fields || version.localised_fields.length < 1) continue;
-
-    //   if (!version.localised_key_order || version.localised_key_order.length < 1) {
-    //     console.log("missing localised_key_order:", tableName);
-    //   }
-
-    //   if (version.localised_key_order && version.localised_key_order.length > 1) {
-    //     console.log("localised_key_order length >1:", tableName);
-    //   }
-    // }
+    const localizationKeys = localizationFiles.length
+      ? await commands.dbCloneLocalizationKeys({ files: localizationFiles })
+      : [];
+    if (isCanceled()) {
+      report("canceled", "Canceled");
+      return { ok: false, error: "Canceled" };
+    }
 
     const dataPath = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
     if (!dataPath) return { ok: false, error: "No data folder configured for current game" };
@@ -1157,35 +1112,19 @@ export async function executeDBDuplication(
         );
     const getLoc = createLocLookup([...vanillaLocLookups, ...selectedPackLocLookups]);
 
-    console.log("originalValueLookup:", originalValueLookup);
-    console.log("origLocToNewLoc:", origLocToNewLoc);
-    console.log("DBClone localization sources:", {
-      vanillaCacheLookups: vanillaLocLookups.length,
-      selectedPackLookups: selectedPackLocLookups.filter(Boolean).length,
-    });
-
     const locFields = [] as AmendedSchemaField[];
     const locEdits: CellEdit[] = [];
 
-    report("localizing", "Building localization rows", 0, locs.length);
-    for (let locIndex = 0; locIndex < locs.length; locIndex++) {
+    report("localizing", "Building localization rows", 0, localizationKeys.length);
+    for (const [locIndex, { output, source }] of localizationKeys.entries()) {
       if (isCanceled()) {
         report("canceled", "Canceled");
         return { ok: false, error: "Canceled" };
       }
-      report("localizing", "Building localization rows", locIndex + 1, locs.length);
-      const loc = locs[locIndex];
-      console.log(
-        "LOC for",
-        loc,
-        origLocToNewLoc[loc],
-        origLocToNewLoc[loc] ? (getLoc(origLocToNewLoc[loc]) ?? "") : "",
-      );
-
-      const origLoc = origLocToNewLoc[loc] ? (getLoc(origLocToNewLoc[loc]) ?? "") : "";
-
-      const values = [loc, origLoc, "0"];
-      const resolvedValues = [loc, origLoc, "false"];
+      report("localizing", "Building localization rows", locIndex + 1, localizationKeys.length);
+      const text = source ? (getLoc(source) ?? "") : "";
+      const values = [output, text, "0"];
+      const resolvedValues = [output, text, "false"];
 
       for (let i = 0; i < LocFields.length; i++) {
         const locField = LocFields[i];
