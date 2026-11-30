@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { shell } from "electron";
@@ -11,6 +11,7 @@ import { createFlowExecutionContext } from "../../src/flowExecutionSupport";
 import { getPacksTableData, readPack } from "../../src/packFileSerializer";
 import { DBNameToDBVersions } from "../../src/schema";
 import { parseEditedCellValue } from "../../src/utility/dbRowCells";
+import { writeRawPack } from "../../src/packCore";
 import type { DBVersion, Pack, PackedFile } from "../../src/packFileTypes";
 
 vi.mock("../../src/native/zstd", () => ({
@@ -24,6 +25,7 @@ let outputDirectory: string | undefined;
 const originalCurrentGame = appData.currentGame;
 const originalGamePath = appData.gamesToGameFolderPaths.wh3.gamePath;
 const originalMainUnitsSchema = DBNameToDBVersions.wh3.main_units_tables;
+const originalOtherSchema = DBNameToDBVersions.wh3.other_tables;
 
 beforeEach(() => {
   vi.mocked(shell.openPath).mockReset().mockResolvedValue("");
@@ -34,6 +36,8 @@ afterEach(async () => {
   appData.gamesToGameFolderPaths.wh3.gamePath = originalGamePath;
   if (originalMainUnitsSchema) DBNameToDBVersions.wh3.main_units_tables = originalMainUnitsSchema;
   else delete DBNameToDBVersions.wh3.main_units_tables;
+  if (originalOtherSchema) DBNameToDBVersions.wh3.other_tables = originalOtherSchema;
+  else delete DBNameToDBVersions.wh3.other_tables;
   if (outputDirectory) {
     await rm(outputDirectory, { recursive: true, force: true });
     outputDirectory = undefined;
@@ -163,6 +167,164 @@ describe("save changes node", () => {
         message: "No changes to save",
       }),
     );
+  });
+
+  it("rejects marked table inputs while keeping explicit raw copies byte-preserving", async () => {
+    const partialTable = {
+      name: "db\\main_units_tables\\partial",
+      file_size: 1,
+      start_pos: 0,
+      readOnly: true,
+      parseError: "Truncated I32 field",
+    } as PackedFile;
+    const selected = await executeTextSave(undefined, {
+      type: "TableSelection",
+      tables: [{ name: "db\\main_units_tables", fileName: partialTable.name, sourceFile: {} as Pack, table: partialTable }],
+      sourceFiles: [],
+      tableCount: 1,
+    });
+    expect(selected).toMatchObject({ success: false, error: expect.stringContaining("Cannot save partial table") });
+
+    const changed = await executeTextSave(undefined, {
+      type: "ChangedColumnSelection",
+      adjustedInputData: { columns: [{ fileName: partialTable.name, sourcePack: { name: "source.pack" }, sourceTable: partialTable }] },
+      originalData: { columns: [] },
+      appliedFormula: "test",
+    });
+    expect(changed).toMatchObject({ success: false, error: expect.stringContaining("Cannot save changes from partial table") });
+
+    const rawCopy = await executeTextSave(undefined, {
+      type: "TableSelection",
+      tables: [{
+        name: partialTable.name,
+        fileName: partialTable.name,
+        sourceFile: {} as Pack,
+        table: { ...partialTable, buffer: Buffer.from([0x10, 0x20]) },
+        outputFileName: partialTable.name,
+      }],
+      sourceFiles: [],
+      tableCount: 1,
+    });
+    expect(rawCopy.success).toBe(true);
+  });
+
+  it("fails a partial table graph read while an independent complete-table branch can still save", async () => {
+    outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-flow-partial-sibling-"));
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
+    const field = (name: string) => ({
+      name,
+      field_type: "StringU8" as const,
+      is_key: name === "key",
+      default_value: "",
+      is_filename: false,
+      is_reference: [],
+      description: "",
+      ca_order: 0,
+      is_bitwise: 0,
+      enum_values: {},
+    });
+    const tableSchema = (name: string): DBVersion => ({ version: 0, fields: [field(name)] });
+    DBNameToDBVersions.wh3.main_units_tables = [tableSchema("key")];
+    DBNameToDBVersions.wh3.other_tables = [tableSchema("key")];
+
+    const sourcePackPath = path.join(outputDirectory, "source.pack");
+    const validDb = Buffer.from([0, 1, 0, 0, 0, 1, 0, 0x78]);
+    await writeRawPack(
+      sourcePackPath,
+      [
+        { name: "db\\main_units_tables\\partial", buffer: Buffer.from([0]) },
+        { name: "db\\other_tables\\complete", buffer: validDb },
+      ],
+      { game: "wh3", byteMask: 3, refFileCount: 0, headerBuffer: Buffer.from([255, 255, 255, 127]), dependencies: [] },
+    );
+    const context = createFlowExecutionContext();
+    const packInput = { type: "PackFiles", files: [{ name: "source.pack", path: sourcePackPath, loaded: true }] };
+    const partial = await executeNodeAction({
+      nodeId: "select_partial",
+      nodeType: "tableselection",
+      textValue: "main_units_tables",
+      inputData: packInput,
+      executionContext: context,
+    });
+    expect(partial).toMatchObject({
+      success: false,
+      error: expect.stringContaining(`from ${sourcePackPath}`),
+    });
+
+    const sibling = await executeNodeAction({
+      nodeId: "select_sibling",
+      nodeType: "tableselection",
+      textValue: "other_tables",
+      inputData: packInput,
+      executionContext: context,
+    });
+    expect(sibling.success).toBe(true);
+    const saved = await executeNodeAction({
+      nodeId: "save_sibling",
+      nodeType: "savechanges",
+      textValue: "",
+      config: { packName: "sibling-output", openInWindows: false },
+      inputData: sibling.data,
+      executionContext: context,
+    });
+    expect(saved.success).toBe(true);
+  });
+
+  it("preserves partial DB and LOC payloads when appending to an output pack", async () => {
+    outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-partial-"));
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
+    const dbName = "db\\main_units_tables\\partial";
+    const locName = "text\\db\\existing.loc";
+    DBNameToDBVersions.wh3.main_units_tables = [{ version: 0, fields: [{ name: "key", field_type: "StringU8" }] } as DBVersion];
+    const dbBytes = Buffer.from([1, 2, 3, 4]);
+    const locBytes = Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+    const saveRaw = (nodeId: string, name: string, bytes: Buffer) => executeNodeAction({
+      nodeId,
+      nodeType: "savechanges",
+      textValue: "",
+      config: { packName: "partial-output", openInWindows: false },
+      inputData: { type: "TableSelection", tables: [{
+        name, fileName: name, sourceFile: {} as Pack, outputFileName: name,
+        table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
+      }], sourceFiles: [], tableCount: 1 },
+    });
+    expect((await saveRaw("save_db_raw", dbName, dbBytes)).success).toBe(true);
+    expect((await saveRaw("save_loc_raw", locName, locBytes)).success).toBe(true);
+
+    const outputPath = path.join(outputDirectory, "data", "partial-output.pack");
+    const saved = await readPack(outputPath, { skipParsingTables: true, filesToRead: [dbName, locName] });
+    expect(saved.packedFiles.find((file) => file.name === dbName)?.buffer).toEqual(dbBytes);
+    expect(saved.packedFiles.find((file) => file.name === locName)?.buffer).toEqual(locBytes);
+  });
+
+  it("leaves the existing output unchanged when a required raw partial payload is unavailable", async () => {
+    outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-short-read-"));
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
+    const dbName = "db\\main_units_tables\\partial";
+    const bytes = Buffer.from([1, 2, 3, 4]);
+    const saveRaw = (nodeId: string, name: string) => executeNodeAction({
+      nodeId,
+      nodeType: "savechanges",
+      textValue: "",
+      config: { packName: "short-read-output", openInWindows: false },
+      inputData: { type: "TableSelection", tables: [{
+        name, fileName: name, sourceFile: {} as Pack, outputFileName: name,
+        table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
+      }], sourceFiles: [], tableCount: 1 },
+    });
+    expect((await saveRaw("save_partial", dbName)).success).toBe(true);
+    const outputPath = path.join(outputDirectory, "data", "short-read-output.pack");
+    const index = await readPack(outputPath, { skipParsingTables: true });
+    const entry = index.packedFiles.find((file) => file.name === dbName)!;
+    await truncate(outputPath, entry.start_pos);
+    const beforeAppend = await readFile(outputPath);
+
+    const result = await saveRaw("append_after_short_read", "script\\new.lua");
+    expect(result).toMatchObject({ success: false, error: expect.stringContaining("failed to read its pack index") });
+    expect(await readFile(outputPath)).toEqual(beforeAppend);
   });
 
   it("opens a newly saved pack after a manual editor run when enabled", async () => {

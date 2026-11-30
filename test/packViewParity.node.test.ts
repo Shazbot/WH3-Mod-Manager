@@ -16,8 +16,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createNativeBackend } from "../src/backend/native";
 import { getNativeBinding } from "../src/native/loader";
 import { compress } from "../src/native/zstd";
-import { serializeDbTable, writeRawPack } from "../src/packCore";
-import { chunkSchemaIntoRows, getDBVersion, getPackViewData, readPack, resolveKeyValue } from "../src/packFileSerializer";
+import { readDbTablePreamble, serializeDbTable, writeRawPack } from "../src/packCore";
+import { chunkSchemaIntoRows, getDBVersion, getPackViewData, readDBPackedFilesFromIndex, readPack, resolveKeyValue } from "../src/packFileSerializer";
 import { clonePackIndexForTable } from "../src/components/viewer/viewerPackIndex";
 import {
   LocVersion,
@@ -105,20 +105,22 @@ interface Report {
 const newReport = (): Report => ({ exact: 0, differ: 0, buckets: new Map(), partial: [] });
 
 /** Removes the two new fields from the Rust side, recording them. */
-const stripPartial = (rustView: unknown, label: string, report: Report) => {
-  const files = (rustView as { packedFiles?: Record<string, Record<string, unknown>> } | null)?.packedFiles;
+const stripPartial = (view: unknown, label: string, report: Report, record = true) => {
+  const files = (view as { packedFiles?: Record<string, Record<string, unknown>> } | null)?.packedFiles;
   for (const [name, file] of Object.entries(files ?? {})) {
     if ("parseError" in file || "readOnly" in file) {
       expect(file.readOnly, `${label} ${name}: parseError comes with readOnly`).toBe(true);
       expect(typeof file.parseError, `${label} ${name}: parseError is present`).toBe("string");
       const schemaFieldCount = (file.tableSchema as { fields?: unknown[] } | undefined)?.fields?.length ?? 0;
-      report.partial.push({
-        label,
-        name,
-        parseError: file.parseError as string,
-        readOnly: file.readOnly as boolean,
-        rowCount: Array.isArray(file.schemaFields) && schemaFieldCount > 0 ? Math.floor(file.schemaFields.length / schemaFieldCount) : 0,
-      });
+      if (record) {
+        report.partial.push({
+          label,
+          name,
+          parseError: file.parseError as string,
+          readOnly: file.readOnly as boolean,
+          rowCount: Array.isArray(file.schemaFields) && schemaFieldCount > 0 ? Math.floor(file.schemaFields.length / schemaFieldCount) : 0,
+        });
+      }
       delete file.parseError;
       delete file.readOnly;
     }
@@ -129,6 +131,7 @@ const compareView = (label: string, tsView: unknown, rustText: string, report: R
   const rustView = JSON.parse(rustText) as unknown;
   stripPartial(rustView, label, report);
   const tsNorm = JSON.parse(wireJson(tsView)) as unknown;
+  stripPartial(tsNorm, label, report, false);
   const rustNorm = JSON.parse(JSON.stringify(rustView)) as unknown;
   if (JSON.stringify(tsNorm) === JSON.stringify(rustNorm)) {
     report.exact++;
@@ -342,6 +345,9 @@ const buildSyntheticPack = async (dir: string) => {
   ]);
   const withGuid = serializeDbTable(v2, rows.slice(0, 2), { preamble: guidPreamble });
   const partial = serializeDbTable(v2, rows, { version: 2 });
+  const partialBoundary = serializeDbTable(v2, [synRow("boundary", 8, "8", "", null)], { version: 2 });
+  const partialBoundaryPreamble = readDbTablePreamble(partialBoundary);
+  partialBoundary.writeInt32LE(2, partialBoundaryPreamble.dataPosition - 4);
   const old = serializeDbTable(v1, [synRow("o", 1, "7", "", null).slice(0, 5)], { version: 1 });
   const newer = serializeDbTable(v2, rows.slice(0, 1), { version: 9 });
   const unversioned = serializeDbTable({ version: 0, fields: synFields.slice(0, 3) } as DBVersion, [synRow("u", 1, "0", "", null).slice(0, 3)]);
@@ -376,6 +382,7 @@ const buildSyntheticPack = async (dir: string) => {
       { name: "db\\syn_tables\\cache", buffer: serializeDbTable(v2, [synRow("cache_a", 31, "31", "cached", "yes"), synRow("cache_b", 32, "32", "cached", null)], { version: 2 }) },
       { name: "db\\syn_tables\\cache2", buffer: serializeDbTable(v2, [synRow("sibling", 33, "33", "index only", null)], { version: 2 }) },
       { name: "db\\syn_tables\\partial", buffer: partial.subarray(0, partial.length - 5) },
+      { name: "db\\syn_tables\\partial_boundary", buffer: partialBoundary },
       { name: "db\\syn_tables\\old", buffer: old },
       { name: "db\\syn_tables\\newer", buffer: newer },
       { name: "db\\syn_tables\\unversioned", buffer: unversioned },
@@ -426,6 +433,28 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
   it("pack_view, pack_files_list and pack_rows_for_save match the TypeScript", async () => {
     const schemaPath = await syntheticSchema(dir);
     const packPath = await buildSyntheticPack(dir);
+    const partialTablePath = "db\\syn_tables\\partial";
+    const partialBoundaryPath = "db\\syn_tables\\partial_boundary";
+    const partialPack = await quiet(() => readPack(packPath, { tablesToRead: [partialTablePath], skipVanillaIndexCache: true }));
+    const parsedPartial = partialPack.packedFiles.find((file) => file.name === partialTablePath)!;
+    expect(parsedPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
+    expect(parsedPartial.schemaFields?.length).toBeGreaterThan(0);
+    const indexedPack = await quiet(() => readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true }));
+    const indexedPartial = indexedPack.packedFiles.find((file) => file.name === partialTablePath)!;
+    const directPartial = (await readDBPackedFilesFromIndex(packPath, [indexedPartial]))[0];
+    expect(directPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
+    const boundaryFile = indexedPack.packedFiles.find((file) => file.name === partialBoundaryPath)!;
+    const boundaryRead = await quiet(() => readPack(packPath, { tablesToRead: [partialBoundaryPath], skipVanillaIndexCache: true }));
+    const boundaryPartial = boundaryRead.packedFiles.find((file) => file.name === partialBoundaryPath)!;
+    expect(boundaryPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
+    expect(boundaryPartial.schemaFields).toHaveLength((synDefinitions.syn_tables[1] as DBVersion).fields.length);
+    const directBoundary = (await readDBPackedFilesFromIndex(packPath, [boundaryFile]))[0];
+    expect(directBoundary).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
+    const locPack = await quiet(() => readPack(packPath, { skipParsingTables: true, readLocs: true, skipVanillaIndexCache: true }));
+    expect(locPack.packedFiles.find((file) => file.name === "text\\db\\cut.loc")).toMatchObject({
+      readOnly: true,
+      parseError: expect.any(String),
+    });
     const backend = newBackend();
     const report = newReport();
     const rowsReport = newReport();

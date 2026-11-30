@@ -755,6 +755,22 @@ export const narrowFilesToPacksWithTables = async <T extends { path: string }>(
   return narrowed;
 };
 
+class PartialFlowTableError extends Error {
+  constructor(readonly fileName: string, message: string, readonly packPath?: string) {
+    super(`Cannot use partial table '${fileName}'${packPath ? ` from ${packPath}` : ""} in a flow: ${message}`);
+    this.name = "PartialFlowTableError";
+  }
+}
+
+const throwForPartialFlowTables = (matchingTablesByName: Map<string, PackedFile[]>, packPath: string) => {
+  for (const files of matchingTablesByName.values()) {
+    const partialFile = files.find((file) => file.readOnly || file.parseError);
+    if (partialFile) {
+      throw new PartialFlowTableError(partialFile.name, partialFile.parseError || "table is read-only", packPath);
+    }
+  }
+};
+
 const getTableFilesForPackAndTables = async (
   packPath: string,
   tableNames: string[],
@@ -805,15 +821,14 @@ const getTableFilesForPackAndTables = async (
       }
     }
 
-    return {
-      sourceFile: { name: index.name, path: index.path },
-      matchingTablesByName: new Map(
-        tableNames.map((tableName) => [
-          tableName,
-          executionContext.tableFilesByPackAndTable.get(`${index.path}|${tableName}`) ?? [],
-        ]),
-      ),
-    };
+    const matchingTablesByName = new Map(
+      tableNames.map((tableName) => [
+        tableName,
+        executionContext.tableFilesByPackAndTable.get(`${index.path}|${tableName}`) ?? [],
+      ]),
+    );
+    throwForPartialFlowTables(matchingTablesByName, index.path);
+    return { sourceFile: { name: index.name, path: index.path }, matchingTablesByName };
   }
 
   const pack = await readPackCached(packPath, { tablesToRead: tableNames });
@@ -829,6 +844,7 @@ const getTableFilesForPackAndTables = async (
     );
   }
 
+  throwForPartialFlowTables(matchingTablesByName, pack.path);
   return { sourceFile: { name: pack.name, path: pack.path }, matchingTablesByName };
 };
 
@@ -861,6 +877,9 @@ const loadExistingOutputPackFiles = async (
   }
 
   const existingPack = await readPackCached(packPath, {}, executionContext);
+  if (!existingPack.packHeader) {
+    throw new Error(`Cannot append to existing output pack ${packPath}: failed to read its pack index`);
+  }
   const dbTableNames = existingPack.packedFiles
     .filter((packedFile) => packedFile.name.toLowerCase().startsWith("db\\"))
     .map((packedFile) => {
@@ -875,7 +894,7 @@ const loadExistingOutputPackFiles = async (
   }
 
   const outputFiles: NewPackedFile[] = existingPack.packedFiles
-    .filter((packedFile) => packedFile.schemaFields && packedFile.tableSchema)
+    .filter((packedFile) => packedFile.schemaFields && packedFile.tableSchema && !packedFile.readOnly && !packedFile.parseError)
     .map((packedFile) => ({
       name: packedFile.name,
       schemaFields: packedFile.schemaFields,
@@ -886,14 +905,20 @@ const loadExistingOutputPackFiles = async (
 
   // A table the reader could not decode has no cells to re-serialise. Carry its bytes through instead of emptying it
   // or dropping it from the rewritten pack.
-  const unparsedTableNames = existingPack.packedFiles
-    .filter((packedFile) => packedFile.name.toLowerCase().startsWith("db\\") && isUndecodableDBTable(packedFile))
+  const rawEntryNames = existingPack.packedFiles
+    .filter(
+      (packedFile) =>
+        (packedFile.name.toLowerCase().startsWith("db\\") &&
+          (packedFile.readOnly || packedFile.parseError || !packedFile.schemaFields || !packedFile.tableSchema || isUndecodableDBTable(packedFile))) ||
+        packedFile.name.endsWith(".loc"),
+    )
     .map((packedFile) => packedFile.name);
-  if (unparsedTableNames.length > 0) {
-    const buffers = await readPackedFileBuffersFromIndex(existingPack, unparsedTableNames);
-    for (const name of unparsedTableNames) {
+  if (rawEntryNames.length > 0) {
+    const buffers = await readPackedFileBuffersFromIndex(existingPack, rawEntryNames);
+    for (const name of rawEntryNames) {
       const buffer = buffers.get(name);
-      if (buffer) outputFiles.push({ name, buffer, file_size: buffer.length });
+      if (!buffer) throw new Error(`Cannot preserve existing packed file '${name}': raw payload is unavailable`);
+      outputFiles.push({ name, buffer, file_size: buffer.length });
     }
   }
 
@@ -2264,6 +2289,7 @@ async function executeTableSelectionNode(
         }
       }
     } catch (error) {
+      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Error reading pack file ${file.path}:`, error);
     }
   }
@@ -2359,6 +2385,7 @@ async function executeTableSelectionDropdownNode(
         });
       }
     } catch (error) {
+      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Error reading pack file ${file.path}:`, error);
     }
   }
@@ -3019,6 +3046,7 @@ async function executeReferenceLookupNode(
         });
       }
     } catch (error) {
+      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Reference Lookup Node ${nodeId}: Error reading pack file ${sourceFile.path}:`, error);
     }
   }
@@ -3375,6 +3403,7 @@ async function executeReverseReferenceLookupNode(
         }
       }
     } catch (error) {
+      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Reverse Reference Lookup Node ${nodeId}: Error reading pack ${sourceFile.path}:`, error);
     }
   }
@@ -4271,6 +4300,12 @@ async function executeSaveChangesNode(
         continue;
       }
 
+      if (table.table.readOnly || table.table.parseError) {
+        return {
+          success: false,
+          error: `Cannot save partial table '${table.table.name}'${table.sourceFile?.path ? ` from ${table.sourceFile.path}` : ""}: ${table.table.parseError || "table is read-only"}`,
+        };
+      }
       if (!table.table.schemaFields || !table.table.tableSchema) continue;
 
       toSave.push({
@@ -4420,6 +4455,12 @@ async function executeSaveChangesNode(
 
   const toSave = [] as NewPackedFile[];
   for (const column of inputData.adjustedInputData.columns) {
+    if (column.sourceTable.readOnly || column.sourceTable.parseError) {
+      return {
+        success: false,
+        error: `Cannot save changes from partial table '${column.sourceTable.name}'${column.sourcePack?.path ? ` from ${column.sourcePack.path}` : ""}: ${column.sourceTable.parseError || "table is read-only"}`,
+      };
+    }
     if (!column.sourceTable.schemaFields || !column.sourceTable.tableSchema) continue;
 
     let dbFileName = column.fileName as string;
@@ -6152,6 +6193,14 @@ async function executeDeduplicateNode(
                 const searchPath = tableName.toLowerCase();
                 return tablePath === searchPath || tablePath.startsWith(searchPath + "\\");
               });
+              const partialVanillaTable = matchingTables.find((file) => file.readOnly || file.parseError);
+              if (partialVanillaTable) {
+                throw new PartialFlowTableError(
+                  partialVanillaTable.name,
+                  partialVanillaTable.parseError || "table is read-only",
+                  baseGamePackPath,
+                );
+              }
 
               for (const vanillaTable of matchingTables) {
                 if (!vanillaTable.schemaFields || !vanillaTable.tableSchema) {
@@ -6180,6 +6229,7 @@ async function executeDeduplicateNode(
 
             console.log(`Deduplicate Node ${nodeId}: Built ${vanillaRowHashes.size} vanilla row hashes`);
           } catch (error) {
+            if (error instanceof PartialFlowTableError) throw error;
             console.error(`Deduplicate Node ${nodeId}: Error reading vanilla pack:`, error);
           }
         }
@@ -7754,6 +7804,7 @@ async function executeGetCounterColumnNode(
         sourcePacks.push(sourceFile);
       }
     } catch (error) {
+      if (error instanceof PartialFlowTableError) throw error;
       console.error(`GetCounterColumn Node ${nodeId}: Error processing ${packFile.name}:`, error);
     }
   }
@@ -8278,6 +8329,14 @@ async function executeDeepCloneNode(
   if (!inputData || inputData.type !== "TableSelection") {
     return { success: false, error: "Invalid input: Expected TableSelection data" };
   }
+  const partialInput = inputData.tables.find((item) => item.table.readOnly || item.table.parseError);
+  if (partialInput) {
+    throw new PartialFlowTableError(
+      partialInput.table.name,
+      partialInput.table.parseError || "table is read-only",
+      partialInput.sourceFile?.path,
+    );
+  }
 
   const parsed = getNodeConfig<DeepCloneNodeConfig>(config, textValue);
   if (!parsed) {
@@ -8363,6 +8422,7 @@ async function executeDeepCloneNode(
           }
         }
       } catch (error) {
+        if (error instanceof PartialFlowTableError) throw error;
         console.error(`Deep Clone Node ${nodeId}: Error reading ${searchPack.path}:`, error);
       }
     }
@@ -8413,9 +8473,12 @@ async function executeDeepCloneNode(
           { skipParsingTables: true, readLocs: true },
           executionContext,
         );
+        const partialLoc = locPack.packedFiles.find((file) => file.name.endsWith(".loc") && (file.readOnly || file.parseError));
+        if (partialLoc) throw new PartialFlowTableError(partialLoc.name, partialLoc.parseError || "localisation file is read-only", locPackPath);
         const trie = getLocsTrie(locPack);
         if (trie) locLookups.push(trie);
       } catch (error) {
+        if (error instanceof PartialFlowTableError) throw error;
         console.error(`Deep Clone Node ${nodeId}: Could not read locs from ${locPackPath}:`, error);
       }
     }

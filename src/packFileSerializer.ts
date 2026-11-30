@@ -76,6 +76,19 @@ const ver_schema = object_schema.units_custom_battle_permissions_tables[latest_v
 export const decompressPackedPayload = decompressPackedPayloadCore;
 const PACKED_FILE_INDEX_READ_MAX_GAP_BYTES = 16 * 1024;
 const PACKED_FILE_INDEX_READ_MAX_SPAN_BYTES = 4 * 1024 * 1024;
+const markPackedFileParseFailure = (packedFile: PackedFile, error: unknown) => {
+  packedFile.readOnly = true;
+  packedFile.parseError = error instanceof Error ? error.message : String(error);
+};
+const readSyncUntilEof = (fileId: number, buffer: Buffer, position: number): number => {
+  let bytesRead = 0;
+  while (bytesRead < buffer.length) {
+    const justRead = fs.readSync(fileId, buffer, bytesRead, buffer.length - bytesRead, position + bytesRead);
+    if (justRead === 0) break;
+    bytesRead += justRead;
+  }
+  return bytesRead;
+};
 function getTypeSize(type: FIELD_TYPE, val: FIELD_VALUE): number {
   switch (type) {
     case "Int8":
@@ -2096,15 +2109,30 @@ const readDBPackedFiles = async (
     const dbversions = DBNameToDBVersions[appData.currentGame][dbName];
     if (!dbversions) continue;
     let packBuffer = buffer.subarray(currentPos, currentPos + pack_file.file_size);
+    if (packBuffer.length !== pack_file.file_size) {
+      markPackedFileParseFailure(
+        pack_file,
+        new Error(`Truncated packed file ${pack_file.name}: expected ${pack_file.file_size} bytes, got ${packBuffer.length}`),
+      );
+      continue;
+    }
     if (pack_file.is_compressed) {
-      // console.log("dbbuffer before: currentPos", currentPos, "len", pack_file.file_size);
-      // fs.writeFileSync("dbbuffer_raw_" + pack_file.name.replaceAll("\\", "_"), packBuffer);
-      packBuffer = Buffer.from(await decompressPackedPayload(packBuffer, pack_file.name));
-      // fs.writeFileSync("dbbuffer_" + pack_file.name.replaceAll("\\", "_"), packBuffer);
+      try {
+        packBuffer = Buffer.from(await decompressPackedPayload(packBuffer, pack_file.name));
+      } catch (error) {
+        markPackedFileParseFailure(pack_file, error);
+        continue;
+      }
     }
     currentPos = 0;
     // console.log(`reading ${pack_file.name}`);
-    const preamble = readDbTablePreamble(packBuffer);
+    let preamble;
+    try {
+      preamble = readDbTablePreamble(packBuffer);
+    } catch (error) {
+      markPackedFileParseFailure(pack_file, error);
+      continue;
+    }
     pack_file.guid = preamble.guid;
     pack_file.version = preamble.version;
     pack_file.dbPreamble = preamble.bytes;
@@ -2195,7 +2223,8 @@ const readDBPackedFiles = async (
           }
         }
       }
-    } catch {
+    } catch (error) {
+      markPackedFileParseFailure(pack_file, error);
       console.log(`cannot read ${pack_file.name} in ${modPath}, skipping it`);
     }
   }
@@ -2222,8 +2251,8 @@ export const readDBPackedFilesFromIndex = async (
   try {
     for (const run of readRuns) {
       const buffer = Buffer.allocUnsafe(run.endPos - run.startPos);
-      fs.readSync(fileId, buffer, 0, buffer.length, run.startPos);
-      await readDBPackedFiles({}, run.packedFiles, buffer, run.startPos, modPath);
+      const bytesRead = readSyncUntilEof(fileId, buffer, run.startPos);
+      await readDBPackedFiles({}, run.packedFiles, buffer.subarray(0, bytesRead), run.startPos, modPath);
     }
   } finally {
     fs.closeSync(fileId);
@@ -2236,20 +2265,24 @@ const readLoc = (packReadingOptions: PackReadingOptions, locPackFile: PackedFile
   const marker = buffer.subarray(currentPos, currentPos + 2);
   currentPos += 2;
   if (marker.toString("hex") != "fffe") {
+    markPackedFileParseFailure(locPackFile, new Error("Invalid LOC UTF-16 marker"));
     console.log("FF FE marker is wrong!");
     return;
   }
   const locMarker = buffer.subarray(currentPos, currentPos + 3);
   currentPos += 3;
   if (locMarker.toString("hex") != "4c4f43") {
+    markPackedFileParseFailure(locPackFile, new Error("Invalid LOC marker"));
     console.log("LOC marker is wrong!");
     return;
   }
   currentPos += 1; // null byte
   currentPos += 4; // pack file version, loc is always 1
-  const entryCount = buffer.readInt32LE(currentPos);
-  currentPos += 4;
   try {
+    if (currentPos + 4 > buffer.length) throw new Error(`Truncated LOC entry count at ${currentPos}`);
+    const entryCount = buffer.readInt32LE(currentPos);
+    currentPos += 4;
+    if (entryCount < 0) throw new Error(`Invalid negative LOC entry count ${entryCount}`);
     for (let i = 0; i < entryCount; i++) {
       for (const field of LocFields) {
         const { name, field_type, is_key } = field;
@@ -2286,7 +2319,7 @@ const readLoc = (packReadingOptions: PackReadingOptions, locPackFile: PackedFile
           locPackFile.schemaFields.push(schemaField);
         } catch (e) {
           console.log(e);
-          console.log("ERROR PARSING DB FIELD");
+          console.log("ERROR PARSING LOC FIELD");
           console.log(modPath);
           console.log(locPackFile.name);
           console.log(name, field_type);
@@ -2296,7 +2329,11 @@ const readLoc = (packReadingOptions: PackReadingOptions, locPackFile: PackedFile
         }
       }
     }
-  } catch {
+    if (currentPos !== buffer.length) {
+      throw new Error(`Unexpected trailing LOC bytes at ${currentPos}: ${buffer.length - currentPos}`);
+    }
+  } catch (error) {
+    markPackedFileParseFailure(locPackFile, error);
     console.log(`cannot read ${locPackFile.name} in ${modPath}, skipping it`);
   }
 };
@@ -2460,12 +2497,15 @@ export const readPack = async (
         // console.log("LOC file to read:", locPackFile);
         // const buffer = await file.read(locPackFile.file_size, locPackFile.start_pos);
         let buffer = Buffer.allocUnsafe(locPackFile.file_size);
-        fs.readSync(fileId, buffer, 0, buffer.length, locPackFile.start_pos);
+        const bytesRead = readSyncUntilEof(fileId, buffer, locPackFile.start_pos);
+        buffer = buffer.subarray(0, bytesRead);
         if (locPackFile.is_compressed) {
-          buffer = Buffer.concat([Buffer.from(await decompressPackedPayload(buffer, locPackFile.name))]);
-          // console.log("it's compressed!");
-          // console.log("buffer:", buffer);
-          // fs.writeFileSync("locbuffer" + locPackFile.name.replaceAll("\\", "_"), buffer);
+          try {
+            buffer = Buffer.from(await decompressPackedPayload(buffer, locPackFile.name));
+          } catch (error) {
+            markPackedFileParseFailure(locPackFile, error);
+            continue;
+          }
         }
         readLoc(packReadingOptions, locPackFile, buffer, modPath);
       }
@@ -2547,9 +2587,10 @@ export const readPack = async (
 
     for (const run of readRuns) {
       const buffer = Buffer.allocUnsafe(run.endPos - run.startPos);
-      dbBytesRead += buffer.length;
-      fs.readSync(fileId, buffer, 0, buffer.length, run.startPos);
-      await readDBPackedFiles(packReadingOptions, run.packedFiles, buffer, run.startPos, modPath);
+      const bytesRead = readSyncUntilEof(fileId, buffer, run.startPos);
+      const readableBuffer = buffer.subarray(0, bytesRead);
+      dbBytesRead += readableBuffer.length;
+      await readDBPackedFiles(packReadingOptions, run.packedFiles, readableBuffer, run.startPos, modPath);
     }
 
     if (dbPackFilesToRead.length > 0) {

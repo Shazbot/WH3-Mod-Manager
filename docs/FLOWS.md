@@ -44,6 +44,10 @@ Saving from the editor:
 - `saveNodeFlow` stages the flow as an unsaved file in the pack that is open in the viewer. It is written when that pack is saved.
 - `saveFlowToPack` writes the flow straight into a pack on disk. It refuses to overwrite an existing flow unless asked.
 
+## Partial table safety
+
+A DB or LOC file whose parser reports a `parseError` is read-only in the viewer. Flow table reads fail when the requested table family includes such a file, before any node can consume its retained complete rows. Save Changes rejects marked table inputs; explicit raw-file copies remain byte-preserving. When appending to an existing flow output pack, partial or otherwise undecodable DB entries and LOC entries are copied from their original payload bytes. If a required payload cannot be read, the append fails before the output pack is written.
+
 ## Edge data types
 
 Every input and output socket carries one of the `NodeEdgeTypes` (`src/index.d.ts`):
@@ -185,7 +189,7 @@ Results are `{ success, data?, error?, warnings?, activeOutputHandles? }` per no
 
 ## Launch cache
 
-`<userData>/flow-execution-cache.bin` is zstd-compressed JSON, one entry per game. Version: `FLOW_EXECUTION_CACHE_VERSION` (currently 13; the history is in comments next to it).
+`<userData>/flow-execution-cache.bin` is zstd-compressed JSON, one entry per game. Version: `FLOW_EXECUTION_CACHE_VERSION` (currently 14; the history is in comments next to it).
 
 The cache key is a hash of:
 
