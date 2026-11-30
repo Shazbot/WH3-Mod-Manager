@@ -1,0 +1,196 @@
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { expect, it } from "vitest";
+import { createBackendCommands } from "../src/backend/client";
+import { createNativeBackend } from "../src/backend/native";
+import { getNativeBinding } from "../src/native/loader";
+import { compress } from "../src/native/zstd";
+import { serializeSchemaFieldToBuffer, writeRawPack } from "../src/packCore";
+import { chunkSchemaIntoRows, getPacksTableData, readPack } from "../src/packFileSerializer";
+import type { AmendedSchemaField, DBField, DBVersion } from "../src/packFileTypes";
+import { getSchemaFilePath, getSchemaForGame } from "../src/schema";
+import { GAME_DIR } from "./helpers/compatPacks";
+
+const game = "wh3";
+const fixtureTable = "clone_execution_tables";
+const prefix = `db\\${fixtureTable}\\`;
+const env = process.env;
+const isNative = !!getNativeBinding();
+const field = (name: string, field_type: DBField["field_type"]): DBField => ({
+  name,
+  field_type,
+  is_key: name === "key",
+  default_value: "",
+  is_filename: false,
+  is_reference: null,
+  description: "",
+  ca_order: 0,
+  is_bitwise: 0,
+  enum_values: {},
+});
+const schema: DBVersion = {
+  version: 0,
+  fields: [field("key", "StringU8"), field("wide", "StringU16"), field("exact", "I64"), field("number", "F64")],
+};
+const stringCell = (text: string, encoding: "utf8" | "utf16le") => {
+  const bytes = Buffer.from(text, encoding);
+  const size = Buffer.alloc(2);
+  size.writeUInt16LE(encoding === "utf8" ? bytes.length : text.length);
+  return Buffer.concat([size, bytes]);
+};
+const makeRow = (key: string, wide: string, number: bigint, floatBits = 0x8000000000000000n) => {
+  const exact = Buffer.alloc(8);
+  exact.writeBigInt64LE(number);
+  const float = Buffer.alloc(8);
+  float.writeBigUInt64LE(floatBits);
+  return [stringCell(key, "utf8"), stringCell(wide, "utf16le"), exact, float];
+};
+const entry = (name: string, rows: Buffer[][], cut = 0) => {
+  const header = Buffer.alloc(5);
+  header[0] = 1;
+  header.writeUInt32LE(rows.length, 1);
+  const bytes = Buffer.concat([header, ...rows.flat()]);
+  return { name: prefix + name, buffer: bytes.subarray(0, bytes.length - cut) };
+};
+const metadata = {
+  game,
+  byteMask: 3,
+  refFileCount: 0,
+  headerBuffer: Buffer.from([255, 255, 255, 127]),
+  dependencies: [],
+} as const;
+
+const withBackend = async (run: (dir: string, commands: ReturnType<typeof createBackendCommands>) => Promise<void>) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-db-clone-source-"));
+  const backend = createNativeBackend(
+    () => undefined,
+    () => undefined,
+  );
+  const commands = createBackendCommands((name, args, id) => backend.command(name, args, id ?? null));
+  try {
+    await run(dir, commands);
+  } finally {
+    backend.releaseMemory?.();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+};
+
+it.skipIf(!isNative)("selects committed source rows in pack order and preserves the exact bytes of each cell", () =>
+  withBackend(async (dir, commands) => {
+    const mod = path.join(dir, "source.pack");
+    const base = path.join(dir, "vanilla.pack");
+    const schemaPath = path.join(dir, "schema_wh3.json.zst");
+    await fs.writeFile(
+      schemaPath,
+      await compress(Buffer.from(JSON.stringify({ definitions: { [fixtureTable]: [schema] } }))),
+    );
+    const lone = "wide\ud800";
+    const replacement = "wide\ufffd";
+    const high = makeRow("hit", lone, 9007199254740993n);
+    const modOtherMatch = makeRow("second", replacement, -1n, 0x7ff8000000000001n);
+    const baseMatch = makeRow("hit", "base", 12n);
+    await writeRawPack(
+      mod,
+      [
+        entry("z_partial", [modOtherMatch, makeRow("discard", "partial", 3n)], 3),
+        entry("a_first", [high, makeRow("miss", "unchanged", 4n)]),
+      ],
+      metadata,
+    );
+    await writeRawPack(base, [entry("base", [baseMatch, makeRow("skip", lone, 14n)])], metadata);
+    const args = { game, schemaPath, tableName: fixtureTable, packPaths: [mod, path.join(dir, "absent.pack"), base] };
+    const selection = [
+      { columnName: "key", value: "hit" },
+      { columnName: "wide", value: lone },
+      { columnName: "key", value: "second" },
+    ];
+    const found = await commands.dbCloneSourceRows({ ...args, selection });
+    expect(found.map(({ fileName, rows }) => [fileName, rows.length])).toEqual([
+      [prefix + "a_first", 1],
+      [prefix + "z_partial", 1],
+      [prefix + "base", 2],
+    ]);
+    expect(JSON.parse(found[0].tableSchema)).toEqual(schema);
+    expect(found[0].rows[0].map(({ value }) => value)).toEqual(["hit", lone, "9007199254740992", "0.000"]);
+    expect(found[0].rows[0].map(({ bytesBase64 }) => bytesBase64)).toEqual(high.map((cell) => cell.toString("base64")));
+    expect(found[1].rows[0][3]).toMatchObject({ value: "NaN", bytesBase64: modOtherMatch[3].toString("base64") });
+    expect(await commands.dbCloneColumnValues({ ...args, columnName: "wide" })).toEqual({
+      values: [lone, "unchanged", replacement, "base"],
+    });
+    expect(await commands.dbCloneColumnValues({ ...args, columnName: "missing" })).toEqual({ values: [] });
+    expect(await commands.dbCloneSourceRows({ ...args, selection: [{ columnName: "missing", value: "hit" }] })).toEqual(
+      [],
+    );
+
+    await commands.packStage({ path: mod, game, operations: [{ kind: "delete", name: prefix + "a_first" }] });
+    expect(await commands.dbCloneSourceRows({ ...args, selection })).toEqual(found);
+  }),
+);
+
+it.skipIf(!isNative || env.WHMM_FIDELITY !== "1")(
+  "matches installed WH3 collision values and selected source rows",
+  { timeout: 90_000 },
+  () =>
+    withBackend(async (_dir, commands) => {
+      await getSchemaForGame(game);
+      const db = path.join(GAME_DIR, "data", "db.pack");
+      const tableName = "main_units_tables";
+      const tablePrefix = `db\\${tableName}\\`;
+      const columnName = "unit";
+      const schemaPath = getSchemaFilePath(game);
+      const legacyStart = performance.now();
+      const pack = await readPack(db, { tablesToRead: [tablePrefix], skipVanillaIndexCache: true });
+      getPacksTableData([pack], [tablePrefix]);
+      const files = pack.packedFiles.flatMap((file) => {
+        if (!file.name.startsWith(tablePrefix) || !file.schemaFields || !file.tableSchema) return [];
+        return [{ file, rows: chunkSchemaIntoRows(file.schemaFields, file.tableSchema) as AmendedSchemaField[][] }];
+      });
+      const values = [
+        ...new Set(
+          files.flatMap(({ rows }) =>
+            rows.flatMap((row) => row.find(({ name }) => name === columnName)?.resolvedKeyValue ?? []),
+          ),
+        ),
+      ];
+      expect(values.length).toBeGreaterThan(100);
+      const samples = values.filter((_value, index) => index % Math.ceil(values.length / 16) === 0);
+      const chosen = new Set(samples);
+      const expected = files.flatMap(({ file, rows }) => {
+        const selected = rows.filter((row) =>
+          row.some((cell) => cell.name === columnName && chosen.has(cell.resolvedKeyValue)),
+        );
+        if (!selected.length) return [];
+        return [
+          {
+            fileName: file.name,
+            version: file.version ?? null,
+            rows: selected.map((row) =>
+              row.map((cell) => ({
+                columnName: cell.name,
+                value: cell.resolvedKeyValue,
+                bytesBase64: serializeSchemaFieldToBuffer(cell).toString("base64"),
+              })),
+            ),
+          },
+        ];
+      });
+      const legacyMs = performance.now() - legacyStart;
+
+      const args = { game, schemaPath, tableName, packPaths: [db] };
+      const nativeStart = performance.now();
+      const { values: occupiedValues } = await commands.dbCloneColumnValues({ ...args, columnName });
+      const fromDisk = await commands.dbCloneSourceRows({
+        ...args,
+        selection: samples.map((value) => ({ columnName, value })),
+      });
+      const nativeMs = performance.now() - nativeStart;
+      expect(occupiedValues).toEqual(values);
+      expect(fromDisk.map(({ fileName, version, rows }) => ({ fileName, version: version ?? null, rows }))).toEqual(
+        expected,
+      );
+      console.info(
+        `WH3 ${tableName}: ${values.length} occupied keys and ${samples.length} selected keys matched. TS ${legacyMs.toFixed(2)} ms, native ${nativeMs.toFixed(2)} ms.`,
+      );
+    }),
+);

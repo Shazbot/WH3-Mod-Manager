@@ -1732,6 +1732,151 @@ pub struct DbCloneForwardRows {
     pub rows: Vec<DbCloneForwardRow>,
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneSelection {
+    pub column_name: String,
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneSourceRowsArgs {
+    /// Ordered selected pack followed by routed vanilla pack paths.
+    pub pack_paths: Vec<String>,
+    pub game: String,
+    pub schema_path: String,
+    pub table_name: String,
+    pub selection: Vec<DbCloneSelection>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneSourceCell {
+    pub column_name: String,
+    #[specta(type = String)]
+    pub value: JsTextOwned,
+    pub bytes_base64: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneSourceFile {
+    pub file_name: String,
+    pub version: Option<i32>,
+    pub table_schema: String,
+    pub rows: Vec<Vec<DbCloneSourceCell>>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneColumnValuesArgs {
+    /// Ordered selected pack followed by routed vanilla pack paths.
+    pub pack_paths: Vec<String>,
+    pub game: String,
+    pub schema_path: String,
+    pub table_name: String,
+    pub column_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneColumnValues {
+    #[specta(type = Vec<String>)]
+    pub values: Vec<JsTextOwned>,
+}
+
+/// Reads every selected source row in pack and physical-file order, keeping original encoded cell bytes.
+#[specta::specta]
+pub async fn db_clone_source_rows(ctx: CommandContext, args: DbCloneSourceRowsArgs) -> Result<Vec<DbCloneSourceFile>, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let Some(first_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
+        // The caller already validates the selected pack; keeping this open strict preserves that error path.
+        let first_pack = backend.shared.packs.open(first_path, game)?;
+        let schema = view_schema(&args.schema_path)?;
+        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
+        let mut result = Vec::new();
+        for (pack_position, path) in args.pack_paths.iter().enumerate() {
+            let pack = if pack_position == 0 { first_pack.clone() } else {
+                let Ok(pack) = backend.shared.packs.open(path, game) else { continue };
+                pack
+            };
+            for (index, entry) in pack.sorted() {
+                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
+                if db_name != args.table_name { continue; }
+                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
+                let Some(version) = versions.get(version_index) else { continue };
+                let selected_by_name: HashMap<&str, HashSet<Vec<u16>>> = args.selection.iter().fold(HashMap::new(), |mut map, selected| {
+                    map.entry(selected.column_name.as_str()).or_default().insert(selected.value.0.clone());
+                    map
+                });
+                let rows = parsed.rows.iter().filter_map(|row| {
+                    let matches = version.db.fields.iter().enumerate().any(|(column, field)| {
+                        let Some(wanted) = selected_by_name.get(field.name.as_str()) else { return false; };
+                        row.get(column).is_some_and(|cell| wanted.contains(&resolved_units(&cell.value, &data, cell.range.start)))
+                    });
+                    if !matches { return None; }
+                    Some(version.db.fields.iter().enumerate().filter_map(|(column, field)| {
+                        let cell = row.get(column)?;
+                        let bytes = data.buf.get(cell.range.clone())?;
+                        Some(DbCloneSourceCell {
+                            column_name: field.name.clone(),
+                            value: JsTextOwned(resolved_units(&cell.value, &data, cell.range.start)),
+                            bytes_base64: base64(bytes),
+                        })
+                    }).collect::<Vec<_>>())
+                }).collect::<Vec<_>>();
+                if !rows.is_empty() {
+                    result.push(DbCloneSourceFile {
+                        file_name: entry.name.clone(), version: data.version,
+                        table_schema: version.json().to_string(), rows,
+                    });
+                }
+            }
+        }
+        Ok(result)
+    }).await?
+}
+
+/// Reads unique GUI-resolved values from one column in pack and row encounter order.
+#[specta::specta]
+pub async fn db_clone_column_values(ctx: CommandContext, args: DbCloneColumnValuesArgs) -> Result<DbCloneColumnValues, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let Some(first_path) = args.pack_paths.first() else { return Ok(DbCloneColumnValues { values: Vec::new() }) };
+        let first_pack = backend.shared.packs.open(first_path, game)?;
+        let schema = view_schema(&args.schema_path)?;
+        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(DbCloneColumnValues { values: Vec::new() }) };
+        let mut seen = HashSet::<Vec<u16>>::new();
+        let mut result = Vec::new();
+        for (pack_position, path) in args.pack_paths.iter().enumerate() {
+            let pack = if pack_position == 0 { first_pack.clone() } else {
+                let Ok(pack) = backend.shared.packs.open(path, game) else { continue };
+                pack
+            };
+            for (index, entry) in pack.sorted() {
+                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
+                if db_name != args.table_name { continue; }
+                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
+                let Some(version) = versions.get(version_index) else { continue };
+                let Some(column) = version.db.fields.iter().rposition(|field| field.name == args.column_name) else { continue };
+                for row in &parsed.rows {
+                    let Some(cell) = row.get(column) else { continue };
+                    let value = resolved_units(&cell.value, &data, cell.range.start);
+                    if seen.insert(value.clone()) { result.push(JsTextOwned(value)); }
+                }
+            }
+        }
+        Ok(DbCloneColumnValues { values: result })
+    }).await?
+}
+
 fn resolved_units(value: &CellValue, data: &TableData, cell_start: usize) -> Vec<u16> {
     match crate::pack_view::resolved_key_value(value, Some((&data.buf, cell_start))) {
         crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect(),
@@ -2060,7 +2205,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_reverse_refs, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_reverse_refs, db_clone_write]
 }
 
 #[cfg(test)]
@@ -2143,6 +2288,7 @@ mod tests {
         let definitions = json!({
             "things_tables": [{"version": 0, "fields": [
                 field("key", "StringU8", true), field("n", "I32", false), field("f", "F32", false), field("opt", "OptionalStringU8", false)]}]
+            ,"unicode_tables": [{"version": 0, "fields": [field("text", "StringU16", true)]}]
         });
         let path = dir.join("schema_wh3.json.zst");
         std::fs::write(&path, whmm_core::zstd_codec::compress(json!({ "definitions": definitions }).to_string().as_bytes(), 3).unwrap()).unwrap();
@@ -2231,6 +2377,62 @@ mod tests {
             "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
         })).await.unwrap();
         assert_eq!(reopened, json!([{"targetColumn": "key", "value": "fresh_after_reopen"}]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value_order() {
+        let dir = temp_dir("db-clone-source-rows");
+        let schema = schema_file(&dir);
+        let selected_path = dir.join("selected.pack");
+        let vanilla_path = dir.join("vanilla.pack");
+        std::fs::write(&selected_path, build_pack(&[
+            Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
+            Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
+            Entry { name: "db\\unicode_tables\\data__", payload: {
+                let mut bytes = vec![0xfc, 0xfd, 0xfe, 0xff];
+                bytes.extend_from_slice(&0i32.to_le_bytes());
+                bytes.push(1);
+                bytes.extend_from_slice(&1u32.to_le_bytes());
+                bytes.extend_from_slice(&1u16.to_le_bytes());
+                bytes.extend_from_slice(&0xd800u16.to_le_bytes());
+                bytes
+            } },
+        ])).unwrap();
+        std::fs::write(&vanilla_path, build_pack(&[
+            Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
+        ])).unwrap();
+        let selected_path = selected_path.to_string_lossy().into_owned();
+        let vanilla_path = vanilla_path.to_string_lossy().into_owned();
+        let b = backend();
+
+        let rows = call(&b, "db_clone_source_rows", json!({
+            "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+            "tableName": "things_tables", "selection": [
+                {"columnName": "key", "value": "duplicate"}, {"columnName": "n", "value": "1"}
+            ]
+        })).await.unwrap();
+        assert_eq!(rows.as_array().unwrap().iter().map(|file| file["fileName"].as_str().unwrap()).collect::<Vec<_>>(), vec![
+            "db\\things_tables\\data__", "db\\things_tables\\data__2", "db\\things_tables\\data__"
+        ]);
+        assert_eq!(rows[0]["rows"].as_array().unwrap().len(), 2, "a row matching multiple selected values is returned once");
+        let key_bytes = whmm_core::db::base64_decode(rows[0]["rows"][0][0]["bytesBase64"].as_str().unwrap()).unwrap();
+        assert_eq!(key_bytes, [9, 0, b'm', b'o', b'd', b'_', b'f', b'i', b'r', b's', b't']);
+        assert!(rows[0]["tableSchema"].as_str().unwrap().contains("\"name\":\"key\""));
+
+        let values = call(&b, "db_clone_column_values", json!({
+            "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+            "tableName": "things_tables", "columnName": "key"
+        })).await.unwrap();
+        assert_eq!(values, json!({"values": ["mod_first", "duplicate", "mod_second_file", "vanilla_last"]}));
+
+        // Use JSON text so the lone surrogate survives the JS-compatible UTF-16 decoder.
+        let unicode_args = format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","selection":[{{"columnName":"text","value":"\ud800"}}]}}"#, selected_path, schema);
+        let unicode_rows = b.call("db_clone_source_rows", &unicode_args, None).await.unwrap();
+        assert!(unicode_rows.contains(r#""value":"\ud800""#));
+        assert!(unicode_rows.contains(r#""bytesBase64":"AQAA2A==""#));
+        let unicode_values = b.call("db_clone_column_values", &format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","columnName":"text"}}"#, selected_path, schema), None).await.unwrap();
+        assert!(unicode_values.contains(r#""values":["\ud800"]"#));
         let _ = std::fs::remove_dir_all(dir);
     }
 

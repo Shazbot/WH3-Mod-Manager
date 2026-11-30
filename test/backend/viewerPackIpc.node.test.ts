@@ -5,8 +5,8 @@ import { deserialize, serialize } from "node:v8";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
-import { serializeDbTable } from "../../src/packCore/dbCodec";
-import type { DBField, DBVersion, Field } from "../../src/packFileTypes";
+import { serializeDbTable, serializePackFileDataToBuffer } from "../../src/packCore/dbCodec";
+import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
 
 const state = vi.hoisted(() => {
@@ -240,6 +240,141 @@ describe("viewer pack preload", () => {
 });
 
 describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC", () => {
+  it(
+    "clones rows and localization to memory and disk and detects vanilla key collisions",
+    { timeout: 60_000 },
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-db-clone-execute-ipc-"));
+      try {
+        const { api, source } = await makeViewer(dir, 2);
+        const { createMainCommands } = await import("../../src/backend/main");
+        const cloneSchema: DBVersion = {
+          ...schema,
+          fields: [...schema.fields, { ...keyField, name: "exact", field_type: "I64", is_key: false }],
+          localised_fields: [{ ...keyField, name: "label" }],
+          localised_key_order: [0],
+        };
+        await fs.writeFile(
+          state.schemaPath,
+          await compress(Buffer.from(JSON.stringify({ definitions: { [table.dbName]: [cloneSchema] } }))),
+        );
+        const { DBNameToDBVersions, gameToReferences, gameToDBFieldsReferencedBy, gameToDBFieldsThatReference } =
+          await import("../../src/schema");
+        DBNameToDBVersions.wh3[table.dbName] = [cloneSchema];
+        gameToReferences.wh3[table.dbName] = ["key"];
+        gameToDBFieldsReferencedBy.wh3[table.dbName] = {};
+        gameToDBFieldsThatReference.wh3[table.dbName] = {};
+        const metadata = {
+          game: "wh3" as const,
+          byteMask: 3,
+          refFileCount: 0,
+          headerBuffer: Buffer.from([255, 255, 255, 127]),
+          dependencies: [],
+        };
+        const exact = "9007199254740993";
+        const dbBytes = (...rows: [string, number][]) =>
+          serializeDbTable(
+            cloneSchema,
+            rows.map(([key, val]) => [
+              [
+                { type: "Int16", val: Buffer.byteLength(key) },
+                { type: "String", val: key },
+              ],
+              [{ type: "I32", val }],
+              [{ type: "I64", val: exact }],
+            ]),
+          );
+        const locBytes = (name: string, key: string, text: string) =>
+          serializePackFileDataToBuffer({
+            name,
+            tableSchema: LocVersion,
+            schemaFields: [
+              { type: "StringU16", fields: [{ type: "String", val: key }] },
+              { type: "StringU16", fields: [{ type: "String", val: text }] },
+              { type: "Boolean", fields: [{ type: "UInt8", val: 0 }] },
+            ],
+          });
+        await writeRawPack(source, [{ name: tablePath, buffer: dbBytes(["row_0", 6], ["row_1", 6]) }], metadata);
+        await writeRawPack(
+          path.join(dir, "db.pack"),
+          [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42]) }],
+          metadata,
+        );
+        const originalLoc = "text\\db\\source.loc";
+        const originalLabel = "Original label é";
+        await writeRawPack(
+          path.join(dir, "local_en.pack"),
+          [
+            {
+              name: originalLoc,
+              buffer: locBytes(originalLoc, "viewer_ipc_label_row_0", originalLabel),
+            },
+          ],
+          metadata,
+        );
+
+        const node: IViewerTreeNodeWithData = {
+          name: `${table.dbName} key : row_0`,
+          children: [],
+          tableName: table.dbName,
+          columnName: "key",
+          value: "row_0",
+        };
+        const root: IViewerTreeNodeWithData = {
+          name: "key",
+          children: [node],
+          tableName: "",
+          columnName: "",
+          value: "",
+        };
+        const clone = (newKey: string, destination: DBCloneSaveOptions["destination"]) =>
+          api.executeDBDuplication(source, [node.name], { [node.name]: node }, { [node.name]: newKey }, {}, root, {
+            destination,
+            isAppendSave: false,
+            savePackedFileName: "cloned",
+            savePackFileName: "clone_result",
+          });
+        expect(await clone("vanilla_taken", "memory")).toMatchObject({
+          ok: false,
+          error: `Key collision: ${table.dbName}.key already contains 'vanilla_taken'`,
+        });
+        const memory = await clone("renamed", "memory");
+        const outputDb = `db\\${table.dbName}\\cloned`;
+        const outputLoc = "text\\db\\cloned.loc";
+        const renamedLoc = "viewer_ipc_label_renamed";
+        expect(memory).toMatchObject({ ok: true });
+        expect(
+          memory.generatedPackedFiles?.map(({ name, schemaFields }) => ({
+            name,
+            values: (schemaFields as AmendedSchemaField[]).map((cell) => cell.resolvedKeyValue),
+          })),
+        ).toEqual([
+          { name: outputDb, values: ["renamed", "6", "9007199254740992"] },
+          { name: outputLoc, values: [renamedLoc, originalLabel, "false"] },
+        ]);
+
+        const destination = path.join(dir, "clone_result.pack");
+        expect(await clone("renamed", "pack")).toMatchObject({ ok: true, outputPackPath: destination });
+        const commands = createMainCommands();
+        for (const [fileName, buffer] of [
+          [outputDb, dbBytes(["renamed", 6])],
+          [outputLoc, locBytes(outputLoc, renamedLoc, originalLabel)],
+        ] as const) {
+          expect(
+            await commands.packReadFile({ path: destination, game: "wh3", fileName, wantBytes: true }),
+          ).toMatchObject({
+            found: true,
+            bytesBase64: buffer.toString("base64"),
+          });
+        }
+      } finally {
+        const { getMainBackend } = await import("../../src/backend/main");
+        getMainBackend().releaseMemory?.();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it(
     "builds a DB Clone tree from the first matching file and preserves its canonical descendants",
     { timeout: 30_000 },

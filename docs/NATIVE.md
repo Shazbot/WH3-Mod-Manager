@@ -796,6 +796,14 @@ The direct tree, indirect preview, and duplication execution share one main-side
 
 `db_clone_forward_rows` selects a root row by offset or key and resolves forward references in selected-pack and routed vanilla order. A forward key lookup returns all matching rows in the first file containing that key, in file row order. The response includes the winning pack and file so root and expansion requests can pin that source. The command reads committed data and returns the requested rows with resolved cell values and schema references. Partial tables contribute their complete rows. Single-column key queries reuse the source- and schema-aware row indexes from S4d-2.
 
-`buildDBReferenceTree` uses these rows to assemble the existing tree, including canonical nodes, indirect expansion and already-seen references. Clone-row generation and its table readers remain in TypeScript.
+`buildDBReferenceTree` uses these rows to assemble the existing tree, including canonical nodes, indirect expansion and already-seen references.
 
 `test/dbCloneForwardRows.node.test.ts` checks root selection, the winning file and pack, schema links and lone UTF-16 values against the prior TypeScript reader. The viewer IPC fixture checks the same tree before and after migration, including cycles, duplicate keys and indirect expansion through another row in the winning file. All 16 installed WH3 probes matched. [Benchmark](../native/BENCHMARKS.md#db-clone-forward-lookup-s4d-3)
+
+## S4d-4: DB Clone execution inputs
+
+`executeDBDuplication` uses `db_clone_source_rows` for selected rows and `db_clone_column_values` for existing keys and numeric IDs. Both use the open-pack reader and schema-aware table cache. The source query returns matching rows from every relevant file, in selected-pack and routed vanilla order. Multiple selectors matching one row yield one result for that row. Complete rows from partial tables remain available.
+
+Each selected cell carries its GUI-resolved value and original encoded bytes. The TypeScript clone operation uses the resolved values for rename and identity decisions and retains the bytes of unchanged cells. This preserves I64 values above JavaScript's safe-integer range and floating-point bit patterns on disk. TypeScript still applies rewrites, assigns numeric IDs, assembles localization, and returns the existing Buildings memory result.
+
+The real-addon fixture covers source order, overlapping selectors, partial rows, staged edits, UTF-16 keys, I64 bytes, and floating-point bits. The IPC fixture tests vanilla rename collisions, localized Buildings output, and saved DB and LOC bytes. [Benchmark](../native/BENCHMARKS.md#db-clone-execution-inputs-s4d-4)

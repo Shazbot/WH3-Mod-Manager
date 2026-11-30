@@ -695,6 +695,19 @@ export type Culture = {
 	name: string,
 };
 
+export type DbCloneColumnValues = {
+	values: string[],
+};
+
+export type DbCloneColumnValuesArgs = {
+	/**  Ordered selected pack followed by routed vanilla pack paths. */
+	packPaths: string[],
+	game: string,
+	schemaPath: string,
+	tableName: string,
+	columnName: string,
+};
+
 export type DbCloneFile = {
 	name: string,
 	bytesBase64: string,
@@ -745,6 +758,33 @@ export type DbCloneReverseRefsArgs = {
 	reverseRefColumn: string,
 	targetColumns: string[],
 	value: string,
+};
+
+export type DbCloneSelection = {
+	columnName: string,
+	value: string,
+};
+
+export type DbCloneSourceCell = {
+	columnName: string,
+	value: string,
+	bytesBase64: string,
+};
+
+export type DbCloneSourceFile = {
+	fileName: string,
+	version: number | null,
+	tableSchema: string,
+	rows: DbCloneSourceCell[][],
+};
+
+export type DbCloneSourceRowsArgs = {
+	/**  Ordered selected pack followed by routed vanilla pack paths. */
+	packPaths: string[],
+	game: string,
+	schemaPath: string,
+	tableName: string,
+	selection: DbCloneSelection[],
 };
 
 export type DbCloneWriteArgs = {
@@ -2753,8 +2793,10 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
+  "db_clone_column_values",
   "db_clone_forward_rows",
   "db_clone_reverse_refs",
+  "db_clone_source_rows",
   "db_clone_write",
   "dev_ticker",
   "esf_map",
@@ -2825,8 +2867,10 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
+  dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
+  dbCloneSourceRows(args: DbCloneSourceRowsArgs, requestId?: string): Promise<DbCloneSourceFile[]>;
   dbCloneWrite(args: DbCloneWriteArgs, requestId?: string): Promise<null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
@@ -2907,10 +2951,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
+  dbCloneColumnValues: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
+  dbCloneSourceRows: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_source_rows", JSON.stringify(args), requestId)) as DbCloneSourceFile[],
   dbCloneWrite: async (args, requestId) =>
     JSON.parse(await transport("db_clone_write", JSON.stringify(args), requestId)) as null,
   devTicker: async (args, requestId) =>

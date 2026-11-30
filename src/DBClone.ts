@@ -1,9 +1,9 @@
 import { findNodeInTree, findParentOfNode } from "./components/viewer/viewerHelpers";
 import appData from "./appData";
-import type { DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef } from "./backend/bindings";
+import type { DbCloneForwardRow, DbCloneForwardRows, DbCloneReverseRef, DbCloneSourceFile } from "./backend/bindings";
 import { getLocsTrie, getVanillaLocLookup, readModsByPath } from "./packsDataLoader";
-import { chunkSchemaIntoRows, getPacksTableData, serializePackFileDataToBuffer } from "./packFileSerializer";
-import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE, Pack } from "./packFileTypes";
+import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "./packFileSerializer";
+import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, FIELD_TYPE } from "./packFileTypes";
 import {
   DBNameToDBVersions as gameToDBNameToDBVersions,
   gameToDBFieldsReferencedBy,
@@ -17,7 +17,7 @@ import {
   gameToTablesWithNumericIds,
   getSchemaFilePath,
 } from "./schema";
-import { getDBNameFromString, getDBVersion } from "./utility/packFileHelpers";
+import { getDBNameFromString } from "./utility/packFileHelpers";
 import Queue from "./utility/queue";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
@@ -29,10 +29,8 @@ import {
   getDBCloneNodeKey,
   getDBCloneSourceRowKey,
   getUniqueDBCloneNodes,
-  isDBCloneSourceRowSelected,
 } from "./utility/dbCloneTree";
-import { getVanillaPackNamesForDBTable, isDBCloneTableIgnored, toDBTablePrefix } from "./utility/dbCloneTableRouting";
-import { canUseVanillaDbCacheForPack, fillVanillaTablesFromCache } from "./vanillaDbCache/store";
+import { getVanillaPackNamesForDBTable, isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
 import { getVanillaPackIndex } from "./vanillaPackIndex/store";
 import { describeDBCloneSaveError } from "./utility/dbCloneSave";
 import { createMainCommands } from "./backend/main";
@@ -40,6 +38,19 @@ import { createSerializedBuilds } from "./utility/serializedBuilds";
 
 const shouldIgnoreDBCloneTable = (tableName: string) =>
   isDBCloneTableIgnored(tableName) || tablesToIgnore.includes(tableName);
+
+const rehydrateDBCloneSourceFile = (sourceFile: DbCloneSourceFile) => {
+  const tableSchema = JSON.parse(sourceFile.tableSchema) as DBVersion;
+  const rows = sourceFile.rows.map((row): AmendedSchemaField[] =>
+    row.map((cell) => ({
+      name: cell.columnName,
+      type: "Buffer",
+      fields: [{ type: "Buffer", val: Buffer.from(cell.bytesBase64, "base64") }],
+      resolvedKeyValue: cell.value,
+    })),
+  );
+  return { version: sourceFile.version ?? undefined, tableSchema, rows };
+};
 
 /**
  * DB clone can be launched from the main window, before the viewer's schema-ready handshake has
@@ -92,18 +103,6 @@ const getDBReferenceTreeBuildKey = (
     })),
     existingTree,
   });
-
-/** True when the pack index proves the table absent, or every matching packed file already has rows. */
-const isPackTableResolved = (newPackPath: string, tableToRead: string) => {
-  const packData = appData.packsData.find((pack) => pack.path == newPackPath);
-  if (!packData) return false;
-
-  const tablePrefix = toDBTablePrefix(tableToRead);
-  const matchingFiles = packData.packedFiles.filter((packedFile) => packedFile.name.startsWith(tablePrefix));
-  return matchingFiles.every(
-    (packedFile) => packedFile.schemaFields != undefined && packedFile.tableSchema != undefined,
-  );
-};
 
 /**
  * Uses the global vanilla file index to find only the pack(s) whose winning files can satisfy a DB
@@ -183,50 +182,6 @@ const createDBCloneReverseReferenceQuery = (selectedPackPath: string): DBCloneRe
       value,
     });
   };
-};
-
-/**
- * Makes requested DB tables available in appData. Vanilla db.pack gets its rows from the DB cache;
- * only prefixes the cache cannot serve fall back to parsing the pack itself.
- */
-const loadDBTablesForClone = async (packPath: string, tableNamesOrPrefixes: string[]): Promise<Pack | undefined> => {
-  const tablePrefixes = [...new Set(tableNamesOrPrefixes.map(toDBTablePrefix))];
-  let pack = appData.packsData.find((candidate) => candidate.path == packPath);
-
-  if (!pack) {
-    await readModsByPath([packPath], { skipParsingTables: true }, true);
-    pack = appData.packsData.find((candidate) => candidate.path == packPath);
-    if (!pack) return undefined;
-  }
-
-  let prefixesToParse = tablePrefixes.filter((prefix) => !isPackTableResolved(packPath, prefix));
-  if (prefixesToParse.length === 0) return pack;
-
-  if (canUseVanillaDbCacheForPack(packPath)) {
-    const DBNameToDBVersions = gameToDBNameToDBVersions[appData.currentGame];
-    const cacheResult = await fillVanillaTablesFromCache(pack, prefixesToParse, (packedFile) =>
-      getDBVersion(packedFile, DBNameToDBVersions),
-    );
-    const unserved = new Set(cacheResult.unservedPrefixes);
-    const servedPrefixes = prefixesToParse.filter((prefix) => !unserved.has(prefix));
-    if (servedPrefixes.length > 0) {
-      console.log(`DBClone: vanilla DB cache served ${servedPrefixes.length} table prefix(es)`);
-      getPacksTableData([pack], servedPrefixes);
-    }
-    prefixesToParse = cacheResult.unservedPrefixes;
-  }
-
-  if (prefixesToParse.length > 0) {
-    if (canUseVanillaDbCacheForPack(packPath)) {
-      console.log("DBClone: vanilla DB cache missed table prefix(es), reading pack", prefixesToParse);
-    }
-    await readModsByPath([packPath], { tablesToRead: prefixesToParse, readLocs: false }, true);
-    pack = appData.packsData.find((candidate) => candidate.path == packPath);
-    if (!pack) return undefined;
-    getPacksTableData([pack], prefixesToParse);
-  }
-
-  return pack;
 };
 
 interface DBCloneExecutionContext {
@@ -572,15 +527,11 @@ export async function executeDBDuplication(
     const packedFileBaseName =
       DBCloneSaveOptions.savePackedFileName != "" ? DBCloneSaveOptions.savePackedFileName : `dbclone_${timestamp}_`;
 
-    let pack = appData.packsData.find((pack) => pack.path == packPath);
-    if (!pack) {
-      console.log("executeDBDuplication: pack not found, trying to read it");
-      await readModsByPath([packPath], { skipParsingTables: true }, true);
-      pack = appData.packsData.find((pack) => pack.path == packPath);
-      if (!pack) {
-        console.log("executeDBDuplication: pack not found");
-        return { ok: false, error: `Could not read selected pack: ${packPath}` };
-      }
+    const commands = createMainCommands();
+    try {
+      await commands.packOpen({ path: packPath, game: appData.currentGame });
+    } catch {
+      return { ok: false, error: `Could not read selected pack: ${packPath}` };
     }
 
     const gameFolderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
@@ -611,100 +562,32 @@ export async function executeDBDuplication(
       return { ok: false, error: invalidPackFileName };
     }
 
-    const getOrReadPackByPath = async (targetPackPath: string) => {
-      let targetPack = appData.packsData.find((iterPack) => iterPack.path == targetPackPath);
-      if (!targetPack) {
-        await readModsByPath([targetPackPath], { skipParsingTables: true }, true);
-        targetPack = appData.packsData.find((iterPack) => iterPack.path == targetPackPath);
-      }
-      return targetPack;
-    };
-
     const getCellLookupKey = (tableName: string, columnName: string, value: string) => {
       return getDBCloneNodeKey({ tableName, columnName, value });
     };
 
-    const packByPathCache = new Map<string, Pack>();
-    packByPathCache.set(packPath, pack);
-
-    const tableFilesByPackAndTable = new Map<string, PackedFile[]>();
-    const rowsByPackedFile = new WeakMap<PackedFile, AmendedSchemaField[][]>();
-    const columnIndexesByPackedFile = new WeakMap<PackedFile, Map<string, number>>();
-
-    const getPackFromCacheOrRead = async (targetPackPath: string) => {
-      const cachedPack = packByPathCache.get(targetPackPath);
-      if (cachedPack) return cachedPack;
-      const readPack = await getOrReadPackByPath(targetPackPath);
-      if (readPack) {
-        packByPathCache.set(targetPackPath, readPack);
+    const searchPackPathsByTable = new Map<string, Promise<string[]>>();
+    const getSearchPackPaths = (tableName: string) => {
+      let packPaths = searchPackPathsByTable.get(tableName);
+      if (!packPaths) {
+        packPaths = getVanillaPackPathsForDBTable(tableName).then((paths) => [...new Set([packPath, ...paths])]);
+        searchPackPathsByTable.set(tableName, packPaths);
       }
-      return readPack;
+      return packPaths;
     };
 
-    const getTableFilesForPackAndTable = async (targetPackPath: string, tableName: string) => {
-      const cacheKey = `${targetPackPath}|${tableName}`;
-      const existingCache = tableFilesByPackAndTable.get(cacheKey);
-      if (existingCache) return existingCache;
-
-      const tableToRead = `db\\${tableName}`;
-      const targetPack = await getPackFromCacheOrRead(targetPackPath);
-      if (!targetPack) {
-        tableFilesByPackAndTable.set(cacheKey, []);
-        return [];
-      }
-
-      const refreshedPack = await loadDBTablesForClone(targetPackPath, [tableToRead]);
-      if (!refreshedPack) {
-        tableFilesByPackAndTable.set(cacheKey, []);
-        return [];
-      }
-
-      getPacksTableData([refreshedPack], [tableToRead]);
-      packByPathCache.set(targetPackPath, refreshedPack);
-      if (targetPackPath == packPath) {
-        pack = refreshedPack;
-      }
-
-      const tableFiles = refreshedPack.packedFiles.filter(
-        (packedFile) =>
-          packedFile.name.startsWith(`db\\${tableName}\\`) && packedFile.schemaFields && packedFile.tableSchema,
-      );
-      tableFilesByPackAndTable.set(cacheKey, tableFiles);
-      return tableFiles;
-    };
-
-    const getTableFilesAcrossSearchPacks = async (tableName: string) => {
-      const tableFiles = [] as PackedFile[];
-      const packPathsToSearch = [...new Set([packPath, ...(await getVanillaPackPathsForDBTable(tableName))])];
-      for (const targetPackPath of packPathsToSearch) {
-        const files = await getTableFilesForPackAndTable(targetPackPath, tableName);
-        tableFiles.push(...files);
-      }
-      return tableFiles;
-    };
-
-    const getRowsForPackedFile = (packedFile: PackedFile) => {
-      const rowsCache = rowsByPackedFile.get(packedFile);
-      if (rowsCache) return rowsCache;
-      if (!packedFile.schemaFields || !packedFile.tableSchema) return [] as AmendedSchemaField[][];
-
-      const rows = chunkSchemaIntoRows(packedFile.schemaFields, packedFile.tableSchema) as AmendedSchemaField[][];
-      rowsByPackedFile.set(packedFile, rows);
-      return rows;
-    };
-
-    const getColumnIndexForPackedFile = (packedFile: PackedFile, columnName: string) => {
-      let columnIndexLookup = columnIndexesByPackedFile.get(packedFile);
-      if (!columnIndexLookup) {
-        columnIndexLookup = new Map<string, number>();
-        if (packedFile.tableSchema) {
-          packedFile.tableSchema.fields.forEach((field, index) => {
-            columnIndexLookup?.set(field.name, index);
-          });
-        }
-        columnIndexesByPackedFile.set(packedFile, columnIndexLookup);
-      }
-      return columnIndexLookup.get(columnName) ?? -1;
+    const getTableFilesAcrossSearchPacks = async (
+      tableName: string,
+      selection: { columnName: string; value: string }[],
+    ) => {
+      const sourceFiles = await commands.dbCloneSourceRows({
+        packPaths: await getSearchPackPaths(tableName),
+        game: appData.currentGame,
+        schemaPath: getSchemaFilePath(appData.currentGame),
+        tableName,
+        selection,
+      });
+      return sourceFiles.map((sourceFile) => rehydrateDBCloneSourceFile(sourceFile));
     };
 
     const tableColumnValuesCache = new Map<string, Set<string>>();
@@ -714,27 +597,18 @@ export async function executeDBDuplication(
       if (existingCache) return existingCache;
 
       const existingValues = new Set<string>();
-      const packPathsForCollisionChecks = [...new Set([packPath, ...(await getVanillaPackPathsForDBTable(tableName))])];
-      for (const targetPackPath of packPathsForCollisionChecks) {
-        if (isCanceled()) {
-          report("canceled", "Canceled");
-          return existingValues;
-        }
-
-        const tableFiles = await getTableFilesForPackAndTable(targetPackPath, tableName);
-        for (const tableFile of tableFiles) {
-          const columnIndex = getColumnIndexForPackedFile(tableFile, columnName);
-          if (columnIndex < 0) continue;
-
-          const rows = getRowsForPackedFile(tableFile);
-          for (const row of rows) {
-            const cell = row[columnIndex];
-            if (!cell) continue;
-            existingValues.add(cell.resolvedKeyValue);
-          }
-        }
+      if (isCanceled()) {
+        report("canceled", "Canceled");
+        return existingValues;
       }
-
+      const result = await commands.dbCloneColumnValues({
+        packPaths: await getSearchPackPaths(tableName),
+        game: appData.currentGame,
+        schemaPath: getSchemaFilePath(appData.currentGame),
+        tableName,
+        columnName,
+      });
+      result.values.forEach((value) => existingValues.add(value));
       tableColumnValuesCache.set(cacheKey, existingValues);
       return existingValues;
     };
@@ -950,7 +824,7 @@ export async function executeDBDuplication(
 
     const mergeRowsIntoSaveOutput = (
       tableName: string,
-      packedFile: PackedFile,
+      packedFile: ReturnType<typeof rehydrateDBCloneSourceFile>,
       clonedRows: AmendedSchemaField[][],
       rowsSize: number,
     ) => {
@@ -961,7 +835,7 @@ export async function executeDBDuplication(
       const flattenedRows = clonedRows.flat();
       if (!existingOutput) {
         let fileSize = rowsSize;
-        if (packedFile.version) fileSize += 8;
+        if (packedFile.version != null) fileSize += 8;
         fileSize += 5;
 
         const newOutput = {
@@ -1005,17 +879,23 @@ export async function executeDBDuplication(
         const tableName = tableNamesToHandle[tableIndex];
         report("cloning", `Cloning ${tableName}`, tableIndex + 1, tableNamesToHandle.length);
         const referencesForCurrentTable = DBFieldsThatReference[tableName];
-        const packedFiles = await getTableFilesAcrossSearchPacks(tableName);
+        const selection = nodeRefsToHandle
+          .filter((node) => node.tableName === tableName)
+          .map((node) => ({ columnName: node.columnName, value: node.value }));
+        const packedFiles = await getTableFilesAcrossSearchPacks(tableName, selection);
 
         for (const packedFile of packedFiles) {
-          if (!packedFile.schemaFields || !packedFile.tableSchema) continue;
-
-          const rows = getRowsForPackedFile(packedFile);
+          const { rows } = packedFile;
           const rowsToSave = [] as AmendedSchemaField[][];
 
           const numericIdFieldName = numericIdTables[tableName];
           const numericIdFieldIndex =
-            numericIdFieldName != null ? getColumnIndexForPackedFile(packedFile, numericIdFieldName) : -1;
+            numericIdFieldName != null
+              ? packedFile.tableSchema.fields.reduce(
+                  (lastIndex, field, index) => (field.name === numericIdFieldName ? index : lastIndex),
+                  -1,
+                )
+              : -1;
           const numericIdField =
             numericIdFieldIndex >= 0 && packedFile.tableSchema.fields[numericIdFieldIndex]
               ? packedFile.tableSchema.fields[numericIdFieldIndex]
@@ -1026,8 +906,6 @@ export async function executeDBDuplication(
           }
 
           for (const row of rows) {
-            if (!isDBCloneSourceRowSelected(tableName, row, nodeRefsToHandle)) continue;
-
             let clonedRow = null as AmendedSchemaField[] | null;
 
             for (let i = 0; i < row.length; i++) {
@@ -1060,7 +938,7 @@ export async function executeDBDuplication(
                 if (!nodeNameToRenameValue[newNode.name]) nodeNameToRenameValue[newNode.name] = newValue;
               }
 
-              clonedRow = clonedRow || structuredClone(row);
+              clonedRow = clonedRow || row.map((cell) => ({ ...cell }));
               const cellToReplaceValue = clonedRow[i];
               const field = packedFile.tableSchema.fields[i];
               if (!field) continue;
@@ -1074,7 +952,7 @@ export async function executeDBDuplication(
               const newValue = renameValueByCellKey.get(getCellLookupKey(tableName, cell.name, cell.resolvedKeyValue));
               if (newValue == null) continue;
 
-              clonedRow = clonedRow || structuredClone(row);
+              clonedRow = clonedRow || row.map((cell) => ({ ...cell }));
               const cellToReplaceValue = clonedRow[i];
               const field = packedFile.tableSchema.fields[i];
               if (!field) continue;
@@ -1122,8 +1000,8 @@ export async function executeDBDuplication(
           let rowsSize = 0;
           for (const clonedRow of rowsToSave) {
             for (let i = 0; i < clonedRow.length; i++) {
-              const field = packedFile.tableSchema.fields[i];
-              rowsSize += getFieldSize(clonedRow[i].resolvedKeyValue, field.field_type);
+              const bytes = clonedRow[i].fields[0]?.val;
+              if (Buffer.isBuffer(bytes)) rowsSize += bytes.length;
             }
           }
 
@@ -1364,7 +1242,7 @@ export async function executeDBDuplication(
       return { ok: false, error: "Canceled" };
     }
     report("writing", "Writing pack file");
-    await createMainCommands().dbCloneWrite({
+    await commands.dbCloneWrite({
       path: newPackPath,
       game: appData.currentGame,
       append: DBCloneSaveOptions.isAppendSave,

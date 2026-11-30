@@ -424,3 +424,7 @@ Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`, que
 
 Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All 16 `unit` key probes matched, including returned fields and schema references. TypeScript took 189.87 ms to parse and answer all probes. Rust took 60.51 ms through the addon, with 55.57 ms for the first query and a 0.32 ms median for the other 15. The test measures row lookup in isolation from tree construction and vanilla source routing. Run `test/dbCloneForwardRows.node.test.ts` with `WHMM_FIDELITY=1`.
 
+## DB Clone execution inputs (S4d-4)
+
+Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All 2,802 occupied `unit` keys and rows for 16 selected keys matched, including the encoded cells. TypeScript took 192.28 ms to parse and collect both results. Rust took 85.10 ms through the addon. Run `test/dbCloneSourceRows.node.test.ts` with `WHMM_FIDELITY=1`.
+
