@@ -820,35 +820,8 @@ export async function executeDBDuplication(
 
     const newNodesToDuplicate = [] as IViewerTreeNodeWithData[];
     const newNodesToDuplicateSet = new Set<string>();
-    const generatedNumericIdsByTableField = new Map<string, Set<string>>();
+    const occupiedNumericIdsByTable = new Map<string, Set<string>>();
     const emittedSourceRows = new Map<string, Set<string>>();
-
-    const createUniqueNumericId = async (tableName: string, fieldType: string, fieldName: string) => {
-      const cacheKey = `${tableName}|${fieldName}`;
-      let usedNumericIds = generatedNumericIdsByTableField.get(cacheKey);
-      if (!usedNumericIds) {
-        usedNumericIds = new Set(await getExistingValuesForTableColumn(tableName, fieldName));
-        generatedNumericIdsByTableField.set(cacheKey, usedNumericIds);
-      }
-
-      for (let attempt = 0; attempt < 1000; attempt++) {
-        let newNumericId = Math.random() * (2 ** 15 - 1);
-        if (fieldType == "I32" || fieldType == "F32") {
-          newNumericId = Math.random() * (2 ** 31 - 1);
-        }
-        if (fieldType == "I64" || fieldType == "F64") {
-          newNumericId = Math.random() * (2 ** 63 - 1);
-        }
-
-        const newNumericIdAsString = Math.floor(newNumericId).toString();
-        if (!usedNumericIds.has(newNumericIdAsString)) {
-          usedNumericIds.add(newNumericIdAsString);
-          return newNumericIdAsString;
-        }
-      }
-
-      return undefined;
-    };
 
     const mergeRowsIntoSaveOutput = (
       tableName: string,
@@ -942,23 +915,46 @@ export async function executeDBDuplication(
           renames,
           seenIdentities: [...seen],
         });
+        const numericIdFieldName = numericIdTables[tableName];
+        const numericIdFieldIndexes = packedFiles.map(({ tableSchema }) =>
+          tableSchema.fields.reduce(
+            (lastIndex, field, index) => (field.name === numericIdFieldName ? index : lastIndex),
+            -1,
+          ),
+        );
+        const numericIdTypes = packedFiles.flatMap(({ tableSchema }, fileIndex) => {
+          const field = tableSchema.fields[numericIdFieldIndexes[fileIndex]];
+          if (!field) return [];
+          return plannedFiles[fileIndex].flatMap(({ sourceIdentity }) =>
+            sourceIdentity == null ? [] : [field.field_type],
+          );
+        });
+        let allocatedIds: string[] = [];
+        if (numericIdFieldName != null && numericIdTypes.length > 0) {
+          let occupiedIds = occupiedNumericIdsByTable.get(tableName);
+          if (!occupiedIds) {
+            occupiedIds = new Set(await getExistingValuesForTableColumn(tableName, numericIdFieldName));
+            occupiedNumericIdsByTable.set(tableName, occupiedIds);
+          }
+          const ids = await commands.dbCloneAllocateIds({
+            tableName,
+            columnName: numericIdFieldName,
+            fieldTypes: numericIdTypes,
+            occupied: [...occupiedIds],
+          });
+          allocatedIds = ids.map(({ value, collisionKey }) => {
+            occupiedIds.add(collisionKey);
+            return value;
+          });
+        }
+        let nextId = 0;
         for (const [fileIndex, packedFile] of packedFiles.entries()) {
           const { rows } = packedFile;
           const rowsToSave = [] as AmendedSchemaField[][];
           const edits: CellEdit[] = [];
 
-          const numericIdFieldName = numericIdTables[tableName];
-          const numericIdFieldIndex =
-            numericIdFieldName != null
-              ? packedFile.tableSchema.fields.reduce(
-                  (lastIndex, field, index) => (field.name === numericIdFieldName ? index : lastIndex),
-                  -1,
-                )
-              : -1;
-          const numericIdField =
-            numericIdFieldIndex >= 0 && packedFile.tableSchema.fields[numericIdFieldIndex]
-              ? packedFile.tableSchema.fields[numericIdFieldIndex]
-              : undefined;
+          const numericIdFieldIndex = numericIdFieldIndexes[fileIndex];
+          const numericIdField = packedFile.tableSchema.fields[numericIdFieldIndex];
           for (const { rowIndex, changes, sourceIdentity } of plannedFiles[fileIndex]) {
             const row = rows[rowIndex];
             const clonedRow = row.map((cell) => ({ ...cell }));
@@ -994,19 +990,11 @@ export async function executeDBDuplication(
             if (sourceIdentity == null) continue;
             seen.add(sourceIdentity);
 
-            if (numericIdField && numericIdFieldIndex >= 0) {
+            if (numericIdField) {
               const field = clonedRow[numericIdFieldIndex];
-              const newNumericIdAsString = await createUniqueNumericId(
-                tableName,
-                numericIdField.field_type,
-                numericIdField.name,
-              );
-              if (!newNumericIdAsString) {
-                throw new Error(`Could not generate unique numeric id for ${tableName}.${numericIdField.name}`);
-              }
-
-              edits.push({ cell: field, fieldType: numericIdField.field_type, value: newNumericIdAsString });
-              field.resolvedKeyValue = newNumericIdAsString;
+              const value = allocatedIds[nextId++];
+              edits.push({ cell: field, fieldType: numericIdField.field_type, value });
+              field.resolvedKeyValue = value;
             }
 
             rowsToSave.push(clonedRow);

@@ -76,6 +76,51 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
   }
 };
 
+it.skipIf(!isNative)("allocates distinct encoded IDs across schema versions and clone passes", () =>
+  withBackend(async (_dir, commands) => {
+    const read = {
+      I16: (bytes: Buffer) => bytes.readInt16LE(),
+      I32: (bytes: Buffer) => bytes.readInt32LE(),
+      I64: (bytes: Buffer) => bytes.readBigInt64LE(),
+      F32: (bytes: Buffer) => bytes.readFloatLE(),
+      F64: (bytes: Buffer) => bytes.readDoubleLE(),
+    };
+    const types = Object.keys(read) as (keyof typeof read)[];
+    const fieldTypes = Array.from({ length: 12 }, () => types).flat();
+    const args = { tableName: fixtureTable, columnName: "number", fieldTypes, occupied: ["0.000", "1"] };
+    const first = await commands.dbCloneAllocateIds(args);
+    const second = await commands.dbCloneAllocateIds({
+      ...args,
+      occupied: [...args.occupied, ...first.map(({ collisionKey }) => collisionKey)],
+    });
+    const all = [...first, ...second];
+    expect(all).toHaveLength(2 * fieldTypes.length);
+    expect(new Set(["0", "1", ...all.map(({ collisionKey }) => collisionKey)]).size).toBe(all.length + 2);
+
+    const encoded = await commands.dbCloneEncodeCells({
+      cells: all.map(({ value }, index) => ({ fieldType: fieldTypes[index % fieldTypes.length], value })),
+    });
+    encoded.forEach((bytes, index) => {
+      const buffer = Buffer.from(bytes, "base64");
+      const fieldType = fieldTypes[index % fieldTypes.length];
+      const decoded = read[fieldType](buffer);
+      expect(Number(decoded).toFixed(0)).toBe(all[index].collisionKey);
+      expect(decoded.toString(10)).toBe(fieldType === "I64" ? all[index].value : Number(all[index].value).toString(10));
+    });
+
+    await expect(
+      commands.dbCloneAllocateIds({
+        ...args,
+        fieldTypes: ["Boolean"],
+        occupied: Array.from({ length: 256 }, (_, value) => `${value}.000`),
+      }),
+    ).rejects.toMatchObject({
+      code: "PACK_DB_CLONE_ID_EXHAUSTED",
+      message: `Could not generate unique numeric id for ${fixtureTable}.number`,
+    });
+  }),
+);
+
 it.skipIf(!isNative)("plans reference changes before direct renames against the original cells", () =>
   withBackend(async (_dir, commands) => {
     const original = "old\ud800";

@@ -695,6 +695,18 @@ export type Culture = {
 	name: string,
 };
 
+export type DbCloneAllocateIdsArgs = {
+	tableName: string,
+	columnName: string,
+	fieldTypes: string[],
+	occupied: string[],
+};
+
+export type DbCloneAllocatedId = {
+	value: string,
+	collisionKey: string,
+};
+
 export type DbCloneCellEdit = {
 	fieldType: string,
 	/**  Numeric strings have already undergone the GUI's JavaScript coercion and wrapping. */
@@ -2837,6 +2849,7 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
+  "db_clone_allocate_ids",
   "db_clone_column_values",
   "db_clone_encode_cells",
   "db_clone_forward_rows",
@@ -2913,6 +2926,7 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
+  dbCloneAllocateIds(args: DbCloneAllocateIdsArgs, requestId?: string): Promise<DbCloneAllocatedId[]>;
   dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
@@ -2999,6 +3013,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
+  dbCloneAllocateIds: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_allocate_ids", JSON.stringify(args), requestId)) as DbCloneAllocatedId[],
   dbCloneColumnValues: async (args, requestId) =>
     JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
   dbCloneEncodeCells: async (args, requestId) =>

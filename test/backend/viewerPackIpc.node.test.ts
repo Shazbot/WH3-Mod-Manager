@@ -262,12 +262,18 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           state.schemaPath,
           await compress(Buffer.from(JSON.stringify({ definitions: { [table.dbName]: [cloneSchema] } }))),
         );
-        const { DBNameToDBVersions, gameToReferences, gameToDBFieldsReferencedBy, gameToDBFieldsThatReference } =
-          await import("../../src/schema");
+        const {
+          DBNameToDBVersions,
+          gameToReferences,
+          gameToDBFieldsReferencedBy,
+          gameToDBFieldsThatReference,
+          gameToTablesWithNumericIds,
+        } = await import("../../src/schema");
         DBNameToDBVersions.wh3[table.dbName] = [cloneSchema];
         gameToReferences.wh3[table.dbName] = ["key"];
         gameToDBFieldsReferencedBy.wh3[table.dbName] = {};
         gameToDBFieldsThatReference.wh3[table.dbName] = { linked: [table.dbName, "key"] };
+        gameToTablesWithNumericIds.wh3[table.dbName] = "amount";
         const metadata = {
           game: "wh3" as const,
           byteMask: 3,
@@ -351,30 +357,41 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         const outputLoc = "text\\db\\cloned.loc";
         const renamedLoc = "viewer_ipc_label_renamed";
         expect(memory).toMatchObject({ ok: true });
+        const expectNewId = (value: number) => {
+          expect(Number.isInteger(value)).toBe(true);
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThan(2 ** 31 - 1);
+          expect([6, 42, 420]).not.toContain(value);
+        };
+        const memoryRows = memory.generatedPackedFiles?.find(({ name }) => name === outputDb)
+          ?.schemaFields as AmendedSchemaField[];
+        const memoryId = memoryRows[1].resolvedKeyValue;
+        expectNewId(Number(memoryId));
         expect(
           memory.generatedPackedFiles?.map(({ name, schemaFields }) => ({
             name,
             values: (schemaFields as AmendedSchemaField[]).map((cell) => cell.resolvedKeyValue),
           })),
         ).toEqual([
-          { name: outputDb, values: ["renamed", "6", "9007199254740992", "renamed"] },
+          { name: outputDb, values: ["renamed", memoryId, "9007199254740992", "renamed"] },
           { name: outputLoc, values: [renamedLoc, originalLabel, "false"] },
         ]);
 
         const destination = path.join(dir, "clone_result.pack");
         expect(await clone("renamed", "pack")).toMatchObject({ ok: true, outputPackPath: destination });
         const commands = createMainCommands();
-        for (const [fileName, buffer] of [
-          [outputDb, dbBytes(["renamed", 6])],
-          [outputLoc, locBytes(outputLoc, renamedLoc, originalLabel)],
-        ] as const) {
-          expect(
-            await commands.packReadFile({ path: destination, game: "wh3", fileName, wantBytes: true }),
-          ).toMatchObject({
-            found: true,
-            bytesBase64: buffer.toString("base64"),
-          });
-        }
+        const readOutput = (fileName: string) =>
+          commands.packReadFile({ path: destination, game: "wh3", fileName, wantBytes: true });
+        const savedDb = await readOutput(outputDb);
+        expect(savedDb).toMatchObject({ found: true });
+        const savedBytes = Buffer.from(savedDb.bytesBase64!, "base64");
+        const savedId = savedBytes.readInt32LE(5 + 2 + Buffer.byteLength("renamed"));
+        expectNewId(savedId);
+        expect(savedBytes).toEqual(dbBytes(["renamed", savedId]));
+        expect(await readOutput(outputLoc)).toMatchObject({
+          found: true,
+          bytesBase64: locBytes(outputLoc, renamedLoc, originalLabel).toString("base64"),
+        });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();

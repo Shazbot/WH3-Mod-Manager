@@ -818,8 +818,12 @@ The clone still uses the original encoded bytes for unchanged DB cells. The addo
 
 Both clone passes use `db_clone_rewrite_rows` to match renames against the original row values. Rust returns changes in row order, with reference changes before direct renames. A direct rename takes precedence when both rules apply to the same cell. Matching and returned values retain JS UTF-16 code units.
 
-Electron carries propagated rename keys into the second pass, allocates numeric IDs and builds localization. `db_clone_encode_cells` encodes the resulting changes. The viewer IPC test verifies a renamed reference in both the Buildings memory result and the saved pack.
+Electron carries propagated rename keys into the second pass and builds localization. `db_clone_encode_cells` encodes the resulting changes. The viewer IPC test verifies a renamed reference in both the Buildings memory result and the saved pack.
 
 ## S4d-7: DB Clone source-row deduplication
 
 `db_clone_rewrite_rows` processes all source files for a table in one call. Rust builds source identities from original values in the declared and referenced key columns, sorted in UTF-16 order. When none of those columns exist, the identity uses the full row. The first matching row in pack and file order wins. Electron retains the emitted identity set per table between the two passes, and duplicate rows still contribute their ordered propagation changes.
+
+## S4d-8: DB Clone numeric IDs
+
+`db_clone_allocate_ids` allocates one ID per emitted row in a table batch. Electron supplies field types in emitted row order, occupied values from the selected and routed vanilla packs, and IDs reserved by the earlier pass. Rust checks the GUI-resolved values of the stored cells, including float rounding, and treats integral float keys as equal to integer keys across schema versions. Electron sends the allocated values to `db_clone_encode_cells` and retains their collision keys for the next pass.
