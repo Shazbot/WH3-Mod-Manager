@@ -63,6 +63,8 @@ A DB or LOC file whose parser reports a `parseError` is read-only in the viewer 
 
 When appending to an existing flow output pack, partial or otherwise undecodable DB entries and LOC entries are copied from their original payload bytes. If a required payload cannot be read, the append fails before the output pack is written.
 
+**At game launch** a refused save no longer discards the flow's other outputs. If any flow fails (a refusal or any other failure), its replacements are withheld so no incomplete replacement loads beside or instead of its original, and a data overwrite of a partly read table stops the launch. See "Launch run" below (steps 0 and 4).
+
 ## Edge data types
 
 Every input and output socket carries one of the `NodeEdgeTypes` (`src/index.d.ts`):
@@ -175,6 +177,8 @@ When the flow being edited is a `whmmflows\` file of an open pack, that pack is 
 
 When the player starts the game, the `startGame` handler in `ipcMainListeners.ts` does the following:
 
+0. **Data overwrites** (`prepareLaunchOverwritePacks`). A pack data overwrite rebuilds its whole table from the parsed rows, so a partly read table would silently lose its unread rows. Before creating `<game>/whmm_overwrites/` or any overwrite pack, every enabled mod with overwrites is read for its targeted tables only. If one is partly read (`isPartialFile`), the launch stops with an error naming the table, its pack and the reason (`reportGameLaunchError`, then the usual staging cleanup) and writes no overwrite pack. `createOverwritePack` repeats the check on the file it reads, and throws `PartialOverwriteTargetError` before writing if the file changed since. A table that was not parsed at all (unknown table name, unlisted version, unsupported field type) is not partial: an unknown or unlisted one is skipped and keeps its original bytes in the copy, but an unsupported-field-type table is rebuilt from zero rows (known gap, unchanged).
+
 1. Finds the enabled mods that contain `whmmflows\` files. A pack's index is read just to check this.
 2. Checks the launch cache (below). On a hit, it reuses the earlier output and skips the remaining steps.
 3. Clears `<game>/whmm_flows/` and resets the numbers already taken by Generate Rows `counter` transformations (`resetCounterTracking`). The reset happens once per launch, so generated numbers stay unique across all flows in all packs. A manual run resets them on every run.
@@ -183,6 +187,10 @@ When the player starts the game, the `startGame` handler in `ipcMainListeners.ts
    - `prepareFlow` applies the player's option values, sets `useCurrentPack` inputs to the mod's own pack, gives every Save Changes a `flowExecutionId`, and fills in the current game's schema.
    - `executeNodeGraph` then runs the flow. Every flow of one launch shares one `FlowExecutionContext`, which caches pack reads, pack indexes and table rows.
    - If the player gave the mod data overwrites, flows read the rewritten copy in `<game>/whmm_overwrites/` instead (`packPathSubstitutes`).
+   - **Flow status.** Every executed flow is recorded with its Save Changes results and a status. `ok`: no failure. `refused`: every failed node is a partial-save refusal (`isPartialSaveRefusal`); nodes that never ran because their input was refused are not failures. `failed`: any other failure, a mix with refusals included (a node error, an unrecognised failed result, a graph-level error, a thrown error). After a graph-level error the node results collected before it are still used (`getRetainedExecutionResults` in `nodeGraphExecutor.ts`, main process only; the returned result, which the manual-run IPC handler sends to the renderer, is unchanged). `hadErrors` stays true for any failure, so the cache is not updated. A `refused` flow's non-replacement saves still load. A `failed` flow's saves never load and never drop an original. A flow with an active Native Patch node that fails for ANY reason aborts the launch with `nativePatchFlowError` and contributes nothing.
+   - **Replacements are withheld after a failure** (`src/launchFlowOutputs.ts`, `resolveFlowOutputs`, used by `finalizeFlowLaunchOutputs`). A replacement save (non-empty `replacedPackPaths`) of a `refused` or `failed` flow may hold only part of the original, so it is not loaded and its original stays. Outputs and originals can be shared, so this spreads across ALL flows and mods of the launch until nothing changes: every save writing the same output path (case-insensitive, normalised) is withheld, and every save replacing an original that stays is withheld too, because its output may not load beside that original. Non-replacement saves of the failing flow withhold nothing; a `failed` flow's ordinary output that a successful flow also wrote still loads. A replacement save whose merge or write fails is still recorded (`failedReplacementSave.ts`, keyed by the result object, main process only), because the in-place write may have left a truncated file under the original's name; the flow is `failed`, so the normal rules withhold it and anything sharing its output. A failed ordinary write records nothing. Every withheld output is moved to `<name>.withheld` (never deleted, never over an existing `.withheld` file: the next free `.withheldN`), because a replacement keeps the original's file name and `whmm_flows` is a working directory. `applyFlowReplacements` then drops only the originals of loaded replacements, with their overwrite copies; a withheld replacement's source keeps its overwrite copy. Main process only; the renderer payload is unchanged.
+   - **A withheld file that cannot be moved.** Only a missing file counts as nothing to move. If any other error stops a move and at least one flow pack would load, `finalizeFlowLaunchOutputs` returns `error` and the launch stops with `reportGameLaunchError` and the staging cleanup, before the cache update and the mod list. If no flow pack would load, `whmm_flows` is not a working directory and it is only a warning.
+   - **Notice.** The launch shows one warning toast listing each refused save (`<mod> :: <flow file>: save refused: <error text>`) and each withheld replacement, worded by reason: a refused save in the flow, the flow failed, or shared with (or replacing the same original as) another withheld replacement ("The original pack is loaded instead."). A `failed` flow's ordinary outputs get no notice. It is not a launch error: `lastLaunchErrorMessage` is not set and the launch goes on.
 5. Adds `add_working_directory "<game>/whmm_flows"` plus a `mod "<pack>";` line for each pack the flows created.
    - A **replacement** pack (Move Or Copy Files that copies a whole pack, wired into Save Changes) keeps the original's file name. The original is then dropped from the mod list.
    - Packs named after `node_graph_output_<flowExecutionId>` or the node's `packName` are added alongside the mods.
@@ -204,7 +212,7 @@ Results are `{ success, data?, error?, warnings?, activeOutputHandles? }` per no
 
 ## Launch cache
 
-`<userData>/flow-execution-cache.bin` is zstd-compressed JSON, one entry per game. Version: `FLOW_EXECUTION_CACHE_VERSION` (currently 14; the history is in comments next to it).
+`<userData>/flow-execution-cache.bin` is zstd-compressed JSON, one entry per game. Version: `FLOW_EXECUTION_CACHE_VERSION` (currently 15; the history is in comments next to it. 15: older results may come from overwrite packs rebuilt from partly read tables. Entries of any other version are discarded on load, `isCurrentFlowExecutionCache`).
 
 The cache key is a hash of:
 
@@ -219,7 +227,7 @@ A launch **reuses** the previous output when all of these hold:
 - the entry has no runtime native-patch contributions (those live only in memory, so they must be rebuilt every launch);
 - every cached output pack still exists in `whmm_flows`.
 
-A launch where any flow failed does not update the cache.
+A launch where any flow failed does not update the cache. That includes a flow whose only failures were saves refused for partial data, although the launch still loads that flow's other outputs. A launch stopped because a withheld output could not be moved does not reach the cache update (see Launch run, step 4).
 
 ## Native patches from flows
 

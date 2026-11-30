@@ -35,6 +35,7 @@ import { getDBName, getDBPackedFilePath, parseDBTablePath, resolveParsedDBVersio
 import { groupPackedFilesIntoReadRuns } from "./utility/packedFileReadRuns";
 import { normalizePackFilePathKey } from "./utility/packFilePathUtils";
 import { isPackedFlowName } from "./nodeGraph/flowPackOperations";
+import { isPartialFile } from "./nodeGraph/partialFile";
 import getPackTableData, { isSchemaFieldNumber, isSchemaFieldNumberInteger } from "./utility/frontend/packDataHandling";
 import deepClone from "clone-deep";
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
@@ -937,11 +938,38 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
   ];
   await writeCopyPack(pathSource, pathTarget, toAdd);
 };
+/**
+ * An overwrite rebuilds its whole table from the parsed rows, so a table the reader stopped partway
+ * through would silently lose the rows it never read. Thrown by createOverwritePack, which has written
+ * nothing yet when it does.
+ */
+export class PartialOverwriteTargetError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PartialOverwriteTargetError";
+  }
+}
+/** Names the first table an overwrite targets that was only partly read, or undefined when none is. */
+export const findPartialOverwriteTarget = (
+  pack: Pick<Pack, "packedFiles" | "name" | "path">,
+  overwrites: PackDataOverwrite[],
+): string | undefined => {
+  const targets = new Set(overwrites.map((overwrite) => overwrite.packFilePath));
+  const partial = pack.packedFiles.find((packedFile) => targets.has(packedFile.name) && isPartialFile(packedFile));
+  if (!partial) return undefined;
+  return (
+    `Data overwrites cannot be applied to table '${partial.name}' in ${pack.name} (${pack.path}): ` +
+    `it was only partly read (${partial.parseError || "table is read-only"}), so rebuilding it would drop the rows that could not be read.`
+  );
+};
 export const createOverwritePack = async (pathSource: string, pathTarget: string, overwrites: PackDataOverwrite[]) => {
   if (overwrites.length == 0) return;
   const tablesToRead = overwrites.map((overwrite) => overwrite.packFilePath);
   console.log("to read for new overwrite pack:", tablesToRead);
   const sourceMod = await readPack(pathSource, { tablesToRead });
+  // Checked on this read too, in case the file changed since the launch preflight. Nothing is written yet.
+  const partialTarget = findPartialOverwriteTarget(sourceMod, overwrites);
+  if (partialTarget) throw new PartialOverwriteTargetError(partialTarget);
   const packFilesToAdd: PackedFile[] = [];
   for (const packedFile of sourceMod.packedFiles) {
     if (tablesToRead.includes(packedFile.name)) {
@@ -1035,6 +1063,39 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
   //   } as PackedFile,
   // ];
   await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod);
+};
+/**
+ * The launch's overwrite packs. Every mod's targeted tables are read first and nothing is created
+ * unless none is partly read, so a refused launch leaves no overwrite folder or file behind.
+ * Returns the message to show when it refuses; other read or write failures still throw.
+ */
+export const prepareLaunchOverwritePacks = async (
+  mods: ReadonlyArray<{ path: string; name: string }>,
+  overwritesByPath: Record<string, PackDataOverwrite[]>,
+  overwritesDirPath: string,
+): Promise<{ message: string } | { packs: Array<{ sourcePath: string; name: string; targetPath: string }> }> => {
+  for (const mod of mods) {
+    const overwrites = overwritesByPath[mod.path];
+    if (!overwrites || overwrites.length == 0) continue;
+    const preflightPack = await readPack(mod.path, { tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath) });
+    const partialTarget = findPartialOverwriteTarget(preflightPack, overwrites);
+    if (partialTarget) return { message: partialTarget };
+  }
+  if (!fsExtra.existsSync(overwritesDirPath)) {
+    await fsExtra.ensureDir(overwritesDirPath);
+  }
+  const packs: Array<{ sourcePath: string; name: string; targetPath: string }> = [];
+  for (const mod of mods) {
+    const targetPath = nodePath.join(overwritesDirPath, mod.name);
+    try {
+      await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
+    } catch (error) {
+      if (error instanceof PartialOverwriteTargetError) return { message: error.message };
+      throw error;
+    }
+    packs.push({ sourcePath: mod.path, name: mod.name, targetPath });
+  }
+  return { packs };
 };
 export const writeCopyPack = async (
   pathSource: string,

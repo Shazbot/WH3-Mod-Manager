@@ -14,10 +14,13 @@ import {
   flowExecutionDebugLog,
   isFlowExecutionDebugEnabled,
 } from "./flowExecutionSupport";
+import { resolveFlowOutputs, type FlowOutcome, type FlowSaveRecord } from "./launchFlowOutputs";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
 import { isPackedFlowName } from "./nodeGraph/flowPackOperations";
 import { transformationOptionFields } from "./nodeGraph/graphSerialization";
+import { getFailedReplacementSave } from "./nodeGraph/failedReplacementSave";
 import { isNativePatchSchemaConnection } from "./nodeGraph/nativePatchSchema";
+import { isPartialSaveRefusal } from "./nodeGraph/partialFlowTaint";
 import {
   substituteDeepCloneOptionValues,
   substituteEditXmlOptionValues,
@@ -27,7 +30,7 @@ import {
 } from "./nodeGraph/nestedOptionValues";
 import type { SerializedNodeGraph } from "./nodeGraph/types";
 import { resolveRadioChoiceId, splitMultilineOptionValue } from "./nodeGraph/types";
-import { executeNodeGraph } from "./nodeGraphExecutor";
+import { executeNodeGraph, getRetainedExecutionResults } from "./nodeGraphExecutor";
 import { readPack } from "./packFileSerializer";
 import type { Pack } from "./packFileTypes";
 import { DBNameToDBVersions } from "./schema";
@@ -431,6 +434,54 @@ export const prepareFlow = (
     nodeConfigs,
   };
 };
+/**
+ * The successful Save Changes results of a flow, in execution order, plus replacement saves that failed
+ * after they started writing: those may have left a truncated file under the original's name.
+ */
+const collectSaveRecords = (executionResults: ReadonlyMap<string, NodeExecutionResult>): FlowSaveRecord[] => {
+  const saves: FlowSaveRecord[] = [];
+  for (const nodeResult of executionResults.values()) {
+    const failedReplacement = nodeResult.success ? undefined : getFailedReplacementSave(nodeResult);
+    if (failedReplacement) {
+      saves.push({
+        outputPath: failedReplacement.outputPath,
+        replacedPackPaths: [...failedReplacement.replacedPackPaths],
+      });
+    } else if (nodeResult.success && nodeResult.data?.type === "SaveResult") {
+      saves.push({
+        outputPath: nodeResult.data.savedTo || "",
+        replacedPackPaths: [...(nodeResult.data.replacedPackPaths ?? [])],
+      });
+    }
+  }
+  return saves;
+};
+
+/** Node results of a run; after a graph-level error the ones collected before it (main process only). */
+const nodeResultsOf = (result: {
+  executionResults: ReadonlyMap<string, NodeExecutionResult>;
+}): ReadonlyMap<string, NodeExecutionResult> =>
+  result.executionResults.size > 0
+    ? result.executionResults
+    : (getRetainedExecutionResults(result) ?? result.executionResults);
+
+/**
+ * The error messages of a failed flow whose EVERY failed node is a partial-save refusal, or undefined
+ * for any other failure: a graph-level failure (no node results), a thrown node error, an unknown
+ * result. Nodes that never ran because their input was refused are not failures of their own.
+ */
+const partialRefusalMessages = (result: {
+  executionResults: ReadonlyMap<string, NodeExecutionResult>;
+  failureCount: number;
+  error?: string;
+}): string[] | undefined => {
+  if (result.error !== undefined || result.executionResults.size === 0) return undefined;
+  const failed = [...result.executionResults.values()].filter((nodeResult) => !nodeResult.success);
+  if (failed.length === 0 || failed.length !== result.failureCount) return undefined;
+  if (!failed.every((nodeResult) => isPartialSaveRefusal(nodeResult))) return undefined;
+  return failed.map((nodeResult) => nodeResult.error || "partial table save refused");
+};
+
 export const executeFlowsForPack = async (
   pathSource: string,
   pathTarget: string,
@@ -446,11 +497,17 @@ export const executeFlowsForPack = async (
   hadErrors: boolean;
   nativePatchFlowError?: string;
   nativePatchContributions: NativePatchFlowRuntimeContribution[];
+  /**
+   * Main-process only. Every executed flow with its saves and a status (`ok`, `refused`, `failed`), so a
+   * launch can decide across ALL mods which outputs to load and which replacements to withhold.
+   */
+  flowOutcomes: FlowOutcome[];
+  /** One line per refused save: mod, flow and the refusal text. */
+  notices: string[];
 }> => {
   void pathTarget;
-  const createdPackPaths = new Set<string>();
-  /** Packs a flow wrote a full replacement for, which must not also be loaded. */
-  const replacedPackPaths = new Set<string>();
+  const flowOutcomes: FlowOutcome[] = [];
+  const notices: string[] = [];
   let hadErrors = false;
   let nativePatchFlowError: string | undefined;
   const nativePatchContributions: NativePatchFlowRuntimeContribution[] = [];
@@ -480,10 +537,12 @@ export const executeFlowsForPack = async (
     if (flowFiles.length === 0) {
       console.log("No flow files found in pack");
       return {
-        createdPackPaths: Array.from(createdPackPaths),
-        replacedPackPaths: Array.from(replacedPackPaths),
+        createdPackPaths: [],
+        replacedPackPaths: [],
         hadErrors,
         nativePatchContributions,
+        flowOutcomes,
+        notices,
       };
     }
     console.log(`Found ${flowFiles.length} flow files in pack`);
@@ -518,6 +577,7 @@ export const executeFlowsForPack = async (
     for (const preparedFlow of preparedFlows) {
       executionContext.flowFileName = preparedFlow.flowFileName;
       const flowStartTime = performance.now();
+      let flowResult: Awaited<ReturnType<typeof executeNodeGraph>> | undefined;
       try {
         const result = await executeNodeGraph({
           nodes: preparedFlow.nodes,
@@ -526,6 +586,7 @@ export const executeFlowsForPack = async (
           executionContext,
           resetCounters: false,
         });
+        flowResult = result;
         if (result.success) {
           console.log(
             `Flow ${preparedFlow.flowFileName} executed successfully in ${(performance.now() - flowStartTime).toFixed(
@@ -552,17 +613,12 @@ export const executeFlowsForPack = async (
               });
             }
           }
-          for (const [, nodeResult] of result.executionResults.entries()) {
-            if (nodeResult.success && nodeResult.data?.type === "SaveResult") {
-              const savedPath = nodeResult.data.savedTo;
-              if (savedPath) {
-                createdPackPaths.add(savedPath);
-              }
-              for (const replacedPath of nodeResult.data.replacedPackPaths ?? []) {
-                replacedPackPaths.add(replacedPath);
-              }
-            }
-          }
+          flowOutcomes.push({
+            modName: packName,
+            flowFileName: preparedFlow.flowFileName,
+            status: "ok",
+            saves: collectSaveRecords(result.executionResults),
+          });
         } else {
           console.error(`Flow ${preparedFlow.flowFileName} execution failed:`, result.error);
           hadErrors = true;
@@ -580,10 +636,38 @@ export const executeFlowsForPack = async (
             nativePatchFlowError = `${packName} :: ${preparedFlow.flowFileName} :: node ${activeNativePatchNode.id}: ${reason}`;
             break;
           }
+          // Any failure withholds this flow's replacements. Saves refused for partial data alone still
+          // let its other outputs load; any other failure loads none of them (`failed`).
+          const refusals = partialRefusalMessages(result);
+          if (refusals) {
+            for (const message of refusals) {
+              notices.push(`${packName} :: ${preparedFlow.flowFileName}: save refused: ${message}`);
+            }
+          }
+          flowOutcomes.push({
+            modName: packName,
+            flowFileName: preparedFlow.flowFileName,
+            status: refusals ? "refused" : "failed",
+            saves: collectSaveRecords(nodeResultsOf(result)),
+          });
         }
       } catch (error) {
         console.error(`Error executing flow ${preparedFlow.flowFileName}:`, error);
         hadErrors = true;
+        // A throw after the run (not inside it) can still follow saves that were already written.
+        if (
+          flowResult &&
+          !flowOutcomes.some(
+            (outcome) => outcome.flowFileName === preparedFlow.flowFileName && outcome.modName === packName,
+          )
+        ) {
+          flowOutcomes.push({
+            modName: packName,
+            flowFileName: preparedFlow.flowFileName,
+            status: "failed",
+            saves: collectSaveRecords(nodeResultsOf(flowResult)),
+          });
+        }
         const activeNativePatchNode = preparedFlow.nodes.find(
           (node) => node.type === "nativepatch" && node.data.isDisabled !== true,
         );
@@ -596,16 +680,26 @@ export const executeFlowsForPack = async (
     console.log(
       `Flow execution completed for pack: ${packName} in ${(performance.now() - packStartTime).toFixed(2)}ms`,
     );
-    console.log(`Created ${createdPackPaths.size} pack file(s):`, Array.from(createdPackPaths));
   } catch (error) {
     console.error("Error in executeFlowsForPack:", error);
     hadErrors = true;
   }
+  // Within this pack only; the launch resolves across all mods from flowOutcomes.
+  const resolution = resolveFlowOutputs(flowOutcomes);
+  const createdPackPaths = new Set<string>();
+  for (const outcome of flowOutcomes) {
+    for (const save of outcome.saves) {
+      if (save.outputPath && resolution.isOutputLoadable(save.outputPath)) createdPackPaths.add(save.outputPath);
+    }
+  }
+  console.log(`Created ${createdPackPaths.size} pack file(s):`, Array.from(createdPackPaths));
   return {
     createdPackPaths: Array.from(createdPackPaths),
-    replacedPackPaths: Array.from(replacedPackPaths),
+    replacedPackPaths: Array.from(resolution.replacedPackPaths),
     hadErrors,
     nativePatchFlowError,
     nativePatchContributions,
+    flowOutcomes,
+    notices,
   };
 };

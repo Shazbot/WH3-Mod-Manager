@@ -16,6 +16,7 @@
  * Nothing here is part of the payloads sent to the renderer.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { isPartialFile } from "./partialFile";
 
 export interface PartialSource {
   /** Packed file name of the partly read file. */
@@ -205,8 +206,7 @@ export const notePackedFilePack = (file: object, packPath: string | undefined) =
   if (packPath) packOfFile.set(file, packPath);
 };
 
-export const isPartialFile = (file: { readOnly?: boolean; parseError?: string } | undefined): boolean =>
-  !!file && (file.readOnly === true || !!file.parseError);
+export { isPartialFile };
 
 export const partialSourceOf = (
   file: { name: string; readOnly?: boolean; parseError?: string },

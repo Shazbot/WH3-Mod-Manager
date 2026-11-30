@@ -35,6 +35,15 @@ interface NodeExecutionResult {
   error?: string;
   warnings?: string[];
 }
+/**
+ * Node results collected before a graph-level error, keyed by the returned result. Main process only:
+ * the returned object stays as it was (empty `executionResults`), because the manual-run IPC handler
+ * spreads it to the renderer. A launch reads this to know which saves already happened.
+ */
+const retainedExecutionResults = new WeakMap<object, Map<string, NodeExecutionResult>>();
+export const getRetainedExecutionResults = (result: object): ReadonlyMap<string, NodeExecutionResult> | undefined =>
+  retainedExecutionResults.get(result);
+
 /** Connections are not guaranteed to carry an id, so identity falls back to their endpoints. */
 const getConnectionKey = (connection: SerializedConnection): string =>
   connection.id ||
@@ -604,6 +613,7 @@ export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Prom
   if (resetCounters) {
     resetCounterTracking();
   }
+  const executionResults = new Map<string, NodeExecutionResult>();
   try {
     const nodeMap = new Map(nodes.map((node) => [node.id, node]));
     const outgoingConnectionsBySource = new Map<string, SerializedConnection[]>();
@@ -646,7 +656,6 @@ export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Prom
       executionContext,
       `Graph starting nodes: ${startingNodes.map((node) => `${node.id}(${node.type})`).join(", ")}`,
     );
-    const executionResults = new Map<string, NodeExecutionResult>();
     const executed = new Set<string>();
     /** Edges pruned by a control-flow node, plus every edge leaving a node they made unreachable. */
     const deadConnectionKeys = new Set<string>();
@@ -846,13 +855,15 @@ export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Prom
   } catch (error) {
     const elapsedTime = performance.now() - startTime;
     console.error(`Graph execution failed after ${elapsedTime.toFixed(2)}ms:`, error);
-    return {
+    const failed = {
       success: false,
-      executionResults: new Map(),
+      executionResults: new Map<string, NodeExecutionResult>(),
       totalExecuted: 0,
       successCount: 0,
       failureCount: 0,
       error: error instanceof Error ? error.message : "Unknown execution error",
     };
+    if (executionResults.size > 0) retainedExecutionResults.set(failed, executionResults);
+    return failed;
   }
 };

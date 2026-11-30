@@ -191,6 +191,12 @@ import { serializeSharedModList } from "./sharedModList";
 import { parseUsedMods } from "./usedMods";
 import { readPackHeader } from "./packFileHandler";
 import { executeFlowsForPack } from "./launchFlows";
+import {
+  applyFlowReplacements,
+  finalizeFlowLaunchOutputs,
+  isCurrentFlowExecutionCache,
+  type FlowOutcome,
+} from "./launchFlowOutputs";
 import { setOpenModInViewer, windows } from "./mainWindows";
 import {
   appendCollisions,
@@ -204,7 +210,7 @@ import {
   addFakeUpdate,
   amendSchemaField,
   chunkSchemaIntoRows,
-  createOverwritePack,
+  prepareLaunchOverwritePacks,
   getDBVersion,
   getPacksInSave,
   getPackViewData,
@@ -3471,6 +3477,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     byGame: Partial<Record<SupportedGames, FlowExecutionCacheEntry>>;
   }
   const FLOW_EXECUTION_CACHE_FILE = "flow-execution-cache.bin";
+  // 15: older results may come from overwrite packs rebuilt from partly read tables (they silently dropped the unread
+  // rows); such launches now stop. Flow outputs after a refused partial save are also decided differently.
   // 13: ONNX key reuse now keeps unshared linked keys by default.
   // 12: ONNX inference uses installed schema versions and supports predictor-compatible feature/writeback settings.
   // 11: packed ONNX inference adds model bytes and tensor bindings to launch outputs.
@@ -3480,7 +3488,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // 7: automatic flow execution uses saved pack content only; also invalidate v6 entries that included staged data.
   // 5: replacement outputs retain the source pack name; older cached outputs may use the Save
   // Changes node's configured name instead.
-  const FLOW_EXECUTION_CACHE_VERSION = 14;
+  const FLOW_EXECUTION_CACHE_VERSION = 15;
   let flowExecutionCache: FlowExecutionCache | null = null;
   const loadFlowExecutionCache = async (): Promise<FlowExecutionCache> => {
     if (flowExecutionCache !== null) return flowExecutionCache;
@@ -3489,12 +3497,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const compressed = await fs.promises.readFile(cacheFilePath);
       const json = await zstdDecompress(compressed);
       const parsed = JSON.parse(json.toString("utf8")) as FlowExecutionCache;
-      if (
-        parsed &&
-        parsed.version === FLOW_EXECUTION_CACHE_VERSION &&
-        parsed.byGame &&
-        typeof parsed.byGame === "object"
-      ) {
+      if (isCurrentFlowExecutionCache(parsed, FLOW_EXECUTION_CACHE_VERSION)) {
         flowExecutionCache = parsed;
       } else {
         flowExecutionCache = { version: FLOW_EXECUTION_CACHE_VERSION, byGame: {} };
@@ -10518,22 +10521,25 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
             "/whmm_overwrites/",
           );
-          if (!fsExtra.existsSync(overwritesDirPath)) {
-            await fsExtra.ensureDir(overwritesDirPath);
+          // Reads every targeted table first; creates the folder and packs only if none is partly read.
+          const overwriteResult = await prepareLaunchOverwritePacks(
+            enabledModsWithOverwrites,
+            startGameOptions.packDataOverwrites,
+            overwritesDirPath,
+          );
+          if ("message" in overwriteResult) {
+            reportGameLaunchError(overwriteResult.message);
+            await cleanStagingAfterFailedLaunch();
+            return;
           }
           extraEnabledMods += `\nadd_working_directory "${linuxBit + overwritesDirPath}";`;
-          for (const pack of enabledModsWithOverwrites) {
-            await createOverwritePack(
-              pack.path,
-              nodePath.join(overwritesDirPath, pack.name),
-              startGameOptions.packDataOverwrites[pack.path],
-            );
+          for (const pack of overwriteResult.packs) {
             // Held back rather than appended, because a flow may still replace this pack outright -
             // and that decision is only known once flows have run, further down.
-            overwriteModEntries.push({ sourcePath: pack.path, name: pack.name });
+            overwriteModEntries.push({ sourcePath: pack.sourcePath, name: pack.name });
             // Flows must read this copy, not the original, or they would work from data the user
             // has already edited away.
-            packPathSubstitutes.set(pack.path, nodePath.join(overwritesDirPath, pack.name));
+            packPathSubstitutes.set(pack.sourcePath, pack.targetPath);
           }
         }
         console.log("userFlowOptions:", startGameOptions.userFlowOptions);
@@ -10653,6 +10659,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             const { resetCounterTracking } = await import("./nodeExecutor");
             resetCounterTracking();
             console.log("Reset counter tracking for game launch - counters will be maintained across all flows");
+            const allFlowOutcomes: FlowOutcome[] = [];
+            const flowRefusalNotices: string[] = [];
             for (const pack of enabledModsWithFlows) {
               // Check if this pack has overwrites - if so, use the overwritten pack
               const hasOverwrites = enabledModsWithOverwrites.some((overwritePack) => overwritePack.path === pack.path);
@@ -10665,10 +10673,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               );
               const {
                 createdPackPaths,
-                replacedPackPaths: flowReplacedPackPaths,
                 hadErrors,
                 nativePatchFlowError,
                 nativePatchContributions,
+                flowOutcomes,
+                notices: refusalNotices,
               } = await executeFlowsForPack(
                 packPathToUse,
                 "", // No target path needed
@@ -10679,12 +10688,34 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               );
               createdFlowPacks.push(...createdPackPaths);
               runtimeNativePatchContributions.push(...nativePatchContributions);
-              for (const replacedPath of flowReplacedPackPaths) replacedPackPaths.add(replacedPath);
+              allFlowOutcomes.push(...flowOutcomes);
+              flowRefusalNotices.push(...refusalNotices);
               flowExecutionHadErrors = flowExecutionHadErrors || hadErrors;
               if (nativePatchFlowError) {
                 isPreparingNativePatches = true;
                 throw new Error(`Native Patch flow failed: ${nativePatchFlowError}`);
               }
+            }
+            // Which outputs may load and which originals are dropped is decided across ALL flows and mods:
+            // a failed flow (e.g. a save refused for partial data) withholds the replacements it may have made incomplete.
+            const flowOutputs = finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices);
+            if (flowOutputs.error) {
+              // A withheld output could not be moved out of whmm_flows and flow packs load, so the game
+              // could pick the incomplete file up: stop before the cache, the mod list or anything else.
+              reportGameLaunchError(flowOutputs.error);
+              await cleanStagingAfterFailedLaunch();
+              return;
+            }
+            createdFlowPacks = flowOutputs.createdFlowPacks;
+            for (const replacedPath of flowOutputs.replacedPackPaths) replacedPackPaths.add(replacedPath);
+            if (flowOutputs.notices.length > 0) {
+              console.warn("Flow launch notices:", flowOutputs.notices);
+              // A warning only: the launch goes on, so this is not a launch error.
+              mainWindow?.webContents.send("addToast", {
+                type: "warning",
+                messages: flowOutputs.notices,
+                startTime: Date.now(),
+              } as Toast);
             }
             console.log(`Created ${createdFlowPacks.length} pack(s) from flows:`, createdFlowPacks);
           }
@@ -10718,14 +10749,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         // A flow that copied a pack wholesale wrote a replacement for it, so the original is dropped
         // from the mod list - loading both would put the files the flow removed back in.
-        if (replacedPackPaths.size > 0) {
-          console.log("Packs replaced by flow output:", [...replacedPackPaths]);
-          enabledModsWithoutMergedInMods = enabledModsWithoutMergedInMods.filter(
-            (iterMod) => !replacedPackPaths.has(iterMod.path),
-          );
-        }
-        for (const overwriteEntry of overwriteModEntries) {
-          if (replacedPackPaths.has(overwriteEntry.sourcePath)) continue;
+        if (replacedPackPaths.size > 0) console.log("Packs replaced by flow output:", [...replacedPackPaths]);
+        const afterReplacements = applyFlowReplacements(
+          enabledModsWithoutMergedInMods,
+          overwriteModEntries,
+          replacedPackPaths,
+        );
+        enabledModsWithoutMergedInMods = afterReplacements.mods;
+        for (const overwriteEntry of afterReplacements.overwriteEntries) {
           extraEnabledMods += `\nmod "${overwriteEntry.name}";`;
         }
         // Add flow packs to the mod list

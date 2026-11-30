@@ -67,6 +67,7 @@ import {
   type InputTaint,
   type TaintSet,
 } from "./nodeGraph/partialFlowTaint";
+import { noteFailedReplacementSave } from "./nodeGraph/failedReplacementSave";
 import { guardedMkdir, guardedWritePack, guardedWriteTextFile } from "./flowGuardedWrites";
 import { buildPackPriority, resolveFileSourcePacks, sortPacksByAscendingPriority } from "./nodeGraph/packPriority";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
@@ -4647,10 +4648,14 @@ async function executeSaveChangesNode(
         },
       };
     } catch (error) {
-      return {
+      const failure = {
         success: false,
         error: `Failed to save pack file: ${error instanceof Error ? error.message : "Unknown error"}`,
       };
+      // The merge and the in-place write may already have left a truncated file under the original's name.
+      return replacedPackPaths.size > 0
+        ? noteFailedReplacementSave(failure, { outputPath: packFilePath, replacedPackPaths: [...replacedPackPaths] })
+        : failure;
     }
   }
 
