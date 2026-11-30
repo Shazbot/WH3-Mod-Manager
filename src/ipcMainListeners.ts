@@ -4020,7 +4020,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         console.log(`Executing node ${nodeExecutionRequest.nodeId} (${nodeExecutionRequest.nodeType}) in backend`);
         // Import node execution functions
         const { executeNodeAction } = await import("./nodeExecutor");
-        const result = await executeNodeAction(nodeExecutionRequest);
+        const { UNTRUSTED_INPUT } = await import("./nodeGraph/partialFlowTaint");
+        // A lone node has no edges to vouch for its input, so sinks refuse it. Spread first so a
+        // request from the renderer cannot supply its own provenance.
+        const result = await executeNodeAction({ ...nodeExecutionRequest, inputTaint: UNTRUSTED_INPUT });
         return result;
       } catch (error) {
         console.error("Failed to execute node:", error);

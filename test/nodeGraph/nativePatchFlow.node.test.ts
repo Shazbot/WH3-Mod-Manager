@@ -15,6 +15,7 @@ import { nativePatchUserMessage } from "../../src/nativePatches/messages";
 import { buildNativePatchLaunchPlan } from "../../src/nativePatches/planner";
 import { readNativePatchPackEntry } from "../../src/nativePatches/planner";
 import { executeNodeAction } from "../../src/nodeExecutor";
+import { isPartialSaveRefusal } from "../../src/nodeGraph/partialFlowTaint";
 import { executeNodeGraph, serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
 import {
   deserializeNodeGraph,
@@ -345,6 +346,38 @@ describe("Native Patch flow node", () => {
       nodeId: "patch",
     });
     expect(contribution.inputs.tables.mappings).toEqual([{ flag: "flag_alpha", unit_set: "set_alpha" }]);
+  });
+
+  it("refuses a terminal contribution built from data derived from a partial table", async () => {
+    const graph = makeGraph("whmm_patch_templates/mapping.wh3patchtemplate.json");
+    const context = createFlowExecutionContext();
+    context.flowSourcePackPath = templatePackPath;
+    context.flowSourcePackName = "owner.pack";
+    context.flowFileName = "whmmflows/mappings.json";
+    const clean = await executeNodeGraph({ ...graph, executionContext: context });
+    expect(clean.success).toBe(true);
+    const rows = clean.executionResults.get("rows")!.data;
+    const patch = (inputTaint?: any) =>
+      executeNodeAction({
+        nodeId: "patch",
+        nodeType: "nativepatch",
+        textValue: "",
+        config: graph.nodeConfigs.patch,
+        inputData: { type: "NativePatchFlowInputs", tables: { mappings: rows } },
+        executionContext: context,
+        inputTaint,
+      });
+    // Terminal contributions skip Save Changes, so the node itself has to refuse.
+    const refused = await patch({
+      handles: { mappings: { base: [{ file: "db\\main_units_tables\\partial", pack: "mod.pack", reason: "Truncated" }] } },
+    });
+    expect(refused).toMatchObject({
+      success: false,
+      error: expect.stringContaining("db\\main_units_tables\\partial"),
+    });
+    expect(isPartialSaveRefusal(refused)).toBe(true);
+    expect((await patch({ handles: { mappings: { base: [] } } })).success).toBe(true);
+    expect(isPartialSaveRefusal(await patch({ untrusted: true }))).toBe(true);
   });
 
   it("feeds its declared schema into rows that connect back to the same Native Patch", async () => {

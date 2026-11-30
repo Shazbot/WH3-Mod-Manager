@@ -9,7 +9,6 @@ import {
   readPackedFileBuffersFromIndex,
   readDBPackedFilesFromIndex,
   typeToBuffer,
-  writePack,
 } from "./packFileSerializer";
 import { fillVanillaTablesFromCache, readVanillaPackFromCache } from "./vanillaDbCache/store";
 import appData from "./appData";
@@ -41,6 +40,34 @@ import {
   resolveFlowSourcePackPath,
 } from "./flowExecutionSupport";
 import { sortByNameAndLoadOrder } from "./modSortingHelpers";
+import {
+  CLEAN,
+  CLEAN_DATA,
+  PartialSaveRefusal,
+  type SinkClearance,
+  assertEmptySaveIsNotPartial,
+  clearTableSelectionSink,
+  clearWholeSink,
+  createTaintScope,
+  currentSingleInput,
+  dataWhole,
+  finalizeResultTaint,
+  markPartialSaveRefusal,
+  notePackedFilePack,
+  partialSourceOf,
+  readAndMergeCounterTaint,
+  recordPartialFile,
+  resetCounterTaint,
+  runInTaintScope,
+  selectEntries,
+  setNarrowedOutput,
+  setResultTaint,
+  unionTaint,
+  isPartialFile,
+  type InputTaint,
+  type TaintSet,
+} from "./nodeGraph/partialFlowTaint";
+import { guardedMkdir, guardedWritePack, guardedWriteTextFile } from "./flowGuardedWrites";
 import { buildPackPriority, resolveFileSourcePacks, sortPacksByAscendingPriority } from "./nodeGraph/packPriority";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import {
@@ -123,6 +150,7 @@ const globalCounterTracking = new Map<string, Set<number>>();
 // Reset counter tracking at the start of each flow execution
 export const resetCounterTracking = () => {
   globalCounterTracking.clear();
+  resetCounterTaint();
   console.log("Counter tracking reset for new flow execution");
 };
 
@@ -219,9 +247,11 @@ const getNodeConfig = <T>(config: unknown, textValue: string): T | undefined => 
 };
 
 const getRowsForPackedFile = (
-  packedFile: Pick<PackedFile, "schemaFields" | "tableSchema">,
+  packedFile: Pick<PackedFile, "name" | "schemaFields" | "tableSchema" | "readOnly" | "parseError">,
   executionContext?: FlowExecutionContext,
 ): AmendedSchemaField[][] => {
+  // Before the rows cache: a cache hit is still a use of the partial file.
+  recordPartialFile(packedFile);
   if (!packedFile.schemaFields || !packedFile.tableSchema) {
     return [];
   }
@@ -266,6 +296,19 @@ type PreparedEffectiveTable = {
 };
 
 /**
+ * What partly read files do to the result of resolveEffectiveTableRows. Filled on request so the
+ * Table Selection nodes can keep unrelated complete tables clean.
+ */
+export type EffectiveRowProvenance = {
+  /** For each returned table, the index of the input entry it came from. */
+  sourceIndex: number[];
+  /** For each INPUT entry: taint of itself and of every partial file that could have beaten it. */
+  inputTaint: TaintSet[];
+  /** Taint of partial entries that vanished and left nothing of their logical table behind. */
+  ghost: TaintSet;
+};
+
+/**
  * Returns the rows the game would expose from a set of source-pack table entries.
  *
  * Rows are identities by the complete schema key tuple, while the source-file variant is the only
@@ -280,6 +323,7 @@ type PreparedEffectiveTable = {
 export const resolveEffectiveTableRows = (
   tableEntries: readonly DBTablesNodeTable[],
   executionContext?: FlowExecutionContext,
+  provenance?: EffectiveRowProvenance,
 ): DBTablesNodeTable[] => {
   const preparedTables: PreparedEffectiveTable[] = tableEntries.map((tableData) => {
     const table = tableData.table;
@@ -343,6 +387,47 @@ export const resolveEffectiveTableRows = (
     }
   }
 
+  // Worked out before any table is dropped for having no rows: a partial table with zero complete
+  // rows still decides which rows of a complete table of the same logical table would have won.
+  if (provenance) {
+    const entryTaintByIndex: TaintSet[] = preparedTables.map((prepared) =>
+      isPartialFile(prepared.tableData.table)
+        ? [partialSourceOf(prepared.tableData.table, prepared.tableData.sourceFile?.path)]
+        : CLEAN,
+    );
+    const partialIndexesByLogicalTable = new Map<string, number[]>();
+    preparedTables.forEach((prepared, index) => {
+      if (!isPartialFile(prepared.tableData.table)) return;
+      const group = partialIndexesByLogicalTable.get(prepared.logicalTableName) ?? [];
+      group.push(index);
+      partialIndexesByLogicalTable.set(prepared.logicalTableName, group);
+    });
+    provenance.inputTaint = preparedTables.map((prepared, index) => {
+      const peers = partialIndexesByLogicalTable.get(prepared.logicalTableName);
+      if (!peers) return CLEAN;
+      // A table with no key columns takes no part in choosing winners, so nothing can change its rows.
+      const competes = prepared.hasSchemaRows && prepared.keyFields.length > 0;
+      const sources = [entryTaintByIndex[index]];
+      if (competes) {
+        for (const peerIndex of peers) {
+          if (peerIndex === index) continue;
+          const peer = preparedTables[peerIndex];
+          // A partial file with no schema cannot say whether it had keys: assume it did.
+          const peerCompetes = !peer.tableData.table.tableSchema || peer.keyFields.length > 0;
+          if (!peerCompetes) continue;
+          // Same ordering rule as the winner choice above: lower file name wins, a tie keeps the earlier entry.
+          const peerBeats =
+            shouldReplaceEffectiveDbRowWinner(peer.normalizedFileName, prepared.normalizedFileName) ||
+            (peer.normalizedFileName === prepared.normalizedFileName && peerIndex < index);
+          if (peerBeats) sources.push(entryTaintByIndex[peerIndex]);
+        }
+      }
+      return unionTaint(...sources);
+    });
+    provenance.sourceIndex = [];
+    provenance.ghost = CLEAN;
+  }
+
   const cloneTableDataWithRows = (
     tableData: DBTablesNodeTable,
     rows: AmendedSchemaField[][] | undefined,
@@ -364,6 +449,7 @@ export const resolveEffectiveTableRows = (
       // No schema data means there is no safe row extraction rule. Preserve the entry and clone its
       // schema fields if present.
       effectiveTables.push(cloneTableDataWithRows(preparedTable.tableData, undefined));
+      provenance?.sourceIndex.push(tableIndex);
       continue;
     }
 
@@ -382,7 +468,22 @@ export const resolveEffectiveTableRows = (
     // A table entry that lost all of its rows should not be emitted at all.
     if (retainedRows.length > 0) {
       effectiveTables.push(cloneTableDataWithRows(preparedTable.tableData, retainedRows));
+      provenance?.sourceIndex.push(tableIndex);
     }
+  }
+
+  if (provenance) {
+    const survivingIndexes = new Set(provenance.sourceIndex);
+    const survivingLogicalTables = new Set(
+      provenance.sourceIndex.map((inputIndex) => preparedTables[inputIndex].logicalTableName),
+    );
+    const vanished: TaintSet[] = [];
+    preparedTables.forEach((prepared, index) => {
+      if (survivingIndexes.has(index)) return;
+      if (!isPartialFile(prepared.tableData.table) || survivingLogicalTables.has(prepared.logicalTableName)) return;
+      vanished.push(provenance.inputTaint[index]);
+    });
+    provenance.ghost = unionTaint(...vanished);
   }
 
   return effectiveTables;
@@ -755,18 +856,21 @@ export const narrowFilesToPacksWithTables = async <T extends { path: string }>(
   return narrowed;
 };
 
-class PartialFlowTableError extends Error {
-  constructor(readonly fileName: string, message: string, readonly packPath?: string) {
-    super(`Cannot use partial table '${fileName}'${packPath ? ` from ${packPath}` : ""} in a flow: ${message}`);
-    this.name = "PartialFlowTableError";
-  }
-}
-
-const throwForPartialFlowTables = (matchingTablesByName: Map<string, PackedFile[]>, packPath: string) => {
+/**
+ * Records every partial file among `matchingTablesByName` as used by the running node. Cache hits go
+ * through here too, so a second node reading the same table is just as tainted as the first.
+ * A schema probe passes `schemaOnly`: it learns column layouts and never uses a row.
+ */
+const recordPartialFlowTables = (
+  matchingTablesByName: Map<string, PackedFile[]>,
+  packPath: string,
+  schemaOnly: boolean | undefined,
+) => {
   for (const files of matchingTablesByName.values()) {
-    const partialFile = files.find((file) => file.readOnly || file.parseError);
-    if (partialFile) {
-      throw new PartialFlowTableError(partialFile.name, partialFile.parseError || "table is read-only", packPath);
+    for (const file of files) {
+      if (!isPartialFile(file)) continue;
+      notePackedFilePack(file, packPath);
+      if (!schemaOnly) recordPartialFile(file, packPath);
     }
   }
 };
@@ -775,6 +879,7 @@ const getTableFilesForPackAndTables = async (
   packPath: string,
   tableNames: string[],
   executionContext?: FlowExecutionContext,
+  options?: { schemaOnly?: boolean },
 ): Promise<{ sourceFile: PackSource; matchingTablesByName: Map<string, PackedFile[]> }> => {
   if (executionContext) {
     const resolvedPackPath = resolveFlowSourcePackPath(packPath, executionContext);
@@ -827,7 +932,7 @@ const getTableFilesForPackAndTables = async (
         executionContext.tableFilesByPackAndTable.get(`${index.path}|${tableName}`) ?? [],
       ]),
     );
-    throwForPartialFlowTables(matchingTablesByName, index.path);
+    recordPartialFlowTables(matchingTablesByName, index.path, options?.schemaOnly);
     return { sourceFile: { name: index.name, path: index.path }, matchingTablesByName };
   }
 
@@ -844,7 +949,7 @@ const getTableFilesForPackAndTables = async (
     );
   }
 
-  throwForPartialFlowTables(matchingTablesByName, pack.path);
+  recordPartialFlowTables(matchingTablesByName, pack.path, options?.schemaOnly);
   return { sourceFile: { name: pack.name, path: pack.path }, matchingTablesByName };
 };
 
@@ -1179,6 +1284,8 @@ const executeNativePatchFlowNode = async (
     tableInputs[declaration.id] = rows;
   }
 
+  // Terminal contributions skip Save Changes, so the refusal has to happen here, before anything is built.
+  clearWholeSink("Native Patch");
   const normalizedInputs = normalizeNativePatchFlowInputs(template, config.scalarValues ?? {}, tableInputs);
   if (template.inputs.tables.length > 0 && Object.values(normalizedInputs.tables).every((rows) => rows.length === 0)) {
     return {
@@ -1805,7 +1912,25 @@ const executeOnnxNode = async (
   return { success: true, data: output };
 };
 
-export const executeNodeAction = async (request: NodeExecutionRequest): Promise<NodeExecutionResult> => {
+/**
+ * A request plus the taint of its input. Main-process only: the graph executor always supplies it,
+ * the single-node IPC handler supplies UNTRUSTED_INPUT, and direct callers (tests, tools) that omit
+ * it are hand-chaining nodes and never claimed provenance.
+ */
+export type NodeExecutionRequestWithTaint = NodeExecutionRequest & { inputTaint?: InputTaint };
+
+/**
+ * Runs one node inside its own taint scope and records the taint of its result. The scope is an
+ * AsyncLocalStorage store, so concurrently running nodes cannot see each other's reads.
+ */
+export const executeNodeAction = async (request: NodeExecutionRequestWithTaint): Promise<NodeExecutionResult> => {
+  const scope = createTaintScope(request.inputTaint);
+  const result = await runInTaintScope(scope, () => executeNodeActionInScope(request));
+  setResultTaint(result, finalizeResultTaint(scope));
+  return result;
+};
+
+const executeNodeActionInScope = async (request: NodeExecutionRequest): Promise<NodeExecutionResult> => {
   const { nodeId, nodeType, textValue, inputData, config, executionContext } = request;
 
   try {
@@ -1957,10 +2082,11 @@ export const executeNodeAction = async (request: NodeExecutionRequest): Promise<
     }
   } catch (error) {
     console.error(`Error executing ${nodeType} node ${nodeId}:`, error);
-    return {
+    const failure: NodeExecutionResult = {
       success: false,
       error: error instanceof Error ? error.message : "Unknown execution error",
     };
+    return error instanceof PartialSaveRefusal ? markPartialSaveRefusal(failure) : failure;
   }
 };
 
@@ -2242,6 +2368,25 @@ async function executeAllEnabledModsNode(
   }
 }
 
+/**
+ * Table Selection keeps taint per table entry: an entry is tainted by its own partial file and by any
+ * partial file of the same logical table that could have won rows over it (see
+ * resolveEffectiveTableRows). Every read of this node is accounted for here.
+ */
+const narrowTableSelectionTaint = (provenance: EffectiveRowProvenance) => {
+  const input = currentSingleInput();
+  setNarrowedOutput(
+    {
+      data: {
+        base: dataWhole(input),
+        tables: provenance.sourceIndex.map((inputIndex) => provenance.inputTaint[inputIndex]),
+        ...(provenance.ghost.length > 0 ? { ghost: provenance.ghost } : {}),
+      },
+    },
+    { readsReviewed: true },
+  );
+};
+
 async function executeTableSelectionNode(
   nodeId: string,
   textValue: string,
@@ -2289,12 +2434,13 @@ async function executeTableSelectionNode(
         }
       }
     } catch (error) {
-      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Error reading pack file ${file.path}:`, error);
     }
   }
 
-  const effectiveTables = resolveEffectiveTableRows(selectedTables, executionContext);
+  const provenance: EffectiveRowProvenance = { sourceIndex: [], inputTaint: [], ghost: CLEAN };
+  const effectiveTables = resolveEffectiveTableRows(selectedTables, executionContext, provenance);
+  narrowTableSelectionTaint(provenance);
 
   return {
     success: true,
@@ -2385,12 +2531,13 @@ async function executeTableSelectionDropdownNode(
         });
       }
     } catch (error) {
-      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Error reading pack file ${file.path}:`, error);
     }
   }
 
-  const effectiveTables = resolveEffectiveTableRows(selectedTables, executionContext);
+  const provenance: EffectiveRowProvenance = { sourceIndex: [], inputTaint: [], ghost: CLEAN };
+  const effectiveTables = resolveEffectiveTableRows(selectedTables, executionContext, provenance);
+  narrowTableSelectionTaint(provenance);
 
   return {
     success: true,
@@ -2585,6 +2732,7 @@ async function executeFilterNode(
   ) {
     // No filters configured, return all data unchanged
     console.log(`Filter Node ${nodeId}: No filters configured, passing through all data`);
+    setNarrowedOutput({ data: currentSingleInput() ?? CLEAN_DATA });
     return {
       success: true,
       data: inputData,
@@ -2652,11 +2800,17 @@ async function executeFilterNode(
     tables: [],
   };
 
+  // Which input entry each output entry came from, for the taint of the two outputs.
+  const matchSources: number[] = [];
+  const elseSources: number[] = [];
+
   // Process each table
-  for (const tableData of inputData.tables) {
+  for (let tableIndex = 0; tableIndex < inputData.tables.length; tableIndex++) {
+    const tableData = inputData.tables[tableIndex];
     if (!tableData.table.schemaFields || !tableData.table.tableSchema) {
       // Skip tables without schema
       filteredData.tables.push(tableData);
+      matchSources.push(tableIndex);
       continue;
     }
 
@@ -2687,6 +2841,7 @@ async function executeFilterNode(
     };
 
     filteredData.tables.push(filteredTableData);
+    matchSources.push(tableIndex);
   }
 
   filteredData.tableCount = filteredData.tables.length;
@@ -2698,7 +2853,8 @@ async function executeFilterNode(
   };
 
   // Process each table to get non-matching rows
-  for (const tableData of inputData.tables) {
+  for (let tableIndex = 0; tableIndex < inputData.tables.length; tableIndex++) {
+    const tableData = inputData.tables[tableIndex];
     if (!tableData.table.schemaFields || !tableData.table.tableSchema) {
       // Skip tables without schema
       continue;
@@ -2726,10 +2882,19 @@ async function executeFilterNode(
       };
 
       elseData.tables.push(elseTableData);
+      elseSources.push(tableIndex);
     }
   }
 
   elseData.tableCount = elseData.tables.length;
+
+  // Each output entry holds rows of one input entry only, so it keeps that entry's taint.
+  const filterInputTaint = currentSingleInput();
+  const filterInputCount = inputData.tables.length;
+  setNarrowedOutput({
+    data: selectEntries(filterInputTaint, filterInputCount, matchSources),
+    else: selectEntries(filterInputTaint, filterInputCount, elseSources),
+  });
 
   console.log(
     `Filter Node ${nodeId}: Match output has ${filteredData.tableCount} tables, Else output has ${elseData.tableCount} tables`,
@@ -2795,6 +2960,7 @@ async function executeMultiFilterNode(
 
   // Create output data for each split value
   const multiOutputs: Record<string, DBTablesNodeData> = {};
+  const multiOutputSources: Record<string, number[]> = {};
 
   for (const splitValue of enabledSplitValues) {
     // Use split.id as the output key to match the stable handleId in the UI
@@ -2805,10 +2971,12 @@ async function executeMultiFilterNode(
       sourceFiles: inputData.sourceFiles || [],
       tableCount: 0,
     };
+    multiOutputSources[outputKey] = [];
   }
 
   // Process each table
-  for (const tableData of inputData.tables) {
+  for (let tableIndex = 0; tableIndex < inputData.tables.length; tableIndex++) {
+    const tableData = inputData.tables[tableIndex];
     if (!tableData.table.schemaFields || !tableData.table.tableSchema) {
       // Skip tables without schema
       continue;
@@ -2862,6 +3030,7 @@ async function executeMultiFilterNode(
         };
 
         multiOutputs[outputKey].tables.push(filteredTableData);
+        multiOutputSources[outputKey].push(tableIndex);
       }
 
       console.log(
@@ -2879,6 +3048,18 @@ async function executeMultiFilterNode(
     `Multi-Filter Node ${nodeId}: Created ${Object.keys(multiOutputs).length} outputs:`,
     Object.keys(multiOutputs).map((key) => `${key} (${multiOutputs[key].tableCount} tables)`),
   );
+
+  // Each handle holds rows of single input entries only, so it keeps just those entries' taint.
+  const multiFilterInput = currentSingleInput();
+  setNarrowedOutput({
+    data: { base: dataWhole(multiFilterInput) },
+    byHandle: Object.fromEntries(
+      Object.entries(multiOutputSources).map(([key, sources]) => [
+        key,
+        selectEntries(multiFilterInput, inputData.tables.length, sources),
+      ]),
+    ),
+  });
 
   // Return multi-output format (same as generaterows - outputs in data field)
   return {
@@ -3046,7 +3227,6 @@ async function executeReferenceLookupNode(
         });
       }
     } catch (error) {
-      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Reference Lookup Node ${nodeId}: Error reading pack file ${sourceFile.path}:`, error);
     }
   }
@@ -3233,10 +3413,12 @@ async function executeReverseReferenceLookupNode(
         for (const tableName of dbTableNames) {
           try {
             const tableNameToRead = `db\\${tableName}`;
+            // Only the column layout is used here, never a row, so a partial file is not a use.
             const { matchingTablesByName } = await getTableFilesForPackAndTables(
               sourceFile.path,
               [tableNameToRead],
               executionContext,
+              { schemaOnly: true },
             );
             const matchingTables = matchingTablesByName.get(tableNameToRead) || [];
 
@@ -3403,7 +3585,6 @@ async function executeReverseReferenceLookupNode(
         }
       }
     } catch (error) {
-      if (error instanceof PartialFlowTableError) throw error;
       console.error(`Reverse Reference Lookup Node ${nodeId}: Error reading pack ${sourceFile.path}:`, error);
     }
   }
@@ -4148,6 +4329,7 @@ async function executeSaveTextNode(
   packName: string,
   packedFileName: string,
   openInWindows: boolean,
+  clearance: SinkClearance,
   executionContext?: FlowExecutionContext,
   openInViewer = false,
   saveAsMoviePack = false,
@@ -4182,13 +4364,22 @@ async function executeSaveTextNode(
     // Create whmm_flows directory if it doesn't exist
     const fs = await import("fs");
     if (!fs.existsSync(whmmFlowsFolder)) {
-      fs.mkdirSync(whmmFlowsFolder, { recursive: true });
+      guardedMkdir(clearance, whmmFlowsFolder);
     }
 
     const newPackPath = nodePath.join(whmmFlowsFolder, `${packFileBaseName}.pack`);
 
     // Write the pack file
-    await writePack([newFile], newPackPath, undefined, undefined, [], [], saveAsMoviePack ? "movie" : undefined);
+    await guardedWritePack(
+      clearance,
+      [newFile],
+      newPackPath,
+      undefined,
+      undefined,
+      [],
+      [],
+      saveAsMoviePack ? "movie" : undefined,
+    );
     await openSavedFileForManualRun(newPackPath, openInWindows, executionContext, openInViewer);
 
     console.log(`SaveText Node ${nodeId}: Successfully saved text file to ${newPackPath}`);
@@ -4268,12 +4459,15 @@ async function executeSaveChangesNode(
 
   // Handle Text input - save as text file
   if (inputData && inputData.type === "Text") {
+    // Checked before the text node creates a folder or a pack.
+    const textClearance = clearWholeSink("Save Changes (text)");
     return await executeSaveTextNode(
       nodeId,
       inputData.text || "",
       packName,
       packedFileName,
       openInWindows,
+      textClearance,
       executionContext,
       openInViewer,
       saveAsMoviePack,
@@ -4282,6 +4476,19 @@ async function executeSaveChangesNode(
 
   // Handle TableSelection input - save table data
   if (inputData && inputData.type === "TableSelection") {
+    // Before anything is created or merged, and before the raw-entry shortcut below: a raw entry may
+    // ignore its own file's marker, but not taint that reached it from somewhere else.
+    const clearance = clearTableSelectionSink(
+      "Save Changes",
+      (inputData.tables || []).map((table: DBTablesNodeTable) => ({
+        name: table.name,
+        fileName: table.fileName,
+        outputFileName: table.outputFileName,
+        raw: !!(table.outputFileName && table.table.buffer),
+        sourcePack: table.sourceFile?.path,
+        packedFileName: table.table?.name,
+      })),
+    );
     const toSave = [] as NewPackedFile[];
     const replacedPackPaths = new Set<string>();
 
@@ -4301,10 +4508,10 @@ async function executeSaveChangesNode(
       }
 
       if (table.table.readOnly || table.table.parseError) {
-        return {
+        return markPartialSaveRefusal({
           success: false,
           error: `Cannot save partial table '${table.table.name}'${table.sourceFile?.path ? ` from ${table.sourceFile.path}` : ""}: ${table.table.parseError || "table is read-only"}`,
-        };
+        });
       }
       if (!table.table.schemaFields || !table.table.tableSchema) continue;
 
@@ -4322,6 +4529,8 @@ async function executeSaveChangesNode(
     // Empty output is a valid outcome for guarded edits: every matching file may already contain
     // the requested text. Do not attempt to write (or claim to have written) a nonexistent pack.
     if (toSave.length === 0) {
+      // Empty because partial data was dropped on the way is not "nothing to save".
+      assertEmptySaveIsNotPartial("Save Changes");
       return {
         success: true,
         data: {
@@ -4404,12 +4613,21 @@ async function executeSaveChangesNode(
     console.log(`Save Changes Node ${nodeId}: Output path: ${packFilePath}`);
 
     if (!fs.existsSync(outputDir)) {
-      fs.mkdirSync(outputDir, { recursive: true });
+      guardedMkdir(clearance, outputDir);
     }
 
     try {
       const filesToSave = await mergeOutputPackFiles(packFilePath, toSave, executionContext);
-      await writePack(filesToSave, packFilePath, undefined, undefined, [], [], saveAsMoviePack ? "movie" : undefined);
+      await guardedWritePack(
+        clearance,
+        filesToSave,
+        packFilePath,
+        undefined,
+        undefined,
+        [],
+        [],
+        saveAsMoviePack ? "movie" : undefined,
+      );
       await openSavedFileForManualRun(packFilePath, openInWindows, executionContext, openInViewer);
       return {
         success: true,
@@ -4444,6 +4662,8 @@ async function executeSaveChangesNode(
     };
   }
 
+  // The whole payload is checked, before any pack is created, merged or written.
+  const changedClearance = clearWholeSink("Save Changes");
   const saveConfig = additionalConfig;
 
   // if (!saveConfig) {
@@ -4456,10 +4676,10 @@ async function executeSaveChangesNode(
   const toSave = [] as NewPackedFile[];
   for (const column of inputData.adjustedInputData.columns) {
     if (column.sourceTable.readOnly || column.sourceTable.parseError) {
-      return {
+      return markPartialSaveRefusal({
         success: false,
         error: `Cannot save changes from partial table '${column.sourceTable.name}'${column.sourcePack?.path ? ` from ${column.sourcePack.path}` : ""}: ${column.sourceTable.parseError || "table is read-only"}`,
-      };
+      });
     }
     if (!column.sourceTable.schemaFields || !column.sourceTable.tableSchema) continue;
 
@@ -4509,14 +4729,23 @@ async function executeSaveChangesNode(
 
   // Create whmm_flows directory if it doesn't exist
   if (!fs.existsSync(whmmFlowsFolder)) {
-    fs.mkdirSync(whmmFlowsFolder, { recursive: true });
+    guardedMkdir(changedClearance, whmmFlowsFolder);
   }
 
   const newPackPath = nodePath.join(whmmFlowsFolder, `${packFileBaseName}.pack`);
 
   const filesToSave = await mergeOutputPackFiles(newPackPath, toSave, executionContext);
 
-  await writePack(filesToSave, newPackPath, undefined, undefined, [], [], saveAsMoviePack ? "movie" : undefined);
+  await guardedWritePack(
+    changedClearance,
+    filesToSave,
+    newPackPath,
+    undefined,
+    undefined,
+    [],
+    [],
+    saveAsMoviePack ? "movie" : undefined,
+  );
   await openSavedFileForManualRun(newPackPath, openInWindows, executionContext, openInViewer);
 
   try {
@@ -6193,13 +6422,11 @@ async function executeDeduplicateNode(
                 const searchPath = tableName.toLowerCase();
                 return tablePath === searchPath || tablePath.startsWith(searchPath + "\\");
               });
-              const partialVanillaTable = matchingTables.find((file) => file.readOnly || file.parseError);
-              if (partialVanillaTable) {
-                throw new PartialFlowTableError(
-                  partialVanillaTable.name,
-                  partialVanillaTable.parseError || "table is read-only",
-                  baseGamePackPath,
-                );
+              // Rows of a partly read vanilla table are still used for the comparison, so anything this
+              // node outputs is derived from it. Record it even when it has no rows to read.
+              for (const partialVanillaTable of matchingTables) {
+                notePackedFilePack(partialVanillaTable, baseGamePackPath);
+                recordPartialFile(partialVanillaTable, baseGamePackPath);
               }
 
               for (const vanillaTable of matchingTables) {
@@ -6229,7 +6456,6 @@ async function executeDeduplicateNode(
 
             console.log(`Deduplicate Node ${nodeId}: Built ${vanillaRowHashes.size} vanilla row hashes`);
           } catch (error) {
-            if (error instanceof PartialFlowTableError) throw error;
             console.error(`Deduplicate Node ${nodeId}: Error reading vanilla pack:`, error);
           }
         }
@@ -6561,6 +6787,10 @@ async function executeGenerateRowsNode(
           }
         }
       }
+
+      // The numbers already used for this column came from whichever flows ran before, so the counter
+      // output carries their taint, and what this node read is now part of that column's history.
+      readAndMergeCounterTaint(sourceColumn);
 
       // Get or initialize global tracking for this source column
       if (!globalCounterTracking.has(sourceColumn)) {
@@ -7539,12 +7769,12 @@ async function executeDumpToTSVNode(
       filename += ".tsv";
     }
 
-    const fs = require("fs");
     const nodePath = require("path");
     const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string;
     const outputPath = nodePath.join(gamePath, filename);
 
-    fs.writeFileSync(outputPath, tsvLines.join("\n"), "utf-8");
+    // Checked after the rows were read (a read records its partial files) and before the write.
+    guardedWriteTextFile(clearWholeSink("Dump to TSV"), outputPath, tsvLines.join("\n"));
 
     if (openInWindows) {
       const shellOutput = await shell.openPath(outputPath);
@@ -7597,7 +7827,6 @@ async function executeDumpToTSVNode(
     filename += ".tsv";
   }
 
-  const fs = require("fs");
   const nodePath = require("path");
 
   try {
@@ -7653,7 +7882,7 @@ async function executeDumpToTSVNode(
 
     // Write to file in game folder (not data folder)
     const outputPath = nodePath.join(gamePath, filename);
-    fs.writeFileSync(outputPath, tsvLines.join("\n"), "utf-8");
+    guardedWriteTextFile(clearWholeSink("Dump to TSV"), outputPath, tsvLines.join("\n"));
 
     if (openInWindows) {
       const shellOutput = await shell.openPath(outputPath);
@@ -7672,6 +7901,8 @@ async function executeDumpToTSVNode(
       },
     };
   } catch (error) {
+    // A refused dump is reported as such, not as a failed write.
+    if (error instanceof PartialSaveRefusal) throw error;
     console.error(`Dump to TSV Node ${nodeId}: Error writing TSV file:`, error);
     return {
       success: false,
@@ -7804,7 +8035,6 @@ async function executeGetCounterColumnNode(
         sourcePacks.push(sourceFile);
       }
     } catch (error) {
-      if (error instanceof PartialFlowTableError) throw error;
       console.error(`GetCounterColumn Node ${nodeId}: Error processing ${packFile.name}:`, error);
     }
   }
@@ -8329,15 +8559,6 @@ async function executeDeepCloneNode(
   if (!inputData || inputData.type !== "TableSelection") {
     return { success: false, error: "Invalid input: Expected TableSelection data" };
   }
-  const partialInput = inputData.tables.find((item) => item.table.readOnly || item.table.parseError);
-  if (partialInput) {
-    throw new PartialFlowTableError(
-      partialInput.table.name,
-      partialInput.table.parseError || "table is read-only",
-      partialInput.sourceFile?.path,
-    );
-  }
-
   const parsed = getNodeConfig<DeepCloneNodeConfig>(config, textValue);
   if (!parsed) {
     return { success: false, error: "Invalid node configuration" };
@@ -8422,7 +8643,6 @@ async function executeDeepCloneNode(
           }
         }
       } catch (error) {
-        if (error instanceof PartialFlowTableError) throw error;
         console.error(`Deep Clone Node ${nodeId}: Error reading ${searchPack.path}:`, error);
       }
     }
@@ -8473,12 +8693,12 @@ async function executeDeepCloneNode(
           { skipParsingTables: true, readLocs: true },
           executionContext,
         );
-        const partialLoc = locPack.packedFiles.find((file) => file.name.endsWith(".loc") && (file.readOnly || file.parseError));
-        if (partialLoc) throw new PartialFlowTableError(partialLoc.name, partialLoc.parseError || "localisation file is read-only", locPackPath);
+        for (const locFile of locPack.packedFiles) {
+          if (locFile.name.endsWith(".loc") && isPartialFile(locFile)) recordPartialFile(locFile, locPackPath);
+        }
         const trie = getLocsTrie(locPack);
         if (trie) locLookups.push(trie);
       } catch (error) {
-        if (error instanceof PartialFlowTableError) throw error;
         console.error(`Deep Clone Node ${nodeId}: Could not read locs from ${locPackPath}:`, error);
       }
     }
@@ -8731,6 +8951,8 @@ function executeConditionalBranchNode(
     );
   }
 
+  // A pure pass-through: the branch taken says nothing about the data, so the taint is the input's.
+  setNarrowedOutput({ data: currentSingleInput() ?? CLEAN_DATA });
   return {
     success: true,
     data: inputData,
@@ -8756,13 +8978,18 @@ function executeCombineSameTablesNode(
   const combinedTables: DBTablesNodeTable[] = [];
   const rowsByGroupKey = new Map<string, AmendedSchemaField[]>();
   const versionsByTableName = new Map<string, Set<string>>();
+  // Input entries behind each output entry: a combined entry is tainted by every member of its group.
+  const combinedSources: number[][] = [];
+  const groupSourcesByKey = new Map<string, number[]>();
 
-  for (const entry of inputTables) {
+  for (let entryIndex = 0; entryIndex < inputTables.length; entryIndex++) {
+    const entry = inputTables[entryIndex];
     const packedFile = entry.table;
     const canCombine = !entry.outputFileName && !!packedFile?.schemaFields && !!packedFile.tableSchema;
 
     if (!canCombine) {
       combinedTables.push(entry);
+      combinedSources.push([entryIndex]);
       continue;
     }
 
@@ -8783,10 +9010,14 @@ function executeCombineSameTablesNode(
       // One at a time: push(...rows) passes every cell as an argument, which overflows the stack
       // on a table of any real size.
       for (const row of rows) combinedRows.push(row);
+      groupSourcesByKey.get(groupKey)!.push(entryIndex);
       continue;
     }
 
     rowsByGroupKey.set(groupKey, rows);
+    const groupSources = [entryIndex];
+    groupSourcesByKey.set(groupKey, groupSources);
+    combinedSources.push(groupSources);
     combinedTables.push({
       ...entry,
       table: {
@@ -8810,6 +9041,7 @@ function executeCombineSameTablesNode(
     });
 
   console.log(`Combine Same Tables Node ${nodeId}: ${inputTables.length} entries in → ${combinedTables.length} out`);
+  setNarrowedOutput({ data: selectEntries(currentSingleInput(), inputTables.length, combinedSources) });
 
   return {
     success: true,
@@ -8852,12 +9084,23 @@ function executeRemoveTablesNode(
       .filter((tableName) => tableName.length > 0),
   );
   if (removalNames.size === 0) {
+    setNarrowedOutput({ data: currentSingleInput() ?? CLEAN_DATA });
     return { success: true, data: inputData };
   }
 
-  const keptTables = (inputData.tables || []).filter((table) => {
+  const keptSources: number[] = [];
+  const keptTables = (inputData.tables || []).filter((table, tableIndex) => {
     const bareName = toBareTableName(table.name).toLowerCase();
-    return !removalNames.has(bareName) && !removalNames.has((table.name || "").toLowerCase());
+    const kept = !removalNames.has(bareName) && !removalNames.has((table.name || "").toLowerCase());
+    if (kept) keptSources.push(tableIndex);
+    return kept;
+  });
+  // The union is recomputed from what remains: removing a table by name removes its dependence on
+  // that table's partial file, because no remaining entry was built from it.
+  setNarrowedOutput({
+    data: selectEntries(currentSingleInput(), (inputData.tables || []).length, keptSources, {
+      keepDroppedAsGhost: false,
+    }),
   });
 
   const removedCount = (inputData.tables || []).length - keptTables.length;
@@ -8911,6 +9154,7 @@ async function executeEditLocTextNode(
 
   const locRules = (parsed.locRules || []).filter((rule) => rule && rule.keyPrefix);
   if (locRules.length === 0) {
+    setNarrowedOutput({ data: currentSingleInput() ?? CLEAN_DATA });
     return { success: true, data: inputData };
   }
 
@@ -8968,6 +9212,14 @@ async function executeEditLocTextNode(
   }
 
   console.log(`Edit Loc Text Node ${nodeId}: changed ${changedRowCount} localisation row(s)`);
+  // Output entry i is input entry i with some text rewritten, so it keeps that entry's taint.
+  setNarrowedOutput({
+    data: selectEntries(
+      currentSingleInput(),
+      (inputData.tables || []).length,
+      outputTables.map((_, index) => index),
+    ),
+  });
 
   return {
     success: true,

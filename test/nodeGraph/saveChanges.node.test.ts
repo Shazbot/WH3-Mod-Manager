@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../../src/appData";
 import { executeNodeAction } from "../../src/nodeExecutor";
+import { getResultTaint, isPartialSaveRefusal } from "../../src/nodeGraph/partialFlowTaint";
 import { readPackHeader } from "../../src/packFileHandler";
 import { createFlowExecutionContext } from "../../src/flowExecutionSupport";
 import { getPacksTableData, readPack } from "../../src/packFileSerializer";
@@ -208,7 +209,7 @@ describe("save changes node", () => {
     expect(rawCopy.success).toBe(true);
   });
 
-  it("fails a partial table graph read while an independent complete-table branch can still save", async () => {
+  it("reads a partial table, refuses to save it, and still saves an independent complete table", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-flow-partial-sibling-"));
     appData.currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
@@ -247,10 +248,24 @@ describe("save changes node", () => {
       inputData: packInput,
       executionContext: context,
     });
-    expect(partial).toMatchObject({
+    // The read itself no longer fails: flows may use the complete rows of a partly read table.
+    expect(partial.success).toBe(true);
+
+    // Hand-chained calls skip the graph executor, so hand the save the taint the executor would pass.
+    const refused = await executeNodeAction({
+      nodeId: "save_partial",
+      nodeType: "savechanges",
+      textValue: "",
+      config: { packName: "partial-output", openInWindows: false },
+      inputData: partial.data,
+      inputTaint: { single: getResultTaint(partial).data },
+      executionContext: context,
+    });
+    expect(refused).toMatchObject({
       success: false,
       error: expect.stringContaining(`from ${sourcePackPath}`),
     });
+    expect(isPartialSaveRefusal(refused)).toBe(true);
 
     const sibling = await executeNodeAction({
       nodeId: "select_sibling",
@@ -266,6 +281,7 @@ describe("save changes node", () => {
       textValue: "",
       config: { packName: "sibling-output", openInWindows: false },
       inputData: sibling.data,
+      inputTaint: { single: getResultTaint(sibling).data },
       executionContext: context,
     });
     expect(saved.success).toBe(true);

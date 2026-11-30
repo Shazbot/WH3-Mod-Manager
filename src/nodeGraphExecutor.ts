@@ -2,6 +2,13 @@ import type { SerializedConnection, SerializedNode } from "./nodeGraph/types";
 import { FlowExecutionContext, flowExecutionDebugLog } from "./flowExecutionSupport";
 import { executeNodeAction, readNativePatchFlowTableSchema, resetCounterTracking } from "./nodeExecutor";
 import { isNativePatchSchemaConnection, NATIVE_PATCH_SCHEMA_HANDLE_PREFIX } from "./nodeGraph/nativePatchSchema";
+import {
+  CLEAN_DATA,
+  concatEntries,
+  getResultTaint,
+  type DataTaint,
+  type InputTaint,
+} from "./nodeGraph/partialFlowTaint";
 
 interface NodeGraphExecutionRequest {
   nodes: SerializedNode[];
@@ -472,6 +479,123 @@ const buildInputDataForTarget = (
     schemaOutputs,
   );
 };
+/**
+ * Taint of the payload extractConnectionData would return for this edge. Same selection rules, so the
+ * taint always describes the data the target actually receives. A result with no taint record counts
+ * as unverified, never as clean.
+ */
+const extractConnectionTaint = (
+  connection: SerializedConnection,
+  executionResults: Map<string, NodeExecutionResult>,
+  nodeMap: Map<string, SerializedNode>,
+): DataTaint => {
+  // Template schemas are declarations built from the template alone.
+  if (isNativePatchSchemaConnection(nodeMap.get(connection.sourceId), connection.sourceHandle)) return CLEAN_DATA;
+  const sourceResult = executionResults.get(connection.sourceId);
+  if (!sourceResult) return CLEAN_DATA;
+  const resultTaint = getResultTaint(sourceResult);
+  if (connection.sourceHandle === "else" && sourceResult.elseData) {
+    return resultTaint.else ?? resultTaint.data;
+  }
+  const sourceNode = nodeMap.get(connection.sourceId);
+  if (
+    isMultiOutputNodeType(sourceNode?.type) &&
+    connection.sourceHandle &&
+    sourceResult.data &&
+    typeof sourceResult.data === "object" &&
+    !Array.isArray(sourceResult.data)
+  ) {
+    return resultTaint.byHandle?.[connection.sourceHandle] ?? resultTaint.data;
+  }
+  return resultTaint.data;
+};
+
+/**
+ * Mirror of buildInputDataForTarget: the same edges, in the same order, with the same filtering, so
+ * the taint is aligned with the input the node receives. A node never runs with its input taint
+ * omitted.
+ */
+const buildInputTaintForTarget = (
+  targetNode: SerializedNode,
+  targetIncomingConnections: SerializedConnection[],
+  executionResults: Map<string, NodeExecutionResult>,
+  nodeMap: Map<string, SerializedNode>,
+  schemaOutputs: SchemaOutputs,
+): InputTaint => {
+  const dataOf = (connection: SerializedConnection) =>
+    extractConnectionData(connection, executionResults, nodeMap, schemaOutputs);
+  const taintOf = (connection: SerializedConnection) => extractConnectionTaint(connection, executionResults, nodeMap);
+  if (
+    targetNode.type === "mergechanges" ||
+    targetNode.type === "numericadjustment" ||
+    targetNode.type === "mathmax" ||
+    targetNode.type === "mathceil"
+  ) {
+    const present = targetIncomingConnections.filter((connection) => {
+      const data = dataOf(connection);
+      return data !== null && data !== undefined;
+    });
+    return { list: present.map(taintOf) };
+  }
+  if (targetNode.type === "savechanges") {
+    const tableParts: Array<{ taint: DataTaint; count: number }> = [];
+    const changed: DataTaint[] = [];
+    let textTaint: DataTaint | undefined;
+    for (const connection of targetIncomingConnections) {
+      const data = dataOf(connection);
+      if (data?.type === "Text" && !textTaint) {
+        textTaint = taintOf(connection);
+      } else if (data?.type === "TableSelection") {
+        tableParts.push({ taint: taintOf(connection), count: data.tables?.length ?? 0 });
+      } else if (data?.type === "ChangedColumnSelection") {
+        changed.push(taintOf(connection));
+      }
+    }
+    if (textTaint) return { single: textTaint };
+    if (changed.length === 1) return { single: changed[0] };
+    if (changed.length > 1) return { list: changed };
+    if (tableParts.length > 0) return { single: concatEntries(tableParts) };
+    return { single: CLEAN_DATA };
+  }
+  if (targetNode.type === "lookup") {
+    const sourceConnection = targetIncomingConnections.find((connection) => connection.targetHandle === "input-source");
+    const indexConnection = targetIncomingConnections.find((connection) => connection.targetHandle === "input-index");
+    if (!sourceConnection || !indexConnection) return { single: CLEAN_DATA };
+    return { list: [taintOf(sourceConnection), taintOf(indexConnection)] };
+  }
+  if (targetNode.type === "readtsvfrompack") {
+    const schemaConnection = targetIncomingConnections.find((connection) => connection.targetHandle === "input-schema");
+    const packsConnection = targetIncomingConnections.find((connection) => connection.targetHandle === "input-packs");
+    if (!schemaConnection) return { single: CLEAN_DATA };
+    return { list: [taintOf(schemaConnection), ...(packsConnection ? [taintOf(packsConnection)] : [])] };
+  }
+  if (targetNode.type === "nativepatch") {
+    const handles: Record<string, DataTaint> = {};
+    for (const connection of targetIncomingConnections) {
+      const handle = connection.targetHandle ?? "";
+      if (!handle.startsWith("input-table:")) continue;
+      handles[handle.slice("input-table:".length)] = taintOf(connection);
+    }
+    return { handles };
+  }
+  if (
+    (targetNode.type === "generaterows" ||
+      targetNode.type === "generaterowsschema" ||
+      targetNode.type === "dumptotsv" ||
+      targetNode.type === "combinesametables") &&
+    targetIncomingConnections.length > 1
+  ) {
+    const parts: Array<{ taint: DataTaint; count: number }> = [];
+    for (const connection of targetIncomingConnections) {
+      const data = dataOf(connection);
+      if (data?.type !== "TableSelection") continue;
+      parts.push({ taint: taintOf(connection), count: data.tables?.length ?? 0 });
+    }
+    return { single: concatEntries(parts) };
+  }
+  if (targetIncomingConnections.length === 0) return { single: CLEAN_DATA };
+  return { single: taintOf(targetIncomingConnections[targetIncomingConnections.length - 1]) };
+};
 export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Promise<NodeGraphExecutionResult> => {
   const { nodes, connections, nodeConfigs, executionContext, resetCounters = true } = request;
   const startTime = performance.now();
@@ -613,6 +737,13 @@ export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Prom
           nodeMap,
           schemaOutputs,
         );
+        const inputTaint = buildInputTaintForTarget(
+          node,
+          [...incoming, ...schemaIncoming],
+          executionResults,
+          nodeMap,
+          schemaOutputs,
+        );
         const result = await executeNodeAction({
           nodeId: node.id,
           nodeType: node.type,
@@ -620,6 +751,7 @@ export const executeNodeGraph = async (request: NodeGraphExecutionRequest): Prom
           inputData,
           config,
           executionContext,
+          inputTaint,
         });
         if (executionContext?.isDebug) {
           const memory = memorySnapshot();
