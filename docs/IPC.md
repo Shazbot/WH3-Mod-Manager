@@ -154,7 +154,7 @@ Both duplication passes use `db_clone_rewrite_rows` to resolve direct renames, r
 
 For tables with a configured numeric ID, each pass uses `db_clone_allocate_ids` to allocate IDs for emitted rows. Electron includes occupied column values from the search packs and carries the returned collision keys into the second pass.
 
-After both passes, `db_clone_localization_keys` generates output and source keys. `db_clone_localization_texts` resolves the source keys against the selected mod and vanilla English localization. `db_clone_encode_localization` returns a complete LOC payload for pack saves and cell offsets for the Buildings memory result.
+After both passes, `db_clone_build_localization` generates output and source keys, resolves the selected-mod and vanilla English text, and builds the LOC payload. Buildings requests also receive resolved preview rows and cell offsets. Localization row generation reports one batch through the existing progress channel.
 
 The direct tree, indirect preview, and duplication execution use `db_clone_reverse_refs` for reverse row lookups. Electron supplies the ordered source paths and reference columns and assembles the existing tree nodes from the returned links.
 

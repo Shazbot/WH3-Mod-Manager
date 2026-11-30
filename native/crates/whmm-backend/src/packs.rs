@@ -2108,11 +2108,17 @@ pub async fn db_clone_localization_keys(
 
 #[derive(Debug, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct DbCloneLocalizationTextsArgs {
+pub struct DbCloneLocalizationSources {
     pub game: String,
     pub vanilla_pack_path: String,
     pub vanilla_cache_path: Option<String>,
     pub selected_pack_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+pub struct DbCloneLocalizationTextsArgs {
+    #[serde(flatten)]
+    pub sources: DbCloneLocalizationSources,
     #[specta(type = Vec<String>)]
     pub keys: Vec<JsTextOwned>,
 }
@@ -2156,72 +2162,74 @@ fn fill_db_clone_localization(
     }
 }
 
+fn lookup_db_clone_localization<'a>(
+    shared: &crate::backend::Shared,
+    game: PackGame,
+    sources: &DbCloneLocalizationSources,
+    keys: impl Iterator<Item = &'a [u16]> + Clone,
+) -> Result<Option<Vec<JsTextOwned>>, CommandError> {
+    let cache = sources
+        .vanilla_cache_path
+        .as_deref()
+        .and_then(|path| loc_reader(&shared.caches, path).ok());
+    let open_vanilla = || shared.packs.open(&sources.vanilla_pack_path, game).ok();
+    let vanilla = if cache.is_none() {
+        let Some(pack) = open_vanilla() else {
+            return Ok(None);
+        };
+        Some(pack)
+    } else {
+        None
+    };
+    let mut wanted: HashSet<_> = keys.clone().filter(|key| !key.is_empty()).collect();
+    let mut values = HashMap::new();
+    if let Some(path) = sources.selected_pack_path.as_deref() {
+        let pack = shared.packs.open(path, game)?;
+        fill_db_clone_localization(&pack, &mut wanted, &mut values);
+    }
+    let mut fallback = cache.is_none();
+    if let Some(cache) = cache {
+        wanted.retain(|key| match cache.get_utf16(key) {
+            Ok(Some(text)) => {
+                values.insert(key.to_vec(), text.encode_utf16().collect());
+                false
+            }
+            Ok(None) => true,
+            Err(_) => {
+                fallback = true;
+                true
+            }
+        });
+    }
+    if fallback {
+        let Some(pack) = vanilla.or_else(open_vanilla) else {
+            return Ok(None);
+        };
+        fill_db_clone_localization(&pack, &mut wanted, &mut values);
+    }
+    Ok(Some(
+        keys.map(|key| JsTextOwned(values.get(key).cloned().unwrap_or_default()))
+            .collect(),
+    ))
+}
+
 #[specta::specta]
 pub async fn db_clone_localization_texts(
     ctx: CommandContext,
     args: DbCloneLocalizationTextsArgs,
 ) -> Result<DbCloneLocalizationTexts, CommandError> {
-    let game = game_of(&args.game)?;
+    let game = game_of(&args.sources.game)?;
     let backend = ctx.backend().clone();
     backend
         .clone()
         .spawn_cpu(move || {
-            let cache = args
-                .vanilla_cache_path
-                .as_deref()
-                .and_then(|path| loc_reader(&backend.shared.caches, path).ok());
-            let open_vanilla = || {
-                backend
-                    .shared
-                    .packs
-                    .open(&args.vanilla_pack_path, game)
-                    .ok()
-            };
-            let vanilla = if cache.is_none() {
-                let Some(pack) = open_vanilla() else {
-                    return Ok(DbCloneLocalizationTexts { texts: None });
-                };
-                Some(pack)
-            } else {
-                None
-            };
-            let mut wanted: HashSet<_> = args
-                .keys
-                .iter()
-                .map(|key| key.0.as_slice())
-                .filter(|key| !key.is_empty())
-                .collect();
-            let mut values = HashMap::new();
-            if let Some(path) = args.selected_pack_path.as_deref() {
-                let pack = backend.shared.packs.open(path, game)?;
-                fill_db_clone_localization(&pack, &mut wanted, &mut values);
-            }
-            let mut fallback = cache.is_none();
-            if let Some(cache) = cache {
-                wanted.retain(|key| match cache.get_utf16(key) {
-                    Ok(Some(text)) => {
-                        values.insert(key.to_vec(), text.encode_utf16().collect());
-                        false
-                    }
-                    Ok(None) => true,
-                    Err(_) => {
-                        fallback = true;
-                        true
-                    }
-                });
-            }
-            if fallback {
-                let Some(pack) = vanilla.or_else(open_vanilla) else {
-                    return Ok(DbCloneLocalizationTexts { texts: None });
-                };
-                fill_db_clone_localization(&pack, &mut wanted, &mut values);
-            }
-            let texts = args
-                .keys
-                .iter()
-                .map(|key| JsTextOwned(values.get(&key.0).cloned().unwrap_or_default()))
-                .collect();
-            Ok(DbCloneLocalizationTexts { texts: Some(texts) })
+            let texts = lookup_db_clone_localization(
+                &backend.shared,
+                game,
+                &args.sources,
+                args.keys.iter().map(|key| key.0.as_slice()),
+            )?;
+            Ok(DbCloneLocalizationTexts { texts })
         })
         .await?
 }
@@ -2289,46 +2297,110 @@ pub struct DbCloneEncodedLocalization {
     pub row_cell_offsets: Vec<[usize; 4]>,
 }
 
+fn encode_db_clone_localization(
+    rows: Vec<[JsTextOwned; 2]>,
+    include_cell_offsets: bool,
+) -> Result<DbCloneEncodedLocalization, CommandError> {
+    let rows: Vec<_> = rows
+        .into_iter()
+        .map(|[key, text]| {
+            vec![
+                CellValue::StringU16(key.0),
+                CellValue::StringU16(text.0),
+                CellValue::Boolean(0),
+            ]
+        })
+        .collect();
+    let bytes = whmm_core::db::encode_loc_table(&rows)
+        .map_err(|error| CommandError::invalid_args(error.to_string()))?;
+    let mut row_cell_offsets = Vec::new();
+    if include_cell_offsets {
+        let table = whmm_core::db::parse_loc_table_gui(&bytes)
+            .map_err(|error| CommandError::internal(error.to_string()))?;
+        row_cell_offsets = table
+            .rows
+            .iter()
+            .map(|row| {
+                [
+                    row[0].range.start,
+                    row[1].range.start,
+                    row[2].range.start,
+                    row[2].range.end,
+                ]
+            })
+            .collect();
+    }
+    Ok(DbCloneEncodedLocalization {
+        bytes_base64: base64(&bytes),
+        row_cell_offsets,
+    })
+}
+
 #[specta::specta]
 pub async fn db_clone_encode_localization(
     ctx: CommandContext,
     args: DbCloneEncodeLocalizationArgs,
 ) -> Result<DbCloneEncodedLocalization, CommandError> {
     ctx.backend()
+        .spawn_cpu(move || encode_db_clone_localization(args.rows, args.include_cell_offsets))
+        .await?
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneBuildLocalizationArgs {
+    pub files: Vec<DbCloneLocalizationFile>,
+    pub sources: DbCloneLocalizationSources,
+    pub include_preview_rows: bool,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneBuiltLocalization {
+    /// Null when the vanilla localization source is unavailable.
+    pub encoded: Option<DbCloneEncodedLocalization>,
+    #[specta(type = Vec<[String; 2]>)]
+    pub preview_rows: Vec<[JsTextOwned; 2]>,
+}
+
+#[specta::specta]
+pub async fn db_clone_build_localization(
+    ctx: CommandContext,
+    args: DbCloneBuildLocalizationArgs,
+) -> Result<DbCloneBuiltLocalization, CommandError> {
+    let game = game_of(&args.sources.game)?;
+    let backend = ctx.backend().clone();
+    backend
+        .clone()
         .spawn_cpu(move || {
-            let rows: Vec<_> = args
-                .rows
+            let keys =
+                plan_db_clone_localization(DbCloneLocalizationKeysArgs { files: args.files })?;
+            let Some(texts) = lookup_db_clone_localization(
+                &backend.shared,
+                game,
+                &args.sources,
+                keys.iter().map(|key| key.source.0.as_slice()),
+            )?
+            else {
+                return Ok(DbCloneBuiltLocalization {
+                    encoded: None,
+                    preview_rows: Vec::new(),
+                });
+            };
+            let rows: Vec<_> = keys
                 .into_iter()
-                .map(|[key, text]| {
-                    vec![
-                        CellValue::StringU16(key.0),
-                        CellValue::StringU16(text.0),
-                        CellValue::Boolean(0),
-                    ]
-                })
+                .zip(texts)
+                .map(|(key, text)| [key.output, text])
                 .collect();
-            let bytes = whmm_core::db::encode_loc_table(&rows)
-                .map_err(|error| CommandError::invalid_args(error.to_string()))?;
-            let mut row_cell_offsets = Vec::new();
-            if args.include_cell_offsets {
-                let table = whmm_core::db::parse_loc_table_gui(&bytes)
-                    .map_err(|error| CommandError::internal(error.to_string()))?;
-                row_cell_offsets = table
-                    .rows
-                    .iter()
-                    .map(|row| {
-                        [
-                            row[0].range.start,
-                            row[1].range.start,
-                            row[2].range.start,
-                            row[2].range.end,
-                        ]
-                    })
-                    .collect();
-            }
-            Ok(DbCloneEncodedLocalization {
-                bytes_base64: base64(&bytes),
-                row_cell_offsets,
+            let preview_rows = if args.include_preview_rows {
+                rows.clone()
+            } else {
+                Vec::new()
+            };
+            let encoded = encode_db_clone_localization(rows, args.include_preview_rows)?;
+            Ok(DbCloneBuiltLocalization {
+                encoded: Some(encoded),
+                preview_rows,
             })
         })
         .await?
@@ -2857,7 +2929,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_build_localization, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
 }
 
 #[cfg(test)]

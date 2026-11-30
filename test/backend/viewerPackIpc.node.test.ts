@@ -444,6 +444,34 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
             keys: [labelKey, blankKey, vanillaSurrogatePairKey],
           }),
         ).toEqual({ texts: [originalLabel, "", "Vanilla UTF-16 key"] });
+
+        const buildArgs = {
+          files: [
+            {
+              tableName: table.dbName,
+              fields: ["label", "blank"],
+              keyColumnRewrites: [[["row_0", "renamed"]] as [string, string][]],
+              rows: [["renamed"]],
+            },
+          ],
+          sources: {
+            game: "wh3",
+            vanillaPackPath: vanillaPath,
+            vanillaCachePath: null,
+            selectedPackPath: source,
+          },
+          includePreviewRows: false,
+        };
+        expect(await commands.dbCloneBuildLocalization(buildArgs)).toEqual({
+          encoded: { bytesBase64: expectedLocBytes.toString("base64"), rowCellOffsets: [] },
+          previewRows: [],
+        });
+        expect(
+          await commands.dbCloneBuildLocalization({
+            ...buildArgs,
+            sources: { ...buildArgs.sources, vanillaPackPath: missingVanillaPath },
+          }),
+        ).toEqual({ encoded: null, previewRows: [] });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();

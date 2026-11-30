@@ -707,6 +707,18 @@ export type DbCloneAllocatedId = {
 	collisionKey: string,
 };
 
+export type DbCloneBuildLocalizationArgs = {
+	files: DbCloneLocalizationFile[],
+	sources: DbCloneLocalizationSources,
+	includePreviewRows: boolean,
+};
+
+export type DbCloneBuiltLocalization = {
+	/**  Null when the vanilla localization source is unavailable. */
+	encoded: DbCloneEncodedLocalization | null,
+	previewRows: ([string, string])[],
+};
+
 export type DbCloneCellEdit = {
 	fieldType: string,
 	/**  Numeric strings have already undergone the GUI's JavaScript coercion and wrapping. */
@@ -806,18 +818,21 @@ export type DbCloneLocalizationKeysArgs = {
 	files: DbCloneLocalizationFile[],
 };
 
+export type DbCloneLocalizationSources = {
+	game: string,
+	vanillaPackPath: string,
+	vanillaCachePath: string | null,
+	selectedPackPath: string | null,
+};
+
 export type DbCloneLocalizationTexts = {
 	/**  Null when the vanilla localization source is unavailable. */
 	texts: string[] | null,
 };
 
 export type DbCloneLocalizationTextsArgs = {
-	game: string,
-	vanillaPackPath: string,
-	vanillaCachePath: string | null,
-	selectedPackPath: string | null,
 	keys: string[],
-};
+} & DbCloneLocalizationSources;
 
 export type DbCloneOutputBatch = {
 	name: string,
@@ -2918,6 +2933,7 @@ export const COMMAND_NAMES = [
   "buildings_slot_template_resources",
   "compat_check",
   "db_clone_allocate_ids",
+  "db_clone_build_localization",
   "db_clone_column_values",
   "db_clone_encode_cells",
   "db_clone_encode_localization",
@@ -2999,6 +3015,7 @@ export interface Commands {
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   dbCloneAllocateIds(args: DbCloneAllocateIdsArgs, requestId?: string): Promise<DbCloneAllocatedId[]>;
+  dbCloneBuildLocalization(args: DbCloneBuildLocalizationArgs, requestId?: string): Promise<DbCloneBuiltLocalization>;
   dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneEncodeLocalization(args: DbCloneEncodeLocalizationArgs, requestId?: string): Promise<DbCloneEncodedLocalization>;
@@ -3091,6 +3108,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   dbCloneAllocateIds: async (args, requestId) =>
     JSON.parse(await transport("db_clone_allocate_ids", JSON.stringify(args), requestId)) as DbCloneAllocatedId[],
+  dbCloneBuildLocalization: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_build_localization", JSON.stringify(args), requestId)) as DbCloneBuiltLocalization,
   dbCloneColumnValues: async (args, requestId) =>
     JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
   dbCloneEncodeCells: async (args, requestId) =>

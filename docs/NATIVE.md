@@ -847,3 +847,7 @@ For pack saves, `db_clone_write` accepts generated DB tables with a version, row
 ## S4d-13: DB Clone output grouping
 
 After both passes, `db_clone_group_output` receives metadata for the emitted DB batches. It skips empty batches, groups by output path, and preserves the encounter order of files and rows. The first emitted batch supplies the table schema width and version for sizing and counting. Electron keeps the encoded cells locally and assembles them in the returned order for both destinations.
+
+## S4d-14: DB Clone localization pipeline
+
+Electron uses `db_clone_build_localization` to generate keys, resolve text, and encode LOC rows in one Rust operation. Pack saves receive the encoded bytes. Buildings also receives resolved rows and cell offsets for its existing field adapter. The individual localization commands remain available and share the same implementations.

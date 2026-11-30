@@ -1079,9 +1079,6 @@ export async function executeDBDuplication(
         rows: rows.map((row) => keyIndexes.map((index) => row[index].resolvedKeyValue)),
       });
     }
-    const localizationKeys = localizationFiles.length
-      ? await commands.dbCloneLocalizationKeys({ files: localizationFiles })
-      : [];
     if (isCanceled()) {
       report("canceled", "Canceled");
       return { ok: false, error: "Canceled" };
@@ -1092,40 +1089,29 @@ export async function executeDBDuplication(
 
     const localePath = nodePath.join(dataPath, "local_en.pack");
     const cache = await getVanillaLocCache([localePath]);
-    const { texts } = await commands.dbCloneLocalizationTexts({
-      game: appData.currentGame,
-      vanillaPackPath: localePath,
-      vanillaCachePath: cache?.path ?? null,
-      selectedPackPath: isCurrentPackDataPack ? null : packPath,
-      keys: localizationKeys.map(({ source }) => source),
-    });
     if (isCanceled()) {
       report("canceled", "Canceled");
       return { ok: false, error: "Canceled" };
-    }
-    if (!texts) return { ok: false, error: "Could not read locale packs for localization keys" };
-
-    const locRows: [string, string][] = [];
-    report("localizing", "Building localization rows", 0, localizationKeys.length);
-    for (const [locIndex, { output }] of localizationKeys.entries()) {
-      if (isCanceled()) {
-        report("canceled", "Canceled");
-        return { ok: false, error: "Canceled" };
-      }
-      report("localizing", "Building localization rows", locIndex + 1, localizationKeys.length);
-      locRows.push([output, texts[locIndex]]);
     }
 
     const locName = `text\\db\\${packedFileBaseName}.loc`;
     const isMemory = DBCloneSaveOptions.destination == "memory";
-    const encodedLoc = await commands.dbCloneEncodeLocalization({
-      rows: locRows,
-      includeCellOffsets: isMemory,
+    report("localizing", "Building localization rows");
+    const { encoded: encodedLoc, previewRows } = await commands.dbCloneBuildLocalization({
+      files: localizationFiles,
+      sources: {
+        game: appData.currentGame,
+        vanillaPackPath: localePath,
+        vanillaCachePath: cache?.path ?? null,
+        selectedPackPath: isCurrentPackDataPack ? null : packPath,
+      },
+      includePreviewRows: isMemory,
     });
     if (isCanceled()) {
       report("canceled", "Canceled");
       return { ok: false, error: "Canceled" };
     }
+    if (!encodedLoc) return { ok: false, error: "Could not read locale packs for localization keys" };
 
     const packFileBaseName =
       DBCloneSaveOptions.savePackFileName != "" ? DBCloneSaveOptions.savePackFileName : `dbclone_${timestamp}`;
@@ -1133,7 +1119,7 @@ export async function executeDBDuplication(
     if (isMemory) {
       report("writing", "Preparing generated rows for the Buildings tab");
       const locBytes = Buffer.from(encodedLoc.bytesBase64, "base64");
-      const locFields = locRows.flatMap(([key, text], rowIndex) => {
+      const locFields = previewRows.flatMap(([key, text], rowIndex) => {
         const values = [key, text, "false"];
         const offsets = encodedLoc.rowCellOffsets[rowIndex];
         return LocFields.map((field, column): AmendedSchemaField => ({
