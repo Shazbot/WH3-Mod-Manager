@@ -8,7 +8,7 @@ import type {
   DbCloneSourceFile,
 } from "./backend/bindings";
 import { getVanillaLocCache } from "./packsDataLoader";
-import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "./packFileSerializer";
+import { chunkSchemaIntoRows } from "./packFileSerializer";
 import { AmendedSchemaField, DBVersion, LocVersion, PackedFile, LocFields, SCHEMA_FIELD_TYPE } from "./packFileTypes";
 import {
   DBNameToDBVersions as gameToDBNameToDBVersions,
@@ -1178,13 +1178,13 @@ export async function executeDBDuplication(
       path: newPackPath,
       game: appData.currentGame,
       append: DBCloneSaveOptions.isAppendSave,
-      files: [
-        ...toSaveWithSchema.map((file) => ({
-          name: file.name,
-          bytesBase64: serializePackFileDataToBuffer(file).toString("base64"),
-        })),
-        { name: locName, bytesBase64: encodedLoc.bytesBase64 },
-      ],
+      dbFiles: toSaveWithSchema.map((file) => ({
+        name: file.name,
+        version: file.version ?? null,
+        rowCount: Math.trunc(file.schemaFields.length / file.tableSchema.fields.length),
+        cellsBase64: Buffer.concat(file.schemaFields.map((cell) => cell.fields[0].val as Buffer)).toString("base64"),
+      })),
+      files: [{ name: locName, bytesBase64: encodedLoc.bytesBase64 }],
     });
     if (isCanceled()) {
       report("canceled", "Canceled after write started");

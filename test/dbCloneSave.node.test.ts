@@ -92,6 +92,38 @@ describe.skipIf(!getNativeBinding())("native DB Clone pack output", () => {
       await expect(commands.packSave({ path: actual, game })).rejects.toMatchObject({ code: "PACK_SOURCE_CHANGED" });
     }));
 
+  it("adds a DB version and row count without interpreting the encoded cells", () =>
+    withBackend(async (dir, commands) => {
+      const target = path.join(dir, "cloned.pack");
+      const cells = Buffer.alloc(16);
+      cells.writeBigInt64LE(9007199254740993n);
+      cells.writeBigInt64LE(-9007199254740993n, 8);
+      const dbFile = { name: tableName, version: 12, rowCount: 2, cellsBase64: cells.toString("base64") };
+      await commands.dbCloneWrite({
+        path: target,
+        game,
+        append: false,
+        dbFiles: [dbFile],
+        files: encodeFiles([files[0]]),
+      });
+      const expected = Buffer.concat([Buffer.from([0xfc, 0xfd, 0xfe, 0xff, 12, 0, 0, 0, 1, 2, 0, 0, 0]), cells]);
+      expect(
+        (await commands.packReadFile({ path: target, game, fileName: tableName, wantBytes: true })).bytesBase64,
+      ).toBe(expected.toString("base64"));
+
+      const original = await fs.readFile(target);
+      await expect(
+        commands.dbCloneWrite({
+          path: target,
+          game,
+          append: true,
+          dbFiles: [{ ...dbFile, rowCount: 0x80000000 }],
+          files: [],
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_ARGS" });
+      expect(await fs.readFile(target)).toEqual(original);
+    }));
+
   it("preserves the target if the writer rejects an incoming entry", () =>
     withBackend(async (dir, commands) => {
       const target = path.join(dir, "cloned.pack");

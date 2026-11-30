@@ -839,3 +839,7 @@ Electron carries propagated rename keys into the second pass. `db_clone_encode_c
 ## S4d-11: DB Clone localization payloads
 
 `db_clone_encode_localization` builds the complete version 1 LOC file from ordered key and text pairs using the core LOC codec. It writes false tooltip flags and emits the same header even when there are no rows. For Buildings requests Rust also returns each cell's byte offsets. Electron uses those offsets to construct the existing in-memory fields. Pack saves pass the complete LOC bytes to `db_clone_write`.
+
+## S4d-12: DB Clone DB payloads
+
+For pack saves, `db_clone_write` accepts generated DB tables with a version, row count and encoded cell body. The core DB codec adds the optional version marker, table flag and row count. Rust appends the cell body verbatim, preserving both original cell bytes and the encoded edits. Already encoded inputs such as LOC files continue to use the existing full-payload argument.

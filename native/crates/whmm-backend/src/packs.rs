@@ -1637,6 +1637,30 @@ pub struct DbCloneFile {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct DbCloneDbFile {
+    pub name: String,
+    pub version: Option<i32>,
+    pub row_count: u32,
+    /// Encoded cell bytes in row order, without a table header.
+    pub cells_base64: String,
+}
+
+impl DbCloneDbFile {
+    fn into_payload(self) -> Result<(String, Vec<u8>), CommandError> {
+        let invalid = |error: DbError| CommandError::invalid_args(error.to_string());
+        let header = whmm_core::db::DbHeader {
+            version: self.version,
+            ..Default::default()
+        };
+        let mut bytes = whmm_core::db::encode_db_table_header(&header, self.row_count as usize)
+            .map_err(invalid)?;
+        bytes.extend(whmm_core::db::base64_decode(&self.cells_base64).map_err(invalid)?);
+        Ok((self.name, bytes))
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct DbCloneReverseRefsArgs {
     /// Ordered selected pack followed by routed vanilla pack paths.
     pub pack_paths: Vec<String>,
@@ -2597,6 +2621,9 @@ pub struct DbCloneWriteArgs {
     pub path: String,
     pub game: String,
     pub append: bool,
+    #[serde(default)]
+    #[specta(optional)]
+    pub db_files: Vec<DbCloneDbFile>,
     pub files: Vec<DbCloneFile>,
 }
 
@@ -2611,14 +2638,19 @@ pub async fn db_clone_write(ctx: CommandContext, args: DbCloneWriteArgs) -> Resu
         let exists = Path::new(&args.path).try_exists().map_err(|e| CommandError::internal(format!("Cannot inspect clone destination {}: {e}", args.path)))?;
         let existing = if args.append && exists { Some(backend.shared.packs.open(&args.path, game)?) } else { None };
         let mut names: HashSet<_> = existing.iter().flat_map(|pack| pack.entries()).map(|file| file.name.clone()).collect();
-        let mut additions = Vec::with_capacity(args.files.len());
-        for file in args.files {
-            let mut name = file.name;
+        let mut additions = Vec::with_capacity(args.db_files.len() + args.files.len());
+        let db_payloads = args.db_files.into_iter().map(DbCloneDbFile::into_payload);
+        let raw_payloads = args.files.into_iter().map(|file| {
+            let bytes = whmm_core::db::base64_decode(&file.bytes_base64)
+                .map_err(|error| CommandError::invalid_args(error.to_string()))?;
+            Ok((file.name, bytes))
+        });
+        for payload in db_payloads.chain(raw_payloads) {
+            let (mut name, bytes) = payload?;
             while !names.insert(name.clone()) {
                 let at = name.rfind('.').unwrap_or(name.len());
                 name.insert(at, '_');
             }
-            let bytes = whmm_core::db::base64_decode(&file.bytes_base64).map_err(|e| CommandError::invalid_args(e.to_string()))?;
             additions.push(PackWriteEntry::buffer(name, bytes, false));
         }
         additions.sort_by(|a, b| compare_packed_file_names(&a.name, &b.name));

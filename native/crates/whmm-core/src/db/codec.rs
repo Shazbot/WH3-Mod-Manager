@@ -567,6 +567,17 @@ pub fn encode_db_table(header: &DbHeader, schema: &DbVersion, rows: &[Vec<CellVa
             return err(format!("Row {row_index} has {} fields; schema requires {}", row.len(), schema.fields.len()));
         }
     }
+    let mut out = encode_db_table_header(header, rows.len())?;
+    for row in rows {
+        for (cell, field) in row.iter().zip(&schema.fields) {
+            serialize_cell(&field.field_type, cell, &mut out)?;
+        }
+    }
+    Ok(out)
+}
+
+/// Encodes the preamble and row count for a DB table, including when cells are already encoded.
+pub fn encode_db_table_header(header: &DbHeader, row_count: usize) -> Result<Vec<u8>, DbError> {
     let mut out = Vec::new();
     if let Some(p) = &header.preamble {
         out.extend_from_slice(p);
@@ -587,12 +598,7 @@ pub fn encode_db_table(header: &DbHeader, schema: &DbVersion, rows: &[Vec<CellVa
         }
         out.push(header.table_flag);
     }
-    write_row_count_value(rows.len(), &mut out)?;
-    for row in rows {
-        for (cell, field) in row.iter().zip(&schema.fields) {
-            serialize_cell(&field.field_type, cell, &mut out)?;
-        }
-    }
+    write_row_count_value(row_count, &mut out)?;
     Ok(out)
 }
 

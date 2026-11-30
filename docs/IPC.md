@@ -142,7 +142,7 @@ Native disk views travel as JSON text inside `setPacksData` and in the `packData
 - **S** `cancelDBDuplication`
 - **E** `setDBDuplicationProgress`
 
-For a pack destination, `executeDBDuplication` passes its generated DB and LOC files to Rust `db_clone_write`. For a Buildings destination, it returns the generated rows through the existing result fields. Progress and cancellation still use the existing IPC channels.
+For a pack destination, `executeDBDuplication` passes DB versions, row counts and encoded cell bodies to Rust `db_clone_write` for header assembly. It passes a complete LOC payload to the same writer. For a Buildings destination, it returns the generated rows through the existing result fields. Progress and cancellation still use the existing IPC channels.
 
 `executeDBDuplication` reads matching source rows with `db_clone_source_rows` and checks collisions with `db_clone_column_values`. Rust supplies the resolved values and the original cell bytes needed to preserve unchanged fields in the generated file.
 

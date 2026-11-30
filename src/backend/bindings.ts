@@ -726,6 +726,14 @@ export type DbCloneColumnValuesArgs = {
 	columnName: string,
 };
 
+export type DbCloneDbFile = {
+	name: string,
+	version: number | null,
+	rowCount: number,
+	/**  Encoded cell bytes in row order, without a table header. */
+	cellsBase64: string,
+};
+
 export type DbCloneEncodeCellsArgs = {
 	cells: DbCloneCellEdit[],
 };
@@ -888,6 +896,7 @@ export type DbCloneWriteArgs = {
 	path: string,
 	game: string,
 	append: boolean,
+	dbFiles?: DbCloneDbFile[],
 	files: DbCloneFile[],
 };
 
