@@ -44,7 +44,7 @@ const versionedAs = (version: number, rows: Array<[string, string]>) => {
   bytes.writeInt32LE(version, 4);
   return bytes;
 };
-/** A DB file with a version marker, the layout real tables use (a rewritten legacy-layout table is one byte too long). */
+/** A DB file with a version marker, the layout real tables use. Header handling is covered in launchOverwriteHeaders.node.test.ts. */
 const versioned = (rows: Array<[string, string]>, declaredRows = rows.length) =>
   Buffer.concat([Buffer.from([0xfc, 0xfd, 0xfe, 0xff, 1, 0, 0, 0, 1]), dbBytes(rows, declaredRows).subarray(1)]);
 const partialTable = () =>
@@ -72,7 +72,7 @@ const overwrite = (packFilePath: string, key: string): PackDataOverwrite => ({
 type ModSpec = { tables: Array<{ name: string; buffer: Buffer }>; overwriteOn: string[] };
 /** Packs a.pack..: each with its tables; overwrites target the listed tables of that pack. */
 const setup = async (specs: Record<string, ModSpec>) => {
-  // Version 1: a version 0 table is written back without its version marker and one byte too long.
+  // Version 1, matching the version marker `versioned` writes.
   registerSchema("main_units_tables", { ...twoColumnSchema(), version: 1 });
   registerSchema("other_tables", { ...twoColumnSchema(), version: 1 });
   const [first, ...rest] = Object.entries(specs);

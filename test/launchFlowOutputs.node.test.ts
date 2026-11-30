@@ -531,7 +531,7 @@ describe("launch handler wiring (source assertions: the real startGame handler m
   });
 
   it("uses version 15 and the tested cache check", () => {
-    expect(handler).toContain("const FLOW_EXECUTION_CACHE_VERSION = 15;");
+    expect(handler).toContain("const FLOW_EXECUTION_CACHE_VERSION = 16;");
     expect(handler).toContain("isCurrentFlowExecutionCache(parsed, FLOW_EXECUTION_CACHE_VERSION)");
   });
 

@@ -977,6 +977,10 @@ export const findUnreadableOverwriteTarget = (
     if (reason) {
       return `Data overwrites cannot be applied to ${where}: it could not be read (${reason}), so rebuilding it would drop all its rows.`;
     }
+    // The reader stores the header with every table it reads, so this is a safeguard: no header, no safe rebuild.
+    if (!packedFile.dbPreamble && getDBVersion(packedFile) && !packedFile.name.endsWith(".loc")) {
+      return `Data overwrites cannot be applied to ${where}: its header was not read, so it cannot be rebuilt.`;
+    }
   }
   return undefined;
 };
@@ -1051,10 +1055,9 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
             // }
           }
         }
-        if (newPackFile.guid) newPackFile.file_size += newPackFile.guid.length + 4 + 2;
-        if (newPackFile.version) newPackFile.file_size += 8;
-        newPackFile.file_size += 1; // marker after guid and version
-        newPackFile.file_size += 4; // entry count
+        // The table's own header bytes (guid/version markers and flag byte) are written back unchanged, then the count.
+        newPackFile.dbPreamble = packedFile.dbPreamble;
+        newPackFile.file_size += (packedFile.dbPreamble?.length ?? 0) + 4;
         console.log("ORIGINAL PACK file_size is:", packedFile.file_size);
         console.log("NEW PACK file_size is:", newPackFile.file_size);
         newPackFile.entryCount = clonedTableData.length;
@@ -1172,26 +1175,10 @@ export const writeCopyPack = async (
       let data: Buffer | undefined;
       const fileToReplaceWith = packFilesToAdd.find((packFileToAdd) => packFileToAdd.name == packFile.name);
       if (fileToReplaceWith && fileToReplaceWith.schemaFields) {
-        if (fileToReplaceWith.guid) {
-          const view = new DataView(new ArrayBuffer(2));
-          console.log("GUID LENGTS IS", fileToReplaceWith.guid.length / 2);
-          view.setInt16(0, fileToReplaceWith.guid.length / 2, true);
-          await outFile.write(Buffer.from([0xfd, 0xfe, 0xfc, 0xff]));
-          await outFile.write(Buffer.from(view.buffer));
-          await outFile.write(Buffer.from(fileToReplaceWith.guid, "utf8"));
-        }
-        if (fileToReplaceWith.version) {
-          await outFile.write(Buffer.from([0xfc, 0xfd, 0xfe, 0xff]));
-          await outFile.writeInt32(fileToReplaceWith.version);
-        }
-        if (fileToReplaceWith.guid || fileToReplaceWith.version) {
-          // marker after guid and version
-          const view = new DataView(new ArrayBuffer(1));
-          view.setUint8(0, 1);
-          await outFile.write(Buffer.from(view.buffer));
-        }
-        if (fileToReplaceWith.entryCount != undefined) {
-          await outFile.writeInt32(fileToReplaceWith.entryCount);
+        // Only a rebuilt DB table carries a preamble; it already holds any guid/version markers and the flag byte.
+        if (fileToReplaceWith.dbPreamble) {
+          await outFile.write(fileToReplaceWith.dbPreamble);
+          await outFile.writeInt32(fileToReplaceWith.entryCount ?? 0);
         }
         console.log("fileToReplaceWith IS:", fileToReplaceWith.name);
         console.log("fileToReplaceWith IS:", fileToReplaceWith);

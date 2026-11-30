@@ -3481,6 +3481,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     byGame: Partial<Record<SupportedGames, FlowExecutionCacheEntry>>;
   }
   const FLOW_EXECUTION_CACHE_FILE = "flow-execution-cache.bin";
+  // 16: older results may come from overwrite packs whose rebuilt tables lost their original header bytes (a table with no
+  // guid and version 0 or none was one byte short, shifting every later file in the pack).
   // 15: older results may come from overwrite packs rebuilt from partly read tables (they silently dropped the unread
   // rows); such launches now stop. Flow outputs after a refused partial save are also decided differently.
   // 13: ONNX key reuse now keeps unshared linked keys by default.
@@ -3492,7 +3494,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // 7: automatic flow execution uses saved pack content only; also invalidate v6 entries that included staged data.
   // 5: replacement outputs retain the source pack name; older cached outputs may use the Save
   // Changes node's configured name instead.
-  const FLOW_EXECUTION_CACHE_VERSION = 15;
+  const FLOW_EXECUTION_CACHE_VERSION = 16;
   let flowExecutionCache: FlowExecutionCache | null = null;
   const loadFlowExecutionCache = async (): Promise<FlowExecutionCache> => {
     if (flowExecutionCache !== null) return flowExecutionCache;
