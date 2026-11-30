@@ -894,7 +894,6 @@ impl Run<'_> {
         let is_memory = args.destination == DbCloneDestination::Memory;
         rep.progress("localizing", Some("Building localization rows"), None, None);
         let sources = DbCloneLocalizationSources {
-            game: args.game.clone(),
             vanilla_pack_path: loc_path,
             vanilla_cache_path: args.vanilla_loc_cache_path.clone(),
             selected_pack_path: (!is_current_pack_data_pack).then(|| args.pack_path.clone()),

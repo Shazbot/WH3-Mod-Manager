@@ -1,58 +1,33 @@
 //! DB Clone rewrite rules: renames, reference propagation and row dedupe.
 use std::collections::{HashMap, HashSet};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::error::CommandError;
 use crate::pack_view::{JsText, JsTextOwned};
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneRename {
     pub table_name: String,
     pub column_name: String,
-    #[specta(type = String)]
     pub original: JsTextOwned,
-    #[specta(type = String)]
     pub replacement: JsTextOwned,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRewriteRowsArgs {
-    pub table_name: String,
-    pub files: Vec<DbCloneRewriteFile>,
-    pub renames: Vec<DbCloneRename>,
-    pub seen_identities: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRewriteFile {
-    pub columns: Vec<String>,
-    pub references: Vec<Option<[String; 2]>>,
-    pub identity_columns: Vec<String>,
-    #[specta(type = Vec<Vec<String>>)]
-    pub rows: Vec<Vec<JsTextOwned>>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRowChange {
-    #[specta(type = u32)]
+/// A cell changed by a clone pass, retained as an internal value between the two passes.
+#[derive(Debug, Clone)]
+pub(crate) struct DbCloneRowChange {
     pub column_index: usize,
-    #[specta(type = String)]
     pub value: JsTextOwned,
     pub propagated: bool,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRowRewrite {
-    #[specta(type = u32)]
+/// Changes for one source row, including its identity when it is the first matching row.
+#[derive(Debug, Clone)]
+pub(crate) struct DbCloneRowRewrite {
     pub row_index: usize,
     pub changes: Vec<DbCloneRowChange>,
-    /// A duplicate still carries changes for cross-pass propagation, but contributes no output row.
     pub source_identity: Option<String>,
 }
 
@@ -131,18 +106,4 @@ pub(crate) fn rewrite_file<R: CellRow>(
         rewrites.push(DbCloneRowRewrite { row_index, changes, source_identity });
     }
     Ok(rewrites)
-}
-
-/// The wire form of [`rewrite_file`]: every file of one table, with one `seen` set across the files.
-pub(crate) fn rewrite_rows(args: DbCloneRewriteRowsArgs) -> Result<Vec<Vec<DbCloneRowRewrite>>, CommandError> {
-    let index = RenameIndex::new(&args.renames);
-    let mut seen: HashSet<_> = args.seen_identities.iter().cloned().collect();
-    args.files.iter().map(|file| {
-        let shape = FileShape {
-            columns: file.columns.iter().map(String::as_str).collect(),
-            references: file.references.iter().map(|reference| reference.as_ref().map(|[table, column]| (table.as_str(), column.as_str()))).collect(),
-            identity_columns: file.identity_columns.iter().map(String::as_str).collect(),
-        };
-        rewrite_file(&args.table_name, &shape, &file.rows, &index, &mut seen)
-    }).collect()
 }

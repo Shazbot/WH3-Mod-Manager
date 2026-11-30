@@ -1,7 +1,6 @@
 //! DB Clone localisation: key planning, vanilla text lookup and loc table encoding.
 use std::collections::{HashMap, HashSet};
 
-use serde::{Deserialize, Serialize};
 use whmm_core::db::CellValue;
 use whmm_core::pack::PackGame;
 
@@ -11,38 +10,26 @@ use crate::pack_view::JsTextOwned;
 use crate::packs::{read_loc_table, OpenPack};
 use crate::vanilla_cache::loc_reader;
 
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneLocalizationKeysArgs {
-    pub files: Vec<DbCloneLocalizationFile>,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct DbCloneLocalizationFile {
     pub table_name: String,
     pub fields: Vec<String>,
     /// Ordered original/replacement pairs per key column, if the column has rewrites.
-    #[specta(type = Vec<Option<Vec<[String; 2]>>>)]
     pub key_column_rewrites: Vec<Option<Vec<[JsTextOwned; 2]>>>,
-    #[specta(type = Vec<Vec<String>>)]
     pub rows: Vec<Vec<JsTextOwned>>,
 }
 
-#[derive(Debug, Serialize, specta::Type)]
 pub struct DbCloneLocalizationKey {
-    #[specta(type = String)]
     pub output: JsTextOwned,
-    #[specta(type = String)]
     pub source: JsTextOwned,
 }
 
 /// Plans every output localisation key and the source key its text comes from.
 pub(crate) fn plan_db_clone_localization(
-    args: DbCloneLocalizationKeysArgs,
+    files: Vec<DbCloneLocalizationFile>,
 ) -> Result<Vec<DbCloneLocalizationKey>, CommandError> {
     let mut output_keys = Vec::new();
     let mut source_keys = HashMap::new();
-    for file in args.files {
+    for file in files {
         let table = file
             .table_name
             .rsplit_once("_tables")
@@ -102,28 +89,10 @@ pub(crate) fn plan_db_clone_localization(
         .collect())
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct DbCloneLocalizationSources {
-    pub game: String,
     pub vanilla_pack_path: String,
     pub vanilla_cache_path: Option<String>,
     pub selected_pack_path: Option<String>,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneLocalizationTextsArgs {
-    #[serde(flatten)]
-    pub sources: DbCloneLocalizationSources,
-    #[specta(type = Vec<String>)]
-    pub keys: Vec<JsTextOwned>,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-pub struct DbCloneLocalizationTexts {
-    /// Null when the vanilla localization source is unavailable.
-    #[specta(type = Option<Vec<String>>)]
-    pub texts: Option<Vec<JsTextOwned>>,
 }
 
 fn fill_db_clone_localization(
@@ -211,23 +180,6 @@ pub(crate) fn lookup_db_clone_localization<'a>(
     ))
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneEncodeLocalizationArgs {
-    #[specta(type = Vec<[String; 2]>)]
-    pub rows: Vec<[JsTextOwned; 2]>,
-    pub include_cell_offsets: bool,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneEncodedLocalization {
-    pub bytes_base64: String,
-    /// Byte offsets of the key, text, tooltip, and end of each row.
-    #[specta(type = Vec<[u32; 4]>)]
-    pub row_cell_offsets: Vec<[usize; 4]>,
-}
-
 /// An encoded loc table with its optional per-row cell offsets (key, text, tooltip, end).
 pub(crate) struct EncodedLocalization {
     pub bytes: Vec<u8>,
@@ -274,23 +226,6 @@ pub(crate) fn encode_db_clone_localization(
     })
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneBuildLocalizationArgs {
-    pub files: Vec<DbCloneLocalizationFile>,
-    pub sources: DbCloneLocalizationSources,
-    pub include_preview_rows: bool,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneBuiltLocalization {
-    /// Null when the vanilla localization source is unavailable.
-    pub encoded: Option<DbCloneEncodedLocalization>,
-    #[specta(type = Vec<[String; 2]>)]
-    pub preview_rows: Vec<[JsTextOwned; 2]>,
-}
-
 /// A built localisation table: the encoded loc file (None when the vanilla source is unavailable) and, when asked,
 /// the `(key, text)` rows it was built from.
 pub(crate) struct BuiltLocalization {
@@ -306,7 +241,7 @@ pub(crate) fn build_localization(
     sources: &DbCloneLocalizationSources,
     include_preview_rows: bool,
 ) -> Result<BuiltLocalization, CommandError> {
-    let keys = plan_db_clone_localization(DbCloneLocalizationKeysArgs { files })?;
+    let keys = plan_db_clone_localization(files)?;
     let Some(texts) = lookup_db_clone_localization(
         shared,
         game,

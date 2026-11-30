@@ -8,7 +8,6 @@ import { compress } from "../../src/native/zstd";
 import { serializeDbTable, serializePackFileDataToBuffer } from "../../src/packCore/dbCodec";
 import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
-import { getVanillaLocCacheFilePath } from "../../src/vanillaLocCache/identity";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -412,59 +411,6 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           bytesBase64: expectedLocBytes.toString("base64"),
         });
 
-        const lookup = {
-          game: "wh3",
-          vanillaPackPath: vanillaPath,
-          vanillaCachePath: path.join(dir, "missing-cache.bin"),
-          selectedPackPath: source,
-          keys: [labelKey, blankKey, "missing", labelKey, modSurrogateKey],
-        };
-        expect(await commands.dbCloneLocalizationTexts(lookup)).toEqual({
-          texts: [originalLabel, "", "", originalLabel, "Mod \ud800"],
-        });
-        expect(await commands.dbCloneLocalizationTexts({ ...lookup, selectedPackPath: null })).toEqual({
-          texts: [originalLabel, "Vanilla text", "", originalLabel, ""],
-        });
-        const missingVanillaPath = path.join(dir, "missing-vanilla.pack");
-        expect(await commands.dbCloneLocalizationTexts({ ...lookup, vanillaPackPath: missingVanillaPath })).toEqual({
-          texts: null,
-        });
-        expect(
-          await commands.dbCloneLocalizationTexts({
-            ...lookup,
-            vanillaPackPath: missingVanillaPath,
-            vanillaCachePath: getVanillaLocCacheFilePath(state.userData, "wh3", [vanillaPath]),
-            keys: [labelKey, blankKey, vanillaSurrogatePairKey],
-          }),
-        ).toEqual({ texts: [originalLabel, "", "Vanilla UTF-16 key"] });
-
-        const buildArgs = {
-          files: [
-            {
-              tableName: cloneTable.dbName,
-              fields: ["label", "blank"],
-              keyColumnRewrites: [[["row_0", "renamed"]] as [string, string][]],
-              rows: [["renamed"]],
-            },
-          ],
-          sources: {
-            game: "wh3",
-            vanillaPackPath: vanillaPath,
-            vanillaCachePath: null,
-            selectedPackPath: source,
-          },
-          includePreviewRows: false,
-        };
-        expect(await commands.dbCloneBuildLocalization(buildArgs)).toEqual({
-          encoded: { bytesBase64: expectedLocBytes.toString("base64"), rowCellOffsets: [] },
-          previewRows: [],
-        });
-        expect(
-          await commands.dbCloneBuildLocalization({
-            ...buildArgs,
-            sources: { ...buildArgs.sources, vanillaPackPath: missingVanillaPath },
-          }),
-        ).toEqual({ encoded: null, previewRows: [] });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();

@@ -2,28 +2,14 @@
 use std::collections::{hash_map::RandomState, HashSet};
 use std::hash::BuildHasher;
 
-use serde::{Deserialize, Serialize};
 use whmm_core::db::{CellValue, FieldType};
 use whmm_features::input::cell_text;
 
 use crate::error::CommandError;
-use crate::pack_view::JsTextOwned;
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneAllocateIdsArgs {
-    pub table_name: String,
-    pub column_name: String,
-    pub field_types: Vec<String>,
-    #[specta(type = Vec<String>)]
-    pub occupied: Vec<JsTextOwned>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct DbCloneAllocatedId {
     pub value: String,
-    pub collision_key: String,
 }
 
 pub(crate) fn numeric_id_key(value: &str) -> &str {
@@ -33,15 +19,6 @@ pub(crate) fn numeric_id_key(value: &str) -> &str {
     } else {
         integer
     }
-}
-
-/// One random unused value per field type, reserving each GUI-resolved key.
-pub(crate) fn allocate_db_clone_ids(
-    args: DbCloneAllocateIdsArgs,
-) -> Result<Vec<DbCloneAllocatedId>, CommandError> {
-    let mut occupied = occupied_keys(args.occupied.iter().map(|value| value.0.as_slice()));
-    let field_types: Vec<_> = args.field_types.iter().map(|name| FieldType::from_name(name)).collect();
-    allocate_ids(&args.table_name, &args.column_name, &field_types, &mut occupied)
 }
 
 /// The collision keys of GUI-resolved values: values with lone surrogates cannot collide with a number.
@@ -100,7 +77,6 @@ pub(crate) fn allocate_ids(
                 if occupied.insert(collision_key.clone()) {
                     return Ok(DbCloneAllocatedId {
                         value: value.to_string(),
-                        collision_key,
                     });
                 }
             }

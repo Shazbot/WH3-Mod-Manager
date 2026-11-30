@@ -183,6 +183,7 @@ const loadFresh = async (e: Env, allVanillaPackNames: string[]): Promise<Loaded>
   const dbClone = await import("../src/DBClone");
   const packFile = await import("../src/packCore/packFile");
   const dbCodec = await import("../src/packCore/dbCodec");
+  const serializer = await import("../src/packFileSerializer");
   let backendRelease = () => undefined as unknown;
   try {
     const main = await import("../src/backend/main");
@@ -190,7 +191,7 @@ const loadFresh = async (e: Env, allVanillaPackNames: string[]): Promise<Loaded>
   } catch {
     // The reference has no addon backend module requirement.
   }
-  return { appData, dbClone, schema, native: { packFile, dbCodec }, release: () => backendRelease() };
+  return { appData, dbClone, schema, native: { packFile, dbCodec, serializer }, release: () => backendRelease() };
 };
 
 // -- case planning (reference side) -----------------------------------------------------------------------------------
@@ -764,14 +765,28 @@ describeFidelity("DB Clone full-clone parity on real data", () => {
         stats.cases++;
         const occupied = occupiedCache.get(id) ?? new Map<string, Set<string>>();
         occupiedCache.set(id, occupied);
-        const main = await import("../src/backend/main");
-        const commands = main.createMainCommands();
-        const { getSchemaFilePath } = await import("../src/schema");
-        for (const table of Object.keys(loaded.schema.gameToTablesWithNumericIds.wh3)) {
+        const numericIdColumns = Object.entries(loaded.schema.gameToTablesWithNumericIds.wh3) as [string, string][];
+        const numericTables = numericIdColumns.map(([table]) => `db\\${table}\\`);
+        const sourcePacks = await Promise.all([plan.sourcePath, ...e.vanillaPaths].map((packPath) =>
+          loaded.native.serializer.readPack(packPath, { skipVanillaIndexCache: true, tablesToRead: numericTables }),
+        ));
+        for (const [table, column] of numericIdColumns) {
           if (occupied.has(table)) continue;
-          const column = loaded.schema.gameToTablesWithNumericIds.wh3[table];
-          const values = await commands.dbCloneColumnValues({ packPaths: [plan.sourcePath, ...e.vanillaPaths], game: "wh3", schemaPath: getSchemaFilePath("wh3"), tableName: table, columnName: column });
-          occupied.set(table, new Set(values.values.map((v: string) => v.replace(/\.000$/, ""))));
+          const values: string[] = [];
+          const prefix = `db\\${table}\\`;
+          for (const pack of sourcePacks) {
+            for (const packedFile of pack.packedFiles.filter((entry: any) => entry.name.startsWith(prefix))) {
+              const dbVersion = loaded.native.serializer.getDBVersion(packedFile);
+              const columnIndex = dbVersion?.fields.findIndex((field: any) => field.name === column) ?? -1;
+              if (columnIndex < 0) continue;
+              const rows = loaded.native.serializer.chunkSchemaIntoRows(packedFile.schemaFields ?? [], dbVersion);
+              for (const row of rows) {
+                const cell = row[columnIndex];
+                if (cell) values.push(String(loaded.native.serializer.resolveKeyValue(dbVersion.fields[columnIndex].field_type, cell.fields)));
+              }
+            }
+          }
+          occupied.set(table, new Set(values.map((value) => value.replace(/\.000$/, ""))));
         }
         runs.forEach((neu, index) => {
           compareRun(id, refRuns![index], neu);

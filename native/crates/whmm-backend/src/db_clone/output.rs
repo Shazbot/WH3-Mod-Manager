@@ -2,42 +2,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
-use whmm_core::db::{CellValue, DbError, FieldType};
+use whmm_core::db::{CellValue, FieldType};
 use whmm_core::pack::PackGame;
 use whmm_core::pack_write::{compare_packed_file_names, PackSaveError, PackWriteEntry, RewriteOptions, write_pack_gui_as};
 
 use crate::backend::Shared;
 use crate::error::CommandError;
-use crate::pack_view::JsTextOwned;
 use crate::packs::{stamp_of, writer_error, OpenPack};
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneFile {
-    pub name: String,
-    pub bytes_base64: String,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneDbFile {
-    pub name: String,
-    pub version: Option<i32>,
-    pub row_count: u32,
-    /// Encoded cell bytes in row order, without a table header.
-    pub cells_base64: String,
-}
-
-impl DbCloneDbFile {
-    /// The wire form to bytes: header first, then the base64 cells, so a bad header is reported before bad cells.
-    pub(super) fn into_payload(self) -> Result<(String, Vec<u8>), CommandError> {
-        let invalid = |error: DbError| CommandError::invalid_args(error.to_string());
-        let mut bytes = db_header_bytes(self.version, self.row_count as usize)?;
-        bytes.extend(whmm_core::db::base64_decode(&self.cells_base64).map_err(invalid)?);
-        Ok((self.name, bytes))
-    }
-}
 
 /// The table header of an output DB file with `row_count` rows.
 pub(crate) fn db_header_bytes(version: Option<i32>, row_count: usize) -> Result<Vec<u8>, CommandError> {
@@ -63,51 +34,20 @@ pub(crate) fn db_file_payload<'a>(
     Ok((name, bytes))
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct DbCloneOutputBatch {
     pub name: String,
     pub version: Option<i32>,
     pub column_count: u32,
-    #[specta(type = u32)]
     pub cell_count: usize,
-    #[specta(type = u32)]
     pub cell_bytes: usize,
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneGroupOutputArgs {
-    pub batches: Vec<DbCloneOutputBatch>,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct DbCloneOutputGroup {
-    #[specta(type = Vec<u32>)]
     pub batch_indexes: Vec<usize>,
-    #[specta(type = u32)]
     pub file_size: usize,
-    #[specta(type = u32)]
     pub row_count: usize,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneCellEdit {
-    pub field_type: String,
-    /// Numeric strings have already undergone the GUI's JavaScript coercion and wrapping.
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-pub struct DbCloneEncodeCellsArgs {
-    pub cells: Vec<DbCloneCellEdit>,
-}
-
-/// The encoded bytes of one cell.
-pub(crate) fn encode_cell(cell: DbCloneCellEdit) -> Result<Vec<u8>, CommandError> {
-    encode_cell_text(&FieldType::from_name(&cell.field_type), &cell.value.0)
 }
 
 /// The encoded bytes of a cell of type `field` holding `value`.
@@ -135,18 +75,6 @@ pub(crate) fn encode_cell_text(field: &FieldType, value: &[u16]) -> Result<Vec<u
     whmm_core::db::serialize_cell(field, &value, &mut bytes)
         .map_err(|error| CommandError::invalid_args(error.to_string()))?;
     Ok(bytes)
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneWriteArgs {
-    pub path: String,
-    pub game: String,
-    pub append: bool,
-    #[serde(default)]
-    #[specta(optional)]
-    pub db_files: Vec<DbCloneDbFile>,
-    pub files: Vec<DbCloneFile>,
 }
 
 /// Groups output batches by table name in first-seen order; batches without cells are skipped.

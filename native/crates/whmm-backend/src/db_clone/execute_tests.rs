@@ -717,6 +717,64 @@ fn an_explicit_empty_text_in_the_mod_wins_and_a_missing_loc_pack_is_an_error_wit
 }
 
 #[test]
+fn localization_cache_hits_use_selected_precedence_and_bad_cache_falls_back_to_pack() {
+    let fx = loc_fixture(
+        "loc-cache-lookup",
+        &[
+            ("a_title_alpha", "Vanilla alpha"),
+            ("a_title_cached", "Cache text"),
+            ("a_title_blank", "Vanilla blank"),
+        ],
+        vec![entry("text\\db\\mod.loc", loc_file(&[("a_title_alpha", "Mod alpha"), ("a_title_blank", "")]))],
+    );
+    let vanilla_path = fx.data_file("local_en.pack");
+    let cache_path = fx.dir.join("vanilla.loccache");
+    let cache = whmm_core::vanilla_loc_cache::build_vanilla_loc_cache(
+        PackGame::Wh3,
+        &[whmm_core::vanilla_loc_cache::LocPackSpec {
+            path: vanilla_path.clone(),
+            entries: vec!["text\\db\\vanilla.loc".to_string()],
+        }],
+        Some(1),
+        &std::sync::atomic::AtomicBool::new(false),
+    ).unwrap();
+    std::fs::write(&cache_path, cache.bytes).unwrap();
+
+    let keys: Vec<Vec<u16>> = ["a_title_alpha", "a_title_blank", "a_title_cached", "missing"]
+        .into_iter().map(|key| key.encode_utf16().collect()).collect();
+    let sources = super::localization::DbCloneLocalizationSources {
+        // A valid cache is usable without opening the vanilla pack.
+        vanilla_pack_path: fx.data_file("missing-localization.pack"),
+        vanilla_cache_path: Some(cache_path.to_string_lossy().into_owned()),
+        selected_pack_path: Some(fx.pack.clone()),
+    };
+    let selected = super::localization::lookup_db_clone_localization(
+        &fx.b.shared,
+        PackGame::Wh3,
+        &sources,
+        keys.iter().map(Vec::as_slice),
+    ).unwrap().unwrap();
+    assert_eq!(selected.iter().map(|text| String::from_utf16(&text.0).unwrap()).collect::<Vec<_>>(),
+        ["Mod alpha", "", "Cache text", ""]);
+
+    let corrupt_cache = fx.dir.join("corrupt.loccache");
+    std::fs::write(&corrupt_cache, b"not a cache").unwrap();
+    let fallback_sources = super::localization::DbCloneLocalizationSources {
+        vanilla_pack_path: vanilla_path,
+        vanilla_cache_path: Some(corrupt_cache.to_string_lossy().into_owned()),
+        selected_pack_path: None,
+    };
+    let fallback = super::localization::lookup_db_clone_localization(
+        &fx.b.shared,
+        PackGame::Wh3,
+        &fallback_sources,
+        keys.iter().map(Vec::as_slice),
+    ).unwrap().unwrap();
+    assert_eq!(fallback.iter().map(|text| String::from_utf16(&text.0).unwrap()).collect::<Vec<_>>(),
+        ["Vanilla alpha", "Vanilla blank", "Cache text", ""]);
+}
+
+#[test]
 fn an_out_of_range_localization_key_column_is_an_error() {
     let fx = loc_fixture("loc-range", &[], vec![entry("db\\h_tables\\data__", table(&[vec![s8("h1")]]))]);
     let nodes = vec![n("h_tables", "key", "h1", false, None)];

@@ -110,61 +110,6 @@ pub struct DbCloneForwardRows {
     pub rows: Vec<DbCloneForwardRow>,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSelection {
-    pub column_name: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceRowsArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub selection: Vec<DbCloneSelection>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceCell {
-    pub column_name: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-    pub bytes_base64: String,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceFile {
-    pub file_name: String,
-    pub version: Option<i32>,
-    pub table_schema: String,
-    pub rows: Vec<Vec<DbCloneSourceCell>>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneColumnValuesArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub column_name: String,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneColumnValues {
-    #[specta(type = Vec<String>)]
-    pub values: Vec<JsTextOwned>,
-}
-
 fn resolved_units(value: &CellValue, data: &TableData, cell_start: usize) -> Vec<u16> {
     match crate::pack_view::resolved_key_value(value, Some((&data.buf, cell_start))) {
         crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect(),
@@ -252,7 +197,6 @@ pub(crate) struct SourceCell {
 /// The selected rows of one physical table file and the position (in `ViewSchema::tables[table]`) of the schema
 /// version they were parsed with.
 pub(crate) struct SourceFile {
-    pub file_name: String,
     pub version: Option<i32>,
     pub version_index: usize,
     pub rows: Vec<Vec<SourceCell>>,
@@ -306,7 +250,7 @@ pub(crate) fn source_rows(
             }).collect::<Vec<_>>();
             if !rows.is_empty() {
                 result.push(SourceFile {
-                    file_name: entry.name.clone(), version: data.version, version_index, rows,
+                    version: data.version, version_index, rows,
                 });
             }
         }

@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use whmm_core::db::CellValue;
+use whmm_core::pack::PackGame;
 
 use crate::pack_view::{JsTextOwned, TableData};
 use crate::packs::tests::{backend, build_pack, call, schema_file, temp_dir, things, Entry};
@@ -64,8 +65,8 @@ async fn db_clone_reverse_refs_preserves_pack_order_deduplicates_and_reopens_sta
     let _ = std::fs::remove_dir_all(dir);
 }
 
-#[tokio::test]
-async fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value_order() {
+#[test]
+fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value_order() {
     let dir = temp_dir("db-clone-source-rows");
     let schema = schema_file(&dir);
     let selected_path = dir.join("selected.pack");
@@ -89,34 +90,64 @@ async fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value
     let selected_path = selected_path.to_string_lossy().into_owned();
     let vanilla_path = vanilla_path.to_string_lossy().into_owned();
     let b = backend();
+    let paths = vec![selected_path.clone(), vanilla_path];
+    let duplicate: Vec<u16> = "duplicate".encode_utf16().collect();
+    let one: Vec<u16> = "1".encode_utf16().collect();
+    let selection = [("key", duplicate.as_slice()), ("n", one.as_slice())];
 
-    let rows = call(&b, "db_clone_source_rows", json!({
-        "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-        "tableName": "things_tables", "selection": [
-            {"columnName": "key", "value": "duplicate"}, {"columnName": "n", "value": "1"}
-        ]
-    })).await.unwrap();
-    assert_eq!(rows.as_array().unwrap().iter().map(|file| file["fileName"].as_str().unwrap()).collect::<Vec<_>>(), vec![
-        "db\\things_tables\\data__", "db\\things_tables\\data__2", "db\\things_tables\\data__"
-    ]);
-    assert_eq!(rows[0]["rows"].as_array().unwrap().len(), 2, "a row matching multiple selected values is returned once");
-    let key_bytes = whmm_core::db::base64_decode(rows[0]["rows"][0][0]["bytesBase64"].as_str().unwrap()).unwrap();
-    assert_eq!(key_bytes, [9, 0, b'm', b'o', b'd', b'_', b'f', b'i', b'r', b's', b't']);
-    assert!(rows[0]["tableSchema"].as_str().unwrap().contains("\"name\":\"key\""));
+    let rows = super::source::source_rows(&b.shared, PackGame::Wh3, &paths, &schema, "things_tables", &selection).unwrap();
+    let encountered: Vec<_> = rows.iter().flat_map(|file| file.rows.iter())
+        .map(|row| String::from_utf16(&row[0].value.0).unwrap()).collect();
+    assert_eq!(encountered, ["mod_first", "duplicate", "mod_second_file", "duplicate", "vanilla_last"]);
+    assert_eq!(rows[0].rows.len(), 2, "a row matching multiple selected values is returned once");
+    assert_eq!(rows[0].rows[0][0].bytes, [9, 0, b'm', b'o', b'd', b'_', b'f', b'i', b'r', b's', b't']);
+    assert_eq!(String::from_utf16(&rows[0].rows[0][0].value.0).unwrap(), "mod_first");
 
-    let values = call(&b, "db_clone_column_values", json!({
-        "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-        "tableName": "things_tables", "columnName": "key"
-    })).await.unwrap();
-    assert_eq!(values, json!({"values": ["mod_first", "duplicate", "mod_second_file", "vanilla_last"]}));
+    let values = super::source::column_values(&b.shared, PackGame::Wh3, &paths, &schema, "things_tables", "key").unwrap();
+    assert_eq!(values.iter().map(|value| String::from_utf16(&value.0).unwrap()).collect::<Vec<_>>(),
+        vec!["mod_first", "duplicate", "mod_second_file", "vanilla_last"]);
 
-    // Use JSON text so the lone surrogate survives the JS-compatible UTF-16 decoder.
-    let unicode_args = format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","selection":[{{"columnName":"text","value":"\ud800"}}]}}"#, selected_path, schema);
-    let unicode_rows = b.call("db_clone_source_rows", &unicode_args, None).await.unwrap();
-    assert!(unicode_rows.contains(r#""value":"\ud800""#));
-    assert!(unicode_rows.contains(r#""bytesBase64":"AQAA2A==""#));
-    let unicode_values = b.call("db_clone_column_values", &format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","columnName":"text"}}"#, selected_path, schema), None).await.unwrap();
-    assert!(unicode_values.contains(r#""values":["\ud800"]"#));
+    let unicode_path = vec![selected_path];
+    let lone_surrogate = [0xd800];
+    let unicode_selection = [("text", lone_surrogate.as_slice())];
+    let unicode_rows = super::source::source_rows(&b.shared, PackGame::Wh3, &unicode_path, &schema, "unicode_tables", &unicode_selection).unwrap();
+    assert_eq!(unicode_rows[0].rows[0][0].value.0, lone_surrogate);
+    assert_eq!(unicode_rows[0].rows[0][0].bytes, [1, 0, 0, 0xd8]);
+    let unicode_values = super::source::column_values(&b.shared, PackGame::Wh3, &unicode_path, &schema, "unicode_tables", "text").unwrap();
+    assert_eq!(unicode_values[0].0, lone_surrogate);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+
+#[tokio::test]
+async fn db_clone_failed_append_keeps_destination_bytes_and_viewer_staging() {
+    let dir = temp_dir("db-clone-failed-append");
+    let path = dir.join("target.pack");
+    let original = build_pack(&[Entry { name: "existing.bin", payload: b"original".to_vec() }]);
+    std::fs::write(&path, &original).unwrap();
+    let backend = backend();
+    let path = path.to_string_lossy().into_owned();
+    let stage = json!({"path": path, "game": "wh3", "operations": [
+        {"kind": "upsertText", "name": "script\\pending.lua", "text": "pending"}
+    ]});
+    backend.call("pack_stage", &stage.to_string(), None).await.unwrap();
+
+    let result = super::output::write_output(
+        &backend.shared,
+        PackGame::Wh3,
+        &path,
+        true,
+        [
+            Ok(("new.bin".to_string(), b"new payload".to_vec())),
+            Err(crate::error::CommandError::invalid_args("raw entry unavailable")),
+        ].into_iter(),
+    );
+    assert!(result.is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+
+    let staged = backend.call("pack_stage", &json!({"path": path, "game": "wh3", "operations": []}).to_string(), None).await.unwrap();
+    let staged: Value = serde_json::from_str(&staged).unwrap();
+    assert_eq!(staged["upserts"][0]["name"], "script\\pending.lua");
     let _ = std::fs::remove_dir_all(dir);
 }
 

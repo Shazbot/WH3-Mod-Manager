@@ -695,73 +695,7 @@ export type Culture = {
 	name: string,
 };
 
-export type DbCloneAllocateIdsArgs = {
-	tableName: string,
-	columnName: string,
-	fieldTypes: string[],
-	occupied: string[],
-};
-
-export type DbCloneAllocatedId = {
-	value: string,
-	collisionKey: string,
-};
-
-export type DbCloneBuildLocalizationArgs = {
-	files: DbCloneLocalizationFile[],
-	sources: DbCloneLocalizationSources,
-	includePreviewRows: boolean,
-};
-
-export type DbCloneBuiltLocalization = {
-	/**  Null when the vanilla localization source is unavailable. */
-	encoded: DbCloneEncodedLocalization | null,
-	previewRows: ([string, string])[],
-};
-
-export type DbCloneCellEdit = {
-	fieldType: string,
-	/**  Numeric strings have already undergone the GUI's JavaScript coercion and wrapping. */
-	value: string,
-};
-
-export type DbCloneColumnValues = {
-	values: string[],
-};
-
-export type DbCloneColumnValuesArgs = {
-	/**  Ordered selected pack followed by routed vanilla pack paths. */
-	packPaths: string[],
-	game: string,
-	schemaPath: string,
-	tableName: string,
-	columnName: string,
-};
-
-export type DbCloneDbFile = {
-	name: string,
-	version: number | null,
-	rowCount: number,
-	/**  Encoded cell bytes in row order, without a table header. */
-	cellsBase64: string,
-};
-
 export type DbCloneDestination = "pack" | "memory";
-
-export type DbCloneEncodeCellsArgs = {
-	cells: DbCloneCellEdit[],
-};
-
-export type DbCloneEncodeLocalizationArgs = {
-	rows: ([string, string])[],
-	includeCellOffsets: boolean,
-};
-
-export type DbCloneEncodedLocalization = {
-	bytesBase64: string,
-	/**  Byte offsets of the key, text, tooltip, and end of each row. */
-	rowCellOffsets: ([number, number, number, number])[],
-};
 
 export type DbCloneExecuteArgs = {
 	packPath: string,
@@ -798,11 +732,6 @@ export type DbCloneExecuteResult = {
 	outputPackPath?: string | null,
 	/**  The memory destination only: the DB files in group order, then the loc file. */
 	generatedFiles?: DbCloneGeneratedFile[] | null,
-};
-
-export type DbCloneFile = {
-	name: string,
-	bytesBase64: string,
 };
 
 export type DbCloneForwardCell = {
@@ -867,57 +796,6 @@ export type DbCloneGeneratedFile = {
 
 export type DbCloneGeneratedKind = "db" | "loc";
 
-export type DbCloneGroupOutputArgs = {
-	batches: DbCloneOutputBatch[],
-};
-
-export type DbCloneLocalizationFile = {
-	tableName: string,
-	fields: string[],
-	/**  Ordered original/replacement pairs per key column, if the column has rewrites. */
-	keyColumnRewrites: (([string, string])[] | null)[],
-	rows: string[][],
-};
-
-export type DbCloneLocalizationKey = {
-	output: string,
-	source: string,
-};
-
-export type DbCloneLocalizationKeysArgs = {
-	files: DbCloneLocalizationFile[],
-};
-
-export type DbCloneLocalizationSources = {
-	game: string,
-	vanillaPackPath: string,
-	vanillaCachePath: string | null,
-	selectedPackPath: string | null,
-};
-
-export type DbCloneLocalizationTexts = {
-	/**  Null when the vanilla localization source is unavailable. */
-	texts: string[] | null,
-};
-
-export type DbCloneLocalizationTextsArgs = {
-	keys: string[],
-} & DbCloneLocalizationSources;
-
-export type DbCloneOutputBatch = {
-	name: string,
-	version: number | null,
-	columnCount: number,
-	cellCount: number,
-	cellBytes: number,
-};
-
-export type DbCloneOutputGroup = {
-	batchIndexes: number[],
-	fileSize: number,
-	rowCount: number,
-};
-
 /**  A non-terminal `DBDuplicationProgress`. `requestId` is the id of the command call. */
 export type DbCloneProgress = {
 	requestId: string | null,
@@ -926,13 +804,6 @@ export type DbCloneProgress = {
 	message?: string | null,
 	current?: number | null,
 	total?: number | null,
-};
-
-export type DbCloneRename = {
-	tableName: string,
-	columnName: string,
-	original: string,
-	replacement: string,
 };
 
 export type DbCloneReverseRef = {
@@ -951,33 +822,6 @@ export type DbCloneReverseRefsArgs = {
 	value: string,
 };
 
-export type DbCloneRewriteFile = {
-	columns: string[],
-	references: ([string, string] | null)[],
-	identityColumns: string[],
-	rows: string[][],
-};
-
-export type DbCloneRewriteRowsArgs = {
-	tableName: string,
-	files: DbCloneRewriteFile[],
-	renames: DbCloneRename[],
-	seenIdentities: string[],
-};
-
-export type DbCloneRowChange = {
-	columnIndex: number,
-	value: string,
-	propagated: boolean,
-};
-
-export type DbCloneRowRewrite = {
-	rowIndex: number,
-	changes: DbCloneRowChange[],
-	/**  A duplicate still carries changes for cross-pass propagation, but contributes no output row. */
-	sourceIdentity: string | null,
-};
-
 /**  An entry of `nodeNameToRef`: the node under the name that was looked up, without children. */
 export type DbCloneSelectedNode = {
 	/**  The key in `nodeNameToRef` (the node's own name is `name`). */
@@ -987,33 +831,6 @@ export type DbCloneSelectedNode = {
 	columnName: string,
 	value: string,
 	isIndirectRef: boolean,
-};
-
-export type DbCloneSelection = {
-	columnName: string,
-	value: string,
-};
-
-export type DbCloneSourceCell = {
-	columnName: string,
-	value: string,
-	bytesBase64: string,
-};
-
-export type DbCloneSourceFile = {
-	fileName: string,
-	version: number | null,
-	tableSchema: string,
-	rows: DbCloneSourceCell[][],
-};
-
-export type DbCloneSourceRowsArgs = {
-	/**  Ordered selected pack followed by routed vanilla pack paths. */
-	packPaths: string[],
-	game: string,
-	schemaPath: string,
-	tableName: string,
-	selection: DbCloneSelection[],
 };
 
 export type DbCloneStatus = "done" | "error" | "canceled";
@@ -1030,14 +847,6 @@ export type DbCloneTreeNode = {
 	isIndirectRef: boolean,
 	/**  Index of the parent in the list, which must come before this node; null for a root. */
 	parent: number | null,
-};
-
-export type DbCloneWriteArgs = {
-	path: string,
-	game: string,
-	append: boolean,
-	dbFiles?: DbCloneDbFile[],
-	files: DbCloneFile[],
 };
 
 export type DbFieldView = {
@@ -3039,20 +2848,9 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
-  "db_clone_allocate_ids",
-  "db_clone_build_localization",
-  "db_clone_column_values",
-  "db_clone_encode_cells",
-  "db_clone_encode_localization",
   "db_clone_execute",
   "db_clone_forward_rows",
-  "db_clone_group_output",
-  "db_clone_localization_keys",
-  "db_clone_localization_texts",
   "db_clone_reverse_refs",
-  "db_clone_rewrite_rows",
-  "db_clone_source_rows",
-  "db_clone_write",
   "dev_ticker",
   "esf_map",
   "esf_map_build",
@@ -3122,20 +2920,9 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
-  dbCloneAllocateIds(args: DbCloneAllocateIdsArgs, requestId?: string): Promise<DbCloneAllocatedId[]>;
-  dbCloneBuildLocalization(args: DbCloneBuildLocalizationArgs, requestId?: string): Promise<DbCloneBuiltLocalization>;
-  dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
-  dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
-  dbCloneEncodeLocalization(args: DbCloneEncodeLocalizationArgs, requestId?: string): Promise<DbCloneEncodedLocalization>;
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
-  dbCloneGroupOutput(args: DbCloneGroupOutputArgs, requestId?: string): Promise<DbCloneOutputGroup[]>;
-  dbCloneLocalizationKeys(args: DbCloneLocalizationKeysArgs, requestId?: string): Promise<DbCloneLocalizationKey[]>;
-  dbCloneLocalizationTexts(args: DbCloneLocalizationTextsArgs, requestId?: string): Promise<DbCloneLocalizationTexts>;
   dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
-  dbCloneRewriteRows(args: DbCloneRewriteRowsArgs, requestId?: string): Promise<DbCloneRowRewrite[][]>;
-  dbCloneSourceRows(args: DbCloneSourceRowsArgs, requestId?: string): Promise<DbCloneSourceFile[]>;
-  dbCloneWrite(args: DbCloneWriteArgs, requestId?: string): Promise<null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
@@ -3215,34 +3002,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
-  dbCloneAllocateIds: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_allocate_ids", JSON.stringify(args), requestId)) as DbCloneAllocatedId[],
-  dbCloneBuildLocalization: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_build_localization", JSON.stringify(args), requestId)) as DbCloneBuiltLocalization,
-  dbCloneColumnValues: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_column_values", JSON.stringify(args), requestId)) as DbCloneColumnValues,
-  dbCloneEncodeCells: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_encode_cells", JSON.stringify(args), requestId)) as string[],
-  dbCloneEncodeLocalization: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_encode_localization", JSON.stringify(args), requestId)) as DbCloneEncodedLocalization,
   dbCloneExecute: async (args, requestId) =>
     JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
-  dbCloneGroupOutput: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_group_output", JSON.stringify(args), requestId)) as DbCloneOutputGroup[],
-  dbCloneLocalizationKeys: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_localization_keys", JSON.stringify(args), requestId)) as DbCloneLocalizationKey[],
-  dbCloneLocalizationTexts: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_localization_texts", JSON.stringify(args), requestId)) as DbCloneLocalizationTexts,
   dbCloneReverseRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
-  dbCloneRewriteRows: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_rewrite_rows", JSON.stringify(args), requestId)) as DbCloneRowRewrite[][],
-  dbCloneSourceRows: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_source_rows", JSON.stringify(args), requestId)) as DbCloneSourceFile[],
-  dbCloneWrite: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_write", JSON.stringify(args), requestId)) as null,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
   esfMap: async (args, requestId) =>
