@@ -161,11 +161,56 @@ pub(crate) struct ViewVersion {
     pub db: DbVersion,
     raw: Box<RawValue>,
     json: OnceLock<Arc<str>>,
+    localised: OnceLock<Localised>,
+}
+
+/// `localised_fields[].name` and `localised_key_order` of a version, parsed from its raw JSON on first use.
+#[derive(Default)]
+struct Localised {
+    field_names: Vec<String>,
+    key_order: Vec<usize>,
+}
+
+#[derive(Deserialize)]
+struct LocalisedRaw {
+    #[serde(default)]
+    localised_fields: Option<Vec<LocalisedFieldRaw>>,
+    #[serde(default)]
+    localised_key_order: Option<Vec<usize>>,
+}
+
+#[derive(Deserialize)]
+struct LocalisedFieldRaw {
+    name: String,
 }
 
 impl ViewVersion {
     pub(crate) fn new(db: DbVersion, raw: Box<RawValue>) -> Self {
-        Self { db, raw, json: OnceLock::new() }
+        Self { db, raw, json: OnceLock::new(), localised: OnceLock::new() }
+    }
+
+    fn localised(&self) -> &Localised {
+        self.localised.get_or_init(|| {
+            // A version whose localisation entries do not parse has none.
+            serde_json::from_str::<LocalisedRaw>(self.raw.get())
+                .map(|raw| Localised {
+                    field_names: raw.localised_fields.unwrap_or_default().into_iter().map(|field| field.name).collect(),
+                    key_order: raw.localised_key_order.unwrap_or_default(),
+                })
+                .unwrap_or_default()
+        })
+    }
+
+    /// `localised_fields[].name` in order.
+    #[allow(dead_code)] // for the DB Clone orchestrator
+    pub(crate) fn localised_field_names(&self) -> &[String] {
+        &self.localised().field_names
+    }
+
+    /// `localised_key_order`: the column indexes that make up the localisation key.
+    #[allow(dead_code)] // for the DB Clone orchestrator
+    pub(crate) fn localised_key_order(&self) -> &[usize] {
+        &self.localised().key_order
     }
 
     /// The `tableSchema` JSON text.
@@ -190,23 +235,59 @@ impl ViewVersion {
 #[derive(Default)]
 pub(crate) struct ViewSchema {
     pub tables: HashMap<String, Vec<ViewVersion>>,
+    /// Table names in JSON key order (`Object.keys`): a repeated key keeps its first position.
+    pub table_names: Vec<String>,
+    refs: OnceLock<crate::db_clone::refs::SchemaRefs>,
     /// Monotonic identity so a dropped schema's address can never be reused as a parsed-table cache key.
     pub revision: u64,
 }
 
 static NEXT_SCHEMA_REVISION: AtomicU64 = AtomicU64::new(1);
 
+/// The `definitions` object in JSON key order; a repeated key keeps its first position and its last value, like
+/// `JSON.parse` (the same rule as `whmm_core::db::schema`).
+#[derive(Default)]
+struct RawDefinitions(Vec<(String, Vec<Box<RawValue>>)>);
+
+impl<'de> Deserialize<'de> for RawDefinitions {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = RawDefinitions;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a map of table definitions")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<RawDefinitions, A::Error> {
+                let mut out: Vec<(String, Vec<Box<RawValue>>)> = Vec::new();
+                let mut index: HashMap<String, usize> = HashMap::new();
+                while let Some((name, versions)) = map.next_entry::<String, Vec<Box<RawValue>>>()? {
+                    match index.get(&name) {
+                        Some(&i) => out[i].1 = versions,
+                        None => {
+                            index.insert(name.clone(), out.len());
+                            out.push((name, versions));
+                        }
+                    }
+                }
+                Ok(RawDefinitions(out))
+            }
+        }
+        deserializer.deserialize_map(Visit)
+    }
+}
+
 #[derive(Deserialize)]
 struct RawTop {
     #[serde(default)]
-    definitions: HashMap<String, Vec<Box<RawValue>>>,
+    definitions: RawDefinitions,
 }
 
 impl ViewSchema {
     pub(crate) fn from_json(bytes: &[u8]) -> Result<Self, String> {
         let top: RawTop = serde_json::from_slice(bytes).map_err(|e| format!("Invalid schema JSON: {e}"))?;
         let mut tables = HashMap::new();
-        for (name, raws) in top.definitions {
+        let mut table_names = Vec::new();
+        for (name, raws) in top.definitions.0 {
             let mut versions: Vec<ViewVersion> = raws
                 .into_iter()
                 .filter_map(|raw| {
@@ -215,9 +296,16 @@ impl ViewSchema {
                 })
                 .collect();
             versions.sort_by(|a, b| b.db.version.cmp(&a.db.version));
+            table_names.push(name.clone());
             tables.insert(name, versions);
         }
-        Ok(Self { tables, revision: NEXT_SCHEMA_REVISION.fetch_add(1, Ordering::Relaxed) })
+        Ok(Self { tables, table_names, refs: OnceLock::new(), revision: NEXT_SCHEMA_REVISION.fetch_add(1, Ordering::Relaxed) })
+    }
+
+    /// The ordered reference graph, built on first use (opening a pack view does not build it).
+    #[allow(dead_code)] // for the DB Clone orchestrator
+    pub(crate) fn refs(&self) -> &crate::db_clone::refs::SchemaRefs {
+        self.refs.get_or_init(|| crate::db_clone::refs::SchemaRefs::build(self))
     }
 }
 

@@ -1,0 +1,201 @@
+use serde_json::{json, Value};
+use whmm_core::db::CellValue;
+
+use crate::pack_view::{JsTextOwned, TableData};
+use crate::packs::tests::{backend, build_pack, call, schema_file, temp_dir, things, Entry};
+use crate::packs::{ReverseRefIndexCache, ReverseRefIndexKey};
+
+#[tokio::test]
+async fn db_clone_reverse_refs_preserves_pack_order_deduplicates_and_reopens_stale_sources() {
+    let dir = temp_dir("db-clone-reverse-refs");
+    let schema = schema_file(&dir);
+    let selected_path = dir.join("selected.pack");
+    let vanilla_path = dir.join("vanilla.pack");
+    let corrupt_path = dir.join("corrupt-secondary.pack");
+    let selected_entries = [
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
+        Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
+    ];
+    let vanilla_entries = [
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
+    ];
+    let corrupt_entries = [Entry { name: "db\\things_tables\\data__", payload: b"not a db table".to_vec() }];
+    std::fs::write(&selected_path, build_pack(&selected_entries)).unwrap();
+    std::fs::write(&vanilla_path, build_pack(&vanilla_entries)).unwrap();
+    std::fs::write(&corrupt_path, build_pack(&corrupt_entries)).unwrap();
+    let selected_path = selected_path.to_string_lossy().into_owned();
+    let vanilla_path = vanilla_path.to_string_lossy().into_owned();
+    let corrupt_path = corrupt_path.to_string_lossy().into_owned();
+    let missing_path = dir.join("missing.pack").to_string_lossy().into_owned();
+    let b = backend();
+
+    let args = json!({
+        "packPaths": [selected_path, missing_path, corrupt_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+    });
+    let result = call(&b, "db_clone_reverse_refs", args.clone()).await.unwrap();
+    assert_eq!(result, json!([
+        {"targetColumn": "key", "value": "mod_first"},
+        {"targetColumn": "key", "value": "duplicate"},
+        {"targetColumn": "key", "value": "mod_second_file"},
+        {"targetColumn": "key", "value": "vanilla_last"}
+    ]));
+
+    let fallback = call(&b, "db_clone_reverse_refs", json!({
+        "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+        "reverseRefColumn": "n", "targetColumns": [], "value": "1"
+    })).await.unwrap();
+    assert_eq!(fallback, json!([{"targetColumn": "n", "value": "1"}]));
+
+    let missing_selected = call(&b, "db_clone_reverse_refs", json!({
+        "packPaths": [missing_path, vanilla_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+        "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+    })).await.unwrap();
+    assert_eq!(missing_selected, json!([]));
+
+    // Reopening after a source-size change replaces the parsed-table and reverse-row caches.
+    let replacement = [Entry { name: "db\\things_tables\\data__", payload: things(&[("fresh_after_reopen", 1, 0.0, None)], 0) }];
+    std::fs::write(&selected_path, build_pack(&replacement)).unwrap();
+    let reopened = call(&b, "db_clone_reverse_refs", json!({
+        "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
+        "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
+    })).await.unwrap();
+    assert_eq!(reopened, json!([{"targetColumn": "key", "value": "fresh_after_reopen"}]));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value_order() {
+    let dir = temp_dir("db-clone-source-rows");
+    let schema = schema_file(&dir);
+    let selected_path = dir.join("selected.pack");
+    let vanilla_path = dir.join("vanilla.pack");
+    std::fs::write(&selected_path, build_pack(&[
+        Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
+        Entry { name: "db\\unicode_tables\\data__", payload: {
+            let mut bytes = vec![0xfc, 0xfd, 0xfe, 0xff];
+            bytes.extend_from_slice(&0i32.to_le_bytes());
+            bytes.push(1);
+            bytes.extend_from_slice(&1u32.to_le_bytes());
+            bytes.extend_from_slice(&1u16.to_le_bytes());
+            bytes.extend_from_slice(&0xd800u16.to_le_bytes());
+            bytes
+        } },
+    ])).unwrap();
+    std::fs::write(&vanilla_path, build_pack(&[
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
+    ])).unwrap();
+    let selected_path = selected_path.to_string_lossy().into_owned();
+    let vanilla_path = vanilla_path.to_string_lossy().into_owned();
+    let b = backend();
+
+    let rows = call(&b, "db_clone_source_rows", json!({
+        "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "selection": [
+            {"columnName": "key", "value": "duplicate"}, {"columnName": "n", "value": "1"}
+        ]
+    })).await.unwrap();
+    assert_eq!(rows.as_array().unwrap().iter().map(|file| file["fileName"].as_str().unwrap()).collect::<Vec<_>>(), vec![
+        "db\\things_tables\\data__", "db\\things_tables\\data__2", "db\\things_tables\\data__"
+    ]);
+    assert_eq!(rows[0]["rows"].as_array().unwrap().len(), 2, "a row matching multiple selected values is returned once");
+    let key_bytes = whmm_core::db::base64_decode(rows[0]["rows"][0][0]["bytesBase64"].as_str().unwrap()).unwrap();
+    assert_eq!(key_bytes, [9, 0, b'm', b'o', b'd', b'_', b'f', b'i', b'r', b's', b't']);
+    assert!(rows[0]["tableSchema"].as_str().unwrap().contains("\"name\":\"key\""));
+
+    let values = call(&b, "db_clone_column_values", json!({
+        "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "columnName": "key"
+    })).await.unwrap();
+    assert_eq!(values, json!({"values": ["mod_first", "duplicate", "mod_second_file", "vanilla_last"]}));
+
+    // Use JSON text so the lone surrogate survives the JS-compatible UTF-16 decoder.
+    let unicode_args = format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","selection":[{{"columnName":"text","value":"\ud800"}}]}}"#, selected_path, schema);
+    let unicode_rows = b.call("db_clone_source_rows", &unicode_args, None).await.unwrap();
+    assert!(unicode_rows.contains(r#""value":"\ud800""#));
+    assert!(unicode_rows.contains(r#""bytesBase64":"AQAA2A==""#));
+    let unicode_values = b.call("db_clone_column_values", &format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","columnName":"text"}}"#, selected_path, schema), None).await.unwrap();
+    assert!(unicode_values.contains(r#""values":["\ud800"]"#));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn db_clone_forward_rows_pins_root_and_returns_all_matches_from_first_winning_file() {
+    let dir = temp_dir("db-clone-forward-rows");
+    let schema = schema_file(&dir);
+    let selected_path = dir.join("selected.pack");
+    let vanilla_path = dir.join("vanilla.pack");
+    let selected_entries = [
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_é", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
+        Entry { name: "db\\things_tables\\data__2", payload: things(&[("later_file", 1, 0.0, None)], 0) },
+    ];
+    let vanilla_entries = [
+        Entry { name: "db\\things_tables\\data__", payload: things(&[("vanilla_match", 1, 0.0, None)], 0) },
+    ];
+    std::fs::write(&selected_path, build_pack(&selected_entries)).unwrap();
+    std::fs::write(&vanilla_path, build_pack(&vanilla_entries)).unwrap();
+    let selected_path = selected_path.to_string_lossy().into_owned();
+    let vanilla_path = vanilla_path.to_string_lossy().into_owned();
+    let b = backend();
+
+    let explicit_root = call(&b, "db_clone_forward_rows", json!({
+        "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "subname": "data__2",
+        "query": {"kind": "row", "row": 0, "column": 0}
+    })).await.unwrap();
+    assert_eq!(explicit_root["fileName"], "db\\things_tables\\data__2");
+    assert_eq!(explicit_root["rows"][0]["cells"][0]["value"], "later_file");
+
+    let first_root = call(&b, "db_clone_forward_rows", json!({
+        "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "subname": "",
+        "query": {"kind": "key", "columns": ["key"], "value": "mod_é", "firstRowOnly": true}
+    })).await.unwrap();
+    assert_eq!(first_root["fileName"], "db\\things_tables\\data__");
+    assert_eq!(first_root["rows"][0]["cells"][0]["value"], "mod_é");
+
+    let forward_matches = call(&b, "db_clone_forward_rows", json!({
+        "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables",
+        "query": {"kind": "key", "columns": ["n"], "value": "1"}
+    })).await.unwrap();
+    assert_eq!(forward_matches["fileName"], "db\\things_tables\\data__");
+    assert_eq!(forward_matches["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(forward_matches["rows"][0]["cells"][0]["value"], "mod_é");
+    assert_eq!(forward_matches["rows"][1]["cells"][0]["value"], "duplicate");
+    assert_eq!(forward_matches["rows"][0]["cells"][1]["reference"], json!(["other_tables", "key"]));
+
+    let missing = call(&b, "db_clone_forward_rows", json!({
+        "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
+        "tableName": "things_tables", "fileName": "db\\things_tables\\missing",
+        "query": {"kind": "row", "row": 0, "column": 0}
+    })).await.unwrap();
+    assert_eq!(missing, Value::Null);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn db_clone_reverse_row_index_preserves_utf16_and_gui_i64_resolution() {
+    let data = TableData {
+        buf: Vec::new(),
+        table: Some(whmm_core::db::ParsedTable {
+            preamble: whmm_core::db::Preamble { guid: None, version: None, bytes_len: 0, row_count: 2 },
+            rows: vec![
+                vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::StringU16(vec![0xd800]) }],
+                vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::I64(9_007_199_254_740_993) }],
+            ],
+            trailing: 0..0,
+        }),
+        version: None,
+        guid: None,
+        preamble: None,
+        parse_version: Some(0),
+        error: None,
+    };
+    let mut cache = ReverseRefIndexCache::default();
+    let index = cache.get_or_build(ReverseRefIndexKey(0, 1, "ref".into()), &data, 0);
+    assert_eq!(index.get(&vec![0xd800]), Some(&vec![0]));
+    assert_eq!(index.get(&"9007199254740992".encode_utf16().collect::<Vec<_>>()), Some(&vec![1]));
+    assert_eq!(serde_json::to_string(&JsTextOwned(vec![0xd800])).unwrap(), "\"\\ud800\"");
+}

@@ -1,0 +1,224 @@
+{
+  "games": {
+    "wh3": {
+      "schemaFile": "schema_wh3.json.zst",
+      "schemaFileExists": true,
+      "tables": 1745,
+      "versions": 2343,
+      "fields": 15379,
+      "references": {
+        "digest": "a74b28ba27a24801",
+        "outer": 728,
+        "entries": 731
+      },
+      "thatReference": {
+        "digest": "3c4469f3ac578a9e",
+        "outer": 1252,
+        "entries": 3046
+      },
+      "referencedBy": {
+        "digest": "678255f960b71c20",
+        "outer": 728,
+        "entries": 3046
+      }
+    },
+    "wh2": {
+      "schemaFile": "schema_wh2.json.zst",
+      "schemaFileExists": true,
+      "tables": 1092,
+      "versions": 1318,
+      "fields": 8339,
+      "references": {
+        "digest": "bec1bae513fbff89",
+        "outer": 471,
+        "entries": 472
+      },
+      "thatReference": {
+        "digest": "3a3ae523a02c323c",
+        "outer": 752,
+        "entries": 1877
+      },
+      "referencedBy": {
+        "digest": "a083d43d0ee584fa",
+        "outer": 471,
+        "entries": 1877
+      }
+    },
+    "threeKingdoms": {
+      "schemaFile": "schema_3k.json.zst",
+      "schemaFileExists": true,
+      "tables": 1819,
+      "versions": 2185,
+      "fields": 11816,
+      "references": {
+        "digest": "6f8e4d051288cce7",
+        "outer": 706,
+        "entries": 716
+      },
+      "thatReference": {
+        "digest": "fdd62f85e8ab64b2",
+        "outer": 1309,
+        "entries": 3186
+      },
+      "referencedBy": {
+        "digest": "17f0879683ac3bb6",
+        "outer": 705,
+        "entries": 3186
+      }
+    },
+    "attila": {
+      "schemaFile": "schema_att.json.zst",
+      "schemaFileExists": true,
+      "tables": 1069,
+      "versions": 1284,
+      "fields": 7274,
+      "references": {
+        "digest": "cc5fb982b18450c6",
+        "outer": 446,
+        "entries": 449
+      },
+      "thatReference": {
+        "digest": "c7f286e572f70ed9",
+        "outer": 707,
+        "entries": 1785
+      },
+      "referencedBy": {
+        "digest": "7772ed6b33feafbf",
+        "outer": 445,
+        "entries": 1785
+      }
+    },
+    "troy": {
+      "schemaFile": "schema_troy.json.zst",
+      "schemaFileExists": true,
+      "tables": 1126,
+      "versions": 1397,
+      "fields": 9294,
+      "references": {
+        "digest": "32d06cb4b6480a1e",
+        "outer": 486,
+        "entries": 489
+      },
+      "thatReference": {
+        "digest": "8f456b5ddb4e939a",
+        "outer": 779,
+        "entries": 1991
+      },
+      "referencedBy": {
+        "digest": "6992f13467b2512c",
+        "outer": 486,
+        "entries": 1991
+      }
+    },
+    "pharaoh": {
+      "schemaFile": "schema_ph.json.zst",
+      "schemaFileExists": true,
+      "tables": 1211,
+      "versions": 1557,
+      "fields": 10645,
+      "references": {
+        "digest": "e49e5949a7abe027",
+        "outer": 525,
+        "entries": 528
+      },
+      "thatReference": {
+        "digest": "88f437434a64cd08",
+        "outer": 833,
+        "entries": 2145
+      },
+      "referencedBy": {
+        "digest": "2b89109bc5d05898",
+        "outer": 525,
+        "entries": 2145
+      }
+    },
+    "dynasties": {
+      "schemaFile": "schema_ph_dyn.json.zst",
+      "schemaFileExists": true,
+      "tables": 1230,
+      "versions": 1588,
+      "fields": 10969,
+      "references": {
+        "digest": "6301efaa28432405",
+        "outer": 533,
+        "entries": 536
+      },
+      "thatReference": {
+        "digest": "09b3e9c908f754c2",
+        "outer": 846,
+        "entries": 2176
+      },
+      "referencedBy": {
+        "digest": "e17d91b8add22682",
+        "outer": 533,
+        "entries": 2176
+      }
+    },
+    "rome2": {
+      "schemaFile": "schema_rome2.json.zst",
+      "schemaFileExists": false,
+      "tables": 0,
+      "versions": 0,
+      "fields": 0,
+      "references": {
+        "digest": "cbf29ce484222325",
+        "outer": 0,
+        "entries": 0
+      },
+      "thatReference": {
+        "digest": "cbf29ce484222325",
+        "outer": 0,
+        "entries": 0
+      },
+      "referencedBy": {
+        "digest": "cbf29ce484222325",
+        "outer": 0,
+        "entries": 0
+      }
+    },
+    "shogun2": {
+      "schemaFile": "schema_sho2.json.zst",
+      "schemaFileExists": true,
+      "tables": 1245,
+      "versions": 1630,
+      "fields": 9780,
+      "references": {
+        "digest": "85eedc01d0482bce",
+        "outer": 509,
+        "entries": 516
+      },
+      "thatReference": {
+        "digest": "ce0ffe61a8596827",
+        "outer": 852,
+        "entries": 2211
+      },
+      "referencedBy": {
+        "digest": "3485b5096a49ebb1",
+        "outer": 506,
+        "entries": 2211
+      }
+    },
+    "thrones": {
+      "schemaFile": "schema_tob.json.zst",
+      "schemaFileExists": true,
+      "tables": 1079,
+      "versions": 1306,
+      "fields": 7484,
+      "references": {
+        "digest": "c698f9ce7cf085c9",
+        "outer": 447,
+        "entries": 450
+      },
+      "thatReference": {
+        "digest": "206be4ce7d99f6e2",
+        "outer": 714,
+        "entries": 1803
+      },
+      "referencedBy": {
+        "digest": "d4be022b82f58620",
+        "outer": 446,
+        "entries": 1803
+      }
+    }
+  }
+}

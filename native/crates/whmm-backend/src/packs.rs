@@ -9,8 +9,7 @@
 //! opened at; when either differs the parsed tables are dropped and the pack is reopened (a pack rewritten with the
 //! same size inside one timestamp tick is not noticed; `pack_invalidate` forces it). The staging area survives a
 //! reopen, because staged edits do not depend on the bytes on disk.
-use std::collections::{hash_map::RandomState, HashMap, HashSet, VecDeque};
-use std::hash::BuildHasher;
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -20,7 +19,7 @@ use serde_json::value::RawValue;
 use whmm_core::db::{
     parse_db_table_gui_partial, parse_loc_table_gui_partial, read_preamble, CellValue, DbError, FieldType,
 };
-use whmm_core::pack_write::{compare_packed_file_names, normalize_pack_file_path_key, PackSaveError, PackWriteEntry, RewriteOptions, write_pack_gui_as};
+use whmm_core::pack_write::{compare_packed_file_names, normalize_pack_file_path_key, PackSaveError};
 use whmm_core::pack::{PackEntry, PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::vanilla_db_cache::reader::{TypedColumn, TypedTable, VanillaDbCache};
 use whmm_features::input::cell_text;
@@ -33,7 +32,7 @@ use crate::pack_view::{
     PackedFileView, PackedFilesMap, RawText, Rows, TableData, VanillaPackedFileView, ViewSchema, JsTextOwned, LOC_VERSION_JSON,
 };
 use crate::registry::Command;
-use crate::vanilla_cache::{db_reader, loc_reader, registry_key};
+use crate::vanilla_cache::{db_reader, registry_key};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Paths
@@ -42,7 +41,7 @@ const DB_ROOTS: [&str; 2] = ["db", "unusedtables"];
 
 /// `parseDBTablePath` of the viewer: the root folder, table folder and the rest, for the folders the viewer treats as
 /// DB tables; loc files have their own rule and no schema table, so they are not described here.
-fn parse_db_table_path(name: &str) -> Option<(&str, &str, &str)> {
+pub(crate) fn parse_db_table_path(name: &str) -> Option<(&str, &str, &str)> {
     for folder in DB_ROOTS {
         let Some(rest) = name.strip_prefix(folder).and_then(|r| r.strip_prefix('\\')) else { continue };
         let separator = rest.find('\\')?;
@@ -69,15 +68,15 @@ fn base_name(path: &str) -> String {
 // ---------------------------------------------------------------------------------------------------------------
 // Schema cache
 
-type Stamp = (u64, Option<SystemTime>);
+pub(crate) type Stamp = (u64, Option<SystemTime>);
 
-fn stamp_of(path: &str) -> Result<Stamp, CommandError> {
+pub(crate) fn stamp_of(path: &str) -> Result<Stamp, CommandError> {
     std::fs::metadata(path)
         .map(|m| (m.len(), m.modified().ok()))
         .map_err(|e| CommandError::internal(format!("Cannot read pack {path}: {e}")))
 }
 
-fn view_schema(path: &str) -> Result<Arc<ViewSchema>, CommandError> {
+pub(crate) fn view_schema(path: &str) -> Result<Arc<ViewSchema>, CommandError> {
     type Cache = Mutex<HashMap<String, (Stamp, Arc<ViewSchema>)>>;
     static CACHE: OnceLock<Cache> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
@@ -117,7 +116,7 @@ const REVERSE_REF_CACHE_CAP: usize = 32 * 1024 * 1024;
 const REVERSE_REF_CACHE_ENTRIES: usize = 16;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-struct ReverseRefIndexKey(usize, u64, String);
+pub(crate) struct ReverseRefIndexKey(pub(crate) usize, pub(crate) u64, pub(crate) String);
 
 struct CachedReverseRefIndex {
     index: Arc<HashMap<Vec<u16>, Vec<usize>>>,
@@ -125,14 +124,14 @@ struct CachedReverseRefIndex {
 }
 
 #[derive(Default)]
-struct ReverseRefIndexCache {
+pub(crate) struct ReverseRefIndexCache {
     by_column: HashMap<ReverseRefIndexKey, CachedReverseRefIndex>,
     order: VecDeque<ReverseRefIndexKey>,
     cost: usize,
 }
 
 impl ReverseRefIndexCache {
-    fn get_or_build(&mut self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
+    pub(crate) fn get_or_build(&mut self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
         if let Some(index) = self.by_column.get(&key).map(|entry| entry.index.clone()) {
             self.order.retain(|k| k != &key);
             self.order.push_back(key);
@@ -171,7 +170,7 @@ impl ReverseRefIndexCache {
 pub(crate) struct OpenPack {
     pub path: String,
     game: PackGame,
-    stamp: Stamp,
+    pub(crate) stamp: Stamp,
     reader: PackReader,
     /// Entry indices in the order `readPack` sorts them (UTF-16 order of the names, stable).
     order: Vec<usize>,
@@ -189,14 +188,14 @@ impl OpenPack {
         Ok(Self { path: path.to_string(), game, stamp, reader, order, cache: Mutex::new(TableCache::default()), reverse_ref_cache: Mutex::new(ReverseRefIndexCache::default()) })
     }
 
-    fn entries(&self) -> &[PackEntry] {
+    pub(crate) fn entries(&self) -> &[PackEntry] {
         &self.reader.index().entries
     }
 
-    fn reader(&self) -> &PackReader { &self.reader }
+    pub(crate) fn reader(&self) -> &PackReader { &self.reader }
 
     /// `(entry index, entry)` in name order.
-    fn sorted(&self) -> impl DoubleEndedIterator<Item = (usize, &PackEntry)> {
+    pub(crate) fn sorted(&self) -> impl DoubleEndedIterator<Item = (usize, &PackEntry)> {
         self.order.iter().map(|i| (*i, &self.entries()[*i]))
     }
 
@@ -209,7 +208,7 @@ impl OpenPack {
     }
 
     /// The parsed table for `key`, from the cache or made by `make`.
-    fn table(&self, key: (usize, u64), make: impl FnOnce() -> TableData) -> Arc<TableData> {
+    pub(crate) fn table(&self, key: (usize, u64), make: impl FnOnce() -> TableData) -> Arc<TableData> {
         if let Some(hit) = self.cache.lock().ok().and_then(|c| c.tables.get(&key).cloned()) {
             return hit;
         }
@@ -232,7 +231,7 @@ impl OpenPack {
         data
     }
 
-    fn reverse_rows(&self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
+    pub(crate) fn reverse_rows(&self, key: ReverseRefIndexKey, data: &TableData, column_index: usize) -> Arc<HashMap<Vec<u16>, Vec<usize>>> {
         self.reverse_ref_cache.lock().map(|mut cache| cache.get_or_build(key, data, column_index))
             .unwrap_or_else(|_| Arc::new(HashMap::new()))
     }
@@ -270,7 +269,7 @@ struct StagedFile {
 #[derive(Default)]
 pub(crate) struct PackRegistry {
     slots: Mutex<HashMap<String, Arc<Mutex<Slot>>>>,
-    save_gate: Mutex<()>,
+    pub(crate) save_gate: Mutex<()>,
 }
 
 impl PackRegistry {
@@ -364,7 +363,7 @@ impl PackRegistry {
     }
 }
 
-fn game_of(id: &str) -> Result<PackGame, CommandError> {
+pub(crate) fn game_of(id: &str) -> Result<PackGame, CommandError> {
     PackGame::from_id(id).ok_or_else(|| CommandError::invalid_args(format!("Unknown game {id}")))
 }
 
@@ -376,7 +375,7 @@ fn msg(e: DbError) -> String {
 }
 
 /// What `readDBPackedFiles` makes of one table file, keeping a partial table's rows.
-fn read_db_table(pack: &OpenPack, index: usize, db_name: &str, schema: &ViewSchema) -> TableData {
+pub(crate) fn read_db_table(pack: &OpenPack, index: usize, db_name: &str, schema: &ViewSchema) -> TableData {
     match pack.payload(index) {
         Ok(buf) => read_db_table_bytes(buf, db_name, schema),
         Err(error) => TableData { buf: Vec::new(), table: None, version: None, guid: None, preamble: None, parse_version: None, error: Some(error) },
@@ -422,7 +421,7 @@ fn read_db_table_bytes(buf: Vec<u8>, db_name: &str, schema: &ViewSchema) -> Tabl
     data
 }
 
-fn read_loc_table(pack: &OpenPack, index: usize) -> TableData {
+pub(crate) fn read_loc_table(pack: &OpenPack, index: usize) -> TableData {
     match pack.payload(index) {
         Ok(buf) => read_loc_table_bytes(buf),
         Err(error) => TableData { buf: Vec::new(), table: None, version: None, guid: None, preamble: None, parse_version: None, error: Some(error) },
@@ -933,7 +932,7 @@ fn decode_packed_text(bytes: &[u8]) -> JsTextOwned {
     JsTextOwned(String::from_utf8_lossy(bytes).encode_utf16().collect())
 }
 
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() / 3 * 4 + 4);
     whmm_core::db::base64_encode(bytes, &mut out);
     out
@@ -1607,7 +1606,7 @@ pub struct PackSaveResult {
     pub replaced_original: bool,
 }
 
-fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
+pub(crate) fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
     match error {
         PackSaveError::TargetExists => CommandError::new("PACK_TARGET_EXISTS", "Pack file already exists at the save destination"),
         PackSaveError::TargetLocked(error) => CommandError::new("PACK_TARGET_LOCKED", format!("Pack save failed: {}", error.0)),
@@ -1626,1217 +1625,6 @@ fn writer_error(error: whmm_core::pack_write::PackSaveError) -> CommandError {
             }
         }
     }
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneFile {
-    pub name: String,
-    pub bytes_base64: String,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneDbFile {
-    pub name: String,
-    pub version: Option<i32>,
-    pub row_count: u32,
-    /// Encoded cell bytes in row order, without a table header.
-    pub cells_base64: String,
-}
-
-impl DbCloneDbFile {
-    fn into_payload(self) -> Result<(String, Vec<u8>), CommandError> {
-        let invalid = |error: DbError| CommandError::invalid_args(error.to_string());
-        let header = whmm_core::db::DbHeader {
-            version: self.version,
-            ..Default::default()
-        };
-        let mut bytes = whmm_core::db::encode_db_table_header(&header, self.row_count as usize)
-            .map_err(invalid)?;
-        bytes.extend(whmm_core::db::base64_decode(&self.cells_base64).map_err(invalid)?);
-        Ok((self.name, bytes))
-    }
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneOutputBatch {
-    pub name: String,
-    pub version: Option<i32>,
-    pub column_count: u32,
-    #[specta(type = u32)]
-    pub cell_count: usize,
-    #[specta(type = u32)]
-    pub cell_bytes: usize,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneGroupOutputArgs {
-    pub batches: Vec<DbCloneOutputBatch>,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneOutputGroup {
-    #[specta(type = Vec<u32>)]
-    pub batch_indexes: Vec<usize>,
-    #[specta(type = u32)]
-    pub file_size: usize,
-    #[specta(type = u32)]
-    pub row_count: usize,
-}
-
-#[specta::specta]
-pub async fn db_clone_group_output(
-    ctx: CommandContext,
-    args: DbCloneGroupOutputArgs,
-) -> Result<Vec<DbCloneOutputGroup>, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let mut groups = Vec::<Vec<usize>>::new();
-            let mut group_indexes = HashMap::new();
-            for (index, batch) in args.batches.iter().enumerate() {
-                if batch.cell_bytes == 0 || batch.cell_count == 0 {
-                    continue;
-                }
-                if batch.column_count == 0 {
-                    return Err(CommandError::invalid_args(
-                        "A DB Clone output batch must have columns",
-                    ));
-                }
-                let group_index = *group_indexes.entry(batch.name.as_str()).or_insert_with(|| {
-                    let next = groups.len();
-                    groups.push(Vec::new());
-                    next
-                });
-                groups[group_index].push(index);
-            }
-            groups
-                .into_iter()
-                .map(|batch_indexes| {
-                    let first = &args.batches[batch_indexes[0]];
-                    let header = whmm_core::db::DbHeader {
-                        version: first.version,
-                        ..Default::default()
-                    };
-                    let header_bytes = whmm_core::db::encode_db_table_header(&header, 0)
-                        .map_err(|error| CommandError::invalid_args(error.to_string()))?
-                        .len();
-                    let invalid_size = || {
-                        CommandError::invalid_args(
-                            "DB Clone output size exceeds the supported range",
-                        )
-                    };
-                    let (cell_count, file_size) = batch_indexes.iter().try_fold(
-                        (0usize, header_bytes),
-                        |(count, size), index| {
-                            let batch = &args.batches[*index];
-                            Ok((
-                                count
-                                    .checked_add(batch.cell_count)
-                                    .ok_or_else(invalid_size)?,
-                                size.checked_add(batch.cell_bytes)
-                                    .ok_or_else(invalid_size)?,
-                            ))
-                        },
-                    )?;
-                    Ok(DbCloneOutputGroup {
-                        batch_indexes,
-                        file_size,
-                        row_count: cell_count / first.column_count as usize,
-                    })
-                })
-                .collect()
-        })
-        .await?
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneReverseRefsArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub reverse_ref_column: String,
-    pub target_columns: Vec<String>,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneReverseRef {
-    pub target_column: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum DbCloneForwardQuery {
-    Row { #[specta(type = u32)] row: usize, #[specta(type = u32)] column: usize },
-    Key {
-        columns: Vec<String>,
-        #[specta(type = String)]
-        value: JsTextOwned,
-        #[serde(default)]
-        first_row_only: bool,
-    },
-}
-
-impl<'de> Deserialize<'de> for DbCloneForwardQuery {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
-        #[derive(Deserialize)] struct Kind { kind: String }
-        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Row { row: usize, column: usize }
-        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Key { columns: Vec<String>, value: JsTextOwned, #[serde(default)] first_row_only: bool }
-        let raw = Box::<RawValue>::deserialize(deserializer)?;
-        let kind: Kind = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-        Ok(match kind.kind.as_str() {
-            "row" => {
-                let row: Row = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-                Self::Row { row: row.row, column: row.column }
-            }
-            "key" => {
-                // Parse from the original JSON text so lone UTF-16 surrogates remain valid JS cell values.
-                let key: Key = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-                Self::Key { columns: key.columns, value: key.value, first_row_only: key.first_row_only }
-            }
-            _ => return Err(D::Error::custom(format!("Unknown DB clone forward query kind {}", kind.kind))),
-        })
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneForwardRowsArgs {
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    /// Root-table subname, including the empty string that selects the first physical table file.
-    pub subname: Option<String>,
-    /// Pins a later lookup to the physical file returned by a previous request.
-    pub file_name: Option<String>,
-    pub query: DbCloneForwardQuery,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneForwardCell {
-    pub column_name: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reference: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneForwardRow {
-    pub cells: Vec<DbCloneForwardCell>,
-    #[specta(type = u32)]
-    pub match_column_index: usize,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneForwardRows {
-    pub pack_path: String,
-    pub file_name: String,
-    pub rows: Vec<DbCloneForwardRow>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSelection {
-    pub column_name: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceRowsArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub selection: Vec<DbCloneSelection>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceCell {
-    pub column_name: String,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-    pub bytes_base64: String,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneSourceFile {
-    pub file_name: String,
-    pub version: Option<i32>,
-    pub table_schema: String,
-    pub rows: Vec<Vec<DbCloneSourceCell>>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneColumnValuesArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub column_name: String,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneColumnValues {
-    #[specta(type = Vec<String>)]
-    pub values: Vec<JsTextOwned>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneAllocateIdsArgs {
-    pub table_name: String,
-    pub column_name: String,
-    pub field_types: Vec<String>,
-    #[specta(type = Vec<String>)]
-    pub occupied: Vec<JsTextOwned>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneAllocatedId {
-    pub value: String,
-    pub collision_key: String,
-}
-
-fn numeric_id_key(value: &str) -> &str {
-    let integer = value.strip_suffix(".000").unwrap_or(value);
-    if integer == "-0" {
-        "0"
-    } else {
-        integer
-    }
-}
-
-fn allocate_db_clone_ids(
-    args: DbCloneAllocateIdsArgs,
-) -> Result<Vec<DbCloneAllocatedId>, CommandError> {
-    let mut occupied: HashSet<_> = args
-        .occupied
-        .into_iter()
-        .filter_map(|value| String::from_utf16(&value.0).ok())
-        .map(|value| numeric_id_key(&value).to_owned())
-        .collect();
-    let random = RandomState::new();
-    let mut nonce = 0_u64;
-    args.field_types
-        .iter()
-        .map(|name| {
-            let field = FieldType::from_name(name);
-            let upper = match field {
-                FieldType::I32 | FieldType::F32 => (1_u64 << 31) - 1,
-                FieldType::I64 | FieldType::F64 => (1_u64 << 63) - 1,
-                FieldType::Boolean => 256,
-                FieldType::Unknown(_) => {
-                    return Err(CommandError::invalid_args(format!(
-                        "Invalid DB Clone {name} value"
-                    )));
-                }
-                _ => (1_u64 << 15) - 1,
-            };
-            for _ in 0..1000 {
-                let candidate = random.hash_one(nonce) % upper;
-                nonce += 1;
-                // Reserve the GUI-resolved key of the value that will decode from the saved cell.
-                let (value, resolved) = match field {
-                    FieldType::I64 => (candidate, cell_text(&CellValue::I64(candidate as i64))),
-                    FieldType::F32 => {
-                        let encoded = candidate as f32;
-                        (encoded as u64, cell_text(&CellValue::F32(encoded)))
-                    }
-                    FieldType::F64 => {
-                        let encoded = candidate as f64;
-                        (encoded as u64, cell_text(&CellValue::F64(encoded)))
-                    }
-                    FieldType::ColourRGB => {
-                        let decoded = i32::from_le_bytes((candidate as i32).to_be_bytes());
-                        (candidate, decoded.to_string())
-                    }
-                    _ => (candidate, candidate.to_string()),
-                };
-                let collision_key = numeric_id_key(&resolved).to_owned();
-                if occupied.insert(collision_key.clone()) {
-                    return Ok(DbCloneAllocatedId {
-                        value: value.to_string(),
-                        collision_key,
-                    });
-                }
-            }
-            Err(CommandError::new(
-                "PACK_DB_CLONE_ID_EXHAUSTED",
-                format!(
-                    "Could not generate unique numeric id for {}.{}",
-                    args.table_name, args.column_name
-                ),
-            ))
-        })
-        .collect()
-}
-
-#[specta::specta]
-pub async fn db_clone_allocate_ids(
-    ctx: CommandContext,
-    args: DbCloneAllocateIdsArgs,
-) -> Result<Vec<DbCloneAllocatedId>, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || allocate_db_clone_ids(args))
-        .await?
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneLocalizationKeysArgs {
-    pub files: Vec<DbCloneLocalizationFile>,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneLocalizationFile {
-    pub table_name: String,
-    pub fields: Vec<String>,
-    /// Ordered original/replacement pairs per key column, if the column has rewrites.
-    #[specta(type = Vec<Option<Vec<[String; 2]>>>)]
-    pub key_column_rewrites: Vec<Option<Vec<[JsTextOwned; 2]>>>,
-    #[specta(type = Vec<Vec<String>>)]
-    pub rows: Vec<Vec<JsTextOwned>>,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-pub struct DbCloneLocalizationKey {
-    #[specta(type = String)]
-    pub output: JsTextOwned,
-    #[specta(type = String)]
-    pub source: JsTextOwned,
-}
-
-fn plan_db_clone_localization(
-    args: DbCloneLocalizationKeysArgs,
-) -> Result<Vec<DbCloneLocalizationKey>, CommandError> {
-    let mut output_keys = Vec::new();
-    let mut source_keys = HashMap::new();
-    for file in args.files {
-        let table = file
-            .table_name
-            .rsplit_once("_tables")
-            .map_or(file.table_name.as_str(), |(prefix, _)| prefix);
-        let reverse_columns: Vec<_> = file
-            .key_column_rewrites
-            .iter()
-            .map(|column| {
-                column.as_ref().map(|rewrites| {
-                    let mut originals = HashMap::new();
-                    for [original, replacement] in rewrites {
-                        originals
-                            .entry(replacement.0.as_slice())
-                            .or_insert(original.0.as_slice());
-                    }
-                    originals
-                })
-            })
-            .collect();
-        if file
-            .rows
-            .iter()
-            .any(|row| row.len() != reverse_columns.len())
-        {
-            return Err(CommandError::invalid_args(
-                "DB Clone localization rows must match the key columns",
-            ));
-        }
-        for field in file.fields {
-            let prefix: Vec<_> = format!("{table}_{field}_").encode_utf16().collect();
-            for row in &file.rows {
-                let mut output = prefix.clone();
-                let mut source = prefix.clone();
-                for (value, originals) in row.iter().zip(&reverse_columns) {
-                    output.extend_from_slice(&value.0);
-                    match originals {
-                        None => source.extend_from_slice(&value.0),
-                        Some(originals) => {
-                            if let Some(original) = originals.get(value.0.as_slice()) {
-                                source.extend_from_slice(original);
-                            }
-                        }
-                    }
-                }
-                source_keys.insert(output.clone(), source);
-                output_keys.push(output);
-            }
-        }
-    }
-    // Preserve output order and repeats. The last source mapped to a repeated output key wins.
-    Ok(output_keys
-        .into_iter()
-        .map(|output| DbCloneLocalizationKey {
-            source: JsTextOwned(source_keys[&output].clone()),
-            output: JsTextOwned(output),
-        })
-        .collect())
-}
-
-#[specta::specta]
-pub async fn db_clone_localization_keys(
-    ctx: CommandContext,
-    args: DbCloneLocalizationKeysArgs,
-) -> Result<Vec<DbCloneLocalizationKey>, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || plan_db_clone_localization(args))
-        .await?
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneLocalizationSources {
-    pub game: String,
-    pub vanilla_pack_path: String,
-    pub vanilla_cache_path: Option<String>,
-    pub selected_pack_path: Option<String>,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-pub struct DbCloneLocalizationTextsArgs {
-    #[serde(flatten)]
-    pub sources: DbCloneLocalizationSources,
-    #[specta(type = Vec<String>)]
-    pub keys: Vec<JsTextOwned>,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-pub struct DbCloneLocalizationTexts {
-    /// Null when the vanilla localization source is unavailable.
-    #[specta(type = Option<Vec<String>>)]
-    pub texts: Option<Vec<JsTextOwned>>,
-}
-
-fn fill_db_clone_localization(
-    pack: &OpenPack,
-    wanted: &mut HashSet<&[u16]>,
-    values: &mut HashMap<Vec<u16>, Vec<u16>>,
-) {
-    let mut visited = HashSet::new();
-    // The last file of each name is visible, and the last matching row in file order wins.
-    for (index, entry) in pack.sorted().rev() {
-        if wanted.is_empty() {
-            break;
-        }
-        if !entry.name.ends_with(".loc") || !visited.insert(entry.name.as_str()) {
-            continue;
-        }
-        let Some(table) = read_loc_table(pack, index).table else {
-            continue;
-        };
-        for row in table.rows.into_iter().rev() {
-            let mut cells = row.into_iter();
-            let (Some(key), Some(text)) = (cells.next(), cells.next()) else {
-                continue;
-            };
-            if let (CellValue::StringU16(key), CellValue::StringU16(text)) = (key.value, text.value)
-            {
-                if wanted.remove(key.as_slice()) {
-                    values.insert(key, text);
-                }
-            }
-        }
-    }
-}
-
-fn lookup_db_clone_localization<'a>(
-    shared: &crate::backend::Shared,
-    game: PackGame,
-    sources: &DbCloneLocalizationSources,
-    keys: impl Iterator<Item = &'a [u16]> + Clone,
-) -> Result<Option<Vec<JsTextOwned>>, CommandError> {
-    let cache = sources
-        .vanilla_cache_path
-        .as_deref()
-        .and_then(|path| loc_reader(&shared.caches, path).ok());
-    let open_vanilla = || shared.packs.open(&sources.vanilla_pack_path, game).ok();
-    let vanilla = if cache.is_none() {
-        let Some(pack) = open_vanilla() else {
-            return Ok(None);
-        };
-        Some(pack)
-    } else {
-        None
-    };
-    let mut wanted: HashSet<_> = keys.clone().filter(|key| !key.is_empty()).collect();
-    let mut values = HashMap::new();
-    if let Some(path) = sources.selected_pack_path.as_deref() {
-        let pack = shared.packs.open(path, game)?;
-        fill_db_clone_localization(&pack, &mut wanted, &mut values);
-    }
-    let mut fallback = cache.is_none();
-    if let Some(cache) = cache {
-        wanted.retain(|key| match cache.get_utf16(key) {
-            Ok(Some(text)) => {
-                values.insert(key.to_vec(), text.encode_utf16().collect());
-                false
-            }
-            Ok(None) => true,
-            Err(_) => {
-                fallback = true;
-                true
-            }
-        });
-    }
-    if fallback {
-        let Some(pack) = vanilla.or_else(open_vanilla) else {
-            return Ok(None);
-        };
-        fill_db_clone_localization(&pack, &mut wanted, &mut values);
-    }
-    Ok(Some(
-        keys.map(|key| JsTextOwned(values.get(key).cloned().unwrap_or_default()))
-            .collect(),
-    ))
-}
-
-#[specta::specta]
-pub async fn db_clone_localization_texts(
-    ctx: CommandContext,
-    args: DbCloneLocalizationTextsArgs,
-) -> Result<DbCloneLocalizationTexts, CommandError> {
-    let game = game_of(&args.sources.game)?;
-    let backend = ctx.backend().clone();
-    backend
-        .clone()
-        .spawn_cpu(move || {
-            let texts = lookup_db_clone_localization(
-                &backend.shared,
-                game,
-                &args.sources,
-                args.keys.iter().map(|key| key.0.as_slice()),
-            )?;
-            Ok(DbCloneLocalizationTexts { texts })
-        })
-        .await?
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneCellEdit {
-    pub field_type: String,
-    /// Numeric strings have already undergone the GUI's JavaScript coercion and wrapping.
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-pub struct DbCloneEncodeCellsArgs {
-    pub cells: Vec<DbCloneCellEdit>,
-}
-
-fn encode_db_clone_cell(cell: DbCloneCellEdit) -> Result<String, CommandError> {
-    let field = FieldType::from_name(&cell.field_type);
-    let text = || String::from_utf16_lossy(&cell.value.0);
-    let invalid = || CommandError::invalid_args(format!("Invalid DB Clone {} value", cell.field_type));
-    let value = match field {
-        FieldType::StringU8 => CellValue::StringU8(text()),
-        FieldType::StringU16 => CellValue::StringU16(cell.value.0),
-        FieldType::OptionalStringU8 => CellValue::OptionalStringU8((!cell.value.0.is_empty()).then(text)),
-        FieldType::Boolean => CellValue::Boolean(text().parse().map_err(|_| invalid())?),
-        FieldType::I16 => CellValue::I16(text().parse().map_err(|_| invalid())?),
-        FieldType::I32 => CellValue::I32(text().parse().map_err(|_| invalid())?),
-        FieldType::I64 => CellValue::I64(text().parse().map_err(|_| invalid())?),
-        FieldType::F32 => CellValue::F32(text().parse::<f64>().map_err(|_| invalid())? as f32),
-        FieldType::F64 => CellValue::F64(text().parse().map_err(|_| invalid())?),
-        // Preserve the byte order of the original DB Clone typeToBuffer path.
-        FieldType::ColourRGB => {
-            let colour: i32 = text().parse().map_err(|_| invalid())?;
-            return Ok(base64(&colour.to_be_bytes()));
-        }
-        FieldType::Unknown(_) => return Err(invalid()),
-    };
-    let mut bytes = Vec::new();
-    whmm_core::db::serialize_cell(&field, &value, &mut bytes)
-        .map_err(|error| CommandError::invalid_args(error.to_string()))?;
-    Ok(base64(&bytes))
-}
-
-#[specta::specta]
-pub async fn db_clone_encode_cells(ctx: CommandContext, args: DbCloneEncodeCellsArgs) -> Result<Vec<String>, CommandError> {
-    ctx.backend().spawn_cpu(move || args.cells.into_iter().map(encode_db_clone_cell).collect()).await?
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneEncodeLocalizationArgs {
-    #[specta(type = Vec<[String; 2]>)]
-    pub rows: Vec<[JsTextOwned; 2]>,
-    pub include_cell_offsets: bool,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneEncodedLocalization {
-    pub bytes_base64: String,
-    /// Byte offsets of the key, text, tooltip, and end of each row.
-    #[specta(type = Vec<[u32; 4]>)]
-    pub row_cell_offsets: Vec<[usize; 4]>,
-}
-
-fn encode_db_clone_localization(
-    rows: Vec<[JsTextOwned; 2]>,
-    include_cell_offsets: bool,
-) -> Result<DbCloneEncodedLocalization, CommandError> {
-    let rows: Vec<_> = rows
-        .into_iter()
-        .map(|[key, text]| {
-            vec![
-                CellValue::StringU16(key.0),
-                CellValue::StringU16(text.0),
-                CellValue::Boolean(0),
-            ]
-        })
-        .collect();
-    let bytes = whmm_core::db::encode_loc_table(&rows)
-        .map_err(|error| CommandError::invalid_args(error.to_string()))?;
-    let mut row_cell_offsets = Vec::new();
-    if include_cell_offsets {
-        let table = whmm_core::db::parse_loc_table_gui(&bytes)
-            .map_err(|error| CommandError::internal(error.to_string()))?;
-        row_cell_offsets = table
-            .rows
-            .iter()
-            .map(|row| {
-                [
-                    row[0].range.start,
-                    row[1].range.start,
-                    row[2].range.start,
-                    row[2].range.end,
-                ]
-            })
-            .collect();
-    }
-    Ok(DbCloneEncodedLocalization {
-        bytes_base64: base64(&bytes),
-        row_cell_offsets,
-    })
-}
-
-#[specta::specta]
-pub async fn db_clone_encode_localization(
-    ctx: CommandContext,
-    args: DbCloneEncodeLocalizationArgs,
-) -> Result<DbCloneEncodedLocalization, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || encode_db_clone_localization(args.rows, args.include_cell_offsets))
-        .await?
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneBuildLocalizationArgs {
-    pub files: Vec<DbCloneLocalizationFile>,
-    pub sources: DbCloneLocalizationSources,
-    pub include_preview_rows: bool,
-}
-
-#[derive(Debug, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneBuiltLocalization {
-    /// Null when the vanilla localization source is unavailable.
-    pub encoded: Option<DbCloneEncodedLocalization>,
-    #[specta(type = Vec<[String; 2]>)]
-    pub preview_rows: Vec<[JsTextOwned; 2]>,
-}
-
-#[specta::specta]
-pub async fn db_clone_build_localization(
-    ctx: CommandContext,
-    args: DbCloneBuildLocalizationArgs,
-) -> Result<DbCloneBuiltLocalization, CommandError> {
-    let game = game_of(&args.sources.game)?;
-    let backend = ctx.backend().clone();
-    backend
-        .clone()
-        .spawn_cpu(move || {
-            let keys =
-                plan_db_clone_localization(DbCloneLocalizationKeysArgs { files: args.files })?;
-            let Some(texts) = lookup_db_clone_localization(
-                &backend.shared,
-                game,
-                &args.sources,
-                keys.iter().map(|key| key.source.0.as_slice()),
-            )?
-            else {
-                return Ok(DbCloneBuiltLocalization {
-                    encoded: None,
-                    preview_rows: Vec::new(),
-                });
-            };
-            let rows: Vec<_> = keys
-                .into_iter()
-                .zip(texts)
-                .map(|(key, text)| [key.output, text])
-                .collect();
-            let preview_rows = if args.include_preview_rows {
-                rows.clone()
-            } else {
-                Vec::new()
-            };
-            let encoded = encode_db_clone_localization(rows, args.include_preview_rows)?;
-            Ok(DbCloneBuiltLocalization {
-                encoded: Some(encoded),
-                preview_rows,
-            })
-        })
-        .await?
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRename {
-    pub table_name: String,
-    pub column_name: String,
-    #[specta(type = String)]
-    pub original: JsTextOwned,
-    #[specta(type = String)]
-    pub replacement: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRewriteRowsArgs {
-    pub table_name: String,
-    pub files: Vec<DbCloneRewriteFile>,
-    pub renames: Vec<DbCloneRename>,
-    pub seen_identities: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRewriteFile {
-    pub columns: Vec<String>,
-    pub references: Vec<Option<[String; 2]>>,
-    pub identity_columns: Vec<String>,
-    #[specta(type = Vec<Vec<String>>)]
-    pub rows: Vec<Vec<JsTextOwned>>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRowChange {
-    #[specta(type = u32)]
-    pub column_index: usize,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-    pub propagated: bool,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneRowRewrite {
-    #[specta(type = u32)]
-    pub row_index: usize,
-    pub changes: Vec<DbCloneRowChange>,
-    /// A duplicate still carries changes for cross-pass propagation, but contributes no output row.
-    pub source_identity: Option<String>,
-}
-
-#[specta::specta]
-pub async fn db_clone_rewrite_rows(ctx: CommandContext, args: DbCloneRewriteRowsArgs) -> Result<Vec<Vec<DbCloneRowRewrite>>, CommandError> {
-    ctx.backend().spawn_cpu(move || {
-        let renames: HashMap<_, _> = args.renames.iter().map(|rename| (
-            (rename.table_name.as_str(), rename.column_name.as_str(), rename.original.0.as_slice()),
-            &rename.replacement,
-        )).collect();
-        let mut seen: HashSet<_> = args.seen_identities.into_iter().collect();
-        args.files.into_iter().map(|file| {
-            if file.references.len() != file.columns.len() || file.rows.iter().any(|row| row.len() != file.columns.len()) {
-                return Err(CommandError::invalid_args("DB Clone rewrite rows and references must match the column count"));
-            }
-            let mut keys = file.identity_columns;
-            // JavaScript sorts column names by UTF-16 code units.
-            keys.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
-            keys.dedup();
-            let mut identity_indexes: Vec<_> = keys.iter()
-                .filter_map(|key| file.columns.iter().position(|column| column == key))
-                .collect();
-            if identity_indexes.is_empty() { identity_indexes.extend(0..file.columns.len()); }
-
-            let mut rewrites = Vec::new();
-            for (row_index, row) in file.rows.iter().enumerate() {
-                let mut changes = Vec::new();
-                for (column_index, (value, reference)) in row.iter().zip(&file.references).enumerate() {
-                    let Some([table, column]) = reference else { continue };
-                    if let Some(&replacement) = renames.get(&(table.as_str(), column.as_str(), value.0.as_slice())) {
-                        changes.push(DbCloneRowChange { column_index, value: replacement.clone(), propagated: true });
-                    }
-                }
-                // Match both rules against the original row. Direct renames override reference changes.
-                for (column_index, (value, column)) in row.iter().zip(&file.columns).enumerate() {
-                    if let Some(&replacement) = renames.get(&(args.table_name.as_str(), column.as_str(), value.0.as_slice())) {
-                        changes.push(DbCloneRowChange { column_index, value: replacement.clone(), propagated: false });
-                    }
-                }
-                if changes.is_empty() { continue; }
-                let pairs: Vec<_> = identity_indexes.iter().map(|&index| (&file.columns[index], &row[index])).collect();
-                let identity = serde_json::to_string(&pairs).map_err(|error| CommandError::internal(error.to_string()))?;
-                let source_identity = seen.insert(identity.clone()).then_some(identity);
-                rewrites.push(DbCloneRowRewrite { row_index, changes, source_identity });
-            }
-            Ok(rewrites)
-        }).collect()
-    }).await?
-}
-
-/// Reads every selected source row in pack and physical-file order, keeping original encoded cell bytes.
-#[specta::specta]
-pub async fn db_clone_source_rows(ctx: CommandContext, args: DbCloneSourceRowsArgs) -> Result<Vec<DbCloneSourceFile>, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        let Some(first_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
-        // The caller already validates the selected pack; keeping this open strict preserves that error path.
-        let first_pack = backend.shared.packs.open(first_path, game)?;
-        let schema = view_schema(&args.schema_path)?;
-        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
-        let mut result = Vec::new();
-        for (pack_position, path) in args.pack_paths.iter().enumerate() {
-            let pack = if pack_position == 0 { first_pack.clone() } else {
-                let Ok(pack) = backend.shared.packs.open(path, game) else { continue };
-                pack
-            };
-            for (index, entry) in pack.sorted() {
-                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-                if db_name != args.table_name { continue; }
-                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
-                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
-                let Some(version) = versions.get(version_index) else { continue };
-                let selected_by_name: HashMap<&str, HashSet<Vec<u16>>> = args.selection.iter().fold(HashMap::new(), |mut map, selected| {
-                    map.entry(selected.column_name.as_str()).or_default().insert(selected.value.0.clone());
-                    map
-                });
-                let rows = parsed.rows.iter().filter_map(|row| {
-                    let matches = version.db.fields.iter().enumerate().any(|(column, field)| {
-                        let Some(wanted) = selected_by_name.get(field.name.as_str()) else { return false; };
-                        row.get(column).is_some_and(|cell| wanted.contains(&resolved_units(&cell.value, &data, cell.range.start)))
-                    });
-                    if !matches { return None; }
-                    Some(version.db.fields.iter().enumerate().filter_map(|(column, field)| {
-                        let cell = row.get(column)?;
-                        let bytes = data.buf.get(cell.range.clone())?;
-                        Some(DbCloneSourceCell {
-                            column_name: field.name.clone(),
-                            value: JsTextOwned(resolved_units(&cell.value, &data, cell.range.start)),
-                            bytes_base64: base64(bytes),
-                        })
-                    }).collect::<Vec<_>>())
-                }).collect::<Vec<_>>();
-                if !rows.is_empty() {
-                    result.push(DbCloneSourceFile {
-                        file_name: entry.name.clone(), version: data.version,
-                        table_schema: version.json().to_string(), rows,
-                    });
-                }
-            }
-        }
-        Ok(result)
-    }).await?
-}
-
-/// Reads unique GUI-resolved values from one column in pack and row encounter order.
-#[specta::specta]
-pub async fn db_clone_column_values(ctx: CommandContext, args: DbCloneColumnValuesArgs) -> Result<DbCloneColumnValues, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        let Some(first_path) = args.pack_paths.first() else { return Ok(DbCloneColumnValues { values: Vec::new() }) };
-        let first_pack = backend.shared.packs.open(first_path, game)?;
-        let schema = view_schema(&args.schema_path)?;
-        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(DbCloneColumnValues { values: Vec::new() }) };
-        let mut seen = HashSet::<Vec<u16>>::new();
-        let mut result = Vec::new();
-        for (pack_position, path) in args.pack_paths.iter().enumerate() {
-            let pack = if pack_position == 0 { first_pack.clone() } else {
-                let Ok(pack) = backend.shared.packs.open(path, game) else { continue };
-                pack
-            };
-            for (index, entry) in pack.sorted() {
-                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-                if db_name != args.table_name { continue; }
-                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
-                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
-                let Some(version) = versions.get(version_index) else { continue };
-                let Some(column) = version.db.fields.iter().rposition(|field| field.name == args.column_name) else { continue };
-                for row in &parsed.rows {
-                    let Some(cell) = row.get(column) else { continue };
-                    let value = resolved_units(&cell.value, &data, cell.range.start);
-                    if seen.insert(value.clone()) { result.push(JsTextOwned(value)); }
-                }
-            }
-        }
-        Ok(DbCloneColumnValues { values: result })
-    }).await?
-}
-
-fn resolved_units(value: &CellValue, data: &TableData, cell_start: usize) -> Vec<u16> {
-    match crate::pack_view::resolved_key_value(value, Some((&data.buf, cell_start))) {
-        crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect(),
-        crate::pack_view::Resolved::Units(units) => units.to_vec(),
-    }
-}
-
-fn db_clone_forward_rows_for_file(
-    pack: &OpenPack,
-    index: usize,
-    entry: &PackEntry,
-    table_name: &str,
-    schema: &ViewSchema,
-    query: &DbCloneForwardQuery,
-) -> Option<DbCloneForwardRows> {
-    let data = pack.table((index, schema.revision), || read_db_table(pack, index, table_name, schema));
-    let parsed = data.table.as_ref()?;
-    let version_index = data.parse_version?;
-    let version = schema.tables.get(table_name)?.get(version_index)?;
-
-    let selected: Vec<(usize, usize)> = match query {
-        DbCloneForwardQuery::Row { row, column } => {
-            if *row >= parsed.rows.len() || *column >= version.db.fields.len() { return None; }
-            vec![(*row, *column)]
-        }
-        DbCloneForwardQuery::Key { columns, value, first_row_only } => {
-            let wanted = &value.0;
-            // Use the bounded per-file reverse index for the common single-column lookup.
-            if columns.len() == 1 {
-                let column_name = &columns[0];
-                let Some(column_index) = version.db.fields.iter().rposition(|field| field.name == *column_name) else { return None };
-                let index_rows = pack.reverse_rows(
-                    ReverseRefIndexKey(index, schema.revision, column_name.clone()),
-                    &data,
-                    column_index,
-                );
-                index_rows.get(wanted).into_iter().flatten().map(|row| (*row, column_index))
-                    .take(if *first_row_only { 1 } else { usize::MAX }).collect()
-            } else {
-                // Match the legacy row-major, then schema-column-major key fallback.
-                let column_indexes: Vec<usize> = version.db.fields.iter().enumerate()
-                    .filter_map(|(index, field)| columns.contains(&field.name).then_some(index)).collect();
-                let mut matches = Vec::new();
-                'rows: for (row_index, row) in parsed.rows.iter().enumerate() {
-                    for column_index in &column_indexes {
-                        let Some(cell) = row.get(*column_index) else { continue };
-                        if resolved_units(&cell.value, &data, cell.range.start) == *wanted {
-                            matches.push((row_index, *column_index));
-                            if *first_row_only { break 'rows; }
-                            break;
-                        }
-                    }
-                }
-                matches
-            }
-        }
-    };
-    if selected.is_empty() { return None; }
-
-    let rows = selected.into_iter().filter_map(|(row_index, match_column_index)| {
-        let parsed_row = parsed.rows.get(row_index)?;
-        let cells = version.db.fields.iter().enumerate().filter_map(|(column_index, field)| {
-            let cell = parsed_row.get(column_index)?;
-            let reference = field.is_reference.as_ref().and_then(|reference| {
-                (reference.len() >= 2).then(|| vec![format!("{}_tables", reference[0]), reference[1].clone()])
-            });
-            Some(DbCloneForwardCell {
-                column_name: field.name.clone(),
-                value: JsTextOwned(resolved_units(&cell.value, &data, cell.range.start)),
-                reference,
-            })
-        }).collect();
-        Some(DbCloneForwardRow { cells, match_column_index })
-    }).collect::<Vec<_>>();
-    (!rows.is_empty()).then(|| DbCloneForwardRows { pack_path: pack.path.clone(), file_name: entry.name.clone(), rows })
-}
-
-/// Reads full partial-table rows and forward matches in sorted pack order, reusing pack-view tables and bounded
-/// single-column row indexes. A successful key search is confined to the first file containing a match.
-#[specta::specta]
-pub async fn db_clone_forward_rows(ctx: CommandContext, args: DbCloneForwardRowsArgs) -> Result<Option<DbCloneForwardRows>, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        let Some(first_path) = args.pack_paths.first() else { return Ok(None) };
-        // A missing selected pack is an ordinary miss, matching DBClone's current empty-selection behavior.
-        let first_pack = match backend.shared.packs.open(first_path, game) {
-            Ok(pack) => pack,
-            Err(_) => return Ok(None),
-        };
-        let schema = view_schema(&args.schema_path)?;
-        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(None) };
-        if versions.is_empty() { return Ok(None); }
-
-        let pinned = args.file_name.is_some() || args.subname.is_some();
-        for (pack_position, path) in args.pack_paths.iter().enumerate() {
-            let pack = if pack_position == 0 {
-                first_pack.clone()
-            } else {
-                if pinned { break; }
-                let Ok(pack) = backend.shared.packs.open(path, game) else { continue };
-                pack
-            };
-            let mut first_physical_file = true;
-            for (index, entry) in pack.sorted() {
-                let Some(("db", db_name, subname)) = parse_db_table_path(&entry.name) else { continue };
-                if db_name != args.table_name { continue; }
-                if let Some(file_name) = &args.file_name {
-                    if entry.name != *file_name { continue; }
-                } else if let Some(root_subname) = &args.subname {
-                    if !root_subname.is_empty() && subname != root_subname { continue; }
-                    if root_subname.is_empty() && !first_physical_file { continue; }
-                }
-                first_physical_file = false;
-                if let Some(result) = db_clone_forward_rows_for_file(&pack, index, entry, db_name, &schema, &args.query) {
-                    return Ok(Some(result));
-                }
-                if pinned { return Ok(None); }
-            }
-            if pinned { return Ok(None); }
-        }
-        Ok(None)
-    }).await?
-}
-
-/// Finds reverse references in ordered packs using the same partial GUI parse and resolved cell values as pack view.
-/// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision.
-#[specta::specta]
-pub async fn db_clone_reverse_refs(ctx: CommandContext, args: DbCloneReverseRefsArgs) -> Result<Vec<DbCloneReverseRef>, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        let Some(selected_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
-        // The selected pack is authoritative: the UI's existing missing-pack behavior is an empty result.
-        let selected = match backend.shared.packs.open(selected_path, game) {
-            Ok(pack) => pack,
-            Err(_) => return Ok(Vec::new()),
-        };
-        let schema = view_schema(&args.schema_path)?;
-        let mut packs = vec![selected];
-        for path in args.pack_paths.iter().skip(1) {
-            if let Ok(pack) = backend.shared.packs.open(path, game) { packs.push(pack); }
-        }
-        let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
-        let target_units = &args.value.0;
-        let mut result = Vec::new();
-        let mut seen = HashSet::<(String, Vec<u16>)>::new();
-        for pack in packs {
-            for (index, entry) in pack.sorted() {
-                let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-                if db_name != args.table_name { continue; }
-                let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
-                let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
-                let Some(version) = versions.get(version_index) else { continue };
-                // The GUI's amended schema map keeps the last duplicate field name.
-                let field_index = |name: &str| version.db.fields.iter().rposition(|field| field.name == name);
-                let Some(reverse_index) = field_index(&args.reverse_ref_column) else { continue };
-                let target_indexes: Vec<(String, usize)> = args.target_columns.iter()
-                    .filter_map(|name| field_index(name).map(|index| (name.clone(), index)))
-                    .collect();
-                let reverse_rows = pack.reverse_rows(ReverseRefIndexKey(index, schema.revision, args.reverse_ref_column.clone()), &data, reverse_index);
-                for row_index in reverse_rows.get(target_units).into_iter().flatten() {
-                    let Some(row) = parsed.rows.get(*row_index) else { continue };
-                    if target_indexes.is_empty() {
-                        if seen.insert((args.reverse_ref_column.clone(), target_units.clone())) {
-                            result.push(DbCloneReverseRef { target_column: args.reverse_ref_column.clone(), value: args.value.clone() });
-                        }
-                    } else {
-                        for (column_name, column_index) in &target_indexes {
-                            let Some(cell) = row.get(*column_index) else { continue };
-                            let resolved = crate::pack_view::resolved_key_value(&cell.value, Some((&data.buf, cell.range.start)));
-                            let units = match resolved {
-                                crate::pack_view::Resolved::Text(text) => text.encode_utf16().collect::<Vec<_>>(),
-                                crate::pack_view::Resolved::Units(units) => units.to_vec(),
-                            };
-                            if seen.insert((column_name.clone(), units.clone())) {
-                                result.push(DbCloneReverseRef { target_column: column_name.clone(), value: JsTextOwned(units) });
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Ok(result)
-    }).await?
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneWriteArgs {
-    pub path: String,
-    pub game: String,
-    pub append: bool,
-    #[serde(default)]
-    #[specta(optional)]
-    pub db_files: Vec<DbCloneDbFile>,
-    pub files: Vec<DbCloneFile>,
-}
-
-/// Writes generated clone output without changing staged viewer edits. Append retains the source pack bytes and
-/// chooses an unused name for every incoming entry.
-#[specta::specta]
-pub async fn db_clone_write(ctx: CommandContext, args: DbCloneWriteArgs) -> Result<(), CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        let _saving = backend.shared.packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
-        let exists = Path::new(&args.path).try_exists().map_err(|e| CommandError::internal(format!("Cannot inspect clone destination {}: {e}", args.path)))?;
-        let existing = if args.append && exists { Some(backend.shared.packs.open(&args.path, game)?) } else { None };
-        let mut names: HashSet<_> = existing.iter().flat_map(|pack| pack.entries()).map(|file| file.name.clone()).collect();
-        let mut additions = Vec::with_capacity(args.db_files.len() + args.files.len());
-        let db_payloads = args.db_files.into_iter().map(DbCloneDbFile::into_payload);
-        let raw_payloads = args.files.into_iter().map(|file| {
-            let bytes = whmm_core::db::base64_decode(&file.bytes_base64)
-                .map_err(|error| CommandError::invalid_args(error.to_string()))?;
-            Ok((file.name, bytes))
-        });
-        for payload in db_payloads.chain(raw_payloads) {
-            let (mut name, bytes) = payload?;
-            while !names.insert(name.clone()) {
-                let at = name.rfind('.').unwrap_or(name.len());
-                name.insert(at, '_');
-            }
-            additions.push(PackWriteEntry::buffer(name, bytes, false));
-        }
-        additions.sort_by(|a, b| compare_packed_file_names(&a.name, &b.name));
-        let expected = existing.as_ref().map(|pack| pack.stamp);
-        write_pack_gui_as(
-            &args.path,
-            game,
-            additions,
-            existing.as_deref().map(OpenPack::reader),
-            &RewriteOptions::default(),
-            !args.append || existing.is_some(),
-            || {
-                if expected.is_some_and(|stamp| stamp_of(&args.path).ok() != Some(stamp)) {
-                    return Err(PackSaveError::SourceChanged);
-                }
-                Ok(())
-            },
-        ).map_err(writer_error)?;
-        backend.shared.packs.invalidate(&args.path);
-        Ok(())
-    }).await?
 }
 
 #[specta::specta]
@@ -2929,21 +1717,21 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_build_localization, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate]
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{Backend, NullSink};
     use serde_json::{json, Value};
 
-    struct Entry {
-        name: &'static str,
-        payload: Vec<u8>,
+    pub(crate) struct Entry {
+        pub(crate) name: &'static str,
+        pub(crate) payload: Vec<u8>,
     }
 
-    fn build_pack(entries: &[Entry]) -> Vec<u8> {
+    pub(crate) fn build_pack(entries: &[Entry]) -> Vec<u8> {
         let mut index = Vec::new();
         for e in entries {
             index.extend_from_slice(&(e.payload.len() as i32).to_le_bytes());
@@ -2965,7 +1753,7 @@ mod tests {
     }
 
     /// `things_tables`: `key` StringU8, `n` I32, `f` F32, `opt` OptionalStringU8.
-    fn things(rows: &[(&str, i32, f32, Option<&str>)], cut: usize) -> Vec<u8> {
+    pub(crate) fn things(rows: &[(&str, i32, f32, Option<&str>)], cut: usize) -> Vec<u8> {
         let mut out = vec![0xfc, 0xfd, 0xfe, 0xff];
         out.extend_from_slice(&0i32.to_le_bytes());
         out.push(1);
@@ -2989,7 +1777,7 @@ mod tests {
         out
     }
 
-    fn loc_file(rows: &[(&str, &str)]) -> Vec<u8> {
+    pub(crate) fn loc_file(rows: &[(&str, &str)]) -> Vec<u8> {
         let units = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect() };
         let mut out = vec![0xff, 0xfe, b'L', b'O', b'C', 0, 1, 0, 0, 0];
         out.extend_from_slice(&(rows.len() as u32).to_le_bytes());
@@ -3003,7 +1791,7 @@ mod tests {
         out
     }
 
-    fn schema_file(dir: &std::path::Path) -> String {
+    pub(crate) fn schema_file(dir: &std::path::Path) -> String {
         let field = |name: &str, ty: &str, key: bool| {
             json!({"name": name, "field_type": ty, "is_key": key, "default_value": "", "is_filename": false,
                    "is_reference": if name == "n" { json!(["other", "key"]) } else { json!([]) },
@@ -3019,20 +1807,20 @@ mod tests {
         path.to_string_lossy().into_owned()
     }
 
-    fn temp_dir(name: &str) -> std::path::PathBuf {
+    pub(crate) fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("whmm-packs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-    fn write_pack(dir: &std::path::Path, entries: &[Entry]) -> String {
+    pub(crate) fn write_pack(dir: &std::path::Path, entries: &[Entry]) -> String {
         let path = dir.join("m.pack");
         std::fs::write(&path, build_pack(entries)).unwrap();
         path.to_string_lossy().into_owned()
     }
 
-    fn sample_entries(cut: usize) -> Vec<Entry> {
+    pub(crate) fn sample_entries(cut: usize) -> Vec<Entry> {
         vec![
             Entry { name: "db\\things_tables\\data__", payload: things(&[("a", 1, 1.5, Some("x")), ("b", -2, 0.25, None), ("c", 3, 2.0, Some(""))], cut) },
             Entry { name: "db\\things_tables\\data__2", payload: things(&[("z", 9, 1.0, None)], 0) },
@@ -3041,206 +1829,11 @@ mod tests {
         ]
     }
 
-    async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, crate::CommandError> {
+    pub(crate) async fn call(b: &Backend, name: &str, args: Value) -> Result<Value, crate::CommandError> {
         b.call(name, &args.to_string(), None).await.map(|t| serde_json::from_str(&t).unwrap())
     }
 
-    #[tokio::test]
-    async fn db_clone_reverse_refs_preserves_pack_order_deduplicates_and_reopens_stale_sources() {
-        let dir = temp_dir("db-clone-reverse-refs");
-        let schema = schema_file(&dir);
-        let selected_path = dir.join("selected.pack");
-        let vanilla_path = dir.join("vanilla.pack");
-        let corrupt_path = dir.join("corrupt-secondary.pack");
-        let selected_entries = [
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
-            Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
-        ];
-        let vanilla_entries = [
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
-        ];
-        let corrupt_entries = [Entry { name: "db\\things_tables\\data__", payload: b"not a db table".to_vec() }];
-        std::fs::write(&selected_path, build_pack(&selected_entries)).unwrap();
-        std::fs::write(&vanilla_path, build_pack(&vanilla_entries)).unwrap();
-        std::fs::write(&corrupt_path, build_pack(&corrupt_entries)).unwrap();
-        let selected_path = selected_path.to_string_lossy().into_owned();
-        let vanilla_path = vanilla_path.to_string_lossy().into_owned();
-        let corrupt_path = corrupt_path.to_string_lossy().into_owned();
-        let missing_path = dir.join("missing.pack").to_string_lossy().into_owned();
-        let b = backend();
-
-        let args = json!({
-            "packPaths": [selected_path, missing_path, corrupt_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
-        });
-        let result = call(&b, "db_clone_reverse_refs", args.clone()).await.unwrap();
-        assert_eq!(result, json!([
-            {"targetColumn": "key", "value": "mod_first"},
-            {"targetColumn": "key", "value": "duplicate"},
-            {"targetColumn": "key", "value": "mod_second_file"},
-            {"targetColumn": "key", "value": "vanilla_last"}
-        ]));
-
-        let fallback = call(&b, "db_clone_reverse_refs", json!({
-            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
-            "reverseRefColumn": "n", "targetColumns": [], "value": "1"
-        })).await.unwrap();
-        assert_eq!(fallback, json!([{"targetColumn": "n", "value": "1"}]));
-
-        let missing_selected = call(&b, "db_clone_reverse_refs", json!({
-            "packPaths": [missing_path, vanilla_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
-            "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
-        })).await.unwrap();
-        assert_eq!(missing_selected, json!([]));
-
-        // Reopening after a source-size change replaces the parsed-table and reverse-row caches.
-        let replacement = [Entry { name: "db\\things_tables\\data__", payload: things(&[("fresh_after_reopen", 1, 0.0, None)], 0) }];
-        std::fs::write(&selected_path, build_pack(&replacement)).unwrap();
-        let reopened = call(&b, "db_clone_reverse_refs", json!({
-            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema, "tableName": "things_tables",
-            "reverseRefColumn": "n", "targetColumns": ["key"], "value": "1"
-        })).await.unwrap();
-        assert_eq!(reopened, json!([{"targetColumn": "key", "value": "fresh_after_reopen"}]));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[tokio::test]
-    async fn db_clone_source_rows_keeps_pack_file_order_exact_bytes_and_column_value_order() {
-        let dir = temp_dir("db-clone-source-rows");
-        let schema = schema_file(&dir);
-        let selected_path = dir.join("selected.pack");
-        let vanilla_path = dir.join("vanilla.pack");
-        std::fs::write(&selected_path, build_pack(&[
-            Entry { name: "db\\things_tables\\data__2", payload: things(&[("mod_second_file", 1, 0.0, None)], 0) },
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_first", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
-            Entry { name: "db\\unicode_tables\\data__", payload: {
-                let mut bytes = vec![0xfc, 0xfd, 0xfe, 0xff];
-                bytes.extend_from_slice(&0i32.to_le_bytes());
-                bytes.push(1);
-                bytes.extend_from_slice(&1u32.to_le_bytes());
-                bytes.extend_from_slice(&1u16.to_le_bytes());
-                bytes.extend_from_slice(&0xd800u16.to_le_bytes());
-                bytes
-            } },
-        ])).unwrap();
-        std::fs::write(&vanilla_path, build_pack(&[
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("duplicate", 1, 0.0, None), ("vanilla_last", 1, 0.0, None)], 0) },
-        ])).unwrap();
-        let selected_path = selected_path.to_string_lossy().into_owned();
-        let vanilla_path = vanilla_path.to_string_lossy().into_owned();
-        let b = backend();
-
-        let rows = call(&b, "db_clone_source_rows", json!({
-            "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "selection": [
-                {"columnName": "key", "value": "duplicate"}, {"columnName": "n", "value": "1"}
-            ]
-        })).await.unwrap();
-        assert_eq!(rows.as_array().unwrap().iter().map(|file| file["fileName"].as_str().unwrap()).collect::<Vec<_>>(), vec![
-            "db\\things_tables\\data__", "db\\things_tables\\data__2", "db\\things_tables\\data__"
-        ]);
-        assert_eq!(rows[0]["rows"].as_array().unwrap().len(), 2, "a row matching multiple selected values is returned once");
-        let key_bytes = whmm_core::db::base64_decode(rows[0]["rows"][0][0]["bytesBase64"].as_str().unwrap()).unwrap();
-        assert_eq!(key_bytes, [9, 0, b'm', b'o', b'd', b'_', b'f', b'i', b'r', b's', b't']);
-        assert!(rows[0]["tableSchema"].as_str().unwrap().contains("\"name\":\"key\""));
-
-        let values = call(&b, "db_clone_column_values", json!({
-            "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "columnName": "key"
-        })).await.unwrap();
-        assert_eq!(values, json!({"values": ["mod_first", "duplicate", "mod_second_file", "vanilla_last"]}));
-
-        // Use JSON text so the lone surrogate survives the JS-compatible UTF-16 decoder.
-        let unicode_args = format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","selection":[{{"columnName":"text","value":"\ud800"}}]}}"#, selected_path, schema);
-        let unicode_rows = b.call("db_clone_source_rows", &unicode_args, None).await.unwrap();
-        assert!(unicode_rows.contains(r#""value":"\ud800""#));
-        assert!(unicode_rows.contains(r#""bytesBase64":"AQAA2A==""#));
-        let unicode_values = b.call("db_clone_column_values", &format!(r#"{{"packPaths":[{:?}],"game":"wh3","schemaPath":{:?},"tableName":"unicode_tables","columnName":"text"}}"#, selected_path, schema), None).await.unwrap();
-        assert!(unicode_values.contains(r#""values":["\ud800"]"#));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[tokio::test]
-    async fn db_clone_forward_rows_pins_root_and_returns_all_matches_from_first_winning_file() {
-        let dir = temp_dir("db-clone-forward-rows");
-        let schema = schema_file(&dir);
-        let selected_path = dir.join("selected.pack");
-        let vanilla_path = dir.join("vanilla.pack");
-        let selected_entries = [
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("mod_é", 1, 0.0, None), ("duplicate", 1, 0.0, None)], 0) },
-            Entry { name: "db\\things_tables\\data__2", payload: things(&[("later_file", 1, 0.0, None)], 0) },
-        ];
-        let vanilla_entries = [
-            Entry { name: "db\\things_tables\\data__", payload: things(&[("vanilla_match", 1, 0.0, None)], 0) },
-        ];
-        std::fs::write(&selected_path, build_pack(&selected_entries)).unwrap();
-        std::fs::write(&vanilla_path, build_pack(&vanilla_entries)).unwrap();
-        let selected_path = selected_path.to_string_lossy().into_owned();
-        let vanilla_path = vanilla_path.to_string_lossy().into_owned();
-        let b = backend();
-
-        let explicit_root = call(&b, "db_clone_forward_rows", json!({
-            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "subname": "data__2",
-            "query": {"kind": "row", "row": 0, "column": 0}
-        })).await.unwrap();
-        assert_eq!(explicit_root["fileName"], "db\\things_tables\\data__2");
-        assert_eq!(explicit_root["rows"][0]["cells"][0]["value"], "later_file");
-
-        let first_root = call(&b, "db_clone_forward_rows", json!({
-            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "subname": "",
-            "query": {"kind": "key", "columns": ["key"], "value": "mod_é", "firstRowOnly": true}
-        })).await.unwrap();
-        assert_eq!(first_root["fileName"], "db\\things_tables\\data__");
-        assert_eq!(first_root["rows"][0]["cells"][0]["value"], "mod_é");
-
-        let forward_matches = call(&b, "db_clone_forward_rows", json!({
-            "packPaths": [selected_path, vanilla_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables",
-            "query": {"kind": "key", "columns": ["n"], "value": "1"}
-        })).await.unwrap();
-        assert_eq!(forward_matches["fileName"], "db\\things_tables\\data__");
-        assert_eq!(forward_matches["rows"].as_array().unwrap().len(), 2);
-        assert_eq!(forward_matches["rows"][0]["cells"][0]["value"], "mod_é");
-        assert_eq!(forward_matches["rows"][1]["cells"][0]["value"], "duplicate");
-        assert_eq!(forward_matches["rows"][0]["cells"][1]["reference"], json!(["other_tables", "key"]));
-
-        let missing = call(&b, "db_clone_forward_rows", json!({
-            "packPaths": [selected_path], "game": "wh3", "schemaPath": schema,
-            "tableName": "things_tables", "fileName": "db\\things_tables\\missing",
-            "query": {"kind": "row", "row": 0, "column": 0}
-        })).await.unwrap();
-        assert_eq!(missing, Value::Null);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn db_clone_reverse_row_index_preserves_utf16_and_gui_i64_resolution() {
-        let data = TableData {
-            buf: Vec::new(),
-            table: Some(whmm_core::db::ParsedTable {
-                preamble: whmm_core::db::Preamble { guid: None, version: None, bytes_len: 0, row_count: 2 },
-                rows: vec![
-                    vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::StringU16(vec![0xd800]) }],
-                    vec![whmm_core::db::Cell { field_index: 0, range: 0..0, value: CellValue::I64(9_007_199_254_740_993) }],
-                ],
-                trailing: 0..0,
-            }),
-            version: None,
-            guid: None,
-            preamble: None,
-            parse_version: Some(0),
-            error: None,
-        };
-        let mut cache = ReverseRefIndexCache::default();
-        let index = cache.get_or_build(ReverseRefIndexKey(0, 1, "ref".into()), &data, 0);
-        assert_eq!(index.get(&vec![0xd800]), Some(&vec![0]));
-        assert_eq!(index.get(&"9007199254740992".encode_utf16().collect::<Vec<_>>()), Some(&vec![1]));
-        assert_eq!(serde_json::to_string(&JsTextOwned(vec![0xd800])).unwrap(), "\"\\ud800\"");
-    }
-
-    fn backend() -> Backend {
+    pub(crate) fn backend() -> Backend {
         Backend::new("t", Arc::new(NullSink))
     }
 

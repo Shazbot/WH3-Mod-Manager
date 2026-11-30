@@ -7,6 +7,7 @@ mod backend;
 pub mod bindings;
 pub mod commands;
 mod compat;
+mod db_clone;
 mod error;
 mod esf_map;
 pub mod events;
