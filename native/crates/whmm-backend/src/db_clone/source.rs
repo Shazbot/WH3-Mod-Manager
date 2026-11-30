@@ -248,41 +248,49 @@ pub(crate) struct SourceCell {
     pub bytes: Vec<u8>,
 }
 
-/// The selected rows of one physical table file, with the schema version JSON they were parsed with.
+/// The selected rows of one physical table file and the position (in `ViewSchema::tables[table]`) of the schema
+/// version they were parsed with.
 pub(crate) struct SourceFile {
     pub file_name: String,
     pub version: Option<i32>,
-    pub table_schema: String,
+    pub version_index: usize,
     pub rows: Vec<Vec<SourceCell>>,
 }
 
 /// Reads every selected source row in pack and physical-file order, keeping original encoded cell bytes.
-pub(crate) fn source_rows(shared: &Shared, game: PackGame, args: &DbCloneSourceRowsArgs) -> Result<Vec<SourceFile>, CommandError> {
-    let Some(first_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
+pub(crate) fn source_rows(
+    shared: &Shared,
+    game: PackGame,
+    pack_paths: &[String],
+    schema_path: &str,
+    table_name: &str,
+    selection: &[(&str, &[u16])],
+) -> Result<Vec<SourceFile>, CommandError> {
+    let Some(first_path) = pack_paths.first() else { return Ok(Vec::new()) };
     // The caller already validates the selected pack; keeping this open strict preserves that error path.
     let first_pack = shared.packs.open(first_path, game)?;
-    let schema = view_schema(&args.schema_path)?;
-    let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
+    let schema = view_schema(schema_path)?;
+    let Some(versions) = schema.tables.get(table_name) else { return Ok(Vec::new()) };
+    let selected_by_name: HashMap<&str, HashSet<&[u16]>> = selection.iter().fold(HashMap::new(), |mut map, (column, value)| {
+        map.entry(*column).or_default().insert(*value);
+        map
+    });
     let mut result = Vec::new();
-    for (pack_position, path) in args.pack_paths.iter().enumerate() {
+    for (pack_position, path) in pack_paths.iter().enumerate() {
         let pack = if pack_position == 0 { first_pack.clone() } else {
             let Ok(pack) = shared.packs.open(path, game) else { continue };
             pack
         };
         for (index, entry) in pack.sorted() {
             let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != args.table_name { continue; }
+            if db_name != table_name { continue; }
             let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
-            let selected_by_name: HashMap<&str, HashSet<Vec<u16>>> = args.selection.iter().fold(HashMap::new(), |mut map, selected| {
-                map.entry(selected.column_name.as_str()).or_default().insert(selected.value.0.clone());
-                map
-            });
             let rows = parsed.rows.iter().filter_map(|row| {
                 let matches = version.db.fields.iter().enumerate().any(|(column, field)| {
                     let Some(wanted) = selected_by_name.get(field.name.as_str()) else { return false; };
-                    row.get(column).is_some_and(|cell| wanted.contains(&resolved_units(&cell.value, &data, cell.range.start)))
+                    row.get(column).is_some_and(|cell| wanted.contains(resolved_units(&cell.value, &data, cell.range.start).as_slice()))
                 });
                 if !matches { return None; }
                 Some(version.db.fields.iter().enumerate().filter_map(|(column, field)| {
@@ -297,8 +305,7 @@ pub(crate) fn source_rows(shared: &Shared, game: PackGame, args: &DbCloneSourceR
             }).collect::<Vec<_>>();
             if !rows.is_empty() {
                 result.push(SourceFile {
-                    file_name: entry.name.clone(), version: data.version,
-                    table_schema: version.json().to_string(), rows,
+                    file_name: entry.name.clone(), version: data.version, version_index, rows,
                 });
             }
         }
@@ -307,25 +314,32 @@ pub(crate) fn source_rows(shared: &Shared, game: PackGame, args: &DbCloneSourceR
 }
 
 /// Reads unique GUI-resolved values from one column in pack and row encounter order.
-pub(crate) fn column_values(shared: &Shared, game: PackGame, args: &DbCloneColumnValuesArgs) -> Result<Vec<JsTextOwned>, CommandError> {
-    let Some(first_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
+pub(crate) fn column_values(
+    shared: &Shared,
+    game: PackGame,
+    pack_paths: &[String],
+    schema_path: &str,
+    table_name: &str,
+    column_name: &str,
+) -> Result<Vec<JsTextOwned>, CommandError> {
+    let Some(first_path) = pack_paths.first() else { return Ok(Vec::new()) };
     let first_pack = shared.packs.open(first_path, game)?;
-    let schema = view_schema(&args.schema_path)?;
-    let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
+    let schema = view_schema(schema_path)?;
+    let Some(versions) = schema.tables.get(table_name) else { return Ok(Vec::new()) };
     let mut seen = HashSet::<Vec<u16>>::new();
     let mut result = Vec::new();
-    for (pack_position, path) in args.pack_paths.iter().enumerate() {
+    for (pack_position, path) in pack_paths.iter().enumerate() {
         let pack = if pack_position == 0 { first_pack.clone() } else {
             let Ok(pack) = shared.packs.open(path, game) else { continue };
             pack
         };
         for (index, entry) in pack.sorted() {
             let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != args.table_name { continue; }
+            if db_name != table_name { continue; }
             let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
-            let Some(column) = version.db.fields.iter().rposition(|field| field.name == args.column_name) else { continue };
+            let Some(column) = version.db.fields.iter().rposition(|field| field.name == column_name) else { continue };
             for row in &parsed.rows {
                 let Some(cell) = row.get(column) else { continue };
                 let value = resolved_units(&cell.value, &data, cell.range.start);
@@ -381,41 +395,50 @@ pub(crate) fn forward_rows(shared: &Shared, game: PackGame, args: &DbCloneForwar
 
 /// Finds reverse references in ordered packs using the same partial GUI parse and resolved cell values as pack view.
 /// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision.
-pub(crate) fn reverse_refs(shared: &Shared, game: PackGame, args: &DbCloneReverseRefsArgs) -> Result<Vec<DbCloneReverseRef>, CommandError> {
-    let Some(selected_path) = args.pack_paths.first() else { return Ok(Vec::new()) };
+pub(crate) fn reverse_refs(
+    shared: &Shared,
+    game: PackGame,
+    pack_paths: &[String],
+    schema_path: &str,
+    table_name: &str,
+    reverse_ref_column: &str,
+    target_columns: &[String],
+    value: &[u16],
+) -> Result<Vec<DbCloneReverseRef>, CommandError> {
+    let Some(selected_path) = pack_paths.first() else { return Ok(Vec::new()) };
     // The selected pack is authoritative: the UI's existing missing-pack behavior is an empty result.
     let selected = match shared.packs.open(selected_path, game) {
         Ok(pack) => pack,
         Err(_) => return Ok(Vec::new()),
     };
-    let schema = view_schema(&args.schema_path)?;
+    let schema = view_schema(schema_path)?;
     let mut packs = vec![selected];
-    for path in args.pack_paths.iter().skip(1) {
+    for path in pack_paths.iter().skip(1) {
         if let Ok(pack) = shared.packs.open(path, game) { packs.push(pack); }
     }
-    let Some(versions) = schema.tables.get(&args.table_name) else { return Ok(Vec::new()) };
-    let target_units = &args.value.0;
+    let Some(versions) = schema.tables.get(table_name) else { return Ok(Vec::new()) };
+    let target_units = value.to_vec();
     let mut result = Vec::new();
     let mut seen = HashSet::<(String, Vec<u16>)>::new();
     for pack in packs {
         for (index, entry) in pack.sorted() {
             let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != args.table_name { continue; }
+            if db_name != table_name { continue; }
             let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
             // The GUI's amended schema map keeps the last duplicate field name.
             let field_index = |name: &str| version.db.fields.iter().rposition(|field| field.name == name);
-            let Some(reverse_index) = field_index(&args.reverse_ref_column) else { continue };
-            let target_indexes: Vec<(String, usize)> = args.target_columns.iter()
+            let Some(reverse_index) = field_index(reverse_ref_column) else { continue };
+            let target_indexes: Vec<(String, usize)> = target_columns.iter()
                 .filter_map(|name| field_index(name).map(|index| (name.clone(), index)))
                 .collect();
-            let reverse_rows = pack.reverse_rows(ReverseRefIndexKey(index, schema.revision, args.reverse_ref_column.clone()), &data, reverse_index);
-            for row_index in reverse_rows.get(target_units).into_iter().flatten() {
+            let reverse_rows = pack.reverse_rows(ReverseRefIndexKey(index, schema.revision, reverse_ref_column.to_string()), &data, reverse_index);
+            for row_index in reverse_rows.get(&target_units).into_iter().flatten() {
                 let Some(row) = parsed.rows.get(*row_index) else { continue };
                 if target_indexes.is_empty() {
-                    if seen.insert((args.reverse_ref_column.clone(), target_units.clone())) {
-                        result.push(DbCloneReverseRef { target_column: args.reverse_ref_column.clone(), value: args.value.clone() });
+                    if seen.insert((reverse_ref_column.to_string(), target_units.clone())) {
+                        result.push(DbCloneReverseRef { target_column: reverse_ref_column.to_string(), value: JsTextOwned(target_units.clone()) });
                     }
                 } else {
                     for (column_name, column_index) in &target_indexes {

@@ -43,5 +43,6 @@ pub fn all_events() -> Vec<EventInfo> {
     vec![info::<DevTick>(), info::<crate::compat::CompatProgress>(),
         info::<crate::search::GlobalSearchProgressEvent>(),
         info::<crate::search::GlobalSearchResultsEvent>(),
+        info::<crate::db_clone::DbCloneProgress>(),
     ]
 }

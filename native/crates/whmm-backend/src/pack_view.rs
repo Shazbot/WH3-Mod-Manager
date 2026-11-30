@@ -11,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
 use whmm_core::db::{CellValue, DbVersion, FieldType, ParsedTable};
 use whmm_features::input::cell_text;
+use crate::error::CommandError;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Schema with raw JSON
@@ -161,7 +162,7 @@ pub(crate) struct ViewVersion {
     pub db: DbVersion,
     raw: Box<RawValue>,
     json: OnceLock<Arc<str>>,
-    localised: OnceLock<Localised>,
+    localised: OnceLock<Result<Localised, String>>,
 }
 
 /// `localised_fields[].name` and `localised_key_order` of a version, parsed from its raw JSON on first use.
@@ -189,28 +190,29 @@ impl ViewVersion {
         Self { db, raw, json: OnceLock::new(), localised: OnceLock::new() }
     }
 
-    fn localised(&self) -> &Localised {
-        self.localised.get_or_init(|| {
-            // A version whose localisation entries do not parse has none.
-            serde_json::from_str::<LocalisedRaw>(self.raw.get())
-                .map(|raw| Localised {
-                    field_names: raw.localised_fields.unwrap_or_default().into_iter().map(|field| field.name).collect(),
-                    key_order: raw.localised_key_order.unwrap_or_default(),
-                })
-                .unwrap_or_default()
-        })
+    fn localised(&self) -> Result<&Localised, CommandError> {
+        self.localised
+            .get_or_init(|| {
+                serde_json::from_str::<LocalisedRaw>(self.raw.get())
+                    .map(|raw| Localised {
+                        field_names: raw.localised_fields.unwrap_or_default().into_iter().map(|field| field.name).collect(),
+                        key_order: raw.localised_key_order.unwrap_or_default(),
+                    })
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(|error| CommandError::invalid_args(format!("Invalid localisation data in the schema: {error}")))
     }
 
-    /// `localised_fields[].name` in order.
-    #[allow(dead_code)] // for the DB Clone orchestrator
-    pub(crate) fn localised_field_names(&self) -> &[String] {
-        &self.localised().field_names
+    /// `localised_fields[].name` in order. An error when the version's localisation entries do not parse.
+    pub(crate) fn localised_field_names(&self) -> Result<&[String], CommandError> {
+        Ok(&self.localised()?.field_names)
     }
 
-    /// `localised_key_order`: the column indexes that make up the localisation key.
-    #[allow(dead_code)] // for the DB Clone orchestrator
-    pub(crate) fn localised_key_order(&self) -> &[usize] {
-        &self.localised().key_order
+    /// `localised_key_order`: the column indexes that make up the localisation key. An error when the version's
+    /// localisation entries do not parse.
+    pub(crate) fn localised_key_order(&self) -> Result<&[usize], CommandError> {
+        Ok(&self.localised()?.key_order)
     }
 
     /// The `tableSchema` JSON text.
@@ -303,7 +305,6 @@ impl ViewSchema {
     }
 
     /// The ordered reference graph, built on first use (opening a pack view does not build it).
-    #[allow(dead_code)] // for the DB Clone orchestrator
     pub(crate) fn refs(&self) -> &crate::db_clone::refs::SchemaRefs {
         self.refs.get_or_init(|| crate::db_clone::refs::SchemaRefs::build(self))
     }

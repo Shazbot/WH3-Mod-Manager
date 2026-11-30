@@ -302,14 +302,15 @@ pub(crate) struct BuiltLocalization {
 pub(crate) fn build_localization(
     shared: &Shared,
     game: PackGame,
-    args: DbCloneBuildLocalizationArgs,
+    files: Vec<DbCloneLocalizationFile>,
+    sources: &DbCloneLocalizationSources,
+    include_preview_rows: bool,
 ) -> Result<BuiltLocalization, CommandError> {
-    let keys =
-        plan_db_clone_localization(DbCloneLocalizationKeysArgs { files: args.files })?;
+    let keys = plan_db_clone_localization(DbCloneLocalizationKeysArgs { files })?;
     let Some(texts) = lookup_db_clone_localization(
         shared,
         game,
-        &args.sources,
+        sources,
         keys.iter().map(|key| key.source.0.as_slice()),
     )?
     else {
@@ -323,12 +324,12 @@ pub(crate) fn build_localization(
         .zip(texts)
         .map(|(key, text)| [key.output, text])
         .collect();
-    let preview_rows = if args.include_preview_rows {
+    let preview_rows = if include_preview_rows {
         rows.clone()
     } else {
         Vec::new()
     };
-    let encoded = encode_db_clone_localization(rows, args.include_preview_rows)?;
+    let encoded = encode_db_clone_localization(rows, include_preview_rows)?;
     Ok(BuiltLocalization {
         encoded: Some(encoded),
         preview_rows,

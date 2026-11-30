@@ -10,6 +10,7 @@ import {
   getSchemaFilePath,
   getSchemaForGame,
 } from "../src/schema";
+import type { DBVersion } from "../src/packFileTypes";
 import { supportedGames } from "../src/supportedGames";
 
 /*
@@ -29,6 +30,14 @@ import { supportedGames } from "../src/supportedGames";
  * but the bundled file is schema_rom2.json.zst, so TypeScript loads an empty schema for rome2 and the golden records
  * empty maps. The Rust test then requires the file to stay missing, so fixing the name forces a golden update.
  * `WHMM_UPDATE_GOLDEN=1` rewrites the golden from the TypeScript maps.
+ *
+ * `localised` is the same kind of digest over the localisation data of every version, which DB Clone needs to name
+ * the generated loc keys. One line per `localised_fields[].name` (kind `field`) and per `localised_key_order` entry
+ * (kind `key`), in `Object.entries` order of the tables and the position of the version in its table's list:
+ *   <table> TAB <version> TAB <position> TAB <kind> TAB <index> TAB <value>
+ * `outer` is the number of versions that have any localisation data. `unparsedVersions` lists the versions the Rust
+ * schema parser drops (a field whose `field_type` is an object, `SequenceU32`) with their localisation counts, so
+ * the Rust test can require that nothing is lost with them and can rebuild the TypeScript positions.
  */
 const env = process.env;
 const goldenPath = path.join(__dirname, "fixtures", "dbCloneSchemaRefsGolden.json");
@@ -82,6 +91,26 @@ const referencedByDigest = (map: Record<string, Record<string, string[][]>>): Di
   return digestOf(Object.keys(map).length, lines);
 };
 
+const localisedDigest = (schema: Record<string, DBVersion[]>) => {
+  const lines: string[][] = [];
+  let outer = 0;
+  const unparsedVersions: { table: string; version: number; position: number; fields: number; keys: number }[] = [];
+  for (const [table, versions] of Object.entries(schema)) {
+    versions.forEach((version, position) => {
+      const fields = version.localised_fields ?? [];
+      const keys = version.localised_key_order ?? [];
+      if (fields.length > 0 || keys.length > 0) outer += 1;
+      const where = [table, String(version.version), String(position)];
+      fields.forEach((field, index) => lines.push([...where, "field", String(index), field.name]));
+      keys.forEach((key, index) => lines.push([...where, "key", String(index), String(key)]));
+      if (version.fields.some((field) => typeof field.field_type !== "string")) {
+        unparsedVersions.push({ table, version: version.version, position, fields: fields.length, keys: keys.length });
+      }
+    });
+  }
+  return { localised: digestOf(outer, lines), unparsedVersions };
+};
+
 const computeGame = async (game: (typeof supportedGames)[number]) => {
   const schema = await getSchemaForGame(game);
   let versions = 0;
@@ -96,6 +125,7 @@ const computeGame = async (game: (typeof supportedGames)[number]) => {
     tables: Object.keys(schema).length,
     versions,
     fields,
+    ...localisedDigest(schema),
     references: referencesDigest(await getReferencesForGame(game)),
     thatReference: thatReferenceDigest(await getDBFieldsThatReferenceForGame(game)),
     referencedBy: referencedByDigest(await getDBFieldsReferencedByForGame(game)),

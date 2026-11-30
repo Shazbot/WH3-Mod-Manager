@@ -50,15 +50,16 @@ pub(crate) fn db_header_bytes(version: Option<i32>, row_count: usize) -> Result<
 }
 
 /// A complete DB file: the header for `row_count` rows followed by the encoded cells.
-#[allow(dead_code)] // for the DB Clone orchestrator
-pub(crate) fn db_file_payload(
+pub(crate) fn db_file_payload<'a>(
     name: String,
     version: Option<i32>,
     row_count: usize,
-    cells: &[u8],
+    cells: impl IntoIterator<Item = &'a [u8]>,
 ) -> Result<(String, Vec<u8>), CommandError> {
     let mut bytes = db_header_bytes(version, row_count)?;
-    bytes.extend_from_slice(cells);
+    for cell in cells {
+        bytes.extend_from_slice(cell);
+    }
     Ok((name, bytes))
 }
 
@@ -106,13 +107,17 @@ pub struct DbCloneEncodeCellsArgs {
 
 /// The encoded bytes of one cell.
 pub(crate) fn encode_cell(cell: DbCloneCellEdit) -> Result<Vec<u8>, CommandError> {
-    let field = FieldType::from_name(&cell.field_type);
-    let text = || String::from_utf16_lossy(&cell.value.0);
-    let invalid = || CommandError::invalid_args(format!("Invalid DB Clone {} value", cell.field_type));
+    encode_cell_text(&FieldType::from_name(&cell.field_type), &cell.value.0)
+}
+
+/// The encoded bytes of a cell of type `field` holding `value`.
+pub(crate) fn encode_cell_text(field: &FieldType, value: &[u16]) -> Result<Vec<u8>, CommandError> {
+    let text = || String::from_utf16_lossy(value);
+    let invalid = || CommandError::invalid_args(format!("Invalid DB Clone {} value", field.name()));
     let value = match field {
         FieldType::StringU8 => CellValue::StringU8(text()),
-        FieldType::StringU16 => CellValue::StringU16(cell.value.0),
-        FieldType::OptionalStringU8 => CellValue::OptionalStringU8((!cell.value.0.is_empty()).then(text)),
+        FieldType::StringU16 => CellValue::StringU16(value.to_vec()),
+        FieldType::OptionalStringU8 => CellValue::OptionalStringU8((!value.is_empty()).then(text)),
         FieldType::Boolean => CellValue::Boolean(text().parse().map_err(|_| invalid())?),
         FieldType::I16 => CellValue::I16(text().parse().map_err(|_| invalid())?),
         FieldType::I32 => CellValue::I32(text().parse().map_err(|_| invalid())?),
@@ -127,7 +132,7 @@ pub(crate) fn encode_cell(cell: DbCloneCellEdit) -> Result<Vec<u8>, CommandError
         FieldType::Unknown(_) => return Err(invalid()),
     };
     let mut bytes = Vec::new();
-    whmm_core::db::serialize_cell(&field, &value, &mut bytes)
+    whmm_core::db::serialize_cell(field, &value, &mut bytes)
         .map_err(|error| CommandError::invalid_args(error.to_string()))?;
     Ok(bytes)
 }

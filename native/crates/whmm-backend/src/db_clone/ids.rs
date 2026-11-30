@@ -26,7 +26,7 @@ pub struct DbCloneAllocatedId {
     pub collision_key: String,
 }
 
-fn numeric_id_key(value: &str) -> &str {
+pub(crate) fn numeric_id_key(value: &str) -> &str {
     let integer = value.strip_suffix(".000").unwrap_or(value);
     if integer == "-0" {
         "0"
@@ -39,18 +39,32 @@ fn numeric_id_key(value: &str) -> &str {
 pub(crate) fn allocate_db_clone_ids(
     args: DbCloneAllocateIdsArgs,
 ) -> Result<Vec<DbCloneAllocatedId>, CommandError> {
-    let mut occupied: HashSet<_> = args
-        .occupied
-        .into_iter()
-        .filter_map(|value| String::from_utf16(&value.0).ok())
+    let mut occupied = occupied_keys(args.occupied.iter().map(|value| value.0.as_slice()));
+    let field_types: Vec<_> = args.field_types.iter().map(|name| FieldType::from_name(name)).collect();
+    allocate_ids(&args.table_name, &args.column_name, &field_types, &mut occupied)
+}
+
+/// The collision keys of GUI-resolved values: values with lone surrogates cannot collide with a number.
+pub(crate) fn occupied_keys<'a>(values: impl Iterator<Item = &'a [u16]>) -> HashSet<String> {
+    values
+        .filter_map(|value| String::from_utf16(value).ok())
         .map(|value| numeric_id_key(&value).to_owned())
-        .collect();
+        .collect()
+}
+
+/// One random unused value per field type, reserving each key in `occupied` (collision keys, see [`occupied_keys`]).
+pub(crate) fn allocate_ids(
+    table_name: &str,
+    column_name: &str,
+    field_types: &[FieldType],
+    occupied: &mut HashSet<String>,
+) -> Result<Vec<DbCloneAllocatedId>, CommandError> {
     let random = RandomState::new();
     let mut nonce = 0_u64;
-    args.field_types
+    field_types
         .iter()
-        .map(|name| {
-            let field = FieldType::from_name(name);
+        .map(|field| {
+            let name = field.name();
             let upper = match field {
                 FieldType::I32 | FieldType::F32 => (1_u64 << 31) - 1,
                 FieldType::I64 | FieldType::F64 => (1_u64 << 63) - 1,
@@ -94,7 +108,7 @@ pub(crate) fn allocate_db_clone_ids(
                 "PACK_DB_CLONE_ID_EXHAUSTED",
                 format!(
                     "Could not generate unique numeric id for {}.{}",
-                    args.table_name, args.column_name
+                    table_name, column_name
                 ),
             ))
         })

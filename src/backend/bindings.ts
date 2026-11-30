@@ -746,6 +746,8 @@ export type DbCloneDbFile = {
 	cellsBase64: string,
 };
 
+export type DbCloneDestination = "pack" | "memory";
+
 export type DbCloneEncodeCellsArgs = {
 	cells: DbCloneCellEdit[],
 };
@@ -759,6 +761,43 @@ export type DbCloneEncodedLocalization = {
 	bytesBase64: string,
 	/**  Byte offsets of the key, text, tooltip, and end of each row. */
 	rowCellOffsets: ([number, number, number, number])[],
+};
+
+export type DbCloneExecuteArgs = {
+	packPath: string,
+	game: string,
+	schemaPath: string,
+	/**  The game's data folder; null when none is configured. */
+	dataFolder: string | null,
+	/**  `gameToPackWithDBTablesName`: the data folder's pack with the vanilla DB tables. */
+	dbPackName: string,
+	vanillaPackIndexPath: string | null,
+	vanillaLocCachePath: string | null,
+	/**  `nodesNamesToDuplicate`, in order. */
+	selectedNames: string[],
+	/**  One entry per selected name that exists in `nodeNameToRef`. */
+	selectedNodes: DbCloneSelectedNode[],
+	tree: DbCloneTreeNode[],
+	/**  `[name, value]` pairs of `nodeNameToRenameValue`. */
+	renameValues: ([string, string])[],
+	/**  `[name, value]` pairs of `defaultNodeNameToRenameValue`. */
+	defaultRenameValues: ([string, string])[],
+	isAppendSave: boolean,
+	savePackedFileName: string,
+	savePackFileName: string,
+	destination: DbCloneDestination,
+	/**  `ddMMyy_HHmmss`, formatted by the caller. */
+	timestamp: string,
+};
+
+export type DbCloneExecuteResult = {
+	status: DbCloneStatus,
+	/**  The text of the terminal progress update, when there is one. */
+	message?: string | null,
+	error?: string | null,
+	outputPackPath?: string | null,
+	/**  The memory destination only: the DB files in group order, then the loc file. */
+	generatedFiles?: DbCloneGeneratedFile[] | null,
 };
 
 export type DbCloneFile = {
@@ -796,6 +835,37 @@ export type DbCloneForwardRowsArgs = {
 	fileName: string | null,
 	query: DbCloneForwardQuery,
 };
+
+/**  One cell of a generated file: its column, the resolved text and the encoded bytes (base64). */
+export type DbCloneGeneratedCell = {
+	name: string,
+	/**
+	 *  `resolvedKeyValue`. A changed cell holds the raw rename value (not the coerced text) and a generated ID its
+	 *  allocated value.
+	 */
+	value: string,
+	bytesBase64: string,
+};
+
+/**
+ *  A generated file of the memory destination. The cells come in row order. Main rebuilds today's `PackedFile`:
+ *  `{ name, schemaFields: cells.map(c => ({ name: c.name, resolvedKeyValue: c.value, type: "Buffer",
+ *  fields: [{ type: "Buffer", val: Buffer.from(c.bytesBase64, "base64") }] })), file_size: fileSize, version,
+ *  tableSchema: JSON.parse(tableSchema), start_pos: -1 }`. A loc file has `kind: "loc"`, no `tableSchema` (main uses
+ *  its `LocVersion`, and `isKey` of `LocFields` per column) and rows of `[key, text, "false"]` cells named after
+ *  `LocFields` (`key`, `text`, `tooltip`).
+ */
+export type DbCloneGeneratedFile = {
+	name: string,
+	kind: DbCloneGeneratedKind,
+	version: number | null,
+	fileSize: number,
+	/**  The schema version JSON of a DB file. */
+	tableSchema?: string | null,
+	cells: DbCloneGeneratedCell[],
+};
+
+export type DbCloneGeneratedKind = "db" | "loc";
 
 export type DbCloneGroupOutputArgs = {
 	batches: DbCloneOutputBatch[],
@@ -848,6 +918,16 @@ export type DbCloneOutputGroup = {
 	rowCount: number,
 };
 
+/**  A non-terminal `DBDuplicationProgress`. `requestId` is the id of the command call. */
+export type DbCloneProgress = {
+	requestId: string | null,
+	/**  `validating`, `discovering_indirect`, `cloning`, `localizing` or `writing`. */
+	stage: string,
+	message?: string | null,
+	current?: number | null,
+	total?: number | null,
+};
+
 export type DbCloneRename = {
 	tableName: string,
 	columnName: string,
@@ -898,6 +978,17 @@ export type DbCloneRowRewrite = {
 	sourceIdentity: string | null,
 };
 
+/**  An entry of `nodeNameToRef`: the node under the name that was looked up, without children. */
+export type DbCloneSelectedNode = {
+	/**  The key in `nodeNameToRef` (the node's own name is `name`). */
+	lookupName: string,
+	name: string,
+	tableName: string,
+	columnName: string,
+	value: string,
+	isIndirectRef: boolean,
+};
+
 export type DbCloneSelection = {
 	columnName: string,
 	value: string,
@@ -923,6 +1014,22 @@ export type DbCloneSourceRowsArgs = {
 	schemaPath: string,
 	tableName: string,
 	selection: DbCloneSelection[],
+};
+
+export type DbCloneStatus = "done" | "error" | "canceled";
+
+/**
+ *  One node of the clone tree. The tree is sent as a flat pre-order list (every parent before its children), because
+ *  a nested tree can be thousands of levels deep and JSON parsers stop at a fixed depth.
+ */
+export type DbCloneTreeNode = {
+	name: string,
+	tableName: string,
+	columnName: string,
+	value: string,
+	isIndirectRef: boolean,
+	/**  Index of the parent in the list, which must come before this node; null for a root. */
+	parent: number | null,
 };
 
 export type DbCloneWriteArgs = {
@@ -2937,6 +3044,7 @@ export const COMMAND_NAMES = [
   "db_clone_column_values",
   "db_clone_encode_cells",
   "db_clone_encode_localization",
+  "db_clone_execute",
   "db_clone_forward_rows",
   "db_clone_group_output",
   "db_clone_localization_keys",
@@ -3019,6 +3127,7 @@ export interface Commands {
   dbCloneColumnValues(args: DbCloneColumnValuesArgs, requestId?: string): Promise<DbCloneColumnValues>;
   dbCloneEncodeCells(args: DbCloneEncodeCellsArgs, requestId?: string): Promise<string[]>;
   dbCloneEncodeLocalization(args: DbCloneEncodeLocalizationArgs, requestId?: string): Promise<DbCloneEncodedLocalization>;
+  dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneGroupOutput(args: DbCloneGroupOutputArgs, requestId?: string): Promise<DbCloneOutputGroup[]>;
   dbCloneLocalizationKeys(args: DbCloneLocalizationKeysArgs, requestId?: string): Promise<DbCloneLocalizationKey[]>;
@@ -3116,6 +3225,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("db_clone_encode_cells", JSON.stringify(args), requestId)) as string[],
   dbCloneEncodeLocalization: async (args, requestId) =>
     JSON.parse(await transport("db_clone_encode_localization", JSON.stringify(args), requestId)) as DbCloneEncodedLocalization,
+  dbCloneExecute: async (args, requestId) =>
+    JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
   dbCloneForwardRows: async (args, requestId) =>
     JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneGroupOutput: async (args, requestId) =>
@@ -3248,6 +3359,7 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 
 export const EVENT_NAMES = [
   "compat_progress",
+  "db_clone_progress",
   "dev_tick",
   "global_search_progress",
   "global_search_results",
@@ -3255,6 +3367,7 @@ export const EVENT_NAMES = [
 
 export interface BackendEvents {
   compat_progress: CompatProgress;
+  db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;

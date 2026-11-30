@@ -41,7 +41,6 @@ impl<V> Default for OrderedMap<V> {
 }
 
 impl<V> OrderedMap<V> {
-    #[allow(dead_code)] // for the DB Clone orchestrator
     pub(crate) fn get(&self, key: &str) -> Option<&V> {
         self.index.get(key).map(|&i| &self.entries[i].1)
     }
@@ -51,14 +50,9 @@ impl<V> OrderedMap<V> {
         self.entries.iter().map(|(key, value)| (key.as_str(), value))
     }
 
-    #[allow(dead_code)] // for the DB Clone orchestrator
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
-    }
-
-    #[allow(dead_code)] // for the DB Clone orchestrator
-    pub(crate) fn is_empty(&self) -> bool {
-        self.entries.is_empty()
     }
 
     fn insert(&mut self, key: &str, value: V) {
@@ -188,19 +182,16 @@ impl SchemaRefs {
     }
 
     /// `gameToReferences`: referenced table -> the fields other tables reference.
-    #[allow(dead_code)] // for the DB Clone orchestrator
     pub(crate) fn references(&self) -> &OrderedMap<Vec<String>> {
         &self.references
     }
 
     /// `gameToDBFieldsThatReference`: table -> field -> `(referenced table, referenced field)`.
-    #[allow(dead_code)] // for the DB Clone orchestrator
     pub(crate) fn that_reference(&self) -> &OrderedMap<OrderedMap<(String, String)>> {
         &self.that_reference
     }
 
     /// `gameToDBFieldsReferencedBy`: referenced table -> referenced field -> the `(table, field)` pairs pointing at it.
-    #[allow(dead_code)] // for the DB Clone orchestrator
     pub(crate) fn referenced_by(&self) -> &OrderedMap<OrderedMap<Vec<(String, String)>>> {
         &self.referenced_by
     }
@@ -221,7 +212,6 @@ const UNWRITABLE_TABLE_PREFIX: &str = "start_pos_";
 
 /// Whether DB Clone skips the table: `tablesToIgnore`, and `start_pos_*` tables, which `isDBCloneTableIgnored`
 /// accepts as a table name or as a `db\<table>\...` path.
-#[allow(dead_code)] // for the DB Clone orchestrator
 pub(crate) fn is_ignored_table(table_name_or_path: &str) -> bool {
     let table = match table_name_or_path.strip_prefix("db\\") {
         Some(rest) => rest.split('\\').next().unwrap_or(""),
@@ -231,7 +221,6 @@ pub(crate) fn is_ignored_table(table_name_or_path: &str) -> bool {
 }
 
 /// The numeric-ID column of a table. The TypeScript maps hold entries for WH3 only.
-#[allow(dead_code)] // for the DB Clone orchestrator
 pub(crate) fn numeric_id_column(game: PackGame, table: &str) -> Option<&'static str> {
     if game != PackGame::Wh3 {
         return None;
@@ -390,11 +379,25 @@ mod tests {
         let without = version(0, vec![]);
         let schema = schema(&[("a_tables", vec![with]), ("b_tables", vec![nulls]), ("c_tables", vec![without])]);
         let a = &schema.tables["a_tables"][0];
-        assert_eq!(a.localised_field_names(), ["title", "text"]);
-        assert_eq!(a.localised_key_order(), [1, 0]);
+        assert_eq!(a.localised_field_names().unwrap(), ["title", "text"]);
+        assert_eq!(a.localised_key_order().unwrap(), [1, 0]);
         for name in ["b_tables", "c_tables"] {
-            assert!(schema.tables[name][0].localised_field_names().is_empty());
-            assert!(schema.tables[name][0].localised_key_order().is_empty());
+            assert!(schema.tables[name][0].localised_field_names().unwrap().is_empty());
+            assert!(schema.tables[name][0].localised_key_order().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn unparsable_localisation_data_is_an_error() {
+        let bad_fields = json!({"version": 0, "fields": [], "localised_fields": [{"title": 1}]});
+        let bad_order = json!({"version": 0, "fields": [], "localised_key_order": [-1]});
+        let schema = schema(&[("a_tables", vec![bad_fields]), ("b_tables", vec![bad_order])]);
+        for name in ["a_tables", "b_tables"] {
+            let version = &schema.tables[name][0];
+            let error = version.localised_field_names().unwrap_err();
+            assert_eq!(error.code, crate::error::INVALID_ARGS);
+            assert!(error.message.starts_with("Invalid localisation data in the schema: "), "{}", error.message);
+            assert!(version.localised_key_order().is_err());
         }
     }
 
@@ -476,6 +479,45 @@ mod tests {
         ]
     }
 
+    /// The digest of the localisation data of every version (`localised_fields[].name` and `localised_key_order`),
+    /// one line per entry: `<table> TAB <version> TAB <position> TAB <kind> TAB <index> TAB <value>`, with kind `field`
+    /// or `key`, in table order, then version order. The position is that of the TypeScript list, which also holds
+    /// the versions this parser drops (`unparsed` has their `(table, position)`). `outer` is the number of versions
+    /// with any localisation data. An entry that does not parse is an error and fails the test.
+    fn localised_digest(schema: &ViewSchema, unparsed: &[(String, usize)]) -> Value {
+        let mut order = OrderedMap::<()>::default();
+        for name in &schema.table_names {
+            order.insert(name, ());
+        }
+        let order = order.into_js_order();
+        let mut lines: Vec<Vec<String>> = Vec::new();
+        let mut outer = 0;
+        for (table, _) in order.iter() {
+            let skipped: Vec<usize> = unparsed.iter().filter(|(name, _)| name == table).map(|(_, position)| *position).collect();
+            let mut position = 0;
+            for version in &schema.tables[table] {
+                while skipped.contains(&position) {
+                    position += 1;
+                }
+                let fields = version.localised_field_names().unwrap_or_else(|error| panic!("{table}: {error}"));
+                let keys = version.localised_key_order().unwrap_or_else(|error| panic!("{table}: {error}"));
+                if !fields.is_empty() || !keys.is_empty() {
+                    outer += 1;
+                }
+                let at = [table.to_string(), version.db.version.to_string(), position.to_string()];
+                for (index, name) in fields.iter().enumerate() {
+                    lines.push([&at[..], &["field".to_string(), index.to_string(), name.clone()]].concat());
+                }
+                for (index, key) in keys.iter().enumerate() {
+                    lines.push([&at[..], &["key".to_string(), index.to_string(), key.to_string()]].concat());
+                }
+                position += 1;
+            }
+        }
+        let lines: Vec<Vec<&str>> = lines.iter().map(|line| line.iter().map(String::as_str).collect()).collect();
+        digest(outer, &lines)
+    }
+
     /// Versions that `ViewSchema::from_json` drops because a field's `field_type` is a JSON object (`SequenceU32`) and
     /// not a string: `(game, versions, fields)`. TypeScript keeps them; none has a reference field, so the graph is
     /// unaffected. Any other difference in the counts fails the test.
@@ -509,6 +551,19 @@ mod tests {
                 .map_or((0, 0), |(_, versions, fields)| (*versions, *fields));
             assert_eq!(versions + dropped_versions, expected["versions"].as_u64().unwrap() as usize, "{game}: versions");
             assert_eq!(fields + dropped_fields, expected["fields"].as_u64().unwrap() as usize, "{game}: fields");
+            // The dropped versions must carry no localisation data, or the clone would lose loc keys with them.
+            let unparsed: Vec<(String, usize)> = expected["unparsedVersions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|version| {
+                    assert_eq!(version["fields"], 0, "{game}: a dropped version has localised fields: {version}");
+                    assert_eq!(version["keys"], 0, "{game}: a dropped version has a localisation key order: {version}");
+                    (version["table"].as_str().unwrap().to_string(), version["position"].as_u64().unwrap() as usize)
+                })
+                .collect();
+            assert_eq!(unparsed.len(), dropped_versions, "{game}: dropped versions");
+            assert_eq!(localised_digest(&schema, &unparsed), expected["localised"], "{game}: localised");
             let [references, that_reference, referenced_by] = graph_digests(schema.refs());
             assert_eq!(references, expected["references"], "{game}: references");
             assert_eq!(that_reference, expected["thatReference"], "{game}: thatReference");

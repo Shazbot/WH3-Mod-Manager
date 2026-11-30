@@ -6,6 +6,12 @@
       "tables": 1745,
       "versions": 2343,
       "fields": 15379,
+      "localised": {
+        "digest": "16858831d5ba7e6a",
+        "outer": 380,
+        "entries": 1023
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "a74b28ba27a24801",
         "outer": 728,
@@ -28,6 +34,12 @@
       "tables": 1092,
       "versions": 1318,
       "fields": 8339,
+      "localised": {
+        "digest": "a28d398b55d64b6e",
+        "outer": 198,
+        "entries": 536
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "bec1bae513fbff89",
         "outer": 471,
@@ -50,6 +62,12 @@
       "tables": 1819,
       "versions": 2185,
       "fields": 11816,
+      "localised": {
+        "digest": "15026c6903389db1",
+        "outer": 218,
+        "entries": 617
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "6f8e4d051288cce7",
         "outer": 706,
@@ -72,6 +90,27 @@
       "tables": 1069,
       "versions": 1284,
       "fields": 7274,
+      "localised": {
+        "digest": "0978d527ec43c508",
+        "outer": 135,
+        "entries": 366
+      },
+      "unparsedVersions": [
+        {
+          "table": "models_building_tables",
+          "version": 3,
+          "position": 1,
+          "fields": 0,
+          "keys": 0
+        },
+        {
+          "table": "models_sieges_tables",
+          "version": 2,
+          "position": 1,
+          "fields": 0,
+          "keys": 0
+        }
+      ],
       "references": {
         "digest": "cc5fb982b18450c6",
         "outer": 446,
@@ -94,6 +133,12 @@
       "tables": 1126,
       "versions": 1397,
       "fields": 9294,
+      "localised": {
+        "digest": "b9fd354103722fc4",
+        "outer": 225,
+        "entries": 553
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "32d06cb4b6480a1e",
         "outer": 486,
@@ -116,6 +161,12 @@
       "tables": 1211,
       "versions": 1557,
       "fields": 10645,
+      "localised": {
+        "digest": "054c7c94890c377a",
+        "outer": 275,
+        "entries": 690
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "e49e5949a7abe027",
         "outer": 525,
@@ -138,6 +189,12 @@
       "tables": 1230,
       "versions": 1588,
       "fields": 10969,
+      "localised": {
+        "digest": "f1407bd065587c06",
+        "outer": 281,
+        "entries": 703
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "6301efaa28432405",
         "outer": 533,
@@ -160,6 +217,12 @@
       "tables": 0,
       "versions": 0,
       "fields": 0,
+      "localised": {
+        "digest": "cbf29ce484222325",
+        "outer": 0,
+        "entries": 0
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "cbf29ce484222325",
         "outer": 0,
@@ -182,6 +245,12 @@
       "tables": 1245,
       "versions": 1630,
       "fields": 9780,
+      "localised": {
+        "digest": "9ace446a9d2c986d",
+        "outer": 106,
+        "entries": 290
+      },
+      "unparsedVersions": [],
       "references": {
         "digest": "85eedc01d0482bce",
         "outer": 509,
@@ -204,6 +273,27 @@
       "tables": 1079,
       "versions": 1306,
       "fields": 7484,
+      "localised": {
+        "digest": "54a4de8f43bbb511",
+        "outer": 140,
+        "entries": 382
+      },
+      "unparsedVersions": [
+        {
+          "table": "models_building_tables",
+          "version": 3,
+          "position": 1,
+          "fields": 0,
+          "keys": 0
+        },
+        {
+          "table": "models_sieges_tables",
+          "version": 2,
+          "position": 1,
+          "fields": 0,
+          "keys": 0
+        }
+      ],
       "references": {
         "digest": "c698f9ce7cf085c9",
         "outer": 447,

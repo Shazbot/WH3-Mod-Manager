@@ -3,21 +3,27 @@
 //! Each submodule holds plain synchronous functions that take `&Shared` or borrowed inputs and return Rust values
 //! (cell bytes as `Vec<u8>`, no JSON, no base64, no `spawn_cpu`). The `#[specta::specta]` commands in this file only
 //! run them on the CPU pool and shape the wire form.
+mod coerce;
+mod execute;
 mod ids;
 mod localization;
 mod output;
 pub(crate) mod refs;
 mod rewrite;
+mod routing;
 mod source;
+#[cfg(test)]
+mod execute_tests;
 #[cfg(test)]
 mod tests;
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
-use crate::packs::{base64, game_of};
+use crate::packs::{base64, game_of, view_schema};
 use crate::registry::Command;
 
+pub use execute::*;
 use ids::*;
 use localization::*;
 use output::*;
@@ -104,7 +110,7 @@ pub async fn db_clone_build_localization(
     backend
         .clone()
         .spawn_cpu(move || {
-            let built = build_localization(&backend.shared, game, args)?;
+            let built = build_localization(&backend.shared, game, args.files, &args.sources, args.include_preview_rows)?;
             Ok(DbCloneBuiltLocalization {
                 encoded: built.encoded.map(wire_localization),
                 preview_rows: built.preview_rows,
@@ -124,11 +130,13 @@ pub async fn db_clone_source_rows(ctx: CommandContext, args: DbCloneSourceRowsAr
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend.clone().spawn_cpu(move || {
-        let files = source_rows(&backend.shared, game, &args)?;
+        let selection: Vec<(&str, &[u16])> = args.selection.iter().map(|selected| (selected.column_name.as_str(), selected.value.0.as_slice())).collect();
+        let files = source_rows(&backend.shared, game, &args.pack_paths, &args.schema_path, &args.table_name, &selection)?;
+        let schema = view_schema(&args.schema_path)?;
         Ok(files.into_iter().map(|file| DbCloneSourceFile {
             file_name: file.file_name,
             version: file.version,
-            table_schema: file.table_schema,
+            table_schema: schema.tables[&args.table_name][file.version_index].json().to_string(),
             rows: file.rows.into_iter().map(|row| row.into_iter().map(|cell| DbCloneSourceCell {
                 column_name: cell.column_name,
                 value: cell.value,
@@ -144,7 +152,7 @@ pub async fn db_clone_column_values(ctx: CommandContext, args: DbCloneColumnValu
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend.clone().spawn_cpu(move || {
-        Ok(DbCloneColumnValues { values: column_values(&backend.shared, game, &args)? })
+        Ok(DbCloneColumnValues { values: column_values(&backend.shared, game, &args.pack_paths, &args.schema_path, &args.table_name, &args.column_name)? })
     }).await?
 }
 
@@ -163,7 +171,9 @@ pub async fn db_clone_forward_rows(ctx: CommandContext, args: DbCloneForwardRows
 pub async fn db_clone_reverse_refs(ctx: CommandContext, args: DbCloneReverseRefsArgs) -> Result<Vec<DbCloneReverseRef>, CommandError> {
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || reverse_refs(&backend.shared, game, &args)).await?
+    backend.clone().spawn_cpu(move || {
+        reverse_refs(&backend.shared, game, &args.pack_paths, &args.schema_path, &args.table_name, &args.reverse_ref_column, &args.target_columns, &args.value.0)
+    }).await?
 }
 
 /// Writes generated clone output without changing staged viewer edits. Append retains the source pack bytes and
@@ -183,6 +193,36 @@ pub async fn db_clone_write(ctx: CommandContext, args: DbCloneWriteArgs) -> Resu
     }).await?
 }
 
+/// Reports the non-terminal progress of a run as `db_clone_progress` events and reads the request's cancellation.
+struct ContextReporter {
+    ctx: CommandContext,
+}
+
+impl Reporter for ContextReporter {
+    fn progress(&self, stage: &'static str, message: Option<&str>, current: Option<usize>, total: Option<usize>) {
+        self.ctx.emit(&DbCloneProgress {
+            request_id: self.ctx.request_id().map(str::to_string),
+            stage: stage.to_string(),
+            message: message.map(str::to_string),
+            current,
+            total,
+        });
+    }
+
+    fn cancelled(&self) -> bool {
+        self.ctx.is_cancelled()
+    }
+}
+
+/// Runs a whole DB Clone (`executeDBDuplication`): validation, indirect discovery, row rewriting, localisation and the
+/// write or the generated rows. Events: `db_clone_progress` (non-terminal stages only). A failure the clone dialog
+/// reports is a result with `status: "error"`; unexpected failures are command errors. See `execute.rs`.
+#[specta::specta]
+pub async fn db_clone_execute(ctx: CommandContext, args: DbCloneExecuteArgs) -> Result<DbCloneExecuteResult, CommandError> {
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || execute_db_clone(&backend.shared, &args, &ContextReporter { ctx })).await?
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_build_localization, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
+    collect_commands![db_clone_execute, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_build_localization, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
 }
