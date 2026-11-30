@@ -193,7 +193,10 @@ import { readPackHeader } from "./packFileHandler";
 import { executeFlowsForPack } from "./launchFlows";
 import {
   applyFlowReplacements,
+  checkCachedFlowOutputs,
   finalizeFlowLaunchOutputs,
+  storeFlowCacheEntry,
+  type FlowOutputStamp,
   isCurrentFlowExecutionCache,
   type FlowOutcome,
 } from "./launchFlowOutputs";
@@ -3466,7 +3469,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     signatureHash: string;
     createdAt: number;
     modsWithFlows: Array<{ path: string; name: string }>;
-    createdFlowPackFileNames: string[];
+    /** Each output with its size and mtime; a hit needs every one unchanged. Absent in older entries: a miss. */
+    createdFlowPackFiles?: FlowOutputStamp[];
     /** Packs a flow wrote a full replacement for, which are left out of the mod list. */
     replacedPackPaths?: string[];
     /** Terminal native contributions live in memory and must be rebuilt on each launch. */
@@ -10565,15 +10569,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               if (!fsExtra.existsSync(whmmFlowsPath)) {
                 fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
               }
-              const cachedFlowPackPaths = cachedEntry.createdFlowPackFileNames.map((packFileName) =>
-                nodePath.join(whmmFlowsPath, packFileName),
-              );
-              const missingCachedFlowPacks = cachedFlowPackPaths.filter(
-                (flowPackPath) => !fsExtra.existsSync(flowPackPath),
-              );
-              if (missingCachedFlowPacks.length === 0) {
+              const cachedOutputs = checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles);
+              if (cachedOutputs.reusable) {
                 shouldExecuteFlows = false;
-                createdFlowPacks = cachedFlowPackPaths;
+                createdFlowPacks = cachedOutputs.packPaths;
                 enabledModsWithFlows = sortedMods.filter((mod) =>
                   cachedEntry.modsWithFlows.some((cachedMod) => cachedMod.path === mod.path),
                 );
@@ -10590,7 +10589,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                   createdFlowPacks,
                 );
               } else {
-                console.log(`Flow execution cache miss: ${missingCachedFlowPacks.length} cached flow pack(s) missing.`);
+                console.log(
+                  `Flow execution cache miss: cached flow pack(s) ${cachedOutputs.reason}:`,
+                  cachedOutputs.fileNames,
+                );
               }
             }
           } else {
@@ -10726,21 +10728,28 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 signatureHash: flowExecutionSignatureHash,
                 createdAt: Date.now(),
                 modsWithFlows: [],
-                createdFlowPackFileNames: [],
+                createdFlowPackFiles: [],
               };
               await saveFlowExecutionCache();
             } else if (!flowExecutionHadErrors) {
-              flowCache.byGame[appData.currentGame] = {
-                signatureHash: flowExecutionSignatureHash,
-                createdAt: Date.now(),
-                modsWithFlows: enabledModsWithFlows.map((mod) => ({
-                  path: mod.path,
-                  name: mod.name,
-                })),
-                createdFlowPackFileNames: [...new Set(createdFlowPacks.map((path) => nodePath.basename(path)))],
-                replacedPackPaths: [...replacedPackPaths],
-                hasRuntimeNativePatchContributions: runtimeNativePatchContributions.length > 0,
-              };
+              // Stamped after every flow write and move; if that fails the old entry goes too.
+              const stored = storeFlowCacheEntry(
+                flowCache.byGame,
+                appData.currentGame,
+                {
+                  signatureHash: flowExecutionSignatureHash,
+                  createdAt: Date.now(),
+                  modsWithFlows: enabledModsWithFlows.map((mod) => ({
+                    path: mod.path,
+                    name: mod.name,
+                  })),
+                  replacedPackPaths: [...replacedPackPaths],
+                  hasRuntimeNativePatchContributions: runtimeNativePatchContributions.length > 0,
+                },
+                whmmFlowsPath,
+                createdFlowPacks,
+              );
+              if (!stored) console.log("Flow execution cache entry removed: a flow output could not be stamped.");
               await saveFlowExecutionCache();
             } else {
               console.log("Skipping flow execution cache update because at least one flow failed.");

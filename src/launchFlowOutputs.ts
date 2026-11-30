@@ -230,6 +230,89 @@ export const finalizeFlowLaunchOutputs = (
   };
 };
 
+/** A cached flow output: its file name in whmm_flows and what the file looked like when cached. */
+export interface FlowOutputStamp {
+  fileName: string;
+  size: number;
+  mtimeMs: number;
+}
+
+const isPlainFileName = (name: unknown): name is string =>
+  typeof name === "string" && name !== "" && name !== "." && name !== ".." && !/[\\/]/.test(name);
+
+/**
+ * Records every cached output after all flow writes and moves are done. Undefined if any output cannot
+ * be stat'ed as a regular file: the caller must then not keep a cache entry.
+ */
+export const captureFlowOutputStamps = (
+  flowsDir: string,
+  packPaths: readonly string[],
+): FlowOutputStamp[] | undefined => {
+  const stamps: FlowOutputStamp[] = [];
+  for (const fileName of new Set(packPaths.map((packPath) => nodePath.basename(packPath)))) {
+    try {
+      const stat = fs.statSync(nodePath.join(flowsDir, fileName));
+      if (!stat.isFile()) return undefined;
+      stamps.push({ fileName, size: stat.size, mtimeMs: stat.mtimeMs });
+    } catch {
+      return undefined;
+    }
+  }
+  return stamps;
+};
+
+/**
+ * Stores this game's cache entry with output stamps, or, if the outputs cannot be stamped, removes the
+ * old entry so a pack written by this launch can never be matched with an older entry. True if stored.
+ */
+export const storeFlowCacheEntry = <Game extends string, Entry extends { createdFlowPackFiles?: FlowOutputStamp[] }>(
+  byGame: Partial<Record<Game, Entry>>,
+  game: Game,
+  entry: Omit<Entry, "createdFlowPackFiles">,
+  flowsDir: string,
+  packPaths: readonly string[],
+): boolean => {
+  const stamps = captureFlowOutputStamps(flowsDir, packPaths);
+  if (!stamps) {
+    delete byGame[game];
+    return false;
+  }
+  byGame[game] = { ...entry, createdFlowPackFiles: stamps } as Entry;
+  return true;
+};
+
+export type CachedFlowOutputsCheck =
+  { reusable: true; packPaths: string[] } | { reusable: false; reason: string; fileNames: string[] };
+
+/**
+ * Cached outputs are reusable only if each is still a regular file of exactly the cached size and
+ * mtime. Anything doubtful (no stamps, malformed values, a stat error) is a miss; this never throws.
+ */
+export const checkCachedFlowOutputs = (flowsDir: string, stamps: unknown): CachedFlowOutputsCheck => {
+  if (!Array.isArray(stamps)) return { reusable: false, reason: "the entry has no output stamps", fileNames: [] };
+  const packPaths: string[] = [];
+  const changed: string[] = [];
+  const missing: string[] = [];
+  for (const stamp of stamps) {
+    const { fileName, size, mtimeMs } = (stamp ?? {}) as Partial<FlowOutputStamp>;
+    if (!isPlainFileName(fileName) || !Number.isFinite(size) || !Number.isFinite(mtimeMs)) {
+      return { reusable: false, reason: "an output stamp is malformed", fileNames: [String(fileName)] };
+    }
+    const packPath = nodePath.join(flowsDir, fileName);
+    try {
+      const stat = fs.statSync(packPath);
+      if (!stat.isFile()) missing.push(fileName);
+      else if (stat.size !== size || stat.mtimeMs !== mtimeMs) changed.push(fileName);
+    } catch {
+      missing.push(fileName);
+    }
+    packPaths.push(packPath);
+  }
+  if (missing.length > 0) return { reusable: false, reason: "missing", fileNames: missing };
+  if (changed.length > 0) return { reusable: false, reason: "changed since they were cached", fileNames: changed };
+  return { reusable: true, packPaths };
+};
+
 /**
  * Drops the originals a loaded flow output replaces from the mod list, and their overwrite copies
  * with them. A pack whose replacement was withheld is not in `replacedPackPaths`, so it stays, and

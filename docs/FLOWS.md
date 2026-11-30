@@ -225,7 +225,7 @@ A launch **reuses** the previous output when all of these hold:
 
 - the key matches;
 - the entry has no runtime native-patch contributions (those live only in memory, so they must be rebuilt every launch);
-- every cached output pack still exists in `whmm_flows`.
+- every cached output pack is still a regular file in `whmm_flows` with exactly the cached size and mtime (`createdFlowPackFiles`, `checkCachedFlowOutputs`). A failed launch clears and rewrites `whmm_flows` but keeps the older entry, so a name match alone could load another launch's pack. An entry without stamps, a missing or changed file, a stat error, a malformed stamp or an unsafe file name is a miss and the flows run; the miss is logged with the file names. The stamps are taken after all flow writes and moves (`storeFlowCacheEntry`); if one output cannot be stamped, the game's old entry is deleted instead of replaced. Version 15 entries without stamps are a miss.
 
 A launch where any flow failed does not update the cache. That includes a flow whose only failures were saves refused for partial data, although the launch still loads that flow's other outputs. A launch stopped because a withheld output could not be moved does not reach the cache update (see Launch run, step 4).
 

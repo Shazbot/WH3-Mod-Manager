@@ -1,10 +1,24 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
   applyFlowReplacements,
+  captureFlowOutputStamps,
+  checkCachedFlowOutputs,
+  storeFlowCacheEntry,
+  type FlowOutputStamp,
   finalizeFlowLaunchOutputs,
   flowPathKey,
   isCurrentFlowExecutionCache,
@@ -382,9 +396,139 @@ describe("flow execution cache version", () => {
   });
 });
 
+describe("flow cache output check", () => {
+  const withFlowsDir = (run: (dir: string) => void) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "whmm-flowcache-"));
+    try {
+      run(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const stampOf = (dir: string, name: string) => {
+    const stat = statSync(path.join(dir, name));
+    return { fileName: name, size: stat.size, mtimeMs: stat.mtimeMs };
+  };
+  const rewrite = (file: string, content: string, mtime: Date) => {
+    writeFileSync(file, content);
+    utimesSync(file, mtime, mtime);
+  };
+
+  it("misses when a later failed launch rewrote the file with the same size and a different mtime", () =>
+    withFlowsDir((dir) => {
+      const file = path.join(dir, "x.pack");
+      rewrite(file, "AAAA", new Date(1_700_000_000_000));
+      const entryA = [stampOf(dir, "x.pack")]; // launch 1 (signature A) caches x.pack
+      rewrite(file, "BBBB", new Date(1_700_000_005_000)); // launch 2 (signature B, flow failed) rewrote it
+      expect(checkCachedFlowOutputs(dir, entryA).reusable).toBe(false); // launch 3 (signature A)
+    }));
+
+  it("misses when the rewritten file has another size but the mtime was restored", () =>
+    withFlowsDir((dir) => {
+      const file = path.join(dir, "x.pack");
+      const mtime = new Date(1_700_000_000_000);
+      rewrite(file, "AAAA", mtime);
+      const entryA = [stampOf(dir, "x.pack")];
+      rewrite(file, "BBBBBB", mtime);
+      expect(checkCachedFlowOutputs(dir, entryA).reusable).toBe(false);
+    }));
+  const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+  it("hits for unchanged outputs after a JSON round trip and keeps their order", () =>
+    withFlowsDir((dir) => {
+      rewrite(path.join(dir, "b.pack"), "bb", new Date(1_700_000_000_123.456));
+      rewrite(path.join(dir, "a.pack"), "aaa", new Date(1_700_000_001_000));
+      const stamps = captureFlowOutputStamps(dir, [
+        path.join(dir, "b.pack"),
+        path.join(dir, "a.pack"),
+        path.join(dir, "b.pack"),
+      ]);
+      expect(stamps?.map((stamp) => stamp.fileName)).toEqual(["b.pack", "a.pack"]);
+      const result = checkCachedFlowOutputs(dir, roundTrip(stamps));
+      expect(result).toEqual({ reusable: true, packPaths: [path.join(dir, "b.pack"), path.join(dir, "a.pack")] });
+    }));
+
+  it("hits with zero outputs", () =>
+    withFlowsDir((dir) => {
+      expect(checkCachedFlowOutputs(dir, [])).toEqual({ reusable: true, packPaths: [] });
+    }));
+
+  it("misses, without throwing, for a missing file or a directory in its place", () =>
+    withFlowsDir((dir) => {
+      rewrite(path.join(dir, "x.pack"), "x", new Date(1_700_000_000_000));
+      const stamps = [stampOf(dir, "x.pack")];
+      rmSync(path.join(dir, "x.pack"));
+      expect(checkCachedFlowOutputs(dir, stamps)).toMatchObject({
+        reusable: false,
+        reason: "missing",
+        fileNames: ["x.pack"],
+      });
+      mkdirSync(path.join(dir, "x.pack"));
+      expect(checkCachedFlowOutputs(dir, stamps)).toMatchObject({ reusable: false, reason: "missing" });
+    }));
+
+  it("misses for entries without stamps, a name without a stamp, malformed values and unsafe names", () =>
+    withFlowsDir((dir) => {
+      rewrite(path.join(dir, "x.pack"), "x", new Date(1_700_000_000_000));
+      rewrite(path.join(dir, "y.pack"), "y", new Date(1_700_000_000_000));
+      const good = stampOf(dir, "x.pack");
+      const bad = [
+        undefined,
+        null,
+        ["x.pack"],
+        [good, "y.pack"],
+        [good, { fileName: "y.pack" }],
+        [{ ...good, size: "1" }],
+        [{ ...good, size: null }],
+        [{ ...good, mtimeMs: Number.NaN }],
+        [{ ...good, mtimeMs: Infinity }],
+        [null],
+        [{ ...good, fileName: "..\\x.pack" }],
+        [{ ...good, fileName: "sub/x.pack" }],
+        [{ ...good, fileName: ".." }],
+        [{ ...good, fileName: "." }],
+        [{ ...good, fileName: "" }],
+        [{ ...good, fileName: 5 }],
+      ];
+      for (const stamps of bad)
+        expect(checkCachedFlowOutputs(dir, stamps).reusable, JSON.stringify(stamps)).toBe(false);
+    }));
+
+  it("does not store an entry and removes the old one when an output cannot be stamped", () =>
+    withFlowsDir((dir) => {
+      rewrite(path.join(dir, "x.pack"), "x", new Date(1_700_000_000_000));
+      type Entry = { signatureHash: string; createdFlowPackFiles?: FlowOutputStamp[] };
+      const byGame: Partial<Record<string, Entry>> = {
+        wh3: { signatureHash: "old", createdFlowPackFiles: [] },
+        wh2: undefined,
+      };
+      expect(storeFlowCacheEntry(byGame, "wh3", { signatureHash: "new" }, dir, [path.join(dir, "gone.pack")])).toBe(
+        false,
+      );
+      expect(byGame.wh3).toBeUndefined();
+      expect(storeFlowCacheEntry(byGame, "wh3", { signatureHash: "new" }, dir, [path.join(dir, "x.pack")])).toBe(true);
+      expect(byGame.wh3?.signatureHash).toBe("new");
+      expect(byGame.wh3?.createdFlowPackFiles?.map((stamp) => stamp.fileName)).toEqual(["x.pack"]);
+      expect(storeFlowCacheEntry(byGame, "wh3", { signatureHash: "n2" }, dir, [])).toBe(true);
+      expect(byGame.wh3?.createdFlowPackFiles).toEqual([]);
+    }));
+});
+
 describe("launch handler wiring (source assertions: the real startGame handler must not run in tests)", () => {
   const handler = readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
   const lines = (pattern: RegExp) => [...handler.matchAll(pattern)].length;
+
+  it("decides cache reuse and storage with the stamp functions, not by file existence alone", () => {
+    expect(handler).toContain("checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles)");
+    expect(handler).toContain("storeFlowCacheEntry(");
+    expect(handler).not.toContain("createdFlowPackFileNames");
+    expect(handler).not.toContain("missingCachedFlowPacks");
+    const hit = handler.slice(
+      handler.indexOf("checkCachedFlowOutputs(whmmFlowsPath"),
+      handler.indexOf("Flow execution cache hit: reusing"),
+    );
+    expect(hit).not.toContain("existsSync");
+  });
 
   it("uses version 15 and the tested cache check", () => {
     expect(handler).toContain("const FLOW_EXECUTION_CACHE_VERSION = 15;");
