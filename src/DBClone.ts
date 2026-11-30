@@ -625,8 +625,7 @@ export async function executeDBDuplication(
       tableSchema: DBVersion;
     }
 
-    const toSaveWithSchema = [] as SavePackedFileDataWithSchema[];
-    const toSaveWithSchemaByName = new Map<string, SavePackedFileDataWithSchema>();
+    const outputBatches: Omit<SavePackedFileDataWithSchema, "file_size">[] = [];
 
     const numericIdTables = gameToTablesWithNumericIds[appData.currentGame];
 
@@ -828,38 +827,6 @@ export async function executeDBDuplication(
     const occupiedNumericIdsByTable = new Map<string, Set<string>>();
     const emittedSourceRows = new Map<string, Set<string>>();
 
-    const mergeRowsIntoSaveOutput = (
-      tableName: string,
-      packedFile: ReturnType<typeof rehydrateDBCloneSourceFile>,
-      clonedRows: AmendedSchemaField[][],
-      rowsSize: number,
-    ) => {
-      if (!packedFile.tableSchema || rowsSize == 0 || clonedRows.length == 0) return;
-
-      const newPFName = `db\\${tableName}\\${packedFileBaseName}`;
-      const existingOutput = toSaveWithSchemaByName.get(newPFName);
-      const flattenedRows = clonedRows.flat();
-      if (!existingOutput) {
-        let fileSize = rowsSize;
-        if (packedFile.version != null) fileSize += 8;
-        fileSize += 5;
-
-        const newOutput = {
-          name: newPFName,
-          schemaFields: flattenedRows,
-          file_size: fileSize,
-          version: packedFile.version,
-          tableSchema: packedFile.tableSchema,
-        } as SavePackedFileDataWithSchema;
-        toSaveWithSchema.push(newOutput);
-        toSaveWithSchemaByName.set(newPFName, newOutput);
-        return;
-      }
-
-      existingOutput.schemaFields.push(...flattenedRows);
-      existingOutput.file_size += rowsSize;
-    };
-
     const handleRefs = async (
       nodeRefsToHandle: IViewerTreeNodeWithData[],
       nodesToDuplicate: IViewerTreeNodeWithData[],
@@ -1006,15 +973,14 @@ export async function executeDBDuplication(
           }
 
           await encodeCloneCells(edits);
-          let rowsSize = 0;
-          for (const clonedRow of rowsToSave) {
-            for (let i = 0; i < clonedRow.length; i++) {
-              const bytes = clonedRow[i].fields[0]?.val;
-              if (Buffer.isBuffer(bytes)) rowsSize += bytes.length;
-            }
+          if (rowsToSave.length > 0) {
+            outputBatches.push({
+              name: `db\\${tableName}\\${packedFileBaseName}`,
+              schemaFields: rowsToSave.flat(),
+              version: packedFile.version,
+              tableSchema: packedFile.tableSchema,
+            });
           }
-
-          mergeRowsIntoSaveOutput(tableName, packedFile, rowsToSave, rowsSize);
         }
       }
 
@@ -1048,15 +1014,43 @@ export async function executeDBDuplication(
       if (secondPassResult.canceled) return { ok: false, error: "Canceled" };
     }
 
-    const localizationFiles: DbCloneLocalizationFile[] = [];
-    report("localizing", "Generating localization keys", 0, toSaveWithSchema.length);
+    const outputGroups = outputBatches.length
+      ? await commands.dbCloneGroupOutput({
+          batches: outputBatches.map(({ name, version, tableSchema, schemaFields }) => ({
+            name,
+            version: version ?? null,
+            columnCount: tableSchema.fields.length,
+            cellCount: schemaFields.length,
+            cellBytes: schemaFields.reduce((size, cell) => {
+              const bytes = cell.fields[0]?.val;
+              return size + (Buffer.isBuffer(bytes) ? bytes.length : 0);
+            }, 0),
+          })),
+        })
+      : [];
+    if (isCanceled()) {
+      report("canceled", "Canceled");
+      return { ok: false, error: "Canceled" };
+    }
+    const dbOutput = outputGroups.map(({ batchIndexes, fileSize, rowCount }) => ({
+      file: {
+        ...outputBatches[batchIndexes[0]],
+        schemaFields: batchIndexes.flatMap((index) => outputBatches[index].schemaFields),
+        file_size: fileSize,
+      },
+      rowCount,
+    }));
+    outputBatches.length = 0;
 
-    for (const [tableIndex, packedFile] of toSaveWithSchema.entries()) {
+    const localizationFiles: DbCloneLocalizationFile[] = [];
+    report("localizing", "Generating localization keys", 0, dbOutput.length);
+
+    for (const [tableIndex, { file: packedFile }] of dbOutput.entries()) {
       if (isCanceled()) {
         report("canceled", "Canceled");
         return { ok: false, error: "Canceled" };
       }
-      report("localizing", "Generating localization keys", tableIndex + 1, toSaveWithSchema.length);
+      report("localizing", "Generating localization keys", tableIndex + 1, dbOutput.length);
       const tableName = getDBNameFromString(packedFile.name);
       const { tableSchema, schemaFields } = packedFile;
       if (!tableName || !tableSchema.localised_fields?.length) continue;
@@ -1150,14 +1144,14 @@ export async function executeDBDuplication(
           isKey: field.is_key,
         }));
       });
-      toSaveWithSchema.push({
+      const locFile: SavePackedFileDataWithSchema = {
         name: locName,
         schemaFields: locFields,
         file_size: locBytes.length,
         version: 1,
         tableSchema: LocVersion,
-      });
-      const generatedPackedFiles = toSaveWithSchema.map(
+      };
+      const generatedPackedFiles = [...dbOutput.map(({ file }) => file), locFile].map(
         (packedFile) =>
           ({
             ...packedFile,
@@ -1178,10 +1172,10 @@ export async function executeDBDuplication(
       path: newPackPath,
       game: appData.currentGame,
       append: DBCloneSaveOptions.isAppendSave,
-      dbFiles: toSaveWithSchema.map((file) => ({
+      dbFiles: dbOutput.map(({ file, rowCount }) => ({
         name: file.name,
         version: file.version ?? null,
-        rowCount: Math.trunc(file.schemaFields.length / file.tableSchema.fields.length),
+        rowCount,
         cellsBase64: Buffer.concat(file.schemaFields.map((cell) => cell.fields[0].val as Buffer)).toString("base64"),
       })),
       files: [{ name: locName, bytesBase64: encodedLoc.bytesBase64 }],

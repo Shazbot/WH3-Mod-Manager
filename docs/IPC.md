@@ -150,6 +150,8 @@ For a pack destination, `executeDBDuplication` passes DB versions, row counts an
 
 Both duplication passes use `db_clone_rewrite_rows` to resolve direct renames, reference changes, and duplicate source rows. Electron supplies the identities emitted by the earlier pass and carries forward rewrite effects from duplicate rows.
 
+`db_clone_group_output` groups emitted DB batches across both passes, returning their order, output sizes and row counts for the pack and Buildings destinations.
+
 For tables with a configured numeric ID, each pass uses `db_clone_allocate_ids` to allocate IDs for emitted rows. Electron includes occupied column values from the search packs and carries the returned collision keys into the second pass.
 
 After both passes, `db_clone_localization_keys` generates output and source keys. `db_clone_localization_texts` resolves the source keys against the selected mod and vanilla English localization. `db_clone_encode_localization` returns a complete LOC payload for pack saves and cell offsets for the Buildings memory result.

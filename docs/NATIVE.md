@@ -843,3 +843,7 @@ Electron carries propagated rename keys into the second pass. `db_clone_encode_c
 ## S4d-12: DB Clone DB payloads
 
 For pack saves, `db_clone_write` accepts generated DB tables with a version, row count and encoded cell body. The core DB codec adds the optional version marker, table flag and row count. Rust appends the cell body verbatim, preserving both original cell bytes and the encoded edits. Already encoded inputs such as LOC files continue to use the existing full-payload argument.
+
+## S4d-13: DB Clone output grouping
+
+After both passes, `db_clone_group_output` receives metadata for the emitted DB batches. It skips empty batches, groups by output path, and preserves the encounter order of files and rows. The first emitted batch supplies the table schema width and version for sizing and counting. Electron keeps the encoded cells locally and assembles them in the returned order for both destinations.

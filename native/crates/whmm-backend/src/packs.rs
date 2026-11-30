@@ -1659,6 +1659,99 @@ impl DbCloneDbFile {
     }
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneOutputBatch {
+    pub name: String,
+    pub version: Option<i32>,
+    pub column_count: u32,
+    #[specta(type = u32)]
+    pub cell_count: usize,
+    #[specta(type = u32)]
+    pub cell_bytes: usize,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+pub struct DbCloneGroupOutputArgs {
+    pub batches: Vec<DbCloneOutputBatch>,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DbCloneOutputGroup {
+    #[specta(type = Vec<u32>)]
+    pub batch_indexes: Vec<usize>,
+    #[specta(type = u32)]
+    pub file_size: usize,
+    #[specta(type = u32)]
+    pub row_count: usize,
+}
+
+#[specta::specta]
+pub async fn db_clone_group_output(
+    ctx: CommandContext,
+    args: DbCloneGroupOutputArgs,
+) -> Result<Vec<DbCloneOutputGroup>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            let mut groups = Vec::<Vec<usize>>::new();
+            let mut group_indexes = HashMap::new();
+            for (index, batch) in args.batches.iter().enumerate() {
+                if batch.cell_bytes == 0 || batch.cell_count == 0 {
+                    continue;
+                }
+                if batch.column_count == 0 {
+                    return Err(CommandError::invalid_args(
+                        "A DB Clone output batch must have columns",
+                    ));
+                }
+                let group_index = *group_indexes.entry(batch.name.as_str()).or_insert_with(|| {
+                    let next = groups.len();
+                    groups.push(Vec::new());
+                    next
+                });
+                groups[group_index].push(index);
+            }
+            groups
+                .into_iter()
+                .map(|batch_indexes| {
+                    let first = &args.batches[batch_indexes[0]];
+                    let header = whmm_core::db::DbHeader {
+                        version: first.version,
+                        ..Default::default()
+                    };
+                    let header_bytes = whmm_core::db::encode_db_table_header(&header, 0)
+                        .map_err(|error| CommandError::invalid_args(error.to_string()))?
+                        .len();
+                    let invalid_size = || {
+                        CommandError::invalid_args(
+                            "DB Clone output size exceeds the supported range",
+                        )
+                    };
+                    let (cell_count, file_size) = batch_indexes.iter().try_fold(
+                        (0usize, header_bytes),
+                        |(count, size), index| {
+                            let batch = &args.batches[*index];
+                            Ok((
+                                count
+                                    .checked_add(batch.cell_count)
+                                    .ok_or_else(invalid_size)?,
+                                size.checked_add(batch.cell_bytes)
+                                    .ok_or_else(invalid_size)?,
+                            ))
+                        },
+                    )?;
+                    Ok(DbCloneOutputGroup {
+                        batch_indexes,
+                        file_size,
+                        row_count: cell_count / first.column_count as usize,
+                    })
+                })
+                .collect()
+        })
+        .await?
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneReverseRefsArgs {
@@ -2764,7 +2857,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_write]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_close, pack_invalidate, db_clone_forward_rows, db_clone_source_rows, db_clone_column_values, db_clone_allocate_ids, db_clone_localization_keys, db_clone_localization_texts, db_clone_reverse_refs, db_clone_encode_cells, db_clone_encode_localization, db_clone_rewrite_rows, db_clone_group_output, db_clone_write]
 }
 
 #[cfg(test)]

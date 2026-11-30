@@ -76,6 +76,22 @@ const withBackend = async (run: (dir: string, commands: ReturnType<typeof create
   }
 };
 
+it.skipIf(!isNative)("groups clone batches in encounter order using the first emitted schema", () =>
+  withBackend(async (_dir, commands) => {
+    const batches = [
+      { name: "a", version: null, columnCount: 1, cellCount: 0, cellBytes: 0 },
+      { name: "b", version: null, columnCount: 2, cellCount: 2, cellBytes: 11 },
+      { name: "a", version: 7, columnCount: 3, cellCount: 3, cellBytes: 16 },
+      { name: "b", version: 10, columnCount: 1, cellCount: 3, cellBytes: 16 },
+      { name: "a", version: null, columnCount: 3, cellCount: 6, cellBytes: 36 },
+    ];
+    expect(await commands.dbCloneGroupOutput({ batches })).toEqual([
+      { batchIndexes: [1, 3], rowCount: 2, fileSize: 32 },
+      { batchIndexes: [2, 4], rowCount: 3, fileSize: 65 },
+    ]);
+  }),
+);
+
 it.skipIf(!isNative)("encodes empty localization files and rejects oversized cells", () =>
   withBackend(async (_dir, commands) => {
     const encoded = await commands.dbCloneEncodeLocalization({ rows: [], includeCellOffsets: true });
