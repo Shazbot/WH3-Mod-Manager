@@ -5,10 +5,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  PartialOverwriteTargetError,
   createOverwritePack,
-  findPartialOverwriteTarget,
   prepareLaunchOverwritePacks,
+  readPackedFileBuffersFromIndex,
   readPack,
 } from "../src/packFileSerializer";
 import {
@@ -39,6 +38,12 @@ afterEach(async () => {
 const PARTIAL = "db\\main_units_tables\\b_partial";
 const COMPLETE = "db\\other_tables\\complete";
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+/** The same layout declaring another file version. */
+const versionedAs = (version: number, rows: Array<[string, string]>) => {
+  const bytes = versioned(rows);
+  bytes.writeInt32LE(version, 4);
+  return bytes;
+};
 /** A DB file with a version marker, the layout real tables use (a rewritten legacy-layout table is one byte too long). */
 const versioned = (rows: Array<[string, string]>, declaredRows = rows.length) =>
   Buffer.concat([Buffer.from([0xfc, 0xfd, 0xfe, 0xff, 1, 0, 0, 0, 1]), dbBytes(rows, declaredRows).subarray(1)]);
@@ -168,13 +173,179 @@ describe("overwrite preflight", () => {
   });
 });
 
+/** Tables the app cannot read, one per reason; each schema is registered by `registerUnreadable`. */
+const UNREADABLE = {
+  unsupported: {
+    name: "db\\weird_tables\\data",
+    table: () =>
+      versioned([
+        ["w1", "1"],
+        ["w2", "2"],
+        ["w3", "3"],
+      ]),
+    reason: /could not be read \(its schema version 1 has the unsupported field type NoSuchCodecType\)/,
+  },
+  older: {
+    // Schema version 3 is the only one, so file version 1 is lower than the newest but unlisted.
+    name: "db\\old_tables\\data",
+    table: () =>
+      versionedAs(1, [
+        ["w1", "1"],
+        ["w2", "2"],
+      ]),
+    reason: /could not be read \(no schema version matches its file version 1\)/,
+  },
+  newer: {
+    name: "db\\new_tables\\data",
+    table: () =>
+      versionedAs(5, [
+        ["w1", "1"],
+        ["w2", "2"],
+      ]),
+    reason: /could not be read \(no schema version matches its file version 5\)/,
+  },
+  unmarked: {
+    // A legacy-layout file has no version marker and the schema has no version 0.
+    name: "db\\bare_tables\\data",
+    table: () =>
+      dbBytes([
+        ["w1", "1"],
+        ["w2", "2"],
+      ]),
+    reason: /could not be read \(it has no version marker and no schema version 0 exists\)/,
+  },
+} as const;
+const registerUnreadable = () => {
+  const [key, val] = twoColumnSchema().fields;
+  registerSchema("weird_tables", { version: 1, fields: [{ ...key, field_type: "NoSuchCodecType" as any }, val] });
+  registerSchema("old_tables", { ...twoColumnSchema(), version: 3 });
+  registerSchema("new_tables", { ...twoColumnSchema(), version: 1 });
+  registerSchema("bare_tables", { ...twoColumnSchema(), version: 1 });
+};
+const unreadableSpec = (kind: keyof typeof UNREADABLE): ModSpec => ({
+  tables: [
+    { name: UNREADABLE[kind].name, buffer: UNREADABLE[kind].table() },
+    { name: COMPLETE, buffer: completeTable() },
+  ],
+  overwriteOn: [UNREADABLE[kind].name],
+});
+
+describe("overwrites of tables the app could not read", () => {
+  const cases = (["unsupported", "older", "newer", "unmarked"] as const).flatMap((kind) =>
+    (["first", "middle", "last"] as const).map((position) => [kind, position] as const),
+  );
+  it.each(cases)("%s: writes nothing when the %s mod's target cannot be read", async (kind, position) => {
+    registerUnreadable();
+    const order = {
+      first: ["bad.pack", "ok1.pack", "ok2.pack"],
+      middle: ["ok1.pack", "bad.pack", "ok2.pack"],
+      last: ["ok1.pack", "ok2.pack", "bad.pack"],
+    }[position];
+    const specs: Record<string, ModSpec> = {};
+    for (const name of order) specs[name] = name === "bad.pack" ? unreadableSpec(kind) : clean();
+    const { mods, overwritesByPath, overwritesDirPath, packPaths } = await setup(specs);
+    const before = await snapshotDirectory(environment!.directory);
+    const result = await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath);
+    expect(result).toHaveProperty("message");
+    const message = (result as { message: string }).message;
+    expect(message).toContain(`'${UNREADABLE[kind].name}'`);
+    expect(message).toContain("bad.pack");
+    expect(message).toContain(packPaths["bad.pack"]);
+    expect(message).toMatch(UNREADABLE[kind].reason);
+    // A table that was never read is not "partly read".
+    expect(message).not.toContain("partly read");
+    expect(existsSync(overwritesDirPath)).toBe(false);
+    expect(await snapshotDirectory(environment!.directory)).toEqual(before);
+  });
+
+  it("leaves existing overwrite files byte for byte", async () => {
+    registerUnreadable();
+    const { mods, overwritesByPath, overwritesDirPath } = await setup({
+      "ok.pack": clean(),
+      "bad.pack": unreadableSpec("older"),
+    });
+    await mkdir(overwritesDirPath, { recursive: true });
+    await writeFile(path.join(overwritesDirPath, "ok.pack"), "old overwrite bytes");
+    await writeFile(path.join(overwritesDirPath, "bad.pack"), "old bad bytes");
+    const before = await snapshotDirectory(overwritesDirPath);
+    expect(await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath)).toHaveProperty("message");
+    expect(await snapshotDirectory(overwritesDirPath)).toEqual(before);
+  });
+
+  it("does not block on an unreadable table that no overwrite targets, and keeps its bytes", async () => {
+    registerUnreadable();
+    const kinds = ["unsupported", "older", "newer", "unmarked"] as const;
+    const { mods, overwritesByPath, overwritesDirPath } = await setup({
+      "ok.pack": {
+        tables: [
+          ...kinds.map((kind) => ({ name: UNREADABLE[kind].name, buffer: UNREADABLE[kind].table() })),
+          { name: COMPLETE, buffer: completeTable() },
+        ],
+        overwriteOn: [COMPLETE],
+      },
+    });
+    const result = await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath);
+    expect(result).toHaveProperty("packs");
+    const output = await readPack(path.join(overwritesDirPath, "ok.pack"), { skipParsingTables: true });
+    const raw = await readPackedFileBuffersFromIndex(
+      output,
+      output.packedFiles.map((file) => file.name),
+    );
+    for (const kind of kinds) expect(raw.get(UNREADABLE[kind].name)?.equals(UNREADABLE[kind].table()), kind).toBe(true);
+  });
+
+  it("ignores an unreadable table in a mod with an empty overwrite list", async () => {
+    registerUnreadable();
+    const { mods, overwritesByPath, overwritesDirPath } = await setup({
+      "bad.pack": { ...unreadableSpec("unsupported"), overwriteOn: [] },
+    });
+    expect(await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath)).toHaveProperty("packs");
+  });
+
+  it("still rebuilds a genuinely empty table", async () => {
+    const { mods, overwritesByPath, overwritesDirPath } = await setup({
+      "ok.pack": { tables: [{ name: COMPLETE, buffer: versioned([]) }], overwriteOn: [COMPLETE] },
+    });
+    const result = await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath);
+    expect(result).toHaveProperty("packs");
+    const bytes = await readFile(path.join(overwritesDirPath, "ok.pack"));
+    // Captured from createOverwritePack at the commit before this change.
+    expect(sha(bytes)).toBe("11bf2566cae85d08d3a4adb2a486bb3cfc66a988887b8e3cafbaebefeee084a6");
+  });
+});
+
 describe("createOverwritePack's own check", () => {
+  const ok = async () => {
+    const env = await setup({ "ok.pack": clean() });
+    const packPath = env.packPaths["ok.pack"];
+    await mkdir(env.overwritesDirPath, { recursive: true });
+    // The launch preflight sees a readable table.
+    expect(
+      await createOverwritePack(
+        packPath,
+        path.join(env.overwritesDirPath, "probe.pack"),
+        env.overwritesByPath[packPath],
+      ).then(
+        () => "ok",
+        () => "refused",
+      ),
+    ).toBe("ok");
+    const target = path.join(env.overwritesDirPath, "ok.pack");
+    await writeFile(target, "existing target");
+    return { ...env, packPath, target };
+  };
+  const refuses = async (env: Awaited<ReturnType<typeof ok>>, message: RegExp) => {
+    const before = await snapshotDirectory(env.overwritesDirPath);
+    await expect(createOverwritePack(env.packPath, env.target, env.overwritesByPath[env.packPath])).rejects.toThrow(
+      message,
+    );
+    expect(await snapshotDirectory(env.overwritesDirPath)).toEqual(before);
+    expect(await readdir(env.overwritesDirPath)).toEqual(["ok.pack", "probe.pack"]);
+  };
+
   it("refuses a pack that became partly read after the preflight, before touching its target", async () => {
-    const { mods, overwritesByPath, packPaths, overwritesDirPath } = await setup({ "ok.pack": clean() });
-    const preflight = await readPack(packPaths["ok.pack"], { tablesToRead: [COMPLETE] });
-    expect(findPartialOverwriteTarget(preflight, overwritesByPath[packPaths["ok.pack"]])).toBeUndefined();
-    // The file changes between the preflight and the write.
-    await writeTestPack(packPaths["ok.pack"], [
+    const env = await ok();
+    await writeTestPack(env.packPath, [
       {
         name: COMPLETE,
         buffer: versioned(
@@ -186,20 +357,23 @@ describe("createOverwritePack's own check", () => {
         ),
       },
     ]);
-    await mkdir(overwritesDirPath, { recursive: true });
-    const target = path.join(overwritesDirPath, mods[0].name);
-    await writeFile(target, "existing target");
-    const before = await snapshotDirectory(overwritesDirPath);
-    await expect(
-      createOverwritePack(packPaths["ok.pack"], target, overwritesByPath[packPaths["ok.pack"]]),
-    ).rejects.toBeInstanceOf(PartialOverwriteTargetError);
-    expect(await snapshotDirectory(overwritesDirPath)).toEqual(before);
-    expect(await readdir(overwritesDirPath)).toEqual(["ok.pack"]);
+    await refuses(env, /partly read/);
+  });
+  it("refuses a table whose file version no schema lists, before touching its target", async () => {
+    const env = await ok();
+    await writeTestPack(env.packPath, [{ name: COMPLETE, buffer: versionedAs(7, [["o1", "30"]]) }]);
+    await refuses(env, /no schema version matches its file version 7/);
+  });
+  it("refuses a table whose schema gained an unsupported field type, before touching its target", async () => {
+    const env = await ok();
+    const [key, val] = twoColumnSchema().fields;
+    registerSchema("other_tables", { version: 1, fields: [{ ...key, field_type: "NoSuchCodecType" as any }, val] });
+    await refuses(env, /unsupported field type NoSuchCodecType/);
   });
 });
 
-describe("overwrites of tables that were not parsed (out of scope; recorded behaviour)", () => {
-  it("leaves a table of an unknown DB name as it was, and does not call it partial", async () => {
+describe("overwrites of tables with no schema", () => {
+  it("leaves a table of an unknown DB name as it was, and does not refuse it", async () => {
     const unknown = "db\\not_a_real_tables\\data";
     const unknownBytes = dbBytes([
       ["u1", "1"],
@@ -217,38 +391,7 @@ describe("overwrites of tables that were not parsed (out of scope; recorded beha
     const result = await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath);
     expect(result).toHaveProperty("packs");
     const output = await readPack(path.join(overwritesDirPath, "ok.pack"), { skipParsingTables: true });
-    const entry = output.packedFiles.find((file) => file.name === unknown)!;
-    expect(entry.file_size).toBe(unknownBytes.length);
-  });
-
-  it("rebuilds a table whose field type has no codec as an empty one (data loss, out of scope)", async () => {
-    // The reader leaves such a table unparsed (no rows), but the overwrite still finds its schema version and
-    // rebuilds it from zero rows. Not partial in the sense of this guard: nothing says rows were lost.
-    const weird = "db\\weird_tables\\data";
-    registerSchema("weird_tables", {
-      version: 1,
-      fields: [{ ...twoColumnSchema().fields[0], field_type: "NoSuchCodecType" as any }, twoColumnSchema().fields[1]],
-    });
-    const weirdBytes = versioned([
-      ["w1", "1"],
-      ["w2", "2"],
-      ["w3", "3"],
-    ]);
-    const { mods, overwritesByPath, overwritesDirPath } = await setup({
-      "ok.pack": {
-        tables: [
-          { name: weird, buffer: weirdBytes },
-          { name: COMPLETE, buffer: completeTable() },
-        ],
-        overwriteOn: [weird, COMPLETE],
-      },
-    });
-    overwritesByPath[mods[0].path] = [overwrite(weird, "w1"), overwrite(COMPLETE, "o1")];
-    const result = await prepareLaunchOverwritePacks(mods, overwritesByPath, overwritesDirPath);
-    expect(result).toHaveProperty("packs");
-    const output = await readPack(path.join(overwritesDirPath, "ok.pack"), { skipParsingTables: true });
-    const entry = output.packedFiles.find((file) => file.name === weird)!;
-    console.log("UNSUPPORTED-TYPE TABLE SIZE before/after:", weirdBytes.length, entry.file_size);
-    expect(entry.file_size).toBeLessThan(weirdBytes.length);
+    const raw = await readPackedFileBuffersFromIndex(output, [unknown]);
+    expect(raw.get(unknown)?.equals(unknownBytes)).toBe(true);
   });
 });

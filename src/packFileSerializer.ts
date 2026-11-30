@@ -531,15 +531,25 @@ export const getDBVersion = (packFile: PackedFile) => {
  * file (`getDBVersion` may still offer the newest one for display), or the matching one has an unsupported field type.
  * Its missing cells do not mean an empty table, so it must never be re-serialised; only its original bytes are safe.
  */
-export const isUndecodableDBTable = (packFile: PackedFile): boolean => {
-  if (packFile.schemaFields) return false;
+export const isUndecodableDBTable = (packFile: PackedFile): boolean => !!getUndecodableDBTableReason(packFile);
+/** Why `isUndecodableDBTable` holds for this file, worded for a player; undefined when it does not. */
+export const getUndecodableDBTableReason = (packFile: PackedFile): string | undefined => {
+  if (packFile.schemaFields) return undefined;
   const dbName = getDBName(packFile);
   const dbversions = dbName ? DBNameToDBVersions[appData.currentGame][dbName] : undefined;
-  if (!dbversions) return false;
+  if (!dbversions) return undefined;
   const parsedVersion = resolveParsedDBVersion(packFile.version, dbversions);
-  if (parsedVersion) return !!findUnsupportedFieldType(parsedVersion);
+  if (parsedVersion) {
+    const unsupportedType = findUnsupportedFieldType(parsedVersion);
+    return unsupportedType
+      ? `its schema version ${parsedVersion.version} has the unsupported field type ${unsupportedType}`
+      : undefined;
+  }
   // Without a preamble the file was never read, so its version is unknown.
-  return packFile.dbPreamble != undefined;
+  if (packFile.dbPreamble == undefined) return undefined;
+  return packFile.version == null
+    ? "it has no version marker and no schema version 0 exists"
+    : `no schema version matches its file version ${packFile.version}`;
 };
 /**
  * Cells split into rows of the schema's width.
@@ -939,28 +949,36 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
   await writeCopyPack(pathSource, pathTarget, toAdd);
 };
 /**
- * An overwrite rebuilds its whole table from the parsed rows, so a table the reader stopped partway
- * through would silently lose the rows it never read. Thrown by createOverwritePack, which has written
- * nothing yet when it does.
+ * An overwrite rebuilds its whole table from the parsed rows, so a table the app could not read in full would
+ * silently lose the rows it never read. Thrown by createOverwritePack, which has written nothing yet when it does.
  */
-export class PartialOverwriteTargetError extends Error {
+export class UnreadableOverwriteTargetError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "PartialOverwriteTargetError";
+    this.name = "UnreadableOverwriteTargetError";
   }
 }
-/** Names the first table an overwrite targets that was only partly read, or undefined when none is. */
-export const findPartialOverwriteTarget = (
+/** Describes the first table an overwrite targets that was not read in full, or undefined when none is. */
+export const findUnreadableOverwriteTarget = (
   pack: Pick<Pack, "packedFiles" | "name" | "path">,
   overwrites: PackDataOverwrite[],
 ): string | undefined => {
   const targets = new Set(overwrites.map((overwrite) => overwrite.packFilePath));
-  const partial = pack.packedFiles.find((packedFile) => targets.has(packedFile.name) && isPartialFile(packedFile));
-  if (!partial) return undefined;
-  return (
-    `Data overwrites cannot be applied to table '${partial.name}' in ${pack.name} (${pack.path}): ` +
-    `it was only partly read (${partial.parseError || "table is read-only"}), so rebuilding it would drop the rows that could not be read.`
-  );
+  for (const packedFile of pack.packedFiles) {
+    if (!targets.has(packedFile.name)) continue;
+    const where = `table '${packedFile.name}' in ${pack.name} (${pack.path})`;
+    if (isPartialFile(packedFile)) {
+      return (
+        `Data overwrites cannot be applied to ${where}: ` +
+        `it was only partly read (${packedFile.parseError || "table is read-only"}), so rebuilding it would drop the rows that could not be read.`
+      );
+    }
+    const reason = getUndecodableDBTableReason(packedFile);
+    if (reason) {
+      return `Data overwrites cannot be applied to ${where}: it could not be read (${reason}), so rebuilding it would drop all its rows.`;
+    }
+  }
+  return undefined;
 };
 export const createOverwritePack = async (pathSource: string, pathTarget: string, overwrites: PackDataOverwrite[]) => {
   if (overwrites.length == 0) return;
@@ -968,8 +986,8 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
   console.log("to read for new overwrite pack:", tablesToRead);
   const sourceMod = await readPack(pathSource, { tablesToRead });
   // Checked on this read too, in case the file changed since the launch preflight. Nothing is written yet.
-  const partialTarget = findPartialOverwriteTarget(sourceMod, overwrites);
-  if (partialTarget) throw new PartialOverwriteTargetError(partialTarget);
+  const unreadableTarget = findUnreadableOverwriteTarget(sourceMod, overwrites);
+  if (unreadableTarget) throw new UnreadableOverwriteTargetError(unreadableTarget);
   const packFilesToAdd: PackedFile[] = [];
   for (const packedFile of sourceMod.packedFiles) {
     if (tablesToRead.includes(packedFile.name)) {
@@ -1066,7 +1084,7 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
 };
 /**
  * The launch's overwrite packs. Every mod's targeted tables are read first and nothing is created
- * unless none is partly read, so a refused launch leaves no overwrite folder or file behind.
+ * unless none is partly read or undecodable, so a refused launch leaves no overwrite folder or file behind.
  * Returns the message to show when it refuses; other read or write failures still throw.
  */
 export const prepareLaunchOverwritePacks = async (
@@ -1078,8 +1096,8 @@ export const prepareLaunchOverwritePacks = async (
     const overwrites = overwritesByPath[mod.path];
     if (!overwrites || overwrites.length == 0) continue;
     const preflightPack = await readPack(mod.path, { tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath) });
-    const partialTarget = findPartialOverwriteTarget(preflightPack, overwrites);
-    if (partialTarget) return { message: partialTarget };
+    const unreadableTarget = findUnreadableOverwriteTarget(preflightPack, overwrites);
+    if (unreadableTarget) return { message: unreadableTarget };
   }
   if (!fsExtra.existsSync(overwritesDirPath)) {
     await fsExtra.ensureDir(overwritesDirPath);
@@ -1090,7 +1108,7 @@ export const prepareLaunchOverwritePacks = async (
     try {
       await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
     } catch (error) {
-      if (error instanceof PartialOverwriteTargetError) return { message: error.message };
+      if (error instanceof UnreadableOverwriteTargetError) return { message: error.message };
       throw error;
     }
     packs.push({ sourcePath: mod.path, name: mod.name, targetPath });

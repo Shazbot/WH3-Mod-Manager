@@ -10525,7 +10525,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
             "/whmm_overwrites/",
           );
-          // Reads every targeted table first; creates the folder and packs only if none is partly read.
+          // Reads every targeted table first; creates the folder and packs only if none is partly read or undecodable.
           const overwriteResult = await prepareLaunchOverwritePacks(
             enabledModsWithOverwrites,
             startGameOptions.packDataOverwrites,

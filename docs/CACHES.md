@@ -120,7 +120,7 @@ These are rebuilt or cleared by design. Do not treat them as caches to key on:
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `<game>/whmm_copied_mods/`   | Staged Workshop mods for a launch. Cleared on demand or after the game exits.                         |
 | `<game>/whmm_flows/`         | Flow output packs. Cleared at the start of each launch that runs flows.                               |
-| `<game>/whmm_overwrites/`    | Packs rewritten with the player's data overwrites, for a launch. Nothing is created when a targeted table was only partly read; the launch stops instead (`docs/FLOWS.md`) |
+| `<game>/whmm_overwrites/`    | Packs rewritten with the player's data overwrites, for a launch. Nothing is created when a targeted table was only partly read or could not be decoded (unsupported field type, no matching schema version); the launch stops instead (`docs/FLOWS.md`) |
 | `<userData>/model-previews/` | WH3AssetHost GLB exports and unit-painter staging. Deleted once per app run, before the first export. |
 
 ## In-memory only
