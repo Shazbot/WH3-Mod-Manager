@@ -86,11 +86,15 @@ Legend:
 
 Both game-switch paths send a `setCurrentGame` object with the destination game, presets, mod metadata, and all three saved load-order rule fields. Main installs those fields before scanning the destination, and the renderer replaces its rule preferences before it resolves load order. Startup without a config sends only the game.
 
+Each switch request is numbered when it starts. A request that finds a later one has already activated a game stops: it does not activate, scan, send `setAppFolderPaths`/`requestGameFolderPaths` or `setCurrentGame`, and answers false. A later request that cannot activate (no folders, so `requestGameFolderPaths`) does not cancel an earlier one. After its scan a request sends `setAppFolderPaths` and publishes `setCurrentGame` only if it is still the last to activate (checked again where `setCurrentGame` is sent), in the order `modsPopulated`, `setAppFolderPaths`, `setCurrentGame`. A game whose folders are found during the switch is scanned twice, as before.
+
 ### Mod list, load order, data folder, merging
 
 - **I** `compareModsByteForByte`, `updateCustomModSources`, `getCustomModFolderStatuses`, `copyModsToNewCustomFolder`, `syncWorkshopModsToCustomFolder`
 - **S** `readMods`, `getAllModData`, `getCustomizableMods`, `exportModsToClipboard`, `exportModNamesToClipboard`, `openPack`, `copyModToData`, `copyToData`, `copyToDataAsSymbolicLink`, `cleanData`, `cleanSymbolicLinksInData`, `deletePack`, `makePackBackup`, `fakeUpdatePack`, `mergeMods`, `reMerge`
 - **E** `modsPopulated`, `addMod`, `removeMod`, `setModData`, `setPackHeaderData`, `setModLoadOrderRules`, `setCurrentlyReadingMod`, `setLastModThatWasRead`, `setDataModLastChangedLocal`, `setOutdatedPackFiles`, `setOverwrittenDataPackedFiles`, `setCustomizableMods`, `importModsFromUsedMods`, `createdMergedPack`
+
+Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and `setModLoadOrderRules`, and `getAllMods` resolves once the newest run has finished. `addMod`, `removeMod` and their toasts come from the live watcher set of the current game (and from the background check once the watchers are ready); events of another game's or a closed set are ignored, and a handler that started stops once the game or the data, content or custom folders change. `workshopUpdateCheck` messages of a scan are dropped after a switch to another game and still sent while a newer scan of the same game runs.
 
 ### Steam Workshop
 

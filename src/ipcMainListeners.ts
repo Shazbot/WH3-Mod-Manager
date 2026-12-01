@@ -135,7 +135,8 @@ import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progres
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import * as cheerio from "cheerio";
-import { watch, type FSWatcher } from "chokidar";
+import { watch } from "chokidar";
+import { createScanRuns, createWatcherOwner, type ScanRun, type WatcherSet } from "./modScanLifecycle";
 import { format } from "date-fns";
 import electronLog from "electron-log/main";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
@@ -169,6 +170,7 @@ import {
   getFolderPaths,
   getLastUpdated,
   getMods,
+  type ScanSource,
 } from "./modFunctions";
 import {
   DATA_MOD_SOURCE_ID,
@@ -467,11 +469,16 @@ const resolveSkillGenerationTemplate = (
     .replaceAll("${r}", variables.row)
     .replaceAll("${column}", variables.column)
     .replaceAll("${c}", variables.column);
-let contentWatcher: FSWatcher | undefined;
-let dataWatcher: FSWatcher | undefined;
-let downloadsWatcher: FSWatcher | undefined;
-let mergedWatcher: FSWatcher | undefined;
-let customModFoldersWatcher: FSWatcher | undefined;
+const scanRuns = createScanRuns(() => appData.currentGame);
+const watcherOwner = createWatcherOwner((set) => {
+  const folders = appData.gamesToGameFolderPaths[set.game];
+  return (
+    appData.currentGame === set.game &&
+    folders?.dataFolder === set.dataFolder &&
+    folders?.contentFolder === set.contentFolder &&
+    JSON.stringify((folders?.customModFolders ?? []).map((folder) => folder.path)) === JSON.stringify(set.customFolders)
+  );
+});
 // Without an error listener chokidar's error event throws, which aborts the pending "add"
 // (e.g. EBUSY while Explorer is still copying a pack), so the pack never shows up.
 const logWatcherError = (watcherName: string) => (error: unknown) =>
@@ -2702,8 +2709,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const payload: SetCurrentGamePayload = { game, ...appData.gameToConfig[game] };
     mainWindow?.webContents.send("setCurrentGame", payload);
   };
-  const setCurrentGame = async (newGame: SupportedGames): Promise<boolean> => {
+  // Each switch request is numbered when it starts; `lastActivated` is the newest one that activated a game.
+  // A request that finds a later one already activated stops, so an old request cannot bring its game back.
+  let switchRequests = 0;
+  let lastActivated = 0;
+  const setCurrentGame = async (newGame: SupportedGames, request = ++switchRequests): Promise<boolean> => {
     let didSwitchGame = false;
+    let superseded = false;
     try {
       // Readers hold an open handle and only check the pack and schema when they open, so drop them
       // here: coming back to this game later should revalidate rather than serve what was true before.
@@ -2728,62 +2740,71 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!gamePath || !contentFolder || !dataFolder) {
         await getFolderPaths(log, newGame);
         if (appData.gamesToGameFolderPaths[newGame].contentFolder) {
-          appData.packsData = [];
-          appData.saveSetupDone = false;
-          console.log("Setting current game 1");
-          activateGameForScan(newGame);
-          await getAllMods();
+          if (lastActivated > request) {
+            superseded = true;
+          } else {
+            appData.packsData = [];
+            appData.saveSetupDone = false;
+            console.log("Setting current game 1");
+            lastActivated = request;
+            activateGameForScan(newGame);
+            await getAllMods();
+          }
         }
       }
     } finally {
       let contentFolder = "",
         gamePath = "";
-      if (appData.gamesToGameFolderPaths[newGame].contentFolder) {
+      if (superseded || lastActivated > request) {
+        // A later request already activated its game.
+      } else if (appData.gamesToGameFolderPaths[newGame].contentFolder) {
         contentFolder = appData.gamesToGameFolderPaths[newGame].contentFolder ?? "";
         gamePath = appData.gamesToGameFolderPaths[newGame].gamePath ?? "";
         console.log("Setting current game 2");
+        lastActivated = request;
         activateGameForScan(newGame);
         await getAllMods();
-        console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
-        // mainWindow?.webContents.send("setCurrentGameNaive", newGame);
-        mainWindow?.webContents.send("setAppFolderPaths", {
-          ...appData.gamesToGameFolderPaths[newGame],
-          gamePath: gamePath || "",
-          contentFolder: contentFolder || "",
-        } as GameFolderPaths);
-        didSwitchGame = true;
+        // The scan waited for the newest scan, which may belong to a later request.
+        if (lastActivated === request) {
+          console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
+          // mainWindow?.webContents.send("setCurrentGameNaive", newGame);
+          mainWindow?.webContents.send("setAppFolderPaths", {
+            ...appData.gamesToGameFolderPaths[newGame],
+            gamePath: gamePath || "",
+            contentFolder: contentFolder || "",
+          } as GameFolderPaths);
+          didSwitchGame = true;
+        }
       } else {
         mainWindow?.webContents.send("requestGameFolderPaths", newGame);
       }
     }
     return didSwitchGame;
   };
-  const refreshModsIfFoldersValid = async (requestedGame: SupportedGames | undefined) => {
-    const game = requestedGame || appData.currentGame;
-    // const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    // const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
-    // const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-    // if (contentFolder && gamePath && dataFolder) {
-    //   console.log(contentFolder, gamePath, dataFolder);
-    //   getAllMods();
-    // }
-    const didSwitchGame = await setCurrentGame(game);
-    if (!didSwitchGame) return;
-    publishCurrentGame(game);
+  /** Switches and, if this request is still the last to activate, tells the window (checked where it is sent). */
+  const switchToGame = async (game: SupportedGames) => {
+    const request = ++switchRequests;
+    const didSwitchGame = await setCurrentGame(game, request);
+    // Until the requested game's folders are configured, main and renderer both remain on the old
+    // game. A folder selection completes the switch.
+    if (didSwitchGame && lastActivated === request) publishCurrentGame(game);
   };
-  const setLastGameUpdateTimeUsingAppManifest = async () => {
+  const refreshModsIfFoldersValid = async (requestedGame: SupportedGames | undefined) => {
+    await switchToGame(requestedGame || appData.currentGame);
+  };
+  const setLastGameUpdateTimeUsingAppManifest = async (game: SupportedGames) => {
     try {
       const timeOfLastGameUpdate = await getLastUpdated();
-      if (timeOfLastGameUpdate) {
+      if (timeOfLastGameUpdate && appData.currentGame === game) {
         mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(String(timeOfLastGameUpdate)) * 1000);
       }
     } catch (e) {
       console.log(e);
     }
   };
-  const fetchGameUpdates = async () => {
+  const fetchGameUpdates = async (game: SupportedGames) => {
     try {
-      if (appData.currentGame != "wh3") return await setLastGameUpdateTimeUsingAppManifest();
+      if (game != "wh3") return await setLastGameUpdateTimeUsingAppManifest(game);
       const res = await fetch(
         `https://raw.githubusercontent.com/Shazbot/WH3-Mod-Manager/tw_updates/tw_updates/wh3.json`,
         { signal: AbortSignal.timeout(15_000) },
@@ -2796,7 +2817,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       appData.gameUpdates = gameUpdates;
       console.log("gameUpdates", gameUpdates);
       gameUpdates.sort((a, b) => parseInt(b.timestamp) - parseInt(a.timestamp));
-      if (gameUpdates[0]) {
+      if (gameUpdates[0] && appData.currentGame === game) {
         mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(gameUpdates[0].timestamp) * 1000);
       }
     } catch (e) {
@@ -2810,24 +2831,57 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const relativePath = nodePath.relative(folderPath, filePath);
     return relativePath !== "" && !relativePath.startsWith("..") && !nodePath.isAbsolute(relativePath);
   };
-  const getMod = async (mainWindow: BrowserWindow, modPath: string) => {
+  /** The game and folders a handler started with; it is valid while the app still has them. */
+  const captureScope = () => {
+    const game = appData.currentGame;
+    const folders = appData.gamesToGameFolderPaths[game];
+    const dataFolder = folders?.dataFolder;
+    const contentFolder = folders?.contentFolder;
+    const customModFolders = [...(folders?.customModFolders ?? [])];
+    const customKey = JSON.stringify(customModFolders.map((folder) => folder.path));
+    return {
+      game,
+      dataFolder,
+      contentFolder,
+      customModFolders,
+      isValid: () => {
+        const now = appData.gamesToGameFolderPaths[game];
+        return (
+          appData.currentGame === game &&
+          now?.dataFolder === dataFolder &&
+          now?.contentFolder === contentFolder &&
+          JSON.stringify((now?.customModFolders ?? []).map((folder) => folder.path)) === customKey
+        );
+      },
+    };
+  };
+  type EventScope = ReturnType<typeof captureScope>;
+  const getMod = async (mainWindow: BrowserWindow, modPath: string, scope: EventScope) => {
     let mod: Mod | undefined;
     try {
-      const gameFolderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
+      const game = scope.game;
+      const gameFolderPaths = scope;
+      const source: ScanSource | undefined = gameFolderPaths.dataFolder
+        ? { game, contentFolder: gameFolderPaths.contentFolder ?? "", dataFolder: gameFolderPaths.dataFolder }
+        : undefined;
       const customFolder = (gameFolderPaths.customModFolders || []).find((folder) =>
         isPathInsideFolder(modPath, folder.path),
       );
       if (gameFolderPaths.dataFolder && isPathInsideFolder(modPath, gameFolderPaths.dataFolder)) {
-        mod = await getDataMod(modPath, log);
+        mod = await getDataMod(modPath, log, undefined, source);
       } else if (customFolder) {
         mod = await getCustomMod(modPath, customFolder.id, log);
       } else if (gameFolderPaths.contentFolder && isPathInsideFolder(modPath, gameFolderPaths.contentFolder)) {
         const modSubfolderName = nodePath.basename(nodePath.dirname(modPath));
         console.log("looking for ", modSubfolderName);
-        mod = await getContentModInFolder(modSubfolderName, log);
+        mod = await getContentModInFolder(modSubfolderName, log, undefined, undefined, {
+          game,
+          contentFolder: gameFolderPaths.contentFolder,
+          dataFolder: gameFolderPaths.dataFolder ?? "",
+        });
       } else {
         console.log("looking for DATA MOD: ", modPath);
-        mod = await getDataMod(modPath, log);
+        mod = await getDataMod(modPath, log, undefined, source);
       }
     } catch (e) {
       console.log(e);
@@ -2846,11 +2900,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       );
     }
   };
-  const onNewPackFound = async (path: string, fromWatcher = false) => {
+  // The three handlers below take the scope they start with (their caller's, when nested) and stop publishing
+  // once the app no longer has that game and those folders.
+  const onNewPackFound = async (path: string, fromWatcher = false, scope = captureScope()) => {
     if (!mainWindow) return;
     mainWindow.webContents.send("handleLog", "MOD ADDED: " + path);
     console.log("MOD ADDED: " + path);
-    const mod = await getMod(mainWindow, path);
+    const mod = await getMod(mainWindow, path, scope);
+    if (!scope.isValid()) return;
     if (mod) {
       try {
         const packHeaderData = await readPackHeaderCached(mod.path);
@@ -2861,6 +2918,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       } catch (error) {
         if (error instanceof Error) log(error.message);
       }
+      if (!scope.isValid()) return;
       // Keep main's list current until the renderer's next saveConfig; isKnownUnchangedPack reads it.
       // Only the disk stats are refreshed: the renderer owns fields like isEnabled.
       const modKey = packPathKey(mod.path);
@@ -2888,26 +2946,31 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     }
   };
-  const onPackDeleted = async (path: string, isDeletedFromContent = false) => {
+  const onPackDeleted = async (path: string, isDeletedFromContent = false, scope = captureScope()) => {
+    const { game, dataFolder } = scope;
     await invalidateCachedPackData(path);
+    if (!scope.isValid()) return;
     const deletedKey = packPathKey(path);
     appData.allMods = appData.allMods.filter((mod) => packPathKey(mod.path) !== deletedKey);
     if (!mainWindow) return;
     mainWindow.webContents.send("handleLog", "MOD REMOVED: " + path);
     console.log("MOD REMOVED: " + path);
     await removeMod(mainWindow, path);
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
+    if (!scope.isValid()) return;
     if (isDeletedFromContent && dataFolder) {
       try {
         const potentialSymlinkDataPath = nodePath.join(dataFolder, nodePath.basename(path));
-        await fs.readlinkSync(potentialSymlinkDataPath);
-        await fs.unlinkSync(potentialSymlinkDataPath);
+        // Synchronous from this check to the unlink: after a switch the link of that name is another game's.
+        if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game].dataFolder !== dataFolder) return;
+        fs.readlinkSync(potentialSymlinkDataPath);
+        fs.unlinkSync(potentialSymlinkDataPath);
         await removeMod(mainWindow, path);
       } catch (e) {
         console.log("deleted content pack doesn't have a symbolic link in data");
         console.log(e);
       }
     }
+    if (!scope.isValid()) return;
     removePackFromCollisions(path);
   };
   // chokidar 6 reports events for packs that did not change (e.g. a read updating the
@@ -2923,10 +2986,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return false;
     }
   };
-  const onPackChangedOnDisk = async (path: string, fromWatcher = false) => {
+  const onPackChangedOnDisk = async (path: string, fromWatcher = false, scope = captureScope()) => {
     if (await isKnownUnchangedPack(path)) return;
+    if (!scope.isValid()) return;
     optimizerPackChanged(path);
-    await onPackDeleted(path);
+    await onPackDeleted(path, false, scope);
+    if (!scope.isValid()) return;
     const changedPathKey = await physicalPackPathKey(path);
     const openViewerPackPath = await (async () => {
       for (const openPath of appData.openViewerPackPaths) {
@@ -2934,26 +2999,30 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       return undefined;
     })();
+    if (!scope.isValid()) return;
     // A workshop content pack may be open through its Data-folder symlink. Invalidate that alias
     // too so a later viewer read cannot reuse its retained index.
     if (openViewerPackPath && packPathKey(openViewerPackPath) !== packPathKey(path)) {
       await invalidateCachedPackData(openViewerPackPath);
     }
+    if (!scope.isValid()) return;
     if (openViewerPackPath && !(await isRecentProgrammaticPackWrite(path))) {
+      if (!scope.isValid()) return;
       windows.viewerWindow?.webContents.send("viewerPackChangedOnDisk", openViewerPackPath);
     }
-    await onNewPackFound(path, fromWatcher);
+    // Also after the recent-write check, whichever way it went.
+    if (!scope.isValid()) return;
+    await onNewPackFound(path, fromWatcher, scope);
   };
-  const getAllMods = async (afterModsPopulated?: () => void | Promise<void>) => {
+  // Everything after the first await uses the run's saved game and stops once the run is no longer current,
+  // so only the newest run publishes.
+  const runModScan = async (run: ScanRun) => {
+    const game = run.game;
     const timeStartedFetchingSubbedIds = Date.now();
     let subscribedIdsSettled = false;
     let subscribedIds: string[] = [];
     try {
-      const child = fork(
-        nodePath.join(__dirname, "sub.js"),
-        [gameToSteamId[appData.currentGame], "getSubscribedIds"],
-        {},
-      );
+      const child = fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[game], "getSubscribedIds"], {});
       child.on("message", (workshopIds: string[]) => {
         subscribedIds = workshopIds;
         subscribedIdsSettled = true;
@@ -2970,11 +3039,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log(e);
       subscribedIdsSettled = true;
     }
+    let firstScan: Mod[] | undefined;
     try {
       let mods = await getMods(log);
-      while (Date.now() - timeStartedFetchingSubbedIds < 5000 && !subscribedIdsSettled) {
+      firstScan = mods;
+      while (Date.now() - timeStartedFetchingSubbedIds < 5000 && !subscribedIdsSettled && run.isCurrent()) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      if (!run.isCurrent()) return;
       appData.subscribedModIds = subscribedIds;
       console.log("before subscription filter:", mods.length);
       // for (const mod of mods) {
@@ -2986,10 +3058,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log("after subscription filter:", mods.length);
       appData.allMods = mods;
       mainWindow?.webContents.send("modsPopulated", mods);
-      await afterModsPopulated?.();
+      for (const callback of run.takeImportCallbacks()) await callback();
+      if (!run.isCurrent()) return;
       const packHeadersToSend: PackHeaderData[] = [];
       const modLoadOrderRules: Record<string, LoadOrderRule[]> = {};
       await forEachWithConcurrency(mods, 4, async (mod) => {
+        if (!run.isCurrent()) return;
         try {
           if (mod == null || mod.path == null) {
             console.error("MOD OR MOD PATH IS NULL");
@@ -3011,11 +3085,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           }
         }
       });
+      if (!run.isCurrent()) return;
       mainWindow?.webContents.send("setPackHeaderData", packHeadersToSend);
       appData.modLoadOrderRules = modLoadOrderRules;
       refreshMainLoadOrderRules();
       mainWindow?.webContents.send("setModLoadOrderRules", modLoadOrderRules);
       await savePackHeaderCache();
+      if (!run.isCurrent()) return;
       if (!appData.saveSetupDone) {
         appData.saveSetupDone = true;
         getSaveFiles()
@@ -3025,9 +3101,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           })
           .catch();
       }
-      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
+      const dataFolder = appData.gamesToGameFolderPaths[game].dataFolder;
       if (dataFolder) {
-        for (const vanillaPackData of gameToVanillaPacksData[appData.currentGame]) {
+        for (const vanillaPackData of gameToVanillaPacksData[game]) {
           const baseVanillaPackName = vanillaPackData.name;
           const dataPackPath = nodePath.join(dataFolder, baseVanillaPackName);
           const dataMod: Mod = {
@@ -3055,7 +3131,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             } catch {
               // pack doesn't exist, skip
             }
+            if (!run.isCurrent()) return;
             const cacheEntry = vanillaStat ? await getCurrentVanillaPackFilesCacheEntry(dataPackPath) : undefined;
+            if (!run.isCurrent()) return;
             const cachedPackIndex = cacheEntry ? getCachedVanillaPackIndexFromEntry(cacheEntry) : undefined;
             const cacheHit =
               !!cachedPackIndex &&
@@ -3070,6 +3148,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               const dataPackData = await readPackRegistered(dataMod.path, {
                 skipParsingTables: true,
               });
+              if (!run.isCurrent()) return;
               if (dataPackData) {
                 appData.vanillaPacks.push(dataPackData);
                 if (appData.packsData.every((iterPack) => iterPack.path != dataPackData.path)) {
@@ -3108,16 +3187,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             }
           }
         }
+        if (!run.isCurrent()) return;
         await saveVanillaPackFilesCache();
+        if (!run.isCurrent()) return;
         appData.vanillaPacksDBFileNames.sort((a, b) => collator.compare(a, b));
         // A network fetch: don't hold the Workshop update check and the folder watchers behind it.
-        void fetchGameUpdates();
+        void fetchGameUpdates(game);
       }
+      if (!run.isCurrent()) return;
       try {
         const workshopUpdateChild = fork(
           nodePath.join(__dirname, "sub.js"),
           [
-            gameToSteamId[appData.currentGame],
+            gameToSteamId[game],
             "checkState",
             mods
               .filter(
@@ -3130,12 +3212,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         );
         let receivedWorkshopUpdateResult = false;
         workshopUpdateChild.on("message", (message: WorkshopUpdateCheckMessage) => {
-          mainWindow.webContents.send("workshopUpdateCheck", message);
+          // Another game's results are not shown, but only a newer scan of the same game still gets them.
+          const isSameGame = appData.currentGame === game;
+          if (isSameGame) mainWindow.webContents.send("workshopUpdateCheck", message);
           if (message.type === "started") return;
           if (message.type === "progress") return;
 
           receivedWorkshopUpdateResult = true;
-          if (message.items.length === 0) return;
+          if (!isSameGame || message.items.length === 0) return;
 
           for (const item of message.items) {
             const mod = mods.find((iterMod) => isWorkshopMod(iterMod) && iterMod.workshopId === item.workshopId);
@@ -3170,155 +3254,260 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     } catch (err) {
       console.log(err);
     }
-    await contentWatcher?.close();
-    contentWatcher = undefined;
-    await dataWatcher?.close();
-    dataWatcher = undefined;
-    await downloadsWatcher?.close();
-    downloadsWatcher = undefined;
-    await mergedWatcher?.close();
-    mergedWatcher = undefined;
-    await customModFoldersWatcher?.close();
-    customModFoldersWatcher = undefined;
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
-    const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
+    if (!run.isCurrent()) return;
+    // The old set leaves the owner before it is awaited, so a late close can never touch a newer set.
+    const previousWatchers = watcherOwner.take();
+    if (previousWatchers) await watcherOwner.close(previousWatchers);
+    if (!run.isCurrent()) return;
+    const folders = appData.gamesToGameFolderPaths[game];
+    const dataFolder = folders.dataFolder;
+    const contentFolder = folders.contentFolder;
+    const gamePath = folders.gamePath;
     if (!contentFolder || !dataFolder || !gamePath) return;
+    const mergedDirPath = nodePath.join(gamePath, "/merged/");
+    let isMergedDirReady = true;
+    try {
+      await fsExtra.ensureDir(mergedDirPath);
+    } catch (e) {
+      isMergedDirReady = false;
+      console.log(e);
+    }
+    if (!run.isCurrent()) return;
+    // From here to the install there is no await: the checks above still hold and no other run can create a set.
+    const customFolders = folders.customModFolders || [];
+    const existingCustomFolders = customFolders.filter((folder) => fsExtra.existsSync(folder.path));
+    const dataFolders = [dataFolder, nodePath.join(dataFolder, "modding")].filter(fsExtra.existsSync);
+    const set = watcherOwner.create(
+      game,
+      dataFolder,
+      contentFolder,
+      customFolders.map((folder) => folder.path),
+    );
+    // Events count only while this set is the live one and the app is still on its game and folders.
+    const isLive = () => watcherOwner.isLive(set);
     const isIgnoredInModFolder = (path: string, stats?: fs.Stats) =>
       /whmm_backups/.test(path) || (!!stats && !stats.isDirectory() && !path.endsWith(".pack"));
     const isIgnoredInContentFolder = (path: string, stats?: fs.Stats) =>
       /whmm_backups/.test(path) ||
       (!!stats && !stats.isDirectory() && !path.endsWith(".pack") && !isLegacyWorkshopBin(path));
-    if (!contentWatcher) {
+    try {
       console.log("content folder:", contentFolder);
-      contentWatcher = watch(contentFolder, {
-        depth: 1,
-        ignoreInitial: true,
-        ignored: isIgnoredInContentFolder,
-        awaitWriteFinish: {
-          stabilityThreshold: 2000,
-          pollInterval: 100,
-        },
-      })
-        .on("error", logWatcherError("content"))
-        .on("add", async (path) => {
-          console.log("NEW CONTENT ADD", path);
-          if (isLegacyWorkshopBin(path)) {
-            // the created .pack link fires its own add event
-            await ensureLegacyWorkshopPack(nodePath.dirname(path), nodePath.basename(nodePath.dirname(path)), log);
-            return;
-          }
-          if (await isKnownUnchangedPack(path)) return;
-          onNewPackFound(path);
+      set.watchers.push(
+        watch(contentFolder, {
+          depth: 1,
+          ignoreInitial: true,
+          ignored: isIgnoredInContentFolder,
+          awaitWriteFinish: {
+            stabilityThreshold: 2000,
+            pollInterval: 100,
+          },
         })
-        .on("unlink", async (path) => {
-          console.log("NEW CONTENT UNLINK", path);
-          if (isLegacyWorkshopBin(path)) return;
-          onPackDeleted(path, true);
-        })
-        .on("change", async (path) => {
-          console.log("NEW CONTENT CHANGE", path);
-          if (isLegacyWorkshopBin(path)) return;
-          await onPackChangedOnDisk(path);
-        });
-    }
-    if (!downloadsWatcher) {
+          .on("error", logWatcherError("content"))
+          .on("add", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            console.log("NEW CONTENT ADD", path);
+            if (isLegacyWorkshopBin(path)) {
+              // the created .pack link fires its own add event
+              await ensureLegacyWorkshopPack(nodePath.dirname(path), nodePath.basename(nodePath.dirname(path)), log);
+              return;
+            }
+            if (await isKnownUnchangedPack(path)) return;
+            if (!scope.isValid()) return;
+            await onNewPackFound(path, false, scope);
+          })
+          .on("unlink", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            console.log("NEW CONTENT UNLINK", path);
+            if (isLegacyWorkshopBin(path)) return;
+            await onPackDeleted(path, true, scope);
+          })
+          .on("change", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            console.log("NEW CONTENT CHANGE", path);
+            if (isLegacyWorkshopBin(path)) return;
+            await onPackChangedOnDisk(path, false, scope);
+          }),
+      );
       const downloadsFolder = contentFolder
         .replaceAll("\\", "/")
         .replaceAll("//", "/")
         .replace("/content/", "/downloads/");
       console.log("downloads folder:", downloadsFolder);
-      downloadsWatcher = watch(downloadsFolder, {
-        depth: 1,
-        ignoreInitial: true,
-        awaitWriteFinish: true,
-        ignored: isIgnoredInModFolder,
-      })
-        .on("error", logWatcherError("downloads"))
-        .on("add", async (path) => {
-          console.log("NEW DOWNLOADS ADD", path);
-          fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[appData.currentGame], "justRun"], {});
+      set.watchers.push(
+        watch(downloadsFolder, {
+          depth: 1,
+          ignoreInitial: true,
+          awaitWriteFinish: true,
+          ignored: isIgnoredInModFolder,
         })
-        .on("unlink", async (path) => {
-          console.log("NEW DOWNLOADS UNLINK", path);
-        });
-    }
-    if (!dataWatcher) {
-      const dataFolders = [dataFolder, nodePath.join(dataFolder, "modding")].filter(fsExtra.existsSync);
+          .on("error", logWatcherError("downloads"))
+          .on("add", async (path) => {
+            if (!isLive()) return;
+            console.log("NEW DOWNLOADS ADD", path);
+            fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[set.game], "justRun"], {});
+          })
+          .on("unlink", async (path) => {
+            console.log("NEW DOWNLOADS UNLINK", path);
+          }),
+      );
       // Vanilla packs are never mods. chokidar 6 can emit "add" for files that already exist
       // (a raw rename during its initial scan bypasses ignoreInitial), and a game update would
       // emit "change"; either would otherwise list the vanilla pack as a mod.
       const resolvedDataFolder = nodePath.resolve(dataFolder);
       const isVanillaDataPack = (path: string) =>
+        appData.currentGame === set.game &&
         appData.allVanillaPackNames.has(nodePath.basename(path)) &&
         nodePath.resolve(nodePath.dirname(path)) === resolvedDataFolder;
-      dataWatcher = watch(dataFolders, {
-        depth: 0,
-        ignoreInitial: true,
-        awaitWriteFinish: true,
-        followSymlinks: false,
-        ignored: (path: string, stats?: fs.Stats) => isIgnoredInModFolder(path, stats) || isVanillaDataPack(path),
-      })
-        .on("error", logWatcherError("data"))
-        .on("add", async (path) => {
-          console.log("dataWatcher add:", path);
-          if (await isKnownUnchangedPack(path)) return;
-          onNewPackFound(path, true);
+      set.watchers.push(
+        watch(dataFolders, {
+          depth: 0,
+          ignoreInitial: true,
+          awaitWriteFinish: true,
+          followSymlinks: false,
+          ignored: (path: string, stats?: fs.Stats) => isIgnoredInModFolder(path, stats) || isVanillaDataPack(path),
         })
-        .on("unlink", async (path) => {
-          onPackDeleted(path);
-        })
-        .on("change", async (path) => {
-          console.log("data pack changed:", path);
-          console.log("dataWatcher change:", path);
-          await onPackChangedOnDisk(path);
-        });
+          .on("error", logWatcherError("data"))
+          .on("add", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            console.log("dataWatcher add:", path);
+            if (await isKnownUnchangedPack(path)) return;
+            if (!scope.isValid()) return;
+            await onNewPackFound(path, true, scope);
+          })
+          .on("unlink", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            await onPackDeleted(path, false, scope);
+          })
+          .on("change", async (path) => {
+            if (!isLive()) return;
+            const scope = captureScope();
+            console.log("data pack changed:", path);
+            console.log("dataWatcher change:", path);
+            await onPackChangedOnDisk(path, false, scope);
+          }),
+      );
+      if (existingCustomFolders.length > 0) {
+        const customFolderPaths = existingCustomFolders.map((folder) => folder.path);
+        set.watchers.push(
+          watch(customFolderPaths, {
+            depth: 1,
+            ignoreInitial: true,
+            awaitWriteFinish: true,
+            followSymlinks: false,
+            ignored: isIgnoredInModFolder,
+          })
+            .on("error", logWatcherError("custom mod folders"))
+            .on("add", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              if (await isKnownUnchangedPack(path)) return;
+              if (!scope.isValid()) return;
+              await onNewPackFound(path, true, scope);
+            })
+            .on("unlink", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              await onPackDeleted(path, false, scope);
+            })
+            .on("change", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              await onPackChangedOnDisk(path, true, scope);
+            }),
+        );
+      }
+      // Content, data and custom folders hold the mods, so only they are waited for: the downloads folder
+      // (index 1) holds none and may not exist, and the merged folder reports its files as added anyway.
+      const ready = watcherOwner.whenReady(
+        set,
+        set.watchers.filter((_, index) => index !== 1),
+      );
+      if (isMergedDirReady) {
+        set.watchers.push(
+          watch(mergedDirPath, {
+            depth: 0,
+            ignoreInitial: false,
+            awaitWriteFinish: {
+              stabilityThreshold: 3000,
+              pollInterval: 100,
+            },
+            ignored: isIgnoredInModFolder,
+            backend: "polling",
+          })
+            .on("error", logWatcherError("merged"))
+            .on("add", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              await onNewPackFound(path, false, scope);
+            })
+            .on("unlink", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              await onPackDeleted(path, false, scope);
+            })
+            .on("change", async (path) => {
+              if (!isLive()) return;
+              const scope = captureScope();
+              console.log("pack changed:", path);
+              await onPackChangedOnDisk(path, false, scope);
+            }),
+        );
+      }
+      watcherOwner.install(set);
+      if (firstScan) void checkForMissedChanges(run, set, firstScan, ready);
+    } catch (e) {
+      // Nothing of a half-built set stays open.
+      void watcherOwner.close(set);
+      throw e;
     }
-    const customFolders = appData.gamesToGameFolderPaths[appData.currentGame].customModFolders || [];
-    const existingCustomFolders = customFolders.filter((folder) => fsExtra.existsSync(folder.path));
-    if (!customModFoldersWatcher && existingCustomFolders.length > 0) {
-      const customFolderPaths = existingCustomFolders.map((folder) => folder.path);
-      customModFoldersWatcher = watch(customFolderPaths, {
-        depth: 1,
-        ignoreInitial: true,
-        awaitWriteFinish: true,
-        followSymlinks: false,
-        ignored: isIgnoredInModFolder,
-      })
-        .on("error", logWatcherError("custom mod folders"))
-        .on("add", async (path) => {
-          if (await isKnownUnchangedPack(path)) return;
-          onNewPackFound(path, true);
-        })
-        .on("unlink", async (path) => onPackDeleted(path))
-        .on("change", async (path) => {
-          await onPackChangedOnDisk(path, true);
-        });
-    }
-    if (!mergedWatcher) {
-      const mergedDirPath = nodePath.join(gamePath, "/merged/");
-      await fsExtra.ensureDir(mergedDirPath);
-      mergedWatcher = watch(mergedDirPath, {
-        depth: 0,
-        ignoreInitial: false,
-        awaitWriteFinish: {
-          stabilityThreshold: 3000,
-          pollInterval: 100,
-        },
-        ignored: isIgnoredInModFolder,
-        backend: "polling",
-      })
-        .on("error", logWatcherError("merged"))
-        .on("add", async (path) => {
-          onNewPackFound(path);
-        })
-        .on("unlink", async (path) => {
-          onPackDeleted(path);
-        })
-        .on("change", async (path) => {
-          console.log("pack changed:", path);
-          await onPackChangedOnDisk(path);
-        });
+  };
+  const getAllMods = (afterModsPopulated?: () => void | Promise<void>) => scanRuns.run(afterModsPopulated, runModScan);
+  /**
+   * Once, after the watchers of a new set are ready: lists the mods again and handles what the first scan missed,
+   * because the watchers ignore what existed when they started and the scan can be older than a change.
+   * Compared against the first scan before the subscription filter, so a filtered pack is never added back.
+   */
+  const checkForMissedChanges = async (run: ScanRun, set: WatcherSet, firstScan: Mod[], ready: Promise<boolean>) => {
+    try {
+      if (!(await ready)) return;
+      const isStillValid = () => run.isCurrent() && watcherOwner.isLive(set);
+      if (!isStillValid()) return;
+      const scope = captureScope();
+      const secondScan = await getMods(log);
+      const first = new Map(firstScan.map((mod) => [packPathKey(mod.path), mod]));
+      const second = new Map(secondScan.map((mod) => [packPathKey(mod.path), mod]));
+      const isListed = (key: string) => appData.allMods.some((mod) => packPathKey(mod.path) === key);
+      for (const [key, mod] of second) {
+        if (!isStillValid()) return;
+        const before = first.get(key);
+        if (!before) {
+          if (await isKnownUnchangedPack(mod.path)) continue;
+          if (!isStillValid()) return;
+          await onNewPackFound(mod.path, true, scope);
+        } else if ((before.size !== mod.size || before.lastChangedLocal !== mod.lastChangedLocal) && isListed(key)) {
+          await onPackChangedOnDisk(mod.path, true, scope);
+        }
+      }
+      for (const [key, mod] of first) {
+        if (second.has(key)) continue;
+        if (!isStillValid()) return;
+        if (!isListed(key)) continue;
+        try {
+          await fs.promises.lstat(mod.path);
+          continue;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
+        }
+        // Never with isDeletedFromContent: this check must not delete a symbolic link.
+        if (isStillValid() && isListed(key)) await onPackDeleted(mod.path, false, scope);
+      }
+    } catch (error) {
+      console.log("Mod list check after the watchers started failed:", error);
     }
   };
   const readConfig = async (): Promise<ConfigForRenderer> => {
@@ -8621,12 +8810,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // synchronously before its queued disk write, so returning later uses this exact state.
     applyConfigSavePayloadToAppData(payload);
     writeAppConfig(payload);
-    const didSwitchGame = await setCurrentGame(game);
-    // Until the requested game's folders are configured, main and renderer both remain on the old
-    // game. refreshModsIfFoldersValid completes the switch after a folder is selected.
-    if (!didSwitchGame) return;
-
-    publishCurrentGame(game);
+    await switchToGame(game);
   });
   const terminateCurrentGame = () => {
     terminateGameProcess(gameToProcessName[appData.currentGame]).catch((error) =>
