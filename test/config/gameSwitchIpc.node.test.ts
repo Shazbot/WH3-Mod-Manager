@@ -1,0 +1,168 @@
+import { EventEmitter } from "node:events";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
+import type { SupportedGames } from "../../src/supportedGames";
+
+const ipc = vi.hoisted(() => {
+  type Listener = (...args: unknown[]) => unknown;
+  return { main: new Map<string, Listener>(), renderer: new Map<string, Listener>(), root: "" };
+});
+vi.mock("electron", () => {
+  const stub = (): (() => unknown) =>
+    new Proxy(function () {}, {
+      get: (_target, key) => (key === "then" ? undefined : stub()),
+      apply: () => undefined,
+    });
+  return {
+    app: {
+      getPath: (key: string) => (key === "exe" ? path.join(ipc.root, "app.exe") : ipc.root),
+      getAppPath: () => process.cwd(),
+      getVersion: () => "0.0.0",
+      getLocale: () => "en-US",
+      isPackaged: false,
+      on: () => undefined,
+      once: () => undefined,
+      getName: () => "WHMM",
+      whenReady: () => Promise.resolve(),
+    },
+    ipcMain: {
+      on: (name: string, handler: (...args: unknown[]) => unknown) => ipc.main.set(name, handler),
+      handle: () => undefined,
+      removeHandler: () => undefined,
+      removeAllListeners: (name: string) => ipc.main.delete(name),
+      once: (name: string, handler: (...args: unknown[]) => unknown) => ipc.main.set(name, handler),
+    },
+    ipcRenderer: {
+      on: (name: string, listener: (...args: unknown[]) => unknown) => ipc.renderer.set(name, listener),
+      send: (name: string, ...args: unknown[]) => ipc.main.get(name)?.({}, ...args),
+    },
+    webUtils: stub(),
+    BrowserWindow: Object.assign(stub(), { getAllWindows: () => [], getFocusedWindow: () => null }),
+    clipboard: stub(),
+    dialog: stub(),
+    shell: stub(),
+    screen: stub(),
+    Menu: stub(),
+    net: stub(),
+    session: stub(),
+    protocol: stub(),
+    nativeImage: stub(),
+    powerMonitor: stub(),
+    safeStorage: stub(),
+  };
+});
+vi.mock("electron-is-dev", () => ({ default: false }));
+vi.mock("electron-log/preload", () => ({}));
+vi.mock("../../src/modFunctions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/modFunctions")>()),
+  getMods: async () => [],
+  getFolderPaths: async () => undefined,
+}));
+vi.mock("../../src/openDialog", () => ({
+  showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(ipc.root, "chosen")] }),
+}));
+vi.mock("../../src/schema", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/schema")>()),
+  initializeAllSchemaForGame: async () => undefined,
+}));
+vi.mock("../../src/steamWorker", () => ({
+  forkSteamWorker: () => {
+    const child = new EventEmitter();
+    queueMicrotask(() => child.emit("exit", 0));
+    return child;
+  },
+  terminateSteamWorker: () => undefined,
+}));
+vi.mock("../../src/gameSaves", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/gameSaves")>()),
+  getSaveFiles: async () => [],
+  setupSavesWatcher: async () => undefined,
+}));
+
+const rules = (prefix: string) => ({
+  loadOrderRules: [{ before: prefix + ".pack", after: "other.pack", subjectPackName: prefix + ".pack" }],
+  disabledModLoadOrderRules: [prefix + "-rule"],
+  loadOrderRuleDisabledPacks: [prefix + "-disabled.pack"],
+});
+
+afterEach(async () => {
+  if (ipc.root) await fs.rm(ipc.root, { recursive: true, force: true, maxRetries: 3 });
+  ipc.root = "";
+  ipc.main.clear();
+  ipc.renderer.clear();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+it.each([false, true])(
+  "saves each game's own rules (deferred folder selection = %s)",
+  async (deferred) => {
+    ipc.root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-game-switch-"));
+    vi.stubGlobal("window", {});
+    const { default: appData } = await import("../../src/appData");
+    const { default: reducer, setCurrentGame } = await import("../../src/appSlice");
+    const { default: initialState } = await import("../../src/initialAppState");
+    const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
+    const { selectConfigSavePayload } = await import("../../src/config/configSavePayload");
+    const { flushAppConfigWrites } = await import("../../src/appConfigFunctions");
+    const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
+    await import("../../src/preload");
+
+    let state = { ...initialState, currentGame: "wh3" as const, ...rules("warhammer") } as AppState;
+    appData.currentGame = "wh3";
+    appData.hasReadConfig = true;
+    appData.gameToConfig.rome2 = { ...emptyGameConfig(), ...rules("rome") };
+    appData.gamesToGameFolderPaths.wh3 = {
+      ...initialState.appFolderPaths,
+      gamePath: undefined,
+      dataFolder: undefined,
+      contentFolder: ipc.root,
+    };
+    appData.gamesToGameFolderPaths.rome2 = {
+      ...initialState.appFolderPaths,
+      gamePath: undefined,
+      dataFolder: undefined,
+      contentFolder: deferred ? undefined : ipc.root,
+    };
+    const emit = vi.fn((name: string, ...args: unknown[]) => ipc.renderer.get(name)?.({}, ...structuredClone(args)));
+    const main = {
+      webContents: { send: emit, isDestroyed: () => false },
+      isDestroyed: () => false,
+      setTitle: vi.fn(),
+      once: vi.fn(),
+    };
+    registerIpcMainListeners(main as never, false);
+    window.api!.setCurrentGame((_event, payload) => {
+      state = reducer(state, setCurrentGame(payload));
+    });
+    const payload = () => structuredClone(selectConfigSavePayload(state));
+    const switchTo = (game: SupportedGames) => ipc.main.get("requestGameChange")!({}, game, payload());
+
+    try {
+      const delayedPayload = payload();
+      await switchTo("rome2");
+      if (deferred) {
+        expect(state.currentGame).toBe("wh3");
+        expect(emit).toHaveBeenCalledWith("requestGameFolderPaths", "rome2");
+        await ipc.main.get("selectContentFolder")!({}, "rome2");
+        await vi.waitFor(() => expect(state.currentGame).toBe("rome2"));
+      }
+      expect(state).toMatchObject({ currentGame: "rome2", ...rules("rome") });
+      expect(appData).toMatchObject(rules("rome"));
+      await ipc.main.get("saveConfig")!({}, { ...delayedPayload, mods: undefined });
+      expect(appData).toMatchObject(rules("rome"));
+      await ipc.main.get("saveConfig")!({}, payload());
+      await switchTo("wh3");
+      expect(state).toMatchObject({ currentGame: "wh3", ...rules("warhammer") });
+      expect(appData).toMatchObject(rules("warhammer"));
+    } finally {
+      await flushAppConfigWrites();
+    }
+    const saved = JSON.parse(await fs.readFile(path.join(ipc.root, "config.json"), "utf8")) as AppConfig;
+    expect(saved.games.wh3).toMatchObject(rules("warhammer"));
+    expect(saved.games.rome2).toMatchObject(rules("rome"));
+  },
+  20_000,
+);

@@ -84,6 +84,8 @@ Legend:
 - **S** `sendApiExists`†, `rendererMainMounted`†, `readAppConfig`, `saveConfig`, `requestLanguageChange`, `requestGameChange`, `selectContentFolder`, `selectWarhammer3Folder`, `openFolderInExplorer`, `openDirectoryInExplorer`, `putPathInClipboard`, `syncIsFeaturesForModdersEnabled`, `syncModdersPrefix`, `syncTreeDisplayModes`
 - **E** `handleLog`, `addToast`, `setIsDev`, `setIsAdmin`, `setCanCreateSymbolicLinks`, `setStartArgs`, `fromAppConfig`, `failedReadingConfig`, `setAvailableLanguages`, `setCurrentLanguage`, `setCurrentGame`, `setCurrentGameNaive`, `setAppFolderPaths`, `requestGameFolderPaths`, `setContentFolder`, `setWarhammer3Folder`, `setIsFeaturesForModdersEnabled`, `setModdersPrefix`, `setRecentPackPaths`
 
+Both game-switch paths send a `setCurrentGame` object with the destination game, presets, mod metadata, and all three saved load-order rule fields. Main installs those fields before scanning the destination, and the renderer replaces its rule preferences before it resolves load order. Startup without a config sends only the game.
+
 ### Mod list, load order, data folder, merging
 
 - **I** `compareModsByteForByte`, `updateCustomModSources`, `getCustomModFolderStatuses`, `copyModsToNewCustomFolder`, `syncWorkshopModsToCustomFolder`

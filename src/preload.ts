@@ -489,15 +489,8 @@ const api = {
   requestGameChange: (game: string, payload: ConfigSavePayload) => ipcRenderer.send("requestGameChange", game, payload),
   setCurrentLanguage: (callback: (event: Electron.IpcRendererEvent, language: string) => void) =>
     ipcRenderer.on("setCurrentLanguage", callback),
-  setCurrentGame: (
-    callback: (
-      event: Electron.IpcRendererEvent,
-      game: SupportedGames,
-      currentPreset: SavedPreset,
-      presets: SavedPreset[],
-      modUserData: Record<string, StoredModUserData>,
-    ) => void,
-  ) => ipcRenderer.on("setCurrentGame", callback),
+  setCurrentGame: (callback: (event: Electron.IpcRendererEvent, payload: SetCurrentGamePayload) => void) =>
+    ipcRenderer.on("setCurrentGame", callback),
   setCurrentGameNaive: (callback: (event: Electron.IpcRendererEvent, game: SupportedGames) => void) =>
     ipcRenderer.on("setCurrentGameNaive", callback),
 

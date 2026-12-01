@@ -326,7 +326,7 @@ import {
   getPackedFileViewerKind,
   isDdsPackedFilePath,
 } from "./utility/packFileViewing";
-import { refreshMainLoadOrderRules } from "./mainLoadOrderRules";
+import { refreshMainLoadOrderRules, setMainLoadOrderRules } from "./mainLoadOrderRules";
 import { replaceModLoadOrderRules } from "./loadOrderRules";
 import {
   isLoadOrderRulesPackedFilePath,
@@ -2693,6 +2693,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
   );
 
+  const activateGameForScan = (game: SupportedGames) => {
+    appData.currentGame = game;
+    setMainLoadOrderRules(appData.gameToConfig[game]);
+    initializeAllSchemaForGame(game);
+  };
+  const publishCurrentGame = (game: SupportedGames) => {
+    const payload: SetCurrentGamePayload = { game, ...appData.gameToConfig[game] };
+    mainWindow?.webContents.send("setCurrentGame", payload);
+  };
   const setCurrentGame = async (newGame: SupportedGames): Promise<boolean> => {
     let didSwitchGame = false;
     try {
@@ -2722,8 +2731,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           appData.packsData = [];
           appData.saveSetupDone = false;
           console.log("Setting current game 1");
-          appData.currentGame = newGame;
-          initializeAllSchemaForGame(newGame);
+          activateGameForScan(newGame);
           await getAllMods();
         }
       }
@@ -2734,8 +2742,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         contentFolder = appData.gamesToGameFolderPaths[newGame].contentFolder ?? "";
         gamePath = appData.gamesToGameFolderPaths[newGame].gamePath ?? "";
         console.log("Setting current game 2");
-        appData.currentGame = newGame;
-        initializeAllSchemaForGame(newGame);
+        activateGameForScan(newGame);
         await getAllMods();
         console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
         // mainWindow?.webContents.send("setCurrentGameNaive", newGame);
@@ -2762,14 +2769,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // }
     const didSwitchGame = await setCurrentGame(game);
     if (!didSwitchGame) return;
-    const gameConfig = appData.gameToConfig[game];
-    mainWindow?.webContents.send(
-      "setCurrentGame",
-      game,
-      gameConfig.currentPreset,
-      gameConfig.presets,
-      gameConfig.modUserData,
-    );
+    publishCurrentGame(game);
   };
   const setLastGameUpdateTimeUsingAppManifest = async () => {
     try {
@@ -5898,7 +5898,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         contentFolder: contentFolder || "",
       } as GameFolderPaths);
       if (!doesConfigExist) {
-        mainWindow?.webContents.send("setCurrentGame", appData.currentGame);
+        mainWindow?.webContents.send("setCurrentGame", { game: appData.currentGame } satisfies SetCurrentGamePayload);
       }
       mainWindow?.webContents.send("setCurrentLanguage", appData.currentLanguage);
     }
@@ -8626,15 +8626,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // game. refreshModsIfFoldersValid completes the switch after a folder is selected.
     if (!didSwitchGame) return;
 
-    const gameConfig = appData.gameToConfig[game];
-    console.log("SENDING setCurrentGame", game);
-    mainWindow?.webContents.send(
-      "setCurrentGame",
-      game,
-      gameConfig.currentPreset,
-      gameConfig.presets,
-      gameConfig.modUserData,
-    );
+    publishCurrentGame(game);
   });
   const terminateCurrentGame = () => {
     terminateGameProcess(gameToProcessName[appData.currentGame]).catch((error) =>

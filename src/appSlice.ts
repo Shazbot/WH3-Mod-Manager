@@ -1610,6 +1610,9 @@ const appSlice = createSlice({
       const { game, currentPreset, presets, modUserData } = action.payload;
 
       state.currentGame = game;
+      state.loadOrderRules = (action.payload.loadOrderRules ?? []).filter((rule) => rule && rule.subjectPackName);
+      state.disabledModLoadOrderRules = action.payload.disabledModLoadOrderRules ?? [];
+      state.loadOrderRuleDisabledPacks = action.payload.loadOrderRuleDisabledPacks ?? [];
       // always swap presets, even to an empty list: keeping the previous game's presets here used to
       // leak them into the new game's slot the next time the config was written
       state.presets = presets ?? [];
@@ -1624,6 +1627,8 @@ const appSlice = createSlice({
         setCurrentPresetToMods(state, state.allMods);
         state.currentPreset.name = currentPreset.name;
         state.currentPreset.version = currentPreset.version;
+      } else {
+        refreshLoadOrderRules(state);
       }
     },
     setCurrentGameNaive: (state: AppState, action: PayloadAction<SupportedGames>) => {

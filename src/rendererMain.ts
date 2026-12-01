@@ -383,17 +383,9 @@ window.api?.onSkillsViewOptions((event, skillsViewOptions: SkillsViewOptions) =>
   store.dispatch(setSkillsViewOptions(skillsViewOptions));
 });
 
-window.api?.setCurrentGame(
-  (
-    event,
-    game: SupportedGames,
-    currentPreset: SavedPreset,
-    presets: SavedPreset[],
-    modUserData: Record<string, StoredModUserData>,
-  ) => {
-    store.dispatch(setCurrentGame({ game, currentPreset, presets, modUserData }));
-  },
-);
+window.api?.setCurrentGame((_event, payload) => {
+  store.dispatch(setCurrentGame(payload));
+});
 
 window.api?.setCurrentlyReadingMod((event, modName: string) => {
   store.dispatch(setCurrentlyReadingMod(modName));

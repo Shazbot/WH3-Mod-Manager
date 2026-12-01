@@ -21,3 +21,13 @@ export function refreshMainLoadOrderRules() {
 
   setActiveLoadOrderEdges(edges);
 }
+
+/** Load the saved per-game preferences and publish their current ordering edges. */
+export function setMainLoadOrderRules(
+  config: Pick<GameConfig, "loadOrderRules" | "disabledModLoadOrderRules" | "loadOrderRuleDisabledPacks">,
+) {
+  appData.loadOrderRules = config.loadOrderRules ?? [];
+  appData.disabledModLoadOrderRules = config.disabledModLoadOrderRules ?? [];
+  appData.loadOrderRuleDisabledPacks = config.loadOrderRuleDisabledPacks ?? [];
+  refreshMainLoadOrderRules();
+}

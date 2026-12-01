@@ -602,12 +602,7 @@ declare global {
       | "userFlowOptions"
     >;
 
-  interface SetCurrentGamePayload {
-    game: SupportedGames;
-    currentPreset: SavedPreset;
-    presets: SavedPreset[];
-    modUserData: Record<string, StoredModUserData>;
-  }
+  type SetCurrentGamePayload = { game: SupportedGames } & Partial<GameConfig>;
 
   interface ModLoadOrderRelativeTo {
     modNameToChange: string;
