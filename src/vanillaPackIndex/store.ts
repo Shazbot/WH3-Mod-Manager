@@ -16,6 +16,7 @@ import * as fs from "fs";
 import * as nodePath from "path";
 
 import appData from "../appData";
+import { SupportedGames } from "../supportedGames";
 import {
   VanillaDbCacheBuildPhase,
   VanillaDbCacheBuildStatus,
@@ -46,22 +47,38 @@ const buildsInFlight = new Map<string, Promise<VanillaPackIndex | undefined>>();
 /** Stops an index that keeps coming back broken from being rebuilt on every request. */
 const rebuildPolicy = createCacheRebuildPolicy();
 
-const getIdentity = (): VanillaPackIndexIdentity | undefined => {
-  const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+/**
+ * What one build or lookup is about, fixed in one synchronous step: the identity and the very pack paths whose count
+ * it records. A build uses only this, never `appData` again, so a game switch while it runs cannot index another
+ * game's packs under this identity.
+ */
+interface IndexRequest {
+  identity: VanillaPackIndexIdentity;
+  game: SupportedGames;
+  packPaths: readonly string[];
+}
+
+const getRequest = (): IndexRequest | undefined => {
+  const game = appData.currentGame;
+  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
   if (!dataFolder) return undefined;
 
-  const packPaths = getVanillaPackPathsInLoadOrder();
+  const packPaths = [...getVanillaPackPathsInLoadOrder()];
   if (packPaths.length === 0) return undefined;
 
   try {
     // One stat stands in for all 260 packs: a game update rewrites the manifest that names them.
     const manifestStat = fs.statSync(nodePath.join(dataFolder, "manifest.txt"));
     return {
-      game: appData.currentGame,
-      dataFolder,
-      manifestSize: manifestStat.size,
-      manifestMtimeMs: manifestStat.mtimeMs,
-      packCount: packPaths.length,
+      game,
+      packPaths,
+      identity: {
+        game,
+        dataFolder,
+        manifestSize: manifestStat.size,
+        manifestMtimeMs: manifestStat.mtimeMs,
+        packCount: packPaths.length,
+      },
     };
   } catch {
     return undefined;
@@ -186,13 +203,13 @@ const persist = (key: string, game: string, cacheFilePath: string, index: Vanill
  */
 const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const buildFromPacks = async (identity: VanillaPackIndexIdentity, buildId: string): Promise<VanillaPackIndex> => {
+const buildFromPacks = async (request: IndexRequest, buildId: string): Promise<VanillaPackIndex> => {
+  const { identity, packPaths } = request;
   // Imported here rather than at module load: packFileSerializer pulls in a large dependency graph,
   // and nothing needs it until an index actually has to be built.
   const { readPack } = await import("../packFileSerializer");
 
   const startTime = performance.now();
-  const packPaths = getVanillaPackPathsInLoadOrder();
   const packs: Array<{ packName: string; fileNames: string[] }> = [];
 
   // Announced and yielded before the first pack, so the card is on screen for the whole build
@@ -204,7 +221,12 @@ const buildFromPacks = async (identity: VanillaPackIndexIdentity, buildId: strin
     try {
       // Sorting is the single most expensive part of reading an index and the names get sorted
       // together below anyway.
-      const indexedPack = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
+      const indexedPack = await readPack(packPath, {
+        skipParsingTables: true,
+        skipSorting: true,
+        // The header is checked against this game, not whichever one is current by the time the pack is read.
+        game: request.game,
+      });
       packs.push({
         packName: nodePath.basename(packPath),
         fileNames: indexedPack.packedFiles.map((packedFile) => packedFile.name),
@@ -248,8 +270,9 @@ const buildFromPacks = async (identity: VanillaPackIndexIdentity, buildId: strin
  * caller must have a path that works without it.
  */
 export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefined> => {
-  const identity = getIdentity();
-  if (!identity) return undefined;
+  const request = getRequest();
+  if (!request) return undefined;
+  const { identity } = request;
 
   const key = identityKey(identity);
   const cached = indexByGame.get(key);
@@ -276,7 +299,7 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
         return fromDisk;
       }
 
-      const built = await buildFromPacks(identity, buildId);
+      const built = await buildFromPacks(request, buildId);
       indexByGame.set(key, built);
 
       reportProgress(identity, buildId, "writing", 90);
@@ -320,8 +343,9 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
  */
 export const getVanillaPackIndexFile = async (): Promise<string | undefined> => {
   try {
-    const identity = getIdentity();
-    if (!identity) return undefined;
+    const request = getRequest();
+    if (!request) return undefined;
+    const identity = request.identity;
     const key = identityKey(identity);
     const indexPromise = getVanillaPackIndex();
     const index = await indexPromise;

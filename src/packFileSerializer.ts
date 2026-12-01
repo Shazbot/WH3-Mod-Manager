@@ -2466,7 +2466,7 @@ export const readPack = async (
       dependencyPacks.push(...cachedVanillaPackIndex.dependencyPacks);
       console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     } else {
-      const indexedPack = readPackIndex(modPath, { game: appData.currentGame });
+      const indexedPack = readPackIndex(modPath, { game: packReadingOptions.game ?? appData.currentGame });
       packHeader = {
         header: indexedPack.header.signature,
         byteMask: indexedPack.header.byteMask,

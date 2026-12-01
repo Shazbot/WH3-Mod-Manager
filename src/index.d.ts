@@ -704,6 +704,8 @@ declare global {
     filesToRead?: string[];
     skipSorting?: boolean;
     readFlows?: boolean;
+    /** The game whose pack header is expected; defaults to the current game. */
+    game?: SupportedGames;
   }
 
   type PackImportSource = import("./utility/packImportPlan").PackImportSource;
