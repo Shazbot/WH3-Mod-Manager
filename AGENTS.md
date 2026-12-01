@@ -83,6 +83,24 @@ Use Codebase Memory MCP for architecture discovery and persistent project knowle
 Use native Windows Git for this repository, ideally from PowerShell or Windows Terminal.
 (located in /mnt/c/Program Files/Git/cmd/git.exe)
 
+## TypeScript checks
+
+- Run `yarn typecheck` after app changes. Also run `yarn typecheck:tools` when the change affects code covered by `tsconfig.tools.json` (such as `src/automation`, `src/cli`, `src/mcp`, `src/native`, or `src/packCore`).
+- Both are incremental, with separate caches in `.cache/`. Don't delete the caches before routine checks.
+- Webpack and `yarn start` don't check types, so a successful bundle doesn't replace a typecheck.
+- `yarn typecheck:watch` keeps running and is for live development. Use `yarn typecheck` for one-off checks.
+- `yarn typecheck:full` checks the app without the cache. Forge runs the same check before packaging, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tools config or tests.
+
+## Rust development
+
+- For a checkout on a Windows drive, use Windows Cargo, Node, and Yarn.
+- Run Cargo commands from `native/` to use the pinned toolchain and configuration.
+- Prefer `cargo check -p <crate>` for compilation validation during implementation. It doesn't check crates that depend on `<crate>`. After changing a shared API, check those too or run `yarn check:rust` (whole workspace).
+- Run targeted Rust tests for affected crates (`cargo test -p <crate>`).
+- Avoid rebuilding the native addon when pure Rust validation is sufficient.
+- Use `yarn build:native:dev` when testing Rust changes through Electron, CLI, MCP, or Vitest. First stop any process using the addon. For CLI or MCP, then run `yarn build:tools` to refresh the copies in `dist/`. `yarn start` builds the addon only if it is missing, so it doesn't pick up Rust changes.
+- Use `yarn build:native` only for packaging, performance benchmarks, and final parity checks. Both builds write the same `.node` file, so run it before benchmarks or parity checks if the last build was a dev build. `yarn package` and `yarn make` already run it.
+
 ## Pack inspection and automation
 
 Use WHMM�s headless tools for inspecting, querying, editing, comparing,
