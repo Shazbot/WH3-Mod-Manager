@@ -56,6 +56,11 @@ if (isDomEnvironment) {
     ({
       getDBNameToDBVersions: vi.fn(),
       getDefaultTableVersions: vi.fn(),
+      // LeftSidebar watches the game logs while modder features are on.
+      gameLogList: vi.fn(async () => ({ success: true, logs: [] })),
+      gameLogStopWatching: vi.fn(async () => ({ success: true })),
+      onGameLogErrorCounts: vi.fn(() => () => undefined),
+      onGameLogListChanged: vi.fn(() => () => undefined),
     } as unknown as NonNullable<Window["api"]>);
 }
 
