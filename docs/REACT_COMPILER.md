@@ -4,7 +4,7 @@ The renderer is built with [React Compiler](https://react.dev/learn/react-compil
 
 As of 2026-10-30 every renderer component compiles (312 functions across 196 `.tsx` files) except the opt-outs listed in `scripts/react-compiler.cjs`.
 
-The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in TypeScript, `jsx: "automatic"` in the renderer esbuild loader, and `ReactJSX` in Vitest). Compiler target `"19"` imports the built-in `react/compiler-runtime`; the React 18 compatibility package is no longer needed. Onboarding uses React Joyride 3 and its `onEvent`/`options` API.
+The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in TypeScript, `jsx: "automatic"` in the renderer esbuild loader, and Vite's built-in Oxc transform in Vitest, which reads `react-jsx` from `tsconfig.json`). Compiler target `"19"` imports the built-in `react/compiler-runtime`; the React 18 compatibility package is no longer needed. Onboarding uses React Joyride 3 and its `onEvent`/`options` API.
 
 ## How it is wired in
 
@@ -12,12 +12,12 @@ The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in Ty
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `webpack.renderer.config.js` | `.tsx` files run through `babel-loader` (`@babel/plugin-syntax-typescript` + `babel-plugin-react-compiler`, `target: "19"`), then `esbuild-loader`. `.ts` files and the main and preload builds use esbuild only. |
 | `react/compiler-runtime`     | React 19 provides the memo cache runtime; no compatibility package is needed.                                                                                                                                     |
-| `vitest.config.mjs`          | The `reactCompiler` plugin compiles `src/**/*.tsx` before the TypeScript transform, so DOM tests run the same compiled components as the app.                                                                     |
+| `vitest.config.mjs`          | The `reactCompiler` plugin compiles `src/**/*.tsx` before Vite's Oxc transform, so DOM tests run the same compiled components as the app. Results are cached in `.cache/vitest-react-compiler/`.                  |
 | `.oxlintrc.json`             | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                                                                               |
 | `scripts/react-compiler.cjs` | The allowlist of components the compiler may skip, and the build logger.                                                                                                                                          |
 | `yarn check:react-compiler`  | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.                     |
 
-The Yarn typechecks and the standalone Steamworks and ESF builds use native TypeScript 7. Vitest’s transform and dependency-cruiser use the TypeScript 6 compatibility package for its JavaScript API.
+The Yarn typechecks and the standalone Steamworks and ESF builds use native TypeScript 7. Dependency-cruiser and `test/nodeGraph/partialFlowTaintSinks.node.test.ts` (which imports `typescript`) use the TypeScript 6 compatibility package for its JavaScript API. Vitest's own TS/JSX transform is Vite's Oxc, not TypeScript.
 
 Run `yarn typecheck` for the app or `yarn typecheck:tools` for the headless tools. Each command keeps a separate incremental cache in `.cache/`. Use `yarn typecheck:watch` for live app diagnostics during development. Forge runs `yarn typecheck:full`'s runner before bundling a package, and TypeScript errors stop packaging.
 
@@ -27,6 +27,8 @@ The compiler never breaks a component it cannot handle; it **skips** it and the 
 - `yarn check:react-compiler` checks the whole renderer. Run it after changing components.
 
 The compiler must run on the TSX source. Once TypeScript has turned JSX into `createElement` calls, the compiler reads `ref` props as refs passed to a function and skips the component. In the Vitest plugin, do not set Babel's `retainLines`: it moves JSX text onto a new line, where the trailing space is dropped ("+ Add" renders as "+Add").
+
+The Vitest plugin caches the compiled output on disk, one entry per source file in `.cache/vitest-react-compiler/`. An entry is reused only while the file path, source, Babel options, installed Babel and compiler versions and `NODE_ENV`/`BABEL_ENV` are unchanged; an edit overwrites the file's entry, so nothing accumulates. The folder is safe to delete.
 
 ## What stops a component from compiling
 
