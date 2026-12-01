@@ -120,7 +120,7 @@ export const runAssetUsers = async (
   };
   const addUsageDiagnostics = (items: readonly AutomationDiagnostic[]) => addDiagnostics(usageDiagnostics, items);
   const addMetadataDiagnostics = (items: readonly AutomationDiagnostic[]) => addDiagnostics(metadataDiagnostics, items);
-  let rootScan = await collectUnitVisualRoots(environment, useCatalog, unitKeyFilter);
+  const rootScan = await collectUnitVisualRoots(environment, useCatalog, unitKeyFilter);
   addUsageDiagnostics(environment.diagnostics);
   const discoveredUnitRoots = rootScan.roots;
   const groupRootsByPath = (roots: readonly (typeof discoveredUnitRoots)[number][]) => {

@@ -13,9 +13,11 @@ The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in Ty
 | `webpack.renderer.config.js` | `.tsx` files run through `babel-loader` (`@babel/plugin-syntax-typescript` + `babel-plugin-react-compiler`, `target: "19"`), then `esbuild-loader`. `.ts` files and the main and preload builds use esbuild only. |
 | `react/compiler-runtime`     | React 19 provides the memo cache runtime; no compatibility package is needed.                                                                                                                                     |
 | `vitest.config.mjs`          | The `reactCompiler` plugin compiles `src/**/*.tsx` before the TypeScript transform, so DOM tests run the same compiled components as the app.                                                                     |
-| `eslint.config.mjs`          | The compiler's lint rules (`react-hooks/refs`, `immutability`, `preserve-manual-memoization`, ...) are enabled as warnings.                                                                                       |
+| `.oxlintrc.json`          | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                       |
 | `scripts/react-compiler.cjs` | The allowlist of components the compiler may skip, and the build logger.                                                                                                                                          |
 | `yarn check:react-compiler`  | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.                     |
+
+The Yarn typechecks and the standalone Steamworks and ESF builds use native TypeScript 7. Vitest’s transform, Webpack’s background type checker, and dependency-cruiser use the TypeScript 6 compatibility package for its JavaScript API.
 
 The compiler never breaks a component it cannot handle; it **skips** it and the component runs as written. That makes a new skip silent, so two things report it:
 

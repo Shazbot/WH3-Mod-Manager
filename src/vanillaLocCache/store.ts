@@ -7,6 +7,7 @@ import type { ExactVanillaLocPackSet } from "./exactSource";
 import { buildVanillaLocCacheExact } from "./nativeBuild";
 import { createFileSource, openVanillaLocCache, type VanillaLocCacheReader } from "./read";
 import { getVanillaLocCacheFileName, getVanillaLocCacheIdentity, getVanillaLocCachePackSetKey } from "./identity";
+
 export { getVanillaLocCacheIdentity } from "./identity";
 
 /**

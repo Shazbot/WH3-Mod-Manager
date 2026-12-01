@@ -30,6 +30,7 @@ export async function resolveLegacyPackName(
     const filename = json?.response?.publishedfiledetails?.[0]?.filename;
     if (typeof filename !== "string") return fallback;
     const name = nodePath.posix.basename(filename.replaceAll("\\", "/")).trim();
+    // oxlint-disable-next-line no-control-regex -- Windows filenames reject ASCII control characters.
     if (!/\.pack$/i.test(name) || name.length <= 5 || /[<>:"/\\|?*\u0000-\u001f]/.test(name)) return fallback;
     return name;
   } catch {

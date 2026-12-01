@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
     "allowJs": false,
-    "module": "commonjs",
-    "moduleResolution": "node",
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "target": "es2021",
     "lib": ["es2023"],
     "types": ["node"],

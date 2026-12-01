@@ -1,28 +1,28 @@
 {
   "compilerOptions": {
     "allowJs": true,
-    "module": "commonjs",
+    "module": "preserve",
     "skipLibCheck": true,
     "esModuleInterop": true,
     "noImplicitAny": true,
     "sourceMap": true,
     "target": "es2021",
+    "types": ["node"],
     "lib": ["dom", "dom.iterable", "es2023"],
-    "baseUrl": ".",
     "outDir": "dist",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "strict": true,
     "resolveJsonModule": true,
     "paths": {
       "@/*": ["./*"],
-      "flowbite-react/store": ["node_modules/flowbite-react/dist/store/index.d.cts"],
-      "flowbite-react/helpers/resolve-theme": ["node_modules/flowbite-react/dist/helpers/resolve-theme.d.cts"],
-      "@modelcontextprotocol/server": ["node_modules/@modelcontextprotocol/server/dist/index.d.cts"],
-      "@modelcontextprotocol/server/stdio": ["node_modules/@modelcontextprotocol/server/dist/stdio.d.cts"],
-      "*": ["node_modules/*"]
+      "flowbite-react/store": ["./node_modules/flowbite-react/dist/store/index.d.cts"],
+      "flowbite-react/helpers/resolve-theme": ["./node_modules/flowbite-react/dist/helpers/resolve-theme.d.cts"],
+      "@modelcontextprotocol/server": ["./node_modules/@modelcontextprotocol/server/dist/index.d.cts"],
+      "@modelcontextprotocol/server/stdio": ["./node_modules/@modelcontextprotocol/server/dist/stdio.d.cts"],
+      "date-fns-tz": ["./node_modules/date-fns-tz/typings.d.ts"]
     },
     "jsx": "react-jsx"
-    // "typeRoots": ["node_modules/@types", "./src"]
+    // "typeRoots": ["./node_modules/@types", "./src"]
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "src/flowbite/components/Modal/**/*"],

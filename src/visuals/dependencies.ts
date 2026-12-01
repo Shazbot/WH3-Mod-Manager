@@ -204,7 +204,7 @@ export const getSupportedVisualReferenceDetails = (text: string): VisualReferenc
     }
     const elementPath = `${parentPath}/${elementName}[${index}]`;
     const attributes = node[":@"];
-    let current = inherited;
+    const current = inherited;
     if (elementName === "SLOT") {
       const slotName = typeof attributes?.["@_name"] === "string" ? String(attributes["@_name"]) : undefined;
       const inlineCount = siblings.filter((child) => {

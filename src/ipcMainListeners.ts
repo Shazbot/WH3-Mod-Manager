@@ -11805,7 +11805,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const unsavedFiles = appData.unsavedPacksData[packPath] ?? [];
         const deletedKeys = new Set((appData.deletedPackFilePaths[packPath] ?? []).map(normalizePackFilePathKey));
         const packPathKey = packPath.replaceAll("/", "\\").toLowerCase();
-        let indexedPack = appData.packsData.find(
+        const indexedPack = appData.packsData.find(
           (pack) => pack.path === packPath || pack.path.replaceAll("/", "\\").toLowerCase() === packPathKey,
         );
         let indexedFiles = indexedPack?.packedFiles;

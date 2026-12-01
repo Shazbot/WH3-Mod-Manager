@@ -505,7 +505,7 @@ const sanitizeExportFileName = (value: string) => {
   const stem = trimmed
     .replace(/\.[^.]+$/, "")
     .replace(/[^a-zA-Z0-9._-]+/g, "_")
-    .replace(/^[_\.]+|[_\.]+$/g, "");
+    .replace(/^[_.]+|[_.]+$/g, "");
   return `${stem || "painted_texture"}.rgba`;
 };
 

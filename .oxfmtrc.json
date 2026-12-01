@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "endOfLine": "lf",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    ".webpack/",
+    "out/",
+    "temp/",
+    "coverage/",
+    "dist/",
+    "tools/esf/dist/",
+    "locales/",
+    "schema/",
+    "dumps/",
+    "plans/",
+    "agentdocs/",
+    "dependency-report/",
+    ".dependency-cruiser-known-violations.json",
+    "src/backend/bindings.ts",
+    "test/fixtures/",
+    "**/*.toml",
+    "native/crates/whmm-esf/tests/fixtures/mini_campaign.golden.json"
+  ]
+}
