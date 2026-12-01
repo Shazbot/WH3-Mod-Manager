@@ -12,3 +12,9 @@ license = "MIT"
 lto = "thin"
 codegen-units = 1
 panic = "unwind"
+
+[profile.fast-dev]
+inherits = "dev"
+opt-level = 1
+debug = 0
+lto = "off"

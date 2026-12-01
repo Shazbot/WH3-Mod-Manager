@@ -17,9 +17,12 @@ Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `na
 
 ## Build
 
-- `yarn build:native`: `cargo build --release -p whmm-node` and copies `whmm_node.dll` (win32) or `libwhmm_node.so` (linux) to the `.node` name. `CARGO_TARGET_DIR` is honoured when locating the library (default `native/target`); set it to a fast local filesystem when building from WSL. `node scripts/build-native.mjs --if-missing` builds only when absent (used by `yarn start`).
+For a checkout on a Windows drive, build from PowerShell or Windows Terminal with Windows Node, Yarn, and the MSVC Rust toolchain. Both build commands copy the Cargo library to the same platform-specific `.node` path. Cargo artifacts default to `native/target`. Relative `CARGO_TARGET_DIR` values are resolved from `native/`.
+
+- `yarn build:native:dev` builds the incremental `fast-dev` profile. `yarn start` uses it when the addon is missing. After editing Rust, stop Electron, rebuild the addon, and restart. For CLI or MCP testing, run `yarn build:tools` after rebuilding the addon to refresh the copies in `dist/`.
+- `yarn build:native` builds the optimized release profile for distribution, benchmarks, and final parity checks. Packaging and CI use this command.
 - `node scripts/verify-native.cjs`: checks the current platform's file exists, loads, and `nativeVersion()` matches the crate version. Run by `package`, `make`, `publish`.
-- `cargo test --manifest-path native/Cargo.toml` (run from `native/` so the toolchain file applies).
+- `yarn check:rust`, `yarn lint:rust`, and `yarn test:rust` run workspace checking, Clippy, and tests from `native/` with the pinned toolchain.
 - `node dist/cli/main.js native status [--format json]` prints the status.
 
 ## Loader and modes

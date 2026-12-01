@@ -34,7 +34,7 @@ For the Node-only pack CLI and MCP server, see [Headless pack tools](docs/HEADLE
 On Linux, build from an x86-64 desktop with Steam installed. Steam should be running when the manager
 uses Workshop features. Native Steam, Flatpak Steam, and Snap Steam are supported for game launching;
 Protontricks is an optional fallback. The Linux build currently does not include an ARM64 Steamworks addon.
-Source builds also need a Rust toolchain (install rustup; the version pinned in `native/rust-toolchain.toml` installs automatically). `yarn start` builds the native addon if it is missing, or run `yarn build:native`.
+Source builds also need rustup, which installs the toolchain pinned in `native/rust-toolchain.toml`. For a checkout on a Windows drive, use native Windows Node, Yarn, and Cargo from PowerShell or Windows Terminal. `yarn start` builds the development addon if it is missing. After editing Rust, stop Electron, run `yarn build:native:dev`, and restart it. Use `yarn build:native` for the release addon.
 
 I build with yarn 1.22.22 and node v20.18.1. You can try using `yarn install --frozen-lockfile --ignore-engines` if you end up with dependency errors.
 

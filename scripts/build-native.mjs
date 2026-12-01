@@ -3,11 +3,24 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const { nativeFileName, cargoLibName } = createRequire(import.meta.url)("../native/whmm-node-pkg/platform.cjs");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const pkgDir = path.join(root, "native", "whmm-node-pkg");
+const nativeDir = path.join(root, "native");
+const pkgDir = path.join(nativeDir, "whmm-node-pkg");
+const { values } = parseArgs({
+  options: {
+    profile: { type: "string", default: "release" },
+    "if-missing": { type: "boolean" },
+  },
+});
+const profile = values.profile;
+if (profile !== "release" && profile !== "fast-dev") {
+  console.error(`build-native: unsupported profile ${profile}; use release or fast-dev.`);
+  process.exit(1);
+}
 const outName = nativeFileName();
 const libName = cargoLibName();
 if (!outName || !libName) {
@@ -17,22 +30,22 @@ if (!outName || !libName) {
   process.exit(1);
 }
 const output = path.join(pkgDir, outName);
-if (process.argv.includes("--if-missing") && fs.existsSync(output)) process.exit(0);
+if (values["if-missing"] && fs.existsSync(output)) process.exit(0);
 
 // Run from native/ so rust-toolchain.toml is honoured.
 const result = spawnSync(
   process.platform === "win32" ? "cargo.exe" : "cargo",
-  ["build", "--release", "-p", "whmm-node", "--manifest-path", "Cargo.toml"],
+  ["build", "--profile", profile, "-p", "whmm-node"],
   {
-    cwd: path.join(root, "native"),
+    cwd: nativeDir,
     stdio: "inherit",
   },
 );
 if (result.status !== 0) process.exit(result.status ?? 1);
 const targetDir = process.env.CARGO_TARGET_DIR
-  ? path.resolve(process.env.CARGO_TARGET_DIR)
-  : path.join(root, "native", "target");
-const built = path.join(targetDir, "release", libName);
+  ? path.resolve(nativeDir, process.env.CARGO_TARGET_DIR)
+  : path.join(nativeDir, "target");
+const built = path.join(targetDir, profile, libName);
 try {
   fs.copyFileSync(built, output);
 } catch {
