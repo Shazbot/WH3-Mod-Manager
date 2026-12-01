@@ -38,7 +38,7 @@ Every mode writes a log under `%LOCALAPPDATA%\WH3AssetHost\Logs\WH3AssetHost-<da
 
 To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe. Commit the exe and `host-build.txt` together.
 
-`yarn package`, `yarn make` and `yarn publish` run `scripts/verify-wh3-asset-host.cjs` first. That script checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.
+`yarn package`, `yarn make` and `yarn run publish` run `scripts/verify-wh3-asset-host.cjs` first. That script checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.
 
 ## Pipe mode (`serve`)
 

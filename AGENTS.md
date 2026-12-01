@@ -2,9 +2,15 @@
 
 Be concise and token-conscious. Avoid unnecessary repository exploration, repeated file reads, and unrelated changes.
 
+Perform simple file and symbol discovery directly; do not spawn subagents for trivial searches or file reads.
+
+For Claude Code, explicitly select Sonnet for delegated exploration and implementation. Use Opus subagents only when their stronger reasoning is necessary. For Codex use Luna High.
+
+Delegate exploration only when its scope justifies the additional agent context and initialization overhead.
+
 ## Delegation
 
-Only delegate implementation work when operating in Plan mode.
+Delegate implementation work when operating in Plan mode, and when it would save tokens when not in Plan mode.
 
 When in Plan mode:
 
@@ -16,12 +22,7 @@ When in Plan mode:
 - Normally use one agent Max implementation worker.
 - Keep delegation and worker summaries concise.
 
-When not in Plan mode:
-
-- Implement the task directly.
-- Do not spawn implementation subagents.
-
-Only use additional subagents for genuinely independent parallel work when the user explicitly requests it.
+Only use additional subagents for genuinely independent parallel work that wouldn't cost more tokens than non-parallel work.
 
 ## UI and UX
 
@@ -103,7 +104,7 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 
 ## Pack inspection and automation
 
-Use WHMM�s headless tools for inspecting, querying, editing, comparing,
+Use WHMM's headless tools for inspecting, querying, editing, comparing,
 validating, and subsetting WH3 pack files.
 
 Documentation: /mnt/k/projects/whmm/docs/HEADLESS.md
@@ -127,6 +128,24 @@ yarn build:tools
 Reuse src/packCore and src/automation when implementing pack functionality.
 Keep CLI and MCP as adapters over the shared operation registry.
 Rebuild the tools after changing their source before testing through the CLI.
+
+## Development toolchain execution
+
+The repository resides on the Windows filesystem and primarily targets Windows.
+
+Prefer Windows-native tooling for builds, tests, linting, type checking, dependency installation, and packaging.
+
+When operating from WSL, invoke Windows executables or existing repository scripts through Windows interoperability.
+
+Prefer direct execution over generating temporary shell or batch scripts.
+
+Reuse existing build artifacts and incremental compilation caches.
+
+Do not mix Windows and Linux native dependencies or compilation artifacts.
+
+Use Linux builds and tests only when validating Linux compatibility or when there is a specific technical advantage. Keep their build artifacts separate.
+
+Keep routine text processing and lightweight automation in WSL when appropriate.
 
 ## WSL2 Windows Filesystem Performance
 
