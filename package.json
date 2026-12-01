@@ -14,7 +14,7 @@
   "scripts": {
     "build:tools": "node scripts/build-tools.mjs",
     "build:tools:watch": "node scripts/build-tools.mjs --watch",
-    "typecheck:tools": "tsc -p tsconfig.tools.json --noEmit",
+    "typecheck:tools": "tsc -p tsconfig.tools.json --noEmit --incremental --tsBuildInfoFile .cache/tools.tsbuildinfo",
     "cli": "yarn build:tools && node dist/cli/main.js",
     "mcp": "node dist/mcp/server.js",
     "build:sub": "tsc --ignoreConfig --module NodeNext --target ES2021 --types node --skipLibCheck --resolveJsonModule --rootDir src --outDir temp src/sub.ts",
@@ -34,7 +34,9 @@
     "format:check": "oxfmt --check",
     "analyze:vanilla-compression": "node scripts/analyze-vanilla-pack-compression.mjs",
     "benchmark:unit-painter": "node scripts/benchmark-unit-painter.cjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile .cache/app.tsbuildinfo",
+    "typecheck:watch": "tsc --noEmit --watch",
+    "typecheck:full": "node scripts/typecheck-full.cjs",
     "check:deps": "depcruise src --config .dependency-cruiser.cjs --validate && depcruise src/rendererMain.ts src/rendererViewer.ts src/rendererSkills.ts src/rendererTechTrees.ts --config .dependency-cruiser.renderer.cjs && depcruise src/cli/main.ts src/mcp/server.ts --config .dependency-cruiser.tools.cjs",
     "deps:baseline": "depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "deps:report": "node -e \"require('fs').mkdirSync('dependency-report',{recursive:true})\" && depcruise src --config .dependency-cruiser.cjs --output-type html --output-to dependency-report/index.html",
@@ -63,6 +65,7 @@
         "useCache": true
       },
       "hooks": {
+        "prePackage": "require:./scripts/typecheck-full.cjs",
         "postPackage": "require:./scripts/package-cli.cjs",
         "postMake": "require:./scripts/normalize-zip-paths.cjs"
       },
@@ -205,7 +208,6 @@
     "electron-devtools-installer": "^4.0.0",
     "esbuild": "^0.27.3",
     "esbuild-loader": "^4.4.2",
-    "fork-ts-checker-webpack-plugin": "^7.2.11",
     "jsdom": "26.1.0",
     "node-loader": "^2.0.0",
     "oxfmt": "0.81.0",

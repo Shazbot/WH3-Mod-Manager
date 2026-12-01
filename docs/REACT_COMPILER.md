@@ -17,7 +17,9 @@ The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in Ty
 | `scripts/react-compiler.cjs` | The allowlist of components the compiler may skip, and the build logger.                                                                                                                                          |
 | `yarn check:react-compiler`  | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.                     |
 
-The Yarn typechecks and the standalone Steamworks and ESF builds use native TypeScript 7. Vitest’s transform, Webpack’s background type checker, and dependency-cruiser use the TypeScript 6 compatibility package for its JavaScript API.
+The Yarn typechecks and the standalone Steamworks and ESF builds use native TypeScript 7. Vitest’s transform and dependency-cruiser use the TypeScript 6 compatibility package for its JavaScript API.
+
+Run `yarn typecheck` for the app or `yarn typecheck:tools` for the headless tools. Each command keeps a separate incremental cache in `.cache/`. Use `yarn typecheck:watch` for live app diagnostics during development. Forge runs `yarn typecheck:full`'s runner before bundling a package, and TypeScript errors stop packaging.
 
 The compiler never breaks a component it cannot handle; it **skips** it and the component runs as written. That makes a new skip silent, so two things report it:
 
