@@ -1814,6 +1814,18 @@ export type StatIconBytes = {
 	bytesBase64: string,
 };
 
+export type SteamInstallPathArgs = Record<string, never>;
+
+export type SteamPathArgs = {
+	/**  UTF-16 code units preserve Windows paths containing unpaired surrogates. */
+	pathUnits: number[],
+};
+
+export type SteamPathResult = {
+	/**  UTF-16 code units preserve the registry's original path spelling. */
+	pathUnits: number[] | null,
+};
+
 export type SubtypeAndSet = {
 	key: string,
 	agentSubtype: string,
@@ -2978,6 +2990,10 @@ export const COMMAND_NAMES = [
   "skills_query",
   "skills_stage_set",
   "skills_tree",
+  "steam_install_path",
+  "steam_last_updated",
+  "steam_library_folders",
+  "steam_manifest_exists",
   "tech_build",
   "tech_catalog",
   "tech_node_sets",
@@ -3053,6 +3069,10 @@ export interface Commands {
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
+  steamInstallPath(args: SteamInstallPathArgs, requestId?: string): Promise<SteamPathResult>;
+  steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
+  steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
+  steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
   techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
@@ -3166,6 +3186,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
   skillsTree: async (args, requestId) =>
     JSON.parse(await transport("skills_tree", JSON.stringify(args), requestId)) as SkillsTree,
+  steamInstallPath: async (args, requestId) =>
+    JSON.parse(await transport("steam_install_path", JSON.stringify(args), requestId)) as SteamPathResult,
+  steamLastUpdated: async (args, requestId) =>
+    JSON.parse(await transport("steam_last_updated", JSON.stringify(args), requestId)) as string,
+  steamLibraryFolders: async (args, requestId) =>
+    JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
+  steamManifestExists: async (args, requestId) =>
+    JSON.parse(await transport("steam_manifest_exists", JSON.stringify(args), requestId)) as boolean,
   techBuild: async (args, requestId) =>
     JSON.parse(await transport("tech_build", JSON.stringify(args), requestId)) as TechBuildResult,
   techCatalog: async (args, requestId) =>

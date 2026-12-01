@@ -39,6 +39,14 @@ Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `V
 
 1. Logic in `whmm-core` with tests. 2. `#[napi]` wrapper in `whmm-node/src/lib.rs` (wrap work in `guarded`; long work as an `AsyncTask` with a `CancelToken` check). 3. Add the signature to `native/whmm-node-pkg/index.d.ts` and `NativeBinding` in `src/native/loader.ts`. 4. Add a typed wrapper in `src/native/index.ts` that falls back when the binding is missing.
 
+## Steam game path discovery (C1)
+
+`whmm-backend/src/game_paths.rs` performs the main-process Steam registry and filesystem reads through the registered async backend commands `steam_install_path`, `steam_library_folders`, `steam_manifest_exists` and `steam_last_updated`. Disk and registry work runs on the backend CPU pool. `src/gamePathDiscovery.ts` adapts those commands for `modFunctions.ts`; when the addon is unavailable, the existing TypeScript registry, VDF and filesystem paths remain the startup fallback. The shared synchronous/headless helpers in `src/steamPaths.ts` remain TypeScript-only.
+
+Discovery order stays in `src/steamPaths.ts`: TypeScript checks the install root before the VDF libraries and retains the library order produced by `Object.entries` (integer keys first in numeric order). For valid UTF-8 Steam text, the Rust VDF reader matches the installed `@node-steam/vdf` coercions used by discovery and `LastUpdated`. A non-UTF-8 `libraryfolders.vdf` produces no extra roots and discovery checks the install root; the prior Node `readFile("utf8")` path replaced malformed bytes. ACF `LastUpdated` text keeps that Node-compatible replacement decoding because it is metadata, not a path. Manifest probing uses metadata, matching the prior `stat` check. Windows registry paths cross the backend boundary as UTF-16 code units so no original path spelling or unpaired code unit is replaced. `LastUpdated` uses a JSON envelope; its special-number field carries `Infinity` and negative zero as text so the main adapter can reconstruct the JavaScript number, while a missing property stays `undefined` and a present `null` stays `null`.
+
+The upstream VDF parser loops indefinitely for an unmatched quoted value at end of file. Rust rejects that input and discovery falls back to the install root; valid Steam files and other captured parser cases are covered by Rust goldens. No IPC channel is added for discovery.
+
 ## Packaging
 
 Only the current platform's addon file is staged (webpack CopyPlugin, `build-tools.mjs`, `build-pack-core.mjs`), so a Linux build never ships in a Windows package or the reverse. The packaged `whmm-cli.exe` is Windows-only.

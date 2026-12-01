@@ -12,9 +12,10 @@ import { decodeHTML } from "entities";
 import { DATA_MOD_SOURCE_ID, WORKSHOP_MOD_SOURCE_ID } from "./modSources";
 import { registerModThumbnailPath } from "./modThumbnailAssets";
 import { parseWorkshopSubscriptionTimes } from "./workshopSubscriptions";
-import { findSteamAppLocation, findSteamAppsFolder, findSteamInstallPath } from "./steamPaths";
+import { findSteamInstallPath } from "./steamPaths";
 import { forkSteamWorker as fork } from "./steamWorker";
 import { ensureLegacyWorkshopPack } from "./utility/legacyWorkshopPack";
+import { findSteamAppLocationForMain, getLastUpdatedFromMain, getSteamInstallPathFromMain } from "./gamePathDiscovery";
 
 const matchAuthorNameInSteamHtmlTag = /.*>(.+?)'s .*?<\/a>/;
 const matchBreadcrumbsInSteamPageHtml = /<div class="breadcrumbs">(.*?)<\/div>/s;
@@ -443,20 +444,24 @@ const regKeyValuesAsPromise = (regKey: Registry.Registry): Promise<{ name: strin
 
 const getSteamInstallPath = async (): Promise<string | undefined> => {
   if (process.platform === "win32") {
-    for (const key of ["\\SOFTWARE\\Wow6432Node\\Valve\\Steam", "\\SOFTWARE\\Valve\\Steam"]) {
-      try {
-        const items = await regKeyValuesAsPromise(
-          new Registry({
-            hive: Registry.HKLM,
-            key,
-          }),
-        );
-        const installPathObj = items.find((x) => x.name === "InstallPath");
-        if (installPathObj?.value) return installPathObj.value;
-      } catch {
-        // The other registry location may contain the Steam installation.
+    const installPath = await getSteamInstallPathFromMain(async () => {
+      for (const key of ["\\SOFTWARE\\Wow6432Node\\Valve\\Steam", "\\SOFTWARE\\Valve\\Steam"]) {
+        try {
+          const items = await regKeyValuesAsPromise(
+            new Registry({
+              hive: Registry.HKLM,
+              key,
+            }),
+          );
+          const installPathObj = items.find((x) => x.name === "InstallPath");
+          if (installPathObj?.value) return installPathObj.value;
+        } catch {
+          // The other registry location may contain the Steam installation.
+        }
       }
-    }
+      return undefined;
+    });
+    if (installPath) return installPath;
     console.log("Unable to find InstallPath in Windows registry");
     return;
   }
@@ -502,7 +507,7 @@ const getWorkshopSubscriptionTimes = async (
   game: SupportedGames,
   log: (msg: string) => void,
 ): Promise<Map<string, number>> => {
-  const appLocation = process.platform === "win32" ? undefined : await findSteamAppLocation(gameToSteamId[game]);
+  const appLocation = process.platform === "win32" ? undefined : await findSteamAppLocationForMain(gameToSteamId[game]);
   const steamInstallPath = appLocation?.steamInstallPath ?? (await getSteamInstallPath());
   if (!steamInstallPath) return new Map();
 
@@ -540,7 +545,7 @@ const getSteamAppsFolder = async (newGame?: SupportedGames) => {
   const installPath = process.platform === "win32" ? await getSteamInstallPath() : undefined;
   if (process.platform === "win32" && !installPath) return;
 
-  const steamAppsFolderPath = await findSteamAppsFolder(gameToSteamId[game], installPath);
+  const steamAppsFolderPath = (await findSteamAppLocationForMain(gameToSteamId[game], installPath))?.steamAppsFolder;
   if (!steamAppsFolderPath) return;
 
   const appManifestPath = nodePath.join(steamAppsFolderPath, `appmanifest_${gameToSteamId[game]}.acf`);
@@ -560,8 +565,10 @@ export const getLastUpdated = async () => {
       `appmanifest_${gameToSteamId[appData.currentGame]}.acf`,
     );
 
-    const appmanifest = await dumbfs.promises.readFile(appmanifestFilePath, "utf8");
-    const lastUpdated = VDF.parse(appmanifest).AppState.LastUpdated;
+    const lastUpdated = await getLastUpdatedFromMain(
+      appmanifestFilePath,
+      async () => VDF.parse(await dumbfs.promises.readFile(appmanifestFilePath, "utf8")).AppState.LastUpdated,
+    );
     console.log("lastUpdated:", lastUpdated);
     return lastUpdated;
   } catch (e) {

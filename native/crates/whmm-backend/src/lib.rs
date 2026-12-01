@@ -10,6 +10,7 @@ mod compat;
 mod db_clone;
 mod error;
 mod esf_map;
+pub mod game_paths;
 pub mod events;
 pub mod log_bridge;
 mod pack_view;

@@ -103,6 +103,11 @@ export type SteamAppLocation = {
   steamAppsFolder: string;
 };
 
+export type SteamDiscoveryFileIo = {
+  readLibraryFolders(path: string): Promise<string[]>;
+  manifestExists(path: string): Promise<boolean>;
+};
+
 const getInstallPathsToSearch = (
   steamInstallPath: string | undefined,
   platform: NodeJS.Platform,
@@ -131,12 +136,29 @@ export const findSteamAppLocation = async (
   steamInstallPath?: string,
   platform = process.platform,
   homeDirectory = os.homedir(),
+  fileIo?: SteamDiscoveryFileIo,
 ): Promise<SteamAppLocation | undefined> => {
   for (const installPath of getInstallPathsToSearch(steamInstallPath, platform, homeDirectory)) {
-    for (const libraryRoot of await getSteamLibraryRoots(installPath)) {
+    let roots: string[];
+    if (fileIo) {
+      const libraryFoldersPath = nodePath.join(installPath, "steamapps", "libraryfolders.vdf");
+      let extraLibraries: string[] = [];
       try {
-        await fs.promises.stat(appManifestPath(libraryRoot, appId));
-        return { steamInstallPath: installPath, steamAppsFolder: nodePath.join(libraryRoot, "steamapps") };
+        extraLibraries = await fileIo.readLibraryFolders(libraryFoldersPath);
+      } catch {
+        // The install root is still searched when the VDF cannot be read.
+      }
+      roots = uniquePaths([installPath, ...extraLibraries]);
+    } else {
+      roots = await getSteamLibraryRoots(installPath);
+    }
+    for (const libraryRoot of roots) {
+      try {
+        const manifestPath = appManifestPath(libraryRoot, appId);
+        const exists = fileIo
+          ? await fileIo.manifestExists(manifestPath)
+          : await fs.promises.stat(manifestPath).then(() => true);
+        if (exists) return { steamInstallPath: installPath, steamAppsFolder: nodePath.join(libraryRoot, "steamapps") };
       } catch {
         // Try the next library, then the next Steam installation.
       }

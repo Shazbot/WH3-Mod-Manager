@@ -87,5 +87,6 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::esf_map::commands());
     commands.extend(crate::packs::commands());
     commands.extend(crate::db_clone::commands());
+    commands.extend(crate::game_paths::commands());
     commands
 }

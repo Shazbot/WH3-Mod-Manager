@@ -2775,7 +2775,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       const timeOfLastGameUpdate = await getLastUpdated();
       if (timeOfLastGameUpdate) {
-        mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(timeOfLastGameUpdate) * 1000);
+        mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(String(timeOfLastGameUpdate)) * 1000);
       }
     } catch (e) {
       console.log(e);
