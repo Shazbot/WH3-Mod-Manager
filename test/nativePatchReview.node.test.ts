@@ -48,7 +48,11 @@ const encode = (value: unknown) => Buffer.from(JSON.stringify(value));
  * content and block checksums. */
 const lz4Frames = (kind: "plain" | "checksummed"): Buffer =>
   Buffer.from(
-    (JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "nativePatchManifestLz4Frames.json"), "utf8")) as Record<string, string>)[kind],
+    (
+      JSON.parse(
+        fs.readFileSync(path.join(__dirname, "fixtures", "nativePatchManifestLz4Frames.json"), "utf8"),
+      ) as Record<string, string>
+    )[kind],
     "base64",
   );
 const directory = () => {

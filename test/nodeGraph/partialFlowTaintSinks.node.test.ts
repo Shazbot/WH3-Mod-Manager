@@ -40,7 +40,14 @@ afterEach(async () => {
 
 const PARTIAL = "db\\main_units_tables\\b_partial";
 const OTHER = "db\\other_tables\\complete";
-const partialBytes = () => dbBytes([["p1", "10"], ["p2", "20"]], 3);
+const partialBytes = () =>
+  dbBytes(
+    [
+      ["p1", "10"],
+      ["p2", "20"],
+    ],
+    3,
+  );
 const completeBytes = (key: string, val = "30") => dbBytes([[key, val]]);
 
 const setup = async () => {
@@ -61,7 +68,10 @@ const partialTaint: InputTaint = {
 const outputPackState = (context: ReturnType<typeof createFlowExecutionContext>) =>
   [...context.outputPackByPath.entries()].map(([packPath, files]) => [
     packPath,
-    files.map((file) => [file.name, file.buffer ? createHash("sha1").update(file.buffer).digest("hex") : file.schemaFields?.length]),
+    files.map((file) => [
+      file.name,
+      file.buffer ? createHash("sha1").update(file.buffer).digest("hex") : file.schemaFields?.length,
+    ]),
   ]);
 
 const changedColumnNodes = (tables: string) => [
@@ -193,7 +203,14 @@ describe("sinks refuse data derived from a partial table", () => {
           fileName: PARTIAL,
           sourceFile: { name: "source.pack", path: "source.pack" },
           outputFileName: PARTIAL,
-          table: { name: PARTIAL, readOnly: true, parseError: "Truncated", file_size: 3, start_pos: 0, buffer: rawBytes },
+          table: {
+            name: PARTIAL,
+            readOnly: true,
+            parseError: "Truncated",
+            file_size: 3,
+            start_pos: 0,
+            buffer: rawBytes,
+          },
         },
       ],
       sourceFiles: [],
@@ -247,7 +264,11 @@ describe("sinks refuse data derived from a partial table", () => {
 
 describe("single-node runs", () => {
   const sinkRequests = () => [
-    { nodeType: "savechanges", inputData: { type: "Text", text: "x" }, config: { packName: "ipc_text", openInWindows: false } },
+    {
+      nodeType: "savechanges",
+      inputData: { type: "Text", text: "x" },
+      config: { packName: "ipc_text", openInWindows: false },
+    },
     {
       nodeType: "savechanges",
       inputData: { type: "TableSelection", tables: [], sourceFiles: [], tableCount: 0 },
@@ -260,7 +281,11 @@ describe("single-node runs", () => {
     },
     {
       nodeType: "dumptotsv",
-      inputData: { type: "ChangedColumnSelection", adjustedInputData: { columns: [{ sourceTable: {} }] }, originalData: {} },
+      inputData: {
+        type: "ChangedColumnSelection",
+        adjustedInputData: { columns: [{ sourceTable: {} }] },
+        originalData: {},
+      },
       config: { filename: "ipc_dump" },
     },
   ];
@@ -386,10 +411,10 @@ describe("nodeExecutor.ts writes only through the guarded helpers", () => {
   });
 
   it.each([
-    ["a direct pack write", 'await writePack(files, packPath);'],
+    ["a direct pack write", "await writePack(files, packPath);"],
     ["fs.writeFileSync", 'import * as fs from "fs"; fs.writeFileSync(a, b);'],
     ["a dynamic import", 'const fsModule = await import("fs"); fsModule.mkdirSync(folder, { recursive: true });'],
-    ["a promises write", 'await fs.promises.writeFile(a, b);'],
+    ["a promises write", "await fs.promises.writeFile(a, b);"],
     ["a stream", "const stream = fs.createWriteStream(path);"],
     ["an aliased method", "const write = fs.writeFileSync; write(a, b);"],
     ["a destructured require", 'const { copyFileSync } = require("fs");'],

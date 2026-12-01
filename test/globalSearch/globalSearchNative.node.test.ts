@@ -63,7 +63,12 @@ export const definitions = {
       ["wide", "StringU16"],
     ]),
   ],
-  names_tables: [schemaVersion(0, [["id", "I32"], ["name", "StringU8", true]])],
+  names_tables: [
+    schemaVersion(0, [
+      ["id", "I32"],
+      ["name", "StringU8", true],
+    ]),
+  ],
 };
 
 const kindsRow = (
@@ -77,7 +82,18 @@ const kindsRow = (
   name: string,
   optional: string | null,
   wide: string | number[],
-) => [bool(flag), i16(small), i32(num), i64(big), f32(ratio), f64(precise), i32(colour), s8(name), opt(optional), s16(wide)];
+) => [
+  bool(flag),
+  i16(small),
+  i32(num),
+  i64(big),
+  f32(ratio),
+  f64(precise),
+  i32(colour),
+  s8(name),
+  opt(optional),
+  s16(wide),
+];
 
 const kindsTable = (extra: Buffer[][] = []) =>
   dbTable({
@@ -85,7 +101,18 @@ const kindsTable = (extra: Buffer[][] = []) =>
     rows: [
       kindsRow(false, 7, -3, 123n, 0.1, 2.0005, 0, "Needle in a haystack", null, "Wide NEEDLE"),
       kindsRow(true, -1, 1234567, -42n, 2.5, -0.0004, 65535, "", "", ""),
-      kindsRow(true, 0, 0, -1n, Number.NaN, Number.POSITIVE_INFINITY, -65536, "x", "needle optional", [0x61, 0xd800, 0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65]),
+      kindsRow(
+        true,
+        0,
+        0,
+        -1n,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        -65536,
+        "x",
+        "needle optional",
+        [0x61, 0xd800, 0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65],
+      ),
       kindsRow(false, 3, 4, 5n, 0.5, 1e21, 1, "needle NEEDLE needle", "y", "z"),
       ...extra,
     ],
@@ -97,11 +124,22 @@ const namesTable = (rows: Array<[number, string]>, head = true) =>
 const manyNames = (prefix: string, count: number): Array<[number, string]> =>
   Array.from({ length: count }, (_, i) => [i, `${prefix} needle ${i}`] as [number, string]);
 
-const text = (name: string, content: string | Buffer) => ({ name, buffer: Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8") });
+const text = (name: string, content: string | Buffer) => ({
+  name,
+  buffer: Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"),
+});
 const utf16 = (s: string) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, "utf16le")]);
 
 const rigidSmall = () => {
-  const parts: Buffer[] = [Buffer.alloc(3), Buffer.from("needle utf8 hit"), Buffer.alloc(2), Buffer.from("NEEDLE", "utf16le"), Buffer.from([7]), Buffer.from("needle", "utf16le"), Buffer.from("tail needle")];
+  const parts: Buffer[] = [
+    Buffer.alloc(3),
+    Buffer.from("needle utf8 hit"),
+    Buffer.alloc(2),
+    Buffer.from("NEEDLE", "utf16le"),
+    Buffer.from([7]),
+    Buffer.from("needle", "utf16le"),
+    Buffer.from("tail needle"),
+  ];
   return Buffer.concat(parts);
 };
 
@@ -131,7 +169,11 @@ beforeAll(async () => {
   const schemaPath = await installSchema(root, definitions);
   const dir = path.join(root, "mods");
   mkdirSync(dir, { recursive: true });
-  const writePack = async (folder: string, name: string, entries: Array<{ name: string; buffer: Buffer; is_compressed?: boolean }>) => {
+  const writePack = async (
+    folder: string,
+    name: string,
+    entries: Array<{ name: string; buffer: Buffer; is_compressed?: boolean }>,
+  ) => {
     mkdirSync(folder, { recursive: true });
     const file = path.join(folder, name);
     await writeRawPack(file, entries, metadata);
@@ -139,7 +181,10 @@ beforeAll(async () => {
   };
 
   const kinds = kindsTable();
-  const cut = namesTable([[1, "needle whole"], [2, "needle cut off"]]);
+  const cut = namesTable([
+    [1, "needle whole"],
+    [2, "needle cut off"],
+  ]);
   alpha = await writePack(dir, "alpha.pack", [
     { name: "db\\kinds_tables\\data__", buffer: kinds },
     { name: "db\\names_tables\\data__", buffer: namesTable(manyNames("alpha", 30)) },
@@ -148,13 +193,39 @@ beforeAll(async () => {
     { name: "db\\names_tables\\truncated__", buffer: cut.subarray(0, cut.length - 5) },
     { name: "db\\names_tables\\zero__", buffer: namesTable([]) },
     { name: "db\\ghost_tables\\data__", buffer: namesTable([[1, "ghost needle"]]) },
-    { name: "text\\db\\a.loc", buffer: locTable([["alpha_needle_key", "plain value"], ["other_key", "value with Needle"], ["both_needle", "needle too"], ["", "needle empty key"], ["lone", [0x61, 0xd800, 0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65]]]) },
+    {
+      name: "text\\db\\a.loc",
+      buffer: locTable([
+        ["alpha_needle_key", "plain value"],
+        ["other_key", "value with Needle"],
+        ["both_needle", "needle too"],
+        ["", "needle empty key"],
+        ["lone", [0x61, 0xd800, 0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65]],
+      ]),
+    },
     { name: "text\\db\\b.LOC", buffer: locTable([["upper_suffix_needle", "needle"]]) },
-    { name: "text\\localisation\\c.loc", buffer: locTable(Array.from({ length: 25 }, (_, i) => [`key_${i}`, `needle ${i}`] as [string, string])) },
-    { name: "script\\x.lua", buffer: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("first line\r\nsecond Needle line\r\nthird\rfourth needle needle\nlast needle", "utf8")]) },
-    { name: "script\\long.txt", buffer: Buffer.from(`${"a".repeat(500)} needle ${"b".repeat(500)}\n${"c".repeat(300)}needle\nneedle${"d".repeat(400)}\n`) },
+    {
+      name: "text\\localisation\\c.loc",
+      buffer: locTable(Array.from({ length: 25 }, (_, i) => [`key_${i}`, `needle ${i}`] as [string, string])),
+    },
+    {
+      name: "script\\x.lua",
+      buffer: Buffer.concat([
+        Buffer.from([0xef, 0xbb, 0xbf]),
+        Buffer.from("first line\r\nsecond Needle line\r\nthird\rfourth needle needle\nlast needle", "utf8"),
+      ]),
+    },
+    {
+      name: "script\\long.txt",
+      buffer: Buffer.from(
+        `${"a".repeat(500)} needle ${"b".repeat(500)}\n${"c".repeat(300)}needle\nneedle${"d".repeat(400)}\n`,
+      ),
+    },
     { name: "script\\utf16.xml", buffer: utf16("<a>needle\r\nNEEDLE \u00e9</a>") },
-    { name: "ui\\data.json", buffer: Buffer.from('{"k": "needle", "n": "K\u212a ss\u00df \u03a3\u03c3\u03c2 \u0130"}') },
+    {
+      name: "ui\\data.json",
+      buffer: Buffer.from('{"k": "needle", "n": "K\u212a ss\u00df \u03a3\u03c3\u03c2 \u0130"}'),
+    },
     { name: "whmmflows\\f.anything", buffer: Buffer.from("flow needle") },
     { name: "whmm\\load_order.whmm", buffer: Buffer.from("needle rule") },
     { name: "script\\huge.lua", buffer: Buffer.from(`${"-- needle\n".repeat(300)}`) },
@@ -186,13 +257,27 @@ beforeAll(async () => {
     text("UI\\Mixed.TXT", "Needle in mixed case path"),
   ]);
   const tables = [
-    cacheTable("db\\units_tables\\data__", [field("key", "StringU8", true), field("title", "StringU16"), field("note", "OptionalStringU8"), field("cost", "I32"), field("on", "Boolean")], [
-      ["needle_unit", "Needle Title", "a note", 10, 1],
-      ["other", "plain", null, 20, 0],
-      ["NEEDLE_UPPER", "needle", "needle", 30, 1],
-      ["k4", "\u0130stanbul needle", "", 40, 0],
-    ]),
-    cacheTable("db\\zzz_tables\\data__", [field("name", "StringU8")], Array.from({ length: 40 }, (_, i) => [`zzz needle ${i}`])),
+    cacheTable(
+      "db\\units_tables\\data__",
+      [
+        field("key", "StringU8", true),
+        field("title", "StringU16"),
+        field("note", "OptionalStringU8"),
+        field("cost", "I32"),
+        field("on", "Boolean"),
+      ],
+      [
+        ["needle_unit", "Needle Title", "a note", 10, 1],
+        ["other", "plain", null, 20, 0],
+        ["NEEDLE_UPPER", "needle", "needle", 30, 1],
+        ["k4", "\u0130stanbul needle", "", 40, 0],
+      ],
+    ),
+    cacheTable(
+      "db\\zzz_tables\\data__",
+      [field("name", "StringU8")],
+      Array.from({ length: 40 }, (_, i) => [`zzz needle ${i}`]),
+    ),
     cacheTable("unusedtables\\ignored_tables\\data__", [field("name", "StringU8")], [["needle in unusedtables"]]),
   ];
   const wdbcBytes = buildTs(tables, { ...identity, dbPackPath: path.join(data, "db.pack") });
@@ -203,12 +288,26 @@ beforeAll(async () => {
     ["no_label", "needle without a source", undefined, undefined],
     ["bare_label", "needle bare", "label_without_separator", 3],
     ["bom_value", "\ufeffneedle bom", `${vanillaA}\0text\\db\\a.loc`, 4],
-    ...Array.from({ length: 30 }, (_, i): [string, string, string, number] => [`many_${String(i).padStart(3, "0")}`, `needle ${i}`, `${vanillaA}\0text\\db\\many.loc`, 10 + i]),
+    ...Array.from({ length: 30 }, (_, i): [string, string, string, number] => [
+      `many_${String(i).padStart(3, "0")}`,
+      `needle ${i}`,
+      `${vanillaA}\0text\\db\\many.loc`,
+      10 + i,
+    ]),
   ];
   const wlccBytes = buildVanillaLocCacheBytes(locEntries);
   const wvpiBytes = buildIndexBytes(
     [
-      { packName: "vanilla_a.pack", fileNames: ["script\\a.lua", "script\\shared.lua", "ui\\readme.txt", "models\\v.rigid_model_v2", "data\\skipped.bin"] },
+      {
+        packName: "vanilla_a.pack",
+        fileNames: [
+          "script\\a.lua",
+          "script\\shared.lua",
+          "ui\\readme.txt",
+          "models\\v.rigid_model_v2",
+          "data\\skipped.bin",
+        ],
+      },
       { packName: "vanilla_b.pack", fileNames: ["script\\shared.lua", "script\\b.lua", "UI\\Mixed.TXT"] },
     ],
     indexIdentity,
@@ -220,7 +319,11 @@ beforeAll(async () => {
     wdbc: { path: writeWorldFile(root, "vanilla-db-cache-wh3.bin", wdbcBytes), bytes: wdbcBytes },
     wlcc: { path: writeWorldFile(root, "vanilla-loc-cache-wh3.bin", wlccBytes), bytes: wlccBytes },
     // the file the store writes is zstd of the encoded index; the TypeScript reader is given the decoded bytes
-    wvpi: { path: writeWorldFile(root, "vanilla-pack-index-wh3.bin", await compress(wvpiBytes)), bytes: wvpiBytes, identity: indexIdentity },
+    wvpi: {
+      path: writeWorldFile(root, "vanilla-pack-index-wh3.bin", await compress(wvpiBytes)),
+      bytes: wvpiBytes,
+      identity: indexIdentity,
+    },
     mods: [alpha, beta],
   };
 });
@@ -242,7 +345,7 @@ const golden: Record<string, unknown> = JSON.parse(readFileSync(GOLDEN_FILE, "ut
 
 const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
 /** The temp folder of this run becomes `<root>`, so the golden does not depend on where the test ran. */
-const normalise = <T,>(value: T): T => {
+const normalise = <T>(value: T): T => {
   if (typeof value === "string") {
     const text = value.startsWith(root) ? `<root>${value.slice(root.length).replaceAll("/", "\\")}` : value;
     return text.replaceAll(root, "<root>") as T;
@@ -300,46 +403,50 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
     expect(response.skippedFiles.map((s) => s.reason).sort()).toEqual(["unreadable"]);
   });
 
-  it("matches the golden for literal and regex queries, with and without the case flag", { timeout: 120_000 }, async () => {
-    const queries: Array<[string, boolean]> = [
-      ["needle", false],
-      ["NEEDLE", false],
-      ["Needle", true],
-      ["needle in", false],
-      ["ne+dle", true],
-      ["^needle", true],
-      ["needle$", true],
-      ["\\bneedle\\b", true],
-      ["n.e", true],
-      ["[A-C]+\\d*", true],
-      ["(Wide|NEEDLE) \\w+", true],
-      ["needle|haystack", true],
-      ["^$", true],
-      ["x*", true],
-      ["\\s+", true],
-      ["n\u00e9edle", false],
-      ["\u20ac", false],
-      ["\u212a", false], // Kelvin
-      ["k", false],
-      ["ss", false],
-      ["\u00df", false],
-      ["\u03c3", false],
-      ["\u03a3", false],
-      ["\u0130", false],
-      ["i", false],
-      ["0.100", false],
-      ["NaN", false],
-      ["Infinity", false],
-      ["-65536", false],
-      ["1e+21", false],
-      ["-0.000", false],
-    ];
-    for (const [query, regex] of queries) {
-      for (const caseSensitive of [false, true]) {
-        await expectGolden(request({ query, regex, caseSensitive }), `${query} regex=${regex} cs=${caseSensitive}`);
+  it(
+    "matches the golden for literal and regex queries, with and without the case flag",
+    { timeout: 120_000 },
+    async () => {
+      const queries: Array<[string, boolean]> = [
+        ["needle", false],
+        ["NEEDLE", false],
+        ["Needle", true],
+        ["needle in", false],
+        ["ne+dle", true],
+        ["^needle", true],
+        ["needle$", true],
+        ["\\bneedle\\b", true],
+        ["n.e", true],
+        ["[A-C]+\\d*", true],
+        ["(Wide|NEEDLE) \\w+", true],
+        ["needle|haystack", true],
+        ["^$", true],
+        ["x*", true],
+        ["\\s+", true],
+        ["n\u00e9edle", false],
+        ["\u20ac", false],
+        ["\u212a", false], // Kelvin
+        ["k", false],
+        ["ss", false],
+        ["\u00df", false],
+        ["\u03c3", false],
+        ["\u03a3", false],
+        ["\u0130", false],
+        ["i", false],
+        ["0.100", false],
+        ["NaN", false],
+        ["Infinity", false],
+        ["-65536", false],
+        ["1e+21", false],
+        ["-0.000", false],
+      ];
+      for (const [query, regex] of queries) {
+        for (const caseSensitive of [false, true]) {
+          await expectGolden(request({ query, regex, caseSensitive }), `${query} regex=${regex} cs=${caseSensitive}`);
+        }
       }
-    }
-  });
+    },
+  );
 
   it("matches the golden for each kind on its own and for each loc search side", async () => {
     for (const kind of ["db", "loc", "text", "rigidModel"] as const) {
@@ -348,7 +455,10 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
     }
     for (const locSearchIn of ["keys", "values", "both"] as const) {
       await expectGolden(request({ locSearchIn }), `loc ${locSearchIn}`);
-      await expectGolden(request({ locSearchIn, kinds: { db: false, loc: true, text: false, rigidModel: false } }), `loc only ${locSearchIn}`);
+      await expectGolden(
+        request({ locSearchIn, kinds: { db: false, loc: true, text: false, rigidModel: false } }),
+        `loc only ${locSearchIn}`,
+      );
     }
   });
 
@@ -356,7 +466,10 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
     const sets: GlobalSearchRequest["sources"][] = [
       [{ kind: "vanilla" }],
       [{ kind: "pack", path: alpha }],
-      [{ kind: "pack", path: beta }, { kind: "pack", path: alpha }],
+      [
+        { kind: "pack", path: beta },
+        { kind: "pack", path: alpha },
+      ],
       [{ kind: "openPacks" }, { kind: "vanilla" }],
       [{ kind: "allMods" }, { kind: "allMods" }],
     ];
@@ -389,7 +502,16 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
   });
 
   it("reports queries that cannot run", async () => {
-    for (const [query, regex] of [["", false], ["", true], ["(", true], ["a".repeat(513), false], ["a".repeat(513), true], ["a".repeat(512), false], ["[", true], ["a{2,1}", true]] as const) {
+    for (const [query, regex] of [
+      ["", false],
+      ["", true],
+      ["(", true],
+      ["a".repeat(513), false],
+      ["a".repeat(513), true],
+      ["a".repeat(512), false],
+      ["[", true],
+      ["a{2,1}", true],
+    ] as const) {
       await expectGolden(request({ query, regex }), `unrunnable ${query.length}:${query.slice(0, 20)} regex=${regex}`);
     }
   });
@@ -397,9 +519,22 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
   it("a missing pack and a file that is not a pack only warn", async () => {
     const missing = path.join(root, "mods", "missing.pack");
     const notAPack = writeWorldFile(root, "mods/garbage.pack", Buffer.from("this is not a pack file"));
-    const response = await expectGolden(request({ sources: [{ kind: "pack", path: missing }, { kind: "pack", path: notAPack }, { kind: "pack", path: beta }] }), "missing and garbage packs");
+    const response = await expectGolden(
+      request({
+        sources: [
+          { kind: "pack", path: missing },
+          { kind: "pack", path: notAPack },
+          { kind: "pack", path: beta },
+        ],
+      }),
+      "missing and garbage packs",
+    );
     // the message of a missing file is Node's wording (ENOENT: ...) on the Rust side too
-    expect(response.warnings.some((w) => /missing\.pack: could not read pack \(ENOENT: no such file or directory, open '.*missing\.pack'\)\./.test(w))).toBe(true);
+    expect(
+      response.warnings.some((w) =>
+        /missing\.pack: could not read pack \(ENOENT: no such file or directory, open '.*missing\.pack'\)\./.test(w),
+      ),
+    ).toBe(true);
   });
 
   it("reports missing vanilla sources with the usual warnings", async () => {
@@ -411,7 +546,10 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
   });
 
   it("splits long result lists into batches of at most 200 that concatenate to the results", async () => {
-    const rust = await runRust(world, request({ query: "e", maxResults: 100000, maxResultsPerTarget: 100000, maxResultsPerFile: 100000 }));
+    const rust = await runRust(
+      world,
+      request({ query: "e", maxResults: 100000, maxResultsPerTarget: 100000, maxResultsPerFile: 100000 }),
+    );
     expect(rust.response.results.length).toBeGreaterThan(200);
     expect(rust.batches.every((b) => b.length <= 200)).toBe(true);
     expect(rust.batches.length).toBeGreaterThan(1);
@@ -419,20 +557,54 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
   });
 
   it("rigid model windows: small windows and overlaps match the golden", async () => {
-    const buffers = [rigidSmall(), Buffer.concat([Buffer.alloc(37, 0x2e), Buffer.from("needle"), Buffer.alloc(9, 0xc3), Buffer.from("NEEDLE", "utf16le"), Buffer.from("\u00e9\u00e9needle")])];
+    const buffers = [
+      rigidSmall(),
+      Buffer.concat([
+        Buffer.alloc(37, 0x2e),
+        Buffer.from("needle"),
+        Buffer.alloc(9, 0xc3),
+        Buffer.from("NEEDLE", "utf16le"),
+        Buffer.from("\u00e9\u00e9needle"),
+      ]),
+    ];
     const dir = path.join(root, "windows");
     mkdirSync(dir, { recursive: true });
     for (const [index, buffer] of buffers.entries()) {
       const file = path.join(dir, `w${index}.pack`);
       await writeRawPack(file, [{ name: "models\\w.rigid_model_v2", buffer }], metadata);
-      for (const [chunkBytes, overlapBytes] of [[8, 0], [8, 3], [16, 8], [20, 6], [33, 12], [64, 64], [1, 0]]) {
-        for (const [query, regex, caseSensitive] of [["needle", false, false], ["needle", false, true], ["^.", true, false], ["e$", true, false], ["n.?e", true, true]] as const) {
+      for (const [chunkBytes, overlapBytes] of [
+        [8, 0],
+        [8, 3],
+        [16, 8],
+        [20, 6],
+        [33, 12],
+        [64, 64],
+        [1, 0],
+      ]) {
+        for (const [query, regex, caseSensitive] of [
+          ["needle", false, false],
+          ["needle", false, true],
+          ["^.", true, false],
+          ["e$", true, false],
+          ["n.?e", true, true],
+        ] as const) {
           const rust = await runRust(
             { ...world, mods: [file] },
-            request({ query, regex, caseSensitive, kinds: { db: false, loc: false, text: false, rigidModel: true }, sources: [{ kind: "pack", path: file }], maxResultsPerFile: 50, maxResultsPerTarget: 1000 }),
+            request({
+              query,
+              regex,
+              caseSensitive,
+              kinds: { db: false, loc: false, text: false, rigidModel: true },
+              sources: [{ kind: "pack", path: file }],
+              maxResultsPerFile: 50,
+              maxResultsPerTarget: 1000,
+            }),
             { extra: { byteScanChunkBytes: chunkBytes, byteScanOverlapBytes: overlapBytes } },
           );
-          checkGolden(`window ${query} regex=${regex} cs=${caseSensitive} chunk=${chunkBytes} overlap=${overlapBytes} buffer=${index}`, snapshot(wire(rust.response)));
+          checkGolden(
+            `window ${query} regex=${regex} cs=${caseSensitive} chunk=${chunkBytes} overlap=${overlapBytes} buffer=${index}`,
+            snapshot(wire(rust.response)),
+          );
         }
       }
     }
@@ -440,14 +612,27 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
 
   describe("the rigid model scanner", () => {
     let counter = 0;
-    const scan = async (buffer: Buffer, query: string, options: { regex?: boolean; chunkBytes?: number; overlapBytes?: number; max?: number } = {}) => {
+    const scan = async (
+      buffer: Buffer,
+      query: string,
+      options: { regex?: boolean; chunkBytes?: number; overlapBytes?: number; max?: number } = {},
+    ) => {
       const file = path.join(root, "scan", `s${counter++}.pack`);
       mkdirSync(path.dirname(file), { recursive: true });
       await writeRawPack(file, [{ name: "models\\s.rigid_model_v2", buffer }], metadata);
       const rust = await runRust(
         { ...world, mods: [file] },
-        request({ query, regex: options.regex ?? false, caseSensitive: true, kinds: { db: false, loc: false, text: false, rigidModel: true }, sources: [{ kind: "pack", path: file }], maxResultsPerFile: options.max ?? 50 }),
-        { extra: { byteScanChunkBytes: options.chunkBytes ?? null, byteScanOverlapBytes: options.overlapBytes ?? null } },
+        request({
+          query,
+          regex: options.regex ?? false,
+          caseSensitive: true,
+          kinds: { db: false, loc: false, text: false, rigidModel: true },
+          sources: [{ kind: "pack", path: file }],
+          maxResultsPerFile: options.max ?? 50,
+        }),
+        {
+          extra: { byteScanChunkBytes: options.chunkBytes ?? null, byteScanOverlapBytes: options.overlapBytes ?? null },
+        },
       );
       const hits = rust.response.results as unknown as Array<{ encoding: string; offset: number }>;
       return { hits, truncated: rust.response.truncated };
@@ -511,147 +696,308 @@ describe.skipIf(!binding)("Rust global_search against the golden", () => {
   });
 });
 
-describe.skipIf(!binding)("intentional differences from the retired TypeScript engine (the TypeScript values are in the comments)", () => {
-  const onePack = async (name: string, entries: Array<{ name: string; buffer: Buffer }>) => {
-    const file = path.join(root, "diff", name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    await writeRawPack(file, entries, metadata);
-    return file;
-  };
-  const only = (file: string, query: string, kinds: Partial<GlobalSearchRequest["kinds"]> = { db: true }): GlobalSearchRequest =>
-    request({ query, caseSensitive: true, kinds: { db: false, loc: false, text: false, rigidModel: false, ...kinds }, sources: [{ kind: "pack", path: file }] });
+describe.skipIf(!binding)(
+  "intentional differences from the retired TypeScript engine (the TypeScript values are in the comments)",
+  () => {
+    const onePack = async (name: string, entries: Array<{ name: string; buffer: Buffer }>) => {
+      const file = path.join(root, "diff", name);
+      mkdirSync(path.dirname(file), { recursive: true });
+      await writeRawPack(file, entries, metadata);
+      return file;
+    };
+    const only = (
+      file: string,
+      query: string,
+      kinds: Partial<GlobalSearchRequest["kinds"]> = { db: true },
+    ): GlobalSearchRequest =>
+      request({
+        query,
+        caseSensitive: true,
+        kinds: { db: false, loc: false, text: false, rigidModel: false, ...kinds },
+        sources: [{ kind: "pack", path: file }],
+      });
 
-  it("Rust searches the DB tables of a pack (the TypeScript pack read never set tableSchema and skipped them all)", async () => {
-    const file = await onePack("schema.pack", [{ name: "db\\names_tables\\data__", buffer: namesTable([[1, "needle"]]) }]);
-    const req = only(file, "needle");
-    // TypeScript: 0 DB results and the warning "schema.pack: 1 DB table(s) skipped (no schema)."
-    const rust = await runRust({ ...world, mods: [file] }, req);
-    expect(rust.response.counts.db).toBe(1);
-  });
-
-  it("StringU8 is strict UTF-8 in Rust where the legacy parser decoded ascii", async () => {
-    const file = await onePack("utf8.pack", [{ name: "db\\names_tables\\data__", buffer: namesTable([[1, "caf\u00e9 needle"]]) }]);
-    const req = only(file, "needle");
-    const rust = await runRust({ ...world, mods: [file] }, req);
-    const rustDb = rust.response.results[0] as { value: string; matchStart: number };
-    // TypeScript (Node's ascii decoding clears the high bit of the two UTF-8 bytes of \u00e9, C3 A9 becomes "C)"):
-    // value "cafC) needle" and a matchStart one higher
-    expect(rustDb.value).toBe("caf\u00e9 needle");
-    expect(rustDb.matchStart).toBe(5);
-  });
-
-  it("I64 keeps its exact value in Rust", async () => {
-    const file = await onePack("i64.pack", [{ name: "db\\kinds_tables\\data__", buffer: dbTable({ head: [versionBlock(0)], rows: [kindsRow(true, 1, 1, 9007199254740993n, 1, 1, 1, "a", null, "b")] }) }]);
-    const req = only(file, "90071992547409", false as never);
-    const rust = await runRust({ ...world, mods: [file] }, { ...req, caseSensitive: true, kinds: { db: true, loc: false, text: false, rigidModel: false } });
-    // TypeScript went through Number: "9007199254740992"
-    expect((rust.response.results[0] as { value: string }).value).toBe("9007199254740993");
-  });
-
-  it("an invalid Boolean flag or optional string flag stops that table's cells in Rust", async () => {
-    // TypeScript keeps reading with the odd flag; the exact codec rejects it and the cells before it are kept
-    const rows = dbTable({ head: [versionBlock(0)], rows: [kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle first", null, "w"), [Buffer.from([2]), ...kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle second", null, "w").slice(1)]] });
-    const file = await onePack("flag.pack", [{ name: "db\\kinds_tables\\data__", buffer: rows }]);
-    const req = { ...only(file, "needle"), kinds: { db: true, loc: false, text: false, rigidModel: false } };
-    const rust = await runRust({ ...world, mods: [file] }, req);
-    // TypeScript counted 2
-    expect(rust.response.counts.db).toBe(1);
-  });
-
-  it("regress folds the long s and the dotless i in a case-insensitive regex, V8 does not", async () => {
-    const file = await onePack("fold.pack", [{ name: "script\\a.txt", buffer: Buffer.from("\u017f \u0131") }]);
-    for (const [query, expected] of [["s", 1], ["i", 1]] as const) {
-      const req = request({ query, regex: true, caseSensitive: false, kinds: { db: false, loc: false, text: true, rigidModel: false }, sources: [{ kind: "pack", path: file }] });
+    it("Rust searches the DB tables of a pack (the TypeScript pack read never set tableSchema and skipped them all)", async () => {
+      const file = await onePack("schema.pack", [
+        { name: "db\\names_tables\\data__", buffer: namesTable([[1, "needle"]]) },
+      ]);
+      const req = only(file, "needle");
+      // TypeScript: 0 DB results and the warning "schema.pack: 1 DB table(s) skipped (no schema)."
       const rust = await runRust({ ...world, mods: [file] }, req);
-      // V8 (the TypeScript engine) found 0 in both cases
-      expect(rust.response.counts.text, `rust ${query}`).toBe(expected);
-    }
-    // literal queries are exact, as they were in TypeScript
-    for (const query of ["s", "i"]) {
-      await expectGolden(request({ query, kinds: { db: false, loc: false, text: true, rigidModel: false }, sources: [{ kind: "pack", path: file }] }), `literal ${query}`);
-    }
-  });
-});
+      expect(rust.response.counts.db).toBe(1);
+    });
+
+    it("StringU8 is strict UTF-8 in Rust where the legacy parser decoded ascii", async () => {
+      const file = await onePack("utf8.pack", [
+        { name: "db\\names_tables\\data__", buffer: namesTable([[1, "caf\u00e9 needle"]]) },
+      ]);
+      const req = only(file, "needle");
+      const rust = await runRust({ ...world, mods: [file] }, req);
+      const rustDb = rust.response.results[0] as { value: string; matchStart: number };
+      // TypeScript (Node's ascii decoding clears the high bit of the two UTF-8 bytes of \u00e9, C3 A9 becomes "C)"):
+      // value "cafC) needle" and a matchStart one higher
+      expect(rustDb.value).toBe("caf\u00e9 needle");
+      expect(rustDb.matchStart).toBe(5);
+    });
+
+    it("I64 keeps its exact value in Rust", async () => {
+      const file = await onePack("i64.pack", [
+        {
+          name: "db\\kinds_tables\\data__",
+          buffer: dbTable({
+            head: [versionBlock(0)],
+            rows: [kindsRow(true, 1, 1, 9007199254740993n, 1, 1, 1, "a", null, "b")],
+          }),
+        },
+      ]);
+      const req = only(file, "90071992547409", false as never);
+      const rust = await runRust(
+        { ...world, mods: [file] },
+        { ...req, caseSensitive: true, kinds: { db: true, loc: false, text: false, rigidModel: false } },
+      );
+      // TypeScript went through Number: "9007199254740992"
+      expect((rust.response.results[0] as { value: string }).value).toBe("9007199254740993");
+    });
+
+    it("an invalid Boolean flag or optional string flag stops that table's cells in Rust", async () => {
+      // TypeScript keeps reading with the odd flag; the exact codec rejects it and the cells before it are kept
+      const rows = dbTable({
+        head: [versionBlock(0)],
+        rows: [
+          kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle first", null, "w"),
+          [Buffer.from([2]), ...kindsRow(true, 1, 1, 1n, 1, 1, 1, "needle second", null, "w").slice(1)],
+        ],
+      });
+      const file = await onePack("flag.pack", [{ name: "db\\kinds_tables\\data__", buffer: rows }]);
+      const req = { ...only(file, "needle"), kinds: { db: true, loc: false, text: false, rigidModel: false } };
+      const rust = await runRust({ ...world, mods: [file] }, req);
+      // TypeScript counted 2
+      expect(rust.response.counts.db).toBe(1);
+    });
+
+    it("regress folds the long s and the dotless i in a case-insensitive regex, V8 does not", async () => {
+      const file = await onePack("fold.pack", [{ name: "script\\a.txt", buffer: Buffer.from("\u017f \u0131") }]);
+      for (const [query, expected] of [
+        ["s", 1],
+        ["i", 1],
+      ] as const) {
+        const req = request({
+          query,
+          regex: true,
+          caseSensitive: false,
+          kinds: { db: false, loc: false, text: true, rigidModel: false },
+          sources: [{ kind: "pack", path: file }],
+        });
+        const rust = await runRust({ ...world, mods: [file] }, req);
+        // V8 (the TypeScript engine) found 0 in both cases
+        expect(rust.response.counts.text, `rust ${query}`).toBe(expected);
+      }
+      // literal queries are exact, as they were in TypeScript
+      for (const query of ["s", "i"]) {
+        await expectGolden(
+          request({
+            query,
+            kinds: { db: false, loc: false, text: true, rigidModel: false },
+            sources: [{ kind: "pack", path: file }],
+          }),
+          `literal ${query}`,
+        );
+      }
+    });
+  },
+);
 
 describe.skipIf(!binding)("seeded fuzz: random packs and requests", () => {
   const FROZEN_SEEDS = 150;
   const iterations = Number(process.env.WHMM_FUZZ_ITERATIONS ?? FROZEN_SEEDS);
-  const allTokens = ["needle", "Needle", "NEEDLE", "ne", "dle", "K", "\u212a", "\u00df", "ss", "\u03a3", "\u03c3", "\u03c2", "\u0130", "i", "x", "y", "  ", "\n", "\r\n", "\r", "\u00e9", "\u{1f600}", "e\u0301", "-", "9", "/"];
+  const allTokens = [
+    "needle",
+    "Needle",
+    "NEEDLE",
+    "ne",
+    "dle",
+    "K",
+    "\u212a",
+    "\u00df",
+    "ss",
+    "\u03a3",
+    "\u03c3",
+    "\u03c2",
+    "\u0130",
+    "i",
+    "x",
+    "y",
+    "  ",
+    "\n",
+    "\r\n",
+    "\r",
+    "\u00e9",
+    "\u{1f600}",
+    "e\u0301",
+    "-",
+    "9",
+    "/",
+  ];
   // regress folds U+212A (and U+017F, U+0131, U+2126, U+212B ...) in case-insensitive classes and V8 does not; keep those out
   // of the content of case-insensitive regex runs (pinned in the intentional differences below)
   const asciiTokens = ["needle", "Needle", "NEEDLE", "ne", "dle", "K", "ss", "i", "x", "y", " ", "-", "9", "/"];
-  const regexes = ["ne+dle", "^needle", "needle$", "\\bneedle\\b", "n.e", "[A-C]+", "(x|y)+", "x*", "\\s+", "\\d", "needle|NEEDLE", "^$", "^.", ".$", "[^a-z]", "(?:ne)+dle", "n(?=e)", "(?<!x)e", "e{2}", "\\w+ \\w+"];
+  const regexes = [
+    "ne+dle",
+    "^needle",
+    "needle$",
+    "\\bneedle\\b",
+    "n.e",
+    "[A-C]+",
+    "(x|y)+",
+    "x*",
+    "\\s+",
+    "\\d",
+    "needle|NEEDLE",
+    "^$",
+    "^.",
+    ".$",
+    "[^a-z]",
+    "(?:ne)+dle",
+    "n(?=e)",
+    "(?<!x)e",
+    "e{2}",
+    "\\w+ \\w+",
+  ];
 
-  it("matches the golden digest of every seed (the TypeScript engine agreed on all of them)", { timeout: 600_000 }, async () => {
-    const { prng } = await import("../helpers/vanillaPackCacheFixtures");
-    const random = prng(20261124);
-    const int = (n: number) => Math.floor(random() * n);
-    const pick = <T,>(list: T[]) => list[int(list.length)];
-    const words = (list: string[], count: number) => Array.from({ length: count }, () => pick(list)).join("");
-    const dir = path.join(root, "fuzz");
-    mkdirSync(dir, { recursive: true });
-    for (let iteration = 0; iteration < iterations; iteration++) {
-      const regex = random() < 0.4;
-      const caseSensitive = random() < 0.5;
-      const tokens = regex && !caseSensitive ? allTokens.filter((t) => t !== "\u212a") : allTokens;
-      const entries: Array<{ name: string; buffer: Buffer; is_compressed?: boolean }> = [];
-      const fileCount = 1 + int(5);
-      for (let f = 0; f < fileCount; f++) {
-        const kind = int(6);
-        if (kind === 0) {
-          entries.push({ name: `db\\names_tables\\t${f}`, buffer: namesTable(Array.from({ length: int(12) }, (_, i) => [i, words(asciiTokens, 1 + int(5))] as [number, string]), random() < 0.5) });
-        } else if (kind === 1) {
-          entries.push({ name: `db\\kinds_tables\\t${f}`, buffer: dbTable({ head: random() < 0.5 ? [versionBlock(0)] : [], rows: Array.from({ length: int(5) }, () => kindsRow(random() < 0.5, int(100) - 50, int(1000) - 500, BigInt(int(1000) - 500), int(100) / 8, int(1000) / 16, int(5) - 2, words(asciiTokens, int(4)), random() < 0.3 ? null : words(asciiTokens, int(3)), words(tokens, int(4)))) }) });
-        } else if (kind === 2) {
-          entries.push({ name: `text\\db\\l${f}.loc`, buffer: locTable(Array.from({ length: int(12) }, (_, i) => [random() < 0.1 ? "" : words(tokens, 1 + int(3)), words(tokens, int(6))] as [string, string])) });
-        } else if (kind === 3) {
-          const content = words(tokens, int(60));
-          const buffer = random() < 0.25 ? Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(content, "utf16le")]) : random() < 0.25 ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(content)]) : Buffer.from(content);
-          entries.push({ name: `${pick(["script", "ui", "text"])}\\f${f}.${pick(["lua", "txt", "xml", "json", "md", "wsmodel"])}`, buffer });
-        } else if (kind === 4) {
-          const parts: Buffer[] = [];
-          for (let p = int(8); p >= 0; p--) {
-            const piece = words(asciiTokens, 1 + int(3));
-            parts.push(Buffer.alloc(int(6), 0x2e), random() < 0.5 ? Buffer.from(piece) : Buffer.from(piece, "utf16le"));
+  it(
+    "matches the golden digest of every seed (the TypeScript engine agreed on all of them)",
+    { timeout: 600_000 },
+    async () => {
+      const { prng } = await import("../helpers/vanillaPackCacheFixtures");
+      const random = prng(20261124);
+      const int = (n: number) => Math.floor(random() * n);
+      const pick = <T>(list: T[]) => list[int(list.length)];
+      const words = (list: string[], count: number) => Array.from({ length: count }, () => pick(list)).join("");
+      const dir = path.join(root, "fuzz");
+      mkdirSync(dir, { recursive: true });
+      for (let iteration = 0; iteration < iterations; iteration++) {
+        const regex = random() < 0.4;
+        const caseSensitive = random() < 0.5;
+        const tokens = regex && !caseSensitive ? allTokens.filter((t) => t !== "\u212a") : allTokens;
+        const entries: Array<{ name: string; buffer: Buffer; is_compressed?: boolean }> = [];
+        const fileCount = 1 + int(5);
+        for (let f = 0; f < fileCount; f++) {
+          const kind = int(6);
+          if (kind === 0) {
+            entries.push({
+              name: `db\\names_tables\\t${f}`,
+              buffer: namesTable(
+                Array.from({ length: int(12) }, (_, i) => [i, words(asciiTokens, 1 + int(5))] as [number, string]),
+                random() < 0.5,
+              ),
+            });
+          } else if (kind === 1) {
+            entries.push({
+              name: `db\\kinds_tables\\t${f}`,
+              buffer: dbTable({
+                head: random() < 0.5 ? [versionBlock(0)] : [],
+                rows: Array.from({ length: int(5) }, () =>
+                  kindsRow(
+                    random() < 0.5,
+                    int(100) - 50,
+                    int(1000) - 500,
+                    BigInt(int(1000) - 500),
+                    int(100) / 8,
+                    int(1000) / 16,
+                    int(5) - 2,
+                    words(asciiTokens, int(4)),
+                    random() < 0.3 ? null : words(asciiTokens, int(3)),
+                    words(tokens, int(4)),
+                  ),
+                ),
+              }),
+            });
+          } else if (kind === 2) {
+            entries.push({
+              name: `text\\db\\l${f}.loc`,
+              buffer: locTable(
+                Array.from(
+                  { length: int(12) },
+                  (_, i) =>
+                    [random() < 0.1 ? "" : words(tokens, 1 + int(3)), words(tokens, int(6))] as [string, string],
+                ),
+              ),
+            });
+          } else if (kind === 3) {
+            const content = words(tokens, int(60));
+            const buffer =
+              random() < 0.25
+                ? Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(content, "utf16le")])
+                : random() < 0.25
+                  ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(content)])
+                  : Buffer.from(content);
+            entries.push({
+              name: `${pick(["script", "ui", "text"])}\\f${f}.${pick(["lua", "txt", "xml", "json", "md", "wsmodel"])}`,
+              buffer,
+            });
+          } else if (kind === 4) {
+            const parts: Buffer[] = [];
+            for (let p = int(8); p >= 0; p--) {
+              const piece = words(asciiTokens, 1 + int(3));
+              parts.push(
+                Buffer.alloc(int(6), 0x2e),
+                random() < 0.5 ? Buffer.from(piece) : Buffer.from(piece, "utf16le"),
+              );
+            }
+            entries.push({ name: `models\\r${f}.rigid_model_v2`, buffer: Buffer.concat(parts) });
+          } else {
+            entries.push({ name: `other\\f${f}.bin`, buffer: Buffer.from(words(tokens, 5)) });
           }
-          entries.push({ name: `models\\r${f}.rigid_model_v2`, buffer: Buffer.concat(parts) });
-        } else {
-          entries.push({ name: `other\\f${f}.bin`, buffer: Buffer.from(words(tokens, 5)) });
+        }
+        // duplicate names are legal in a pack and exercise the file keys
+        if (random() < 0.15 && entries.length > 0) entries.push({ ...entries[0] });
+        const file = path.join(dir, `p${iteration}.pack`);
+        await writeRawPack(file, entries, metadata);
+
+        const query = regex
+          ? pick(regexes)
+          : random() < 0.5
+            ? pick(tokens.filter((t) => t.trim() !== ""))
+            : words(tokens, 1 + int(2));
+        const kinds = { db: random() < 0.7, loc: random() < 0.7, text: random() < 0.7, rigidModel: random() < 0.6 };
+        const limit = <T>(values: T[]) => (random() < 0.5 ? {} : values[int(values.length)]);
+        const req: GlobalSearchRequest = {
+          searchId: `fuzz-${iteration}`,
+          query,
+          regex,
+          caseSensitive,
+          kinds,
+          sources:
+            random() < 0.3 ? [{ kind: "vanilla" }, { kind: "pack", path: file }] : [{ kind: "pack", path: file }],
+          locSearchIn: pick(["keys", "values", "both"] as const),
+          ...(limit([
+            { maxResultsPerFile: 1 },
+            { maxResultsPerFile: 3 },
+            { maxResultsPerTarget: 4 },
+            { maxResults: 5 },
+            { maxResultsPerFile: 0 },
+          ]) as Partial<GlobalSearchRequest>),
+          ...(random() < 0.1 ? { maxFileBytes: 20 } : {}),
+        };
+        const rust = await runRust({ ...world, mods: [...world.mods, file] }, req);
+        const rustWire = wire(rust.response);
+        expect(flatten(rust.batches), `fuzz #${iteration} batches`).toEqual(rustWire.results);
+        expect(rustWire.success, `fuzz #${iteration}`).toBe(true);
+        // seeds beyond the frozen ones (WHMM_FUZZ_ITERATIONS) only have to run
+        if (iteration >= FROZEN_SEEDS) continue;
+        const normalised = normalise(rustWire);
+        try {
+          checkGolden(`fuzz ${iteration}`, {
+            count: normalised.results.length,
+            counts: normalised.counts,
+            truncated: normalised.truncated,
+            sha256: sha256(JSON.stringify(normalised)),
+          });
+        } catch (error) {
+          (error as Error).message += `\nrequest ${JSON.stringify(req)}`;
+          throw error;
         }
       }
-      // duplicate names are legal in a pack and exercise the file keys
-      if (random() < 0.15 && entries.length > 0) entries.push({ ...entries[0] });
-      const file = path.join(dir, `p${iteration}.pack`);
-      await writeRawPack(file, entries, metadata);
-
-      const query = regex ? pick(regexes) : random() < 0.5 ? pick(tokens.filter((t) => t.trim() !== "")) : words(tokens, 1 + int(2));
-      const kinds = { db: random() < 0.7, loc: random() < 0.7, text: random() < 0.7, rigidModel: random() < 0.6 };
-      const limit = <T,>(values: T[]) => (random() < 0.5 ? {} : values[int(values.length)]);
-      const req: GlobalSearchRequest = {
-        searchId: `fuzz-${iteration}`,
-        query,
-        regex,
-        caseSensitive,
-        kinds,
-        sources: random() < 0.3 ? [{ kind: "vanilla" }, { kind: "pack", path: file }] : [{ kind: "pack", path: file }],
-        locSearchIn: pick(["keys", "values", "both"] as const),
-        ...(limit([{ maxResultsPerFile: 1 }, { maxResultsPerFile: 3 }, { maxResultsPerTarget: 4 }, { maxResults: 5 }, { maxResultsPerFile: 0 }]) as Partial<GlobalSearchRequest>),
-        ...(random() < 0.1 ? { maxFileBytes: 20 } : {}),
-      };
-      const rust = await runRust({ ...world, mods: [...world.mods, file] }, req);
-      const rustWire = wire(rust.response);
-      expect(flatten(rust.batches), `fuzz #${iteration} batches`).toEqual(rustWire.results);
-      expect(rustWire.success, `fuzz #${iteration}`).toBe(true);
-      // seeds beyond the frozen ones (WHMM_FUZZ_ITERATIONS) only have to run
-      if (iteration >= FROZEN_SEEDS) continue;
-      const normalised = normalise(rustWire);
-      try {
-        checkGolden(`fuzz ${iteration}`, { count: normalised.results.length, counts: normalised.counts, truncated: normalised.truncated, sha256: sha256(JSON.stringify(normalised)) });
-      } catch (error) {
-        (error as Error).message += `\nrequest ${JSON.stringify(req)}`;
-        throw error;
-      }
-    }
-  });
+    },
+  );
 });
-

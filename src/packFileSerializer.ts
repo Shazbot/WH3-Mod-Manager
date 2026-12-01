@@ -1098,7 +1098,9 @@ export const prepareLaunchOverwritePacks = async (
   for (const mod of mods) {
     const overwrites = overwritesByPath[mod.path];
     if (!overwrites || overwrites.length == 0) continue;
-    const preflightPack = await readPack(mod.path, { tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath) });
+    const preflightPack = await readPack(mod.path, {
+      tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath),
+    });
     const unreadableTarget = findUnreadableOverwriteTarget(preflightPack, overwrites);
     if (unreadableTarget) return { message: unreadableTarget };
   }
@@ -2178,7 +2180,9 @@ const readDBPackedFiles = async (
     if (packBuffer.length !== pack_file.file_size) {
       markPackedFileParseFailure(
         pack_file,
-        new Error(`Truncated packed file ${pack_file.name}: expected ${pack_file.file_size} bytes, got ${packBuffer.length}`),
+        new Error(
+          `Truncated packed file ${pack_file.name}: expected ${pack_file.file_size} bytes, got ${packBuffer.length}`,
+        ),
       );
       continue;
     }
@@ -2217,7 +2221,9 @@ const readDBPackedFiles = async (
     // read so far as a table with no rows. Leave the table unparsed instead; its bytes stay in the pack.
     const unsupportedType = findUnsupportedFieldType(dbversion);
     if (unsupportedType) {
-      console.log(`skipping ${pack_file.name}: version ${dbversion.version} has unsupported field type ${unsupportedType}`);
+      console.log(
+        `skipping ${pack_file.name}: version ${dbversion.version} has unsupported field type ${unsupportedType}`,
+      );
       continue;
     }
     // if (version == null) {

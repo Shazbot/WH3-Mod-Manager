@@ -38,7 +38,8 @@ const copyNative = async () => {
   // Next to each bundle (dist/cli/native, dist/mcp/native); the loader also checks dist/native.
   for (const target of ["native", "cli/native", "mcp/native"]) {
     await fs.mkdir(path.join(outputDirectory, target), { recursive: true });
-    for (const name of files) await fs.copyFile(path.join(nativeDirectory, name), path.join(outputDirectory, target, name));
+    for (const name of files)
+      await fs.copyFile(path.join(nativeDirectory, name), path.join(outputDirectory, target, name));
   }
 };
 

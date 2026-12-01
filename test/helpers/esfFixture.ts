@@ -48,7 +48,7 @@ export class EsfBuilder {
     nameBytes[2] = options.version ?? 0;
     const body = nested
       ? Buffer.concat(groups.map((group) => Buffer.concat([cauleb(group.length), group])))
-      : groups[0] ?? Buffer.alloc(0);
+      : (groups[0] ?? Buffer.alloc(0));
     const parts = [Buffer.from([marker]), nameBytes, cauleb(body.length)];
     if (nested) parts.push(cauleb(groups.length));
     parts.push(body);
@@ -191,7 +191,10 @@ export const buildMiniStartpos = (options: MiniStartposOptions = {}): MiniStartp
     { nested: true },
   );
   const historical = ids.map((_, i) =>
-    Buffer.concat([i === 0 ? u32s(n, owner(0)) : u32s(owner(i)), b.record("CAI_HISTORICAL_INFLUENCE_MAP", [Buffer.alloc(0)])]),
+    Buffer.concat([
+      i === 0 ? u32s(n, owner(0)) : u32s(owner(i)),
+      b.record("CAI_HISTORICAL_INFLUENCE_MAP", [Buffer.alloc(0)]),
+    ]),
   );
   const influence = rec("CAI_INFLUENCE_MAP_MANAGER", [Buffer.concat([u32s(1, 999), ...historical])], {
     nested: true,
@@ -228,10 +231,17 @@ export const buildMiniStartpos = (options: MiniStartposOptions = {}): MiniStartp
     ),
   ]);
   const family = rec("FAMILY_TREE", [
-    Buffer.concat([u32s(3), ...[0, 6, 7].map((i) => b.record("FAMILY_MEMBER", [Buffer.concat([u32s(i), b.ascii(key(i))])]))]),
+    Buffer.concat([
+      u32s(3),
+      ...[0, 6, 7].map((i) => b.record("FAMILY_MEMBER", [Buffer.concat([u32s(i), b.ascii(key(i))])])),
+    ]),
   ]);
   const names = rec("CHARACTER_NAME_MANAGER", [
-    rec("FACTIONS", [0, 6, 7, 8].map((i) => Buffer.concat([u32s(i), b.ascii(key(i))])), { nested: true }),
+    rec(
+      "FACTIONS",
+      [0, 6, 7, 8].map((i) => Buffer.concat([u32s(i), b.ascii(key(i))])),
+      { nested: true },
+    ),
   ]);
 
   const root = b.record(

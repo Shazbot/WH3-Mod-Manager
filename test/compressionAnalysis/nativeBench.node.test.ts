@@ -64,8 +64,10 @@ describe.skipIf(!binding)("native compression benchmark", () => {
     for (const [i] of inputs.entries()) {
       const lz4 = goldens.lz4Compress[i + 1][0];
       const zstd = goldens.zstdCompress[String(ZSTD_COMPRESSION_LEVEL)][i + 1][0];
-      if (results[i].lz4?.compressedLen !== lz4) mismatches.push(`lz4 #${i}: native ${results[i].lz4?.compressedLen} npm ${lz4}`);
-      if (results[i].zstd?.compressedLen !== zstd) mismatches.push(`zstd #${i}: native ${results[i].zstd?.compressedLen} npm ${zstd}`);
+      if (results[i].lz4?.compressedLen !== lz4)
+        mismatches.push(`lz4 #${i}: native ${results[i].lz4?.compressedLen} npm ${lz4}`);
+      if (results[i].zstd?.compressedLen !== zstd)
+        mismatches.push(`zstd #${i}: native ${results[i].zstd?.compressedLen} npm ${zstd}`);
     }
     expect(mismatches).toEqual([]);
   });

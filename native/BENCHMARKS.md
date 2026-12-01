@@ -4,10 +4,10 @@
 
 `node scripts/build-pack-core.mjs && node scripts/benchmark-native-decompress.mjs [pack]`. Decodes every compressed entry of vanilla `db.pack` (1604 entries, 8.2 MiB stored), sequentially, TS (`zlib` zstd/inflate + lz4-napi) versus Rust (sync below 64 KiB, libuv pool above). Windows, release build, second round (first is warm-up).
 
-| Implementation | Total | Output throughput |
-| --- | --- | --- |
-| TS | 277 ms | 359 MiB/s |
-| Native | 153 ms | 648 MiB/s |
+| Implementation | Total  | Output throughput |
+| -------------- | ------ | ----------------- |
+| TS             | 277 ms | 359 MiB/s         |
+| Native         | 153 ms | 648 MiB/s         |
 
 Round 1 (warm-up): TS 270 ms, native 160 ms.
 
@@ -17,12 +17,12 @@ Event-loop delay (`monitorEventLoopDelay`, 1 ms resolution) is not a meaningful 
 
 `node scripts/build-pack-core.mjs && node scripts/benchmark-native-pack-index.mjs [data dir]`. Vanilla wh3 packs, the three with the most entries plus `db.pack`. Median of 7 runs after a warm-up, ms. Windows, release build, warm OS cache.
 
-| Pack | Entries | Size | TS `readPackIndex` | Rust `open` | Rust `open` + `toCorePack()` |
-| --- | --- | --- | --- | --- | --- |
-| audio_en.pack | 184667 | 4686 MiB | 54.3 | 34.4 | 359.0 |
-| audio_base.pack | 163352 | 5456 MiB | 38.3 | 26.9 | 315.3 |
-| anim2.pack | 114260 | 717 MiB | 38.5 | 35.1 | 238.7 |
-| db.pack | 1604 | 8 MiB | 0.5 | 0.3 | 2.9 |
+| Pack            | Entries | Size     | TS `readPackIndex` | Rust `open` | Rust `open` + `toCorePack()` |
+| --------------- | ------- | -------- | ------------------ | ----------- | ---------------------------- |
+| audio_en.pack   | 184667  | 4686 MiB | 54.3               | 34.4        | 359.0                        |
+| audio_base.pack | 163352  | 5456 MiB | 38.3               | 26.9        | 315.3                        |
+| anim2.pack      | 114260  | 717 MiB  | 38.5               | 35.1        | 238.7                        |
+| db.pack         | 1604    | 8 MiB    | 0.5                | 0.3         | 2.9                          |
 
 All payloads of `db.pack` (1604 entries, sequential, median of 3): TS `openRawPackReadSession().readPayload` 188 ms (527 MiB/s), Rust `NativePackReader.readPayload` 221 ms (450 MiB/s). One libuv round trip per entry outweighs the faster decode for small entries.
 
@@ -32,13 +32,13 @@ Conclusion: do not swap `readPackIndex` in production. TS already indexes the la
 
 (Historical comparison: the TypeScript analysis path was retired in N2c, so the script now only compares the default thread count with `WHMM_NATIVE_THREADS=1`; the `ts` column below is no longer reproducible.) `node scripts/benchmark-native-compression-analysis.mjs [pack ...]`. Wall time of `analyzeCompressionPacks` on one vanilla pack at a time (read-only, in-memory cache cleared per run): sequential TypeScript (lz4-napi + `@mongodb-js/zstd` on the libuv pool) versus the Rust batch benchmark with the default thread count (min(cores - 1, 8) = 8 on this 12-thread machine) and with `WHMM_NATIVE_THREADS=1`. Median of 3 after a warm-up run, ms. Windows, release build, warm OS cache. Each mode produced identical accepted/error counts.
 
-| Pack | Files benchmarked | TS | Native (8 threads) | Native (1 thread) |
-| --- | --- | --- | --- | --- |
-| ui3.pack (103 MiB) | 873 | 1206 | 297 | 774 |
-| models4.pack (203 MiB) | 176 | 660 | 356 | 654 |
-| vfx_models.pack (43 MiB) | 25 | 138 | 97 | 142 |
-| 0_hero_skills.pack (2 MiB) | 232 | 57 | 10 | 18 |
-| terrain_camp_models.pack (13 MiB) | 0 | 33 | 31 | 30 |
+| Pack                              | Files benchmarked | TS   | Native (8 threads) | Native (1 thread) |
+| --------------------------------- | ----------------- | ---- | ------------------ | ----------------- |
+| ui3.pack (103 MiB)                | 873               | 1206 | 297                | 774               |
+| models4.pack (203 MiB)            | 176               | 660  | 356                | 654               |
+| vfx_models.pack (43 MiB)          | 25                | 138  | 97                 | 142               |
+| 0_hero_skills.pack (2 MiB)        | 232               | 57   | 10                 | 18                |
+| terrain_camp_models.pack (13 MiB) | 0                 | 33   | 31                 | 30                |
 
 Roughly 4x on UI-sized files with many entries; about 1.9x on the model pack, which is dominated by a few large files. One thread in Rust matches the TS path (which already overlaps two codec calls on the libuv pool), so the gain is the parallelism. Fidelity (`test/compressionAnalysis/nativeBenchFidelity.node.test.ts`): 0 size mismatches and 0 decision changes over the five packs above. Sizes only match because `Cargo.lock` pins libzstd 1.5.6; with the default zstd 0.13.5 (libzstd 1.5.7) zstd sizes differed by up to 137 bytes on 1 MB inputs.
 
@@ -47,8 +47,8 @@ Roughly 4x on UI-sized files with many entries; about 1.9x on the model pack, wh
 `node scripts/build-pack-core.mjs && node scripts/benchmark-native-db-codec.mjs [data dir]`. Every wh3 table of vanilla `db.pack` that TypeScript parses (1603 tables, 966078 rows, 99 MiB of payload; one table has no bundled schema), whole pack per run, median of 5 after a warm-up, ms. Windows, release build, payloads preloaded in memory. "Rust parse only" returns just the cell count, so nothing crosses the boundary; the JSON column is the `ParsedDbTable`-shaped document (712 MiB for this pack).
 
 | TS `parseDbTable` | Rust parse only | Rust parse to JSON string | Rust parse + `JSON.parse` |
-| --- | --- | --- | --- |
-| 3019 | 503 | 2299 | 7219 |
+| ----------------- | --------------- | ------------------------- | ------------------------- |
+| 3019              | 503             | 2299                      | 7219                      |
 
 Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed tables to JS costs more than it saves (JSON.parse alone makes it 2.4x slower than TS). A JS-facing native parse would never pay off; the codec only helps Rust-side consumers (global search, vanilla cache builders) that keep rows in Rust and return results. Production stays on TS.
 
@@ -58,20 +58,20 @@ Conclusion: the Rust parse itself is about 6x faster than TS, but handing parsed
 
 `node scripts/benchmark-native-search-prefilter.mjs [pack ...]` (set `WHMM_BENCH_QUERIES=a,b,c` to change the queries). Case-insensitive literal search over every text and rigid model file (at most 32 MiB each) of vanilla packs, read-only. "TS only" reads, decompresses, decodes and scans every wanted file one after another through the packCore readers, as `searchPackFiles` does. "Rust pre-filter" is `prefilterSearchPack` (12 hardware threads, default pool of 8); "TS on candidates" scans only the files it did not rule out. Median of 3 after a warm-up, ms. Windows, release build, warm OS cache. Match counts of both paths were checked to be equal. "hellebron" is a rare query (68 and 22 matches), "zzqqxx_absent_query" matches nothing.
 
-| Pack | Query | Wanted files | Claimed no match | TS only | Rust pre-filter | TS on candidates | Total with pre-filter | Matches |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| data_script.pack | faction | 2258 | 1809 | 334 | 70 | 95 | 165 | 6944 |
-| data_script.pack | hellebron | 2258 | 2240 | 281 | 67 | 12 | 79 | 68 |
-| data_script.pack | zzqqxx_absent_query | 2258 | 2258 | 259 | 69 | 0 | 69 | 0 |
-| data.pack | faction | 1918 | 1663 | 219 | 47 | 65 | 112 | 1523 |
-| data.pack | hellebron | 1918 | 1918 | 208 | 54 | 0 | 54 | 0 |
-| data.pack | zzqqxx_absent_query | 1918 | 1918 | 200 | 57 | 0 | 57 | 0 |
-| anim2.pack | faction | 4963 | 4963 | 513 | 382 | 0 | 382 | 0 |
-| anim2.pack | hellebron | 4963 | 4961 | 487 | 409 | 1 | 410 | 22 |
-| anim2.pack | zzqqxx_absent_query | 4963 | 4963 | 482 | 425 | 0 | 425 | 0 |
-| models4.pack (2678 rigid, 200 MiB) | faction | 4655 | 4653 | 2076 | 502 | 1 | 503 | 10 |
-| models4.pack | hellebron | 4655 | 4655 | 2091 | 474 | 0 | 474 | 0 |
-| models4.pack | zzqqxx_absent_query | 4655 | 4655 | 2158 | 547 | 0 | 547 | 0 |
+| Pack                               | Query               | Wanted files | Claimed no match | TS only | Rust pre-filter | TS on candidates | Total with pre-filter | Matches |
+| ---------------------------------- | ------------------- | ------------ | ---------------- | ------- | --------------- | ---------------- | --------------------- | ------- |
+| data_script.pack                   | faction             | 2258         | 1809             | 334     | 70              | 95               | 165                   | 6944    |
+| data_script.pack                   | hellebron           | 2258         | 2240             | 281     | 67              | 12               | 79                    | 68      |
+| data_script.pack                   | zzqqxx_absent_query | 2258         | 2258             | 259     | 69              | 0                | 69                    | 0       |
+| data.pack                          | faction             | 1918         | 1663             | 219     | 47              | 65               | 112                   | 1523    |
+| data.pack                          | hellebron           | 1918         | 1918             | 208     | 54              | 0                | 54                    | 0       |
+| data.pack                          | zzqqxx_absent_query | 1918         | 1918             | 200     | 57              | 0                | 57                    | 0       |
+| anim2.pack                         | faction             | 4963         | 4963             | 513     | 382             | 0                | 382                   | 0       |
+| anim2.pack                         | hellebron           | 4963         | 4961             | 487     | 409             | 1                | 410                   | 22      |
+| anim2.pack                         | zzqqxx_absent_query | 4963         | 4963             | 482     | 425             | 0                | 425                   | 0       |
+| models4.pack (2678 rigid, 200 MiB) | faction             | 4655         | 4653             | 2076    | 502             | 1                | 503                   | 10      |
+| models4.pack                       | hellebron           | 4655         | 4655             | 2091    | 474             | 0                | 474                   | 0       |
+| models4.pack                       | zzqqxx_absent_query | 4655         | 4655             | 2158    | 547             | 0                | 547                   | 0       |
 
 Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim2.pack`: its 4963 small text files sit scattered in a 717 MiB pack, the read cost dominates and the pre-filter shares one file handle across its threads, so the parallel reads barely overlap. The time is wall time of the whole stage; the pre-filter also removes the per-file `setImmediate` yields and the per-file Buffer allocations from the main process.
 
@@ -79,10 +79,10 @@ Roughly 4x on rigid models, 2 to 5x on script and data packs, nearly 1x on `anim
 
 (Historical: the script was removed together with the TypeScript builders it compared against.) `node scripts/benchmark-native-vanilla-caches.mjs [data dir] [runs]`. Builds the real WH3 `WDBC` (every table of `db.pack`) and `WLCC` (`local_en.pack`) in memory, TypeScript against Rust, median of 3 after a warm-up, ms. Windows, release build, warm OS cache, 12 hardware threads (Rust pool of 8). The TypeScript DB path is the production one (`readPayload` + `parseDbTable` + `buildVanillaDbCacheFromTables`, including the gzip of the metadata block); the Rust DB path includes the same TypeScript framing (JSON parse of the metadata, gzip, concatenation). The loc path reads, parses and builds in both.
 
-| Cache | Size | Contents | TS ms | Rust ms | Speedup | Byte-identical |
-| --- | --- | --- | --- | --- | --- | --- |
-| WDBC (db.pack) | 13.5 MiB | 1603 tables, 966078 rows, 1 skipped | 9298 | 1422 | 6.5x | true |
-| WLCC (local_en.pack) | 21.1 MiB | 248 loc files | 1764 | 925 | 1.9x | true |
+| Cache                | Size     | Contents                            | TS ms | Rust ms | Speedup | Byte-identical |
+| -------------------- | -------- | ----------------------------------- | ----- | ------- | ------- | -------------- |
+| WDBC (db.pack)       | 13.5 MiB | 1603 tables, 966078 rows, 1 skipped | 9298  | 1422    | 6.5x    | true           |
+| WLCC (local_en.pack) | 21.1 MiB | 248 loc files                       | 1764  | 925     | 1.9x    | true           |
 
 Both files are byte-identical to the TypeScript output (`test/vanillaDbCache/nativeBuildFidelity.node.test.ts`). The DB build also keeps the main thread free: the TypeScript path decodes 99 MiB of tables on it, the Rust path runs in a libuv task.
 
@@ -90,9 +90,9 @@ Both files are byte-identical to the TypeScript output (`test/vanillaDbCache/nat
 
 `WHMM_FIDELITY=1` run of `test/modCompat/nativeXmlCheckFidelity.node.test.ts` on the 14 profiling mods (the same pack set as `profileMissingRefs.node.test.ts`), Windows, release addon. `findPackTableReferencesOptimized` wall time over all 14 mods plus vanilla packs, two runs each, JS (`WHMM_NATIVE=off`) vs native:
 
-| path | run 1 | run 2 |
-| --- | --- | --- |
-| JS (fast-xml-parser) | 6618 ms | 6599 ms |
+| path                   | run 1   | run 2   |
+| ---------------------- | ------- | ------- |
+| JS (fast-xml-parser)   | 6618 ms | 6599 ms |
 | native `checkXmlFiles` | 2546 ms | 2868 ms |
 
 Vanilla corpus (271 packs, 49,037 xml-ish files, 560 M chars, decoded like `readPack`): JS reference 15,470 ms, native 2,610 ms for the checks alone (includes marshalling the strings into Rust). Zero mismatches in both runs; 203 mod files with validator errors, 1,778 missing file refs and 612 `console.log` lines identical.
@@ -103,13 +103,13 @@ Hoisted the per-column decisions of the DB reference loop in `findPackTableRefer
 
 `WHMM_PROFILE=1` `test/modCompat/profileMissingRefs.node.test.ts`, Windows, release addon, `findPackTableReferencesOptimized` (excl. loading), ms:
 
-| measure | before | after |
-| --- | --- | --- |
-| cold | 2751 | 2018 |
-| warm #1 / #2 | 2766 / 2602 | 1806 / 2037 |
-| table work only (no lua/xml text), two runs | 1202, 1138 | 524, 524 |
-| pack loop, 14 mods (phase run) | 2173 | 1639 |
-| pack loop, vanilla (phase run) | 398 | 242 |
+| measure                                     | before      | after       |
+| ------------------------------------------- | ----------- | ----------- |
+| cold                                        | 2751        | 2018        |
+| warm #1 / #2                                | 2766 / 2602 | 1806 / 2037 |
+| table work only (no lua/xml text), two runs | 1202, 1138  | 524, 524    |
+| pack loop, 14 mods (phase run)              | 2173        | 1639        |
+| pack loop, vanilla (phase run)              | 398         | 242         |
 
 The fidelity test's own alternating runs gave oracle 2647 / 2567 ms against new 2108 / 2177 ms.
 
@@ -117,11 +117,11 @@ The fidelity test's own alternating runs gave oracle 2647 / 2567 ms against new 
 
 Controlled run, Windows, release addon. Each run starts from a fresh `copyFileSync` of the real pack into a temp dir (output also in a temp dir, deleted after each run); 5 alternating rounds (TS first in even rounds, native first in odd ones); whole `compressAnalyzedPack` wall time in ms. TS = injected default codecs (sequential loop). **Outputs are byte-identical** (fidelity test: same bytes and `compressedFileCount` for all three packs).
 
-| pack | size -> output | files compressed | TS median (min/max) | native median (min/max) |
-| --- | --- | --- | --- | --- |
-| ui3.pack | 103 -> 16 MiB | 873 | 1553 (1486/1587) | 1090 (1082/1183) |
-| models4.pack | 203 -> 168 MiB | 99 | 2207 (1182/2774) | 2281 (1243/2709) |
-| ovn_albion.pack (workshop mod) | 585 -> 551 MiB | 131 | 4840 (4476/5592) | 4430 (4280/5482) |
+| pack                           | size -> output | files compressed | TS median (min/max) | native median (min/max) |
+| ------------------------------ | -------------- | ---------------- | ------------------- | ----------------------- |
+| ui3.pack                       | 103 -> 16 MiB  | 873              | 1553 (1486/1587)    | 1090 (1082/1183)        |
+| models4.pack                   | 203 -> 168 MiB | 99               | 2207 (1182/2774)    | 2281 (1243/2709)        |
+| ovn_albion.pack (workshop mod) | 585 -> 551 MiB | 131              | 4840 (4476/5592)    | 4430 (4280/5482)        |
 
 The earlier uncontrolled numbers (ovn_albion TS 6726 vs native 10053 ms) were noise: that test reused the same output path, so later runs also paid for replacing an existing file, and file-cache state differed per run. Models4 and ovn_albion are I/O dominated: the spread within one path (1182-2774 ms) is larger than the TS/native difference, so native is "no slower", not faster, there.
 
@@ -133,15 +133,14 @@ Per-call native compress+verify vs TS (475 vs 373 ms on `ovn_albion`'s 105 MB, s
 
 Windows, release addon, vanilla `wh3_main_combi` `startpos.esf` (9.4 MB packed, 65 MB inner, 1,138,208 records, 560 factions), read-only; outputs in a temp dir. Each implementation runs in its own child process (`node --max-old-space-size=8192`), wall time is the whole `removeFactionsFromStartpos` (read input, edit, verify, recompress, write output), peak RSS is `process.resourceUsage().maxRSS` of that child (Windows peak working set). `test/esfNativeFidelity.node.test.ts` (`WHMM_FIDELITY=1`); outputs are byte-identical and the reports deep-equal in both scenarios.
 
-| scenario | factions | TS time / peak RSS | native time / peak RSS |
-| --- | --- | --- | --- |
-| keep-owners: 98 keys requested (150 free + 6 region owners, pruned to the removable set), 92 removed, 6 kept | 560 -> 468 | 51.9 s / 1800 MB | 13.4 s / 565 MB |
-| transfer: 1 region owner with a transfer + 39 free keys | 560 -> 520 | 38.5 s / 2340 MB | 13.3 s / 572 MB |
+| scenario                                                                                                     | factions   | TS time / peak RSS | native time / peak RSS |
+| ------------------------------------------------------------------------------------------------------------ | ---------- | ------------------ | ---------------------- |
+| keep-owners: 98 keys requested (150 free + 6 region owners, pruned to the removable set), 92 removed, 6 kept | 560 -> 468 | 51.9 s / 1800 MB   | 13.4 s / 565 MB        |
+| transfer: 1 region owner with a transfer + 39 free keys                                                      | 560 -> 520 | 38.5 s / 2340 MB   | 13.3 s / 572 MB        |
 
 Roughly 3-4x faster and a third of the memory on the vanilla file. The 3.2 GB peak and ~2 min in the Mixer worker come from Mixer's own, larger startpos (not measurable here); the ratio is what carries over. The single-run TS numbers vary with V8 GC timing (the same edit measured 40 s / 2.2 GB in a vitest worker). Stage A only (unchanged tree, write, LZMA repack with stream check): native 3.9 s vs TS 7.4 s, in-process, including a 400 ms LZMA decode and a 2.0 s preset-0 encode in Rust.
 
 Rust-side phases for the keep-owners run (release, `examples` harness since removed): decompress 0.4 s, tree 0.9 s, edit about 4.5 s (about ten streaming walks of the 65 MB inner file plus the tree edits), write 0.4 s, verify about 3.7 s (second tree plus the structural walks), repack about 2 s.
-
 
 ## Campaign save read and edit (M10)
 
@@ -149,33 +148,33 @@ Windows, release addon, the user's real saves read-only (largest: `Masters of In
 
 Read (`extractCampaignState`, with a synthetic `resourceBySlotTemplate`):
 
-| save | regions / factions | TS time / peak RSS | native time / peak RSS |
-| --- | --- | --- | --- |
-| Masters of Innovation_Auto-save.52149728416 (largest) | 569 / 272 | 4.1 s / 982 MB | 1.5 s / 376 MB |
-| Reikland.12842985917 | 572 / 343 | 4.3 s / 1089 MB | 1.4 s / 416 MB |
-| The Western Provinces.12146755628 | 242 / 132 | 1.0 s / 319 MB | 0.4 s / 100 MB |
+| save                                                  | regions / factions | TS time / peak RSS | native time / peak RSS |
+| ----------------------------------------------------- | ------------------ | ------------------ | ---------------------- |
+| Masters of Innovation_Auto-save.52149728416 (largest) | 569 / 272          | 4.1 s / 982 MB     | 1.5 s / 376 MB         |
+| Reikland.12842985917                                  | 572 / 343          | 4.3 s / 1089 MB    | 1.4 s / 416 MB         |
+| The Western Provinces.12146755628                     | 242 / 132          | 1.0 s / 319 MB     | 0.4 s / 100 MB         |
 
 Write (`applyCampaignEdits`) on the largest save:
 
-| edit set | applied | TS time / peak RSS | native time / peak RSS |
-| --- | --- | --- | --- |
-| profiler: 1 region transfer with garrison + 1 move + 1 health | 3 | 39.5 s / 3968 MB | 8.2 s / 442 MB |
-| mixed: 4 diplomacy pairs + peace, up to 6 building swaps, 8 rank changes, 12 moves, 12 health changes | 43 | 21.9 s / 3705 MB | 7.4 s / 442 MB |
-| transfers (+ one skipped abandonment) | 1 (+1 skipped) | 30.4 s / 4046 MB | 8.3 s / 442 MB |
-| combined | 46 | 30.4 s / 4038 MB | 8.3 s / 443 MB |
+| edit set                                                                                              | applied        | TS time / peak RSS | native time / peak RSS |
+| ----------------------------------------------------------------------------------------------------- | -------------- | ------------------ | ---------------------- |
+| profiler: 1 region transfer with garrison + 1 move + 1 health                                         | 3              | 39.5 s / 3968 MB   | 8.2 s / 442 MB         |
+| mixed: 4 diplomacy pairs + peace, up to 6 building swaps, 8 rank changes, 12 moves, 12 health changes | 43             | 21.9 s / 3705 MB   | 7.4 s / 442 MB         |
+| transfers (+ one skipped abandonment)                                                                 | 1 (+1 skipped) | 30.4 s / 4046 MB   | 8.3 s / 442 MB         |
+| combined                                                                                              | 46             | 30.4 s / 4038 MB   | 8.3 s / 443 MB         |
 
 The `combined` set on the other two saves: Reikland 32.4 s / 3866 MB vs 6.9 s / 472 MB (45 applied), The Western Provinces 5.5 s / 976 MB vs 1.7 s / 126 MB (45 applied). Read is about 3x faster at a third of the memory; write is 3-5x faster at about a ninth of the memory (TS sits at the 4096 MB worker heap flag).
 
-Memory note: the first native write built the full record tree (2.88 M records at about 270 bytes each) and peaked at 1331 MB (10.9 s). The edit now builds a *sparse* tree (`tree::build_sparse_tree`): only the records that contain a replacement, plus the FACTION CHARACTER_ARRAY / ARMY_ARRAY records a garrison move touches, stay nodes; every other record is left inside its parent's raw bytes, which the writer copies verbatim. That is byte-identical to the full-tree write unless the record-name table repeats a name (checked; the full tree is used then) and is covered by the golden tests (both modes) and the four byte-identity scenarios above.
+Memory note: the first native write built the full record tree (2.88 M records at about 270 bytes each) and peaked at 1331 MB (10.9 s). The edit now builds a _sparse_ tree (`tree::build_sparse_tree`): only the records that contain a replacement, plus the FACTION CHARACTER_ARRAY / ARMY_ARRAY records a garrison move touches, stay nodes; every other record is left inside its parent's raw bytes, which the writer copies verbatim. That is byte-identical to the full-tree write unless the record-name table repeats a name (checked; the full tree is used then) and is covered by the golden tests (both modes) and the four byte-identity scenarios above.
 
 ## Vanilla cache readers (F2a)
 
 `WHMM_FIDELITY=1 vitest test/vanillaCacheReaderFidelity.node.test.ts`. TypeScript readers against the Rust readers through the backend commands (headless transport, in process). Windows, release addon, warm OS cache, one run. The DB cache was built from the real `db.pack` with the native builder into the temp folder (the user's `%APPDATA%\wh3mm` had no `vanilla-db-cache-wh3.bin` on the benchmark machine); the loc cache is the user's own `vanilla-loc-cache-wh3-*.bin`. Both caches were compared in full: 1603 DB tables / 7175 columns (typed rows, strings, numbers, I64 strings) and 266709 loc entries (key, value, rank, label, row index) plus a lookup for every key, all identical.
 
-| Reader | File | Open: TS | Open: Rust | Full dump: TS | Full dump: Rust |
-| --- | --- | --- | --- | --- | --- |
-| WDBC, typed rows of every table | 14 MB | 15 ms | 20 ms | 1966 ms | 2777 ms |
-| WLCC, walk of every entry | 21 MB | 17 ms | 6 to 33 ms | 196 to 228 ms | 738 to 817 ms |
+| Reader                          | File  | Open: TS | Open: Rust | Full dump: TS | Full dump: Rust |
+| ------------------------------- | ----- | -------- | ---------- | ------------- | --------------- |
+| WDBC, typed rows of every table | 14 MB | 15 ms    | 20 ms      | 1966 ms       | 2777 ms         |
+| WLCC, walk of every entry       | 21 MB | 17 ms    | 6 to 33 ms | 196 to 228 ms | 738 to 817 ms   |
 
 The Rust dump is **slower end to end** because it includes serialising every row to JSON text in Rust, crossing the napi boundary and `JSON.parse` in JS, which is exactly the cost of moving one consumer at a time. The decode itself is not the bottleneck (the TS reader decodes the same bytes in the same order of magnitude), which is why the F2a commands exist for parity and for later slices that consume the readers inside Rust, with no marshalling. Do not switch a TS consumer to these commands for speed. Peak RSS was not separable: the test process holds the freshly built cache and both result sets (366 MB before the Rust dump, 371 MB after the TS dump for WDBC; 479 MB for WLCC), so the readers' own footprint (the key blocks and offset arrays of the loc cache, the checkpoints and a 16 MB decoded-block cap for the DB cache) is below the noise of that measurement.
 
@@ -183,18 +182,18 @@ The Rust dump is **slower end to end** because it includes serialising every row
 
 `WHMM_FIDELITY=1 vitest test/vanillaPackCacheFidelity.node.test.ts`. The user's real `vanilla-pack-index-wh3.bin` (399,916 files, 271 packs) and `vanilla-pack-files-cache.bin` (286 packs, 814,193 packed files), TypeScript readers against the Rust commands (headless transport, in process). Windows, release addon, warm OS cache, one run, "warm" meaning the index is already open on both sides. Rust figures include serialising the result to JSON, the napi crossing and `JSON.parse`, which is what a consumer moved one at a time would pay.
 
-| Operation | TS | Rust |
-| --- | --- | --- |
-| WVPI open: read + zstd inflate + decode | 21 ms (19 inflate + 2 decode) | 20 to 23 ms |
-| 1000 finds (`findVanillaPackContaining`) | 36 ms | 32 ms |
-| Files under `""` (all 400k paths, `Map` / array) | 6187 ms | 1528 ms |
-| Tree page (root, 1000 children) | 2 ms | 1 ms |
-| Search `icon` (stops at 1000 results) | 355 ms | 209 ms |
-| Search with no hit (scan of every path) | 416 ms | 235 ms |
-| Files matching a suffix (full walk) | 198 ms | 62 ms |
-| WVFC open: read + inflate + directory | 44 to 52 ms | 43 to 46 ms |
-| WVFC decode of all 286 records | 527 to 731 ms | 1064 to 1154 ms (incl. JSON of 814k names) |
-| WVFC full decode vs `validate` (no output) | 481 to 527 ms | 465 to 468 ms |
+| Operation                                        | TS                            | Rust                                       |
+| ------------------------------------------------ | ----------------------------- | ------------------------------------------ |
+| WVPI open: read + zstd inflate + decode          | 21 ms (19 inflate + 2 decode) | 20 to 23 ms                                |
+| 1000 finds (`findVanillaPackContaining`)         | 36 ms                         | 32 ms                                      |
+| Files under `""` (all 400k paths, `Map` / array) | 6187 ms                       | 1528 ms                                    |
+| Tree page (root, 1000 children)                  | 2 ms                          | 1 ms                                       |
+| Search `icon` (stops at 1000 results)            | 355 ms                        | 209 ms                                     |
+| Search with no hit (scan of every path)          | 416 ms                        | 235 ms                                     |
+| Files matching a suffix (full walk)              | 198 ms                        | 62 ms                                      |
+| WVFC open: read + inflate + directory            | 44 to 52 ms                   | 43 to 46 ms                                |
+| WVFC decode of all 286 records                   | 527 to 731 ms                 | 1064 to 1154 ms (incl. JSON of 814k names) |
+| WVFC full decode vs `validate` (no output)       | 481 to 527 ms                 | 465 to 468 ms                              |
 
 The index opens in about the same time because both sides are dominated by zstd inflate; the queries that touch every path are 2 to 4 times faster in Rust; the per-record WVFC dump is slower end to end for the same reason as F2a (JSON text for 814k names), while the decode itself is on par (`validate` decodes everything and returns only counts). Fuzz soak (`WHMM_FUZZ_ITERATIONS=3000`, both formats): 6000 mutated files, no divergence (WVPI 1362 ready / 1638 miss, WVFC 1763 ready / 1237 miss, 914 with an undecodable record).
 
@@ -202,12 +201,12 @@ The index opens in about the same time because both sides are dominated by zstd 
 
 `WHMM_FIDELITY=1 vitest test/modCompat/luaCheckStudy.node.test.ts`. All 3,292 unique `.lua` texts (49.2 M chars) of the vanilla packs and Workshop mods, `luaparse` 0.3.1 (5.2) against `full_moon` 3.0.0 (`lua52`) through `checkLuaFiles`. Windows, 12 logical cores, release addon, warm, one batch for the whole corpus.
 
-| Checker | Time |
-| --- | --- |
-| luaparse, serial, one JS thread | 1.3 to 1.4 s |
-| full_moon, one thread (`RAYON_NUM_THREADS=1`) | 2.8 to 3.0 s |
-| full_moon, 12 threads | 0.68 to 0.76 s |
-| full_moon per pack batches incl. pool start-up (the study loop) | 1.47 s |
+| Checker                                                         | Time           |
+| --------------------------------------------------------------- | -------------- |
+| luaparse, serial, one JS thread                                 | 1.3 to 1.4 s   |
+| full_moon, one thread (`RAYON_NUM_THREADS=1`)                   | 2.8 to 3.0 s   |
+| full_moon, 12 threads                                           | 0.68 to 0.76 s |
+| full_moon per pack batches incl. pool start-up (the study loop) | 1.47 s         |
 
 full_moon builds a full syntax tree with trivia, so it is about 2x slower than luaparse per thread and scales only about 4x on 12 threads (allocation heavy). End to end the gain over luaparse is about 2x wall clock, not an order of magnitude; the main motivation for it would be getting the work off the JS thread, not speed.
 
@@ -215,12 +214,12 @@ full_moon builds a full syntax tree with trivia, so it is about 2x slower than l
 
 `WHMM_FIDELITY=1 vitest test/modCompat/compatRustParity.node.test.ts` (add `WHMM_COMPAT_VANILLA_SCRIPTS=1` for the vanilla option). The 14 profiling mods (9.8 GB of pack files, mostly audio that is only indexed; 12,900 XML-ish and 370 Lua files) plus 240 vanilla packs; TypeScript is `loadCompatPacks` (index + tables + scripts of the mods, vanilla index and the referenced vanilla tables) plus `getCompatData` (the nested checks, native XML prefetch included); Rust is one `compat_check` command through the real addon (loading, every check, JSON, headless transport; no table reference resolution on either side of the comparison below). Cold is the first run in the process, warm the second. Windows, 12 threads.
 
-| Scenario | TS load | TS checks | TS total | Rust total |
-| --- | --- | --- | --- | --- |
-| Default, cold | 2.8 to 3.8 s | 2.4 to 3.0 s | 5.3 to 6.3 s | 2.0 to 2.2 s |
-| Default, warm | 2.6 to 2.8 s | 2.2 to 2.6 s | 4.9 to 5.4 s | 2.2 to 2.4 s |
-| Vanilla scripts + XML, cold | 2.6 s + 5.9 s vanilla text | 8.4 s | 16.9 s | 6.7 s |
-| Vanilla scripts + XML, warm | 2.7 s + 7.1 s vanilla text | 5.8 s | 15.6 s | 6.0 s |
+| Scenario                    | TS load                    | TS checks    | TS total     | Rust total   |
+| --------------------------- | -------------------------- | ------------ | ------------ | ------------ |
+| Default, cold               | 2.8 to 3.8 s               | 2.4 to 3.0 s | 5.3 to 6.3 s | 2.0 to 2.2 s |
+| Default, warm               | 2.6 to 2.8 s               | 2.2 to 2.6 s | 4.9 to 5.4 s | 2.2 to 2.4 s |
+| Vanilla scripts + XML, cold | 2.6 s + 5.9 s vanilla text | 8.4 s        | 16.9 s       | 6.7 s        |
+| Vanilla scripts + XML, warm | 2.7 s + 7.1 s vanilla text | 5.8 s        | 15.6 s       | 6.0 s        |
 
 TS load includes parsing the vanilla tables the references need (about 1.3 s of that is the `db.pack` read); `getCompatData` in TS includes the reference resolution. The S1b-1 Rust numbers above excluded it (see S1b-2 below). Rust phase trace (`WHMM_COMPAT_TRACE=1`, default scenario): open packs 70 ms, per-pack tables + text analysis 1.6 to 1.9 s (the slowest pack, `ovn_araby`, spends 470 ms on a batch of 140 large XML files and 950 ms in all; the others are 15 to 210 ms), vanilla tables 25 ms, registries and unique ids 20 ms, file reference filter 40 ms, file collisions 35 ms, table collisions 60 ms. The wall time is the slowest pack's XML batch, not the thread count. Serving the vanilla numeric-id tables from the WDBC cache instead of `db.pack` saves nothing visible here (6 small tables).
 
@@ -228,12 +227,12 @@ TS load includes parsing the vanilla tables the references need (about 1.3 s of 
 
 Same harness, now with `missingTableReferences` on both sides (3 items on this corpus; identical, default and vanilla-scripts runs). Rust reads the full vanilla read plan (415 tables, all from `db.pack`) and collects references of every pack, vanilla included (their own keys). Two runs, Windows, 12 threads:
 
-| Scenario | TS load | TS checks | Rust total |
-| --- | --- | --- | --- |
-| Default, cold | 2.7 to 2.9 s | 2.6 to 3.8 s | 2.9 to 3.3 s |
-| Default, warm | 2.7 s | 2.6 to 2.9 s | 2.9 s |
-| Vanilla scripts + XML, cold | 2.9 s + 6.0 s vanilla text | 6.7 s | 7.8 s |
-| Vanilla scripts + XML, warm | 3.8 s + 10.2 s vanilla text | 11.2 s | 7.3 s |
+| Scenario                    | TS load                     | TS checks    | Rust total   |
+| --------------------------- | --------------------------- | ------------ | ------------ |
+| Default, cold               | 2.7 to 2.9 s                | 2.6 to 3.8 s | 2.9 to 3.3 s |
+| Default, warm               | 2.7 s                       | 2.6 to 2.9 s | 2.9 s        |
+| Vanilla scripts + XML, cold | 2.9 s + 6.0 s vanilla text  | 6.7 s        | 7.8 s        |
+| Vanilla scripts + XML, warm | 3.8 s + 10.2 s vanilla text | 11.2 s       | 7.3 s        |
 
 The vanilla-scripts rows come from one loaded-machine run, so they are noisy (the TS vanilla text step took 6 to 10 s). Rust phase trace (default scenario): per-pack tables + text analysis 1.7 to 2.0 s, **vanilla tables 70 to 110 ms (was 25 ms: 415 tables instead of 6), table references 330 to 430 ms** (collect over all 254 packs plus resolution; `db.pack` is one pack, so its table scan is the serial part), registries 20 ms, file reference filter 40 to 60 ms (265 ms once), file collisions 40 ms, table collisions 65 ms. Net cost of the reference resolution in Rust is about 0.5 s of wall time (S1b-1: 2.0 to 2.4 s, now 2.9 to 3.3 s on a quiet machine); the TS side moved less. A per-table parallel scan inside a pack is the obvious next step if this matters.
 
@@ -241,10 +240,10 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 
 `WHMM_FIDELITY=1 vitest test/modCompat/compatRustParity.node.test.ts` now runs Rust twice with one fresh temp analysis cache file: cold (empty cache, writes it) and warm (every pack hits). Same corpus as above (14 mods, 240 vanilla packs), same machine, release addon, headless transport; results of cold and warm are byte-identical and identical to TypeScript in all 7 sections.
 
-| Scenario | Rust cold (empty cache) | Rust warm (cache) | Cache file |
-| --- | --- | --- | --- |
-| Default | 3.1 s (one run under load: 5.9 s) | 2.1 s | 480 KB, 14 entries |
-| Vanilla scripts + XML (`WHMM_COMPAT_VANILLA_SCRIPTS=1`) | 8.7 s | 2.0 s | 1.6 MB, 254 entries |
+| Scenario                                                | Rust cold (empty cache)           | Rust warm (cache) | Cache file          |
+| ------------------------------------------------------- | --------------------------------- | ----------------- | ------------------- |
+| Default                                                 | 3.1 s (one run under load: 5.9 s) | 2.1 s             | 480 KB, 14 entries  |
+| Vanilla scripts + XML (`WHMM_COMPAT_VANILLA_SCRIPTS=1`) | 8.7 s                             | 2.0 s             | 1.6 MB, 254 entries |
 
 `WHMM_COMPAT_TRACE=1`, default scenario: "per-pack tables and analysis" 1,340 ms cold, 298 ms warm (what remains is the mods' table parsing); the other phases are unchanged (vanilla tables 150 ms, table references 470 to 640 ms, collisions 100 ms). With the vanilla option on, the per-pack phase drops from about 6.5 s to the same 0.3 s, so the run is bounded by table references and the collision checks.
 
@@ -256,15 +255,15 @@ The vanilla-scripts rows come from one loaded-machine run, so they are noisy (th
 
 `WHMM_FIDELITY=1 vitest test/globalSearch/globalSearchNativeFidelity.node.test.ts`. The whole run, as the IPC handler does it: `runGlobalSearch` (real `readPack`, real `forEachPackedFileBuffer`, TypeScript vanilla readers over the app's own pack index and loc cache and a DB cache built into temp; **no M5 pre-filter**, which the handler adds in production) against the `global_search` command, on the 14 profiling mods plus the base game (271 packs). Release addon, one machine, one run each (noisy: the machine was otherwise idle but disk caches were warm). Every scenario returned identical responses (see `docs/NATIVE.md`); this is the first whole-run baseline, there was none before.
 
-| Scenario | Results | TS ms | Rust ms | Speed-up |
-| --- | --- | --- | --- | --- |
-| `faction`, `wh3_main`, `xml` (hit the 5000 / 1000 limits early) | 5000 | 940 to 1600 | 600 to 990 | 1.5 to 1.8x |
-| No match (`SetCampaignAI`, long s, Kelvin, CJK, absent) | 0 | 5400 to 8400 | 3800 to 5200 | 1.0 to 2.2x |
-| `faction`, no limits | 385,687 | 7,964 | 6,768 | 1.2x |
+| Scenario                                                                         | Results        | TS ms          | Rust ms        | Speed-up    |
+| -------------------------------------------------------------------------------- | -------------- | -------------- | -------------- | ----------- |
+| `faction`, `wh3_main`, `xml` (hit the 5000 / 1000 limits early)                  | 5000           | 940 to 1600    | 600 to 990     | 1.5 to 1.8x |
+| No match (`SetCampaignAI`, long s, Kelvin, CJK, absent)                          | 0              | 5400 to 8400   | 3800 to 5200   | 1.0 to 2.2x |
+| `faction`, no limits                                                             | 385,687        | 7,964          | 6,768          | 1.2x        |
 | Regex `wh3_main_\w+_hu\w*`, `campaign$`, `(?:a\|b)ttle_\d+`, `^faction` (limits) | 1,000 to 3,400 | 5,200 to 6,300 | 6,000 to 9,000 | 0.7 to 1.0x |
-| Regex `wh3_main_\w+`, no limits | 395,024 | 14,275 | 15,083 | 0.9x |
-| Rigid models, vanilla, `wh3_main` case sensitive | 294 | 87,839 | 36,762 | 2.4x |
-| Whole file (52 scenarios) | | 232 s | 175 s | 1.3x |
+| Regex `wh3_main_\w+`, no limits                                                  | 395,024        | 14,275         | 15,083         | 0.9x        |
+| Rigid models, vanilla, `wh3_main` case sensitive                                 | 294            | 87,839         | 36,762         | 2.4x        |
+| Whole file (52 scenarios)                                                        |                | 232 s          | 175 s          | 1.3x        |
 
 Reading: a search that scans every vanilla text file is dominated by reading and decompressing about 100k payloads, which both engines do with the same codecs, so the engine itself only buys 1.0 to 2x there. Rigid models (200 MiB decoded three ways per window) gain most. **Regex is not faster**: `regress` is a backtracking interpreter and V8's irregexp is faster on these patterns, so regex runs are 0.7 to 1.0x. Literal case insensitive search uses its own canonical-unit scan and is not affected. Candidates if S2b needs more: a literal prefix prefilter for regex (extract the required literal and skip files without it, as M5 does for literals), and overlapping file reads with scanning.
 
@@ -272,13 +271,13 @@ Reading: a search that scans every vanilla text file is dominated by reading and
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=visuals vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: the real `getVisualsUnitsData` handler in process, 14 profiling mods, temp userData with the vanilla caches copied in, fresh module graph per run, REPS 3). TS = the handler before S3a (build of `HEAD` before this change), Rust = after. Median of the runs (ms); "blocked" is main-thread event-loop stall during the call.
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 4,202 | 2,798 | 3,115 | 1,710 | 403 MB | 110 MB |
-| cold (vanilla caches only) | 1,970 | 440 | 1,784 | 270 | 670 MB | 149 MB |
-| warm (feature caches present, new process) | 434 | 299 | 313 | 206 | 858 MB | 189 MB |
-| hot (second call, same process) | 192 | 154 | 167 | 95 | 628 MB | 157 MB |
-| toggle (one mod newly enabled) | 514 | 382 | 414 | 254 | 853 MB | 209 MB |
+| Scenario                                   | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
+| ------------------------------------------ | ----- | ------- | ---------- | ------------ | ------------ | -------------- |
+| scratch (no caches at all)                 | 4,202 | 2,798   | 3,115      | 1,710        | 403 MB       | 110 MB         |
+| cold (vanilla caches only)                 | 1,970 | 440     | 1,784      | 270          | 670 MB       | 149 MB         |
+| warm (feature caches present, new process) | 434   | 299     | 313        | 206          | 858 MB       | 189 MB         |
+| hot (second call, same process)            | 192   | 154     | 167        | 95           | 628 MB       | 157 MB         |
+| toggle (one mod newly enabled)             | 514   | 382     | 414        | 254          | 853 MB       | 209 MB         |
 
 The response is 3,594,121 characters in both. What remains in the Rust figures is the TypeScript side of the handler (vanilla signature, opening the loc and DB caches, the identities and file-list prefill from the TypeScript cache); the unit list itself is built off the main thread and handed over as a JSON string.
 
@@ -286,13 +285,13 @@ The response is 3,594,121 characters in both. What remains in the Rust figures i
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=skills WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: the real `requestSkillsData` event and the first tree through `prefetchSkillsForSubtype`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `980d518f` build, Rust is this change. "Blocked" is the event-loop stall total of the main thread; the peak heap is the JS heap (`heapUsed`), so the Rust model, which lives outside it, is not in the Rust column.
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 26,614 | 11,103 | 24,976 | 9,098 | 1,043 MB | 419 MB |
-| cold (vanilla caches only) | 16,416 | 1,795 | 16,193 | 976 | 1,230 MB | 295 MB |
-| warm (feature caches present, new process) | 2,871 | 1,463 | 2,688 | 764 | 1,205 MB | 345 MB |
-| hot (second call, same process) | 163 | 149 | 67 | 76 | 1,055 MB | 316 MB |
-| toggle (one mod newly enabled) | 3,554 | 1,521 | 3,393 | 918 | 1,582 MB | 424 MB |
+| Scenario                                   | TS ms  | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap |
+| ------------------------------------------ | ------ | ------- | ---------- | ------------ | ------------ | -------------- |
+| scratch (no caches at all)                 | 26,614 | 11,103  | 24,976     | 9,098        | 1,043 MB     | 419 MB         |
+| cold (vanilla caches only)                 | 16,416 | 1,795   | 16,193     | 976          | 1,230 MB     | 295 MB         |
+| warm (feature caches present, new process) | 2,871  | 1,463   | 2,688      | 764          | 1,205 MB     | 345 MB         |
+| hot (second call, same process)            | 163    | 149     | 67         | 76           | 1,055 MB     | 316 MB         |
+| toggle (one mod newly enabled)             | 3,554  | 1,521   | 3,393      | 918          | 1,582 MB     | 424 MB         |
 
 Reading: the cold 16 s main-thread stall of the TypeScript build is gone (1.8 s, of which about 1 s is the main thread: the load plan reads about 2,000 icon files out of the packs and registers them); scratch is dominated by building the vanilla DB cache, which both sides share. The first tree is 494 KB of JSON text from Rust (the TypeScript number is for another subtype, the first key of its table). Parity details, the TypeScript cold/warm split and the differences are in `docs/NATIVE.md` ("S3b-1").
 
@@ -300,13 +299,13 @@ Reading: the cold 16 s main-thread stall of the TypeScript build is gone (1.8 s,
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=tech WHMM_PROFILE_REPS=2 WHMM_PROFILE_TECH_SETS=3 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getTechnologyNodeSets`, the first three trees through `getTechnologyTree`, and with Rust one `getTechnologyCatalog`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `4026523c`, whose trees carry the three catalogs. "Per tree" is the mean of the three trees; "response" is all JSON text the three trees (and the catalog) put on the wire.
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap | TS per tree | Rust per tree |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 19,883 | 12,179 | 11,430 | 10,060 | 796 MB | 426 MB | 2,260 ms | 153 ms |
-| cold (vanilla caches only) | 10,563 | 1,802 | 3,044 | 1,136 | 932 MB | 277 MB | 2,434 ms | 6 ms |
-| warm (feature caches present, new process) | 10,014 | 1,776 | 2,893 | 1,096 | 1,104 MB | 322 MB | 2,298 ms | 6 ms |
-| hot (second call, same process) | 6,936 | 1,008 | 0 | 632 | 1,148 MB | 338 MB | 2,312 ms | 7 ms |
-| toggle (one mod newly enabled) | 9,970 | 1,622 | 2,872 | 1,018 | 1,341 MB | 384 MB | 2,290 ms | 6 ms |
+| Scenario                                   | TS ms  | Rust ms | TS blocked | Rust blocked | TS peak heap | Rust peak heap | TS per tree | Rust per tree |
+| ------------------------------------------ | ------ | ------- | ---------- | ------------ | ------------ | -------------- | ----------- | ------------- |
+| scratch (no caches at all)                 | 19,883 | 12,179  | 11,430     | 10,060       | 796 MB       | 426 MB         | 2,260 ms    | 153 ms        |
+| cold (vanilla caches only)                 | 10,563 | 1,802   | 3,044      | 1,136        | 932 MB       | 277 MB         | 2,434 ms    | 6 ms          |
+| warm (feature caches present, new process) | 10,014 | 1,776   | 2,893      | 1,096        | 1,104 MB     | 322 MB         | 2,298 ms    | 6 ms          |
+| hot (second call, same process)            | 6,936  | 1,008   | 0          | 632          | 1,148 MB     | 338 MB         | 2,312 ms    | 7 ms          |
+| toggle (one mod newly enabled)             | 9,970  | 1,622   | 2,872      | 1,018        | 1,341 MB     | 384 MB         | 2,290 ms    | 6 ms          |
 
 Response size: the TypeScript sent 24.0 MB for three trees (every tree repeats the catalogs, 8 MB each); Rust sends 0.24 MB for the three trees plus one 7.9 MB catalog per model (cached by the renderer), 8.2 MB in total, and the catalog request is the bulk of the Rust figure (about 0.85 to 0.95 s, 0.6 to 1.0 s of it on the main thread, for 2,098 technologies, 17,804 effects and the icon list; it is not cached in the backend, only in the renderer).
 
@@ -316,13 +315,13 @@ Reading: every tree is now a few milliseconds instead of 2.3 s (the TypeScript r
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=unitviewer WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getUnitViewerCatalog`, `getUnitViewerDetails` for the first unit and `getVisualsUnitParts`, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `476f8175` (the whole built catalog cached on disk per mod set); the harness file is the same on both sides. Rust is with the finished-model cache (the first version, without it, had warm at 2,169 ms and 1,256 ms blocked).
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 13,102 | 11,487 | 11,171 | 8,953 | 1,586 | 1,370 | 705 MB | 418 MB |
-| cold (vanilla caches only) | 3,770 | 2,659 | 3,446 | 1,518 | 1,761 | 102 | 1,114 MB | 299 MB |
-| warm (feature caches present, new process) | 625 | 500 | 436 | 284 | 353 | 136 | 1,094 MB | 352 MB |
-| hot (second call, same process) | 90 | 98 | 6 | 28 | 13 | 28 | 964 MB | 361 MB |
-| toggle (one mod newly enabled) | 4,693 | 2,342 | 4,323 | 1,364 | 2,108 | 111 | 1,784 MB | 422 MB |
+| Scenario                                   | TS ms  | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| ------------------------------------------ | ------ | ------- | ---------- | ------------ | ---------------- | ------------------ | ------------ | -------------- |
+| scratch (no caches at all)                 | 13,102 | 11,487  | 11,171     | 8,953        | 1,586            | 1,370              | 705 MB       | 418 MB         |
+| cold (vanilla caches only)                 | 3,770  | 2,659   | 3,446      | 1,518        | 1,761            | 102                | 1,114 MB     | 299 MB         |
+| warm (feature caches present, new process) | 625    | 500     | 436        | 284          | 353              | 136                | 1,094 MB     | 352 MB         |
+| hot (second call, same process)            | 90     | 98      | 6          | 28           | 13               | 28                 | 964 MB       | 361 MB         |
+| toggle (one mod newly enabled)             | 4,693  | 2,342   | 4,323      | 1,364        | 2,108            | 111                | 1,784 MB     | 422 MB         |
 
 Response size: 4.1 MB on both sides (catalog 3.3 MB, part list 0.78 MB, one unit 15 kB); Rust sends the catalog and the part list as JSON text.
 
@@ -334,14 +333,14 @@ Reading: every build that has to read tables is faster and no longer stalls the 
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=ancillaries WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getAncillariesCatalog` and `getAncillariesDetail` for the first ancillary, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `c962cc53` (per mod segment caches; its detail carries the catalog); the harness file is the same on both sides.
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 18,188 | 16,743 | 15,607 | 14,071 | 1,545 | 1,376 | 1,656 MB | 2,114 MB |
-| cold (vanilla caches only) | 4,526 | 2,752 | 3,464 | 1,613 | 1,604 | 100 | 1,096 MB | 332 MB |
-| warm (feature caches present, new process) | 2,216 | 1,648 | 1,350 | 900 | 214 | 137 | 570 MB | 401 MB |
-| hot (second call, same process) | 209 | 113 | 34 | 62 | 28 | 37 | 582 MB | 431 MB |
-| toggle (one mod newly enabled, new process) | 2,372 | 1,995 | 1,530 | 1,122 | 218 | 116 | 738 MB | 476 MB |
-| toggle live (one mod newly enabled, model of the other 13 in memory) | n/a | 1,732 | n/a | 1,045 | n/a | 43 | n/a | 580 MB |
+| Scenario                                                             | TS ms  | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| -------------------------------------------------------------------- | ------ | ------- | ---------- | ------------ | ---------------- | ------------------ | ------------ | -------------- |
+| scratch (no caches at all)                                           | 18,188 | 16,743  | 15,607     | 14,071       | 1,545            | 1,376              | 1,656 MB     | 2,114 MB       |
+| cold (vanilla caches only)                                           | 4,526  | 2,752   | 3,464      | 1,613        | 1,604            | 100                | 1,096 MB     | 332 MB         |
+| warm (feature caches present, new process)                           | 2,216  | 1,648   | 1,350      | 900          | 214              | 137                | 570 MB       | 401 MB         |
+| hot (second call, same process)                                      | 209    | 113     | 34         | 62           | 28               | 37                 | 582 MB       | 431 MB         |
+| toggle (one mod newly enabled, new process)                          | 2,372  | 1,995   | 1,530      | 1,122        | 218              | 116                | 738 MB       | 476 MB         |
+| toggle live (one mod newly enabled, model of the other 13 in memory) | n/a    | 1,732   | n/a        | 1,045        | n/a              | 43                 | n/a          | 580 MB         |
 
 Response size: TS 16.65 MB (catalog 8.32 MB, and the detail of ONE ancillary 8.33 MB because it carried the catalog again); Rust 8.33 MB (catalog 8.32 MB as JSON text parsed in the preload, detail 3.9 kB). Every click on an ancillary in the TypeScript app moved 8.3 MB; it now moves a few kB, and the catalog is fetched again only when the pending rows change.
 
@@ -359,14 +358,14 @@ Reading: warm does not regress against the TypeScript (1.6 s against 2.2 s), col
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=buildings WHMM_PROFILE_REPS=2 node --expose-gc vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness: `getBuildingsCatalog` and the first region view, in process, the 14 profiling mods, temp userData with the vanilla caches; one repetition of scratch, the mean of two for the others). TS is the pristine `git archive` of `49349e82` (per mod segment caches; its region view carries the catalog); the harness file is the same on both sides (its buildings driver reads both the object and the JSON text catalog).
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch (no caches at all) | 22,842 | 18,096 | 20,733 | 15,191 | 3,883 | 2,946 | 1,834 MB | 1,560 MB |
-| cold (vanilla caches only) | 9,741 | 6,704 | 9,108 | 5,491 | 3,885 | 3,712 | 1,460 MB | 1,230 MB |
-| warm (feature caches present, new process) | 1,754 | 837 | 1,078 | 495 | 362 | 82 | 850 MB | 340 MB |
-| hot (second call, same process) | 242 | 94 | 38 | 71 | 38 | 54 | 864 MB | 365 MB |
-| toggle (one mod newly enabled, new process) | 6,364 | 1,545 | 5,766 | 898 | 4,308 | 103 | 1,678 MB | 307 MB |
-| toggle live (one mod newly enabled, model of the other 13 in memory) | 6,213 | 1,415 | 5,924 | 813 | 4,589 | 93 | 1,889 MB | 332 MB |
+| Scenario                                                             | TS ms  | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| -------------------------------------------------------------------- | ------ | ------- | ---------- | ------------ | ---------------- | ------------------ | ------------ | -------------- |
+| scratch (no caches at all)                                           | 22,842 | 18,096  | 20,733     | 15,191       | 3,883            | 2,946              | 1,834 MB     | 1,560 MB       |
+| cold (vanilla caches only)                                           | 9,741  | 6,704   | 9,108      | 5,491        | 3,885            | 3,712              | 1,460 MB     | 1,230 MB       |
+| warm (feature caches present, new process)                           | 1,754  | 837     | 1,078      | 495          | 362              | 82                 | 850 MB       | 340 MB         |
+| hot (second call, same process)                                      | 242    | 94      | 38         | 71           | 38               | 54                 | 864 MB       | 365 MB         |
+| toggle (one mod newly enabled, new process)                          | 6,364  | 1,545   | 5,766      | 898          | 4,308            | 103                | 1,678 MB     | 307 MB         |
+| toggle live (one mod newly enabled, model of the other 13 in memory) | 6,213  | 1,415   | 5,924      | 813          | 4,589            | 93                 | 1,889 MB     | 332 MB         |
 
 Response size: TS 18.98 MB (catalog 8.0 MB, and the region view of ONE board 11 MB because it carried the catalog again); Rust 9.49 MB (catalog as JSON text parsed in the preload, view without a catalog). Every board change in the TypeScript app moved the catalog again; the catalog is now fetched on load, on a mod change, after a clear and when the settled pending rows change.
 
@@ -378,14 +377,14 @@ Startpos stall (Phase A): `loadStartposRegionSlotTemplates` took 3.2 to 3.8 s on
 
 `WHMM_PROFILE=1 WHMM_PROFILE_FEATURES=esfmap node vitest test/profiling/featureBuilders.node.test.ts` (S3-0 harness, `getEsfMap(mods)` with all 14 profiling mods, 3 repetitions, 1 for scratch). TS = the pristine `7b68792e` tree (its `loadEsfMapData` and decoration), Rust = this tree. Medians (ms), blocked and longest stall of the main thread, peak JS heap (MB); the response is 3.46 MB of JSON text in both.
 
-| Scenario | TS ms | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| scratch | 23,290 | 16,264 | 20,196 | 12,182 | 7,372 | 1,349 | 454 | 466 |
-| cold | 15,344 | 6,276 | 13,823 | 3,636 | 7,851 | 124 | 1,368 | 326 |
-| warm | 1,202 | 1,005 | 716 | 595 | 335 | 125 | 785 | 346 |
-| hot | 93 | 132 | 0 | 68 | 0 | 11 | 790 | 275 |
-| toggle (ovn_araby) | 11,700 | 1,516 | 10,613 | 947 | 8,864 | 116 | 1,181 | 317 |
-| toggle live | 12,501 | 1,388 | 11,357 | 830 | 9,721 | 126 | 1,375 | 443 |
+| Scenario           | TS ms  | Rust ms | TS blocked | Rust blocked | TS longest stall | Rust longest stall | TS peak heap | Rust peak heap |
+| ------------------ | ------ | ------- | ---------- | ------------ | ---------------- | ------------------ | ------------ | -------------- |
+| scratch            | 23,290 | 16,264  | 20,196     | 12,182       | 7,372            | 1,349              | 454          | 466            |
+| cold               | 15,344 | 6,276   | 13,823     | 3,636        | 7,851            | 124                | 1,368        | 326            |
+| warm               | 1,202  | 1,005   | 716        | 595          | 335              | 125                | 785          | 346            |
+| hot                | 93     | 132     | 0          | 68           | 0                | 11                 | 790          | 275            |
+| toggle (ovn_araby) | 11,700 | 1,516   | 10,613     | 947          | 8,864            | 116                | 1,181        | 317            |
+| toggle live        | 12,501 | 1,388   | 11,357     | 830          | 9,721            | 126                | 1,375        | 443            |
 
 The Rust toggle rows are the median of 5 repetitions of one `warm,toggle,togglelive` run after the harness fix below (toggle 1,436 to 1,563 ms, toggle live 1,354 to 1,511 ms, warm 831 to 890 ms). The earlier 3-repetition runs had outliers of 2.6 to 14 s. Cause (established, a harness artifact, not the app): every `loadFresh` module graph keeps its `NativeBackend` reachable for the rest of the process (probably through the event and log callbacks it holds, which reference the module graph; the retention was measured, not traced: a forced GC did not lower RSS), so each repetition left about 450 MB of native model and reader memory behind (RSS 0.8 GB after the first repetition, 8.5 GB after a 15 repetition run, flat after a forced GC). On this 16 GB machine with the 6 GB WSL VM the free physical memory fell to about 500 MB around the 12th to 14th repetition, and exactly those repetitions took 2.5 to 5 s: the same single threaded phases got slower (`build_data` 0.45 s to 0.75 to 3.0 s, the 55 MB `buildings_build` answer reaching JS 0.2 s to 1.4 s), the mod reads and the cache loads did not. Neither a background model save (it ended within 0.1 to 1.5 s and never overlapped the next repetition: `settle` waits for it) nor a cache miss was involved (every slow repetition had the same hits and misses as the fast ones). A single app process does not grow: 10 alternating toggles inside one backend held at 1.3 to 1.4 s with RSS +16 MB per toggle. The harness now calls `NativeBackend.releaseMemory()` (drops every model, the cached map and the open readers; the backend stays usable) after each run, so the process stays at 1.4 to 1.8 GB RSS and the toggle rows are steady. Buildings alone, same harness: toggle 1,435 to 1,657 ms, toggle live 1,349 to 1,492 ms over 5 repetitions.
 
@@ -397,10 +396,10 @@ Phases of `esf_map` for combi with all 14 mods (ms): plan 28 to 40, built (reads
 
 Windows, 2026-11-29. The benchmark opened the largest stored DB table in `!scm_totn.pack` (3,236 MiB, 10,589 files). The table occupied 34,919 bytes in the pack and the Rust view occupied 1.1 MiB as JSON.
 
-| Request | TypeScript read and view | Rust open and view |
-| --- | ---: | ---: |
-| First open | 19 ms | 12 ms (6 + 6) |
-| Repeat | 13 ms | 7–8 ms (3 + 4–5) |
+| Request    | TypeScript read and view | Rust open and view |
+| ---------- | -----------------------: | -----------------: |
+| First open |                    19 ms |      12 ms (6 + 6) |
+| Repeat     |                    13 ms |   7–8 ms (3 + 4–5) |
 
 TypeScript JSON serialization took 5 ms per request and parsing the Rust response took 3 ms. These runs used the existing OS file cache. The TypeScript repeat reread the pack, and the Rust repeat reused the reader and parsed table. S4c will compare the wired GUI against the existing retained-view path.
 
@@ -438,21 +437,20 @@ Windows, direct reads of `main_units_tables` in the installed WH3 `db.pack`. All
 
 Windows, installed WH3, `executeDBDuplication` with the same saved tree and selection in three trees: the original TypeScript (`74412197`), the pre-wiring HEAD (`34f4fa43`, many small commands) and the new single `db_clone_execute` call. Opt-in: `WHMM_BENCH=1`, `test/dbCloneExecuteBench.node.test.ts` (case from a parity dump, one process per run). Cold is the first run of a new process (caches already on disk in a temp userData, nothing open in memory); warm is the next three runs of that process. 5 processes per row (5 cold, 15 warm); medians with min to max in ms. Small: `vanilla.effects`, 1 selected node, 3 rows, with localisation. Large: `vanilla.units` direct plus indirect, 600 selected nodes, 1,137 rows in 48 files, with localisation. Pack runs write to a temp data folder of hard links to the vanilla packs, never to the game folder.
 
-| Case, destination | Run | Original TS | Pre-wiring HEAD | New |
-| --- | --- | --- | --- | --- |
-| small, memory | cold | 823 (790 to 872) | 280 (260 to 282) | 276 (256 to 328) |
-| small, memory | warm | 166 (145 to 256) | 59 (56 to 66) | 19 (16 to 33) |
-| small, pack | cold | 864 (844 to 940) | 272 (259 to 290) | 274 (260 to 284) |
-| small, pack | warm | 172 (160 to 187) | 60 (58 to 77) | 22 (20 to 24) |
-| large, memory | cold | 3,624 (3,475 to 3,951) | 14,281 (14,142 to 15,969) | 862 (838 to 902) |
-| large, memory | warm | 1,543 (1,439 to 1,756) | 13,682 (13,486 to 14,352) | 349 (336 to 406) |
-| large, pack | cold | 3,720 (3,415 to 4,015) | 14,406 (14,263 to 15,189) | 856 (779 to 910) |
-| large, pack | warm | 1,632 (1,489 to 1,796) | 13,978 (13,741 to 14,977) | 336 (310 to 435) |
+| Case, destination | Run  | Original TS            | Pre-wiring HEAD           | New              |
+| ----------------- | ---- | ---------------------- | ------------------------- | ---------------- |
+| small, memory     | cold | 823 (790 to 872)       | 280 (260 to 282)          | 276 (256 to 328) |
+| small, memory     | warm | 166 (145 to 256)       | 59 (56 to 66)             | 19 (16 to 33)    |
+| small, pack       | cold | 864 (844 to 940)       | 272 (259 to 290)          | 274 (260 to 284) |
+| small, pack       | warm | 172 (160 to 187)       | 60 (58 to 77)             | 22 (20 to 24)    |
+| large, memory     | cold | 3,624 (3,475 to 3,951) | 14,281 (14,142 to 15,969) | 862 (838 to 902) |
+| large, memory     | warm | 1,543 (1,439 to 1,756) | 13,682 (13,486 to 14,352) | 349 (336 to 406) |
+| large, pack       | cold | 3,720 (3,415 to 4,015) | 14,406 (14,263 to 15,189) | 856 (779 to 910) |
+| large, pack       | warm | 1,632 (1,489 to 1,796) | 13,978 (13,741 to 14,977) | 336 (310 to 435) |
 
 Backend calls and bytes (per run, from a wrapper around the backend's `command` in the harness): the original makes none; the pre-wiring HEAD makes 63 calls (21 KB sent, 410 KB received) for the small case and 15,474 (6.9 MB sent, 5.4 MB received) for the large one; the new version makes 1 call (1.7 KB and 5.5 KB small; 3.0 MB sent and 2.3 MB received large, memory; 118 bytes received for a pack). Longest event-loop gap during a run, median: small 3 to 4 ms warm and about 80 ms cold (original TS: 33 ms to 697 ms), large 25 ms warm and 92 ms cold (original TS: up to 3.5 s on a pack write, 0 ms warm elsewhere because it runs synchronously between timer ticks). Peak RSS of the process: small 270 MB (original 427 to 507 MB), large 460 to 500 MB (original 1.07 to 1.6 GB).
 
 Measured: the whole `executeDBDuplication` call including the cache preparation in main (loc cache, vanilla index), the argument build (the tree clone happens before the clock starts), the command, and the result rebuild. Not measured: tree building, IPC to the renderer, the dialog. The first version of the new call took 10.4 s warm on the large case; the benchmark showed the cause (a reverse-reference index cache of 16 columns that 600 nodes overflowed) and the numbers above are after the fix, see `docs/NATIVE.md` S4d-16b. An earlier cold run with caches rebuilt in every process (about 8 s for the vanilla pack index) is not representative and was dropped.
-
 
 ## DB Clone tree (S4d-18)
 
@@ -462,40 +460,40 @@ Each version loaded its own addon, set with `WHMM_NATIVE_PATH` and checked from 
 
 Inputs are saved results of the parity harness (`WHMM_FIDELITY`, `test/dbCloneTreeParity.node.test.ts`), chosen by node count. Every timed sample is compared completely with the dump's result outside the clock; a difference fails the run. Cases:
 
-| Case | Call | Result nodes | Existing tree |
-| --- | --- | --- | --- |
-| small | `vanilla.building_levels_tables/direct-1895` | 51 | none |
-| medium | `vanilla.technologies_tables/direct-350` | 2,445 | none |
-| large | `vanilla.agent_subtypes_tables/direct-220` (among the largest direct calls) | 19,840 | none |
-| expand | `vanilla.main_units_tables/expand-first-child-tree-only` | 14,287 | 19,425 nodes, flattened and rebuilt |
-| indirect | `vanilla.effects_tables/indirect-first-child-norefs` | 8,442 nodes | none |
+| Case     | Call                                                                        | Result nodes | Existing tree                       |
+| -------- | --------------------------------------------------------------------------- | ------------ | ----------------------------------- |
+| small    | `vanilla.building_levels_tables/direct-1895`                                | 51           | none                                |
+| medium   | `vanilla.technologies_tables/direct-350`                                    | 2,445        | none                                |
+| large    | `vanilla.agent_subtypes_tables/direct-220` (among the largest direct calls) | 19,840       | none                                |
+| expand   | `vanilla.main_units_tables/expand-first-child-tree-only`                    | 14,287       | 19,425 nodes, flattened and rebuilt |
+| indirect | `vanilla.effects_tables/indirect-first-child-norefs`                        | 8,442 nodes  | none                                |
 
 Cold is the first call of a new process: the clock covers that call only (the build of the result and, in the new version, backend creation, the vanilla index lookup and the command); module imports, the schema load and the copy of the cache files into a temp userData happen before it. Warm is three measured calls after two unmeasured ones in the same process. Six processes per case and version, rotating the order of the versions every round (6 cold and 18 warm samples per cell, garbage collection before every sample). Medians in ms with min to max:
 
-| Case | Run | Original TS | Intermediate | New |
-| --- | --- | --- | --- | --- |
-| small | cold | 2,993 (2,726 to 3,232) | 274 (257 to 300) | 265 (248 to 301) |
-| small | warm | 403 (373 to 451) | 30.9 (29.4 to 35.0) | 8.5 (7.8 to 10.9) |
-| medium | cold | 2,901 (2,805 to 3,031) | 308 (290 to 335) | 292 (283 to 313) |
-| medium | warm | 496 (462 to 576) | 50.8 (47.9 to 55.6) | 21.2 (20.0 to 28.9) |
-| large | cold | 6,197 (6,128 to 6,335) | 2,299 (2,161 to 2,393) | 693 (663 to 754) |
-| large | warm | 2,681 (2,562 to 2,841) | 2,057 (1,904 to 2,451) | 387 (373 to 488) |
-| expand | cold | 5,906 (5,717 to 6,442) | 2,147 (1,955 to 2,255) | 684 (676 to 718) |
-| expand | warm | 2,421 (2,296 to 2,748) | 1,856 (1,683 to 2,271) | 412 (392 to 493) |
-| indirect | cold | 1,873 (1,813 to 2,069) | 123 (116 to 158) | 160 (155 to 181) |
-| indirect | warm | 65.0 (55.0 to 80.8) | 28.4 (26.6 to 44.5) | 39.9 (36.0 to 53.0) |
+| Case     | Run  | Original TS            | Intermediate           | New                 |
+| -------- | ---- | ---------------------- | ---------------------- | ------------------- |
+| small    | cold | 2,993 (2,726 to 3,232) | 274 (257 to 300)       | 265 (248 to 301)    |
+| small    | warm | 403 (373 to 451)       | 30.9 (29.4 to 35.0)    | 8.5 (7.8 to 10.9)   |
+| medium   | cold | 2,901 (2,805 to 3,031) | 308 (290 to 335)       | 292 (283 to 313)    |
+| medium   | warm | 496 (462 to 576)       | 50.8 (47.9 to 55.6)    | 21.2 (20.0 to 28.9) |
+| large    | cold | 6,197 (6,128 to 6,335) | 2,299 (2,161 to 2,393) | 693 (663 to 754)    |
+| large    | warm | 2,681 (2,562 to 2,841) | 2,057 (1,904 to 2,451) | 387 (373 to 488)    |
+| expand   | cold | 5,906 (5,717 to 6,442) | 2,147 (1,955 to 2,255) | 684 (676 to 718)    |
+| expand   | warm | 2,421 (2,296 to 2,748) | 1,856 (1,683 to 2,271) | 412 (392 to 493)    |
+| indirect | cold | 1,873 (1,813 to 2,069) | 123 (116 to 158)       | 160 (155 to 181)    |
+| indirect | warm | 65.0 (55.0 to 80.8)    | 28.4 (26.6 to 44.5)    | 39.9 (36.0 to 53.0) |
 
 **Slower than an older version.** The indirect case is slower in the new version than in the intermediate one, warm and cold. The user accepted this on 2026-12-01. No renderer code was found that calls `buildDBIndirectReferences` (only the preload method and the main handler); tree building does its own indirect search inside Rust. A repeat in a new folder (8 processes per version, rotating order, 10 warm calls each, 80 warm samples per version) confirmed it: warm median 29.3 ms (26.9 to 46.1) intermediate, 40.7 ms (35.5 to 61.2) new, 62.6 ms (47.5 to 91.9) original; cold 125 ms intermediate, 160 ms new. A probe in separate processes (a throwaway file that wraps the backend's `command`, 40 warm calls per version) measured: the intermediate version's single `db_clone_reverse_refs` call takes a median of 15.7 ms wall for a 756 KB result, 28.6 ms for the whole call, so about 13 ms is outside the command, of which about 2.3 ms is parsing the reply; the rest was not broken down. The new `db_clone_indirect_refs` call takes 32.6 ms wall for a 2.0 MB result; outside it, parsing the reply took 4.3 ms and rebuilding the nodes 0.3 ms (39.2 ms for the whole call). So the new command takes about 17 ms longer than the reverse lookup in the intermediate version. What inside the new command takes the time (building the nodes, serialising 2.0 MB, handing the string to JavaScript) was not measured, so the cause is not known. For the other four cases the MEDIANS of the new version are faster than both older versions, warm and cold; the cold ranges of small and medium overlap with the intermediate version's.
 
 Longest main-thread stall, median over the processes, ms. Cold: a 10 ms timer in the cold call itself, without the counting wrapper. Warm: a 2 ms timer in two untimed calls that also run the counting wrapper (`Buffer.byteLength` on the arguments and the reply, up to about 4 MB), which adds main-thread time, so the warm numbers include it. The method sees timer gaps: a deliberate 60 ms synchronous block in every process was read as 58.2 to 74.5 ms, so differences smaller than that spread (about 16 ms) cannot be told apart from measurement noise (no cause for the spread was measured). That includes the small and medium warm differences and the cold expansion difference:
 
-| Case | Original cold / warm | Intermediate cold / warm | New cold / warm |
-| --- | --- | --- | --- |
-| small | 838 / 398 | 13.6 / 0.5 | 8.4 / 6.0 |
-| medium | 1,036 / 515 | 12.5 / 4.3 | 9.1 / 13.3 |
-| large | 3,837 / 2,613 | 15.4 / 22.8 | 13.9 / 22.9 |
-| expand | 3,423 / 2,447 | 14.1 / 23.5 | 21.7 / 42.1 |
-| indirect | 234 / 60.0 | 15.1 / 19.8 | 9.9 / 14.6 |
+| Case     | Original cold / warm | Intermediate cold / warm | New cold / warm |
+| -------- | -------------------- | ------------------------ | --------------- |
+| small    | 838 / 398            | 13.6 / 0.5               | 8.4 / 6.0       |
+| medium   | 1,036 / 515          | 12.5 / 4.3               | 9.1 / 13.3      |
+| large    | 3,837 / 2,613        | 15.4 / 22.8              | 13.9 / 22.9     |
+| expand   | 3,423 / 2,447        | 14.1 / 23.5              | 21.7 / 42.1     |
+| indirect | 234 / 60.0           | 15.1 / 19.8              | 9.9 / 14.6      |
 
 The original runs the tree on the main thread (a stall of about the length of the call). Every stall of the new version whose median is longer than the intermediate version's: warm small 0.5 to 6.0 ms, warm medium 4.3 to 13.3 ms, warm large 22.8 to 22.9 ms, warm expansion 23.5 to 42.1 ms, and cold expansion 14.1 to 21.7 ms; all the other stalls are shorter or equal in the new version (cold small, medium, large and indirect, warm indirect). Several of these differences are inside the noise described above. The user accepted these stalls on 2026-12-01. The costs measured on the JavaScript side of the new call are flattening the existing tree, `JSON.stringify` of the arguments, parsing the reply and rebuilding the tree (below); what else the main thread does during a new-version call was not measured.
 

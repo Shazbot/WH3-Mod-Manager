@@ -188,4 +188,3 @@ export const encodeDictionaryColumn = (poolIdsPerRow: readonly number[]): Uint8A
   }
   return bytes;
 };
-

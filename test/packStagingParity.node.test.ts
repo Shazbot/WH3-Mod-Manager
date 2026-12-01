@@ -239,7 +239,9 @@ describe.skipIf(!binding)("Rust pack staging and save", () => {
       await commands.packSave({ path: source, game, destination });
       expect(await fs.readFile(destination)).toEqual(await fs.readFile(source));
       const before = await fs.readFile(source);
-      await expect(commands.packSave({ path: source, game, destination: source, overwrite: true })).resolves.toMatchObject({
+      await expect(
+        commands.packSave({ path: source, game, destination: source, overwrite: true }),
+      ).resolves.toMatchObject({
         savedPath: source,
       });
       expect(await fs.readFile(source)).toEqual(before);

@@ -12,17 +12,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getNativeBinding } from "../src/native/loader";
 import { getSchemaForGame } from "../src/schema";
 import { LocVersion, type DBField, type DBVersion, type Field, type SchemaField } from "../src/packFileTypes";
-import {
-  parseTypeBufferExact,
-  readDbTablePreamble,
-  serializePackFileDataToBuffer,
-} from "../src/packCore/dbCodec";
-import {
-  openRawPackReadSession,
-  readPackIndex,
-  rewritePackFromIndex,
-  writeRawPack,
-} from "../src/packCore/packFile";
+import { parseTypeBufferExact, readDbTablePreamble, serializePackFileDataToBuffer } from "../src/packCore/dbCodec";
+import { openRawPackReadSession, readPackIndex, rewritePackFromIndex, writeRawPack } from "../src/packCore/packFile";
 import type { RawPackWriteEntry } from "../src/packCore/types";
 import {
   encodeDbTableNative,
@@ -96,7 +87,10 @@ const scenarios: Scenario[] = [
     needs: 3,
     additions: (existing) => [
       { name: existing[0], buffer: randomBytes(1, 123), is_compressed: false },
-      { name: existing[Math.floor(existing.length / 2)].toUpperCase().replaceAll("\\", "/"), buffer: randomBytes(2, 77) },
+      {
+        name: existing[Math.floor(existing.length / 2)].toUpperCase().replaceAll("\\", "/"),
+        buffer: randomBytes(2, 77),
+      },
       { name: "whmm_s4a\\new_text.txt", buffer: randomBytes(3, 40), is_compressed: false },
       { name: "whmm_s4a\\new_blob.bin", buffer: randomBytes(4, 55), is_compressed: true },
     ],
@@ -224,8 +218,18 @@ const classifyTable = (
   rust: { ok: true; value: Buffer } | { ok: false; message: string },
 ) => {
   if (!ts.ok || !rust.ok) {
-    if (!ts.ok && !rust.ok) bump(buckets, "both fail (same outcome, message may differ)", `${label}: ts=${ts.message} | rust=${rust.message}`.slice(0, 300));
-    else bump(buckets, "OUTCOME DIFFERS (one side fails)", `${label}: ts=${ts.ok ? "ok" : ts.message} | rust=${rust.ok ? "ok" : rust.message}`.slice(0, 300));
+    if (!ts.ok && !rust.ok)
+      bump(
+        buckets,
+        "both fail (same outcome, message may differ)",
+        `${label}: ts=${ts.message} | rust=${rust.message}`.slice(0, 300),
+      );
+    else
+      bump(
+        buckets,
+        "OUTCOME DIFFERS (one side fails)",
+        `${label}: ts=${ts.ok ? "ok" : ts.message} | rust=${rust.ok ? "ok" : rust.message}`.slice(0, 300),
+      );
     return;
   }
   if (!ts.value.equals(rust.value)) {
@@ -296,7 +300,12 @@ const tsSynthTable = (rows: typeof synthRows, version?: number): Buffer => {
     schemaFields.push({ type: "Boolean", fields: [{ type: "UInt8", val: flag }] });
     schemaFields.push({ type: "StringU16", fields: [{ type: "String", val: wide }] });
   }
-  return serializePackFileDataToBuffer({ name: "db\\synth_tables\\t", schemaFields, tableSchema: synthSchema, version });
+  return serializePackFileDataToBuffer({
+    name: "db\\synth_tables\\t",
+    schemaFields,
+    tableSchema: synthSchema,
+    version,
+  });
 };
 
 describe.skipIf(!binding)("Rust pack writer and DB/LOC encoders: synthetic parity", () => {
@@ -358,11 +367,14 @@ describe.skipIf(!binding)("Rust pack writer and DB/LOC encoders: synthetic parit
       ["key_a", "Täxt \u{1f600}", 1],
       ["", "", 0],
     ] as const;
-    const schemaFields: SchemaField[] = rows.flatMap(([k, t, b]) => [
-      { type: "StringU16", fields: [{ type: "String", val: k }] },
-      { type: "StringU16", fields: [{ type: "String", val: t }] },
-      { type: "Boolean", fields: [{ type: "UInt8", val: b }] },
-    ] as SchemaField[]);
+    const schemaFields: SchemaField[] = rows.flatMap(
+      ([k, t, b]) =>
+        [
+          { type: "StringU16", fields: [{ type: "String", val: k }] },
+          { type: "StringU16", fields: [{ type: "String", val: t }] },
+          { type: "Boolean", fields: [{ type: "UInt8", val: b }] },
+        ] as SchemaField[],
+    );
     const ts = serializePackFileDataToBuffer({ name: "text\\db\\a.loc", schemaFields, tableSchema: LocVersion });
     expect(encodeLocTableNative(rows.map((r) => [...r]))!.equals(ts)).toBe(true);
     expect(reencodeLocTableGuiNative(ts)!.equals(tsGuiLoc(ts, "a.loc"))).toBe(true);
@@ -370,7 +382,15 @@ describe.skipIf(!binding)("Rust pack writer and DB/LOC encoders: synthetic parit
 
   it("GUI re-encode: Latin-1 fallback matches TS, untouched UTF-8 tables stay identical", () => {
     // The GUI reads I64 as a JS Number, so values above 2^53 are corrupted by the TS GUI round trip; Rust keeps them.
-    const safeRows = synthRows.map((r) => [r[0], r[1], r[2], r[0] === "plain" ? "123" : r[3], r[4], r[5], r[6]]) as unknown as typeof synthRows;
+    const safeRows = synthRows.map((r) => [
+      r[0],
+      r[1],
+      r[2],
+      r[0] === "plain" ? "123" : r[3],
+      r[4],
+      r[5],
+      r[6],
+    ]) as unknown as typeof synthRows;
     const utf8 = tsSynthTable(safeRows, 4);
     const ts = tsGuiDb(utf8, "db\\synth_tables\\t", [synthSchema]) as Buffer;
     expect(ts.equals(utf8)).toBe(true);
@@ -551,7 +571,9 @@ describe.skipIf(!binding || fixturePaths.length === 0)("Rust pack writer and DB/
                 );
                 continue;
               }
-              const preambleVersion = attempt(() => resolveParsedDBVersion(readDbTablePreamble(buffer).version, versions));
+              const preambleVersion = attempt(() =>
+                resolveParsedDBVersion(readDbTablePreamble(buffer).version, versions),
+              );
               if (!preambleVersion.ok || !preambleVersion.value) {
                 skippedNoSchema++;
                 continue;
@@ -586,7 +608,9 @@ describe.skipIf(!binding || fixturePaths.length === 0)("Rust pack writer and DB/
         locs,
         skippedNoSchema,
         nonTable,
-        buckets: Object.fromEntries(Object.entries(buckets).map(([k, v]) => [k, { count: v.count, samples: v.samples }])),
+        buckets: Object.fromEntries(
+          Object.entries(buckets).map(([k, v]) => [k, { count: v.count, samples: v.samples }]),
+        ),
         notes: report,
       };
       console.log(`S4A_PARITY ${JSON.stringify(summary, null, 1)}`);

@@ -347,8 +347,15 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         });
         const rows: Field[][][] = [
           [
-            [{ type: "Int16", val: 5 }, { type: "String", val: "row_0" }],
-            [{ type: "Int8", val: 1 }, { type: "Int16", val: 0 }, { type: "String", val: "" }],
+            [
+              { type: "Int16", val: 5 },
+              { type: "String", val: "row_0" },
+            ],
+            [
+              { type: "Int8", val: 1 },
+              { type: "Int16", val: 0 },
+              { type: "String", val: "" },
+            ],
             [{ type: "F32", val: 0.1 }],
           ],
         ];
@@ -369,12 +376,18 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         );
         const specialRows: Field[][][] = [
           [
-            [{ type: "Int16", val: 5 }, { type: "String", val: "special_inf" }],
+            [
+              { type: "Int16", val: 5 },
+              { type: "String", val: "special_inf" },
+            ],
             [{ type: "Int8", val: 0 }],
             [{ type: "F32", val: Number.POSITIVE_INFINITY }],
           ],
           [
-            [{ type: "Int16", val: 5 }, { type: "String", val: "special_optional" }],
+            [
+              { type: "Int16", val: 5 },
+              { type: "String", val: "special_optional" },
+            ],
             [{ type: "Int8", val: 2 }],
             [{ type: "F32", val: 1.5 }],
           ],
@@ -389,7 +402,13 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
             { name: "..\\escape.bin", buffer: Buffer.from("invalid path") },
             { name: "db\\viewer_ipc_tables\\broken", buffer: Buffer.from("not a table") },
           ],
-          { game: "wh3", byteMask: 3, refFileCount: 0, headerBuffer: Buffer.from([255, 255, 255, 127]), dependencies: [] },
+          {
+            game: "wh3",
+            byteMask: 3,
+            refFileCount: 0,
+            headerBuffer: Buffer.from([255, 255, 255, 127]),
+            dependencies: [],
+          },
         );
 
         const view = await nextView();
@@ -398,11 +417,16 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect(await api.saveDBTableEdits(source, edited)).toMatchObject({ success: true });
         await api.saveTextPackedFileEdits(source, stagedRawPath, "staged payload");
         const output = path.join(dir, "exported");
-        const result = await api.exportPackedFilesToDirectory(
-          source,
-          output,
-          [tablePath, specialPath, locPath, rawPath, stagedRawPath, "db\\viewer_ipc_tables\\broken", "missing\\absent.bin", "..\\escape.bin"],
-        );
+        const result = await api.exportPackedFilesToDirectory(source, output, [
+          tablePath,
+          specialPath,
+          locPath,
+          rawPath,
+          stagedRawPath,
+          "db\\viewer_ipc_tables\\broken",
+          "missing\\absent.bin",
+          "..\\escape.bin",
+        ]);
         expect(result.success).toBe(true);
         expect(result.writtenCount).toBe(5);
         expect(result.skipped).toEqual(
@@ -456,7 +480,10 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         const packPath = created.packPath!;
         expect(await api.getPackFilesList(packPath)).toEqual([]);
         await api.saveTextPackedFileEdits(packPath, textPath, "pending");
-        expect(await api.saveFlowToPack(packPath, "example", "first")).toMatchObject({ success: true, flowName: "whmmflows\\example.json" });
+        expect(await api.saveFlowToPack(packPath, "example", "first")).toMatchObject({
+          success: true,
+          flowName: "whmmflows\\example.json",
+        });
         expect(await api.saveFlowToPack(packPath, "EXAMPLE", "collision")).toMatchObject({
           success: false,
           alreadyExists: true,
@@ -468,7 +495,10 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect((await createMainCommands().packStaging({ path: packPath })).upserts.map(({ name }) => name)).toEqual([
           textPath,
         ]);
-        expect(await api.readFileFromPack(packPath, "whmmflows\\example.json")).toMatchObject({ success: true, text: "updated" });
+        expect(await api.readFileFromPack(packPath, "whmmflows\\example.json")).toMatchObject({
+          success: true,
+          text: "updated",
+        });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();
@@ -647,7 +677,6 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           found: true,
           bytesBase64: expectedLocBytes.toString("base64"),
         });
-
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();

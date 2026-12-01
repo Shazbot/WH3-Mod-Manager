@@ -112,9 +112,11 @@ const CASES: Case[] = [
 
 /** Divergences between luaparse 5.2 and the Rust checker that have not been decided yet. Keep reasons short. */
 const KNOWN_DIVERGENCE: Record<string, string> = {
-  "hex float without integer digits": "luaparse bug: rejects 0x.8p1 ('malformed number'); real Lua and full_moon accept",
+  "hex float without integer digits":
+    "luaparse bug: rejects 0x.8p1 ('malformed number'); real Lua and full_moon accept",
   semicolons: "full_moon rejects consecutive ';' (Lua 5.1 grammar); Lua 5.2 and luaparse allow empty statements",
-  "break not last statement (5.2)": "full_moon requires break to be last in a block (5.1); Lua 5.2 and luaparse allow it mid-block",
+  "break not last statement (5.2)":
+    "full_moon requires break to be last in a block (5.1); Lua 5.2 and luaparse allow it mid-block",
   "duplicate label": "luaparse checks label uniqueness; full_moon has no goto/label semantic checks",
   "goto without label": "luaparse checks that a goto sees its label; full_moon has no goto/label semantic checks",
 };
@@ -131,7 +133,10 @@ describe.skipIf(!binding)("Rust Lua check verdicts equal luaparse 5.2", () => {
       const lp = luaparseOk(c.text);
       const rs = verdicts[i].ok;
       if (c.name in KNOWN_DIVERGENCE) {
-        expect(rs, `known divergence went away (${KNOWN_DIVERGENCE[c.name]}): remove it from KNOWN_DIVERGENCE`).not.toBe(lp);
+        expect(
+          rs,
+          `known divergence went away (${KNOWN_DIVERGENCE[c.name]}): remove it from KNOWN_DIVERGENCE`,
+        ).not.toBe(lp);
       } else {
         expect({ luaparse: lp, rust: rs }).toEqual({ luaparse: rs, rust: rs });
       }

@@ -58,7 +58,11 @@ export interface RustOptions {
 }
 
 /** The arguments of the Rust command for a request, with the targets resolved by the real `resolveSearchTargets`. */
-export const rustArgs = (world: SearchWorld, request: GlobalSearchRequest, extra: Partial<GlobalSearchArgs> = {}): GlobalSearchArgs => {
+export const rustArgs = (
+  world: SearchWorld,
+  request: GlobalSearchRequest,
+  extra: Partial<GlobalSearchArgs> = {},
+): GlobalSearchArgs => {
   const targets = resolveSearchTargets(request, catalogOf(world));
   return {
     searchId: request.searchId,
@@ -87,7 +91,11 @@ export const rustArgs = (world: SearchWorld, request: GlobalSearchRequest, extra
   };
 };
 
-export const runRust = async (world: SearchWorld, request: GlobalSearchRequest, options: RustOptions = {}): Promise<RustRun> => {
+export const runRust = async (
+  world: SearchWorld,
+  request: GlobalSearchRequest,
+  options: RustOptions = {},
+): Promise<RustRun> => {
   const requestId = `gs-test-${process.pid}-${nextRequest++}`;
   const batches: GlobalSearchResult[][] = [];
   const progress: GlobalSearchProgressEvent[] = [];
@@ -103,7 +111,10 @@ export const runRust = async (world: SearchWorld, request: GlobalSearchRequest, 
     }
   });
   try {
-    const response = (await createHeadlessCommands().globalSearch(rustArgs(world, request, options.extra), requestId)) as unknown as GlobalSearchResponse;
+    const response = (await createHeadlessCommands().globalSearch(
+      rustArgs(world, request, options.extra),
+      requestId,
+    )) as unknown as GlobalSearchResponse;
     // events and the promise travel on separate queues: give the last events a turn
     await new Promise((resolve) => setTimeout(resolve, 20));
     return { response, batches, progress };

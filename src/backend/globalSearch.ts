@@ -142,7 +142,11 @@ export const canceledGlobalSearchResponse = (searchId: string): GlobalSearchResp
 });
 
 /** What the panel gets when the search itself fails: an error, including the addon being unavailable. */
-export const failedGlobalSearchResponse = (searchId: string, canceled: boolean, error: string): GlobalSearchResponse => ({
+export const failedGlobalSearchResponse = (
+  searchId: string,
+  canceled: boolean,
+  error: string,
+): GlobalSearchResponse => ({
   ...emptyResponse(searchId),
   success: false,
   canceled,

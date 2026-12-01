@@ -66,7 +66,9 @@ describe("Visuals data cache", () => {
     expect(restoredVanilla?.entries[visualsModSegmentKey(vanillaIdentity.packPath)]?.files).toEqual(vanillaEntry.files);
     expect(restoredMods[visualsModSegmentKey(modIdentity.packPath)]?.files).toEqual(modSegment.files);
 
-    restoredMods[visualsModSegmentKey(modIdentity.packPath)].files = [{ path: "models\\changed.wsmodel", ext: "wsmodel" }];
+    restoredMods[visualsModSegmentKey(modIdentity.packPath)].files = [
+      { path: "models\\changed.wsmodel", ext: "wsmodel" },
+    ];
     await saveVisualsModSegments(directory, restoredMods);
     expect(await fs.promises.readFile(vanillaPath)).toEqual(vanillaBefore);
   });

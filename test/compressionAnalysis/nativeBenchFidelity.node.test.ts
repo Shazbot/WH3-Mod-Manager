@@ -9,7 +9,9 @@ const env = process.env;
 const dataDir = env.WHMM_GAME_DATA ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
 const enabled = env.WHMM_FIDELITY === "1" && fs.existsSync(dataDir) && !!getNativeBinding();
 // Medium vanilla packs with many uncompressed entries (UI, model, vfx and table files).
-const packNames = (env.WHMM_FIDELITY_PACKS ?? "ui3.pack,models4.pack,vfx_models.pack,0_hero_skills.pack,terrain_camp_models.pack")
+const packNames = (
+  env.WHMM_FIDELITY_PACKS ?? "ui3.pack,models4.pack,vfx_models.pack,0_hero_skills.pack,terrain_camp_models.pack"
+)
   .split(",")
   .map((name) => name.trim())
   .filter((name) => name && fs.existsSync(path.join(dataDir, name)));
@@ -47,7 +49,9 @@ describe.skipIf(!enabled)("native compression analysis on real packs", () => {
         if (expected.lz4 || expected.zstd) benchmarked++;
         for (const codec of ["lz4", "zstd"] as const) {
           if (expected[codec]?.compressedBytes !== actual[codec]?.compressedBytes) {
-            differences.push(`${name}:${expected.fileName} ${codec} ${expected[codec]?.compressedBytes} vs ${actual[codec]?.compressedBytes}`);
+            differences.push(
+              `${name}:${expected.fileName} ${codec} ${expected[codec]?.compressedBytes} vs ${actual[codec]?.compressedBytes}`,
+            );
           }
           const error = (expected[codec] as { error?: string } | undefined)?.error;
           if (error) errors.push(`${name}:${expected.fileName} ${codec} ${error}`);
@@ -57,14 +61,23 @@ describe.skipIf(!enabled)("native compression analysis on real packs", () => {
           expected.selectedCodec !== actual.selectedCodec ||
           expected.skipReason !== actual.skipReason
         ) {
-          differences.push(`${name}:${expected.fileName} ${expected.status}/${expected.selectedCodec} vs ${actual.status}/${actual.selectedCodec}`);
+          differences.push(
+            `${name}:${expected.fileName} ${expected.status}/${expected.selectedCodec} vs ${actual.status}/${actual.selectedCodec}`,
+          );
         }
       }
       lines.push(
         `${name}: ${a.length} entries, ${benchmarked} benchmarked, default threads ${firstMs} ms, 1 thread ${secondMs} ms, accepted ${first.packs[0].acceptedCount}`,
       );
     }
-    console.log([...lines, `differences: ${differences.length}`, ...differences.slice(0, 20), `codec errors: ${errors.length}`].join("\n"));
+    console.log(
+      [
+        ...lines,
+        `differences: ${differences.length}`,
+        ...differences.slice(0, 20),
+        `codec errors: ${errors.length}`,
+      ].join("\n"),
+    );
     expect(differences).toEqual([]);
     expect(errors).toEqual([]);
     expect(lines.length).toBeGreaterThan(0);

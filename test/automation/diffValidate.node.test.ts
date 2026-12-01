@@ -93,93 +93,96 @@ const expectData = <T>(response: Awaited<ReturnType<typeof executeAutomationRequ
 
 describe("pack diff moves and DDS details", () => {
   // Payload decompression needs the native addon.
-  it.skipIf(!getNativeBinding())("pairs exact logical moves deterministically, flags duplicate candidates, and preserves --no-moves output", async () => {
-    const logicalPayload = Buffer.from("same logical content");
-    const beforePath = await writePack("moves-before.pack", [
-      { name: "old\\one.bin", buffer: logicalPayload },
-      { name: "old\\dup-a.bin", buffer: Buffer.from("duplicate") },
-      { name: "old\\dup-b.bin", buffer: Buffer.from("duplicate") },
-      { name: "old\\different.bin", buffer: Buffer.from("old") },
-      {
-        name: "old\\compressed.bin",
-        buffer: deflateSync(Buffer.from("compressed logical payload")),
-        is_compressed: true,
-      },
-    ]);
-    const afterPath = await writePack("moves-after.pack", [
-      { name: "new\\one.bin", buffer: logicalPayload },
-      { name: "new\\dup-a.bin", buffer: Buffer.from("duplicate") },
-      { name: "new\\dup-b.bin", buffer: Buffer.from("duplicate") },
-      { name: "new\\different.bin", buffer: Buffer.from("new") },
-      {
-        name: "new\\compressed.bin",
-        buffer: deflateRawSync(Buffer.from("compressed logical payload")),
-        is_compressed: true,
-      },
-    ]);
-    const result = expectData<{
-      summary: { added: number; removed: number; movedCount: number; logicalSizeDelta: number };
-      files: Array<{ status: string; from?: string; to?: string; ambiguous?: boolean }>;
-    }>(await executeAutomationRequest({ operation: "pack_diff", beforePath, afterPath, details: true }));
-    expect(result.summary).toMatchObject({ added: 1, removed: 1, movedCount: 4 });
-    expect(result.files).toContainEqual(
-      expect.objectContaining({ status: "moved", from: "old\\one.bin", to: "new\\one.bin" }),
-    );
-    expect(result.files.filter((item) => item.ambiguous)).toHaveLength(2);
-    expect(result.files).toContainEqual(
-      expect.objectContaining({ status: "moved", from: "old\\dup-a.bin", to: "new\\dup-a.bin", ambiguous: true }),
-    );
-    expect(result.files).toContainEqual(
-      expect.objectContaining({ status: "moved", from: "old\\dup-b.bin", to: "new\\dup-b.bin", ambiguous: true }),
-    );
+  it.skipIf(!getNativeBinding())(
+    "pairs exact logical moves deterministically, flags duplicate candidates, and preserves --no-moves output",
+    async () => {
+      const logicalPayload = Buffer.from("same logical content");
+      const beforePath = await writePack("moves-before.pack", [
+        { name: "old\\one.bin", buffer: logicalPayload },
+        { name: "old\\dup-a.bin", buffer: Buffer.from("duplicate") },
+        { name: "old\\dup-b.bin", buffer: Buffer.from("duplicate") },
+        { name: "old\\different.bin", buffer: Buffer.from("old") },
+        {
+          name: "old\\compressed.bin",
+          buffer: deflateSync(Buffer.from("compressed logical payload")),
+          is_compressed: true,
+        },
+      ]);
+      const afterPath = await writePack("moves-after.pack", [
+        { name: "new\\one.bin", buffer: logicalPayload },
+        { name: "new\\dup-a.bin", buffer: Buffer.from("duplicate") },
+        { name: "new\\dup-b.bin", buffer: Buffer.from("duplicate") },
+        { name: "new\\different.bin", buffer: Buffer.from("new") },
+        {
+          name: "new\\compressed.bin",
+          buffer: deflateRawSync(Buffer.from("compressed logical payload")),
+          is_compressed: true,
+        },
+      ]);
+      const result = expectData<{
+        summary: { added: number; removed: number; movedCount: number; logicalSizeDelta: number };
+        files: Array<{ status: string; from?: string; to?: string; ambiguous?: boolean }>;
+      }>(await executeAutomationRequest({ operation: "pack_diff", beforePath, afterPath, details: true }));
+      expect(result.summary).toMatchObject({ added: 1, removed: 1, movedCount: 4 });
+      expect(result.files).toContainEqual(
+        expect.objectContaining({ status: "moved", from: "old\\one.bin", to: "new\\one.bin" }),
+      );
+      expect(result.files.filter((item) => item.ambiguous)).toHaveLength(2);
+      expect(result.files).toContainEqual(
+        expect.objectContaining({ status: "moved", from: "old\\dup-a.bin", to: "new\\dup-a.bin", ambiguous: true }),
+      );
+      expect(result.files).toContainEqual(
+        expect.objectContaining({ status: "moved", from: "old\\dup-b.bin", to: "new\\dup-b.bin", ambiguous: true }),
+      );
 
-    const filtered = expectData<{
-      summary: { added: number; removed: number; movedCount: number; logicalSizeDelta: number };
-      hasChanges: boolean;
-    }>(
-      await executeAutomationRequest({
-        operation: "pack_diff",
-        beforePath,
-        afterPath,
-        pathPrefix: "new",
-      }),
-    );
-    expect(filtered).toMatchObject({
-      summary: { added: 5, removed: 0, movedCount: 0, logicalSizeDelta: 67 },
-      hasChanges: true,
-    });
-    const reportPath = path.join(root, "moves-report.json");
-    const paged = expectData<{ total: number; files: unknown[] }>(
-      await executeAutomationRequest({
-        operation: "pack_diff",
-        beforePath,
-        afterPath,
-        details: true,
-        offset: 1,
-        limit: 1,
-        reportPath,
-      }),
-    );
-    expect(paged).toMatchObject({ total: 6, offset: 1, limit: 1, files: [expect.any(Object)] });
-    expect(JSON.parse(readFileSync(reportPath, "utf8")).files).toHaveLength(6);
+      const filtered = expectData<{
+        summary: { added: number; removed: number; movedCount: number; logicalSizeDelta: number };
+        hasChanges: boolean;
+      }>(
+        await executeAutomationRequest({
+          operation: "pack_diff",
+          beforePath,
+          afterPath,
+          pathPrefix: "new",
+        }),
+      );
+      expect(filtered).toMatchObject({
+        summary: { added: 5, removed: 0, movedCount: 0, logicalSizeDelta: 67 },
+        hasChanges: true,
+      });
+      const reportPath = path.join(root, "moves-report.json");
+      const paged = expectData<{ total: number; files: unknown[] }>(
+        await executeAutomationRequest({
+          operation: "pack_diff",
+          beforePath,
+          afterPath,
+          details: true,
+          offset: 1,
+          limit: 1,
+          reportPath,
+        }),
+      );
+      expect(paged).toMatchObject({ total: 6, offset: 1, limit: 1, files: [expect.any(Object)] });
+      expect(JSON.parse(readFileSync(reportPath, "utf8")).files).toHaveLength(6);
 
-    const oldShape = expectData<{ summary: Record<string, number>; files: Array<{ status: string }> }>(
-      await executeAutomationRequest({ operation: "pack_diff", beforePath, afterPath, detectMoves: false }),
-    );
-    expect(oldShape.summary).toMatchObject({ added: 5, removed: 5 });
-    expect(oldShape.summary).not.toHaveProperty("movedCount");
-    expect(oldShape.files.some((item) => item.status === "moved")).toBe(false);
+      const oldShape = expectData<{ summary: Record<string, number>; files: Array<{ status: string }> }>(
+        await executeAutomationRequest({ operation: "pack_diff", beforePath, afterPath, detectMoves: false }),
+      );
+      expect(oldShape.summary).toMatchObject({ added: 5, removed: 5 });
+      expect(oldShape.summary).not.toHaveProperty("movedCount");
+      expect(oldShape.files.some((item) => item.status === "moved")).toBe(false);
 
-    const cliOutput: string[] = [];
-    const exitCode = await main(["pack", "diff", beforePath, afterPath, "--no-moves", "--format", "json"], {
-      stdout: (value) => cliOutput.push(value),
-      stderr: () => undefined,
-    });
-    expect(exitCode).toBe(0);
-    expect(JSON.parse(cliOutput.join(""))).toMatchObject({
-      data: { summary: { added: 5, removed: 5 } },
-    });
-  });
+      const cliOutput: string[] = [];
+      const exitCode = await main(["pack", "diff", beforePath, afterPath, "--no-moves", "--format", "json"], {
+        stdout: (value) => cliOutput.push(value),
+        stderr: () => undefined,
+      });
+      expect(exitCode).toBe(0);
+      expect(JSON.parse(cliOutput.join(""))).toMatchObject({
+        data: { summary: { added: 5, removed: 5 } },
+      });
+    },
+  );
 
   it("reports zero pixel error for unchanged blocks and partial identity for re-encoded BC1 blocks", async () => {
     const beforeTexture = makeDds({ width: 8, height: 4 });

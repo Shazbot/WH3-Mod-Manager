@@ -26,7 +26,10 @@ import { readPackIndex } from "../../src/packCore";
 import { getSchemaFilePath, initializeSchemaForGame } from "../../src/schema";
 import appData from "../../src/appData";
 import { buildVanillaDbCacheExactNative, selectVanillaDbTableEntries } from "../../src/vanillaDbCache/exactBuild";
-import { VANILLA_DB_CACHE_DECODER_REVISION, VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT } from "../../src/vanillaDbCache/format";
+import {
+  VANILLA_DB_CACHE_DECODER_REVISION,
+  VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
+} from "../../src/vanillaDbCache/format";
 import type { GlobalSearchRequest } from "../../src/globalSearch/types";
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
 import { flatten, runRust, wire, type SearchWorld } from "../helpers/globalSearchNative";
@@ -40,13 +43,24 @@ const enabled = env.WHMM_FIDELITY === "1" && fs.existsSync(dataDir) && fs.exists
 const root = mkdtempSync(path.join(os.tmpdir(), "whmm-search-fidelity-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const QUERIES = ["faction", "wh3_main", "SetCampaignAI", "xml", "\u017f", "\u212a", "\u4e2d\u6587", "zzqqxx_absent_query"];
+const QUERIES = [
+  "faction",
+  "wh3_main",
+  "SetCampaignAI",
+  "xml",
+  "\u017f",
+  "\u212a",
+  "\u4e2d\u6587",
+  "zzqqxx_absent_query",
+];
 const REGEXES = ["wh3_main_\\w+_hu\\w*", "^faction", "campaign$", "(?:a|b)ttle_\\d+", "\\bunit_\\w+\\b"];
 
 describe.skipIf(!enabled)("Rust global_search on the real game", () => {
   it("succeeds on every scenario, is repeatable and reports the timings", { timeout: 3 * 60 * 60 * 1000 }, async () => {
     const { modPaths, allVanillaPackNames } = resolveCompatPackPaths(console.warn);
-    const vanillaPackPaths = allVanillaPackNames.map((name) => path.join(dataDir, name)).filter((p) => fs.existsSync(p));
+    const vanillaPackPaths = allVanillaPackNames
+      .map((name) => path.join(dataDir, name))
+      .filter((p) => fs.existsSync(p));
 
     // the app's vanilla files
     const indexFile = path.join(appDataDir, "vanilla-pack-index-wh3.bin");
@@ -109,11 +123,32 @@ describe.skipIf(!enabled)("Rust global_search on the real game", () => {
     });
     const high = { maxResults: 1_000_000, maxResultsPerTarget: 1_000_000, maxResultsPerFile: 1_000_000 };
     const scenarios: Array<{ label: string; req: GlobalSearchRequest }> = [
-      ...QUERIES.flatMap((query) => [false, true].map((caseSensitive) => ({ label: `${query} cs=${caseSensitive}`, req: request({ query, caseSensitive }) }))),
-      ...REGEXES.flatMap((query) => [false, true].map((caseSensitive) => ({ label: `/${query}/ cs=${caseSensitive}`, req: request({ query, regex: true, caseSensitive }) }))),
+      ...QUERIES.flatMap((query) =>
+        [false, true].map((caseSensitive) => ({
+          label: `${query} cs=${caseSensitive}`,
+          req: request({ query, caseSensitive }),
+        })),
+      ),
+      ...REGEXES.flatMap((query) =>
+        [false, true].map((caseSensitive) => ({
+          label: `/${query}/ cs=${caseSensitive}`,
+          req: request({ query, regex: true, caseSensitive }),
+        })),
+      ),
       { label: "faction (no limits)", req: request({ query: "faction", ...high }) },
-      { label: "wh3_main_\\w+ (no limits, regex)", req: request({ query: "wh3_main_\\w+", regex: true, caseSensitive: true, ...high }) },
-      { label: "rigid models: wh3_main cs", req: request({ query: "wh3_main", caseSensitive: true, kinds: { db: false, loc: false, text: false, rigidModel: true }, sources: [{ kind: "vanilla" }] }) },
+      {
+        label: "wh3_main_\\w+ (no limits, regex)",
+        req: request({ query: "wh3_main_\\w+", regex: true, caseSensitive: true, ...high }),
+      },
+      {
+        label: "rigid models: wh3_main cs",
+        req: request({
+          query: "wh3_main",
+          caseSensitive: true,
+          kinds: { db: false, loc: false, text: false, rigidModel: true },
+          sources: [{ kind: "vanilla" }],
+        }),
+      },
     ];
 
     const rows: string[] = [];
@@ -127,11 +162,16 @@ describe.skipIf(!enabled)("Rust global_search on the real game", () => {
       rustTotal += rustMs;
       const rustWire = wire(rust.response);
       counts.set(label, rustWire.results.length);
-      rows.push(`| ${label} | ${rustWire.results.length} | ${rustMs.toFixed(0)} | ${rustWire.truncated ? "truncated" : ""} |`);
+      rows.push(
+        `| ${label} | ${rustWire.results.length} | ${rustMs.toFixed(0)} | ${rustWire.truncated ? "truncated" : ""} |`,
+      );
       expect(rustWire.success, `${label}: ${rustWire.error}`).toBe(true);
       expect(rustWire.canceled, `${label} canceled`).toBe(false);
       // the three vanilla sources are all there, so none of the "unavailable" warnings may appear
-      expect(rustWire.warnings.filter((w) => /unavailable/.test(w)), `${label} warnings`).toEqual([]);
+      expect(
+        rustWire.warnings.filter((w) => /unavailable/.test(w)),
+        `${label} warnings`,
+      ).toEqual([]);
       expect(flatten(rust.batches), `${label} batches`).toEqual(rustWire.results);
       // an identical second run (the cheap ones; the no-limit runs have hundreds of thousands of results)
       if (rustWire.results.length <= 5000) {
@@ -141,7 +181,8 @@ describe.skipIf(!enabled)("Rust global_search on the real game", () => {
     for (const query of QUERIES) {
       const insensitive = counts.get(`${query} cs=false`);
       const sensitive = counts.get(`${query} cs=true`);
-      if (insensitive !== undefined && sensitive !== undefined) expect(sensitive, `${query}: case sensitive <= insensitive`).toBeLessThanOrEqual(insensitive);
+      if (insensitive !== undefined && sensitive !== undefined)
+        expect(sensitive, `${query}: case sensitive <= insensitive`).toBeLessThanOrEqual(insensitive);
     }
     if (counts.has("zzqqxx_absent_query cs=false")) expect(counts.get("zzqqxx_absent_query cs=false")).toBe(0);
     console.info(

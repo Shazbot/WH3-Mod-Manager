@@ -221,7 +221,8 @@ export const parseTwAnimSkeleton = (input: Uint8Array): TwAnimBone[] => {
     name: bone.name,
     parent: bone.parent,
     translation: (pick(translationMap[index], staticFrame?.translations, dynamicFrame?.translations) as
-      Vec3 | undefined) ?? [0, 0, 0],
+      | Vec3
+      | undefined) ?? [0, 0, 0],
     rotation: normalizeQuat(
       (pick(rotationMap[index], staticFrame?.rotations, dynamicFrame?.rotations) as Vec4 | undefined) ?? [0, 0, 0, 1],
     ),

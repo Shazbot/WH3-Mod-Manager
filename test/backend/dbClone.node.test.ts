@@ -65,7 +65,12 @@ describe("flattenDBCloneTree", () => {
     const tree = flattenDBCloneTree(leaf);
     expect(tree).toHaveLength(depth + 1);
     expect(tree[depth]).toMatchObject({ name: "n" + depth, parent: depth - 1 });
-    const wide = flattenDBCloneTree(node("r", Array.from({ length: 5000 }, (_, i) => node("c" + i))));
+    const wide = flattenDBCloneTree(
+      node(
+        "r",
+        Array.from({ length: 5000 }, (_, i) => node("c" + i)),
+      ),
+    );
     expect(wide.slice(1).map(({ name }) => name)).toEqual(Array.from({ length: 5000 }, (_, i) => "c" + i));
   });
 
@@ -80,9 +85,7 @@ describe("flattenDBCloneTree", () => {
 
 describe("renamePairs", () => {
   it("skips null and undefined values, keeps empty strings and lone surrogates", () => {
-    expect(
-      renamePairs({ a: "x", b: undefined as never, c: null as never, d: "", ["e\ud800"]: "v\udc00" }),
-    ).toEqual([
+    expect(renamePairs({ a: "x", b: undefined as never, c: null as never, d: "", ["e\ud800"]: "v\udc00" })).toEqual([
       ["a", "x"],
       ["d", ""],
       ["e\ud800", "v\udc00"],
@@ -104,7 +107,10 @@ describe("buildDbCloneExecuteArgs", () => {
       }),
     );
     expect(args.selectedNames).toHaveLength(5);
-    expect(args.selectedNodes.map(({ lookupName }) => lookupName)).toEqual(["t_tables key : a", "t_tables key : a\ud800"]);
+    expect(args.selectedNodes.map(({ lookupName }) => lookupName)).toEqual([
+      "t_tables key : a",
+      "t_tables key : a\ud800",
+    ]);
     expect(args.selectedNodes[0]).toEqual({
       lookupName: "t_tables key : a",
       name: "t_tables key : a",
@@ -129,7 +135,8 @@ describe("createDbCloneProgressListener", () => {
   it("forwards only this request's db_clone_progress events with the dialog's shape", () => {
     const sent: unknown[] = [];
     const listener = createDbCloneProgressListener("r1", (progress) => sent.push(progress));
-    const payload = (requestId: string | null, extra: object) => JSON.stringify({ requestId, stage: "cloning", ...extra });
+    const payload = (requestId: string | null, extra: object) =>
+      JSON.stringify({ requestId, stage: "cloning", ...extra });
     listener("db_clone_progress", payload("r1", { message: "Cloning t", current: 1, total: 2 }));
     listener("db_clone_progress", payload("r2", { message: "other" }));
     listener("db_clone_progress", payload(null, { message: "none" }));
@@ -152,9 +159,14 @@ describe("createDbCloneProgressListener", () => {
       stage: "canceled",
       message: "Canceled",
     });
-    expect(terminalDbCloneProgress({ status: "error", message: null, error: "Could not read selected pack: x" })).toBeUndefined();
+    expect(
+      terminalDbCloneProgress({ status: "error", message: null, error: "Could not read selected pack: x" }),
+    ).toBeUndefined();
     expect(terminalDbCloneProgress({ status: "error", error: "x" })).toBeUndefined();
-    expect(terminalDbCloneProgress({ status: "error", message: "", error: "x" })).toEqual({ stage: "error", message: "" });
+    expect(terminalDbCloneProgress({ status: "error", message: "", error: "x" })).toEqual({
+      stage: "error",
+      message: "",
+    });
   });
 });
 
@@ -239,7 +251,11 @@ describe("rebuildGeneratedPackedFiles", () => {
     expect(loc.schemaFields!.map((cell) => (cell as never as { isKey: boolean }).isKey)).toEqual(
       LocFields.map((field) => field.is_key),
     );
-    expect(loc.schemaFields!.map((cell) => (cell as never as { resolvedKeyValue: string }).resolvedKeyValue)).toEqual(["t_key", "Text é", "false"]);
+    expect(loc.schemaFields!.map((cell) => (cell as never as { resolvedKeyValue: string }).resolvedKeyValue)).toEqual([
+      "t_key",
+      "Text é",
+      "false",
+    ]);
   });
 
   it("parses each file's table schema once, so every cell of a file shares nothing but the file's schema", () => {

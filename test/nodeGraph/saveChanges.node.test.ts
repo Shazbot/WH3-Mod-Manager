@@ -180,7 +180,9 @@ describe("save changes node", () => {
     } as PackedFile;
     const selected = await executeTextSave(undefined, {
       type: "TableSelection",
-      tables: [{ name: "db\\main_units_tables", fileName: partialTable.name, sourceFile: {} as Pack, table: partialTable }],
+      tables: [
+        { name: "db\\main_units_tables", fileName: partialTable.name, sourceFile: {} as Pack, table: partialTable },
+      ],
       sourceFiles: [],
       tableCount: 1,
     });
@@ -188,21 +190,28 @@ describe("save changes node", () => {
 
     const changed = await executeTextSave(undefined, {
       type: "ChangedColumnSelection",
-      adjustedInputData: { columns: [{ fileName: partialTable.name, sourcePack: { name: "source.pack" }, sourceTable: partialTable }] },
+      adjustedInputData: {
+        columns: [{ fileName: partialTable.name, sourcePack: { name: "source.pack" }, sourceTable: partialTable }],
+      },
       originalData: { columns: [] },
       appliedFormula: "test",
     });
-    expect(changed).toMatchObject({ success: false, error: expect.stringContaining("Cannot save changes from partial table") });
+    expect(changed).toMatchObject({
+      success: false,
+      error: expect.stringContaining("Cannot save changes from partial table"),
+    });
 
     const rawCopy = await executeTextSave(undefined, {
       type: "TableSelection",
-      tables: [{
-        name: partialTable.name,
-        fileName: partialTable.name,
-        sourceFile: {} as Pack,
-        table: { ...partialTable, buffer: Buffer.from([0x10, 0x20]) },
-        outputFileName: partialTable.name,
-      }],
+      tables: [
+        {
+          name: partialTable.name,
+          fileName: partialTable.name,
+          sourceFile: {} as Pack,
+          table: { ...partialTable, buffer: Buffer.from([0x10, 0x20]) },
+          outputFileName: partialTable.name,
+        },
+      ],
       sourceFiles: [],
       tableCount: 1,
     });
@@ -293,19 +302,32 @@ describe("save changes node", () => {
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const dbName = "db\\main_units_tables\\partial";
     const locName = "text\\db\\existing.loc";
-    DBNameToDBVersions.wh3.main_units_tables = [{ version: 0, fields: [{ name: "key", field_type: "StringU8" }] } as DBVersion];
+    DBNameToDBVersions.wh3.main_units_tables = [
+      { version: 0, fields: [{ name: "key", field_type: "StringU8" }] } as DBVersion,
+    ];
     const dbBytes = Buffer.from([1, 2, 3, 4]);
     const locBytes = Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
-    const saveRaw = (nodeId: string, name: string, bytes: Buffer) => executeNodeAction({
-      nodeId,
-      nodeType: "savechanges",
-      textValue: "",
-      config: { packName: "partial-output", openInWindows: false },
-      inputData: { type: "TableSelection", tables: [{
-        name, fileName: name, sourceFile: {} as Pack, outputFileName: name,
-        table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
-      }], sourceFiles: [], tableCount: 1 },
-    });
+    const saveRaw = (nodeId: string, name: string, bytes: Buffer) =>
+      executeNodeAction({
+        nodeId,
+        nodeType: "savechanges",
+        textValue: "",
+        config: { packName: "partial-output", openInWindows: false },
+        inputData: {
+          type: "TableSelection",
+          tables: [
+            {
+              name,
+              fileName: name,
+              sourceFile: {} as Pack,
+              outputFileName: name,
+              table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
+            },
+          ],
+          sourceFiles: [],
+          tableCount: 1,
+        },
+      });
     expect((await saveRaw("save_db_raw", dbName, dbBytes)).success).toBe(true);
     expect((await saveRaw("save_loc_raw", locName, locBytes)).success).toBe(true);
 
@@ -321,16 +343,27 @@ describe("save changes node", () => {
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const dbName = "db\\main_units_tables\\partial";
     const bytes = Buffer.from([1, 2, 3, 4]);
-    const saveRaw = (nodeId: string, name: string) => executeNodeAction({
-      nodeId,
-      nodeType: "savechanges",
-      textValue: "",
-      config: { packName: "short-read-output", openInWindows: false },
-      inputData: { type: "TableSelection", tables: [{
-        name, fileName: name, sourceFile: {} as Pack, outputFileName: name,
-        table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
-      }], sourceFiles: [], tableCount: 1 },
-    });
+    const saveRaw = (nodeId: string, name: string) =>
+      executeNodeAction({
+        nodeId,
+        nodeType: "savechanges",
+        textValue: "",
+        config: { packName: "short-read-output", openInWindows: false },
+        inputData: {
+          type: "TableSelection",
+          tables: [
+            {
+              name,
+              fileName: name,
+              sourceFile: {} as Pack,
+              outputFileName: name,
+              table: { name, file_size: bytes.length, start_pos: 0, buffer: bytes } as PackedFile,
+            },
+          ],
+          sourceFiles: [],
+          tableCount: 1,
+        },
+      });
     expect((await saveRaw("save_partial", dbName)).success).toBe(true);
     const outputPath = path.join(outputDirectory, "data", "short-read-output.pack");
     const index = await readPack(outputPath, { skipParsingTables: true });

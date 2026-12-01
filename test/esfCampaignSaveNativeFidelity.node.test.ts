@@ -51,7 +51,11 @@ interface ChildResult {
 
 interface State {
   campaignKey: string | null;
-  regions: { faction: string | null; region: string; buildings: { building: string; type: string; template: string }[] | null }[];
+  regions: {
+    faction: string | null;
+    region: string;
+    buildings: { building: string; type: string; template: string }[] | null;
+  }[];
   faction_to_chars: {
     faction: string;
     chars: { id: number; x: number; y: number; units?: { id: number; xp: number; health: number }[] }[];
@@ -93,7 +97,9 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       timeout: 1_800_000,
       maxBuffer: 1 << 26,
     });
-    const result = (fs.existsSync(resultFile) ? JSON.parse(fs.readFileSync(resultFile, "utf8")) : { error: child.stderr }) as ChildResult;
+    const result = (
+      fs.existsSync(resultFile) ? JSON.parse(fs.readFileSync(resultFile, "utf8")) : { error: child.stderr }
+    ) as ChildResult;
     expect(result.error, `${mode} ${path.basename(input)}`).toBeUndefined();
     return { result, output };
   };
@@ -120,7 +126,10 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       const state = JSON.parse(fs.readFileSync(native.output, "utf8")) as State;
       expect(state.regions.length, path.basename(save)).toBeGreaterThan(0);
       expect(state.faction_to_chars.length, path.basename(save)).toBeGreaterThan(0);
-      if (templates.size) expect(state.regions.some((r) => r.buildings?.some((b) => (b as { resource_key?: string }).resource_key))).toBe(true);
+      if (templates.size)
+        expect(state.regions.some((r) => r.buildings?.some((b) => (b as { resource_key?: string }).resource_key))).toBe(
+          true,
+        );
       passed += 1;
       const row = `read ${path.basename(save)}: ${state.regions.length} regions, ${state.faction_to_chars.length} factions | native ${SEC(native.result.ms)}, peak RSS ${MB(native.result.maxRssKb)}, JS heap ${native.result.heapUsedMb.toFixed(1)} MB`;
       summary.push(row);
@@ -148,7 +157,9 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
 
     const nativeTry = async (edits: unknown) => {
       const output = path.join(work, "trial.save");
-      const result = JSON.parse(await binding!.applyCampaignEditsFile(copy, output, campaignEditsToJson(edits as never))) as {
+      const result = JSON.parse(
+        await binding!.applyCampaignEditsFile(copy, output, campaignEditsToJson(edits as never)),
+      ) as {
         applied: string[];
         skipped: string[];
       };
@@ -174,7 +185,10 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     // A transfer the save accepts: the profiler's default first, then a search over regions and owners.
     // Provinces group neighbouring regions, so the owners of nearby regions in the list are the likeliest valid targets.
     const candidates: [string, string][] = [
-      [env.WHMM_OWNER_REGION ?? "wh3_main_combi_region_stormvrack_mount", env.WHMM_NEW_OWNER ?? "wh3_dlc25_dwf_malakai"],
+      [
+        env.WHMM_OWNER_REGION ?? "wh3_main_combi_region_stormvrack_mount",
+        env.WHMM_NEW_OWNER ?? "wh3_dlc25_dwf_malakai",
+      ],
     ];
     state.regions.forEach((region, index) => {
       if (!region.faction) return;
@@ -191,7 +205,8 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       if (Object.keys(transfers).includes(region)) continue;
       trials += 1;
       const trial = await nativeTry({ ownership: { [region]: owner }, actions: [] });
-      if (trial.applied.length === 1 && !trial.applied[0].includes("already owned") && !trial.skipped.length) transfers[region] = owner;
+      if (trial.applied.length === 1 && !trial.applied[0].includes("already owned") && !trial.skipped.length)
+        transfers[region] = owner;
     }
     console.log(`transfer search: ${trials} trials, accepted ${JSON.stringify(transfers)}`);
     if (requireTransfer) expect(Object.keys(transfers).length, "a region transfer the save accepts").toBeGreaterThan(0);
@@ -207,14 +222,26 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     const actions: unknown[] = [];
     const chars = state.faction_to_chars;
     const pairs: [string, string][] = [];
-    for (let i = 0; i + 1 < chars.length && pairs.length < 4; i += 2) pairs.push([chars[i].faction, chars[i + 1].faction]);
+    for (let i = 0; i + 1 < chars.length && pairs.length < 4; i += 2)
+      pairs.push([chars[i].faction, chars[i + 1].faction]);
     const relationOf = (a: string, b: string) => {
       const group = chars.find((f) => f.faction === a)!;
-      return ["mil_ally", "non_aggression", "trade", "war", "vassals", "mil_access", "def_ally"].filter((field) => group.diplo[field].includes(b));
+      return ["mil_ally", "non_aggression", "trade", "war", "vassals", "mil_access", "def_ally"].filter((field) =>
+        group.diplo[field].includes(b),
+      );
     };
     pairs.forEach(([a, b], index) => {
       const before = relationOf(a, b);
-      const after = index === 0 ? ["war"] : index === 1 ? ["trade", "non_aggression"] : index === 2 ? ["vassals"] : before.includes("war") ? [] : ["mil_ally", "mil_access"];
+      const after =
+        index === 0
+          ? ["war"]
+          : index === 1
+            ? ["trade", "non_aggression"]
+            : index === 2
+              ? ["vassals"]
+              : before.includes("war")
+                ? []
+                : ["mil_ally", "mil_access"];
       actions.push({ type: "set_diplomacy", faction: a, targetFaction: b, before, after });
     });
     actions.push({ type: "make_peace", faction: chars[0].faction, targetFaction: chars[1].faction });
@@ -223,9 +250,18 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       if (buildingActions >= 6 || !region.buildings) continue;
       region.buildings.forEach((slot, slotIndex) => {
         if (buildingActions >= 6 || slot.type === "primary" || !slot.building) return;
-        const next = slot.building.replace(/(\d+)((?:_[a-z]+)?)$/, (_m, n: string, tail: string) => `${Number(n) + 1}${tail}`);
+        const next = slot.building.replace(
+          /(\d+)((?:_[a-z]+)?)$/,
+          (_m, n: string, tail: string) => `${Number(n) + 1}${tail}`,
+        );
         if (next === slot.building) return;
-        actions.push({ type: "set_building", region: region.region, slotIndex, before: slot, after: { ...slot, building: next } });
+        actions.push({
+          type: "set_building",
+          region: region.region,
+          slotIndex,
+          before: slot,
+          after: { ...slot, building: next },
+        });
         buildingActions += 1;
       });
     }
@@ -233,7 +269,13 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     for (const entry of withUnits) {
       for (const unit of entry.c.units!) {
         if (rankActions >= 8 || unit.xp >= 9) continue;
-        actions.push({ type: "update_unit", faction: entry.faction, characterId: entry.c.id, unitId: unit.id, changes: { xp: { before: unit.xp, after: unit.xp + 1 } } });
+        actions.push({
+          type: "update_unit",
+          faction: entry.faction,
+          characterId: entry.c.id,
+          unitId: unit.id,
+          changes: { xp: { before: unit.xp, after: unit.xp + 1 } },
+        });
         rankActions += 1;
         break;
       }
@@ -245,12 +287,19 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
     scenarios.push({ label: "mixed", edits: { turn: 77, actions } });
 
     // 3. Several region transfers with their garrisons, plus a skipped abandonment.
-    scenarios.push({ label: "transfers", edits: { ownership: { ...transfers, wh3_main_combi_region_nowhere: null }, actions: [] } });
+    scenarios.push({
+      label: "transfers",
+      edits: { ownership: { ...transfers, wh3_main_combi_region_nowhere: null }, actions: [] },
+    });
 
     // 4. Everything together.
     scenarios.push({
       label: "combined",
-      edits: { turn: 77, ownership: transfers, actions: [...(actions as unknown[]), moveAction(lead), healthAction(lead, 50)] },
+      edits: {
+        turn: 77,
+        ownership: transfers,
+        actions: [...(actions as unknown[]), moveAction(lead), healthAction(lead, 50)],
+      },
     });
 
     const rows: string[] = [];
@@ -263,7 +312,10 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
       expect(result.applied.length + result.skipped.length, `${scenario.label} edits accounted for`).toBeGreaterThan(0);
       // The output is a valid save: the Rust port verified it before writing, and it reads back.
       const reread = runChild("read", native.output, "");
-      expect((JSON.parse(fs.readFileSync(reread.output, "utf8")) as State).regions.length, `${scenario.label} re-read`).toBeGreaterThan(0);
+      expect(
+        (JSON.parse(fs.readFileSync(reread.output, "utf8")) as State).regions.length,
+        `${scenario.label} re-read`,
+      ).toBeGreaterThan(0);
       const row = `write ${scenario.label}: ${result.applied.length} applied, ${result.skipped.length} skipped, output ${(nativeBytes / 1048576).toFixed(1)} MB | native ${SEC(native.result.ms)}, peak RSS ${MB(native.result.maxRssKb)}, JS heap ${native.result.heapUsedMb.toFixed(1)} MB`;
       rows.push(row);
       summary.push(row);
@@ -283,7 +335,11 @@ describe.skipIf(!enabled)("native campaign save on the user's saves", () => {
   });
 
   // The other default saves get the heaviest scenario too.
-  it.skipIf(saves.length > 3)("writes the combined scenario on the remaining selected saves", { timeout: 7_200_000 }, async () => {
-    for (const save of saves.slice(1)) await writeFidelity(save, ["combined"], false);
-  });
+  it.skipIf(saves.length > 3)(
+    "writes the combined scenario on the remaining selected saves",
+    { timeout: 7_200_000 },
+    async () => {
+      for (const save of saves.slice(1)) await writeFidelity(save, ["combined"], false);
+    },
+  );
 });

@@ -1,5 +1,11 @@
 export type AutomationErrorCode =
-  "INVALID_ARGUMENT" | "IO_ACCESS" | "UNSUPPORTED" | "VALIDATION" | "CONFLICT" | "CANCELLED" | "INTERNAL";
+  | "INVALID_ARGUMENT"
+  | "IO_ACCESS"
+  | "UNSUPPORTED"
+  | "VALIDATION"
+  | "CONFLICT"
+  | "CANCELLED"
+  | "INTERNAL";
 
 export interface AutomationErrorData {
   code: AutomationErrorCode;
@@ -15,7 +21,8 @@ export interface AutomationDiagnostic {
 }
 
 export type AutomationResponse<T = unknown> =
-  { ok: true; data: T; diagnostics: AutomationDiagnostic[] } | { ok: false; error: AutomationErrorData };
+  | { ok: true; data: T; diagnostics: AutomationDiagnostic[] }
+  | { ok: false; error: AutomationErrorData };
 
 export class AutomationError extends Error {
   readonly code: AutomationErrorCode;

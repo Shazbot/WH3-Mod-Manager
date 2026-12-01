@@ -1000,7 +1000,10 @@ const loadExistingOutputPackFiles = async (
   }
 
   const outputFiles: NewPackedFile[] = existingPack.packedFiles
-    .filter((packedFile) => packedFile.schemaFields && packedFile.tableSchema && !packedFile.readOnly && !packedFile.parseError)
+    .filter(
+      (packedFile) =>
+        packedFile.schemaFields && packedFile.tableSchema && !packedFile.readOnly && !packedFile.parseError,
+    )
     .map((packedFile) => ({
       name: packedFile.name,
       schemaFields: packedFile.schemaFields,
@@ -1015,7 +1018,11 @@ const loadExistingOutputPackFiles = async (
     .filter(
       (packedFile) =>
         (packedFile.name.toLowerCase().startsWith("db\\") &&
-          (packedFile.readOnly || packedFile.parseError || !packedFile.schemaFields || !packedFile.tableSchema || isUndecodableDBTable(packedFile))) ||
+          (packedFile.readOnly ||
+            packedFile.parseError ||
+            !packedFile.schemaFields ||
+            !packedFile.tableSchema ||
+            isUndecodableDBTable(packedFile))) ||
         packedFile.name.endsWith(".loc"),
     )
     .map((packedFile) => packedFile.name);

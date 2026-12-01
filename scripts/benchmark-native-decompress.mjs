@@ -10,15 +10,18 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const core = require(path.join(root, "tools/packCore/dist/index.cjs"));
-const packPath =
-  process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\db.pack";
+const packPath = process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\db.pack";
 const binding = core.getNativeBinding();
 if (!binding) throw new Error("native binding unavailable");
 
 const pack = core.readPackIndex(packPath, { game: "wh3" });
-const raws = pack.entries.filter((e) => e.is_compressed).map((e) => ({ name: e.name, raw: core.readRawPayload(pack, e) }));
+const raws = pack.entries
+  .filter((e) => e.is_compressed)
+  .map((e) => ({ name: e.name, raw: core.readRawPayload(pack, e) }));
 const storedBytes = raws.reduce((n, r) => n + r.raw.length, 0);
-console.log(`${path.basename(packPath)}: ${raws.length} compressed entries, ${(storedBytes / 1048576).toFixed(1)} MiB stored`);
+console.log(
+  `${path.basename(packPath)}: ${raws.length} compressed entries, ${(storedBytes / 1048576).toFixed(1)} MiB stored`,
+);
 
 const max = 1024 ** 3;
 const run = async (label, decode) => {

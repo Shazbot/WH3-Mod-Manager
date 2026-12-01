@@ -80,7 +80,11 @@ export interface RadioFlowOption extends BaseFlowOption {
 }
 
 export type FlowOption =
-  TextboxFlowOption | RangeSliderFlowOption | CheckboxFlowOption | MultilineTextboxFlowOption | RadioFlowOption;
+  | TextboxFlowOption
+  | RangeSliderFlowOption
+  | CheckboxFlowOption
+  | MultilineTextboxFlowOption
+  | RadioFlowOption;
 
 /**
  * The choice a radio option resolves to: the selected one, falling back to the first.

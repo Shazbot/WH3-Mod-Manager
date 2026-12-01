@@ -1,6 +1,9 @@
 import { readPackIndex } from "../../src/packCore";
 import { selectVanillaDbTableEntries, type ExactBuildInput } from "../../src/vanillaDbCache/exactBuild";
-import { VANILLA_DB_CACHE_DECODER_REVISION, VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT } from "../../src/vanillaDbCache/format";
+import {
+  VANILLA_DB_CACHE_DECODER_REVISION,
+  VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
+} from "../../src/vanillaDbCache/format";
 import {
   bool,
   dbTable,
@@ -66,12 +69,34 @@ export const dbDefinitions: Record<string, DBVersion[]> = {
       ["flag", "Boolean"],
     ]),
   ],
-  pool_tables: [schemaVersion(0, [["name", "StringU16", true], ["few", "StringU8"], ["opt", "OptionalStringU8"]])],
-  versioned_tables: [schemaVersion(3, [["id", "I32", true], ["extra", "StringU8"]]), schemaVersion(0, [["id", "I32", true]])],
+  pool_tables: [
+    schemaVersion(0, [
+      ["name", "StringU16", true],
+      ["few", "StringU8"],
+      ["opt", "OptionalStringU8"],
+    ]),
+  ],
+  versioned_tables: [
+    schemaVersion(3, [
+      ["id", "I32", true],
+      ["extra", "StringU8"],
+    ]),
+    schemaVersion(0, [["id", "I32", true]]),
+  ],
   guid_tables: [schemaVersion(0, [["id", "I32", true]])],
-  empty_tables: [schemaVersion(0, [["id", "I32", true], ["name", "StringU8"]])],
+  empty_tables: [
+    schemaVersion(0, [
+      ["id", "I32", true],
+      ["name", "StringU8"],
+    ]),
+  ],
   strict_tables: [schemaVersion(0, [["id", "I32"]])],
-  unsupported_tables: [schemaVersion(0, [["id", "I32"], ["maybe", "OptionalI32" as never]])],
+  unsupported_tables: [
+    schemaVersion(0, [
+      ["id", "I32"],
+      ["maybe", "OptionalI32" as never],
+    ]),
+  ],
   surrogate_tables: [schemaVersion(0, [["name", "StringU16"]])],
   unused_tables: [],
 };
@@ -92,10 +117,54 @@ export const buildDbTables = (): Array<{ name: string; buffer: Buffer }> => {
 
   const everyType = dbTable({
     rows: [
-      [s8("alpha"), s16("wide"), opt("x"), bool(true), i32(-5), i16(-300), i32(7), i64(9223372036854775807n), f32(1.5), f64(0.1)],
-      [s8(""), s16(""), opt(null), bool(false), i32(0), i16(32767), i32(-2147483648), i64(-9223372036854775808n), f32(-0), f64(NaN)],
-      [s8("alpha"), s16(ASTRAL), opt(""), bool(true), i32(2147483647), i16(0), i32(0), i64(0n), f32(NaN), f64(Infinity)],
-      [s8("\uFEFFbom"), s16(BMP_HIGH), opt(ASTRAL), bool(false), i32(1), i16(1), i32(1), i64(-1n), f32(1e30), f64(-Infinity)],
+      [
+        s8("alpha"),
+        s16("wide"),
+        opt("x"),
+        bool(true),
+        i32(-5),
+        i16(-300),
+        i32(7),
+        i64(9223372036854775807n),
+        f32(1.5),
+        f64(0.1),
+      ],
+      [
+        s8(""),
+        s16(""),
+        opt(null),
+        bool(false),
+        i32(0),
+        i16(32767),
+        i32(-2147483648),
+        i64(-9223372036854775808n),
+        f32(-0),
+        f64(NaN),
+      ],
+      [
+        s8("alpha"),
+        s16(ASTRAL),
+        opt(""),
+        bool(true),
+        i32(2147483647),
+        i16(0),
+        i32(0),
+        i64(0n),
+        f32(NaN),
+        f64(Infinity),
+      ],
+      [
+        s8("\uFEFFbom"),
+        s16(BMP_HIGH),
+        opt(ASTRAL),
+        bool(false),
+        i32(1),
+        i16(1),
+        i32(1),
+        i64(-1n),
+        f32(1e30),
+        f64(-Infinity),
+      ],
     ],
   });
 
@@ -120,7 +189,11 @@ export const buildDbTables = (): Array<{ name: string; buffer: Buffer }> => {
   for (let i = 0; i < 400; i++) {
     const shared = `wh_main_pool_prefix_${String(Math.floor(i / 3)).padStart(4, "0")}`;
     const name = i % 50 === 0 ? `${shared}${ASTRAL}` : i % 51 === 0 ? `${shared}${BMP_HIGH}` : `${shared}_${i}`;
-    poolRows.push([s16(name), s8(["red", "green", "blue"][i % 3]), opt(i % 4 === 0 ? null : i % 4 === 1 ? "" : `opt_${i % 7}`)]);
+    poolRows.push([
+      s16(name),
+      s8(["red", "green", "blue"][i % 3]),
+      opt(i % 4 === 0 ? null : i % 4 === 1 ? "" : `opt_${i % 7}`),
+    ]);
   }
   poolRows.push([s16(ASTRAL), s8(BMP_HIGH), opt(ASTRAL)], [s16(BMP_HIGH), s8(ASTRAL), opt(BMP_HIGH)]);
   poolRows.push([s16("\u{10FFFF}"), s8("\uE000"), opt("\uD7FF")]);
@@ -135,11 +208,23 @@ export const buildDbTables = (): Array<{ name: string; buffer: Buffer }> => {
     t("db\\numeric_tables\\data__", numeric),
     t("db\\pool_tables\\data__", pool),
     t("db\\pool_tables\\many__", many),
-    t("db\\versioned_tables\\v3__", dbTable({ head: [versionBlock(3)], rows: [[i32(1), s8("a")], [i32(2), s8("b")]] })),
+    t(
+      "db\\versioned_tables\\v3__",
+      dbTable({
+        head: [versionBlock(3)],
+        rows: [
+          [i32(1), s8("a")],
+          [i32(2), s8("b")],
+        ],
+      }),
+    ),
     t("db\\versioned_tables\\v0__", dbTable({ rows: [[i32(1)]] })),
     t("db\\versioned_tables\\v9__", dbTable({ head: [versionBlock(9)], rows: [[i32(1)]] })),
     t("db\\versioned_tables\\vneg__", dbTable({ head: [versionBlock(-1)], rows: [[i32(1)]] })),
-    t("db\\guid_tables\\data__", dbTable({ head: [guidBlock("abcd-guid"), versionBlock(0)], rows: [[i32(1)], [i32(2)]] })),
+    t(
+      "db\\guid_tables\\data__",
+      dbTable({ head: [guidBlock("abcd-guid"), versionBlock(0)], rows: [[i32(1)], [i32(2)]] }),
+    ),
     t("db\\guid_tables\\guidonly__", dbTable({ head: [guidBlock("zz")], rows: [] })),
     t("db\\empty_tables\\data__", dbTable({ rows: [] })),
     t("db\\strict_tables\\truncated__", dbTable({ rows: [[i32(1)]], count: 5 })),
@@ -160,4 +245,3 @@ export const prepareDbInput = async (directory: string, entries = buildDbTables(
   const pack = readPackIndex(dbPackPath, { game: "wh3" });
   return { game: "wh3", dbPackPath, pack, entries: selectVanillaDbTableEntries(pack), identity: dbIdentity };
 };
-

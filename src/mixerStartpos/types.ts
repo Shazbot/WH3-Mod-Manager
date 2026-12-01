@@ -5,4 +5,5 @@ export interface MixerStartposWorkerRequest {
 }
 
 export type MixerStartposWorkerResponse =
-  { ok: true; removedCount: number; keptRegionOwners: string[] } | { ok: false; error: string };
+  | { ok: true; removedCount: number; keptRegionOwners: string[] }
+  | { ok: false; error: string };

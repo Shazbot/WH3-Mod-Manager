@@ -182,7 +182,7 @@ Format v2 retains the v1 fields and adds:
 - Optional `target.sha256`. If present, it must match. If omitted, unrelated changes
   to the executable do not cause a whole-file hash rejection.
 - A `signatures` array, which may be empty. Each signature has `id`, `module:
-"game"`, `pattern`, and optional `scope` (`"executable"` by default, or
+  "game"`, `pattern`, and optional `scope` (`"executable"` by default, or
   `"readable"`). Patterns contain space-separated hexadecimal bytes and `??`
   wildcards. Each must match exactly once in the selected mapped PE sections.
 - Signature address references, such as `{ "signature": "hook", "offset": 0 }`.

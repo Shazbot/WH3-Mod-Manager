@@ -252,14 +252,21 @@ describe.skipIf(!enabled)("Lua syntax check verdict study: luaparse 5.2 vs full_
       fs.mkdirSync(OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(OUT_DIR, "lua-study.json"), JSON.stringify(report, null, 1));
 
-      const fmt = (v: Verdict) => (v.ok ? "valid" : `\`[${v.line}:${v.col}]\` ${v.message.replace(/^\[\d+:\d+\]\s*/, "")}`);
+      const fmt = (v: Verdict) =>
+        v.ok ? "valid" : `\`[${v.line}:${v.col}]\` ${v.message.replace(/^\[\d+:\d+\]\s*/, "")}`;
       const md: string[] = [];
       md.push("# Lua syntax check verdict study (luaparse 5.2 vs full_moon 3.0.0 lua52)", "");
       md.push(`- packs read: ${stats.packs} (unreadable: ${stats.unreadablePacks.length})`);
       md.push(`- .lua files: ${stats.files} (empty, ignored: ${stats.emptyFiles}); unique texts: ${stats.unique}`);
-      md.push(`- luaparse: ${stats.luaparse.valid} valid / ${stats.luaparse.invalid} invalid unique texts, ${stats.luaparse.ms.toFixed(0)} ms`);
-      md.push(`- rust (parallel batch per pack): ${stats.rust.valid} valid / ${stats.rust.invalid} invalid, ${stats.rust.ms.toFixed(0)} ms`);
-      md.push(`- file-weighted: luaparse invalid ${fileWeighted.luaparseInvalid}, rust invalid ${fileWeighted.rustInvalid}, mismatch files ${fileWeighted.mismatchFiles}`);
+      md.push(
+        `- luaparse: ${stats.luaparse.valid} valid / ${stats.luaparse.invalid} invalid unique texts, ${stats.luaparse.ms.toFixed(0)} ms`,
+      );
+      md.push(
+        `- rust (parallel batch per pack): ${stats.rust.valid} valid / ${stats.rust.invalid} invalid, ${stats.rust.ms.toFixed(0)} ms`,
+      );
+      md.push(
+        `- file-weighted: luaparse invalid ${fileWeighted.luaparseInvalid}, rust invalid ${fileWeighted.rustInvalid}, mismatch files ${fileWeighted.mismatchFiles}`,
+      );
       md.push(`- verdict mismatches (unique texts): ${mismatches.length}`, "");
       md.push("## Mismatch causes", "");
       for (const [k, v] of causes) md.push(`- ${k}: ${v.length}`);
@@ -269,7 +276,9 @@ describe.skipIf(!enabled)("Lua syntax check verdict study: luaparse 5.2 vs full_
         md.push(`- luaparse: ${fmt(m.lp)}`, `- rust: ${fmt(m.rs)}`, "```", m.excerpt ?? "", "```", "");
       }
       md.push("## Both invalid", "");
-      md.push(`- count ${bothInvalid.length}; same line ${lineEqual.length} (same col too: ${colEqual}); line differs ${bothInvalid.length - lineEqual.length}`);
+      md.push(
+        `- count ${bothInvalid.length}; same line ${lineEqual.length} (same col too: ${colEqual}); line differs ${bothInvalid.length - lineEqual.length}`,
+      );
       md.push(`- line delta (rust - luaparse): ${JSON.stringify(report.bothInvalid.lineDeltaRustMinusLuaparse)}`, "");
       for (const r of sample) {
         md.push(`- ${r.examples[0]}\n  - luaparse: ${fmt(r.lp)}\n  - rust: ${fmt(r.rs)}`);
@@ -277,8 +286,12 @@ describe.skipIf(!enabled)("Lua syntax check verdict study: luaparse 5.2 vs full_
       if (stats.unreadablePacks.length) md.push("", "## Unreadable", "", ...stats.unreadablePacks.map((u) => `- ${u}`));
       fs.writeFileSync(path.join(OUT_DIR, "lua-study.md"), md.join("\n"));
 
-      say(`[lua study] files=${stats.files} unique=${stats.unique} luaparse=${JSON.stringify(stats.luaparse)} rust=${JSON.stringify(stats.rust)}`);
-      say(`[lua study] mismatches=${mismatches.length} causes=${JSON.stringify(report.mismatchCauses)} bothInvalid=${JSON.stringify(report.bothInvalid)}`);
+      say(
+        `[lua study] files=${stats.files} unique=${stats.unique} luaparse=${JSON.stringify(stats.luaparse)} rust=${JSON.stringify(stats.rust)}`,
+      );
+      say(
+        `[lua study] mismatches=${mismatches.length} causes=${JSON.stringify(report.mismatchCauses)} bothInvalid=${JSON.stringify(report.bothInvalid)}`,
+      );
       say(`[lua study] report: ${OUT_DIR}`);
       expect(stats.files).toBeGreaterThan(0);
     },

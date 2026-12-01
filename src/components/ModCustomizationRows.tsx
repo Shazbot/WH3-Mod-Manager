@@ -8,7 +8,13 @@ import { removePackDataOverwrite, setPackDataOverwrites } from "../appSlice";
 import { getLocFromTree } from "../utility/frontend/packDataHandling";
 
 export type ModCustomizationSorts =
-  "UnitKeyTableOrder" | "UnitKey" | "UnitKeyDesc" | "UnitOwner" | "UnitOwnerDesc" | "Enabled" | "EnabledDesc";
+  | "UnitKeyTableOrder"
+  | "UnitKey"
+  | "UnitKeyDesc"
+  | "UnitOwner"
+  | "UnitOwnerDesc"
+  | "Enabled"
+  | "EnabledDesc";
 
 export interface ModCustomizationRowsProps {
   tablesData: Record<string, PlainPackFileData>;

@@ -173,7 +173,8 @@ export interface AppControlSelectionResult {
 }
 
 export type AppControlCampaignLoad =
-  { measured: true; seconds: number; scriptLog: string } | { measured: false; reason: string };
+  | { measured: true; seconds: number; scriptLog: string }
+  | { measured: false; reason: string };
 
 export interface AppControlLaunchResult {
   game: string;

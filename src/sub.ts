@@ -64,7 +64,13 @@ interface WorkshopInstallInfoDiagnostic {
 }
 
 type WorkshopUpdateCheckStatus =
-  "requested" | "already-downloading" | "downloading" | "updated" | "request-failed" | "timed-out" | "resubscribing";
+  | "requested"
+  | "already-downloading"
+  | "downloading"
+  | "updated"
+  | "request-failed"
+  | "timed-out"
+  | "resubscribing";
 
 interface WorkshopUpdateCheckItem {
   workshopId: string;

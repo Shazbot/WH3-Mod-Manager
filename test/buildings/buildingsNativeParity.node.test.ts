@@ -219,7 +219,6 @@ const settle = async (dir: string) => {
   }
 };
 
-
 // -- answers -------------------------------------------------------------------------------------------------------
 
 /** One state of the world, as normalised JSON text per item: `catalog`, `view:<label>`, `cai:<chain>`, `pending:...`. */
@@ -268,7 +267,8 @@ const buildSample = (catalog: any, count: number): { queries: Sample[]; chains: 
   const campaigns: string[] = catalog.campaigns.map((c: any) => c.key).sort(byCodeUnit);
   const regionPairs: Array<[string, string]> = [];
   for (const region of [...catalog.regions].sort((a: any, b: any) => byCodeUnit(a.key, b.key))) {
-    for (const campaign of region.campaigns.length ? region.campaigns : campaigns) regionPairs.push([campaign, region.key]);
+    for (const campaign of region.campaigns.length ? region.campaigns : campaigns)
+      regionPairs.push([campaign, region.key]);
   }
   const stride = Math.max(1, Math.floor(regionPairs.length / count));
   const toggles = (query: Record<string, unknown>) => {
@@ -353,19 +353,29 @@ const buildPendingStates = async (
   catalog: any,
   firstBoard: { query: any; view: any },
 ): Promise<{ states: Record<string, Edits>; stateQueries: Array<[string, any]>; chainKeys: string[] }> => {
-  const { addBuildingLevelRows, addBuildingCultureVariantRows, disableBuildingRows, addBuildingChainRows, cloneCaiRows } =
-    await import("../../src/buildingsData/editActions");
+  const {
+    addBuildingLevelRows,
+    addBuildingCultureVariantRows,
+    disableBuildingRows,
+    addBuildingChainRows,
+    cloneCaiRows,
+  } = await import("../../src/buildingsData/editActions");
   const { buildingsEditReducer, emptyBuildingsEditState, LOC_TABLE } = await import("../../src/buildingsData/edits");
   const { buildVariantNameLocKey } = await import("../../src/buildingsData/data");
   const stateOf = (drafts: Draft[], cursors: Record<string, number>) =>
-    buildingsEditReducer(emptyBuildingsEditState(cursors), { type: "addRows", rows: drafts as never, numericIdCursors: cursors });
+    buildingsEditReducer(emptyBuildingsEditState(cursors), {
+      type: "addRows",
+      rows: drafts as never,
+      numericIdCursors: cursors,
+    });
   const q = firstBoard.query;
   const band = firstBoard.view.bands[0];
   const column = band.columns[0];
   const tile = column.tiles[column.tiles.length - 1];
   const otherTile =
-    firstBoard.view.bands.flatMap((b: any) => b.columns.flatMap((c: any) => c.tiles)).find((t: any) => t.levelKey !== tile.levelKey) ??
-    tile;
+    firstBoard.view.bands
+      .flatMap((b: any) => b.columns.flatMap((c: any) => c.tiles))
+      .find((t: any) => t.levelKey !== tile.levelKey) ?? tile;
   const otherCulture = catalog.cultures.find((c: any) => c.key !== q.culture)?.key ?? "other_culture";
   const iconName = catalog.buildingIcons[0]?.name ?? "";
   const unitGroup = catalog.unitGroups[0]?.key;
@@ -394,7 +404,9 @@ const buildPendingStates = async (
           createCost: 150,
           upkeepCost: 7,
           primarySlotLevelRequirement: tile.tierRow + 1,
-          effects: (tile.effects ?? []).slice(0, 2).map((e: any) => ({ effectKey: e.effectKey, scope: e.scope, value: e.value + 1 })),
+          effects: (tile.effects ?? [])
+            .slice(0, 2)
+            .map((e: any) => ({ effectKey: e.effectKey, scope: e.scope, value: e.value + 1 })),
           recruitableUnits: unit ? [{ unitKey: unit, xp: 2 }] : [],
           garrisonUnitGroups: unitGroup ? [unitGroup] : [],
           upgradeFromLevelKey: tile.levelKey,
@@ -406,33 +418,104 @@ const buildPendingStates = async (
   }
   states.variantsAndDisable = stateOf(
     [
-      ...addBuildingCultureVariantRows({ levelKey: tile.levelKey, culture: otherCulture, subculture: "", faction: "", icon: iconName } as never),
-      ...disableBuildingRows({ levelKey: otherTile.levelKey, culture: q.culture ?? "", subculture: q.subculture ?? "", faction: q.faction ?? "" }),
-      { table: LOC_TABLE, origin: "manual", values: { key: buildVariantNameLocKey(tile.levelKey, otherCulture, "", ""), text: "Other culture name" } },
+      ...addBuildingCultureVariantRows({
+        levelKey: tile.levelKey,
+        culture: otherCulture,
+        subculture: "",
+        faction: "",
+        icon: iconName,
+      } as never),
+      ...disableBuildingRows({
+        levelKey: otherTile.levelKey,
+        culture: q.culture ?? "",
+        subculture: q.subculture ?? "",
+        faction: q.faction ?? "",
+      }),
+      {
+        table: LOC_TABLE,
+        origin: "manual",
+        values: { key: buildVariantNameLocKey(tile.levelKey, otherCulture, "", ""), text: "Other culture name" },
+      },
     ] as Draft[],
     cursors(),
   );
   states.locEdits = stateOf(
     [
-      { table: LOC_TABLE, origin: "manual", values: { key: `building_chains_encyclopedia_name_${tile.chainKey}`, text: "Renamed Chain" } },
-      { table: LOC_TABLE, origin: "manual", values: { key: `building_chains_encyclopedia_name_${otherTile.chainKey}`, text: "" } },
-      { table: LOC_TABLE, origin: "manual", values: { key: ` building_sets_onscreen_name_${band.setKey} `, text: "Renamed Set" } },
-      { table: LOC_TABLE, origin: "manual", values: { key: buildVariantNameLocKey(tile.levelKey, tile.variant?.culture ?? "", tile.variant?.subculture ?? "", tile.variant?.faction ?? ""), text: "Renamed Level" } },
+      {
+        table: LOC_TABLE,
+        origin: "manual",
+        values: { key: `building_chains_encyclopedia_name_${tile.chainKey}`, text: "Renamed Chain" },
+      },
+      {
+        table: LOC_TABLE,
+        origin: "manual",
+        values: { key: `building_chains_encyclopedia_name_${otherTile.chainKey}`, text: "" },
+      },
+      {
+        table: LOC_TABLE,
+        origin: "manual",
+        values: { key: ` building_sets_onscreen_name_${band.setKey} `, text: "Renamed Set" },
+      },
+      {
+        table: LOC_TABLE,
+        origin: "manual",
+        values: {
+          key: buildVariantNameLocKey(
+            tile.levelKey,
+            tile.variant?.culture ?? "",
+            tile.variant?.subculture ?? "",
+            tile.variant?.faction ?? "",
+          ),
+          text: "Renamed Level",
+        },
+      },
       { table: LOC_TABLE, origin: "manual", values: { key: "", text: "no key" } },
     ],
     cursors(),
   );
   states.invalid = stateOf(
     [
-      { table: "building_levels_tables", origin: "manual", values: { level_name: "", chain: tile.chainKey, level: "1" } },
-      { table: "building_levels_tables", origin: "manual", values: { level_name: "zz_dup", chain: "zz_no_chain", level: "1", building_instance_key: "zz_no_instance" } },
-      { table: "building_levels_tables", origin: "manual", values: { level_name: "zz_dup", chain: tile.chainKey, level: "2" } },
-      { table: "building_levels_tables", origin: "manual", values: { level_name: tile.levelKey, chain: tile.chainKey, level: `${tile.level}`, create_cost: "999" } },
-      { table: "building_levels_tables", origin: "moveBuilding", values: { level_name: otherTile.levelKey, chain: otherTile.chainKey, level: `${otherTile.level}` } },
+      {
+        table: "building_levels_tables",
+        origin: "manual",
+        values: { level_name: "", chain: tile.chainKey, level: "1" },
+      },
+      {
+        table: "building_levels_tables",
+        origin: "manual",
+        values: { level_name: "zz_dup", chain: "zz_no_chain", level: "1", building_instance_key: "zz_no_instance" },
+      },
+      {
+        table: "building_levels_tables",
+        origin: "manual",
+        values: { level_name: "zz_dup", chain: tile.chainKey, level: "2" },
+      },
+      {
+        table: "building_levels_tables",
+        origin: "manual",
+        values: { level_name: tile.levelKey, chain: tile.chainKey, level: `${tile.level}`, create_cost: "999" },
+      },
+      {
+        table: "building_levels_tables",
+        origin: "moveBuilding",
+        values: { level_name: otherTile.levelKey, chain: otherTile.chainKey, level: `${otherTile.level}` },
+      },
       { table: "building_upgrades_junction_tables", origin: "manual", values: { from: tile.levelKey, to: "zz_ghost" } },
-      { table: "building_set_to_building_junctions_tables", origin: "manual", values: { building_chain: tile.chainKey, building_level: "", building_set: "zz_ghost_set" } },
-      { table: "building_effects_junction_tables", origin: "manual", values: { building: "zz_ghost_level", effect: "e", effect_scope: "s", value: "1" } },
-      { table: "start_pos_region_slot_templates_tables", origin: "manual", values: { campaign: q.campaign, region: q.region, slot_template: "zz_t", slot_type: "x" } },
+      {
+        table: "building_set_to_building_junctions_tables",
+        origin: "manual",
+        values: { building_chain: tile.chainKey, building_level: "", building_set: "zz_ghost_set" },
+      },
+      {
+        table: "building_effects_junction_tables",
+        origin: "manual",
+        values: { building: "zz_ghost_level", effect: "e", effect_scope: "s", value: "1" },
+      },
+      {
+        table: "start_pos_region_slot_templates_tables",
+        origin: "manual",
+        values: { campaign: q.campaign, region: q.region, slot_template: "zz_t", slot_type: "x" },
+      },
       { table: "not_a_buildings_table", origin: "manual", values: { a: "b" } },
     ],
     cursors(),
@@ -457,10 +540,29 @@ const buildPendingStates = async (
           c,
         ),
         ...addBuildingLevelRows(
-          { levelKey: "zz_parity_chain_1", chainKey: "zz_parity_chain", level: 1, setKey, culture: q.culture ?? "", subculture: "", faction: "", title: "Chain Level", createTime: 1, createCost: 10, upkeepCost: 1, primarySlotLevelRequirement: 1 } as never,
+          {
+            levelKey: "zz_parity_chain_1",
+            chainKey: "zz_parity_chain",
+            level: 1,
+            setKey,
+            culture: q.culture ?? "",
+            subculture: "",
+            faction: "",
+            title: "Chain Level",
+            createTime: 1,
+            createCost: 10,
+            upkeepCost: 1,
+            primarySlotLevelRequirement: 1,
+          } as never,
           c,
         ),
-        ...cloneCaiRows({ fromChainKey: tile.chainKey, toChainKey: "zz_parity_chain", rowsByTable: cai.rowsByTable ?? {}, fromSuperChain: cai.superChain, levelKeyMap: { [tile.levelKey]: "zz_parity_chain_1" } } as never),
+        ...cloneCaiRows({
+          fromChainKey: tile.chainKey,
+          toChainKey: "zz_parity_chain",
+          rowsByTable: cai.rowsByTable ?? {},
+          fromSuperChain: cai.superChain,
+          levelKeyMap: { [tile.levelKey]: "zz_parity_chain_1" },
+        } as never),
       ] as Draft[],
       c,
     );
@@ -470,7 +572,18 @@ const buildPendingStates = async (
     ["board other culture", { ...q, culture: otherCulture, subculture: undefined, faction: undefined }],
     ["horde", { mode: "horde", campaign: q.campaign, region: "", culture: q.culture }],
     ["undercity", undefined],
-    ["all toggles", { ...q, includeHiddenInUi: true, includeHiddenSets: true, includeLevelsWithoutVariant: true, includeUnbandedLevels: true, includeOtherCultureChains: true, includeChainsWithoutAvailability: true }],
+    [
+      "all toggles",
+      {
+        ...q,
+        includeHiddenInUi: true,
+        includeHiddenSets: true,
+        includeLevelsWithoutVariant: true,
+        includeUnbandedLevels: true,
+        includeOtherCultureChains: true,
+        includeChainsWithoutAvailability: true,
+      },
+    ],
   ];
   return { states, stateQueries, chainKeys: [tile.chainKey, "zz_parity_chain"] };
 };
@@ -500,9 +613,13 @@ const drive = async (
       options.problems.push(`${options.name}: view failed for ${label}: ${response.error}`);
       continue;
     }
-    if (response.rowIssues !== undefined) options.problems.push(`${options.name}: ${label}: rowIssues without pending rows`);
+    if (response.rowIssues !== undefined)
+      options.problems.push(`${options.name}: ${label}: rowIssues without pending rows`);
     items[`view:${label}`] = textOf(response.view);
-    const tiles = response.view.bands.reduce((n: number, b: any) => n + b.columns.reduce((m: number, c: any) => m + c.tiles.length, 0), 0);
+    const tiles = response.view.bands.reduce(
+      (n: number, b: any) => n + b.columns.reduce((m: number, c: any) => m + c.tiles.length, 0),
+      0,
+    );
     if (!firstBoard && tiles >= 2 && query.culture && !query.mode) firstBoard = { query, view: response.view };
   }
   // primary buildings: the levels of the first board
@@ -531,29 +648,40 @@ const drive = async (
         if (!query) continue;
         const response = asObject(await loaded.call("getBuildingsRegionView", mods, query, editState));
         if (!response.success) {
-          options.problems.push(`${options.name}: pending view failed for ${stateName}/${queryName}: ${response.error}`);
+          options.problems.push(
+            `${options.name}: pending view failed for ${stateName}/${queryName}: ${response.error}`,
+          );
           continue;
         }
         items[`pending:${stateName}:view:${queryName}`] = textOf(response.view);
         items[`pending:${stateName}:issues:${queryName}`] = textOf(response.rowIssues);
         if (queryName === "board") {
           const text = JSON.stringify(response.view);
-          if (stateName === "newLevel" && !text.includes("zz_parity_new_level")) options.problems.push(`${options.name}: the new level is not on the board`);
-          if (stateName === "invalid" && (response.rowIssues?.length ?? 0) < 6) options.problems.push(`${options.name}: the invalid state gave ${response.rowIssues?.length} issues`);
-          if (stateName === "locEdits" && !text.includes("Renamed")) options.problems.push(`${options.name}: the loc edits are not on the board`);
+          if (stateName === "newLevel" && !text.includes("zz_parity_new_level"))
+            options.problems.push(`${options.name}: the new level is not on the board`);
+          if (stateName === "invalid" && (response.rowIssues?.length ?? 0) < 6)
+            options.problems.push(`${options.name}: the invalid state gave ${response.rowIssues?.length} issues`);
+          if (stateName === "locEdits" && !text.includes("Renamed"))
+            options.problems.push(`${options.name}: the loc edits are not on the board`);
           // The pristine region view carries the catalog of the pending rows; the new API asks for it.
-          const pendingCatalog = response.catalog ?? asObject(await loaded.call("getBuildingsCatalog", mods, editState)).catalog;
+          const pendingCatalog =
+            response.catalog ?? asObject(await loaded.call("getBuildingsCatalog", mods, editState)).catalog;
           items[`pending:${stateName}:catalog`] = textOf(pendingCatalog);
         }
       }
       for (const chainKey of chainKeys) {
         const response = asObject(await loaded.call("getBuildingsCaiRows", mods, chainKey, editState));
-        items[`pending:${stateName}:cai:${chainKey}`] = textOf({ rowsByTable: response.rowsByTable, superChain: response.superChain });
+        items[`pending:${stateName}:cai:${chainKey}`] = textOf({
+          rowsByTable: response.rowsByTable,
+          superChain: response.superChain,
+        });
       }
     }
     // an empty edit state: rowIssues is `[]`, the data is the base data
     const { emptyBuildingsEditState } = await import("../../src/buildingsData/edits");
-    const empty = asObject(await loaded.call("getBuildingsRegionView", mods, firstBoard.query, emptyBuildingsEditState({})));
+    const empty = asObject(
+      await loaded.call("getBuildingsRegionView", mods, firstBoard.query, emptyBuildingsEditState({})),
+    );
     items["pending:empty:view"] = textOf(empty.view);
     items["pending:empty:issues"] = textOf(empty.rowIssues);
   } else {
@@ -610,9 +738,11 @@ const diffValues = (a: unknown, b: unknown, at: string, out: Diff[]) => {
     const keysA = Object.keys(a);
     const keysB = Object.keys(b);
     for (const key of keysA) if (!(key in b)) out.push({ path: `${at}.${key}`, kind: "missing", ts: a[key] });
-    for (const key of keysB) if (!(key in a)) out.push({ path: `${at}.${key}`, kind: "extra", rust: b[key], parent: a });
+    for (const key of keysB)
+      if (!(key in a)) out.push({ path: `${at}.${key}`, kind: "extra", rust: b[key], parent: a });
     const common = keysA.filter((key) => key in b);
-    if (JSON.stringify(common) !== JSON.stringify(keysB.filter((key) => key in a))) out.push({ path: at, kind: "keyOrder" });
+    if (JSON.stringify(common) !== JSON.stringify(keysB.filter((key) => key in a)))
+      out.push({ path: at, kind: "keyOrder" });
     for (const key of common) diffValues(a[key], b[key], `${at}.${key}`, out);
     return;
   }
@@ -622,14 +752,16 @@ const diffValues = (a: unknown, b: unknown, at: string, out: Diff[]) => {
 const ICON_URL = /^whmm:\/\/icon\/\d+\//;
 /** URLs without the generation (the two sides own different counters) and decoded, so a path reads as a path. */
 const stripGeneration = (value: any): any => {
-  if (typeof value === "string") return ICON_URL.test(value) ? `icon:${decodeURIComponent(value.replace(ICON_URL, ""))}` : value;
+  if (typeof value === "string")
+    return ICON_URL.test(value) ? `icon:${decodeURIComponent(value.replace(ICON_URL, ""))}` : value;
   if (Array.isArray(value)) return value.map(stripGeneration);
   if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripGeneration(v)]));
   return value;
 };
 const normalisePath = (iconPath: string) => iconPath.replaceAll("/", "\\").toLowerCase();
 /** A cell the TypeScript's exact-key icon lookup misses: the pack names are lower case with `\`. */
-const isNonCanonicalPath = (cell: unknown) => typeof cell === "string" && (cell.includes("/") || cell !== cell.toLowerCase());
+const isNonCanonicalPath = (cell: unknown) =>
+  typeof cell === "string" && (cell.includes("/") || cell !== cell.toLowerCase());
 
 /** The value at a diff path (`.bands[0].columns[1].tiles[2]`) of a parsed document. */
 const valueAt = (root: any, at: string): any => {
@@ -644,7 +776,10 @@ const valueAt = (root: any, at: string): any => {
 /** What a bucket is: accepted ones are named in docs/NATIVE.md, everything else is a finding. */
 const classify = (diff: Diff, rustRoot: any): { id: string; accepted: boolean } => {
   if (diff.kind === "order") {
-    return { id: `accepted: collation order|${diff.path.replace(/^[^.]*\[[^\]]*\]/, "").replace(/\[\d+\]/g, "[]")}`, accepted: true };
+    return {
+      id: `accepted: collation order|${diff.path.replace(/^[^.]*\[[^\]]*\]/, "").replace(/\[\d+\]/g, "[]")}`,
+      accepted: true,
+    };
   }
   const generic = diff.path.replace(/\[\d+\]/g, "[]");
   if (diff.kind === "extra" && typeof diff.rust === "string" && diff.rust.startsWith("icon:") && diff.parent) {
@@ -700,10 +835,17 @@ interface Bucket {
 const compareItems = (scenario: string, oracle: Items, current: Items, buckets: Map<string, Bucket>) => {
   let compared = 0;
   const add = (id: string, accepted: boolean, item: string, diff: Diff) => {
-    const bucket = buckets.get(id) ?? { accepted, count: 0, scenarios: new Set<string>(), examples: [], paths: new Set<string>() };
+    const bucket = buckets.get(id) ?? {
+      accepted,
+      count: 0,
+      scenarios: new Set<string>(),
+      examples: [],
+      paths: new Set<string>(),
+    };
     bucket.count++;
     bucket.scenarios.add(scenario);
-    if (bucket.examples.length < 3) bucket.examples.push({ item, path: diff.path, kind: diff.kind, ts: diff.ts, rust: diff.rust });
+    if (bucket.examples.length < 3)
+      bucket.examples.push({ item, path: diff.path, kind: diff.kind, ts: diff.ts, rust: diff.rust });
     if (accepted && typeof diff.rust === "string" && diff.rust.startsWith("icon:")) bucket.paths.add(diff.rust);
     buckets.set(id, bucket);
   };
@@ -723,7 +865,10 @@ const compareItems = (scenario: string, oracle: Items, current: Items, buckets: 
     const diffs: Diff[] = [];
     diffValues(ts, rust, "", diffs);
     for (const diff of diffs.filter((d) => d.kind !== "keyOrder")) {
-      const { id, accepted } = key === "esf" ? { id: `esf${diff.path.split(".").slice(0, 3).join(".")}|${diff.kind}`, accepted: false } : classify(diff, rust);
+      const { id, accepted } =
+        key === "esf"
+          ? { id: `esf${diff.path.split(".").slice(0, 3).join(".")}|${diff.kind}`, accepted: false }
+          : classify(diff, rust);
       add(id, accepted, key, diff);
     }
   }
@@ -746,124 +891,134 @@ const collect = () => {
 
 const ESF_SCENARIOS = new Set(["vanilla", "all"]);
 
-describeFidelity("Buildings on real data (the app's handlers against the frozen golden and the pristine TypeScript dumps)", () => {
-  it(
-    "matches the golden (and the pristine dumps when given)",
-    async () => {
-      const log = (line: string) => console.log(`[bld] ${line}`);
-      const { modPaths, allVanillaPackNames } = resolveCompatPackPaths(log);
-      const allMods = modPaths.map((modPath, index) => makeMod(modPath, index));
-      fs.rmSync(WORK_ROOT, { recursive: true, force: true });
-      fs.mkdirSync(WORK_ROOT, { recursive: true });
-      const template = path.join(WORK_ROOT, "template");
-      fs.mkdirSync(template);
-      for (const name of fs.readdirSync(REAL_USER_DATA)) {
-        if (VANILLA_CACHE_FILES.some((pattern) => pattern.test(name))) {
-          fs.copyFileSync(path.join(REAL_USER_DATA, name), path.join(template, name));
+describeFidelity(
+  "Buildings on real data (the app's handlers against the frozen golden and the pristine TypeScript dumps)",
+  () => {
+    it(
+      "matches the golden (and the pristine dumps when given)",
+      async () => {
+        const log = (line: string) => console.log(`[bld] ${line}`);
+        const { modPaths, allVanillaPackNames } = resolveCompatPackPaths(log);
+        const allMods = modPaths.map((modPath, index) => makeMod(modPath, index));
+        fs.rmSync(WORK_ROOT, { recursive: true, force: true });
+        fs.mkdirSync(WORK_ROOT, { recursive: true });
+        const template = path.join(WORK_ROOT, "template");
+        fs.mkdirSync(template);
+        for (const name of fs.readdirSync(REAL_USER_DATA)) {
+          if (VANILLA_CACHE_FILES.some((pattern) => pattern.test(name))) {
+            fs.copyFileSync(path.join(REAL_USER_DATA, name), path.join(template, name));
+          }
         }
-      }
-      if (!fs.existsSync(path.join(template, "vanilla-db-cache-wh3.bin"))) {
-        await loadFresh(template, allVanillaPackNames);
-        const { getVanillaDbCacheReader } = await import("../../src/vanillaDbCache/store");
-        await getVanillaDbCacheReader();
-      }
-      const wanted = env.WHMM_BLD_SCENARIOS?.split(",");
-      const queryCount = Number(env.WHMM_BLD_QUERIES ?? 60);
-      const scenarios = [
-        { name: "vanilla", oracle: "vanilla", mods: [] as Mod[] },
-        ...allMods.map((mod, index) => ({
-          name: path.basename(mod.path).toLowerCase(),
-          oracle: `m${String(index).padStart(2, "0")}`,
-          mods: [mod],
-        })),
-        { name: "all", oracle: "all", mods: allMods },
-      ].filter((scenario) => !wanted || wanted.includes(scenario.oracle));
-      const golden = fs.existsSync(GOLDEN_PATH)
-        ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as { scenarios: Record<string, ReturnType<typeof digestOf>> })
-        : { scenarios: {} };
-      const next: Record<string, ReturnType<typeof digestOf>> = {};
-      const buckets = new Map<string, Bucket>();
-      const mismatches: string[] = [];
-      const problems: string[] = [];
-      const timings: Record<string, { coldMs: number; warmMs: number }> = {};
-      let compared = 0;
-      for (const scenario of scenarios) {
-        const dir = path.join(WORK_ROOT, `run-${scenario.oracle}`);
-        fs.cpSync(template, dir, { recursive: true });
-        const esf = ESF_SCENARIOS.has(scenario.oracle) && env.WHMM_BLD_NO_ESF !== "1";
-        let start = performance.now();
-        const cold = await drive(await loadFresh(dir, allVanillaPackNames), scenario.mods, {
-          light: false,
-          esf,
-          queryCount,
-          problems,
-          name: scenario.name,
-        });
-        const coldMs = Math.round(performance.now() - start);
-        collect();
-        let warmMs = 0;
-        if (DUMP_DIR) writeDump(DUMP_DIR, scenario.oracle, cold);
-        next[scenario.name] = digestOf(cold);
-        if (env.WHMM_BLD_SKIP_WARM !== "1") {
-          await settle(dir);
-          start = performance.now();
-          const warm = await drive(await loadFresh(dir, allVanillaPackNames), scenario.mods, {
-            light: true,
-            esf: false,
+        if (!fs.existsSync(path.join(template, "vanilla-db-cache-wh3.bin"))) {
+          await loadFresh(template, allVanillaPackNames);
+          const { getVanillaDbCacheReader } = await import("../../src/vanillaDbCache/store");
+          await getVanillaDbCacheReader();
+        }
+        const wanted = env.WHMM_BLD_SCENARIOS?.split(",");
+        const queryCount = Number(env.WHMM_BLD_QUERIES ?? 60);
+        const scenarios = [
+          { name: "vanilla", oracle: "vanilla", mods: [] as Mod[] },
+          ...allMods.map((mod, index) => ({
+            name: path.basename(mod.path).toLowerCase(),
+            oracle: `m${String(index).padStart(2, "0")}`,
+            mods: [mod],
+          })),
+          { name: "all", oracle: "all", mods: allMods },
+        ].filter((scenario) => !wanted || wanted.includes(scenario.oracle));
+        const golden = fs.existsSync(GOLDEN_PATH)
+          ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as {
+              scenarios: Record<string, ReturnType<typeof digestOf>>;
+            })
+          : { scenarios: {} };
+        const next: Record<string, ReturnType<typeof digestOf>> = {};
+        const buckets = new Map<string, Bucket>();
+        const mismatches: string[] = [];
+        const problems: string[] = [];
+        const timings: Record<string, { coldMs: number; warmMs: number }> = {};
+        let compared = 0;
+        for (const scenario of scenarios) {
+          const dir = path.join(WORK_ROOT, `run-${scenario.oracle}`);
+          fs.cpSync(template, dir, { recursive: true });
+          const esf = ESF_SCENARIOS.has(scenario.oracle) && env.WHMM_BLD_NO_ESF !== "1";
+          let start = performance.now();
+          const cold = await drive(await loadFresh(dir, allVanillaPackNames), scenario.mods, {
+            light: false,
+            esf,
             queryCount,
             problems,
             name: scenario.name,
           });
-          warmMs = Math.round(performance.now() - start);
-          // The answers do not depend on whether the finished model came from its cache (the light drive's items
-          // are a subset of the full one's: the same queries come first).
-          for (const [key, text] of Object.entries(warm)) {
-            if (cold[key] !== text) mismatches.push(`${scenario.name}: ${key} differs on a model cache hit`);
+          const coldMs = Math.round(performance.now() - start);
+          collect();
+          let warmMs = 0;
+          if (DUMP_DIR) writeDump(DUMP_DIR, scenario.oracle, cold);
+          next[scenario.name] = digestOf(cold);
+          if (env.WHMM_BLD_SKIP_WARM !== "1") {
+            await settle(dir);
+            start = performance.now();
+            const warm = await drive(await loadFresh(dir, allVanillaPackNames), scenario.mods, {
+              light: true,
+              esf: false,
+              queryCount,
+              problems,
+              name: scenario.name,
+            });
+            warmMs = Math.round(performance.now() - start);
+            // The answers do not depend on whether the finished model came from its cache (the light drive's items
+            // are a subset of the full one's: the same queries come first).
+            for (const [key, text] of Object.entries(warm)) {
+              if (cold[key] !== text) mismatches.push(`${scenario.name}: ${key} differs on a model cache hit`);
+            }
+            collect();
           }
+          timings[scenario.name] = { coldMs, warmMs };
+          const memory = process.memoryUsage();
+          log(
+            `${scenario.name}: ${Object.keys(cold).length} items, cold ${coldMs} ms, warm ${warmMs} ms, heap ${Math.round(memory.heapUsed / 1048576)} MB, rss ${Math.round(memory.rss / 1048576)} MB`,
+          );
+          if (ORACLE_DIR) {
+            const oracle = readDump(ORACLE_DIR, scenario.oracle);
+            if (oracle) compared += compareItems(scenario.name, oracle, cold, buckets);
+            else log(`${scenario.name}: no oracle dump`);
+          }
+          const expected = golden.scenarios[scenario.name];
+          if (expected && JSON.stringify(expected) !== JSON.stringify(next[scenario.name]))
+            mismatches.push(scenario.name);
+          fs.rmSync(dir, { recursive: true, force: true });
           collect();
         }
-        timings[scenario.name] = { coldMs, warmMs };
-        const memory = process.memoryUsage();
-        log(
-          `${scenario.name}: ${Object.keys(cold).length} items, cold ${coldMs} ms, warm ${warmMs} ms, heap ${Math.round(memory.heapUsed / 1048576)} MB, rss ${Math.round(memory.rss / 1048576)} MB`,
-        );
+        fs.rmSync(WORK_ROOT, { recursive: true, force: true });
+        const bucketList = [...buckets].map(([id, bucket]) => ({
+          id,
+          accepted: bucket.accepted,
+          count: bucket.count,
+          scenarios: [...bucket.scenarios],
+          examples: bucket.examples,
+          distinctPaths: bucket.paths.size,
+          paths: [...bucket.paths].slice(0, 10),
+        }));
         if (ORACLE_DIR) {
-          const oracle = readDump(ORACLE_DIR, scenario.oracle);
-          if (oracle) compared += compareItems(scenario.name, oracle, cold, buckets);
-          else log(`${scenario.name}: no oracle dump`);
+          fs.writeFileSync(REPORT, JSON.stringify({ compared, timings, problems, buckets: bucketList }, null, 2));
+          log(
+            `report: ${REPORT} (${compared} comparisons, ${bucketList.length} buckets, ${bucketList.filter((b) => !b.accepted).length} unexpected)`,
+          );
         }
-        const expected = golden.scenarios[scenario.name];
-        if (expected && JSON.stringify(expected) !== JSON.stringify(next[scenario.name])) mismatches.push(scenario.name);
-        fs.rmSync(dir, { recursive: true, force: true });
-        collect();
-      }
-      fs.rmSync(WORK_ROOT, { recursive: true, force: true });
-      const bucketList = [...buckets].map(([id, bucket]) => ({
-        id,
-        accepted: bucket.accepted,
-        count: bucket.count,
-        scenarios: [...bucket.scenarios],
-        examples: bucket.examples,
-        distinctPaths: bucket.paths.size,
-        paths: [...bucket.paths].slice(0, 10),
-      }));
-      if (ORACLE_DIR) {
-        fs.writeFileSync(REPORT, JSON.stringify({ compared, timings, problems, buckets: bucketList }, null, 2));
-        log(`report: ${REPORT} (${compared} comparisons, ${bucketList.length} buckets, ${bucketList.filter((b) => !b.accepted).length} unexpected)`);
-      }
-      if (env.WHMM_UPDATE_GOLDEN === "1") {
-        const merged = { ...golden.scenarios, ...next };
-        fs.writeFileSync(GOLDEN_PATH, `${JSON.stringify({ scenarios: merged }, null, 2)}\n`);
-        log(`golden written: ${Object.keys(merged).length} scenarios`);
+        if (env.WHMM_UPDATE_GOLDEN === "1") {
+          const merged = { ...golden.scenarios, ...next };
+          fs.writeFileSync(GOLDEN_PATH, `${JSON.stringify({ scenarios: merged }, null, 2)}\n`);
+          log(`golden written: ${Object.keys(merged).length} scenarios`);
+          expect(problems).toEqual([]);
+          return;
+        }
+        if (DUMP_DIR && !ORACLE_DIR && Object.keys(golden.scenarios).length === 0) return;
         expect(problems).toEqual([]);
-        return;
-      }
-      if (DUMP_DIR && !ORACLE_DIR && Object.keys(golden.scenarios).length === 0) return;
-      expect(problems).toEqual([]);
-      expect(bucketList.filter((bucket) => !bucket.accepted)).toEqual([]);
-      expect(Object.keys(golden.scenarios).length, "no golden: run once with WHMM_UPDATE_GOLDEN=1").toBeGreaterThan(0);
-      expect(mismatches).toEqual([]);
-    },
-    6 * 3600 * 1000,
-  );
-});
+        expect(bucketList.filter((bucket) => !bucket.accepted)).toEqual([]);
+        expect(Object.keys(golden.scenarios).length, "no golden: run once with WHMM_UPDATE_GOLDEN=1").toBeGreaterThan(
+          0,
+        );
+        expect(mismatches).toEqual([]);
+      },
+      6 * 3600 * 1000,
+    );
+  },
+);

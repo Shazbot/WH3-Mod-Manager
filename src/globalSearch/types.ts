@@ -102,7 +102,10 @@ export interface GlobalSearchRigidModelResult extends GlobalSearchResultBase {
 }
 
 export type GlobalSearchResult =
-  GlobalSearchDbResult | GlobalSearchLocResult | GlobalSearchTextResult | GlobalSearchRigidModelResult;
+  | GlobalSearchDbResult
+  | GlobalSearchLocResult
+  | GlobalSearchTextResult
+  | GlobalSearchRigidModelResult;
 
 export type GlobalSearchResultKind = GlobalSearchResult["kind"];
 

@@ -35,7 +35,14 @@ export interface WorkshopStagingMod {
 export type WorkshopStagingAction = "copy" | "symlink" | "unchanged";
 
 export type WorkshopStagingProgressPhase =
-  "planning" | "pruning" | "copying" | "optimizing" | "compressing" | "checkpointing" | "completed" | "canceled";
+  | "planning"
+  | "pruning"
+  | "copying"
+  | "optimizing"
+  | "compressing"
+  | "checkpointing"
+  | "completed"
+  | "canceled";
 
 export interface WorkshopStagingProgress {
   phase: WorkshopStagingProgressPhase;

@@ -57,7 +57,14 @@ const ALWAYS_BEATS_PARTIAL = "db\\main_units_tables\\a_first";
 const OTHER = "db\\other_tables\\complete";
 
 /** Two complete rows, then the file stops partway through a third. */
-const partialBytes = () => dbBytes([["p1", "x"], ["p2", "y"]], 3);
+const partialBytes = () =>
+  dbBytes(
+    [
+      ["p1", "x"],
+      ["p2", "y"],
+    ],
+    3,
+  );
 /** The file stops before its first row. */
 const zeroRowBytes = () => dbBytes([], 1);
 const completeBytes = (key: string, val = "z") => dbBytes([[key, val]]);
@@ -104,7 +111,10 @@ describe("partial table flow reads", () => {
       "p1",
       "x",
     ]);
-    expect(result("save")).toMatchObject({ success: false, error: expect.stringContaining(`partial table '${PARTIAL}'`) });
+    expect(result("save")).toMatchObject({
+      success: false,
+      error: expect.stringContaining(`partial table '${PARTIAL}'`),
+    });
     expect(result("save").error).toContain(env.packPath);
     expect(isPartialSaveRefusal(result("save"))).toBe(true);
     expect(await snapshotDirectory(env.directory)).toEqual(before);
@@ -121,7 +131,12 @@ describe("partial table flow reads", () => {
         ...sourceNodes("main_units_tables"),
         node("selectOther", "tableselection", { textValue: "other_tables" }),
         node("index", "indextable", { indexColumns: ["key"] }),
-        node("lookup", "lookup", { lookupColumn: "key", joinType: "inner", indexColumns: ["key"], indexJoinColumn: "" }),
+        node("lookup", "lookup", {
+          lookupColumn: "key",
+          joinType: "inner",
+          indexColumns: ["key"],
+          indexJoinColumn: "",
+        }),
         saveNode("save", "joined"),
       ],
       [
@@ -146,11 +161,7 @@ describe("partial table flow reads", () => {
       { name: PARTIAL, buffer: partialBytes() },
       { name: OTHER, buffer: completeBytes("o1") },
     ]);
-    const branches = [
-      edge("select", "save_partial"),
-      edge("select", "remove"),
-      edge("remove", "save_clean"),
-    ];
+    const branches = [edge("select", "save_partial"), edge("select", "remove"), edge("remove", "save_clean")];
     if (!partialFirst) branches.reverse();
     const { result } = await runGraph(
       [
@@ -417,7 +428,16 @@ describe("safe default", () => {
 
   it("blocks a save that merges a partial input after a clean one", async () => {
     await setup([
-      { name: PARTIAL, buffer: dbBytes([["p1", "10"], ["p2", "20"]], 3) },
+      {
+        name: PARTIAL,
+        buffer: dbBytes(
+          [
+            ["p1", "10"],
+            ["p2", "20"],
+          ],
+          3,
+        ),
+      },
       { name: OTHER, buffer: dbBytes([["o1", "30"]]) },
     ]);
     const branch = (id: string, tables: string) => [
@@ -534,7 +554,9 @@ describe("caches, concurrency and counters", () => {
           targetTableHandleId: "out",
         },
       ],
-      outputTables: [{ handleId: "out", name: "out", existingTableName: "main_units_tables", columnMapping: ["key", "val"] }],
+      outputTables: [
+        { handleId: "out", name: "out", existingTableName: "main_units_tables", columnMapping: ["key", "val"] },
+      ],
       DBNameToDBVersions: { main_units_tables: [twoColumnSchema()] },
     });
     const flow = (tables: string, resetCounters: boolean, packName: string) =>

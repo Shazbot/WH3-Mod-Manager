@@ -16,7 +16,8 @@ export const randomBytes = (seed: number, n: number): Buffer => {
   const r = prng(seed);
   return Buffer.from(Array.from({ length: n }, () => Math.floor(r() * 256)));
 };
-export const textBytes = (n: number): Buffer => Buffer.from("warhammer mod manager ".repeat(Math.ceil(n / 22)).slice(0, n));
+export const textBytes = (n: number): Buffer =>
+  Buffer.from("warhammer mod manager ".repeat(Math.ceil(n / 22)).slice(0, n));
 
 export const MAX = 64 * 1024 * 1024;
 export const prefixes = [0, 4, 8, 16, 20, 32, 33];
@@ -112,7 +113,10 @@ export const differentialCases = async (binding: NativeBinding): Promise<Decompr
       zlib.zstdCompressSync(plain500),
     ]),
   );
-  add("lz4 then zstd", Buffer.concat([Buffer.alloc(4), await lz4CompressFrame(plain500), zlib.zstdCompressSync(plain500)]));
+  add(
+    "lz4 then zstd",
+    Buffer.concat([Buffer.alloc(4), await lz4CompressFrame(plain500), zlib.zstdCompressSync(plain500)]),
+  );
 
   const small = [
     zlib.zstdCompressSync(textBytes(300)),
@@ -120,7 +124,11 @@ export const differentialCases = async (binding: NativeBinding): Promise<Decompr
     zlib.deflateRawSync(textBytes(300)),
     zlib.deflateSync(textBytes(300)),
   ];
-  const pool = [...small, ...small.map((s) => withPrefix(s, 4, true, 9)), ...small.map((s) => withPrefix(s, 16, false, 9))];
+  const pool = [
+    ...small,
+    ...small.map((s) => withPrefix(s, 4, true, 9)),
+    ...small.map((s) => withPrefix(s, 16, false, 9)),
+  ];
   const r = prng(12345);
   const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)];
   for (let i = 0; i < 500; i++) {

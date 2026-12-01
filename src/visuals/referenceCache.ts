@@ -232,7 +232,8 @@ export const createVisualsCacheSession = (options: {
       const vanillaPath = path.join(options.whmmCacheDir, "visuals", "vanilla.bin");
       options.checkCancelled();
       const vanilla = (await readCatalogFile(vanillaPath)) as
-        { version?: number; entries?: Record<string, VisualsPackCacheEntry> } | undefined;
+        | { version?: number; entries?: Record<string, VisualsPackCacheEntry> }
+        | undefined;
       if (vanilla?.version === VISUALS_DATA_CACHE_VERSION && vanilla.entries) {
         for (const entry of Object.values(vanilla.entries)) {
           options.checkCancelled();
@@ -281,7 +282,8 @@ export const createVisualsCacheSession = (options: {
       const legacyModsPath = path.join(options.whmmCacheDir, "visuals", "mods.bin");
       options.checkCancelled();
       const legacyMods = (await readCatalogFile(legacyModsPath)) as
-        { version?: number; segments?: Record<string, VisualsPackCacheEntry> } | undefined;
+        | { version?: number; segments?: Record<string, VisualsPackCacheEntry> }
+        | undefined;
       if (legacyMods?.version === VISUALS_DATA_CACHE_VERSION && legacyMods.segments) {
         for (const entry of Object.values(legacyMods.segments)) {
           options.checkCancelled();

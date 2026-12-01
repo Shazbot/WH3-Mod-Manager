@@ -142,14 +142,12 @@ export const terminalDbCloneProgress = (result: DbCloneExecuteResult): DBDuplica
 
 const generatedDbFile = (file: DbCloneGeneratedFile): PackedFile => {
   const tableSchema = JSON.parse(file.tableSchema ?? "null") as DBVersion;
-  const schemaFields = file.cells.map(
-    (cell): AmendedSchemaField => ({
-      name: cell.name,
-      type: "Buffer",
-      fields: [{ type: "Buffer", val: Buffer.from(cell.bytesBase64, "base64") }],
-      resolvedKeyValue: cell.value,
-    }),
-  );
+  const schemaFields = file.cells.map((cell): AmendedSchemaField => ({
+    name: cell.name,
+    type: "Buffer",
+    fields: [{ type: "Buffer", val: Buffer.from(cell.bytesBase64, "base64") }],
+    resolvedKeyValue: cell.value,
+  }));
   return {
     name: file.name,
     schemaFields,

@@ -7,7 +7,10 @@ export const ASTRAL = "\u{1F600}";
 export const BMP_HIGH = "\uFF61";
 
 const manyRows = (prefix: string, count: number) =>
-  Array.from({ length: count }, (_, i) => [`${prefix}_prefix_${String(Math.floor(i / 3)).padStart(4, "0")}_${i}`, `v${i}`] as const);
+  Array.from(
+    { length: count },
+    (_, i) => [`${prefix}_prefix_${String(Math.floor(i / 3)).padStart(4, "0")}_${i}`, `v${i}`] as const,
+  );
 
 export const writeLocPacks = async (directory: string, extraEntries: Array<{ name: string; buffer: Buffer }> = []) => {
   const first = await writePack(directory, "local_en.pack", [
@@ -23,7 +26,13 @@ export const writeLocPacks = async (directory: string, extraEntries: Array<{ nam
         ...manyRows("many", 200),
       ]),
     },
-    { name: "text\\db\\a_second.loc", buffer: locTable([["shared_key", "second wins in-pack order"], ["only_second", "x"]]) },
+    {
+      name: "text\\db\\a_second.loc",
+      buffer: locTable([
+        ["shared_key", "second wins in-pack order"],
+        ["only_second", "x"],
+      ]),
+    },
     { name: "text\\db\\empty.loc", buffer: locTable([]) },
     { name: "text\\notes.txt", buffer: Buffer.from("not a loc") },
     ...extraEntries,
@@ -31,12 +40,16 @@ export const writeLocPacks = async (directory: string, extraEntries: Array<{ nam
   const second = await writePack(directory, "local_de.pack", [
     {
       name: "text\\db\\z_override.loc",
-      buffer: locTable([["shared_key", "override"], ["only_first", "overridden"], [`astral_${ASTRAL}`, ""], ["new_key", "n"]]),
+      buffer: locTable([
+        ["shared_key", "override"],
+        ["only_first", "overridden"],
+        [`astral_${ASTRAL}`, ""],
+        ["new_key", "n"],
+      ]),
     },
   ]);
   return [first, second];
 };
-
 
 /**
  * A path-independent dump of a built loc cache: every entry with its source label made relative to the

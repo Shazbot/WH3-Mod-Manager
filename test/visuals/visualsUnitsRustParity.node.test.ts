@@ -84,7 +84,6 @@ vi.mock("electron-log/main", () => {
   return { default: log };
 });
 
-
 const env = process.env;
 const enabled = env.WHMM_FIDELITY === "1";
 const describeFidelity = enabled ? describe : describe.skip;
@@ -169,7 +168,9 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
     isDestroyed: () => false,
   };
   const quiet = (explicit: Record<string, unknown>) =>
-    new Proxy(explicit, { get: (target, property) => (property in target ? target[property as string] : () => undefined) });
+    new Proxy(explicit, {
+      get: (target, property) => (property in target ? target[property as string] : () => undefined),
+    });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
   registerIpcMainListeners(mainWindow as never, false);
   const event = { sender: webContents, reply: () => undefined };
@@ -189,11 +190,13 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
   };
 };
 
-
 /** Paths differ per machine and the spelling of the case; the origin pack is compared by lower cased file name. */
 const normalise = (units: Unit[]): Unit[] =>
   units.map((unit) => ({ ...unit, originPackPath: path.basename(String(unit.originPackPath)).toLowerCase() }));
-const digest = (units: Unit[]) => createHash("sha256").update(JSON.stringify(normalise(units))).digest("hex");
+const digest = (units: Unit[]) =>
+  createHash("sha256")
+    .update(JSON.stringify(normalise(units)))
+    .digest("hex");
 
 interface Difference {
   kind: "onlyTypeScript" | "onlyRust" | "order" | "field";
@@ -225,11 +228,19 @@ const compareUnits = (typescript: Unit[], rust: Unit[]): Difference[] => {
     }
     for (const field of new Set([...Object.keys(unit), ...Object.keys(other)])) {
       if (JSON.stringify(unit[field]) !== JSON.stringify(other[field])) {
-        add(`field:${field}`, { kind: "field", field }, { unit: key.replace("\u0000", " / "), typescript: unit[field], rust: other[field] });
+        add(
+          `field:${field}`,
+          { kind: "field", field },
+          { unit: key.replace("\u0000", " / "), typescript: unit[field], rust: other[field] },
+        );
       }
     }
     if (JSON.stringify(Object.keys(unit)) !== JSON.stringify(Object.keys(other))) {
-      add("field:<key order>", { kind: "field", field: "<key order>" }, { unit: key.replace("\u0000", " / "), typescript: Object.keys(unit), rust: Object.keys(other) });
+      add(
+        "field:<key order>",
+        { kind: "field", field: "<key order>" },
+        { unit: key.replace("\u0000", " / "), typescript: Object.keys(unit), rust: Object.keys(other) },
+      );
     }
   }
   for (const key of rustByKey.keys()) {
@@ -237,15 +248,22 @@ const compareUnits = (typescript: Unit[], rust: Unit[]): Difference[] => {
   }
   // Two units whose names are all ASCII compare the same under both collations, so their relative order must agree:
   // anything else in the order is not the intended non-ASCII collation difference.
-  const isAscii = (unit: Unit) => [unit.localizedName, unit.unitKey, unit.faction].every((v) => [...String(v)].every((ch) => ch.charCodeAt(0) < 128));
+  const isAscii = (unit: Unit) =>
+    [unit.localizedName, unit.unitKey, unit.faction].every((v) => [...String(v)].every((ch) => ch.charCodeAt(0) < 128));
   const asciiTs = ts.filter(isAscii).map(keyOf);
   const asciiRust = rs.filter(isAscii).map(keyOf);
   asciiTs.forEach((key, i) => {
-    if (key !== asciiRust[i]) add("orderAsciiOnly", { kind: "order" }, { index: i, typescript: key, rust: asciiRust[i] });
+    if (key !== asciiRust[i])
+      add("orderAsciiOnly", { kind: "order" }, { index: i, typescript: key, rust: asciiRust[i] });
   });
   const length = Math.min(ts.length, rs.length);
   for (let i = 0; i < length; i++) {
-    if (keyOf(ts[i]) !== keyOf(rs[i])) add("order", { kind: "order" }, { index: i, typescript: keyOf(ts[i]).replace("\u0000", " / "), rust: keyOf(rs[i]).replace("\u0000", " / ") });
+    if (keyOf(ts[i]) !== keyOf(rs[i]))
+      add(
+        "order",
+        { kind: "order" },
+        { index: i, typescript: keyOf(ts[i]).replace("\u0000", " / "), rust: keyOf(rs[i]).replace("\u0000", " / ") },
+      );
   }
   return [...differences.values()];
 };
@@ -276,7 +294,9 @@ describeFidelity("getVisualsUnitsData on real data (Rust visuals_units)", () => 
         { name: "all", oracle: "all", mods: allMods },
       ];
       const golden = fs.existsSync(GOLDEN_PATH)
-        ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as { scenarios: Record<string, { count: number; sha256: string }> })
+        ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as {
+            scenarios: Record<string, { count: number; sha256: string }>;
+          })
         : { scenarios: {} };
       const next: Record<string, { count: number; sha256: string }> = {};
       const report: Record<string, Difference[]> = {};
@@ -296,9 +316,13 @@ describeFidelity("getVisualsUnitsData on real data (Rust visuals_units)", () => 
         next[scenario.name] = { count: units.length, sha256: digest(units) };
         log(`${scenario.name}: ${units.length} units in ${ms} ms`);
         if (ORACLE_DIR) {
-          const typescript = JSON.parse(fs.readFileSync(path.join(ORACLE_DIR, `${scenario.oracle}.json`), "utf8")) as Unit[];
+          const typescript = JSON.parse(
+            fs.readFileSync(path.join(ORACLE_DIR, `${scenario.oracle}.json`), "utf8"),
+          ) as Unit[];
           report[scenario.name] = compareUnits(typescript, units);
-          log(`${scenario.name}: ${report[scenario.name].length ? JSON.stringify(report[scenario.name].map((d) => `${d.kind}${d.field ? ":" + d.field : ""} x${d.count}`)) : "identical"}`);
+          log(
+            `${scenario.name}: ${report[scenario.name].length ? JSON.stringify(report[scenario.name].map((d) => `${d.kind}${d.field ? ":" + d.field : ""} x${d.count}`)) : "identical"}`,
+          );
         }
         const expected = golden.scenarios[scenario.name];
         if (expected && (expected.sha256 !== next[scenario.name].sha256 || expected.count !== units.length)) {

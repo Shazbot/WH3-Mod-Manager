@@ -23,7 +23,12 @@ import {
   createVanillaDbCacheMeta,
   type BuildVanillaDbCacheResult,
 } from "../../src/vanillaDbCache/build";
-import { getVanillaLocCacheSections, VANILLA_LOC_UNKNOWN_ROW_INDEX, writeVanillaLocCacheHeader, type VanillaLocCacheMeta } from "../../src/vanillaLocCache/format";
+import {
+  getVanillaLocCacheSections,
+  VANILLA_LOC_UNKNOWN_ROW_INDEX,
+  writeVanillaLocCacheHeader,
+  type VanillaLocCacheMeta,
+} from "../../src/vanillaLocCache/format";
 import { encodeDictionaryColumn, encodeI64Column, encodeNumericColumn } from "./tsColumnEncoders";
 
 /**
@@ -287,7 +292,6 @@ export const buildVanillaDbCacheFromTables = (
   const bytes = assembleVanillaDbCacheBytes(meta, sections);
   return { bytes, meta, skipped };
 };
-
 
 /**
  * Encodes loc entries into the cache layout.

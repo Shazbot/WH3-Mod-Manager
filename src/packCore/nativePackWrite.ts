@@ -1,11 +1,7 @@
 // Typed wrappers over the Rust pack writer and from-scratch DB/LOC encoders (S4a). Main/tooling only; no production
 // caller yet. They are the parity surface against `rewritePackFromIndex` / `serializePackFileDataToBuffer`.
 import type { DBVersion } from "../packFileTypes";
-import {
-  getNativeBinding,
-  type NativePackAdditionInput,
-  type NativePackWriteOptions,
-} from "../native/loader";
+import { getNativeBinding, type NativePackAdditionInput, type NativePackWriteOptions } from "../native/loader";
 import type { NativeCellValue } from "./nativeDbCodec";
 import type { PackGame } from "./gameContext";
 

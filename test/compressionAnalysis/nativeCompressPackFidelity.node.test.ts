@@ -2,10 +2,7 @@ import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  analyzeCompressionPacks,
-  clearCompressionAnalysisCacheForTests,
-} from "../../src/compressionAnalysis/analyzer";
+import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
 import { compressAnalyzedPack } from "../../src/compressionAnalysis/compressor";
 import { getNativeBinding } from "../../src/native/loader";
 import { decompressPackedPayload } from "../../src/packCore/compression";

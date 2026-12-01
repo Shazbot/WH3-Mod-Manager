@@ -7,7 +7,12 @@ import type { WorkshopStagingOptimizerSummary } from "../utility/workshopModStag
  * reasons the launch log uses); the window only formats it. Kept as plain JSON so it survives restarts.
  */
 export type OptimizerRunSkipReason =
-  "noVisualAssets" | "dataFolder" | "notStaged" | "userSkipped" | "hostUnavailable" | "previouslyFailed";
+  | "noVisualAssets"
+  | "dataFolder"
+  | "notStaged"
+  | "userSkipped"
+  | "hostUnavailable"
+  | "previouslyFailed";
 
 export type OptimizerRunModStatus = "optimized" | "alreadyOptimal" | "skipped" | "failed";
 

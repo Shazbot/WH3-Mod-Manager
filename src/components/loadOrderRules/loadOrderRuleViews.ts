@@ -6,7 +6,13 @@ import { getModSortName } from "../../modSortingHelpers";
  * a rule never simply disappears without the user being told which of these happened to it.
  */
 export type LoadOrderRuleStatus =
-  "active" | "disabled" | "mutedPack" | "superseded" | "cycle" | "contradiction" | "missingPack";
+  | "active"
+  | "disabled"
+  | "mutedPack"
+  | "superseded"
+  | "cycle"
+  | "contradiction"
+  | "missingPack";
 
 export interface LoadOrderRuleView {
   rule: LoadOrderRule;

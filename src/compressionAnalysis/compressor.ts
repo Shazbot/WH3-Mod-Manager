@@ -11,11 +11,7 @@ import {
   type CompressionCodecs,
 } from "./analyzer";
 import type { CompressionAnalysisProgress, CompressionPackAnalysis, CompressPackResponse } from "./types";
-import {
-  passesCompressionThreshold,
-  passesRigidModelV2CompressionThreshold,
-  ZSTD_COMPRESSION_LEVEL,
-} from "./policy";
+import { passesCompressionThreshold, passesRigidModelV2CompressionThreshold, ZSTD_COMPRESSION_LEVEL } from "./policy";
 import { requireNativeBinding } from "../native/loader";
 
 const COPY_CHUNK_BYTES = 8 * 1024 * 1024;
@@ -210,7 +206,6 @@ const replaceWithoutPersistentBackup = async (
     if (!preserveRollback) await fs.promises.unlink(rollbackPath).catch(() => undefined);
   }
 };
-
 
 interface PipelineContext {
   source: fs.promises.FileHandle;
@@ -441,7 +436,9 @@ export const compressAnalyzedPack = async (
 
         const original = await readAll(source, entry.fileSize, entry.payloadOffset, options.signal);
         const compressedFrame = Buffer.from(
-          result.selectedCodec === "LZ4" ? await seamCodecs.lz4Compress(original) : await seamCodecs.zstdCompress(original),
+          result.selectedCodec === "LZ4"
+            ? await seamCodecs.lz4Compress(original)
+            : await seamCodecs.zstdCompress(original),
         );
         throwIfAborted(options.signal);
         const decompressed = Buffer.from(

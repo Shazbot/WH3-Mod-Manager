@@ -40,7 +40,13 @@ vi.mock("electron", () => {
       whenReady: () => Promise.resolve(),
       setAppUserModelId: () => undefined,
     },
-    ipcMain: { removeHandler: () => undefined, handle: () => undefined, removeAllListeners: () => undefined, on: () => undefined, once: () => undefined },
+    ipcMain: {
+      removeHandler: () => undefined,
+      handle: () => undefined,
+      removeAllListeners: () => undefined,
+      on: () => undefined,
+      once: () => undefined,
+    },
     BrowserWindow: Object.assign(stub() as object, { getAllWindows: () => [], getFocusedWindow: () => null }),
     clipboard: stub(),
     dialog: stub(),
@@ -94,7 +100,11 @@ const VANILLA_CACHE_FILES = [
     const out = env.WHMM_BENCH_OUT ?? path.join(os.tmpdir(), "dbclone-bench.jsonl");
     const realUserData = env.WHMM_PROFILE_USERDATA ?? path.join(env.APPDATA ?? "", "wh3mm");
     const realData = path.join(GAME_DIR, "data");
-    const realBefore = fs.readdirSync(realData).filter((n) => n.endsWith(".pack")).map((n) => `${n}:${fs.statSync(path.join(realData, n)).size}:${fs.statSync(path.join(realData, n)).mtimeMs}`).join("|");
+    const realBefore = fs
+      .readdirSync(realData)
+      .filter((n) => n.endsWith(".pack"))
+      .map((n) => `${n}:${fs.statSync(path.join(realData, n)).size}:${fs.statSync(path.join(realData, n)).mtimeMs}`)
+      .join("|");
 
     const compat = resolveCompatPackPaths();
     // Persistent per version: the first launch ("prime", WHMM_BENCH_PRIME=1) builds the caches on disk; measured launches
@@ -105,11 +115,13 @@ const VANILLA_CACHE_FILES = [
     fs.mkdirSync(dataFolder, { recursive: true });
     fs.mkdirSync(userData, { recursive: true });
     for (const name of compat.allVanillaPackNames) {
-      if (fs.existsSync(path.join(realData, name)) && !fs.existsSync(path.join(dataFolder, name))) fs.linkSync(path.join(realData, name), path.join(dataFolder, name));
+      if (fs.existsSync(path.join(realData, name)) && !fs.existsSync(path.join(dataFolder, name)))
+        fs.linkSync(path.join(realData, name), path.join(dataFolder, name));
     }
     fs.copyFileSync(path.join(realData, "manifest.txt"), path.join(dataFolder, "manifest.txt"));
     for (const name of fs.readdirSync(realUserData)) {
-      if (VANILLA_CACHE_FILES.some((p) => p.test(name)) && !fs.existsSync(path.join(userData, name))) fs.copyFileSync(path.join(realUserData, name), path.join(userData, name));
+      if (VANILLA_CACHE_FILES.some((p) => p.test(name)) && !fs.existsSync(path.join(userData, name)))
+        fs.copyFileSync(path.join(realUserData, name), path.join(userData, name));
     }
 
     const dump = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dumpDir, `${caseId}.json.gz`))).toString());
@@ -124,7 +136,13 @@ const VANILLA_CACHE_FILES = [
     await schema.initializeAllSchemaForGame("wh3");
     appData.currentGame = "wh3";
     appData.currentLanguage = "en" as never;
-    appData.gamesToGameFolderPaths.wh3 = { gamePath: GAME_DIR, dataFolder, contentFolder: undefined, customModFolders: [], modSourceOrder: ["data", "workshop"] } as never;
+    appData.gamesToGameFolderPaths.wh3 = {
+      gamePath: GAME_DIR,
+      dataFolder,
+      contentFolder: undefined,
+      customModFolders: [],
+      modSourceOrder: ["data", "workshop"],
+    } as never;
     appData.allVanillaPackNames = new Set(compat.allVanillaPackNames);
     const { executeDBDuplication } = await import("../src/DBClone");
 
@@ -168,12 +186,21 @@ const VANILLA_CACHE_FILES = [
         { ...spec.selection.defaults },
         tree,
         { destination: spec.destination, isAppendSave: false, savePackedFileName: "cl", savePackFileName: "s4d_bench" },
-        { isCanceled: () => false, report: (p: any) => progress.push(`${Math.round(performance.now() - started)}ms ${p.stage} ${p.message ?? ""} ${p.current ?? ""}/${p.total ?? ""}`) },
+        {
+          isCanceled: () => false,
+          report: (p: any) =>
+            progress.push(
+              `${Math.round(performance.now() - started)}ms ${p.stage} ${p.message ?? ""} ${p.current ?? ""}/${p.total ?? ""}`,
+            ),
+        },
       );
       const ms = performance.now() - started;
       clearInterval(timer);
       expect(result.ok, result.error).toBe(true);
-      const rows = (result.generatedPackedFiles ?? []).reduce((n: number, f: any) => n + (f.schemaFields?.length ?? 0), 0);
+      const rows = (result.generatedPackedFiles ?? []).reduce(
+        (n: number, f: any) => n + (f.schemaFields?.length ?? 0),
+        0,
+      );
       results.push({
         version,
         case: caseId,
@@ -193,12 +220,19 @@ const VANILLA_CACHE_FILES = [
     }
     if (env.WHMM_BENCH_PRIME !== "1") fs.appendFileSync(out, results.map((r) => JSON.stringify(r)).join("\n") + "\n");
     release();
-    const realAfter = fs.readdirSync(realData).filter((n) => n.endsWith(".pack")).map((n) => `${n}:${fs.statSync(path.join(realData, n)).size}:${fs.statSync(path.join(realData, n)).mtimeMs}`).join("|");
+    const realAfter = fs
+      .readdirSync(realData)
+      .filter((n) => n.endsWith(".pack"))
+      .map((n) => `${n}:${fs.statSync(path.join(realData, n)).size}:${fs.statSync(path.join(realData, n)).mtimeMs}`)
+      .join("|");
     fs.rmSync(path.join(dataFolder, "s4d_bench.pack"), { force: true });
     const [before, after] = [realBefore.split("|"), realAfter.split("|")];
     // Both directions: a deleted pack is only missing from the second list.
     expect(
-      { removed: before.filter((entry) => !after.includes(entry)), added: after.filter((entry) => !before.includes(entry)) },
+      {
+        removed: before.filter((entry) => !after.includes(entry)),
+        added: after.filter((entry) => !before.includes(entry)),
+      },
       "real data folder packs changed",
     ).toEqual({ removed: [], added: [] });
   });

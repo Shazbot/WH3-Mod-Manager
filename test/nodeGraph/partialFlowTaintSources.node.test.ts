@@ -11,12 +11,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import { buildVanillaDbCacheExactNative } from "../../src/vanillaDbCache/exactBuild";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import { schemaJson } from "../helpers/vanillaCacheSynthetic";
-import {
-  buildDbTables,
-  dbDefinitions,
-  dbIdentity,
-  prepareDbInput,
-} from "../helpers/vanillaDbCacheFixtures";
+import { buildDbTables, dbDefinitions, dbIdentity, prepareDbInput } from "../helpers/vanillaDbCacheFixtures";
 import type { AmendedSchemaField, DBVersion, PackedFile } from "../../src/packFileTypes";
 import {
   createEnvironment,
@@ -172,10 +167,7 @@ describe("Deep Clone", () => {
 describe("Reverse Reference Lookup", () => {
   const referencing = (name: string): DBVersion => ({
     version: 0,
-    fields: [
-      field(name === "key" ? "key" : "key"),
-      { ...field("ref"), is_reference: ["other_tables", "key"] },
-    ],
+    fields: [field(name === "key" ? "key" : "key"), { ...field("ref"), is_reference: ["other_tables", "key"] }],
   });
 
   const run = async (reverseTable: string, mainUnitsReferences: boolean) => {
@@ -264,7 +256,13 @@ describe("table cache hits", () => {
     const context = createFlowExecutionContext();
     // As left behind by an earlier node of the same flow: a partial file with no rows or schema to read.
     context.tableFilesByPackAndTable.set(`${environment.packPath}|db\\main_units_tables`, [
-      { name: "db\\main_units_tables\\seeded", file_size: 0, start_pos: 0, readOnly: true, parseError: "Truncated" } as PackedFile,
+      {
+        name: "db\\main_units_tables\\seeded",
+        file_size: 0,
+        start_pos: 0,
+        readOnly: true,
+        parseError: "Truncated",
+      } as PackedFile,
     ]);
     const { result } = await runGraph(
       [

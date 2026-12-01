@@ -5,7 +5,9 @@ const { nativeFileName } = require("./platform.cjs");
 
 const file = nativeFileName();
 if (!file) {
-  throw new Error(`whmm-node: unsupported platform ${process.platform}-${process.arch} (only win32 and linux are built)`);
+  throw new Error(
+    `whmm-node: unsupported platform ${process.platform}-${process.arch} (only win32 and linux are built)`,
+  );
 }
 const full = path.join(__dirname, file);
 try {

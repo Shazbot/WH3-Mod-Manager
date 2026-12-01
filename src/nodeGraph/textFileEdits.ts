@@ -19,7 +19,13 @@ export interface TextFileSkipCondition {
 export type TextFileEditMode = "xml" | "lua" | "text";
 
 export type TextFileEditOperation =
-  "replace" | "regexReplace" | "insertBefore" | "insertAfter" | "insertBetween" | "delete" | "setAttribute";
+  | "replace"
+  | "regexReplace"
+  | "insertBefore"
+  | "insertAfter"
+  | "insertBetween"
+  | "delete"
+  | "setAttribute";
 
 export interface TextFileEditRule {
   id: string;

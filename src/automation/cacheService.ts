@@ -1428,9 +1428,7 @@ export const createAutomationCacheService = (options: AutomationCacheServiceOpti
         }
         return makeLookupLease(key, record);
       } catch (error) {
-        if (
-          error instanceof AutomationError && error.code === "CANCELLED"
-        ) {
+        if (error instanceof AutomationError && error.code === "CANCELLED") {
           throw new AutomationError("CANCELLED", "Operation was cancelled");
         }
         if (error instanceof AutomationError && ["CONFLICT", "IO_ACCESS"].includes(error.code)) throw error;

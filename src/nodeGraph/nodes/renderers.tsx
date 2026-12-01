@@ -3171,7 +3171,12 @@ export const AggregateNestedNode: React.FC<{ data: AggregateNestedNodeData; id: 
 
   const handleFilterOperatorChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const newValue = event.target.value as
-      "equals" | "notEquals" | "greaterThan" | "lessThan" | "greaterThanOrEqual" | "lessThanOrEqual";
+      | "equals"
+      | "notEquals"
+      | "greaterThan"
+      | "lessThan"
+      | "greaterThanOrEqual"
+      | "lessThanOrEqual";
     setFilterOperator(newValue);
     const updateEvent = {
       detail: { nodeId: id, filterOperator: newValue },

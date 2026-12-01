@@ -12,7 +12,10 @@ const I32_TAIL = Buffer.from([0x78, 0x56, 0x34, 0x12]);
 /** Parses a StringU8/OptionalStringU8 cell then an I32 sentinel the way the GUI does. */
 const parseGui = (buffer: Buffer, type: SCHEMA_FIELD_TYPE) => {
   const first = parseTypeBufferExact(buffer, 0, type, [], { strict: false, legacyGuiEncoding: true });
-  const second = parseTypeBufferExact(buffer, first.nextPosition, "I32", [], { strict: false, legacyGuiEncoding: true });
+  const second = parseTypeBufferExact(buffer, first.nextPosition, "I32", [], {
+    strict: false,
+    legacyGuiEncoding: true,
+  });
   expect(second.fields[0].val).toBe(0x12345678);
   expect(second.nextPosition).toBe(buffer.length);
   return first.fields;

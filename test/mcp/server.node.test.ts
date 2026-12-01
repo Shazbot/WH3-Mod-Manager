@@ -203,7 +203,9 @@ describe("WH3 MCP stdio server", () => {
     try {
       const listed = await session.client.listTools();
       expect(listed.tools).toHaveLength(28);
-      expect(listed.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["app_status", "mods_list", "presets_list", "presets_get"]));
+      expect(listed.tools.map((tool) => tool.name)).toEqual(
+        expect.arrayContaining(["app_status", "mods_list", "presets_list", "presets_get"]),
+      );
       expect(listed.tools.some((tool) => ["mods_set", "game_launch", "game_stop"].includes(tool.name))).toBe(false);
       expect(listed.tools.find((tool) => tool.name === "pack_extract")?.inputSchema).toMatchObject({
         type: "object",

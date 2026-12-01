@@ -312,8 +312,7 @@ export const finalizeResultTaint = (scope: NodeTaintScope): ResultTaint => {
   const missing = scope.reads.filter(
     (read) =>
       !covered.some(
-        (source) =>
-          sameFile(source, read) && (!read.pack || source.pack?.toLowerCase() === read.pack.toLowerCase()),
+        (source) => sameFile(source, read) && (!read.pack || source.pack?.toLowerCase() === read.pack.toLowerCase()),
       ),
   );
   if (missing.length === 0) return withUntrustedBase(narrowed, scope);
@@ -368,7 +367,8 @@ export const describePartialSources = (sources: TaintSet): string => {
   if (first.unverified) {
     return "the provenance of its input is unknown (a single node was run on its own); run the whole flow instead";
   }
-  const more = sources.length > 1 ? ` (and ${sources.length - 1} more partial file${sources.length > 2 ? "s" : ""})` : "";
+  const more =
+    sources.length > 1 ? ` (and ${sources.length - 1} more partial file${sources.length > 2 ? "s" : ""})` : "";
   return `it is derived from partial table '${first.file}'${first.pack ? ` from ${first.pack}` : ""}: ${first.reason}${more}`;
 };
 
@@ -408,7 +408,8 @@ export const clearTableSelectionSink = (label: string, entries: readonly SinkTab
     const data = input.single;
     for (let index = 0; index < entries.length; index++) {
       let taint = entryTaint(data, index, entries.length);
-      if (taint.length > 0 && entries[index].raw) taint = taint.filter((source) => !isOwnMarker(source, entries[index]));
+      if (taint.length > 0 && entries[index].raw)
+        taint = taint.filter((source) => !isOwnMarker(source, entries[index]));
       if (taint.length > 0) refuse(label, taint);
     }
     if (entries.length === 0) {

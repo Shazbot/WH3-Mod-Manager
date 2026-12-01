@@ -94,10 +94,22 @@ describe("BuildingsTab modder gate", () => {
     // The board answer has no catalog any more: it carries the view and the row issues only.
     const getBuildingsRegionView = vi.fn().mockResolvedValue({
       success: true,
-      view: { query: {}, bands: [], edges: [], slotTemplates: [], settlementTypeOptions: [], disabledLevels: [], existingBuildings: [] },
+      view: {
+        query: {},
+        bands: [],
+        edges: [],
+        slotTemplates: [],
+        settlementTypeOptions: [],
+        disabledLevels: [],
+        existingBuildings: [],
+      },
       rowIssues: [],
     });
-    window.api = { getBuildingsCatalog, getBuildingsRegionView, onBuildingsDataRebuild: () => () => undefined } as never;
+    window.api = {
+      getBuildingsCatalog,
+      getBuildingsRegionView,
+      onBuildingsDataRebuild: () => () => undefined,
+    } as never;
     render(<BuildingsTab />);
     await waitFor(() => expect(getBuildingsRegionView).toHaveBeenCalled());
     expect(getBuildingsCatalog).toHaveBeenCalledTimes(1);

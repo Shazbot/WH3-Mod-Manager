@@ -53,12 +53,18 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     const output = path.join(work, `${label}.native.esf`);
     const resultFile = path.join(work, `${label}.native.json`);
     fs.writeFileSync(keysFile, JSON.stringify(keys));
-    const child = spawnSync(process.execPath, [childFile, startposPath, output, keysFile, JSON.stringify(options), resultFile, nodeFile], {
-      env: { ...env },
-      encoding: "utf8",
-      timeout: 1_200_000,
-    });
-    const result = (fs.existsSync(resultFile) ? JSON.parse(fs.readFileSync(resultFile, "utf8")) : { error: child.stderr }) as ChildResult;
+    const child = spawnSync(
+      process.execPath,
+      [childFile, startposPath, output, keysFile, JSON.stringify(options), resultFile, nodeFile],
+      {
+        env: { ...env },
+        encoding: "utf8",
+        timeout: 1_200_000,
+      },
+    );
+    const result = (
+      fs.existsSync(resultFile) ? JSON.parse(fs.readFileSync(resultFile, "utf8")) : { error: child.stderr }
+    ) as ChildResult;
     return { result, output };
   };
 
@@ -76,7 +82,9 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     const reopened = openEsfBuffer(fs.readFileSync(repacked));
     expect(reopened.wasCompressed).toBe(true);
     expect(reopened.buffer.equals(source)).toBe(true);
-    console.log(`round trip: ${trip.recordCount} records, inner ${MB(trip.innerBytes)}, outer ${MB(trip.outerBytes)}; native ${nativeMs} ms`);
+    console.log(
+      `round trip: ${trip.recordCount} records, inner ${MB(trip.innerBytes)}, outer ${MB(trip.outerBytes)}; native ${nativeMs} ms`,
+    );
   });
 
   it("removes a Mixer-like key set and verifies its own output", { timeout: 1_800_000 }, async () => {
@@ -86,7 +94,10 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     const keys = collectFactionKeys(buildCaabTree(source, header, tables), source, tables);
 
     // Like buildRemovalSet: some Mixer factions are still used elsewhere, so prune keys the file proves are used.
-    const prune = async (candidates: string[], options: { keepRegionOwners: boolean; transfers?: Record<string, string> }) => {
+    const prune = async (
+      candidates: string[],
+      options: { keepRegionOwners: boolean; transfers?: Record<string, string> },
+    ) => {
       let current = [...candidates];
       for (let attempt = 0; attempt < 60; attempt++) {
         try {
@@ -102,16 +113,27 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     };
 
     // Probe with keepRegionOwners: the report lists which keys own regions, without a TypeScript owner scan.
-    const usable = await prune(keys.filter((_, i) => i % 3 !== 1), { keepRegionOwners: true });
-    const probe = await binding!.removeFactionsFromStartposFile(startposPath, path.join(work, "probe.esf"), usable, { keepRegionOwners: true });
+    const usable = await prune(
+      keys.filter((_, i) => i % 3 !== 1),
+      { keepRegionOwners: true },
+    );
+    const probe = await binding!.removeFactionsFromStartposFile(startposPath, path.join(work, "probe.esf"), usable, {
+      keepRegionOwners: true,
+    });
     const held = probe.keptRegionOwners;
     const free = usable.filter((key) => !held.includes(key));
     expect(free.length).toBeGreaterThan(150);
 
-    const scenarios: { label: string; keys: string[]; options: { keepRegionOwners: boolean; transfers?: Record<string, string> } }[] = [
+    const scenarios: {
+      label: string;
+      keys: string[];
+      options: { keepRegionOwners: boolean; transfers?: Record<string, string> };
+    }[] = [
       {
         label: "keep-owners",
-        keys: await prune([...free.filter((_, i) => i % 3 === 0).slice(0, 150), ...held.slice(0, 6)], { keepRegionOwners: true }),
+        keys: await prune([...free.filter((_, i) => i % 3 === 0).slice(0, 150), ...held.slice(0, 6)], {
+          keepRegionOwners: true,
+        }),
         options: { keepRegionOwners: true },
       },
     ];
@@ -120,7 +142,10 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     const transferOptions = { keepRegionOwners: false, transfers: { [transferred]: survivor } };
     scenarios.push({
       label: "transfer",
-      keys: await prune([transferred, ...free.filter((_, i) => i % 7 === 0).slice(0, 40)].filter((key) => key !== survivor), transferOptions),
+      keys: await prune(
+        [transferred, ...free.filter((_, i) => i % 7 === 0).slice(0, 40)].filter((key) => key !== survivor),
+        transferOptions,
+      ),
       options: transferOptions,
     });
 
@@ -128,7 +153,12 @@ describe.skipIf(!enabled)("native ESF on the vanilla startpos", () => {
     for (const scenario of scenarios) {
       const native = runChild(scenario.label, scenario.keys, scenario.options);
       expect(native.result.error, `native ${scenario.label}`).toBeUndefined();
-      const report = native.result.report as { removedKeys: string[]; keptRegionOwners: string[]; factionsBefore: number; factionsAfter: number };
+      const report = native.result.report as {
+        removedKeys: string[];
+        keptRegionOwners: string[];
+        factionsBefore: number;
+        factionsAfter: number;
+      };
       expect(report.factionsAfter).toBe(report.factionsBefore - report.removedKeys.length);
       // The output reads back as a valid startpos.
       const written = openEsfBuffer(fs.readFileSync(native.output));

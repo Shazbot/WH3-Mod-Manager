@@ -67,7 +67,11 @@ export const buildBuildingsWorld = async (root: string, schemaFor: SchemaFor): P
       ),
       t(
         "factions_tables",
-        rowsOf(["key", "subculture", "flags_path"], ["fac_emp", "sub_emp", "ui/Flags/emp_fac"], ["fac_dwf", "sub_dwf", ""]),
+        rowsOf(
+          ["key", "subculture", "flags_path"],
+          ["fac_emp", "sub_emp", "ui/Flags/emp_fac"],
+          ["fac_dwf", "sub_dwf", ""],
+        ),
       ),
       t("slot_templates_tables", rowsOf(["key", "resource"], ["tmpl_a", "res_a"], ["tmpl_b", ""])),
       t(
@@ -127,7 +131,11 @@ export const buildBuildingsWorld = async (root: string, schemaFor: SchemaFor): P
       ),
       t(
         "effects_tables",
-        rowsOf(["effect", "icon", "is_positive_value_good"], ["eff_a", "a.png", "true"], ["eff_up", "daemon/Up.png", "true"]),
+        rowsOf(
+          ["effect", "icon", "is_positive_value_good"],
+          ["eff_a", "a.png", "true"],
+          ["eff_up", "daemon/Up.png", "true"],
+        ),
       ),
       t(
         "building_effects_junction_tables",
@@ -193,7 +201,10 @@ export const buildBuildingsWorld = async (root: string, schemaFor: SchemaFor): P
     ),
     t(
       "building_culture_variants_tables",
-      rowsOf(["building", "culture", "subculture", "faction", "disables", "icon"], ["c_1", "", "", "", "false", "ic_c"]),
+      rowsOf(
+        ["building", "culture", "subculture", "faction", "disables", "icon"],
+        ["c_1", "", "", "", "false", "ic_c"],
+      ),
     ),
     t(
       "building_set_to_building_junctions_tables",

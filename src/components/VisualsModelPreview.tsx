@@ -2610,7 +2610,8 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
   useEffect(() => {
     const rendered = new Set<string>();
     for (const variant of comparisonVariants) {
-      for (const selection of variant.selections) rendered.add(`${selection.slotPath}/choice[${selection.choiceIndex}]`);
+      for (const selection of variant.selections)
+        rendered.add(`${selection.slotPath}/choice[${selection.choiceIndex}]`);
     }
     onVariantStateChangeRef.current?.({
       catalog: variantCatalog,

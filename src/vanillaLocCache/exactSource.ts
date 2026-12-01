@@ -1,9 +1,4 @@
-import {
-  readPackIndex,
-  type CorePack,
-  type CorePackEntry,
-  type PackGame,
-} from "../packCore";
+import { readPackIndex, type CorePack, type CorePackEntry, type PackGame } from "../packCore";
 import * as crypto from "crypto";
 import { canonicalizeExistingPath } from "../vanillaCacheIdentity";
 import { collator } from "../utility/packFileSorting";

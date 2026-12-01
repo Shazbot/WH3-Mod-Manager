@@ -15,7 +15,9 @@ const binding = core.getNativeBinding();
 if (!binding?.NativeSchema) throw new Error("native binding unavailable or without the M4 DB codec");
 
 const schemaFile = path.join(root, "schema", "schema_wh3.json.zst");
-const definitions = JSON.parse(Buffer.from(await binding.zstdDecompress(fs.readFileSync(schemaFile))).toString("utf8")).definitions;
+const definitions = JSON.parse(
+  Buffer.from(await binding.zstdDecompress(fs.readFileSync(schemaFile))).toString("utf8"),
+).definitions;
 for (const versions of Object.values(definitions)) versions.sort((a, b) => b.version - a.version);
 const nativeSchema = binding.NativeSchema.load(schemaFile);
 
@@ -32,7 +34,9 @@ for (const entry of pack.entries) {
   try {
     const preamble = core.readDbTablePreamble(buf);
     const schema =
-      preamble.version === undefined ? versions.find((v) => v.version === 0) : versions.find((v) => v.version === preamble.version);
+      preamble.version === undefined
+        ? versions.find((v) => v.version === 0)
+        : versions.find((v) => v.version === preamble.version);
     if (!schema) continue;
     core.parseDbTable(buf, schema);
     tables.push({ buf, schema, table });
@@ -73,7 +77,9 @@ const nativeParse = time(() => {
   for (const t of tables) JSON.parse(binding.parseDbTableWithSchemaJson(t.buf, nativeSchema, t.table));
 });
 
-console.log(`db.pack: ${tables.length} tables, ${rows} rows, ${(bytes / 1048576).toFixed(0)} MiB payload, JSON ${(jsonBytes / 1048576).toFixed(0)} MiB`);
+console.log(
+  `db.pack: ${tables.length} tables, ${rows} rows, ${(bytes / 1048576).toFixed(0)} MiB payload, JSON ${(jsonBytes / 1048576).toFixed(0)} MiB`,
+);
 console.log(`median of ${ROUNDS} runs after a warm-up, ms for the whole pack`);
 console.log("| TS parseDbTable | Rust parse only (cell count) | Rust parse to JSON string | Rust parse + JSON.parse |");
 console.log("| --- | --- | --- | --- |");

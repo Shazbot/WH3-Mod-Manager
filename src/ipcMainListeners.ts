@@ -278,9 +278,7 @@ import {
   type AssetBytes,
 } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
-import {
-  collectVanillaFilesUnderPrefix,
-} from "./vanillaPackIndex/format";
+import { collectVanillaFilesUnderPrefix } from "./vanillaPackIndex/format";
 import { selectPackPathsToSearch } from "./vanillaPackIndex/select";
 import {
   captureVanillaPackIndexRequest,
@@ -650,7 +648,8 @@ interface ActiveWorkshopStagingRun {
 }
 /** Set while a user-started "Optimize now" run reports through the launch progress card. */
 let foregroundOptimizerStatus:
-  ((status: import("./workshopModOptimizer/background").BackgroundStatus) => void) | undefined;
+  | ((status: import("./workshopModOptimizer/background").BackgroundStatus) => void)
+  | undefined;
 let activeWorkshopStagingRun: ActiveWorkshopStagingRun | undefined;
 interface GlobalSearchRunState {
   canceled: boolean;
@@ -8648,7 +8647,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     )
       return undefined;
     const opened = await createMainCommands().vanillaPackIndexOpen({ path: indexPath, identity });
-    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return undefined;
+    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
+      return undefined;
     return opened.status === "ready" ? indexPath : undefined;
   };
   const resolveVanillaViewerFilePackPath = async (packPath: string, fileName: string): Promise<string> => {
@@ -8661,7 +8661,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       path: indexPath,
       files: [fileName],
     });
-    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return packPath;
+    if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
+      return packPath;
     const vanillaPackName = packs[0] ?? undefined;
     return dataFolder && vanillaPackName ? nodePath.join(dataFolder, vanillaPackName) : packPath;
   };
@@ -11820,13 +11821,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               const key = normalizePackFilePathKey(entry.name);
               if (!coreEntryIndexByName.has(key)) coreEntryIndexByName.set(key, entryIndex);
             }
-            indexedFiles ??= coreEntries.map((entry) => ({
-              name: entry.name,
-              file_size: entry.file_size,
-              start_pos: entry.start_pos,
-              is_compressed: entry.is_compressed,
-              file_name_hash: entry.file_name_hash,
-            } as PackedFile));
+            indexedFiles ??= coreEntries.map(
+              (entry) =>
+                ({
+                  name: entry.name,
+                  file_size: entry.file_size,
+                  start_pos: entry.start_pos,
+                  is_compressed: entry.is_compressed,
+                  file_name_hash: entry.file_name_hash,
+                }) as PackedFile,
+            );
           } catch (error) {
             writeErrors.push(error instanceof Error ? error.message : "Could not read pack index");
           }
@@ -11902,7 +11906,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           for (const candidate of rawNames) {
             const key = normalizePackFilePathKey(candidate.name);
             const packedFile = candidate.packedFile;
-            const contents = packedFile?.buffer ?? (packedFile?.text != null ? Buffer.from(packedFile.text, "utf8") : undefined);
+            const contents =
+              packedFile?.buffer ?? (packedFile?.text != null ? Buffer.from(packedFile.text, "utf8") : undefined);
             if (contents) {
               await writeOutput(candidate.name, candidate.name.replaceAll("\\", "/"), contents);
               rawPackKeys.delete(key);
@@ -11921,7 +11926,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             } catch (error) {
               rawPackKeys.delete(key);
               const message = error instanceof Error ? error.message : "";
-              addSkipped(entry.name, message.includes("exceeds configured") ? "File is too large" : "Could not read payload");
+              addSkipped(
+                entry.name,
+                message.includes("exceeds configured") ? "File is too large" : "Could not read payload",
+              );
             }
           }
         }

@@ -328,7 +328,8 @@ const loadedAddons = () => {
       appData.allVanillaPackNames = new Set(compat.allVanillaPackNames);
 
       if (mode === "index") {
-        const { captureVanillaPackIndexRequest, resolveVanillaPackIndex } = await import("../src/vanillaPackIndex/store");
+        const { captureVanillaPackIndexRequest, resolveVanillaPackIndex } =
+          await import("../src/vanillaPackIndex/store");
         const times: { kind: string; index: number; ms: number; file: string | undefined }[] = [];
         for (let index = 0; index < 1 + 5; index++) {
           if (index > 0) gcNow();

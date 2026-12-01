@@ -99,8 +99,7 @@ export const soloTreeItem = (
   return same ? [] : solo;
 };
 
-const childrenOf = (node: VariantTreeNode): VariantTreeNode[] =>
-  node.kind === "slot" ? node.choices : node.children;
+const childrenOf = (node: VariantTreeNode): VariantTreeNode[] => (node.kind === "slot" ? node.choices : node.children);
 
 /**
  * Ids to hide after showing `id`. Hidden ancestors are unhidden too, and their other children are hidden instead,

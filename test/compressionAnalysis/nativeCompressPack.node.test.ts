@@ -2,21 +2,12 @@ import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  analyzeCompressionPacks,
-  clearCompressionAnalysisCacheForTests,
-} from "../../src/compressionAnalysis/analyzer";
+import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
 import { compressAnalyzedPack, type CompressPackOptions } from "../../src/compressionAnalysis/compressor";
 import { ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
 import type { CompressPackResponse } from "../../src/compressionAnalysis/types";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
-import {
-  readCodecGoldens,
-  seededFrameInputs,
-  sha16,
-  sha64,
-  textual,
-} from "../helpers/codecGoldens";
+import { readCodecGoldens, seededFrameInputs, sha16, sha64, textual } from "../helpers/codecGoldens";
 import {
   compressEntries,
   csv,
@@ -41,7 +32,8 @@ const makeTempDir = (): string => {
   return directory;
 };
 
-const writePack = (directory: string, name: string, entries: TestPackEntry[]): string => writePackTo(directory, name, entries);
+const writePack = (directory: string, name: string, entries: TestPackEntry[]): string =>
+  writePackTo(directory, name, entries);
 
 const mixedEntries = compressEntries;
 
@@ -68,7 +60,8 @@ describe.skipIf(!binding)("native compressPayload frames", () => {
       const [size, lz4Len, lz4Sha, zstdLen, zstdSha] = goldens.seededFrames[i];
       const lz4 = await binding!.compressPayload(data, "LZ4", ZSTD_COMPRESSION_LEVEL);
       const zstd = await binding!.compressPayload(data, "ZSTD", ZSTD_COMPRESSION_LEVEL);
-      if (data.length !== size || lz4.length !== lz4Len || sha16(lz4) !== lz4Sha) mismatches.push(`#${i} LZ4 size ${size}`);
+      if (data.length !== size || lz4.length !== lz4Len || sha16(lz4) !== lz4Sha)
+        mismatches.push(`#${i} LZ4 size ${size}`);
       if (zstd.length !== zstdLen || sha16(zstd) !== zstdSha) mismatches.push(`#${i} ZSTD size ${size}`);
       i++;
     }
@@ -135,10 +128,17 @@ describe.skipIf(!binding)("compressAnalyzedPack native pipeline", () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);
     process.on("unhandledRejection", onUnhandled);
-    const response = await compressAnalyzedPack(packPath, analysis, directory, true, { outputPath: output, nativeCompress });
+    const response = await compressAnalyzedPack(packPath, analysis, directory, true, {
+      outputPath: output,
+      nativeCompress,
+    });
     await new Promise((resolve) => setTimeout(resolve, 50));
     process.off("unhandledRejection", onUnhandled);
-    expect(response).toEqual({ success: false, backupPath: undefined, error: "t/b.txt: compression round trip was not byte-identical" });
+    expect(response).toEqual({
+      success: false,
+      backupPath: undefined,
+      error: "t/b.txt: compression round trip was not byte-identical",
+    });
     expect(unhandled).toEqual([]);
     expect(fs.existsSync(output)).toBe(false);
     expect(fs.readdirSync(nodePath.dirname(output))).toEqual([]);
@@ -220,14 +220,17 @@ describe("compressAnalyzedPack without the native addon", () => {
     const packPath = writePack(directory, "off.pack", mixedEntries());
     // Analyse through the seam with addon-independent codecs so this test also runs under WHMM_NATIVE=off.
     clearCompressionAnalysisCacheForTests();
-    const analysis = (await analyzeCompressionPacks([packPath], { vanillaCsv: csv, codecs: createStubCodecs() })).packs[0];
+    const analysis = (await analyzeCompressionPacks([packPath], { vanillaCsv: csv, codecs: createStubCodecs() }))
+      .packs[0];
     const env = process.env;
     const previous = env.WHMM_NATIVE;
     env.WHMM_NATIVE = "off";
     resetNativeBindingForTests();
     try {
       await expect(
-        compressAnalyzedPack(packPath, analysis, directory, true, { outputPath: nodePath.join(directory, "off-out.pack") }),
+        compressAnalyzedPack(packPath, analysis, directory, true, {
+          outputPath: nodePath.join(directory, "off-out.pack"),
+        }),
       ).rejects.toThrow(/Pack compression needs the WHMM native addon/);
     } finally {
       if (previous === undefined) delete env.WHMM_NATIVE;

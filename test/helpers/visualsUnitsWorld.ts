@@ -76,7 +76,14 @@ export const buildVisualsWorld = async (root: string, schemaFor: SchemaFor): Pro
   await writeRawPack(
     dbPackPath,
     [
-      t("land_units_tables", [{ key: "u_a" }, { key: "u_b" }, { key: "u_c" }, { key: "u_d" }, { key: "" }, { key: "u_f" }]),
+      t("land_units_tables", [
+        { key: "u_a" },
+        { key: "u_b" },
+        { key: "u_c" },
+        { key: "u_d" },
+        { key: "" },
+        { key: "u_f" },
+      ]),
       t("main_units_tables", [
         { unit: "mu_a", land_unit: "u_a", caste: "melee_infantry" },
         { unit: "mu_b", land_unit: "u_b", caste: "cavalry" },
@@ -93,7 +100,11 @@ export const buildVisualsWorld = async (root: string, schemaFor: SchemaFor): Pro
       ]),
       t("variants_tables", [
         { variant_name: "v1", variant_filename: "a/b", tech_folder: "tf", scale: 1.5, mount_scale: 0.25 },
-        { variant_name: "v1b", variant_filename: "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition", scale: 1 },
+        {
+          variant_name: "v1b",
+          variant_filename: "variantmeshes\\variantmeshdefinitions\\x.variantmeshdefinition",
+          scale: 1,
+        },
         { variant_name: "v2", variant_filename: "VariantMeshes\\other\\Y", scale: 2.0005, scale_variation: 0.1 },
         { variant_name: "v_blank", variant_filename: "  ", scale: 1 },
         { variant_name: "", variant_filename: "dropped", scale: 1 },
@@ -127,7 +138,11 @@ export const buildVisualsWorld = async (root: string, schemaFor: SchemaFor): Pro
 
   const modPath = (name: string) => path.join(modFolder, name);
   const mods: VisualsWorld["mods"] = [];
-  const addMod = async (name: string, humanName: string | undefined, entries: Array<{ name: string; buffer: Buffer }>) => {
+  const addMod = async (
+    name: string,
+    humanName: string | undefined,
+    entries: Array<{ name: string; buffer: Buffer }>,
+  ) => {
     const file = modPath(name);
     await writeRawPack(file, entries, metadata);
     mods.push({ path: file, humanName, name, loadOrder: mods.length });
@@ -147,22 +162,51 @@ export const buildVisualsWorld = async (root: string, schemaFor: SchemaFor): Pro
     t("factions_tables", [{ key: "f9", subculture: "sub9" }]),
     t("cultures_subcultures_tables", [{ subculture: "sub9", culture: "cult9" }]),
     // two loc files: the later file in pack order wins, and a later empty value removes the key
-    { name: "text\\db\\a_first.loc", buffer: locTable([["land_units_onscreen_name_u_a", "Alpha A first"], ["cultures_subcultures_name_sub9", "Nine"], ["land_units_onscreen_name_u_e", "Echo A"]]) },
-    { name: "text\\db\\b_second.loc", buffer: locTable([["land_units_onscreen_name_u_a", "Alpha A mod {{tr:rep}}"], ["land_units_onscreen_name_u_e", ""], ["_leading", "Leading"], ["", "no key"]]) },
+    {
+      name: "text\\db\\a_first.loc",
+      buffer: locTable([
+        ["land_units_onscreen_name_u_a", "Alpha A first"],
+        ["cultures_subcultures_name_sub9", "Nine"],
+        ["land_units_onscreen_name_u_e", "Echo A"],
+      ]),
+    },
+    {
+      name: "text\\db\\b_second.loc",
+      buffer: locTable([
+        ["land_units_onscreen_name_u_a", "Alpha A mod {{tr:rep}}"],
+        ["land_units_onscreen_name_u_e", ""],
+        ["_leading", "Leading"],
+        ["", "no key"],
+      ]),
+    },
   ]);
   await addMod("b_second.pack", undefined, [
     t("land_units_tables", [{ key: "u_e" }, { key: "u_g" }]),
     t("unit_variants_tables", [{ unit: "u_e", faction: "f9", variant: "v1", name: "", unit_card: "" }]),
     t("variants_tables", [{ variant_name: "v1", variant_filename: "mod_b/file", scale: 5 }]),
-    t("units_custom_battle_permissions_tables", [{ unit: "u_e", faction: "f9" }, { unit: "u_g", faction: "f1" }]),
-    { name: "text\\db\\only.loc", buffer: locTable([["land_units_onscreen_name_u_e", "Echo B"], ["land_units_onscreen_name_u_g", "Golf"]]) },
+    t("units_custom_battle_permissions_tables", [
+      { unit: "u_e", faction: "f9" },
+      { unit: "u_g", faction: "f1" },
+    ]),
+    {
+      name: "text\\db\\only.loc",
+      buffer: locTable([
+        ["land_units_onscreen_name_u_e", "Echo B"],
+        ["land_units_onscreen_name_u_g", "Golf"],
+      ]),
+    },
   ]);
   // a damaged table (cut inside the last row) and a table file the schema does not know
   await addMod("c_damaged.pack", "Mod C", [
-    t("unit_variants_tables", [
-      { unit: "u_b", faction: "f2", variant: "v2", name: "kept", unit_card: "" },
-      { unit: "u_b", faction: "f3", variant: "v2", name: "lost with the cut", unit_card: "" },
-    ], "data", 5),
+    t(
+      "unit_variants_tables",
+      [
+        { unit: "u_b", faction: "f2", variant: "v2", name: "kept", unit_card: "" },
+        { unit: "u_b", faction: "f3", variant: "v2", name: "lost with the cut", unit_card: "" },
+      ],
+      "data",
+      5,
+    ),
     t("land_units_tables", [{ key: "u_c" }]),
     { name: "db\\no_such_tables\\data", buffer: Buffer.from([1, 2, 3]) },
     { name: "text\\db\\broken.loc", buffer: Buffer.from([0xff, 0xfe, 0x4c]) },

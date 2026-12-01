@@ -4,7 +4,11 @@
  */
 
 export type AncillariesRowIssueKind =
-  "missingKey" | "duplicateKey" | "overridesExisting" | "danglingReference" | "missingInfoRow";
+  | "missingKey"
+  | "duplicateKey"
+  | "overridesExisting"
+  | "danglingReference"
+  | "missingInfoRow";
 
 export interface AncillariesRowIssue {
   /** The `AncillariesNewRow.id` the issue belongs to. */

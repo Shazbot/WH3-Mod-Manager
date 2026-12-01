@@ -10,8 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const core = require(path.join(root, "tools/packCore/dist/index.cjs"));
-const dataDir =
-  process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
+const dataDir = process.argv[2] ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
 const binding = core.getNativeBinding();
 if (!binding) throw new Error("native binding unavailable");
 const { NativePackReader } = binding;
@@ -84,7 +83,10 @@ if (db) {
     return { ms, bytes };
   };
   console.log(`\nAll payloads of db.pack (${pack.entries.length} entries), sequential, median of 3 after warm-up`);
-  for (const [label, run] of [["ts    ", runTs], ["native", runNative]]) {
+  for (const [label, run] of [
+    ["ts    ", runTs],
+    ["native", runNative],
+  ]) {
     await run();
     const samples = [];
     let bytes = 0;

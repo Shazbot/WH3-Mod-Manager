@@ -81,8 +81,6 @@ vi.mock("electron-log/main", () => {
   return { default: log };
 });
 
-
-
 interface Mod {
   [key: string]: unknown;
   path: string;
@@ -154,7 +152,9 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[], dataFo
     isDestroyed: () => false,
   };
   const quiet = (explicit: Record<string, unknown>) =>
-    new Proxy(explicit, { get: (target, property) => (property in target ? target[property as string] : () => undefined) });
+    new Proxy(explicit, {
+      get: (target, property) => (property in target ? target[property as string] : () => undefined),
+    });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
   registerIpcMainListeners(mainWindow as never, false);
   const event = { sender: webContents, reply: () => undefined };
@@ -173,8 +173,6 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[], dataFo
     },
   };
 };
-
-
 
 const env = process.env;
 const ROOT = path.join(os.tmpdir(), `whmm-visuals-synthetic-${process.pid}`);

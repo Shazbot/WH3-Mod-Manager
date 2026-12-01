@@ -48,7 +48,10 @@ export const parseTypeBufferExact = (
     requireBytes(buffer, at + 2, length, "StringU8 data");
     fields.push({ type: "Int16", val: length });
     const bytes = buffer.subarray(at + 2, at + 2 + length);
-    fields.push({ type: "String", val: legacyGuiEncoding ? decodeLegacyGuiStringU8(bytes) : fatalUtf8Decoder.decode(bytes) });
+    fields.push({
+      type: "String",
+      val: legacyGuiEncoding ? decodeLegacyGuiStringU8(bytes) : fatalUtf8Decoder.decode(bytes),
+    });
     return { fields, nextPosition: at + 2 + length };
   };
 

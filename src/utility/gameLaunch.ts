@@ -36,7 +36,8 @@ export type GameLaunchRequest = {
 };
 
 export type GameLaunchResolution =
-  { kind: "launch"; command: string; args: string[] } | { kind: "error"; message: string };
+  | { kind: "launch"; command: string; args: string[] }
+  | { kind: "error"; message: string };
 
 export type LinuxLauncher = "steam" | "flatpak" | "snap" | "protontricks-launch";
 export type GameLauncher = "direct" | LinuxLauncher;

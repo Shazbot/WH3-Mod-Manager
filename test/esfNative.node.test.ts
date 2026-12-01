@@ -96,8 +96,13 @@ describe.skipIf(!binding)("native ESF faction removal", () => {
     const read = (name: string) => fs.readFileSync(nodePath.join(FIXTURE_DIR, name));
     const options = { keepRegionOwners: true };
     expect((await success(mini.inner, fixtureRequest, options)).bytes.equals(read("mini_removed.esf"))).toBe(true);
-    expect((await success(compressed, fixtureRequest.slice(1), options)).bytes.equals(read("mini_removed.compressed.esf"))).toBe(true);
-    const transfer = await success(mini.inner, ["faction_00", "faction_05"], { keepRegionOwners: false, transfers: { faction_00: "faction_01" } });
+    expect(
+      (await success(compressed, fixtureRequest.slice(1), options)).bytes.equals(read("mini_removed.compressed.esf")),
+    ).toBe(true);
+    const transfer = await success(mini.inner, ["faction_00", "faction_05"], {
+      keepRegionOwners: false,
+      transfers: { faction_00: "faction_01" },
+    });
     expect(transfer.bytes.equals(read("mini_transfer_removed.esf"))).toBe(true);
   });
 
@@ -164,9 +169,9 @@ describe.skipIf(!binding)("native ESF faction removal", () => {
     it("rejects with the native error when nothing can be removed", async () => {
       const input = nodePath.join(dir, "both-in.esf");
       fs.writeFileSync(input, mini.inner);
-      await expect(removeStartposFactions({ inputPath: input, outputPath: nodePath.join(dir, "both-out.esf"), keys: ["nope"] })).rejects.toThrow(
-        "None of the requested factions are present.",
-      );
+      await expect(
+        removeStartposFactions({ inputPath: input, outputPath: nodePath.join(dir, "both-out.esf"), keys: ["nope"] }),
+      ).rejects.toThrow("None of the requested factions are present.");
     });
   });
 
@@ -175,7 +180,11 @@ describe.skipIf(!binding)("native ESF faction removal", () => {
       const outer = await wrapCompressed(mini.inner);
       const input = nodePath.join(dir, "rt-in.esf");
       fs.writeFileSync(input, outer);
-      const result = await binding!.roundTripEsfFile(input, nodePath.join(dir, "rt.inner"), nodePath.join(dir, "rt.outer"));
+      const result = await binding!.roundTripEsfFile(
+        input,
+        nodePath.join(dir, "rt.inner"),
+        nodePath.join(dir, "rt.outer"),
+      );
       expect(result.wasCompressed).toBe(true);
       expect(fs.readFileSync(nodePath.join(dir, "rt.inner")).equals(mini.inner)).toBe(true);
       expect(sha256(fs.readFileSync(nodePath.join(dir, "rt.outer")))).toBe(golden.roundTripOuterSha256);

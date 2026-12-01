@@ -33,7 +33,8 @@ describe.skipIf(!binding)("native codecs match the frozen npm output", () => {
       const [size, lz4Len, lz4Sha, zstdLen, zstdSha] = goldens.seededFrames[i];
       const lz4 = await binding!.compressPayload(data, "LZ4", ZSTD_COMPRESSION_LEVEL);
       const zstd = await binding!.compressPayload(data, "ZSTD", ZSTD_COMPRESSION_LEVEL);
-      if (data.length !== size || lz4.length !== lz4Len || sha16(lz4) !== lz4Sha) mismatches.push(`#${i} LZ4 size ${size}`);
+      if (data.length !== size || lz4.length !== lz4Len || sha16(lz4) !== lz4Sha)
+        mismatches.push(`#${i} LZ4 size ${size}`);
       if (zstd.length !== zstdLen || sha16(zstd) !== zstdSha) mismatches.push(`#${i} ZSTD size ${size}`);
       i++;
     }

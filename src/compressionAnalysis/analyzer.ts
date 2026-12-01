@@ -951,7 +951,13 @@ const analyzeOnePack = async (
     const executor = isSequentialTestSeam(options)
       ? createSequentialExecutor(reader, context.codecs, options)
       : createPrefetchedExecutor(
-          await prefetchNativeBenchmarks(requireNativeBinding("Compression analysis"), packPath, entries, context, options),
+          await prefetchNativeBenchmarks(
+            requireNativeBinding("Compression analysis"),
+            packPath,
+            entries,
+            context,
+            options,
+          ),
         );
     const existing = createEmptyMethodStats();
     const fileResults: CompressionFileAnalysis[] = [];

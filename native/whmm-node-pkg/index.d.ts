@@ -221,7 +221,11 @@ export interface EsfRemoveFactionsReport {
   regionOwnerIdsRemapped: number;
   provinceOwnerIdsRemapped: number;
   factionKeyedRows: { removed: number; remapped: number };
-  caiSettlementReferences: { ownersRemapped: number; garrisonReferencesCleared: number; regionGroupArraysRemapped: number };
+  caiSettlementReferences: {
+    ownersRemapped: number;
+    garrisonReferencesCleared: number;
+    regionGroupArraysRemapped: number;
+  };
   caiMilitaryForceBuildingSlotsRemoved: number;
   caiTechnologiesRemoved: number;
   transfers: Record<string, string>;

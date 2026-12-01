@@ -598,7 +598,10 @@ declare global {
     | "isRemoveUnusedMixerFactionsEnabled"
   >;
 
-  type StartGameOptions = StartGameSpecificOptions & { isRigidModelV2CompressionEnabled?: boolean; isLuaSocketEnabled?: boolean } & Pick<
+  type StartGameOptions = StartGameSpecificOptions & {
+    isRigidModelV2CompressionEnabled?: boolean;
+    isLuaSocketEnabled?: boolean;
+  } & Pick<
       AppState,
       | "isClosedOnPlay"
       | "workshopModStagingMode"
@@ -1488,7 +1491,13 @@ declare global {
   }
 
   type WorkshopUpdateCheckStatus =
-    "requested" | "already-downloading" | "downloading" | "updated" | "request-failed" | "timed-out" | "resubscribing";
+    | "requested"
+    | "already-downloading"
+    | "downloading"
+    | "updated"
+    | "request-failed"
+    | "timed-out"
+    | "resubscribing";
 
   interface WorkshopModRepairRequest {
     mod: Mod;
@@ -1610,7 +1619,14 @@ declare global {
   }
 
   type DBDuplicationStage =
-    "validating" | "discovering_indirect" | "cloning" | "localizing" | "writing" | "done" | "error" | "canceled";
+    | "validating"
+    | "discovering_indirect"
+    | "cloning"
+    | "localizing"
+    | "writing"
+    | "done"
+    | "error"
+    | "canceled";
 
   interface DBDuplicationProgress {
     stage: DBDuplicationStage;

@@ -17,15 +17,16 @@ import { createNativeBackend } from "../src/backend/native";
 import { getNativeBinding } from "../src/native/loader";
 import { compress } from "../src/native/zstd";
 import { readDbTablePreamble, serializeDbTable, writeRawPack } from "../src/packCore";
-import { chunkSchemaIntoRows, getDBVersion, getPackViewData, readDBPackedFilesFromIndex, readPack, resolveKeyValue } from "../src/packFileSerializer";
-import { clonePackIndexForTable } from "../src/components/viewer/viewerPackIndex";
 import {
-  LocVersion,
-  type DBVersion,
-  type Field,
-  type PackedFile,
-  type SCHEMA_FIELD_TYPE,
-} from "../src/packFileTypes";
+  chunkSchemaIntoRows,
+  getDBVersion,
+  getPackViewData,
+  readDBPackedFilesFromIndex,
+  readPack,
+  resolveKeyValue,
+} from "../src/packFileSerializer";
+import { clonePackIndexForTable } from "../src/components/viewer/viewerPackIndex";
+import { LocVersion, type DBVersion, type Field, type PackedFile, type SCHEMA_FIELD_TYPE } from "../src/packFileTypes";
 import { DBNameToDBVersions, getSchemaFilePath, getSchemaForGame } from "../src/schema";
 import { isLocPackedFilePath, parseDBTablePath, parseLiveDBTablePath } from "../src/utility/packFileHelpers";
 import { buildVanillaDbCacheExactNative, selectVanillaDbTableEntries } from "../src/vanillaDbCache/exactBuild";
@@ -49,7 +50,11 @@ const gcNow = (() => {
 // ---- Rust side ----
 
 type Backend = ReturnType<typeof createNativeBackend>;
-const newBackend = (): Backend => createNativeBackend(() => undefined, () => undefined);
+const newBackend = (): Backend =>
+  createNativeBackend(
+    () => undefined,
+    () => undefined,
+  );
 const rust = (backend: Backend, name: string, args: object): Promise<string> =>
   backend.command(name, JSON.stringify(args), null);
 
@@ -57,7 +62,10 @@ const rust = (backend: Backend, name: string, args: object): Promise<string> =>
 
 const wireJson = (value: unknown): string =>
   JSON.stringify(value, (_key, v) =>
-    v && typeof v === "object" && (v as { type?: unknown }).type === "Buffer" && Array.isArray((v as { data?: unknown }).data)
+    v &&
+    typeof v === "object" &&
+    (v as { type?: unknown }).type === "Buffer" &&
+    Array.isArray((v as { data?: unknown }).data)
       ? (v as { data: unknown }).data
       : v,
   ) ?? "null";
@@ -81,7 +89,8 @@ const firstDiff = (a: unknown, b: unknown, at = ""): Diff | undefined => {
   if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
     const ka = Object.keys(a);
     const kb = Object.keys(b);
-    if (ka.join("\u0000") !== kb.join("\u0000")) return { path: `${at}{keys}`, ts: ka.slice(0, 12), rust: kb.slice(0, 12) };
+    if (ka.join("\u0000") !== kb.join("\u0000"))
+      return { path: `${at}{keys}`, ts: ka.slice(0, 12), rust: kb.slice(0, 12) };
     for (const key of ka) {
       const d = firstDiff((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], `${at}.${key}`);
       if (d) return d;
@@ -118,7 +127,10 @@ const stripPartial = (view: unknown, label: string, report: Report, record = tru
           name,
           parseError: file.parseError as string,
           readOnly: file.readOnly as boolean,
-          rowCount: Array.isArray(file.schemaFields) && schemaFieldCount > 0 ? Math.floor(file.schemaFields.length / schemaFieldCount) : 0,
+          rowCount:
+            Array.isArray(file.schemaFields) && schemaFieldCount > 0
+              ? Math.floor(file.schemaFields.length / schemaFieldCount)
+              : 0,
         });
       }
       delete file.parseError;
@@ -140,15 +152,23 @@ const compareView = (label: string, tsView: unknown, rustText: string, report: R
   const d = firstDiff(tsNorm, rustNorm) ?? { path: "?", ts: "?", rust: "?" };
   report.differ++;
   const bucket = bucketOf(d);
-  const entry = report.buckets.get(bucket) ?? { count: 0, sample: `${label} ${d.path}: ts=${JSON.stringify(d.ts)?.slice(0, 160)} rust=${JSON.stringify(d.rust)?.slice(0, 160)}` };
+  const entry = report.buckets.get(bucket) ?? {
+    count: 0,
+    sample: `${label} ${d.path}: ts=${JSON.stringify(d.ts)?.slice(0, 160)} rust=${JSON.stringify(d.rust)?.slice(0, 160)}`,
+  };
   entry.count++;
   report.buckets.set(bucket, entry);
 };
 
 const printReport = (title: string, report: Report) => {
-  const lines = [`${title}: ${report.exact} exact, ${report.differ} differ, ${report.partial.length} partial tables (Rust parseError)`];
+  const lines = [
+    `${title}: ${report.exact} exact, ${report.differ} differ, ${report.partial.length} partial tables (Rust parseError)`,
+  ];
   for (const [bucket, { count, sample }] of report.buckets) lines.push(`  bucket ${bucket} x${count}: ${sample}`);
-  for (const p of report.partial.slice(0, 20)) lines.push(`  partial: ${p.label} ${p.name}: ${p.parseError.slice(0, 180)} (${p.rowCount} complete rows, readOnly=${p.readOnly})`);
+  for (const p of report.partial.slice(0, 20))
+    lines.push(
+      `  partial: ${p.label} ${p.name}: ${p.parseError.slice(0, 180)} (${p.rowCount} complete rows, readOnly=${p.readOnly})`,
+    );
   console.info(lines.join("\n"));
 };
 
@@ -173,7 +193,11 @@ const selPath = (t: TableSel) => `${t.dbFolder ?? "db"}\\${t.dbName}\\${t.dbSubn
 
 const tsTableView = (packPath: string, table: TableSel, getLocs = false) =>
   quiet(async () => {
-    const pack = await readPack(packPath, { tablesToRead: [selPath(table)], readLocs: getLocs, skipVanillaIndexCache: true });
+    const pack = await readPack(packPath, {
+      tablesToRead: [selPath(table)],
+      readLocs: getLocs,
+      skipVanillaIndexCache: true,
+    });
     return getPackViewData(pack, table as never, getLocs);
   });
 
@@ -184,7 +208,9 @@ const tsLocsView = (packPath: string) =>
   });
 
 const tsFilesList = async (packPath: string) =>
-  (await quiet(() => readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true }))).packedFiles.map((f) => f.name);
+  (await quiet(() => readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true }))).packedFiles.map(
+    (f) => f.name,
+  );
 
 const LOC_TABLE = "__loc__";
 const tsRowsForSave = (packPath: string, tableNames: string[], includeLocs: boolean) =>
@@ -238,17 +264,32 @@ const compareWholePack = async (
   limitTables = Infinity,
 ) => {
   const label = path.basename(packPath);
-  const opened = JSON.parse(await rust(backend, "pack_open", { path: packPath, game: "wh3" })) as { tables: string[]; packName: string };
+  const opened = JSON.parse(await rust(backend, "pack_open", { path: packPath, game: "wh3" })) as {
+    tables: string[];
+    packName: string;
+  };
   const files = await tsFilesList(packPath);
   expect(opened.tables, `${label}: pack_open names`).toEqual(files);
-  expect(JSON.parse(await rust(backend, "pack_files_list", { path: packPath, game: "wh3" })), `${label}: pack_files_list`).toEqual(files);
+  expect(
+    JSON.parse(await rust(backend, "pack_files_list", { path: packPath, game: "wh3" })),
+    `${label}: pack_files_list`,
+  ).toEqual(files);
 
   const tableFiles = files.filter((name) => !isLocPackedFilePath(name) && parseDBTablePath(name) !== undefined);
   for (const name of tableFiles.slice(0, limitTables)) {
     const parsed = parseDBTablePath(name)!;
-    const table: TableSel = { dbName: parsed.dbName, dbSubname: parsed.dbSubname, ...(parsed.dbFolder === "db" ? {} : { dbFolder: parsed.dbFolder }) };
+    const table: TableSel = {
+      dbName: parsed.dbName,
+      dbSubname: parsed.dbSubname,
+      ...(parsed.dbFolder === "db" ? {} : { dbFolder: parsed.dbFolder }),
+    };
     const ts = await tsTableView(packPath, table);
-    const text = await rust(backend, "pack_view", { path: packPath, game: "wh3", schemaPath, selector: { kind: "table", ...table } });
+    const text = await rust(backend, "pack_view", {
+      path: packPath,
+      game: "wh3",
+      schemaPath,
+      selector: { kind: "table", ...table },
+    });
     compareView(`${label}:${name}`, ts, text, report);
   }
   // all locs
@@ -259,10 +300,19 @@ const compareWholePack = async (
   }
   // rows for save: a handful of tables, with and without locs
   const names = [...new Set(tableFiles.map((n) => parseLiveDBTablePath(n)?.dbName).filter((n): n is string => !!n))];
-  for (const [tables, includeLocs] of [[names.slice(0, 6), true], [names.slice(-3), false]] as const) {
+  for (const [tables, includeLocs] of [
+    [names.slice(0, 6), true],
+    [names.slice(-3), false],
+  ] as const) {
     if (tables.length === 0) continue;
     const ts = await tsRowsForSave(packPath, [...tables], includeLocs);
-    const text = await rust(backend, "pack_rows_for_save", { path: packPath, game: "wh3", schemaPath, tables, includeLocs });
+    const text = await rust(backend, "pack_rows_for_save", {
+      path: packPath,
+      game: "wh3",
+      schemaPath,
+      tables,
+      includeLocs,
+    });
     compareView(`${label}:rowsForSave(${tables.join(",")},${includeLocs})`, ts, text, rowsReport);
   }
 };
@@ -350,9 +400,15 @@ const buildSyntheticPack = async (dir: string) => {
   partialBoundary.writeInt32LE(2, partialBoundaryPreamble.dataPosition - 4);
   const old = serializeDbTable(v1, [synRow("o", 1, "7", "", null).slice(0, 5)], { version: 1 });
   const newer = serializeDbTable(v2, rows.slice(0, 1), { version: 9 });
-  const unversioned = serializeDbTable({ version: 0, fields: synFields.slice(0, 3) } as DBVersion, [synRow("u", 1, "0", "", null).slice(0, 3)]);
+  const unversioned = serializeDbTable({ version: 0, fields: synFields.slice(0, 3) } as DBVersion, [
+    synRow("u", 1, "0", "", null).slice(0, 3),
+  ]);
   const flagTwo = Buffer.from(
-    serializeDbTable(synDefinitions.flag_tables[0] as unknown as DBVersion, [[optField("zz"), [{ type: "I16", val: 7 }]]], { version: 0 }),
+    serializeDbTable(
+      synDefinitions.flag_tables[0] as unknown as DBVersion,
+      [[optField("zz"), [{ type: "I16", val: 7 }]]],
+      { version: 0 },
+    ),
   );
   const flagAt = flagTwo.indexOf(Buffer.from([1, 2, 0, 0x7a, 0x7a]));
   flagTwo[flagAt] = 2;
@@ -379,8 +435,18 @@ const buildSyntheticPack = async (dir: string) => {
     [
       { name: "db\\syn_tables\\data__", buffer: full },
       { name: "db\\syn_tables\\data__2", buffer: withGuid },
-      { name: "db\\syn_tables\\cache", buffer: serializeDbTable(v2, [synRow("cache_a", 31, "31", "cached", "yes"), synRow("cache_b", 32, "32", "cached", null)], { version: 2 }) },
-      { name: "db\\syn_tables\\cache2", buffer: serializeDbTable(v2, [synRow("sibling", 33, "33", "index only", null)], { version: 2 }) },
+      {
+        name: "db\\syn_tables\\cache",
+        buffer: serializeDbTable(
+          v2,
+          [synRow("cache_a", 31, "31", "cached", "yes"), synRow("cache_b", 32, "32", "cached", null)],
+          { version: 2 },
+        ),
+      },
+      {
+        name: "db\\syn_tables\\cache2",
+        buffer: serializeDbTable(v2, [synRow("sibling", 33, "33", "index only", null)], { version: 2 }),
+      },
       { name: "db\\syn_tables\\partial", buffer: partial.subarray(0, partial.length - 5) },
       { name: "db\\syn_tables\\partial_boundary", buffer: partialBoundary },
       { name: "db\\syn_tables\\old", buffer: old },
@@ -390,8 +456,25 @@ const buildSyntheticPack = async (dir: string) => {
       { name: "db\\syn_tables\\empty", buffer: serializeDbTable(v2, [], { version: 2 }) },
       { name: "db\\no_schema_tables\\data__", buffer: Buffer.from([1, 0, 0, 0, 0]) },
       { name: "unusedtables\\syn_tables\\spare", buffer: serializeDbTable(v2, rows.slice(2), { version: 2 }) },
-      { name: "text\\db\\mod.loc", buffer: loc([["k1", "one"], ["k2", "two \ud800 \u{1f600}"], ["k3", "ü"]]) },
-      { name: "text\\db\\cut.loc", buffer: loc([["k1", "one"], ["k2", "two"], ["k3", "three"]], 5) },
+      {
+        name: "text\\db\\mod.loc",
+        buffer: loc([
+          ["k1", "one"],
+          ["k2", "two \ud800 \u{1f600}"],
+          ["k3", "ü"],
+        ]),
+      },
+      {
+        name: "text\\db\\cut.loc",
+        buffer: loc(
+          [
+            ["k1", "one"],
+            ["k2", "two"],
+            ["k3", "three"],
+          ],
+          5,
+        ),
+      },
       { name: "text\\db\\bad.loc", buffer: badMarker },
       { name: "script\\x.lua", buffer: Buffer.from("print('hi')\n") },
       { name: "ui\\text.txt", buffer: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("wide text", "utf16le")]) },
@@ -404,14 +487,18 @@ const buildSyntheticPack = async (dir: string) => {
 
 const syntheticSchema = async (dir: string) => {
   const schemaPath = path.join(dir, "schema_wh3.json.zst");
-  fs.writeFileSync(schemaPath, Buffer.from(await compress(Buffer.from(JSON.stringify({ definitions: synDefinitions })))));
+  fs.writeFileSync(
+    schemaPath,
+    Buffer.from(await compress(Buffer.from(JSON.stringify({ definitions: synDefinitions })))),
+  );
   // what `processSchemaForGame` does to the loaded schema
   const processed = JSON.parse(JSON.stringify(synDefinitions)) as Record<string, DBVersion[]>;
   for (const versions of Object.values(processed)) {
     versions.sort((a, b) => b.version - a.version);
     for (const version of versions)
       for (const field of version.fields)
-        if (field.is_reference && field.is_reference.length > 0) field.is_reference[0] = `${field.is_reference[0]}_tables`;
+        if (field.is_reference && field.is_reference.length > 0)
+          field.is_reference[0] = `${field.is_reference[0]}_tables`;
   }
   DBNameToDBVersions.wh3 = { ...DBNameToDBVersions.wh3, ...processed };
   return schemaPath;
@@ -435,7 +522,9 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
     const packPath = await buildSyntheticPack(dir);
     const partialTablePath = "db\\syn_tables\\partial";
     const partialBoundaryPath = "db\\syn_tables\\partial_boundary";
-    const partialPack = await quiet(() => readPack(packPath, { tablesToRead: [partialTablePath], skipVanillaIndexCache: true }));
+    const partialPack = await quiet(() =>
+      readPack(packPath, { tablesToRead: [partialTablePath], skipVanillaIndexCache: true }),
+    );
     const parsedPartial = partialPack.packedFiles.find((file) => file.name === partialTablePath)!;
     expect(parsedPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
     expect(parsedPartial.schemaFields?.length).toBeGreaterThan(0);
@@ -444,13 +533,17 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
     const directPartial = (await readDBPackedFilesFromIndex(packPath, [indexedPartial]))[0];
     expect(directPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
     const boundaryFile = indexedPack.packedFiles.find((file) => file.name === partialBoundaryPath)!;
-    const boundaryRead = await quiet(() => readPack(packPath, { tablesToRead: [partialBoundaryPath], skipVanillaIndexCache: true }));
+    const boundaryRead = await quiet(() =>
+      readPack(packPath, { tablesToRead: [partialBoundaryPath], skipVanillaIndexCache: true }),
+    );
     const boundaryPartial = boundaryRead.packedFiles.find((file) => file.name === partialBoundaryPath)!;
     expect(boundaryPartial).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
     expect(boundaryPartial.schemaFields).toHaveLength((synDefinitions.syn_tables[1] as DBVersion).fields.length);
     const directBoundary = (await readDBPackedFilesFromIndex(packPath, [boundaryFile]))[0];
     expect(directBoundary).toMatchObject({ readOnly: true, parseError: expect.stringContaining("Truncated") });
-    const locPack = await quiet(() => readPack(packPath, { skipParsingTables: true, readLocs: true, skipVanillaIndexCache: true }));
+    const locPack = await quiet(() =>
+      readPack(packPath, { skipParsingTables: true, readLocs: true, skipVanillaIndexCache: true }),
+    );
     expect(locPack.packedFiles.find((file) => file.name === "text\\db\\cut.loc")).toMatchObject({
       readOnly: true,
       parseError: expect.any(String),
@@ -477,31 +570,81 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
         });
         return getPackViewData(pack, sel.kind === "file" ? sel.fileName : (sel as never), false);
       });
-      compareView(`selector ${JSON.stringify(sel)}`, ts, await rust(backend, "pack_view", { path: packPath, game: "wh3", schemaPath, selector: sel }), report);
+      compareView(
+        `selector ${JSON.stringify(sel)}`,
+        ts,
+        await rust(backend, "pack_view", { path: packPath, game: "wh3", schemaPath, selector: sel }),
+        report,
+      );
     }
     // a table with the locs
     for (const sel of [{ dbName: "syn_tables", dbSubname: "partial" }]) {
       const ts = await tsTableView(packPath, sel, true);
-      compareView("table+locs", ts, await rust(backend, "pack_view", { path: packPath, game: "wh3", schemaPath, getLocs: true, selector: { kind: "table", ...sel } }), report);
+      compareView(
+        "table+locs",
+        ts,
+        await rust(backend, "pack_view", {
+          path: packPath,
+          game: "wh3",
+          schemaPath,
+          getLocs: true,
+          selector: { kind: "table", ...sel },
+        }),
+        report,
+      );
     }
     printReport("synthetic pack_view", report);
     printReport("synthetic pack_rows_for_save", rowsReport);
     // every synthetic difference is explained here: none expected
     expect([...report.buckets.keys()]).toEqual([]);
     expect([...rowsReport.buckets.keys()]).toEqual([]);
-    expect(report.partial).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "db\\syn_tables\\partial", parseError: expect.stringContaining("Truncated"), readOnly: true, rowCount: 3 }),
-      expect.objectContaining({ name: "text\\db\\cut.loc", parseError: expect.any(String), readOnly: true, rowCount: 2 }),
-      expect.objectContaining({ name: "text\\db\\bad.loc", parseError: expect.any(String), readOnly: true, rowCount: 0 }),
-    ]));
+    expect(report.partial).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "db\\syn_tables\\partial",
+          parseError: expect.stringContaining("Truncated"),
+          readOnly: true,
+          rowCount: 3,
+        }),
+        expect.objectContaining({
+          name: "text\\db\\cut.loc",
+          parseError: expect.any(String),
+          readOnly: true,
+          rowCount: 2,
+        }),
+        expect.objectContaining({
+          name: "text\\db\\bad.loc",
+          parseError: expect.any(String),
+          readOnly: true,
+          rowCount: 0,
+        }),
+      ]),
+    );
 
     // a read of a file inside the pack, found case and slash insensitively, text decoded like decodePackedTextBuffer
-    const read = JSON.parse(await rust(backend, "pack_read_file", { path: packPath, game: "wh3", fileName: "UI/Text.txt", wantText: true, wantBytes: true })) as Record<string, unknown>;
+    const read = JSON.parse(
+      await rust(backend, "pack_read_file", {
+        path: packPath,
+        game: "wh3",
+        fileName: "UI/Text.txt",
+        wantText: true,
+        wantBytes: true,
+      }),
+    ) as Record<string, unknown>;
     expect(read).toMatchObject({ found: true, name: "ui\\text.txt", text: "wide text" });
     expect(Buffer.from(read.bytesBase64 as string, "base64").length).toBe(2 + "wide text".length * 2);
-    const surrogate = JSON.parse(await rust(backend, "pack_read_file", { path: packPath, game: "wh3", fileName: "ui\\surrogate.txt", wantText: true })) as { text: string };
+    const surrogate = JSON.parse(
+      await rust(backend, "pack_read_file", {
+        path: packPath,
+        game: "wh3",
+        fileName: "ui\\surrogate.txt",
+        wantText: true,
+      }),
+    ) as { text: string };
     expect(surrogate.text).toBe("a\ud800b");
-    expect(JSON.parse(await rust(backend, "pack_read_file", { path: packPath, game: "wh3", fileName: "nope.txt" }))).toEqual({ found: false });
+    expect(
+      JSON.parse(await rust(backend, "pack_read_file", { path: packPath, game: "wh3", fileName: "nope.txt" })),
+    ).toEqual({ found: false });
 
     // The GUI cache path fills one exact descriptor. A prefix sibling stays index-only in the TypeScript viewer.
     const stat = fs.statSync(packPath, { bigint: true });
@@ -527,7 +670,9 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
     fs.writeFileSync(cachePath, cache.bytes);
     const tsReader = openVanillaDbCache(createMemorySource(cache.bytes));
     expect(tsReader).toBeDefined();
-    const indexOnlyPack = await quiet(() => readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true }));
+    const indexOnlyPack = await quiet(() =>
+      readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true }),
+    );
     const cachedClone = clonePackIndexForTable(indexOnlyPack, "db\\syn_tables\\cache");
     expect(cachedClone).toBeDefined();
     const cachedMeta = tsReader!.getTableMeta("db\\syn_tables\\cache");
@@ -547,8 +692,12 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
       vanillaDbCachePath: cachePath,
     });
     compareView("synthetic WDBC cache", tsCached, cachedText, cacheReport);
-    expect(cacheReport.differ, "WDBC output matches cache-fed TypeScript, including its header-only prefix sibling").toBe(0);
-    const cachedFiles = (JSON.parse(cachedText) as { packedFiles: Record<string, { schemaFields: unknown[] }> }).packedFiles;
+    expect(
+      cacheReport.differ,
+      "WDBC output matches cache-fed TypeScript, including its header-only prefix sibling",
+    ).toBe(0);
+    const cachedFiles = (JSON.parse(cachedText) as { packedFiles: Record<string, { schemaFields: unknown[] }> })
+      .packedFiles;
     expect(cachedFiles["db\\syn_tables\\cache"].schemaFields).toHaveLength(cachedRows!.flat().length);
     expect(cachedFiles["db\\syn_tables\\cache2"].schemaFields).toHaveLength(0);
 
@@ -581,7 +730,10 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
     const changedDefinitions = JSON.parse(JSON.stringify(synDefinitions)) as typeof synDefinitions;
     changedDefinitions.syn_tables[1].fields[0].is_key = false;
     const mismatchedSchemaPath = path.join(dir, "schema_mismatch.json.zst");
-    fs.writeFileSync(mismatchedSchemaPath, Buffer.from(await compress(Buffer.from(JSON.stringify({ definitions: changedDefinitions })))));
+    fs.writeFileSync(
+      mismatchedSchemaPath,
+      Buffer.from(await compress(Buffer.from(JSON.stringify({ definitions: changedDefinitions })))),
+    );
     const schemaMismatchResult = await rust(backend, "pack_view", {
       path: packPath,
       game: GAME,
@@ -589,7 +741,9 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
       selector: cacheSelector,
       vanillaDbCachePath: cachePath,
     });
-    expect(JSON.parse(schemaMismatchResult)).toEqual(JSON.parse(await directCacheTable(packPath, mismatchedSchemaPath)));
+    expect(JSON.parse(schemaMismatchResult)).toEqual(
+      JSON.parse(await directCacheTable(packPath, mismatchedSchemaPath)),
+    );
 
     const staleMtime = Number(stat.mtimeNs) / 1_000_000 + 5000;
     fs.utimesSync(packPath, Date.now() / 1000, staleMtime / 1000);
@@ -608,16 +762,46 @@ describe.skipIf(!binding)("Rust pack view on a synthetic pack", () => {
   it("a changed file is read again, an unchanged one is not", async () => {
     const schemaPath = await syntheticSchema(dir);
     const file = path.join(dir, "changing.pack");
-    const meta = { game: GAME, byteMask: 3, refFileCount: 0, headerBuffer: Buffer.from([255, 255, 255, 127]), dependencies: [] as string[] };
+    const meta = {
+      game: GAME,
+      byteMask: 3,
+      refFileCount: 0,
+      headerBuffer: Buffer.from([255, 255, 255, 127]),
+      dependencies: [] as string[],
+    };
     const v2 = synDefinitions.syn_tables[1] as unknown as DBVersion;
-    await writeRawPack(file, [{ name: "db\\syn_tables\\t", buffer: serializeDbTable(v2, [synRow("one", 1, "1", "w", null)], { version: 2 }) }], meta);
+    await writeRawPack(
+      file,
+      [{ name: "db\\syn_tables\\t", buffer: serializeDbTable(v2, [synRow("one", 1, "1", "w", null)], { version: 2 }) }],
+      meta,
+    );
     const backend = newBackend();
     const view = async () =>
-      (JSON.parse(await rust(backend, "pack_view", { path: file, game: "wh3", schemaPath, selector: { kind: "file", fileName: "db\\syn_tables\\t" } })) as {
-        packedFiles: Record<string, { schemaFields: unknown[] }>;
-      }).packedFiles["db\\syn_tables\\t"].schemaFields.length;
+      (
+        JSON.parse(
+          await rust(backend, "pack_view", {
+            path: file,
+            game: "wh3",
+            schemaPath,
+            selector: { kind: "file", fileName: "db\\syn_tables\\t" },
+          }),
+        ) as {
+          packedFiles: Record<string, { schemaFields: unknown[] }>;
+        }
+      ).packedFiles["db\\syn_tables\\t"].schemaFields.length;
     expect(await view()).toBe(11);
-    await writeRawPack(file, [{ name: "db\\syn_tables\\t", buffer: serializeDbTable(v2, [synRow("one", 1, "1", "w", null), synRow("two", 2, "2", "w", "t")], { version: 2 }) }], meta);
+    await writeRawPack(
+      file,
+      [
+        {
+          name: "db\\syn_tables\\t",
+          buffer: serializeDbTable(v2, [synRow("one", 1, "1", "w", null), synRow("two", 2, "2", "w", "t")], {
+            version: 2,
+          }),
+        },
+      ],
+      meta,
+    );
     expect(await view()).toBe(22);
     expect(JSON.parse(await rust(backend, "pack_close", { path: file }))).toEqual({ closed: true });
     expect(await view()).toBe(22);
@@ -666,91 +850,105 @@ const dbPackPath = path.join(GAME_DIR, "data", "db.pack");
 const haveVanilla = !!binding && fidelity && fs.existsSync(dbPackPath);
 
 describe.skipIf(!haveVanilla)("Rust pack view of db.pack through the vanilla DB cache", () => {
-  it(
-    "the largest tables served from the cache equal the pack parse",
-    { timeout: 1_800_000 },
-    async () => {
-      await getSchemaForGame(GAME);
-      const schemaPath = getSchemaFilePath(GAME);
-      // the user's cache, else one built from db.pack into the temp folder
-      const userCache = path.join(process.env.APPDATA ?? "", "wh3mm", "vanilla-db-cache-wh3.bin");
-      let cachePath = userCache;
-      let temporary: string | undefined;
-      const stat = fs.statSync(dbPackPath, { bigint: true });
-      const pack = readPackIndex(dbPackPath, { game: GAME });
-      const built = await buildVanillaDbCacheExactNative(binding!, {
+  it("the largest tables served from the cache equal the pack parse", { timeout: 1_800_000 }, async () => {
+    await getSchemaForGame(GAME);
+    const schemaPath = getSchemaFilePath(GAME);
+    // the user's cache, else one built from db.pack into the temp folder
+    const userCache = path.join(process.env.APPDATA ?? "", "wh3mm", "vanilla-db-cache-wh3.bin");
+    let cachePath = userCache;
+    let temporary: string | undefined;
+    const stat = fs.statSync(dbPackPath, { bigint: true });
+    const pack = readPackIndex(dbPackPath, { game: GAME });
+    const built = await buildVanillaDbCacheExactNative(binding!, {
+      game: GAME,
+      dbPackPath,
+      pack,
+      entries: selectVanillaDbTableEntries(pack),
+      identity: {
         game: GAME,
         dbPackPath,
-        pack,
-        entries: selectVanillaDbTableEntries(pack),
-        identity: {
-          game: GAME,
-          dbPackPath,
-          dbPackSize: Number(stat.size),
-          dbPackMtimeMs: Number(stat.mtimeNs) / 1_000_000,
-          dbPackMtimeNs: stat.mtimeNs.toString(),
-          schemaHash: "s4b1",
-          sourceFormat: VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
-          decoderRevision: VANILLA_DB_CACHE_DECODER_REVISION,
-        },
-        nativeSchema: binding!.NativeSchema.load(getSchemaFilePath(GAME)),
-      });
-      temporary = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-s4b1-cache-"));
-      cachePath = path.join(temporary, "vanilla-db-cache-wh3.bin");
-      fs.writeFileSync(cachePath, built.bytes);
-      void userCache;
-      const backend = newBackend();
-      try {
-        const paths = (JSON.parse(await rust(backend, "vanilla_db_cache_table_paths", { path: cachePath })) as { paths: string[] }).paths;
-        const sized: Array<{ name: string; rows: number }> = [];
-        for (const name of paths) {
-          const meta = JSON.parse(await rust(backend, "vanilla_db_cache_table_meta", { path: cachePath, table: name })) as { rowCount: number } | null;
-          if (meta && parseDBTablePath(name)) sized.push({ name, rows: meta.rowCount });
-        }
-        sized.sort((a, b) => b.rows - a.rows);
-        const largest = sized.slice(0, 5);
-        console.info(`largest vanilla tables: ${largest.map((t) => `${t.name} (${t.rows})`).join(", ")}`);
-        const cacheReport = newReport();
-        const parseReport = newReport();
-        const tsReader = openVanillaDbCache(createMemorySource(built.bytes));
-        expect(tsReader, "the generated WDBC opens in the TypeScript reader").toBeDefined();
-        const indexedPack = await quiet(() => readPack(dbPackPath, { skipParsingTables: true, skipVanillaIndexCache: true }));
-        for (const { name } of largest) {
-          const parsed = parseDBTablePath(name)!;
-          const table: TableSel = { dbName: parsed.dbName, dbSubname: parsed.dbSubname };
-          const cloned = clonePackIndexForTable(indexedPack, name);
-          expect(cloned, `indexed pack contains ${name}`).toBeDefined();
-          const tsMeta = tsReader!.getTableMeta(name);
-          const tsRows = tsReader!.getTableRows(name);
-          expect(tsMeta, `WDBC contains ${name}`).toBeDefined();
-          expect(tsRows, `WDBC decodes ${name}`).toBeDefined();
-          cloned!.packedFile.version = tsMeta!.packedFileVersion;
-          const viewerSchema = getDBVersion(cloned!.packedFile);
-          expect(viewerSchema?.version, `${name}: cache schema version matches viewer`).toBe(tsMeta!.schemaVersion);
-          expect(viewerSchema?.fields.map((field) => [field.name, field.field_type]), `${name}: cache layout matches viewer`).toEqual(
-            tsMeta!.columns.map((column) => [column.name, column.fieldType]),
-          );
-          cloned!.packedFile.schemaFields = tsRows!.flat();
-          if (tsMeta!.guid != undefined) cloned!.packedFile.guid = tsMeta!.guid;
-          const tsCached = getPackViewData(cloned!.pack, table as never, false);
-          const tsDirect = await tsTableView(dbPackPath, table);
-          const viaCache = await rust(backend, "pack_view", { path: dbPackPath, game: "wh3", schemaPath, selector: { kind: "table", ...table }, vanillaDbCachePath: cachePath });
-          const viaPack = await rust(backend, "pack_view", { path: dbPackPath, game: "wh3", schemaPath, selector: { kind: "table", ...table } });
-          compareView(`vanilla cache ${name}`, tsCached, viaCache, cacheReport);
-          compareView(`vanilla parse ${name}`, tsDirect, viaPack, parseReport);
-        }
-        tsReader!.close();
-        printReport("vanilla through the cache", cacheReport);
-        printReport("vanilla parsed from db.pack", parseReport);
-        expect([...parseReport.buckets.keys()]).toEqual([]);
-        expect(cacheReport.exact, "Rust WDBC path matches cache-fed TypeScript viewer output").toBe(largest.length);
-        expect(cacheReport.differ, "Rust WDBC path has no unexplained cache-fed differences").toBe(0);
-      } finally {
-        backend.releaseMemory?.();
-        if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+        dbPackSize: Number(stat.size),
+        dbPackMtimeMs: Number(stat.mtimeNs) / 1_000_000,
+        dbPackMtimeNs: stat.mtimeNs.toString(),
+        schemaHash: "s4b1",
+        sourceFormat: VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
+        decoderRevision: VANILLA_DB_CACHE_DECODER_REVISION,
+      },
+      nativeSchema: binding!.NativeSchema.load(getSchemaFilePath(GAME)),
+    });
+    temporary = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-s4b1-cache-"));
+    cachePath = path.join(temporary, "vanilla-db-cache-wh3.bin");
+    fs.writeFileSync(cachePath, built.bytes);
+    void userCache;
+    const backend = newBackend();
+    try {
+      const paths = (
+        JSON.parse(await rust(backend, "vanilla_db_cache_table_paths", { path: cachePath })) as { paths: string[] }
+      ).paths;
+      const sized: Array<{ name: string; rows: number }> = [];
+      for (const name of paths) {
+        const meta = JSON.parse(
+          await rust(backend, "vanilla_db_cache_table_meta", { path: cachePath, table: name }),
+        ) as { rowCount: number } | null;
+        if (meta && parseDBTablePath(name)) sized.push({ name, rows: meta.rowCount });
       }
-    },
-  );
+      sized.sort((a, b) => b.rows - a.rows);
+      const largest = sized.slice(0, 5);
+      console.info(`largest vanilla tables: ${largest.map((t) => `${t.name} (${t.rows})`).join(", ")}`);
+      const cacheReport = newReport();
+      const parseReport = newReport();
+      const tsReader = openVanillaDbCache(createMemorySource(built.bytes));
+      expect(tsReader, "the generated WDBC opens in the TypeScript reader").toBeDefined();
+      const indexedPack = await quiet(() =>
+        readPack(dbPackPath, { skipParsingTables: true, skipVanillaIndexCache: true }),
+      );
+      for (const { name } of largest) {
+        const parsed = parseDBTablePath(name)!;
+        const table: TableSel = { dbName: parsed.dbName, dbSubname: parsed.dbSubname };
+        const cloned = clonePackIndexForTable(indexedPack, name);
+        expect(cloned, `indexed pack contains ${name}`).toBeDefined();
+        const tsMeta = tsReader!.getTableMeta(name);
+        const tsRows = tsReader!.getTableRows(name);
+        expect(tsMeta, `WDBC contains ${name}`).toBeDefined();
+        expect(tsRows, `WDBC decodes ${name}`).toBeDefined();
+        cloned!.packedFile.version = tsMeta!.packedFileVersion;
+        const viewerSchema = getDBVersion(cloned!.packedFile);
+        expect(viewerSchema?.version, `${name}: cache schema version matches viewer`).toBe(tsMeta!.schemaVersion);
+        expect(
+          viewerSchema?.fields.map((field) => [field.name, field.field_type]),
+          `${name}: cache layout matches viewer`,
+        ).toEqual(tsMeta!.columns.map((column) => [column.name, column.fieldType]));
+        cloned!.packedFile.schemaFields = tsRows!.flat();
+        if (tsMeta!.guid != undefined) cloned!.packedFile.guid = tsMeta!.guid;
+        const tsCached = getPackViewData(cloned!.pack, table as never, false);
+        const tsDirect = await tsTableView(dbPackPath, table);
+        const viaCache = await rust(backend, "pack_view", {
+          path: dbPackPath,
+          game: "wh3",
+          schemaPath,
+          selector: { kind: "table", ...table },
+          vanillaDbCachePath: cachePath,
+        });
+        const viaPack = await rust(backend, "pack_view", {
+          path: dbPackPath,
+          game: "wh3",
+          schemaPath,
+          selector: { kind: "table", ...table },
+        });
+        compareView(`vanilla cache ${name}`, tsCached, viaCache, cacheReport);
+        compareView(`vanilla parse ${name}`, tsDirect, viaPack, parseReport);
+      }
+      tsReader!.close();
+      printReport("vanilla through the cache", cacheReport);
+      printReport("vanilla parsed from db.pack", parseReport);
+      expect([...parseReport.buckets.keys()]).toEqual([]);
+      expect(cacheReport.exact, "Rust WDBC path matches cache-fed TypeScript viewer output").toBe(largest.length);
+      expect(cacheReport.differ, "Rust WDBC path has no unexplained cache-fed differences").toBe(0);
+    } finally {
+      backend.releaseMemory?.();
+      if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+    }
+  });
 });
 
 // ---- bench (WHMM_BENCH=1) ----
@@ -762,17 +960,28 @@ describe.skipIf(!binding || fixturePaths.length === 0 || process.env.WHMM_BENCH 
     const largestMod = [...fixturePaths].sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0];
     const index = readPackIndex(largestMod, { game: GAME });
     const tables = index.entries
-      .filter((e) => !isLocPackedFilePath(e.name) && parseDBTablePath(e.name) && DBNameToDBVersions.wh3[parseDBTablePath(e.name)!.dbName])
+      .filter(
+        (e) =>
+          !isLocPackedFilePath(e.name) &&
+          parseDBTablePath(e.name) &&
+          DBNameToDBVersions.wh3[parseDBTablePath(e.name)!.dbName],
+      )
       .sort((a, b) => b.file_size - a.file_size);
     const entry = tables[0];
     const parsed = parseDBTablePath(entry.name)!;
-    const table: TableSel = { dbName: parsed.dbName, dbSubname: parsed.dbSubname, ...(parsed.dbFolder === "db" ? {} : { dbFolder: parsed.dbFolder }) };
+    const table: TableSel = {
+      dbName: parsed.dbName,
+      dbSubname: parsed.dbSubname,
+      ...(parsed.dbFolder === "db" ? {} : { dbFolder: parsed.dbFolder }),
+    };
     const ms = async <T>(fn: () => Promise<T>): Promise<[number, T]> => {
       const t0 = performance.now();
       const value = await fn();
       return [performance.now() - t0, value];
     };
-    const lines = [`largest mod ${path.basename(largestMod)} (${(fs.statSync(largestMod).size / 1048576).toFixed(1)} MB, ${index.entries.length} files), largest table ${entry.name} (${entry.file_size} bytes stored)`];
+    const lines = [
+      `largest mod ${path.basename(largestMod)} (${(fs.statSync(largestMod).size / 1048576).toFixed(1)} MB, ${index.entries.length} files), largest table ${entry.name} (${entry.file_size} bytes stored)`,
+    ];
     for (const round of ["cold", "warm"]) {
       const [tsMs, view] = await ms(() => tsTableView(largestMod, table));
       const [tsWire] = await ms(async () => wireJson(view));
@@ -782,10 +991,19 @@ describe.skipIf(!binding || fixturePaths.length === 0 || process.env.WHMM_BENCH 
     let jsonBytes = 0;
     for (const round of ["cold", "warm", "warm"]) {
       const [openMs] = await ms(() => rust(backend, "pack_open", { path: largestMod, game: "wh3" }));
-      const [viewMs, text] = await ms(() => rust(backend, "pack_view", { path: largestMod, game: "wh3", schemaPath, selector: { kind: "table", ...table } }));
+      const [viewMs, text] = await ms(() =>
+        rust(backend, "pack_view", {
+          path: largestMod,
+          game: "wh3",
+          schemaPath,
+          selector: { kind: "table", ...table },
+        }),
+      );
       const [parseMs] = await ms(async () => JSON.parse(text));
       jsonBytes = text.length;
-      lines.push(`${round} Rust pack_open ${openMs.toFixed(0)} ms + pack_view ${viewMs.toFixed(0)} ms (+ ${parseMs.toFixed(0)} ms JSON.parse of ${(jsonBytes / 1048576).toFixed(1)} MB)`);
+      lines.push(
+        `${round} Rust pack_open ${openMs.toFixed(0)} ms + pack_view ${viewMs.toFixed(0)} ms (+ ${parseMs.toFixed(0)} ms JSON.parse of ${(jsonBytes / 1048576).toFixed(1)} MB)`,
+      );
     }
     backend.releaseMemory?.();
     console.info(lines.join("\n"));

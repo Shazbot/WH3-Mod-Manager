@@ -27,7 +27,14 @@ export interface NativeSchemaSelection {
 export type NativeDbSchema = DBVersion | NativeSchemaSelection;
 
 export interface NativeParsedDbTable {
-  preamble: { guid?: string; version?: number; bytes: string; rowCount: number; rowCountBytes: string; dataPosition: number };
+  preamble: {
+    guid?: string;
+    version?: number;
+    bytes: string;
+    rowCount: number;
+    rowCountBytes: string;
+    dataPosition: number;
+  };
   schema: { version: number; fields: { name: string; field_type: string; is_key: boolean }[] };
   rows: { cells: { fieldIndex: number; fields: { type: string; val: unknown }[]; bytes: string }[] }[];
   trailingBytes: string;

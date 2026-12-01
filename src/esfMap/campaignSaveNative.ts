@@ -25,7 +25,10 @@ export const readCampaignSaveState = async (
 ): Promise<CampaignSaveReadResult> => {
   const binding = requireNativeBinding("Reading a campaign save");
   const state = JSON.parse(
-    await binding.readCampaignStateFile(filePath, resourceBySlotTemplate ? JSON.stringify(resourceBySlotTemplate) : null),
+    await binding.readCampaignStateFile(
+      filePath,
+      resourceBySlotTemplate ? JSON.stringify(resourceBySlotTemplate) : null,
+    ),
   ) as { campaignKey: string | null; regions: unknown; faction_to_chars: unknown; warnings: string[] };
   return {
     campaignKey: state.campaignKey,
@@ -42,7 +45,10 @@ export const readCampaignSaveState = async (
 export const campaignEditsToJson = (edits: CampaignSaveEdits): string =>
   JSON.stringify(
     edits.ownership
-      ? { ...edits, ownership: Object.fromEntries(Object.entries(edits.ownership).map(([key, owner]) => [key, owner ?? null])) }
+      ? {
+          ...edits,
+          ownership: Object.fromEntries(Object.entries(edits.ownership).map(([key, owner]) => [key, owner ?? null])),
+        }
       : edits,
     (_key, value) => (typeof value === "number" && !Number.isFinite(value) ? String(value) : value),
   );

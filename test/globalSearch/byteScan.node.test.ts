@@ -10,8 +10,12 @@ describe("containsBytesInWindow", () => {
 
   it("finds UTF-8 and UTF-16LE text at both byte alignments", () => {
     expect(containsBytesInWindow(Buffer.from("xxneedlexx"), matcher, true, true)).toBe(true);
-    expect(containsBytesInWindow(Buffer.concat([Buffer.from("xx"), Buffer.from("needle", "utf16le")]), matcher, true, true)).toBe(true);
-    expect(containsBytesInWindow(Buffer.concat([Buffer.from("x"), Buffer.from("needle", "utf16le")]), matcher, true, true)).toBe(true);
+    expect(
+      containsBytesInWindow(Buffer.concat([Buffer.from("xx"), Buffer.from("needle", "utf16le")]), matcher, true, true),
+    ).toBe(true);
+    expect(
+      containsBytesInWindow(Buffer.concat([Buffer.from("x"), Buffer.from("needle", "utf16le")]), matcher, true, true),
+    ).toBe(true);
     expect(containsBytesInWindow(Buffer.from("nothing here"), matcher, true, true)).toBe(false);
   });
 

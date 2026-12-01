@@ -6,7 +6,12 @@
 export type OptimizerModSource = "workshop" | "custom folder" | "data";
 
 export type OptimizerSkipReason =
-  "no-visual-assets" | "host-unavailable" | "cached-failure" | "data-folder" | "user-skipped" | "not-staged";
+  | "no-visual-assets"
+  | "host-unavailable"
+  | "cached-failure"
+  | "data-folder"
+  | "user-skipped"
+  | "not-staged";
 
 export interface OptimizerModRecord {
   keyKind?: "narrow (alias hit)" | "narrow (probed)" | "narrow (no other mods)" | "exact (probe unavailable)";

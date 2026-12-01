@@ -69,7 +69,7 @@ const options = (destination: "pack" | "memory" = "pack"): DBCloneSaveOptions =>
 const progressEvent = (requestId: string | null, stage: string, message: string, extra: object = {}) =>
   JSON.stringify({ requestId, stage, message, ...extra });
 
-const last = <T,>(items: T[]): T | undefined => items[items.length - 1];
+const last = <T>(items: T[]): T | undefined => items[items.length - 1];
 
 interface Run {
   result: Promise<DBCloneExecutionResult>;
@@ -174,7 +174,11 @@ describe("terminal progress order", () => {
 describe("failures", () => {
   it("reports a failed clone with its terminal message as the error stage", async () => {
     h.command.mockResolvedValue(
-      JSON.stringify({ status: "error", message: "Key collision: t_tables.key already contains 'b'", error: "Key collision: t_tables.key already contains 'b'" }),
+      JSON.stringify({
+        status: "error",
+        message: "Key collision: t_tables.key already contains 'b'",
+        error: "Key collision: t_tables.key already contains 'b'",
+      }),
     );
     const { result, reports } = run();
     expect(await result).toEqual({ ok: false, error: "Key collision: t_tables.key already contains 'b'" });
@@ -182,7 +186,9 @@ describe("failures", () => {
   });
 
   it("sends no terminal update when the result has no message", async () => {
-    h.command.mockResolvedValue(JSON.stringify({ status: "error", error: "Could not read selected pack: C:\\mods\\a.pack" }));
+    h.command.mockResolvedValue(
+      JSON.stringify({ status: "error", error: "Could not read selected pack: C:\\mods\\a.pack" }),
+    );
     const { result, reports } = run();
     expect(await result).toEqual({ ok: false, error: "Could not read selected pack: C:\\mods\\a.pack" });
     expect(reports).toEqual([]);
@@ -207,9 +213,18 @@ describe("failures", () => {
     freshAppData.currentGame = "wh3";
     freshAppData.gamesToGameFolderPaths.wh3 = appData.gamesToGameFolderPaths.wh3;
     const reports: DBDuplicationProgress[] = [];
-    const result = await fresh.executeDBDuplication("p", [selected.name], { [selected.name]: selected }, {}, {}, node(""), options(), {
-      report: (progress) => reports.push(progress),
-    });
+    const result = await fresh.executeDBDuplication(
+      "p",
+      [selected.name],
+      { [selected.name]: selected },
+      {},
+      {},
+      node(""),
+      options(),
+      {
+        report: (progress) => reports.push(progress),
+      },
+    );
     expect(result).toEqual({ ok: false, error: "DB duplication failed: The Rust backend is unavailable" });
     expect(reports).toEqual([{ stage: "error", message: "The Rust backend is unavailable" }]);
   });
@@ -255,7 +270,9 @@ describe("arguments", () => {
   });
 
   it("sends a null data folder and skips the loc cache when none is configured", async () => {
-    h.command.mockResolvedValue(JSON.stringify({ status: "error", error: "No data folder configured for current game" }));
+    h.command.mockResolvedValue(
+      JSON.stringify({ status: "error", error: "No data folder configured for current game" }),
+    );
     appData.gamesToGameFolderPaths.wh3 = { ...appData.gamesToGameFolderPaths.wh3, dataFolder: undefined };
     const { result } = run();
     expect(await result).toEqual({ ok: false, error: "No data folder configured for current game" });
@@ -352,7 +369,9 @@ describe("cancel", () => {
           h.emit!("db_clone_progress", progressEvent(id, "cloning", "Cloning t_tables", { current: 1, total: 2 }));
         }),
     );
-    h.cancel.mockImplementation(() => finish(JSON.stringify({ status: "canceled", message: "Canceled", error: "Canceled" })));
+    h.cancel.mockImplementation(() =>
+      finish(JSON.stringify({ status: "canceled", message: "Canceled", error: "Canceled" })),
+    );
     const { result, reports, cancel } = run();
     await commandCalled();
     expect(h.cancel).not.toHaveBeenCalled();
@@ -368,7 +387,11 @@ describe("cancel", () => {
 
   it("reports a cancel that arrives too late to stop the write as the TypeScript did", async () => {
     h.command.mockResolvedValue(
-      JSON.stringify({ status: "canceled", message: "Canceled after write started", error: "Canceled (too late to stop writing)" }),
+      JSON.stringify({
+        status: "canceled",
+        message: "Canceled after write started",
+        error: "Canceled (too late to stop writing)",
+      }),
     );
     const { result, reports } = run();
     expect(await result).toEqual({ ok: false, error: "Canceled (too late to stop writing)" });

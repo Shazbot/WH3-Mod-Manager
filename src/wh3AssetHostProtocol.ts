@@ -7,7 +7,12 @@ export const WH3_ASSET_HOST_MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const FRAME_HEADER_BYTES = 4;
 
 export type Wh3AssetHostProtocolErrorCode =
-  "EmptyFrame" | "FrameTooLarge" | "TruncatedFrame" | "InvalidUtf8" | "MalformedJson" | "InvalidJsonValue";
+  | "EmptyFrame"
+  | "FrameTooLarge"
+  | "TruncatedFrame"
+  | "InvalidUtf8"
+  | "MalformedJson"
+  | "InvalidJsonValue";
 
 export class Wh3AssetHostProtocolError extends Error {
   readonly code: Wh3AssetHostProtocolErrorCode;

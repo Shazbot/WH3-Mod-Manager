@@ -17,11 +17,13 @@ export {
   type RawPackWriteMetadata,
 } from "./types";
 export { packGames, packGameSupportsCompression, packGameToHeader, type PackGame } from "./gameContext";
+export { decompressPackedPayload, NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES } from "./compression";
 export {
-  decompressPackedPayload,
-  NATIVE_DECOMPRESS_SYNC_THRESHOLD_BYTES,
-} from "./compression";
-export { openNativePackReader, openNativePackReaderAsync, readPackIndexNative, type NativePackReader } from "./nativePackReader";
+  openNativePackReader,
+  openNativePackReaderAsync,
+  readPackIndexNative,
+  type NativePackReader,
+} from "./nativePackReader";
 export { getNativeBinding } from "../native/loader";
 export { UnsupportedPackCodecError } from "./compression";
 export {

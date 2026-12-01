@@ -161,7 +161,12 @@ async function buildHeadlessBundle(headlessStage) {
 
 async function stageWhmmNative(headlessStage) {
   const source = path.join(projectRoot, "native", "whmm-node-pkg", nativeFileName());
-  await copyFile(source, path.join(headlessStage, "native", path.basename(source)), "whmm native addon", "Run yarn build:native before packaging.");
+  await copyFile(
+    source,
+    path.join(headlessStage, "native", path.basename(source)),
+    "whmm native addon",
+    "Run yarn build:native before packaging.",
+  );
 }
 
 async function buildLauncher(buildDirectory, archInfo) {

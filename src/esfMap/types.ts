@@ -43,7 +43,13 @@ export interface EsfMapFaction {
 
 /** Relationship keys used by the extended campaign-map diplomacy table. */
 export type EsfMapDiplomacyKey =
-  "mil_ally" | "non_aggression" | "trade" | "war" | "vassals" | "mil_access" | "def_ally";
+  | "mil_ally"
+  | "non_aggression"
+  | "trade"
+  | "war"
+  | "vassals"
+  | "mil_access"
+  | "def_ally";
 
 /** Runtime asset-protocol URLs for the vanilla diplomacy option icons. */
 export type EsfMapDiplomacyIconUrls = Partial<Record<EsfMapDiplomacyKey | "peace" | "confederate", string>>;

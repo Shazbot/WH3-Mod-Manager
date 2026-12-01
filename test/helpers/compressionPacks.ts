@@ -46,7 +46,11 @@ export const benchEntries = (): TestPackEntry[] => [
   { name: "models/small.rigid_model_v2", data: textual(100 * 1024, 5) },
   { name: "sound/x.wem", data: textual(20 * 1024, 6) },
   { name: "none/y.nonext", data: textual(20 * 1024, 7) },
-  { name: "packed/z.txt", data: Buffer.concat([Buffer.from([0x04, 0x22, 0x4d, 0x18]), detRandom(15, 5000)]), compressed: true },
+  {
+    name: "packed/z.txt",
+    data: Buffer.concat([Buffer.from([0x04, 0x22, 0x4d, 0x18]), detRandom(15, 5000)]),
+    compressed: true,
+  },
   { name: "text/f.txt", data: textual(80 * 1024, 8) },
 ];
 
@@ -60,7 +64,11 @@ export const compressEntries = (): TestPackEntry[] => [
   { name: "models/good.rigid_model_v2", data: textual(300 * 1024, 4) },
   { name: "models/bad.rigid_model_v2", data: detRandom(23, 300 * 1024) },
   { name: "sound/x.wem", data: textual(20 * 1024, 6) },
-  { name: "packed/z.txt", data: Buffer.concat([Buffer.from([0x04, 0x22, 0x4d, 0x18]), detRandom(24, 5000)]), compressed: true },
+  {
+    name: "packed/z.txt",
+    data: Buffer.concat([Buffer.from([0x04, 0x22, 0x4d, 0x18]), detRandom(24, 5000)]),
+    compressed: true,
+  },
   { name: "text/f.txt", data: textual(80 * 1024, 8) },
   { name: "text/g.txt", data: textual(400 * 1024, 9) },
   { name: "models/good2.rigid_model_v2", data: textual(200 * 1024, 10) },

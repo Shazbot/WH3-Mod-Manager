@@ -176,36 +176,39 @@ const nativeAvailable = !!getNativeBinding();
 
 describe("automation cache service", () => {
   // The schema is zstd compressed: loading it needs the native addon.
-  it.skipIf(!nativeAvailable)("uses the default schema file identity in source tests and caps readers at eight", async () => {
-    const root = workspace();
-    const packPath = path.join(root, "default-schema.pack");
-    const tableName = "main_units_tables";
-    const versions = await getSchemaForGame("wh3");
-    const schema = versions[tableName][0];
-    expect(fs.existsSync(getSchemaFilePath("wh3"))).toBe(true);
-    await writeRawPack(
-      packPath,
-      [
-        {
-          name: `db\\${tableName}\\data__`,
-          buffer: serializeDbTable(schema, [], { version: schema.version }),
-        },
-      ],
-      metadata(),
-    );
-    const cache = makeService();
-    const scope = cache.beginRequest({ policy: new FilesystemPolicy({ readRoots: [root] }) });
-    try {
-      const first = await scope.getReadonlyTable(packPath, `db\\${tableName}\\data__`);
-      const second = await scope.getReadonlyTable(packPath, `db\\${tableName}\\data__`);
-      expect(first?.schema.version).toBe(schema.version);
-      expect(second?.rows).toEqual([]);
-      expect(cache.stats().hits.typedTables).toBe(1);
-    } finally {
-      scope.close();
-    }
-    expect(() => createAutomationCacheService({ maxReaders: 9 })).toThrow(RangeError);
-  });
+  it.skipIf(!nativeAvailable)(
+    "uses the default schema file identity in source tests and caps readers at eight",
+    async () => {
+      const root = workspace();
+      const packPath = path.join(root, "default-schema.pack");
+      const tableName = "main_units_tables";
+      const versions = await getSchemaForGame("wh3");
+      const schema = versions[tableName][0];
+      expect(fs.existsSync(getSchemaFilePath("wh3"))).toBe(true);
+      await writeRawPack(
+        packPath,
+        [
+          {
+            name: `db\\${tableName}\\data__`,
+            buffer: serializeDbTable(schema, [], { version: schema.version }),
+          },
+        ],
+        metadata(),
+      );
+      const cache = makeService();
+      const scope = cache.beginRequest({ policy: new FilesystemPolicy({ readRoots: [root] }) });
+      try {
+        const first = await scope.getReadonlyTable(packPath, `db\\${tableName}\\data__`);
+        const second = await scope.getReadonlyTable(packPath, `db\\${tableName}\\data__`);
+        expect(first?.schema.version).toBe(schema.version);
+        expect(second?.rows).toEqual([]);
+        expect(cache.stats().hits.typedTables).toBe(1);
+      } finally {
+        scope.close();
+      }
+      expect(() => createAutomationCacheService({ maxReaders: 9 })).toThrow(RangeError);
+    },
+  );
 
   it("shares request-scoped pack indexes and bypasses source payload bytes", async () => {
     const root = workspace();
@@ -301,40 +304,43 @@ describe("automation cache service", () => {
     }
   });
 
-  it.skipIf(!nativeAvailable)("returns immutable typed rows and persists a cold request as a one-table cache", async () => {
-    const root = workspace();
-    const packPath = path.join(root, "db.pack");
-    const cacheDir = path.join(root, "cache");
-    await writeDbPack(packPath, undefined, [
-      ["probe", 84],
-      ["second", 9],
-    ]);
-    const cache = makeService({ cacheDir, memoryMiB: 32, schemaFingerprint: "fixture-schema-v1" });
-    const context = makeContext(root, cache);
-    await cache.validateConfiguredPaths(context.policy);
-    const scope = cache.beginRequest({ policy: context.policy, schemaProvider, useTypedCache: true });
-    try {
-      const table = await scope.getReadonlyTable(packPath, "db\\sample_tables\\data__");
-      expect(table?.rows).toEqual([
-        { key: "probe", count: 84 },
-        { key: "second", count: 9 },
+  it.skipIf(!nativeAvailable)(
+    "returns immutable typed rows and persists a cold request as a one-table cache",
+    async () => {
+      const root = workspace();
+      const packPath = path.join(root, "db.pack");
+      const cacheDir = path.join(root, "cache");
+      await writeDbPack(packPath, undefined, [
+        ["probe", 84],
+        ["second", 9],
       ]);
-      expect(Object.isFrozen(table)).toBe(true);
-      expect(Object.isFrozen(table?.rows)).toBe(true);
-      expect(Object.isFrozen(table?.rows[0])).toBe(true);
-      expect(() => {
-        (table!.rows[0] as Record<string, unknown>).count = 1;
-      }).toThrow();
-    } finally {
-      scope.close();
-    }
+      const cache = makeService({ cacheDir, memoryMiB: 32, schemaFingerprint: "fixture-schema-v1" });
+      const context = makeContext(root, cache);
+      await cache.validateConfiguredPaths(context.policy);
+      const scope = cache.beginRequest({ policy: context.policy, schemaProvider, useTypedCache: true });
+      try {
+        const table = await scope.getReadonlyTable(packPath, "db\\sample_tables\\data__");
+        expect(table?.rows).toEqual([
+          { key: "probe", count: 84 },
+          { key: "second", count: 9 },
+        ]);
+        expect(Object.isFrozen(table)).toBe(true);
+        expect(Object.isFrozen(table?.rows)).toBe(true);
+        expect(Object.isFrozen(table?.rows[0])).toBe(true);
+        expect(() => {
+          (table!.rows[0] as Record<string, unknown>).count = 1;
+        }).toThrow();
+      } finally {
+        scope.close();
+      }
 
-    const cacheFiles = filesUnder(path.join(cacheDir, "headless", "db"));
-    expect(cacheFiles).toHaveLength(1);
-    const reader = openVanillaDbCache(createFileSource(cacheFiles[0]))!;
-    expect(reader.listTablePaths()).toEqual(["db\\sample_tables\\data__"]);
-    reader.close();
-  });
+      const cacheFiles = filesUnder(path.join(cacheDir, "headless", "db"));
+      expect(cacheFiles).toHaveLength(1);
+      const reader = openVanillaDbCache(createFileSource(cacheFiles[0]))!;
+      expect(reader.listTablePaths()).toEqual(["db\\sample_tables\\data__"]);
+      reader.close();
+    },
+  );
 
   it("does not retain one table whose conservative logical estimate exceeds the configured budget", async () => {
     const root = workspace();
@@ -410,44 +416,47 @@ describe("automation cache service", () => {
     expect(fs.existsSync(cacheDir)).toBe(false);
   });
 
-  it.skipIf(!nativeAvailable)("persists managed raw LOC with an identity stamp and reopens it in a fresh service", async () => {
-    const root = workspace();
-    const packPath = path.join(root, "local.pack");
-    const cacheDir = path.join(root, "cache");
-    await writeRawPack(
-      packPath,
-      [{ name: "text\\names.loc", buffer: locPayload([["key", "cached text"]]) }],
-      metadata(),
-    );
-    const policy = new FilesystemPolicy({ readRoots: [root], writeRoots: [root] });
-    const firstService = makeService({ cacheDir });
-    const firstScope = firstService.beginRequest({ policy });
-    try {
-      const lease = await firstScope.getVanillaRawLoc([packPath]);
-      expect(lease?.lookup.getRaw("key")?.rawText).toBe("cached text");
-      lease?.release();
-    } finally {
-      firstScope.close();
-    }
-    expect(firstService.stats().persistentWrites).toBe(1);
-    const managedLocFiles = filesUnder(path.join(cacheDir, "headless", "loc"));
-    expect(managedLocFiles).toHaveLength(2);
-    expect(managedLocFiles.some((file) => file.endsWith(".id"))).toBe(true);
+  it.skipIf(!nativeAvailable)(
+    "persists managed raw LOC with an identity stamp and reopens it in a fresh service",
+    async () => {
+      const root = workspace();
+      const packPath = path.join(root, "local.pack");
+      const cacheDir = path.join(root, "cache");
+      await writeRawPack(
+        packPath,
+        [{ name: "text\\names.loc", buffer: locPayload([["key", "cached text"]]) }],
+        metadata(),
+      );
+      const policy = new FilesystemPolicy({ readRoots: [root], writeRoots: [root] });
+      const firstService = makeService({ cacheDir });
+      const firstScope = firstService.beginRequest({ policy });
+      try {
+        const lease = await firstScope.getVanillaRawLoc([packPath]);
+        expect(lease?.lookup.getRaw("key")?.rawText).toBe("cached text");
+        lease?.release();
+      } finally {
+        firstScope.close();
+      }
+      expect(firstService.stats().persistentWrites).toBe(1);
+      const managedLocFiles = filesUnder(path.join(cacheDir, "headless", "loc"));
+      expect(managedLocFiles).toHaveLength(2);
+      expect(managedLocFiles.some((file) => file.endsWith(".id"))).toBe(true);
 
-    await firstService.close();
-    services.splice(services.indexOf(firstService), 1);
-    const secondService = makeService({ cacheDir });
-    const secondScope = secondService.beginRequest({ policy });
-    try {
-      const lease = await secondScope.getVanillaRawLoc([packPath]);
-      expect(lease?.lookup.getRaw("key")?.rawText).toBe("cached text");
-      lease?.release();
-    } finally {
-      secondScope.close();
-    }
-    expect(secondService.stats().hits.locReaders).toBe(1);
-    expect(secondService.stats().persistentWrites).toBe(0);
-  });
+      await firstService.close();
+      services.splice(services.indexOf(firstService), 1);
+      const secondService = makeService({ cacheDir });
+      const secondScope = secondService.beginRequest({ policy });
+      try {
+        const lease = await secondScope.getVanillaRawLoc([packPath]);
+        expect(lease?.lookup.getRaw("key")?.rawText).toBe("cached text");
+        lease?.release();
+      } finally {
+        secondScope.close();
+      }
+      expect(secondService.stats().hits.locReaders).toBe(1);
+      expect(secondService.stats().persistentWrites).toBe(0);
+    },
+  );
 
   it("uses only exact, strong GUI DB caches and falls back for unproven, corrupt, v3, or missing tables", async () => {
     const root = workspace();
@@ -654,150 +663,163 @@ describe("automation cache service", () => {
     expect(cache.stats().entries.typedTables).toBe(3);
   });
 
-  it.skipIf(!nativeAvailable)("reopens a managed table cache when the pack stores its path with forward slashes", async () => {
-    const root = workspace();
-    const packPath = path.join(root, "slash-path.pack");
-    const cacheDir = path.join(root, "cache");
-    await writeRawPack(packPath, [{ name: "db/sample_tables/data__", buffer: dbPayload() }], metadata());
-    const policy = new FilesystemPolicy({ readRoots: [root], writeRoots: [root] });
-    const first = makeService({ cacheDir, schemaFingerprint: "fixture-schema-v1" });
-    const firstScope = first.beginRequest({ policy, schemaProvider });
-    try {
-      expect((await firstScope.getReadonlyTable(packPath, "DB\\SAMPLE_TABLES\\DATA__"))?.rows).toEqual([
-        { key: "probe", count: 84 },
-      ]);
-    } finally {
-      firstScope.close();
-    }
-    await first.close();
-    services.splice(services.indexOf(first), 1);
+  it.skipIf(!nativeAvailable)(
+    "reopens a managed table cache when the pack stores its path with forward slashes",
+    async () => {
+      const root = workspace();
+      const packPath = path.join(root, "slash-path.pack");
+      const cacheDir = path.join(root, "cache");
+      await writeRawPack(packPath, [{ name: "db/sample_tables/data__", buffer: dbPayload() }], metadata());
+      const policy = new FilesystemPolicy({ readRoots: [root], writeRoots: [root] });
+      const first = makeService({ cacheDir, schemaFingerprint: "fixture-schema-v1" });
+      const firstScope = first.beginRequest({ policy, schemaProvider });
+      try {
+        expect((await firstScope.getReadonlyTable(packPath, "DB\\SAMPLE_TABLES\\DATA__"))?.rows).toEqual([
+          { key: "probe", count: 84 },
+        ]);
+      } finally {
+        firstScope.close();
+      }
+      await first.close();
+      services.splice(services.indexOf(first), 1);
 
-    const second = makeService({ cacheDir, schemaFingerprint: "fixture-schema-v1" });
-    const secondScope = second.beginRequest({ policy, schemaProvider });
-    try {
-      expect((await secondScope.getReadonlyTable(packPath, "db\\sample_tables\\data__"))?.rows).toEqual([
-        { key: "probe", count: 84 },
-      ]);
-    } finally {
-      secondScope.close();
-    }
-    expect(second.stats().hits.typedTables).toBe(1);
-    expect(second.stats().sourceFallbacks).toBe(0);
-  });
+      const second = makeService({ cacheDir, schemaFingerprint: "fixture-schema-v1" });
+      const secondScope = second.beginRequest({ policy, schemaProvider });
+      try {
+        expect((await secondScope.getReadonlyTable(packPath, "db\\sample_tables\\data__"))?.rows).toEqual([
+          { key: "probe", count: 84 },
+        ]);
+      } finally {
+        secondScope.close();
+      }
+      expect(second.stats().hits.typedTables).toBe(1);
+      expect(second.stats().sourceFallbacks).toBe(0);
+    },
+  );
 
-  it.skipIf(!nativeAvailable)("uses per-file LOC views without a DB schema and exposes exact raw provenance under a pinned lease", async () => {
-    const root = workspace();
-    const firstPack = path.join(root, "local_a.pack");
-    const secondPack = path.join(root, "local_b.pack");
-    await writeRawPack(
-      firstPack,
-      [
-        {
-          name: "text\\first.loc",
-          buffer: locPayload([
-            ["same", "first"],
-            ["blank", ""],
-          ]),
-        },
-      ],
-      metadata(),
-    );
-    await writeRawPack(secondPack, [{ name: "text\\second.loc", buffer: locPayload([["same", "last"]]) }], metadata());
-    const cache = makeService({ maxReaders: 1, memoryMiB: 16 });
-    const scope = cache.beginRequest({ policy: new FilesystemPolicy({ readRoots: [root] }) });
-    try {
-      const view = await scope.getReadonlyTable(firstPack, "text\\first.loc");
-      expect(view?.isLoc).toBe(true);
-      expect(view?.rows).toContainEqual({ key: "same", text: "first", tooltip: false });
-      const lease = await scope.getVanillaRawLoc([firstPack]);
-      expect(lease?.lookup.getRaw("same")).toMatchObject({
-        rawText: "first",
-        packPath: fs.realpathSync(firstPack),
-        filePath: "text\\first.loc",
-        rowIndex: 0,
-      });
-      expect(lease?.lookup.getRaw("blank")?.rawText).toBe("");
-      expect(lease?.lookup.getRaw("missing")).toBeUndefined();
-      const secondWhilePinned = await scope.getVanillaRawLoc([secondPack]);
-      expect(secondWhilePinned).toBeUndefined();
+  it.skipIf(!nativeAvailable)(
+    "uses per-file LOC views without a DB schema and exposes exact raw provenance under a pinned lease",
+    async () => {
+      const root = workspace();
+      const firstPack = path.join(root, "local_a.pack");
+      const secondPack = path.join(root, "local_b.pack");
+      await writeRawPack(
+        firstPack,
+        [
+          {
+            name: "text\\first.loc",
+            buffer: locPayload([
+              ["same", "first"],
+              ["blank", ""],
+            ]),
+          },
+        ],
+        metadata(),
+      );
+      await writeRawPack(
+        secondPack,
+        [{ name: "text\\second.loc", buffer: locPayload([["same", "last"]]) }],
+        metadata(),
+      );
+      const cache = makeService({ maxReaders: 1, memoryMiB: 16 });
+      const scope = cache.beginRequest({ policy: new FilesystemPolicy({ readRoots: [root] }) });
+      try {
+        const view = await scope.getReadonlyTable(firstPack, "text\\first.loc");
+        expect(view?.isLoc).toBe(true);
+        expect(view?.rows).toContainEqual({ key: "same", text: "first", tooltip: false });
+        const lease = await scope.getVanillaRawLoc([firstPack]);
+        expect(lease?.lookup.getRaw("same")).toMatchObject({
+          rawText: "first",
+          packPath: fs.realpathSync(firstPack),
+          filePath: "text\\first.loc",
+          rowIndex: 0,
+        });
+        expect(lease?.lookup.getRaw("blank")?.rawText).toBe("");
+        expect(lease?.lookup.getRaw("missing")).toBeUndefined();
+        const secondWhilePinned = await scope.getVanillaRawLoc([secondPack]);
+        expect(secondWhilePinned).toBeUndefined();
+        expect(cache.stats().readerCount).toBe(1);
+        lease?.release();
+        const secondAfterRelease = await scope.getVanillaRawLoc([secondPack]);
+        expect(secondAfterRelease?.lookup.getRaw("same")?.rawText).toBe("last");
+        secondAfterRelease?.release();
+      } finally {
+        scope.close();
+      }
       expect(cache.stats().readerCount).toBe(1);
-      lease?.release();
-      const secondAfterRelease = await scope.getVanillaRawLoc([secondPack]);
-      expect(secondAfterRelease?.lookup.getRaw("same")?.rawText).toBe("last");
-      secondAfterRelease?.release();
-    } finally {
-      scope.close();
-    }
-    expect(cache.stats().readerCount).toBe(1);
-    await cache.close();
-    expect(cache.stats().readerCount).toBe(0);
-  });
+      await cache.close();
+      expect(cache.stats().readerCount).toBe(0);
+    },
+  );
 
-  it.skipIf(!nativeAvailable)("normalizes away no-LOC packs for GUI LOC cache reuse, then includes them when they gain LOC files", async () => {
-    const root = workspace();
-    const dbPack = path.join(root, "db.pack");
-    const locPack = path.join(root, "local_en.pack");
-    const guiDir = path.join(root, "gui-cache");
-    fs.mkdirSync(guiDir);
-    await writeRawPack(dbPack, [{ name: "db\\sample_tables\\data__", buffer: dbPayload() }], metadata());
-    await writeRawPack(
-      locPack,
-      [{ name: "text\\names.loc", buffer: locPayload([["shared", "from local"]]) }],
-      metadata(),
-    );
+  it.skipIf(!nativeAvailable)(
+    "normalizes away no-LOC packs for GUI LOC cache reuse, then includes them when they gain LOC files",
+    async () => {
+      const root = workspace();
+      const dbPack = path.join(root, "db.pack");
+      const locPack = path.join(root, "local_en.pack");
+      const guiDir = path.join(root, "gui-cache");
+      fs.mkdirSync(guiDir);
+      await writeRawPack(dbPack, [{ name: "db\\sample_tables\\data__", buffer: dbPayload() }], metadata());
+      await writeRawPack(
+        locPack,
+        [{ name: "text\\names.loc", buffer: locPayload([["shared", "from local"]]) }],
+        metadata(),
+      );
 
-    const guiPackSet = indexExactVanillaLocPackSet([locPack], "wh3", "gui");
-    const guiBytes = await buildVanillaLocCacheBytesNative(requireNativeBinding("cacheService test"), guiPackSet);
-    const guiFile = getVanillaLocCacheFilePath(guiDir, "wh3", [locPack]);
-    fs.writeFileSync(guiFile, guiBytes);
-    fs.writeFileSync(
-      `${guiFile}.id`,
-      JSON.stringify({
-        identity: getVanillaLocCacheIdentity("wh3", [locPack]),
-        sourceFormat: VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT,
-        decoderRevision: VANILLA_LOC_CACHE_DECODER_REVISION,
-        orderFingerprint: guiPackSet.orderFingerprint,
-        contentSha256: crypto.createHash("sha256").update(guiBytes).digest("hex"),
-      }),
-    );
+      const guiPackSet = indexExactVanillaLocPackSet([locPack], "wh3", "gui");
+      const guiBytes = await buildVanillaLocCacheBytesNative(requireNativeBinding("cacheService test"), guiPackSet);
+      const guiFile = getVanillaLocCacheFilePath(guiDir, "wh3", [locPack]);
+      fs.writeFileSync(guiFile, guiBytes);
+      fs.writeFileSync(
+        `${guiFile}.id`,
+        JSON.stringify({
+          identity: getVanillaLocCacheIdentity("wh3", [locPack]),
+          sourceFormat: VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT,
+          decoderRevision: VANILLA_LOC_CACHE_DECODER_REVISION,
+          orderFingerprint: guiPackSet.orderFingerprint,
+          contentSha256: crypto.createHash("sha256").update(guiBytes).digest("hex"),
+        }),
+      );
 
-    const cache = makeService({ whmmCacheDir: guiDir });
-    const policy = new FilesystemPolicy({ readRoots: [root] });
-    const first = cache.beginRequest({ policy });
-    try {
-      const lease = await first.getVanillaRawLoc([dbPack, locPack]);
-      expect(lease?.lookup.getRaw("shared")?.rawText).toBe("from local");
-      lease?.release();
-    } finally {
-      first.close();
-    }
-    expect(cache.stats().hits.locReaders).toBe(1);
+      const cache = makeService({ whmmCacheDir: guiDir });
+      const policy = new FilesystemPolicy({ readRoots: [root] });
+      const first = cache.beginRequest({ policy });
+      try {
+        const lease = await first.getVanillaRawLoc([dbPack, locPack]);
+        expect(lease?.lookup.getRaw("shared")?.rawText).toBe("from local");
+        lease?.release();
+      } finally {
+        first.close();
+      }
+      expect(cache.stats().hits.locReaders).toBe(1);
 
-    await writeRawPack(
-      dbPack,
-      [
-        { name: "db\\sample_tables\\data__", buffer: dbPayload() },
-        {
-          name: "text\\db_names.loc",
-          buffer: locPayload([
-            ["db_only", "from db"],
-            ["shared", "from db"],
-          ]),
-        },
-      ],
-      metadata(),
-    );
-    const second = cache.beginRequest({ policy });
-    try {
-      const lease = await second.getVanillaRawLoc([dbPack, locPack]);
-      expect(lease?.lookup.getRaw("db_only")?.rawText).toBe("from db");
-      expect(lease?.lookup.getRaw("shared")?.rawText).toBe("from local");
-      lease?.release();
-    } finally {
-      second.close();
-    }
-    expect(cache.stats().misses.locReaders).toBe(2);
-  });
+      await writeRawPack(
+        dbPack,
+        [
+          { name: "db\\sample_tables\\data__", buffer: dbPayload() },
+          {
+            name: "text\\db_names.loc",
+            buffer: locPayload([
+              ["db_only", "from db"],
+              ["shared", "from db"],
+            ]),
+          },
+        ],
+        metadata(),
+      );
+      const second = cache.beginRequest({ policy });
+      try {
+        const lease = await second.getVanillaRawLoc([dbPack, locPack]);
+        expect(lease?.lookup.getRaw("db_only")?.rawText).toBe("from db");
+        expect(lease?.lookup.getRaw("shared")?.rawText).toBe("from local");
+        lease?.release();
+      } finally {
+        second.close();
+      }
+      expect(cache.stats().misses.locReaders).toBe(2);
+    },
+  );
 
   it.skipIf(!nativeAvailable)("keeps cache writes inside write roots and warns once when they are denied", async () => {
     const root = workspace();
@@ -1009,47 +1031,50 @@ describe("automation cache service", () => {
     }
   });
 
-  it.skipIf(!nativeAvailable)("propagates cancellation from LOC enumeration and releases its reader lease", async () => {
-    const root = workspace();
-    const packPath = path.join(root, "local.pack");
-    await writeRawPack(
-      packPath,
-      [
-        {
-          name: "text\\many.loc",
-          buffer: locPayload(Array.from({ length: 700 }, (_, index) => [`key_${index}`, `value_${index}`])),
-        },
-      ],
-      metadata(),
-    );
-    const cache = makeService();
-    const controller = new AbortController();
-    const scope = cache.beginRequest({
-      policy: new FilesystemPolicy({ readRoots: [root], signal: controller.signal }),
-      signal: controller.signal,
-    });
-    try {
-      const lease = await scope.getVanillaRawLoc([packPath]);
-      expect(lease).toBeDefined();
-      const visited: string[] = [];
-      await lease!.lookup.forEachEntry(async (key) => {
-        await Promise.resolve();
-        visited.push(key);
+  it.skipIf(!nativeAvailable)(
+    "propagates cancellation from LOC enumeration and releases its reader lease",
+    async () => {
+      const root = workspace();
+      const packPath = path.join(root, "local.pack");
+      await writeRawPack(
+        packPath,
+        [
+          {
+            name: "text\\many.loc",
+            buffer: locPayload(Array.from({ length: 700 }, (_, index) => [`key_${index}`, `value_${index}`])),
+          },
+        ],
+        metadata(),
+      );
+      const cache = makeService();
+      const controller = new AbortController();
+      const scope = cache.beginRequest({
+        policy: new FilesystemPolicy({ readRoots: [root], signal: controller.signal }),
+        signal: controller.signal,
       });
-      expect(visited).toHaveLength(700);
-      await expect(
-        lease!.lookup.forEachEntry(() => {
-          controller.abort();
-        }),
-      ).rejects.toMatchObject({ code: "CANCELLED" });
-      lease!.release();
-    } finally {
-      scope.close();
-    }
-    expect(cache.stats().readerCount).toBe(1);
-    await cache.close();
-    expect(cache.stats().readerCount).toBe(0);
-  });
+      try {
+        const lease = await scope.getVanillaRawLoc([packPath]);
+        expect(lease).toBeDefined();
+        const visited: string[] = [];
+        await lease!.lookup.forEachEntry(async (key) => {
+          await Promise.resolve();
+          visited.push(key);
+        });
+        expect(visited).toHaveLength(700);
+        await expect(
+          lease!.lookup.forEachEntry(() => {
+            controller.abort();
+          }),
+        ).rejects.toMatchObject({ code: "CANCELLED" });
+        lease!.release();
+      } finally {
+        scope.close();
+      }
+      expect(cache.stats().readerCount).toBe(1);
+      await cache.close();
+      expect(cache.stats().readerCount).toBe(0);
+    },
+  );
 
   it("does not create managed cache files when a request is already cancelled", async () => {
     const root = workspace();

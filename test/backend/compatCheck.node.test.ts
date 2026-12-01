@@ -88,7 +88,11 @@ describe("buildCompatCheckArgs", () => {
 describe("createCompatProgressListener", () => {
   it("ignores other events and other requests, and maps the payload", () => {
     const out: PackCollisionsCheckProgressData[] = [];
-    const listener = createCompatProgressListener("req", (p) => out.push(p), () => 1000);
+    const listener = createCompatProgressListener(
+      "req",
+      (p) => out.push(p),
+      () => 1000,
+    );
     listener("dev_ticker", progress("req", 0, 5, "MissingKeys"));
     listener("compat_progress", progress("other", 0, 5, "MissingKeys"));
     listener("compat_progress", progress(null, 0, 5, "MissingKeys"));
@@ -103,7 +107,11 @@ describe("createCompatProgressListener", () => {
   it("throttles to 50 ms but always passes stage boundaries and the final update", () => {
     const out: PackCollisionsCheckProgressData[] = [];
     let now = 1000;
-    const listener = createCompatProgressListener("req", (p) => out.push(p), () => now);
+    const listener = createCompatProgressListener(
+      "req",
+      (p) => out.push(p),
+      () => now,
+    );
     listener("compat_progress", progress("req", 0, 9, "MissingKeys")); // first: a stage boundary
     now += 10;
     listener("compat_progress", progress("req", 1, 9, "MissingKeys")); // too soon

@@ -4260,7 +4260,8 @@ export class UnitPainterSession {
 
     while (this.uvMaskCacheBytes + mask.byteSize > MAX_UV_MASK_CACHE_BYTES && this.uvMaskCacheLru.size > 0) {
       const oldest = this.uvMaskCacheLru.entries().next().value as
-        [number, { owner: Map<string, CachedUvMask>; key: string; mask: UvIslandMask }] | undefined;
+        | [number, { owner: Map<string, CachedUvMask>; key: string; mask: UvIslandMask }]
+        | undefined;
       if (!oldest) break;
       const [cacheId, entry] = oldest;
       this.uvMaskCacheLru.delete(cacheId);

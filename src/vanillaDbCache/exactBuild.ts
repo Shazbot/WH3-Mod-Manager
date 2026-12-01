@@ -63,7 +63,8 @@ export const buildVanillaDbCacheExactNative = async (
   const built = JSON.parse(result.metaJson) as Pick<VanillaDbCacheMeta, "payloadBytes" | "pool" | "tables">;
   if (describeEntry) {
     const pathByName = new Map(entries.map((entry) => [entry.name, describeEntry(entry).path]));
-    for (const table of built.tables) table.packedFilePath = pathByName.get(table.packedFilePath) ?? table.packedFilePath;
+    for (const table of built.tables)
+      table.packedFilePath = pathByName.get(table.packedFilePath) ?? table.packedFilePath;
     for (const item of result.skipped) item.packedFilePath = pathByName.get(item.packedFilePath) ?? item.packedFilePath;
   }
   const meta = createVanillaDbCacheMeta(identity, built);

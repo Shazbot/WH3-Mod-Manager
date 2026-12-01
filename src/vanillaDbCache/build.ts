@@ -37,10 +37,7 @@ export const createVanillaDbCacheMeta = (
 };
 
 /** Frames a payload: header, gzipped metadata block, then the payload sections in order. */
-export const assembleVanillaDbCacheBytes = (
-  meta: VanillaDbCacheMeta,
-  sections: readonly Uint8Array[],
-): Uint8Array => {
+export const assembleVanillaDbCacheBytes = (meta: VanillaDbCacheMeta, sections: readonly Uint8Array[]): Uint8Array => {
   const metaJson = encodeVanillaDbCacheMetaBlock(meta);
   const header = encodeVanillaDbCacheHeader(metaJson.length);
   const payloadBytes = sections.reduce((total, section) => total + section.length, 0);

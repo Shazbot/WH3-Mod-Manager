@@ -21,7 +21,13 @@ import type { AncillariesTableRows } from "./types";
 export const LOC_TABLE = "__loc__";
 
 export type AncillariesRowOrigin =
-  "newAncillary" | "editAncillary" | "addEffect" | "editEffect" | "newType" | "clone" | "manual";
+  | "newAncillary"
+  | "editAncillary"
+  | "addEffect"
+  | "editEffect"
+  | "newType"
+  | "clone"
+  | "manual";
 
 export interface AncillariesNewRow {
   /** Stable across both views, so a grid edit and a panel edit address the same row. */

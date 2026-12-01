@@ -59,8 +59,7 @@ export const s8 = (s: string) => {
 export const opt = (s: string | null) => (s === null ? Buffer.from([0]) : Buffer.concat([Buffer.from([1]), s8(s)]));
 /** StringU16 from UTF-16 code units (a string, or raw units for lone surrogates). */
 export const s16 = (value: string | number[]) => {
-  const units =
-    typeof value === "string" ? Array.from({ length: value.length }, (_, i) => value.charCodeAt(i)) : value;
+  const units = typeof value === "string" ? Array.from({ length: value.length }, (_, i) => value.charCodeAt(i)) : value;
   return Buffer.concat([u16(units.length), ...units.map(u16)]);
 };
 export const bool = (v: boolean) => Buffer.from([v ? 1 : 0]);

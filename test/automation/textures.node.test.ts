@@ -368,36 +368,39 @@ describe("DDS texture inventory", () => {
   });
 
   // Payload decompression needs the native addon.
-  it.skipIf(!getNativeBinding())("decompresses through the existing codec and preserves known invalid-payload sizes", async () => {
-    const packPath = path.join(root, "inventory-compressed.pack");
-    const valid = dds();
-    const invalid = Buffer.from("invalid DDS");
-    await writeRawPack(
-      packPath,
-      [
-        { name: "textures\\valid.dds", buffer: zstdCompressSync(valid), is_compressed: true },
-        { name: "textures\\invalid.dds", buffer: zstdCompressSync(invalid), is_compressed: true },
-      ],
-      metadata,
-    );
-    expect(await executeAutomationRequest({ operation: "pack_textures", packPath })).toMatchObject({
-      ok: true,
-      data: {
-        complete: false,
-        totals: {
-          files: 2,
-          logicalBytes: valid.length + invalid.length,
-          unknownLogicalSizes: 0,
-          unknownEstimates: 1,
-          estimatedDdsPayloadBytes: 40,
-        },
-        files: [
-          { status: "invalid", logicalSize: invalid.length },
-          { compressed: true, complete: true, logicalSize: valid.length },
+  it.skipIf(!getNativeBinding())(
+    "decompresses through the existing codec and preserves known invalid-payload sizes",
+    async () => {
+      const packPath = path.join(root, "inventory-compressed.pack");
+      const valid = dds();
+      const invalid = Buffer.from("invalid DDS");
+      await writeRawPack(
+        packPath,
+        [
+          { name: "textures\\valid.dds", buffer: zstdCompressSync(valid), is_compressed: true },
+          { name: "textures\\invalid.dds", buffer: zstdCompressSync(invalid), is_compressed: true },
         ],
-      },
-    });
-  });
+        metadata,
+      );
+      expect(await executeAutomationRequest({ operation: "pack_textures", packPath })).toMatchObject({
+        ok: true,
+        data: {
+          complete: false,
+          totals: {
+            files: 2,
+            logicalBytes: valid.length + invalid.length,
+            unknownLogicalSizes: 0,
+            unknownEstimates: 1,
+            estimatedDdsPayloadBytes: 40,
+          },
+          files: [
+            { status: "invalid", logicalSize: invalid.length },
+            { compressed: true, complete: true, logicalSize: valid.length },
+          ],
+        },
+      });
+    },
+  );
 
   it("includes volume depth in dimensions and power-of-two classification", async () => {
     const volume = Buffer.concat([dds(4, 4, 1), Buffer.alloc(16)]);

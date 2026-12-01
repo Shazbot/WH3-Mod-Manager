@@ -36,7 +36,8 @@ export const toComparable = (t: ParsedDbTable) => ({
 
 /** Strict deep equality (Object.is for numbers, so -0 differs from 0). Returns the first differing path. */
 export const firstDifference = (a: unknown, b: unknown, path = "$"): string | undefined => {
-  if (typeof a === "number" || typeof b === "number") return Object.is(a, b) ? undefined : `${path}: ${String(a)} vs ${String(b)}`;
+  if (typeof a === "number" || typeof b === "number")
+    return Object.is(a, b) ? undefined : `${path}: ${String(a)} vs ${String(b)}`;
   if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
     return a === b ? undefined : `${path}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`;
   }
@@ -44,7 +45,8 @@ export const firstDifference = (a: unknown, b: unknown, path = "$"): string | un
   const ao = a as Record<string, unknown>;
   const bo = b as Record<string, unknown>;
   const keys = new Set([...Object.keys(ao), ...Object.keys(bo)]);
-  if (Array.isArray(a) && (a as unknown[]).length !== (b as unknown[]).length) return `${path}: length ${(a as unknown[]).length} vs ${(b as unknown[]).length}`;
+  if (Array.isArray(a) && (a as unknown[]).length !== (b as unknown[]).length)
+    return `${path}: length ${(a as unknown[]).length} vs ${(b as unknown[]).length}`;
   for (const key of keys) {
     if (!(key in ao) || !(key in bo)) return `${path}.${key}: present on one side only`;
     const diff = firstDifference(ao[key], bo[key], `${path}.${key}`);

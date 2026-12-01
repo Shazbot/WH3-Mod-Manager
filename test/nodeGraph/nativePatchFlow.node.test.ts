@@ -369,7 +369,9 @@ describe("Native Patch flow node", () => {
       });
     // Terminal contributions skip Save Changes, so the node itself has to refuse.
     const refused = await patch({
-      handles: { mappings: { base: [{ file: "db\\main_units_tables\\partial", pack: "mod.pack", reason: "Truncated" }] } },
+      handles: {
+        mappings: { base: [{ file: "db\\main_units_tables\\partial", pack: "mod.pack", reason: "Truncated" }] },
+      },
     });
     expect(refused).toMatchObject({
       success: false,

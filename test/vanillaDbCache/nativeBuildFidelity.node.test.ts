@@ -6,7 +6,10 @@ import { getNativeBinding } from "../../src/native/loader";
 import { readPackIndex } from "../../src/packCore";
 import { getSchemaFilePath } from "../../src/schema";
 import { buildVanillaDbCacheExactNative, selectVanillaDbTableEntries } from "../../src/vanillaDbCache/exactBuild";
-import { VANILLA_DB_CACHE_DECODER_REVISION, VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT } from "../../src/vanillaDbCache/format";
+import {
+  VANILLA_DB_CACHE_DECODER_REVISION,
+  VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
+} from "../../src/vanillaDbCache/format";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import { indexExactVanillaLocPackSet } from "../../src/vanillaLocCache/exactSource";
 import { buildVanillaLocCacheBytesNative } from "../../src/vanillaLocCache/nativeBuild";

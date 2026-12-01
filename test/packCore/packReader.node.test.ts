@@ -6,7 +6,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { openNativePackReader, readPackIndexNative } from "../../src/packCore/nativePackReader";
 import { readPackIndex, readPayload, readRawPayload } from "../../src/packCore/packFile";
-import { packGameSupportsCompression, packGameToHeader, packGames, type PackGame } from "../../src/packCore/gameContext";
+import {
+  packGameSupportsCompression,
+  packGameToHeader,
+  packGames,
+  type PackGame,
+} from "../../src/packCore/gameContext";
 import type { CorePack } from "../../src/packCore/types";
 import { lz4CompressFrame } from "../helpers/lz4Frame";
 
@@ -41,7 +46,13 @@ interface BuildOptions {
 const bytes = (value: Buffer | string) => (typeof value === "string" ? Buffer.from(value, "utf8") : value);
 
 /** Builds a pack byte-for-byte, allowing names and dependencies that writeRawPack would reject. */
-const buildPack = ({ game = "wh3", mask = 3, deps = [], entries = [], trailing = Buffer.alloc(0) }: BuildOptions = {}) => {
+const buildPack = ({
+  game = "wh3",
+  mask = 3,
+  deps = [],
+  entries = [],
+  trailing = Buffer.alloc(0),
+}: BuildOptions = {}) => {
   const hasHash = (mask & 0x40) !== 0;
   const depBytes = Buffer.concat(deps.flatMap((d) => [bytes(d), Buffer.from([0])]));
   const index = Buffer.concat(
@@ -166,7 +177,12 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
     const file = writePack(buildPack());
     const sub = path.join(tempRoot, "sub");
     mkdirSync(sub, { recursive: true });
-    for (const given of [file, file.replace(/\\/g, "/"), path.join(sub, "..", path.basename(file)), `${sub}\\..\\${path.basename(file)}`]) {
+    for (const given of [
+      file,
+      file.replace(/\\/g, "/"),
+      path.join(sub, "..", path.basename(file)),
+      `${sub}\\..\\${path.basename(file)}`,
+    ]) {
       const ts = outcome(() => readPackIndex(given, { game: "wh3" }));
       const native = outcome(() => readPackIndexNative(given, { game: "wh3" }) as CorePack);
       expect(native).toEqual(ts);
@@ -203,9 +219,21 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
       ["index beyond file", (b) => patch(b, 20, 5000), "beyond file size"],
       ["file count too large", (b) => patch(b, 16, 99), "cannot fit in"],
       ["short payload", (b) => b.subarray(0, b.length - 1), "payload for entry 0 ends at"],
-      ["unterminated dependency", (b) => Buffer.concat([b.subarray(0, 34), Buffer.from("z"), b.subarray(35)]), "not null terminated"],
-      ["bad compression flag", (b) => Buffer.concat([b.subarray(0, 39), Buffer.from([2]), b.subarray(40)]), "Invalid packed-file compression flag 2 at 4"],
-      ["unterminated name", (b) => Buffer.concat([b.subarray(0, 41), Buffer.from("q"), b.subarray(42)]), "could not parse packed-file index entry 0"],
+      [
+        "unterminated dependency",
+        (b) => Buffer.concat([b.subarray(0, 34), Buffer.from("z"), b.subarray(35)]),
+        "not null terminated",
+      ],
+      [
+        "bad compression flag",
+        (b) => Buffer.concat([b.subarray(0, 39), Buffer.from([2]), b.subarray(40)]),
+        "Invalid packed-file compression flag 2 at 4",
+      ],
+      [
+        "unterminated name",
+        (b) => Buffer.concat([b.subarray(0, 41), Buffer.from("q"), b.subarray(42)]),
+        "could not parse packed-file index entry 0",
+      ],
       ["negative entry size", (b) => patch(b, 35, -1), "negative payload size"],
       ["empty name", (b) => Buffer.concat([b.subarray(0, 40), Buffer.from([0]), b.subarray(41)]), "empty filename"],
       [
@@ -236,7 +264,9 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
       expect(native).toEqual(ts);
       for (const bad of [-1, 1.5, NaN, Infinity]) {
         const context = { game: "wh3" as const, maxIndexBytes: bad };
-        expect(outcome(() => readPackIndexNative(missing, context))).toEqual(outcome(() => readPackIndex(missing, context)));
+        expect(outcome(() => readPackIndexNative(missing, context))).toEqual(
+          outcome(() => readPackIndex(missing, context)),
+        );
       }
     });
   });
@@ -244,9 +274,15 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
   it("agrees with TypeScript on seeded mutations", async () => {
     const entries = await sampleEntries();
     const bases = [
-      { game: "wh3" as const, data: buildPack({ mask: 0x43, deps: ["a.pack", "b.pack"], entries, trailing: Buffer.from("tail") }) },
+      {
+        game: "wh3" as const,
+        data: buildPack({ mask: 0x43, deps: ["a.pack", "b.pack"], entries, trailing: Buffer.from("tail") }),
+      },
       { game: "wh3" as const, data: buildPack({ entries: entries.slice(0, 2) }) },
-      { game: "attila" as const, data: buildPack({ game: "attila", entries: entries.map((e) => ({ ...e, compressed: false })) }) },
+      {
+        game: "attila" as const,
+        data: buildPack({ game: "attila", entries: entries.map((e) => ({ ...e, compressed: false })) }),
+      },
       { game: "shogun2" as const, data: buildPack({ game: "shogun2", deps: ["x"], entries: entries.slice(0, 1) }) },
     ];
     const random = prng(0xc0ffee);
@@ -259,7 +295,8 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
       const indexEnd = 28 + copy.readInt32LE(12) + copy.readInt32LE(20);
       if (kind === 0) copy = copy.subarray(0, pick(copy.length + 1));
       else if (kind === 1) for (let n = 0; n <= pick(3); n++) copy[pick(28)] ^= 1 << pick(8);
-      else if (kind === 2) for (let n = 0; n <= pick(3); n++) copy[28 + pick(Math.max(1, indexEnd - 28))] ^= 1 << pick(8);
+      else if (kind === 2)
+        for (let n = 0; n <= pick(3); n++) copy[28 + pick(Math.max(1, indexEnd - 28))] ^= 1 << pick(8);
       else if (kind === 3) {
         const field = [8, 12, 16, 20][pick(4)];
         const values = [0x7fffffff, -1, 0x10000, copy.readInt32LE(field) + 1 + pick(5), 0];
@@ -302,13 +339,17 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
       expect(() => reader.readRaw(5)).toThrow(/Invalid entry index 5/);
       for (const max of [0, 3, 100, 500, 1000, undefined]) {
         for (let i = 0; i < 2; i++) {
-          const expected = await asyncOutcome(() => readPayload(pack, pack.entries[i], { game: "wh3", maxLogicalPayloadBytes: max }));
+          const expected = await asyncOutcome(() =>
+            readPayload(pack, pack.entries[i], { game: "wh3", maxLogicalPayloadBytes: max }),
+          );
           const actual = await asyncOutcome(() => reader.readPayload(i, max));
           expect(actual).toEqual(expected);
         }
       }
       for (const bad of [-1, 2.5, NaN]) {
-        const expected = await asyncOutcome(() => readPayload(pack, pack.entries[0], { game: "wh3", maxLogicalPayloadBytes: bad }));
+        const expected = await asyncOutcome(() =>
+          readPayload(pack, pack.entries[0], { game: "wh3", maxLogicalPayloadBytes: bad }),
+        );
         expect(await asyncOutcome(async () => reader.readPayload(0, bad))).toEqual(expected);
       }
       reader.close();
@@ -316,11 +357,15 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
 
     it("garbage compressed payloads fail with the same message", async () => {
       const file = writePack(
-        buildPack({ entries: [{ name: "g.bin", payload: Buffer.from("not compressed at all, honest"), compressed: true }] }),
+        buildPack({
+          entries: [{ name: "g.bin", payload: Buffer.from("not compressed at all, honest"), compressed: true }],
+        }),
       );
       const pack = readPackIndex(file, { game: "wh3" });
       const reader = openNativePackReader(file, { game: "wh3" })!;
-      expect(await asyncOutcome(() => reader.readPayload(0))).toEqual(await asyncOutcome(() => readPayload(pack, pack.entries[0])));
+      expect(await asyncOutcome(() => reader.readPayload(0))).toEqual(
+        await asyncOutcome(() => readPayload(pack, pack.entries[0])),
+      );
       reader.close();
     });
 

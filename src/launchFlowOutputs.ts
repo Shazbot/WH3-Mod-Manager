@@ -282,7 +282,8 @@ export const storeFlowCacheEntry = <Game extends string, Entry extends { created
 };
 
 export type CachedFlowOutputsCheck =
-  { reusable: true; packPaths: string[] } | { reusable: false; reason: string; fileNames: string[] };
+  | { reusable: true; packPaths: string[] }
+  | { reusable: false; reason: string; fileNames: string[] };
 
 /**
  * Cached outputs are reusable only if each is still a regular file of exactly the cached size and

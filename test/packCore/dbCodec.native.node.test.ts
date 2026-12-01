@@ -58,13 +58,40 @@ const ALL_TYPES: SCHEMA_FIELD_TYPE[] = [
 ];
 
 // ---- byte builders ----
-const i16 = (v: number) => { const b = Buffer.alloc(2); b.writeInt16LE(v); return b; };
-const u16 = (v: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
-const i32 = (v: number) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; };
-const i64 = (v: bigint) => { const b = Buffer.alloc(8); b.writeBigInt64LE(v); return b; };
-const f32 = (v: number) => { const b = Buffer.alloc(4); b.writeFloatLE(v); return b; };
-const f64 = (v: number) => { const b = Buffer.alloc(8); b.writeDoubleLE(v); return b; };
-const s8 = (s: string | Buffer) => { const d = Buffer.isBuffer(s) ? s : Buffer.from(s, "utf8"); return Buffer.concat([u16(d.length), d]); };
+const i16 = (v: number) => {
+  const b = Buffer.alloc(2);
+  b.writeInt16LE(v);
+  return b;
+};
+const u16 = (v: number) => {
+  const b = Buffer.alloc(2);
+  b.writeUInt16LE(v);
+  return b;
+};
+const i32 = (v: number) => {
+  const b = Buffer.alloc(4);
+  b.writeInt32LE(v);
+  return b;
+};
+const i64 = (v: bigint) => {
+  const b = Buffer.alloc(8);
+  b.writeBigInt64LE(v);
+  return b;
+};
+const f32 = (v: number) => {
+  const b = Buffer.alloc(4);
+  b.writeFloatLE(v);
+  return b;
+};
+const f64 = (v: number) => {
+  const b = Buffer.alloc(8);
+  b.writeDoubleLE(v);
+  return b;
+};
+const s8 = (s: string | Buffer) => {
+  const d = Buffer.isBuffer(s) ? s : Buffer.from(s, "utf8");
+  return Buffer.concat([u16(d.length), d]);
+};
 const opt = (s: string | null) => (s === null ? Buffer.from([0]) : Buffer.concat([Buffer.from([1]), s8(s)]));
 const s16 = (units: number[] | string) => {
   const arr = typeof units === "string" ? Array.from({ length: units.length }, (_, i) => units.charCodeAt(i)) : units;
@@ -270,7 +297,14 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
 
   it("round-trips LOC tables and rejects invalid headers identically", () => {
     const locRow = (k: string, t: string | number[], tip: number) => [s16(k), s16(t), Buffer.from([tip])];
-    const loc = (opts: { rows: Buffer[][]; flag?: number; trailing?: Buffer; version?: number; count?: number; magic?: Buffer }) =>
+    const loc = (opts: {
+      rows: Buffer[][];
+      flag?: number;
+      trailing?: Buffer;
+      version?: number;
+      count?: number;
+      magic?: Buffer;
+    }) =>
       Buffer.concat([
         opts.magic ?? Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43]),
         Buffer.from([opts.flag ?? 0]),
@@ -279,7 +313,9 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
         ...opts.rows.flat(),
         opts.trailing ?? Buffer.alloc(0),
       ]);
-    const good = loc({ rows: [locRow("a", "b", 1), locRow("key2", "te\u00e9xt\u{1f600}", 0), locRow("k", [0xd800], 1)] });
+    const good = loc({
+      rows: [locRow("a", "b", 1), locRow("key2", "te\u00e9xt\u{1f600}", 0), locRow("k", [0xd800], 1)],
+    });
     const cases: Record<string, Buffer> = {
       good,
       zero: loc({ rows: [] }),
@@ -296,8 +332,14 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
       badTooltip: loc({ rows: [locRow("a", "b", 2)] }),
       truncatedRow: Buffer.concat([good.subarray(0, 14), s16("abc").subarray(0, 4)]),
       // flag + first 3 count bytes equal a preamble marker once the header is cut away
-      markerQuirk: Buffer.concat([Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0xfc, 1, 0, 0, 0, 0xfd, 0xfe, 0xff, 0, 0, 0, 0, 0, 0]), Buffer.alloc(12)]),
-      markerQuirk2: Buffer.concat([Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0xfd, 1, 0, 0, 0, 0xfe, 0xfc, 0xff, 0, 0, 0, 0]), Buffer.alloc(12)]),
+      markerQuirk: Buffer.concat([
+        Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0xfc, 1, 0, 0, 0, 0xfd, 0xfe, 0xff, 0, 0, 0, 0, 0, 0]),
+        Buffer.alloc(12),
+      ]),
+      markerQuirk2: Buffer.concat([
+        Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0xfd, 1, 0, 0, 0, 0xfe, 0xfc, 0xff, 0, 0, 0, 0]),
+        Buffer.alloc(12),
+      ]),
     };
     for (const [name, buf] of Object.entries(cases)) {
       expect(nativeParseLoc(buf), name).toEqual(tsParseLoc(buf));
@@ -309,11 +351,26 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
   /** One valid, varied table per type mix, used as a mutation base. */
   const bases = (): { buf: Buffer; schema: DBVersion }[] => [
     {
-      buf: dbTable({ head: [guidBlock(Buffer.from("abcdef")), versionBlock(5)], rows: [rowAll(1), rowAll(2)], trailing: Buffer.from([4, 5]) }),
+      buf: dbTable({
+        head: [guidBlock(Buffer.from("abcdef")), versionBlock(5)],
+        rows: [rowAll(1), rowAll(2)],
+        trailing: Buffer.from([4, 5]),
+      }),
       schema: schemaOf(ALL_TYPES),
     },
-    { buf: dbTable({ rows: [[opt("x"), s8("yz")], [opt(null), s8("")]] }), schema: schemaOf(["OptionalStringU8", "StringU8"]) },
-    { buf: dbTable({ head: [versionBlock(5)], rows: [[s16("aé"), i64(5n), Buffer.from([1])]] }), schema: schemaOf(["StringU16", "I64", "Boolean"]) },
+    {
+      buf: dbTable({
+        rows: [
+          [opt("x"), s8("yz")],
+          [opt(null), s8("")],
+        ],
+      }),
+      schema: schemaOf(["OptionalStringU8", "StringU8"]),
+    },
+    {
+      buf: dbTable({ head: [versionBlock(5)], rows: [[s16("aé"), i64(5n), Buffer.from([1])]] }),
+      schema: schemaOf(["StringU16", "I64", "Boolean"]),
+    },
   ];
 
   it("agrees with TypeScript on ~400 seeded mutations (success, failure and message)", () => {
@@ -367,8 +424,12 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
     const base = Buffer.concat([
       Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0]),
       i32(2),
-      s16("key"), s16("text"), Buffer.from([1]),
-      s16("k2"), s16([0xdc00]), Buffer.from([0]),
+      s16("key"),
+      s16("text"),
+      Buffer.from([1]),
+      s16("k2"),
+      s16([0xdc00]),
+      Buffer.from([0]),
     ]);
     for (let i = 0; i < 150; i++) {
       let mutated = Buffer.from(base);
@@ -397,14 +458,21 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
       }
       case "StringU8":
         return {
-          fields: [{ type: "Int16", val: Buffer.byteLength(v as string) }, { type: "String", val: v as string }],
+          fields: [
+            { type: "Int16", val: Buffer.byteLength(v as string) },
+            { type: "String", val: v as string },
+          ],
           value: v as string,
         };
       case "OptionalStringU8":
         return v === null
           ? { fields: [{ type: "Int8", val: 0 }], value: null }
           : {
-              fields: [{ type: "Int8", val: 1 }, { type: "Int16", val: Buffer.byteLength(v as string) }, { type: "String", val: v as string }],
+              fields: [
+                { type: "Int8", val: 1 },
+                { type: "Int16", val: Buffer.byteLength(v as string) },
+                { type: "String", val: v as string },
+              ],
               value: v as string,
             };
       case "StringU16": {
@@ -420,7 +488,18 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
     OptionalStringU8: [null, "", "new\u00e9", "\u{1f600}"],
     StringU8: ["", "patched", "\u20ac\u20ac"],
     F32: [0, 1.5, "NaN", "Infinity", 3.4028234663852886e38, 1e-45, 0.1, 1.1],
-    F64: [0, -1.25, "NaN", "Infinity", 1e300, 1.1, 0.30000000000000004, 5e-324, 1.7976931348623157e308, 0.001099998950958252],
+    F64: [
+      0,
+      -1.25,
+      "NaN",
+      "Infinity",
+      1e300,
+      1.1,
+      0.30000000000000004,
+      5e-324,
+      1.7976931348623157e308,
+      0.001099998950958252,
+    ],
     I16: [-32768, 32767, 0],
     I32: [-2147483648, 2147483647, 1],
     I64: ["-9223372036854775808", "9223372036854775807", "0"],
@@ -462,9 +541,7 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
     }
     expect(patched).toBeGreaterThan(100);
     // every cell re-serialised from the parsed value reproduces the input
-    const all = Array.from({ length: 3 }, (_, r) =>
-      table.rows[r].cells.map((cell) => ({ fields: cell.fields })),
-    );
+    const all = Array.from({ length: 3 }, (_, r) => table.rows[r].cells.map((cell) => ({ fields: cell.fields })));
     expect(rewriteDbTableRows(table, all).equals(buf)).toBe(true);
     // row topology via rewriteDbTableRows stays a TypeScript-only operation; the count is rewritten
     expect(rewriteDbTableRows(table, all.slice(0, 2)).readInt32LE(table.preamble.bytes.length)).toBe(2);
@@ -472,7 +549,12 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
 
   it("patch validation errors are identical", () => {
     const schema = schemaOf(["I32", "StringU8"]);
-    const buf = dbTable({ rows: [[i32(1), s8("a")], [i32(2), s8("b")]] });
+    const buf = dbTable({
+      rows: [
+        [i32(1), s8("a")],
+        [i32(2), s8("b")],
+      ],
+    });
     const table = parseDbTable(buf, schema);
     const bad: { rowIndex: number; fieldIndex: number }[][] = [
       [{ rowIndex: 2, fieldIndex: 0 }],
@@ -481,38 +563,67 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
       [{ rowIndex: 0, fieldIndex: 2 }],
       [{ rowIndex: 0, fieldIndex: -1 }],
       [{ rowIndex: 0, fieldIndex: 1.5 }],
-      [{ rowIndex: 1, fieldIndex: 1 }, { rowIndex: 1, fieldIndex: 1 }],
-      [{ rowIndex: 0, fieldIndex: 0 }, { rowIndex: 5, fieldIndex: 0 }],
+      [
+        { rowIndex: 1, fieldIndex: 1 },
+        { rowIndex: 1, fieldIndex: 1 },
+      ],
+      [
+        { rowIndex: 0, fieldIndex: 0 },
+        { rowIndex: 5, fieldIndex: 0 },
+      ],
     ];
     for (const patches of bad) {
-      const ts = settle(() => patchDbTableCells(table, patches.map((p) => ({ ...p, fields: patchPair("I32", 1).fields }))));
+      const ts = settle(() =>
+        patchDbTableCells(
+          table,
+          patches.map((p) => ({ ...p, fields: patchPair("I32", 1).fields })),
+        ),
+      );
       const native = settle(() =>
-        patchDbTableCellsNative(buf, schema, patches.map((p) => ({ ...p, value: p.fieldIndex === 1 ? "x" : 1 })))!,
+        patchDbTableCellsNative(
+          buf,
+          schema,
+          patches.map((p) => ({ ...p, value: p.fieldIndex === 1 ? "x" : 1 })),
+        )!,
       );
       expect(ts.ok).toBe(false);
       expect(native).toEqual(ts);
     }
     const long = "x".repeat(70000);
-    const tsLong = settle(() => patchDbTableCells(table, [{ rowIndex: 0, fieldIndex: 1, fields: patchPair("StringU8", long).fields }]));
-    expect(settle(() => patchDbTableCellsNative(buf, schema, [{ rowIndex: 0, fieldIndex: 1, value: long }])!)).toEqual(tsLong);
+    const tsLong = settle(() =>
+      patchDbTableCells(table, [{ rowIndex: 0, fieldIndex: 1, fields: patchPair("StringU8", long).fields }]),
+    );
+    expect(settle(() => patchDbTableCellsNative(buf, schema, [{ rowIndex: 0, fieldIndex: 1, value: long }])!)).toEqual(
+      tsLong,
+    );
     const longU16 = "y".repeat(70000);
     const wide = schemaOf(["StringU16"]);
     const wideBuf = dbTable({ rows: [[s16("a")]] });
     const wideTable = parseDbTable(wideBuf, wide);
-    const tsWide = settle(() => patchDbTableCells(wideTable, [{ rowIndex: 0, fieldIndex: 0, fields: patchPair("StringU16", longU16).fields }]));
+    const tsWide = settle(() =>
+      patchDbTableCells(wideTable, [{ rowIndex: 0, fieldIndex: 0, fields: patchPair("StringU16", longU16).fields }]),
+    );
     expect(tsWide.ok).toBe(false);
-    expect(settle(() => patchDbTableCellsNative(wideBuf, wide, [{ rowIndex: 0, fieldIndex: 0, value: longU16 }])!)).toEqual(tsWide);
+    expect(
+      settle(() => patchDbTableCellsNative(wideBuf, wide, [{ rowIndex: 0, fieldIndex: 0, value: longU16 }])!),
+    ).toEqual(tsWide);
     // a parse failure surfaces unchanged from the rewrite entry point
     const broken = Buffer.from(buf.subarray(0, 8));
-    expect(settle(() => patchDbTableCellsNative(broken, schema, [])!)).toEqual(settle(() => patchDbTableCells(parseDbTable(broken, schema), [])));
+    expect(settle(() => patchDbTableCellsNative(broken, schema, [])!)).toEqual(
+      settle(() => patchDbTableCells(parseDbTable(broken, schema), [])),
+    );
   });
 
   it("patches LOC tables like TypeScript", () => {
     const buf = Buffer.concat([
       Buffer.from([0xff, 0xfe, 0x4c, 0x4f, 0x43, 0, 1, 0, 0, 0]),
       i32(2),
-      s16("key"), s16("text"), Buffer.from([1]),
-      s16("k2"), s16("t2"), Buffer.from([0]),
+      s16("key"),
+      s16("text"),
+      Buffer.from([1]),
+      s16("k2"),
+      s16("t2"),
+      Buffer.from([0]),
       Buffer.from([9]),
     ]);
     const table = parseLocTable(buf);
@@ -569,31 +680,41 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
       const names = Object.keys(ts).filter((n) => ts[n].some((v) => v.fields.length > 0 && v.version > 0));
       const genCell = (t: SCHEMA_FIELD_TYPE): Buffer => {
         switch (t) {
-          case "Boolean": return Buffer.from([Math.floor(rnd() * 2)]);
-          case "OptionalStringU8": return opt(rnd() < 0.5 ? null : "opt");
-          case "StringU8": return s8("val" + Math.floor(rnd() * 100));
-          case "F32": return f32(rnd() * 100);
-          case "I16": return i16(Math.floor(rnd() * 1000));
-          case "I32": case "ColourRGB": return i32(Math.floor(rnd() * 1e6));
-          case "I64": return i64(BigInt(Math.floor(rnd() * 1e9)));
-          case "F64": return f64(rnd());
-          case "StringU16": return s16("u" + Math.floor(rnd() * 100));
+          case "Boolean":
+            return Buffer.from([Math.floor(rnd() * 2)]);
+          case "OptionalStringU8":
+            return opt(rnd() < 0.5 ? null : "opt");
+          case "StringU8":
+            return s8("val" + Math.floor(rnd() * 100));
+          case "F32":
+            return f32(rnd() * 100);
+          case "I16":
+            return i16(Math.floor(rnd() * 1000));
+          case "I32":
+          case "ColourRGB":
+            return i32(Math.floor(rnd() * 1e6));
+          case "I64":
+            return i64(BigInt(Math.floor(rnd() * 1e9)));
+          case "F64":
+            return f64(rnd());
+          case "StringU16":
+            return s16("u" + Math.floor(rnd() * 100));
         }
       };
       for (let n = 0; n < 60; n++) {
         const table = names[Math.floor(rnd() * names.length)];
         const versions = ts[table];
         const version = versions.find((v) => v.fields.length > 0 && v.version > 0)!;
-        const rows = Array.from({ length: Math.floor(rnd() * 4) }, () => version.fields.map((f) => genCell(f.field_type)));
+        const rows = Array.from({ length: Math.floor(rnd() * 4) }, () =>
+          version.fields.map((f) => genCell(f.field_type)),
+        );
         const buf = dbTable({ head: [versionBlock(version.version)], rows });
         const packedPath = `db\\${table}\\data__`;
         const tsResult = await loadPackedTable(packedPath, buf, provider).then(
           (loaded) => ({ ok: true as const, value: toComparable(loaded.parsed) }),
           (error: Error) => ({ ok: false as const, message: error.message }),
         );
-        const nativeResult = settle(() =>
-          parseDbTableNative(buf, { nativeSchema: native, table, label: packedPath }),
-        );
+        const nativeResult = settle(() => parseDbTableNative(buf, { nativeSchema: native, table, label: packedPath }));
         expect(nativeResult, table).toEqual(tsResult);
         expect(tsResult.ok).toBe(true);
         // rewrite with no patches through the selection path
@@ -604,8 +725,8 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
     it("selection and preamble errors match loadPackedTable", async () => {
       const ts = await getSchemaForGame("wh3");
       const provider = async () => ts;
-      const table = Object.keys(ts).find((n) => ts[n].some((v) => v.version === 0 && v.fields.length > 0))
-        ?? Object.keys(ts)[0];
+      const table =
+        Object.keys(ts).find((n) => ts[n].some((v) => v.version === 0 && v.fields.length > 0)) ?? Object.keys(ts)[0];
       const cases: [string, string, Buffer][] = [
         ["missing table", "no_such_tables", dbTable({ rows: [] })],
         ["unknown version", table, dbTable({ head: [versionBlock(424242)], rows: [] })],
@@ -620,7 +741,9 @@ describe.skipIf(!binding)("native DB codec matches TypeScript", () => {
           (loaded) => ({ ok: true as const, value: toComparable(loaded.parsed) }),
           (error: Error) => ({ ok: false as const, message: error.message }),
         );
-        const nativeResult = settle(() => parseDbTableNative(buf, { nativeSchema: native, table: tbl, label: packedPath }));
+        const nativeResult = settle(() =>
+          parseDbTableNative(buf, { nativeSchema: native, table: tbl, label: packedPath }),
+        );
         expect(nativeResult, name).toEqual(tsResult);
       }
     });

@@ -5,7 +5,12 @@ import * as os from "os";
 import * as nodePath from "path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { campaignEditsToJson, readCampaignSaveState, writeCampaignSaveEdits } from "../src/esfMap/campaignSaveNative";
-import { getNativeBinding, requireNativeBinding, resetNativeBindingForTests, type NativeBinding } from "../src/native/loader";
+import {
+  getNativeBinding,
+  requireNativeBinding,
+  resetNativeBindingForTests,
+  type NativeBinding,
+} from "../src/native/loader";
 import { MINI_CAMPAIGN_RESOURCES, MINI_CAMPAIGN_SCENARIOS } from "./helpers/campaignSaveFixture";
 import { buildMiniCampaignState } from "./helpers/campaignStateFixture";
 import {
@@ -19,9 +24,14 @@ import {
 const env = process.env;
 const binding = getNativeBinding();
 const FIXTURE_DIR = nodePath.join(__dirname, "..", "native", "crates", "whmm-esf", "tests", "fixtures");
-const golden = JSON.parse(fs.readFileSync(nodePath.join(__dirname, "fixtures", "campaignSaveNativeGolden.json"), "utf8")) as {
+const golden = JSON.parse(
+  fs.readFileSync(nodePath.join(__dirname, "fixtures", "campaignSaveNativeGolden.json"), "utf8"),
+) as {
   reads: Record<string, { state?: unknown; error?: string }>;
-  edits: Record<string, { ok: boolean; sha256?: string; changed?: boolean; applied?: string[]; skipped?: string[]; error?: string }>;
+  edits: Record<
+    string,
+    { ok: boolean; sha256?: string; changed?: boolean; applied?: string[]; skipped?: string[]; error?: string }
+  >;
 };
 
 let dir: string;
@@ -40,7 +50,9 @@ const tempFile = (bytes?: Buffer) => {
 };
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-type Outcome = { ok: true; bytes: Buffer; result: { applied: string[]; skipped: string[] } } | { ok: false; error: string };
+type Outcome =
+  | { ok: true; bytes: Buffer; result: { applied: string[]; skipped: string[] } }
+  | { ok: false; error: string };
 const nativeApply = async (b: NativeBinding, file: Buffer, edits: unknown): Promise<Outcome> => {
   const input = tempFile(file);
   const output = tempFile();
@@ -74,7 +86,10 @@ describe("Rust campaign save fixture inputs", () => {
     fs.writeFileSync(nodePath.join(FIXTURE_DIR, "mini_campaign.esf"), plain);
     fs.writeFileSync(nodePath.join(FIXTURE_DIR, "mini_campaign.compressed.esf"), compressed);
     fs.writeFileSync(nodePath.join(FIXTURE_DIR, "mini_state.esf"), buildMiniCampaignState("CAMPAIGN_SAVE_GAME"));
-    fs.writeFileSync(nodePath.join(FIXTURE_DIR, "mini_state_startpos.esf"), buildMiniCampaignState("CAMPAIGN_STARTPOS"));
+    fs.writeFileSync(
+      nodePath.join(FIXTURE_DIR, "mini_state_startpos.esf"),
+      buildMiniCampaignState("CAMPAIGN_STARTPOS"),
+    );
   });
 
   it("are what the fixture builders produce", async () => {
@@ -114,7 +129,11 @@ describe.skipIf(!binding)("native campaign save read", () => {
       const file = tempFile(c.bytes);
       let actual: { state?: unknown; error?: string };
       try {
-        actual = { state: JSON.parse(await binding!.readCampaignStateFile(file, c.resources ? JSON.stringify(c.resources) : null)) };
+        actual = {
+          state: JSON.parse(
+            await binding!.readCampaignStateFile(file, c.resources ? JSON.stringify(c.resources) : null),
+          ),
+        };
       } catch (error) {
         actual = { error: message(error) };
       }
@@ -128,15 +147,25 @@ describe.skipIf(!binding)("native campaign save read", () => {
     expect(state.campaignKey).toBe("wh3_main_combi");
     expect(state.regions).toHaveLength(1);
     expect(state.regions[0].buildings?.[0]).toMatchObject({ building: "emp_settlement_1", resource_key: "res_main" });
-    expect(state.faction_to_chars.map((f: { faction: string }) => f.faction)).toEqual(["emp_empire", "emp_talabecland"]);
+    expect(state.faction_to_chars.map((f: { faction: string }) => f.faction)).toEqual([
+      "emp_empire",
+      "emp_talabecland",
+    ]);
     for (const root of ["CAMPAIGN_SAVE_GAME", "CAMPAIGN_STARTPOS"]) {
-      expect((golden.reads[`state:${root}`].state as { faction_to_chars: { chars: unknown[] }[] }).faction_to_chars[0].chars).toHaveLength(2);
+      expect(
+        (golden.reads[`state:${root}`].state as { faction_to_chars: { chars: unknown[] }[] }).faction_to_chars[0].chars,
+      ).toHaveLength(2);
     }
   });
 
   it("returns the worker's response fields", async () => {
     const file = tempFile((await campaignInputs()).plain);
-    const state = golden.reads["plain:resources"].state as { campaignKey: string | null; regions: unknown; faction_to_chars: unknown; warnings: string[] };
+    const state = golden.reads["plain:resources"].state as {
+      campaignKey: string | null;
+      regions: unknown;
+      faction_to_chars: unknown;
+      warnings: string[];
+    };
     const result = await readCampaignSaveState(file, MINI_CAMPAIGN_RESOURCES);
     expect(result).toStrictEqual({
       campaignKey: state.campaignKey,
@@ -159,11 +188,20 @@ describe.skipIf(!binding)("native campaign save read", () => {
 
 describe.skipIf(!binding)("native campaign save edits", () => {
   it("matches the golden output bytes, applied and skipped lists for every scenario and malformed input", async () => {
-    for (const c of await campaignEditCases()) expectGolden(c.id, await nativeApply(binding!, c.bytes, c.edits), c.bytes);
+    for (const c of await campaignEditCases())
+      expectGolden(c.id, await nativeApply(binding!, c.bytes, c.edits), c.bytes);
   });
 
   it("applies the scenarios the fixture can apply", async () => {
-    for (const name of ["move", "unit_health_xp", "building", "diplo_war", "diplo_vassal_turn", "transfer", "combined"]) {
+    for (const name of [
+      "move",
+      "unit_health_xp",
+      "building",
+      "diplo_war",
+      "diplo_vassal_turn",
+      "transfer",
+      "combined",
+    ]) {
       expect(golden.edits[`${name}:plain`].applied!.length, name).toBeGreaterThan(0);
     }
     expect(golden.edits["combined:plain"].applied).toHaveLength(6);
@@ -179,7 +217,14 @@ describe.skipIf(!binding)("native campaign save edits", () => {
 
   it("matches the Rust golden scenarios", async () => {
     const rust = JSON.parse(fs.readFileSync(nodePath.join(FIXTURE_DIR, "mini_campaign.golden.json"), "utf8")) as {
-      scenarios: { name: string; input: "plain" | "compressed"; edits: unknown; applied: string[]; skipped: string[]; output: string | null }[];
+      scenarios: {
+        name: string;
+        input: "plain" | "compressed";
+        edits: unknown;
+        applied: string[];
+        skipped: string[];
+        output: string | null;
+      }[];
       invalid: { name: string; edits: unknown; error: string }[];
     };
     const { plain, compressed } = await campaignInputs();
@@ -192,7 +237,8 @@ describe.skipIf(!binding)("native campaign save edits", () => {
       const expected = s.output ? fs.readFileSync(nodePath.join(FIXTURE_DIR, s.output)) : input;
       expect(outcome.bytes.equals(expected), s.name).toBe(true);
     }
-    for (const bad of rust.invalid) expect(await nativeApply(binding!, plain, bad.edits), bad.name).toEqual({ ok: false, error: bad.error });
+    for (const bad of rust.invalid)
+      expect(await nativeApply(binding!, plain, bad.edits), bad.name).toEqual({ ok: false, error: bad.error });
   });
 
   it("fails on a missing input file with Node's error text", async () => {
@@ -203,7 +249,9 @@ describe.skipIf(!binding)("native campaign save edits", () => {
     } catch (error) {
       expected = message(error);
     }
-    await expect(binding!.applyCampaignEditsFile(missing, tempFile(), JSON.stringify({ actions: [] }))).rejects.toThrow(expected);
+    await expect(binding!.applyCampaignEditsFile(missing, tempFile(), JSON.stringify({ actions: [] }))).rejects.toThrow(
+      expected,
+    );
   });
 
   it("verifies its own output: a transfer applies once and is a no-op the second time", async () => {
@@ -219,7 +267,10 @@ describe.skipIf(!binding)("native campaign save edits", () => {
     const edits = MINI_CAMPAIGN_SCENARIOS.find((s) => s.name === "combined")!.edits as never;
     const target = tempFile();
     const result = await writeCampaignSaveEdits(tempFile(plain), target, edits);
-    expect(result).toStrictEqual({ applied: golden.edits["combined:plain"].applied, skipped: golden.edits["combined:plain"].skipped });
+    expect(result).toStrictEqual({
+      applied: golden.edits["combined:plain"].applied,
+      skipped: golden.edits["combined:plain"].skipped,
+    });
     expect(sha256(fs.readFileSync(target))).toBe(golden.edits["combined:plain"].sha256);
   });
 });

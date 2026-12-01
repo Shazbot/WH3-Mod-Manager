@@ -38,7 +38,8 @@ export const digestCompat = (result: object) => {
 /** sha256 (first 16 hex digits) of every block of `size` results, so a mismatch names the block it is in. */
 export const blockHashes = (results: unknown[], size: number): string[] => {
   const out: string[] = [];
-  for (let i = 0; i < results.length; i += size) out.push(sha256(JSON.stringify(results.slice(i, i + size))).slice(0, 16));
+  for (let i = 0; i < results.length; i += size)
+    out.push(sha256(JSON.stringify(results.slice(i, i + size))).slice(0, 16));
   return out;
 };
 

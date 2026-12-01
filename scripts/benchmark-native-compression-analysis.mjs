@@ -13,9 +13,12 @@ import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data";
-const packs = process.argv.length > 2
-  ? process.argv.slice(2)
-  : ["ui3.pack", "models4.pack", "vfx_models.pack", "0_hero_skills.pack", "terrain_camp_models.pack"].map((n) => path.join(dataDir, n));
+const packs =
+  process.argv.length > 2
+    ? process.argv.slice(2)
+    : ["ui3.pack", "models4.pack", "vfx_models.pack", "0_hero_skills.pack", "terrain_camp_models.pack"].map((n) =>
+        path.join(dataDir, n),
+      );
 const rounds = 3;
 
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
@@ -59,7 +62,8 @@ for (const pack of packs) {
     const warm = await time(options);
     tested = warm.result.packs[0].testedCount;
     const acceptedNow = `${warm.result.packs[0].acceptedCount}/${warm.result.packs[0].errorCount}`;
-    if (accepted !== undefined && accepted !== acceptedNow) throw new Error(`${label} disagrees: accepted/errors ${acceptedNow} vs ${accepted}`);
+    if (accepted !== undefined && accepted !== acceptedNow)
+      throw new Error(`${label} disagrees: accepted/errors ${acceptedNow} vs ${accepted}`);
     accepted = acceptedNow;
     const samples = [];
     for (let i = 0; i < rounds; i++) samples.push((await time(options)).ms);

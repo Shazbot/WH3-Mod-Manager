@@ -682,31 +682,34 @@ describe("shared visuals catalog and dependency metadata", () => {
     expect(environment.assetCandidates.has("scripts\\unused_50.lua")).toBe(true);
   });
 
-  it.skipIf(!getNativeBinding())("reuses compressed GUI table catalogs and preserves nullable-key ambiguity", async () => {
-    for (const duplicateGeneric of [false, true]) {
-      const f = await fixture({ compressedTables: true, nullableFaction: true, duplicateGeneric });
-      const cache = f.service();
-      const tables: string[] = [];
-      const begin = cache.beginRequest.bind(cache);
-      vi.spyOn(cache, "beginRequest").mockImplementation((options) => {
-        const scope = begin(options);
-        const read = scope.getReadonlyTable.bind(scope);
-        scope.getReadonlyTable = (pack, file) => {
-          tables.push(file);
-          return read(pack, file);
-        };
-        return scope;
-      });
-      const request = { ...f.request, targetPath: "textures/not-used.dds" };
-      expect(await executeAutomationRequest(request, f.context(cache))).toEqual(
-        await executeAutomationRequest(request, f.context()),
-      );
-      expect(cache.stats().visuals.catalogHits).toBe(3);
-      expect(tables.some((file) => file.includes("main_units_tables"))).toBe(false);
-      expect(tables.some((file) => file.includes("unit_variants_tables"))).toBe(duplicateGeneric);
-      await cache.close();
-    }
-  });
+  it.skipIf(!getNativeBinding())(
+    "reuses compressed GUI table catalogs and preserves nullable-key ambiguity",
+    async () => {
+      for (const duplicateGeneric of [false, true]) {
+        const f = await fixture({ compressedTables: true, nullableFaction: true, duplicateGeneric });
+        const cache = f.service();
+        const tables: string[] = [];
+        const begin = cache.beginRequest.bind(cache);
+        vi.spyOn(cache, "beginRequest").mockImplementation((options) => {
+          const scope = begin(options);
+          const read = scope.getReadonlyTable.bind(scope);
+          scope.getReadonlyTable = (pack, file) => {
+            tables.push(file);
+            return read(pack, file);
+          };
+          return scope;
+        });
+        const request = { ...f.request, targetPath: "textures/not-used.dds" };
+        expect(await executeAutomationRequest(request, f.context(cache))).toEqual(
+          await executeAutomationRequest(request, f.context()),
+        );
+        expect(cache.stats().visuals.catalogHits).toBe(3);
+        expect(tables.some((file) => file.includes("main_units_tables"))).toBe(false);
+        expect(tables.some((file) => file.includes("unit_variants_tables"))).toBe(duplicateGeneric);
+        await cache.close();
+      }
+    },
+  );
 
   it("opens only LOC-contributing vanilla packs when hydrating matched units", async () => {
     const f = await fixture();

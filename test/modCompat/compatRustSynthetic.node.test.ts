@@ -78,7 +78,9 @@ const definitions: Record<string, DBVersion[]> = {
     ),
   ],
   // `precedence` is an optional non-text field of `ancillaries_tables` (a 0 is not a missing reference)
-  ancillaries_tables: [version(refField("precedence", "I32", ["units", "cost"]), refField("other", "I32", ["units", "cost"]))],
+  ancillaries_tables: [
+    version(refField("precedence", "I32", ["units", "cost"]), refField("other", "I32", ["units", "cost"])),
+  ],
   // a column named like an `Object.prototype` member aborts the rest of the table (the retired TypeScript loop threw there, and Rust keeps that)
   proto_tables: [
     version(
@@ -427,7 +429,8 @@ describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S
       "ui\\dup.xml": '<a hasOwnProperty="1" hasOwnProperty="2"/>',
       "ui\\proto_dup.xml": '<a __proto__="1" __proto__="2"/>',
       "ui\\plain_dup.xml": '<a b="1" b="2"/>',
-      "models\\sibling.wsmodel": "<m><hasOwnProperty/><material>missing\\sibling.xml.material</material><toString/></m>",
+      "models\\sibling.wsmodel":
+        "<m><hasOwnProperty/><material>missing\\sibling.xml.material</material><toString/></m>",
       "models\\plain.wsmodel": "<m><material>missing\\plain.xml.material</material></m>",
     };
     const a = await writePack(

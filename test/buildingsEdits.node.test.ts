@@ -56,7 +56,6 @@ const baseTables = (): BuildingsTableRows => ({
 const withRows = (state: BuildingsEditState, rows: ReturnType<typeof addBuildingLevelRows>, groupId?: string) =>
   buildingsEditReducer(state, { type: "addRows", rows, groupId });
 
-
 describe("buildingsEditReducer", () => {
   it("assigns one group id to every row of a single action", () => {
     const state = withRows(emptyBuildingsEditState(), [

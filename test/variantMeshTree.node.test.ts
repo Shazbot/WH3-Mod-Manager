@@ -86,7 +86,10 @@ describe("variant mesh tree", () => {
       "root.variantmeshdefinition": `<VARIANT_MESH><SLOT name="weapon"><VARIANT_MESH_REFERENCE definition="w.variantmeshdefinition" /></SLOT></VARIANT_MESH>`,
       "w.variantmeshdefinition": `<VARIANT_MESH><SLOT name="blade"><VARIANT_MESH model="a.rigid_model_v2" /><VARIANT_MESH model="b.rigid_model_v2" /></SLOT></VARIANT_MESH>`,
     };
-    const built = await buildVariantMeshCatalog("root.variantmeshdefinition", async (path) => definitions[path.toLowerCase()]);
+    const built = await buildVariantMeshCatalog(
+      "root.variantmeshdefinition",
+      async (path) => definitions[path.toLowerCase()],
+    );
     const tree = buildVariantMeshTree(built);
     expect(tree).toHaveLength(1);
     expect(tree[0].choices[0].isReference).toBe(true);
@@ -106,9 +109,7 @@ describe("variant mesh tree", () => {
     const tree = buildVariantMeshTree(catalog);
     const id = "root/slot[0]/choice[1]";
     const solo = soloTreeItem(tree, id);
-    expect(solo.sort()).toEqual(
-      ["root/slot[0]/choice[0]", "root/slot[1]", "root/slot[1]/choice[0]"].sort(),
-    );
+    expect(solo.sort()).toEqual(["root/slot[0]/choice[0]", "root/slot[1]", "root/slot[1]/choice[0]"].sort());
     expect(soloTreeItem(tree, id, solo)).toEqual([]);
   });
 

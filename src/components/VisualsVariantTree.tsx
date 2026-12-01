@@ -25,7 +25,14 @@ type VisualsVariantTreeProps = {
 const INDENT_PX = 14;
 
 const VisualsVariantTree = memo(
-  ({ catalog, isCatalogReady, renderedChoiceKeys, hiddenIds, onHiddenIdsChange, onSelectChoice }: VisualsVariantTreeProps) => {
+  ({
+    catalog,
+    isCatalogReady,
+    renderedChoiceKeys,
+    hiddenIds,
+    onHiddenIdsChange,
+    onSelectChoice,
+  }: VisualsVariantTreeProps) => {
     const tree = useMemo(() => (catalog ? buildVariantMeshTree(catalog) : []), [catalog]);
     const rendered = useMemo(() => new Set(renderedChoiceKeys), [renderedChoiceKeys]);
     const hidden = useMemo(() => new Set(hiddenIds), [hiddenIds]);

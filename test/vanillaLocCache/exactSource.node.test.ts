@@ -42,53 +42,56 @@ const openBuilt = async (packSet: ExactVanillaLocPackSet) => {
 };
 
 describe("exact vanilla LOC source", () => {
-  it.skipIf(!binding)("preserves pack-index and GUI file ordering in distinct fingerprints and last-wins results", async () => {
-    temporaryDirectory = fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-exact-loc-"));
-    const packPath = nodePath.join(temporaryDirectory, "local.pack");
-    await writeRawPack(
-      packPath,
-      [
-        { name: "text\\z.loc", buffer: locTable("from z") },
-        { name: "text\\a.loc", buffer: locTable("from a") },
-        { name: "text\\empty.loc", buffer: emptyLocTable() },
-      ],
-      metadata,
-    );
+  it.skipIf(!binding)(
+    "preserves pack-index and GUI file ordering in distinct fingerprints and last-wins results",
+    async () => {
+      temporaryDirectory = fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-exact-loc-"));
+      const packPath = nodePath.join(temporaryDirectory, "local.pack");
+      await writeRawPack(
+        packPath,
+        [
+          { name: "text\\z.loc", buffer: locTable("from z") },
+          { name: "text\\a.loc", buffer: locTable("from a") },
+          { name: "text\\empty.loc", buffer: emptyLocTable() },
+        ],
+        metadata,
+      );
 
-    const guiPackSet = indexExactVanillaLocPackSet([packPath], "wh3", "gui");
-    const indexedPackSet = indexExactVanillaLocPackSet([packPath], "wh3", "packIndex");
-    expect(guiPackSet.orderFingerprint).not.toBe(indexedPackSet.orderFingerprint);
-    expect(guiPackSet.packs[0].locEntries.map((entry) => entry.name)).toEqual([
-      "text\\a.loc",
-      "text\\empty.loc",
-      "text\\z.loc",
-    ]);
-    expect(indexedPackSet.packs[0].locEntries.map((entry) => entry.name)).toEqual([
-      "text\\z.loc",
-      "text\\a.loc",
-      "text\\empty.loc",
-    ]);
+      const guiPackSet = indexExactVanillaLocPackSet([packPath], "wh3", "gui");
+      const indexedPackSet = indexExactVanillaLocPackSet([packPath], "wh3", "packIndex");
+      expect(guiPackSet.orderFingerprint).not.toBe(indexedPackSet.orderFingerprint);
+      expect(guiPackSet.packs[0].locEntries.map((entry) => entry.name)).toEqual([
+        "text\\a.loc",
+        "text\\empty.loc",
+        "text\\z.loc",
+      ]);
+      expect(indexedPackSet.packs[0].locEntries.map((entry) => entry.name)).toEqual([
+        "text\\z.loc",
+        "text\\a.loc",
+        "text\\empty.loc",
+      ]);
 
-    const guiReader = await openBuilt(guiPackSet);
-    const packIndexReader = await openBuilt(indexedPackSet);
-    expect(guiReader.getEntry("shared_key")).toMatchObject({ value: "from z", rowIndex: 0 });
-    expect(guiReader.getEntry("shared_key")?.sourceLabel).toBe(`${nodePath.resolve(packPath)}\0text\\z.loc`);
-    expect(packIndexReader.get("shared_key")).toBe("from a");
-    guiReader.close();
-    packIndexReader.close();
+      const guiReader = await openBuilt(guiPackSet);
+      const packIndexReader = await openBuilt(indexedPackSet);
+      expect(guiReader.getEntry("shared_key")).toMatchObject({ value: "from z", rowIndex: 0 });
+      expect(guiReader.getEntry("shared_key")?.sourceLabel).toBe(`${nodePath.resolve(packPath)}\0text\\z.loc`);
+      expect(packIndexReader.get("shared_key")).toBe("from a");
+      guiReader.close();
+      packIndexReader.close();
 
-    await writeRawPack(
-      packPath,
-      [
-        { name: "text\\z.loc", buffer: locTable("from z") },
-        { name: "text\\a.loc", buffer: locTable("from a") },
-      ],
-      metadata,
-    );
-    expect(indexExactVanillaLocPackSet([packPath], "wh3", "gui").orderFingerprint).not.toBe(
-      guiPackSet.orderFingerprint,
-    );
-  });
+      await writeRawPack(
+        packPath,
+        [
+          { name: "text\\z.loc", buffer: locTable("from z") },
+          { name: "text\\a.loc", buffer: locTable("from a") },
+        ],
+        metadata,
+      );
+      expect(indexExactVanillaLocPackSet([packPath], "wh3", "gui").orderFingerprint).not.toBe(
+        guiPackSet.orderFingerprint,
+      );
+    },
+  );
 
   it("rejects duplicate normalized LOC paths instead of caching a partial file set", async () => {
     temporaryDirectory = fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-exact-loc-"));

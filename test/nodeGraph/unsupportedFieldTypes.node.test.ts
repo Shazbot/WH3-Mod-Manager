@@ -22,9 +22,13 @@ vi.mock("electron-is-dev", () => ({ default: false }));
 const field = (name: string, field_type: unknown, is_key = false) => ({ name, field_type, is_key });
 const sequence = { SequenceU32: { fields: [{ name: "x", field_type: "F32" }] } };
 const versions: Record<string, DBVersion[]> = {
-  farms_tables: [{ version: 0, fields: [field("key", "StringU8", true), field("n", "I32"), field("opt", "OptionalStringU16")] }] as DBVersion[],
+  farms_tables: [
+    { version: 0, fields: [field("key", "StringU8", true), field("n", "I32"), field("opt", "OptionalStringU16")] },
+  ] as DBVersion[],
   sound_events_tables: [{ version: 0, fields: [field("key", "OptionalStringU16")] }] as DBVersion[],
-  models_tables: [{ version: 3, fields: [field("key", "StringU8", true), field("n", "I32"), field("lines", sequence)] }] as DBVersion[],
+  models_tables: [
+    { version: 3, fields: [field("key", "StringU8", true), field("n", "I32"), field("lines", sequence)] },
+  ] as DBVersion[],
   // The file is version 2: older than the only schema version, and there is no version 0 to fall back to.
   gap_tables: [{ version: 4, fields: [field("key", "StringU8", true), field("n", "I32")] }] as DBVersion[],
   things_tables: [{ version: 0, fields: [field("key", "StringU8", true), field("n", "I32")] }] as DBVersion[],
@@ -51,7 +55,12 @@ const unsupported: Record<string, Buffer> = {
   "db\\farms_tables\\data__": Buffer.concat([header(0, 2), s8("a"), i32(5), opt16("t1"), s8("b"), i32(6), opt16("")]),
   "db\\sound_events_tables\\data__": Buffer.concat([header(0, 2), opt16("one"), opt16("two")]),
   "db\\gap_tables\\data__": Buffer.concat([header(2, 2), s8("a"), i32(5), s8("b"), i32(6)]),
-  "db\\models_tables\\data__": Buffer.concat([header(3, 1), s8("m1"), i32(7), Buffer.from([2, 0, 0, 0, 0, 0, 0x80, 0x3f])]),
+  "db\\models_tables\\data__": Buffer.concat([
+    header(3, 1),
+    s8("m1"),
+    i32(7),
+    Buffer.from([2, 0, 0, 0, 0, 0, 0x80, 0x3f]),
+  ]),
 };
 const things = () => Buffer.concat([header(0, 1), s8("k"), i32(1)]);
 
@@ -149,7 +158,10 @@ describe("tables the reader cannot decode", () => {
     // either nothing was written for it, or what was written is the original table
     expect(Object.keys(saved), "an unsupported table was written").toEqual([]);
     for (const [savedName, buffer] of Object.entries(saved)) {
-      expect(buffer.equals(unsupported[name]), `${savedName} was rewritten: ${buffer.length} bytes (${buffer.toString("hex")}) instead of ${unsupported[name].length}`).toBe(true);
+      expect(
+        buffer.equals(unsupported[name]),
+        `${savedName} was rewritten: ${buffer.length} bytes (${buffer.toString("hex")}) instead of ${unsupported[name].length}`,
+      ).toBe(true);
     }
   });
 
@@ -175,7 +187,10 @@ describe("tables the reader cannot decode", () => {
               name: "db\\things_tables\\other",
               version: 0,
               tableSchema: versions.things_tables[0],
-              schemaFields: [{ name: "key", ...parseEditedCellValue("StringU8", "z") }, { name: "n", ...parseEditedCellValue("I32", 2) }],
+              schemaFields: [
+                { name: "key", ...parseEditedCellValue("StringU8", "z") },
+                { name: "n", ...parseEditedCellValue("I32", 2) },
+              ],
             } as unknown as PackedFile,
           },
         ],
@@ -185,7 +200,10 @@ describe("tables the reader cannot decode", () => {
     const saved = await rawEntries(outputPack);
     for (const [name, buffer] of Object.entries(unsupported)) {
       expect(saved[name], `${name} is missing`).toBeDefined();
-      expect(saved[name].equals(buffer), `${name} was rewritten: ${saved[name].length} bytes (${saved[name].toString("hex")}) instead of ${buffer.length}`).toBe(true);
+      expect(
+        saved[name].equals(buffer),
+        `${name} was rewritten: ${saved[name].length} bytes (${saved[name].toString("hex")}) instead of ${buffer.length}`,
+      ).toBe(true);
     }
     expect(Object.keys(saved)).toHaveLength(6);
   });

@@ -7,7 +7,15 @@ import {
 } from "../../src/packCore/compression";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { readCodecGoldens, sha16 } from "../helpers/codecGoldens";
-import { MAX, differentialCases, payloads, prefixes, randomBytes, textBytes, withPrefix } from "../helpers/decompressCases";
+import {
+  MAX,
+  differentialCases,
+  payloads,
+  prefixes,
+  randomBytes,
+  textBytes,
+  withPrefix,
+} from "../helpers/decompressCases";
 import { lz4CompressFrame } from "../helpers/lz4Frame";
 
 // Not `process.env.X`: vitest inlines that form at transform time.
@@ -68,7 +76,9 @@ describe.skipIf(!binding)("decompressPackedPayload characterization", () => {
       /^Failed to decompress packed payload \(ctx\): /,
     );
     await expect(decompressPackedPayload(Buffer.alloc(0))).rejects.toThrow(/^Failed to decompress packed payload: /);
-    await expect(decompressPackedPayload(Buffer.alloc(0), "ctx", -1)).rejects.toThrow(/maxOutputBytes must be a non-negative safe integer/);
+    await expect(decompressPackedPayload(Buffer.alloc(0), "ctx", -1)).rejects.toThrow(
+      /maxOutputBytes must be a non-negative safe integer/,
+    );
   });
 
   it("exercises both the sync and async native paths", async () => {

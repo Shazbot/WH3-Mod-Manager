@@ -5,7 +5,8 @@ export interface CampaignSaveWorkerRequest {
 }
 
 export type CampaignSaveWorkerResponse =
-  { ok: true; campaignKey: string | null; text: string; warnings: string[] } | { ok: false; error: string };
+  | { ok: true; campaignKey: string | null; text: string; warnings: string[] }
+  | { ok: false; error: string };
 
 type Change<T> = { before: T; after: T };
 export interface CampaignEditBuildingSlot {
@@ -43,4 +44,5 @@ export interface CampaignSaveWriteWorkerRequest {
 }
 
 export type CampaignSaveWriteWorkerResponse =
-  { ok: true; applied: string[]; skipped: string[] } | { ok: false; error: string };
+  | { ok: true; applied: string[]; skipped: string[] }
+  | { ok: false; error: string };

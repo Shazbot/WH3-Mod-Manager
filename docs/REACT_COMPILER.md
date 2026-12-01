@@ -13,7 +13,7 @@ The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in Ty
 | `webpack.renderer.config.js` | `.tsx` files run through `babel-loader` (`@babel/plugin-syntax-typescript` + `babel-plugin-react-compiler`, `target: "19"`), then `esbuild-loader`. `.ts` files and the main and preload builds use esbuild only. |
 | `react/compiler-runtime`     | React 19 provides the memo cache runtime; no compatibility package is needed.                                                                                                                                     |
 | `vitest.config.mjs`          | The `reactCompiler` plugin compiles `src/**/*.tsx` before the TypeScript transform, so DOM tests run the same compiled components as the app.                                                                     |
-| `.oxlintrc.json`          | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                       |
+| `.oxlintrc.json`             | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                                                                               |
 | `scripts/react-compiler.cjs` | The allowlist of components the compiler may skip, and the build logger.                                                                                                                                          |
 | `yarn check:react-compiler`  | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.                     |
 

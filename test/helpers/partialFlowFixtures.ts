@@ -47,10 +47,7 @@ export const dbBytes = (rows: Array<[string, string]>, declaredRows = rows.lengt
   return Buffer.concat([Buffer.from([0]), count, ...rows.flatMap(([key, val]) => [text(key), text(val)])]);
 };
 
-export const writeTestPack = (
-  filePath: string,
-  entries: Array<{ name: string; buffer: Buffer }>,
-): Promise<unknown> =>
+export const writeTestPack = (filePath: string, entries: Array<{ name: string; buffer: Buffer }>): Promise<unknown> =>
   writeRawPack(filePath, entries, {
     game: "wh3",
     byteMask: 3,

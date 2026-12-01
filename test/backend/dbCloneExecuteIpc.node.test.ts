@@ -101,7 +101,6 @@ vi.mock("../../src/schema", async (importOriginal) => {
   return { ...original, getSchemaFilePath: () => state.schemaPath };
 });
 
-
 const metadata = {
   game: "wh3" as const,
   byteMask: 3,
@@ -187,7 +186,11 @@ const makeFixture = async (options: { withLoc?: boolean } = {}): Promise<Fixture
   const source = path.join(dir, "source.pack");
   const sourceLoc = "text\\db\\source.loc";
   await writeRawPack(source, [{ name: tablePath, buffer: dbBytes(["row_0", 6, "row_0"], ["row_1", 7, ""]) }], metadata);
-  await writeRawPack(path.join(dir, "db.pack"), [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42, ""]) }], metadata);
+  await writeRawPack(
+    path.join(dir, "db.pack"),
+    [{ name: tablePath, buffer: dbBytes(["vanilla_taken", 42, ""]) }],
+    metadata,
+  );
   if (options.withLoc !== false) {
     await writeRawPack(
       path.join(dir, "local_en.pack"),
@@ -216,7 +219,13 @@ const makeFixture = async (options: { withLoc?: boolean } = {}): Promise<Fixture
   const progress: DBDuplicationProgress[] = [];
   api.setDBDuplicationProgress((_event, update) => progress.push(update));
   const selected = node("row_0");
-  const clone: Fixture["clone"] = ({ rename = "renamed", destination = "pack", append = false, packName = "clone_result", sourcePath } = {}) =>
+  const clone: Fixture["clone"] = ({
+    rename = "renamed",
+    destination = "pack",
+    append = false,
+    packName = "clone_result",
+    sourcePath,
+  } = {}) =>
     api.executeDBDuplication(
       sourcePath ?? source,
       [selected.name],
@@ -236,9 +245,10 @@ const cleanup = async (dir: string) => {
 };
 
 const TERMINAL = ["done", "error", "canceled"];
-const terminalCount = (progress: DBDuplicationProgress[]) => progress.filter(({ stage }) => TERMINAL.includes(stage)).length;
+const terminalCount = (progress: DBDuplicationProgress[]) =>
+  progress.filter(({ stage }) => TERMINAL.includes(stage)).length;
 
-const last = <T,>(items: T[]): T | undefined => items[items.length - 1];
+const last = <T>(items: T[]): T | undefined => items[items.length - 1];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -273,81 +283,104 @@ describe.skipIf(!getNativeBinding())("DB Clone execution through Electron IPC an
     }
   });
 
-  it("reports failures: a key collision with its message, a missing source without one, a failed write by throwing", { timeout: 60_000 }, async () => {
-    const { dir, clone, progress } = await makeFixture();
-    try {
-      const collision = await clone({ rename: "vanilla_taken" });
-      expect(collision).toEqual({ ok: false, error: "Key collision: names_tables.key already contains 'vanilla_taken'" });
-      expect(last(progress)).toEqual({ stage: "error", message: collision.error, current: undefined, total: undefined });
-      expect(terminalCount(progress)).toBe(1);
+  it(
+    "reports failures: a key collision with its message, a missing source without one, a failed write by throwing",
+    { timeout: 60_000 },
+    async () => {
+      const { dir, clone, progress } = await makeFixture();
+      try {
+        const collision = await clone({ rename: "vanilla_taken" });
+        expect(collision).toEqual({
+          ok: false,
+          error: "Key collision: names_tables.key already contains 'vanilla_taken'",
+        });
+        expect(last(progress)).toEqual({
+          stage: "error",
+          message: collision.error,
+          current: undefined,
+          total: undefined,
+        });
+        expect(terminalCount(progress)).toBe(1);
 
-      progress.length = 0;
-      const missing = await clone({ sourcePath: path.join(dir, "missing.pack") });
-      expect(missing).toEqual({ ok: false, error: `Could not read selected pack: ${path.join(dir, "missing.pack")}` });
-      expect(terminalCount(progress)).toBe(0);
+        progress.length = 0;
+        const missing = await clone({ sourcePath: path.join(dir, "missing.pack") });
+        expect(missing).toEqual({
+          ok: false,
+          error: `Could not read selected pack: ${path.join(dir, "missing.pack")}`,
+        });
+        expect(terminalCount(progress)).toBe(0);
 
-      progress.length = 0;
-      await fs.mkdir(path.join(dir, "blocked.pack"));
-      const blocked = await clone({ packName: "blocked" });
-      expect(blocked.ok).toBe(false);
-      expect(blocked.error).toMatch(/^DB duplication failed: /);
-      expect(last(progress)).toMatchObject({ stage: "error" });
-      expect(terminalCount(progress)).toBe(1);
-    } finally {
-      await cleanup(dir);
-    }
-  });
+        progress.length = 0;
+        await fs.mkdir(path.join(dir, "blocked.pack"));
+        const blocked = await clone({ packName: "blocked" });
+        expect(blocked.ok).toBe(false);
+        expect(blocked.error).toMatch(/^DB duplication failed: /);
+        expect(last(progress)).toMatchObject({ stage: "error" });
+        expect(terminalCount(progress)).toBe(1);
+      } finally {
+        await cleanup(dir);
+      }
+    },
+  );
 
-  it("fails without a terminal update when the loc pack cannot be read, and works without a vanilla index", { timeout: 60_000 }, async () => {
-    const { dir, clone, progress } = await makeFixture({ withLoc: false });
-    try {
-      expect(await clone({ destination: "memory" })).toEqual({
-        ok: false,
-        error: "Could not read locale packs for localization keys",
-      });
-      expect(terminalCount(progress)).toBe(0);
-      expect(last(progress)).toMatchObject({ stage: "localizing" });
-    } finally {
-      await cleanup(dir);
-    }
-  });
+  it(
+    "fails without a terminal update when the loc pack cannot be read, and works without a vanilla index",
+    { timeout: 60_000 },
+    async () => {
+      const { dir, clone, progress } = await makeFixture({ withLoc: false });
+      try {
+        expect(await clone({ destination: "memory" })).toEqual({
+          ok: false,
+          error: "Could not read locale packs for localization keys",
+        });
+        expect(terminalCount(progress)).toBe(0);
+        expect(last(progress)).toMatchObject({ stage: "localizing" });
+      } finally {
+        await cleanup(dir);
+      }
+    },
+  );
 
-  it("returns the generated files of the memory destination to the Buildings and Ancillaries consumer", { timeout: 60_000 }, async () => {
-    const { dir, clone, progress } = await makeFixture();
-    try {
-      const result = await clone({ destination: "memory" });
-      expect(result.ok).toBe(true);
-      expect(last(progress)).toEqual({ stage: "done", message: "Generated rows are ready in the Buildings tab" });
-      const files = result.generatedPackedFiles!;
-      expect(files.map(({ name }) => name)).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
-      const [db, loc] = files;
-      expect(Object.keys(db)).toEqual(["name", "schemaFields", "version", "tableSchema", "file_size", "start_pos"]);
-      expect(Object.keys(loc)).toEqual(["name", "schemaFields", "file_size", "version", "tableSchema", "start_pos"]);
-      expect(db.start_pos).toBe(-1);
-      expect(db.tableSchema!.fields.map(({ name }) => name)).toEqual(["key", "id", "linked"]);
-      expect(db.tableSchema!.localised_fields?.map(({ name }) => name)).toEqual(["label"]);
-      expect(loc.tableSchema).toEqual(LocVersion);
-      const cells = db.schemaFields as AmendedSchemaField[];
-      expect(cells.map((cell) => cell.name)).toEqual(["key", "id", "linked"]);
-      expect(cells[0].resolvedKeyValue).toBe("renamed");
-      expect(cells[2].resolvedKeyValue).toBe("renamed");
-      // The bytes crossed the IPC structured clone intact: the whole file serialises to the file size.
-      const dbFile = serializePackFileDataToBuffer(db);
-      expect(db.file_size).toBe(dbFile.length);
-      expect(dbFile).toEqual(dbBytes(["renamed", Number(cells[1].resolvedKeyValue), "renamed"]));
-      const expectedLoc = locBytes("text\\db\\cloned.loc", ["names_label_renamed", "Original label"]);
-      expect(loc.file_size).toBe(expectedLoc.length);
-      expect(serializePackFileDataToBuffer(loc)).toEqual(expectedLoc);
+  it(
+    "returns the generated files of the memory destination to the Buildings and Ancillaries consumer",
+    { timeout: 60_000 },
+    async () => {
+      const { dir, clone, progress } = await makeFixture();
+      try {
+        const result = await clone({ destination: "memory" });
+        expect(result.ok).toBe(true);
+        expect(last(progress)).toEqual({ stage: "done", message: "Generated rows are ready in the Buildings tab" });
+        const files = result.generatedPackedFiles!;
+        expect(files.map(({ name }) => name)).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
+        const [db, loc] = files;
+        expect(Object.keys(db)).toEqual(["name", "schemaFields", "version", "tableSchema", "file_size", "start_pos"]);
+        expect(Object.keys(loc)).toEqual(["name", "schemaFields", "file_size", "version", "tableSchema", "start_pos"]);
+        expect(db.start_pos).toBe(-1);
+        expect(db.tableSchema!.fields.map(({ name }) => name)).toEqual(["key", "id", "linked"]);
+        expect(db.tableSchema!.localised_fields?.map(({ name }) => name)).toEqual(["label"]);
+        expect(loc.tableSchema).toEqual(LocVersion);
+        const cells = db.schemaFields as AmendedSchemaField[];
+        expect(cells.map((cell) => cell.name)).toEqual(["key", "id", "linked"]);
+        expect(cells[0].resolvedKeyValue).toBe("renamed");
+        expect(cells[2].resolvedKeyValue).toBe("renamed");
+        // The bytes crossed the IPC structured clone intact: the whole file serialises to the file size.
+        const dbFile = serializePackFileDataToBuffer(db);
+        expect(db.file_size).toBe(dbFile.length);
+        expect(dbFile).toEqual(dbBytes(["renamed", Number(cells[1].resolvedKeyValue), "renamed"]));
+        const expectedLoc = locBytes("text\\db\\cloned.loc", ["names_label_renamed", "Original label"]);
+        expect(loc.file_size).toBe(expectedLoc.length);
+        expect(serializePackFileDataToBuffer(loc)).toEqual(expectedLoc);
 
-      const { dbClonePackedFilesToBuildingsRows } = await import("../../src/buildingsData/dbCloneRows");
-      const rows = dbClonePackedFilesToBuildingsRows(files);
-      expect(rows.rows.map(({ table, values }) => [table, values.key])).toContainEqual([tableName, "renamed"]);
-      expect(rows.tableSchemas[tableName]).toBe(db.tableSchema);
-      expect(rows.rows.some(({ values }) => values.text === "Original label")).toBe(true);
-    } finally {
-      await cleanup(dir);
-    }
-  });
+        const { dbClonePackedFilesToBuildingsRows } = await import("../../src/buildingsData/dbCloneRows");
+        const rows = dbClonePackedFilesToBuildingsRows(files);
+        expect(rows.rows.map(({ table, values }) => [table, values.key])).toContainEqual([tableName, "renamed"]);
+        expect(rows.tableSchemas[tableName]).toBe(db.tableSchema);
+        expect(rows.rows.some(({ values }) => values.text === "Original label")).toBe(true);
+      } finally {
+        await cleanup(dir);
+      }
+    },
+  );
 
   it("ignores a viewer edit staged on the source pack and leaves it staged", { timeout: 60_000 }, async () => {
     const { dir, clone, source } = await makeFixture();
@@ -378,57 +411,70 @@ describe.skipIf(!getNativeBinding())("DB Clone execution through Electron IPC an
     }
   });
 
-  it("replaces an existing pack by default and appends, keeping the earlier entries, when asked", { timeout: 60_000 }, async () => {
-    const { dir, clone } = await makeFixture();
-    try {
-      const { createMainCommands } = await import("../../src/backend/main");
-      const commands = createMainCommands();
-      const destination = path.join(dir, "clone_result.pack");
-      const list = () => commands.packFilesList({ path: destination, game: "wh3" });
-      expect((await clone({ rename: "first" })).ok).toBe(true);
-      expect((await list()).sort()).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
-      const readKey = async () => {
-        const file = await commands.packReadFile({ path: destination, game: "wh3", fileName: "db\\names_tables\\cloned", wantBytes: true });
-        return Buffer.from(file.bytesBase64!, "base64");
-      };
-      const first = await readKey();
+  it(
+    "replaces an existing pack by default and appends, keeping the earlier entries, when asked",
+    { timeout: 60_000 },
+    async () => {
+      const { dir, clone } = await makeFixture();
+      try {
+        const { createMainCommands } = await import("../../src/backend/main");
+        const commands = createMainCommands();
+        const destination = path.join(dir, "clone_result.pack");
+        const list = () => commands.packFilesList({ path: destination, game: "wh3" });
+        expect((await clone({ rename: "first" })).ok).toBe(true);
+        expect((await list()).sort()).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
+        const readKey = async () => {
+          const file = await commands.packReadFile({
+            path: destination,
+            game: "wh3",
+            fileName: "db\\names_tables\\cloned",
+            wantBytes: true,
+          });
+          return Buffer.from(file.bytesBase64!, "base64");
+        };
+        const first = await readKey();
 
-      expect((await clone({ rename: "second" })).ok).toBe(true);
-      expect((await list()).sort()).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
-      expect((await readKey()).includes(Buffer.from("second"))).toBe(true);
-      expect((await readKey()).includes(Buffer.from("first"))).toBe(false);
+        expect((await clone({ rename: "second" })).ok).toBe(true);
+        expect((await list()).sort()).toEqual(["db\\names_tables\\cloned", "text\\db\\cloned.loc"]);
+        expect((await readKey()).includes(Buffer.from("second"))).toBe(true);
+        expect((await readKey()).includes(Buffer.from("first"))).toBe(false);
 
-      expect((await clone({ rename: "third", append: true })).ok).toBe(true);
-      const names = await list();
-      expect(names).toHaveLength(4);
-      expect(names).toContain("db\\names_tables\\cloned");
-      expect(names).toContain("text\\db\\cloned.loc");
-      expect((await readKey()).includes(Buffer.from("second"))).toBe(true);
-      expect(first.length).toBeGreaterThan(0);
-    } finally {
-      await cleanup(dir);
-    }
-  });
+        expect((await clone({ rename: "third", append: true })).ok).toBe(true);
+        const names = await list();
+        expect(names).toHaveLength(4);
+        expect(names).toContain("db\\names_tables\\cloned");
+        expect(names).toContain("text\\db\\cloned.loc");
+        expect((await readKey()).includes(Buffer.from("second"))).toBe(true);
+        expect(first.length).toBeGreaterThan(0);
+      } finally {
+        await cleanup(dir);
+      }
+    },
+  );
 
-  it("cancels before the command starts and again after the run, through the real handler", { timeout: 60_000 }, async () => {
-    const { dir, clone, progress, api } = await makeFixture();
-    try {
-      const pending = clone();
-      api.cancelDBDuplication();
-      expect(await pending).toEqual({ ok: false, error: "Canceled" });
-      expect(progress).toEqual([
-        { stage: "validating", message: "Preparing clone", current: undefined, total: undefined },
-        { stage: "canceled", message: "Canceled", current: undefined, total: undefined },
-      ]);
-      await expect(fs.stat(path.join(dir, "clone_result.pack"))).rejects.toThrow();
+  it(
+    "cancels before the command starts and again after the run, through the real handler",
+    { timeout: 60_000 },
+    async () => {
+      const { dir, clone, progress, api } = await makeFixture();
+      try {
+        const pending = clone();
+        api.cancelDBDuplication();
+        expect(await pending).toEqual({ ok: false, error: "Canceled" });
+        expect(progress).toEqual([
+          { stage: "validating", message: "Preparing clone", current: undefined, total: undefined },
+          { stage: "canceled", message: "Canceled", current: undefined, total: undefined },
+        ]);
+        await expect(fs.stat(path.join(dir, "clone_result.pack"))).rejects.toThrow();
 
-      // A cancel with nothing running is ignored by the next run.
-      api.cancelDBDuplication();
-      progress.length = 0;
-      expect((await clone()).ok).toBe(true);
-      expect(last(progress)?.stage).toBe("done");
-    } finally {
-      await cleanup(dir);
-    }
-  });
+        // A cancel with nothing running is ignored by the next run.
+        api.cancelDBDuplication();
+        progress.length = 0;
+        expect((await clone()).ok).toBe(true);
+        expect(last(progress)?.stage).toBe("done");
+      } finally {
+        await cleanup(dir);
+      }
+    },
+  );
 });

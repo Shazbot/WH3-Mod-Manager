@@ -8,7 +8,12 @@ import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/l
 import { buildVanillaDbCacheExact, buildVanillaDbCacheExactNative } from "../../src/vanillaDbCache/exactBuild";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import { dbTable, opt, s16, s8, schemaJson } from "../helpers/vanillaCacheSynthetic";
-import { buildDbTables, dbDefinitions as definitions, dbIdentity as identity, prepareDbInput } from "../helpers/vanillaDbCacheFixtures";
+import {
+  buildDbTables,
+  dbDefinitions as definitions,
+  dbIdentity as identity,
+  prepareDbInput,
+} from "../helpers/vanillaDbCacheFixtures";
 import goldens from "../fixtures/vanillaCacheGoldens.json";
 
 const binding = getNativeBinding();
@@ -137,7 +142,8 @@ describe.skipIf(!binding)("native vanilla DB cache build", () => {
     await expect(
       buildVanillaDbCacheExact(input, {
         ...runtime,
-        loadSchema: (b: NonNullable<typeof binding>) => b.NativeSchema.load(nodePath.join(directory, "missing.json.zst")),
+        loadSchema: (b: NonNullable<typeof binding>) =>
+          b.NativeSchema.load(nodePath.join(directory, "missing.json.zst")),
       }),
     ).rejects.toThrow();
 

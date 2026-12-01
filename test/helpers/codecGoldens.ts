@@ -8,7 +8,8 @@ import * as nodePath from "node:path";
  * in N2d; every input here is deterministic so the hashes stay comparable. The generator no longer exists.
  */
 
-export const sha16 = (data: Uint8Array | string): string => createHash("sha256").update(data).digest("hex").slice(0, 16);
+export const sha16 = (data: Uint8Array | string): string =>
+  createHash("sha256").update(data).digest("hex").slice(0, 16);
 export const sha64 = (data: Uint8Array | string): string => createHash("sha256").update(data).digest("hex");
 
 /** mulberry32. */
@@ -53,7 +54,7 @@ export const seededFrameInputs = function* (): Generator<Buffer> {
   for (const size of sizes) {
     const data = Buffer.alloc(size);
     const compressibility = random();
-    for (let p = 0; p < size; ) {
+    for (let p = 0; p < size;) {
       const run = 1 + Math.floor(random() * 600);
       const mode = random();
       for (let k = 0; k < run && p < size; k++, p++) {
@@ -124,7 +125,11 @@ export const zstdDecompressCases = async (
   cases["concat-boundary"] = Buffer.concat([cases["boundary-131072"], b]);
   cases["nosize-raw"] = noContentSizeFrame(textual(5000, 4));
   cases["nosize-empty"] = noContentSizeFrame(Buffer.alloc(0));
-  cases["nosize-concat"] = Buffer.concat([noContentSizeFrame(textual(300, 5)), a, noContentSizeFrame(Buffer.from("tail"))]);
+  cases["nosize-concat"] = Buffer.concat([
+    noContentSizeFrame(textual(300, 5)),
+    a,
+    noContentSizeFrame(Buffer.from("tail")),
+  ]);
   const skippable = Buffer.concat([Buffer.from([0x50, 0x2a, 0x4d, 0x18, 3, 0, 0, 0]), Buffer.from([1, 2, 3])]);
   cases["skippable-only"] = skippable;
   cases["skippable-then-frame"] = Buffer.concat([skippable, a]);

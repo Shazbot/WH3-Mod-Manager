@@ -186,20 +186,44 @@ const loc = (key: string, text: string): NewRow => ({ table: "__loc__", origin: 
 /** Pending states over the synthetic keys: a new level with effect, variant, upgrade and texts, and one full of issues. */
 const PENDING: Record<string, Edits> = {
   newLevel: stateOf([
-    { table: "building_levels_tables", origin: "addBuilding", values: { level_name: "a_3", chain: "chain_a", level: "2", visible_in_ui: "true" } },
-    { table: "building_effects_junction_tables", origin: "addBuilding", values: { building: "a_3", effect: "eff_a", effect_scope: "province_to_province_own", value: "3" } },
-    { table: "building_culture_variants_tables", origin: "addBuilding", values: { building: "a_3", culture: "cul_emp", subculture: "", faction: "", disables: "false", icon: "ic_b" } },
+    {
+      table: "building_levels_tables",
+      origin: "addBuilding",
+      values: { level_name: "a_3", chain: "chain_a", level: "2", visible_in_ui: "true" },
+    },
+    {
+      table: "building_effects_junction_tables",
+      origin: "addBuilding",
+      values: { building: "a_3", effect: "eff_a", effect_scope: "province_to_province_own", value: "3" },
+    },
+    {
+      table: "building_culture_variants_tables",
+      origin: "addBuilding",
+      values: { building: "a_3", culture: "cul_emp", subculture: "", faction: "", disables: "false", icon: "ic_b" },
+    },
     { table: "building_upgrades_junction_tables", origin: "addBuilding", values: { from: "a_2", to: "a_3" } },
     loc("building_levels_onscreen_name_a_3", "Level A3"),
     loc("building_chains_encyclopedia_name_chain_a", ""),
   ]),
   issues: stateOf([
     { table: "building_levels_tables", origin: "manual", values: { level_name: "", chain: "chain_a", level: "5" } },
-    { table: "building_levels_tables", origin: "manual", values: { level_name: "dup", chain: "no_chain", level: "5", building_instance_key: "no_inst" } },
+    {
+      table: "building_levels_tables",
+      origin: "manual",
+      values: { level_name: "dup", chain: "no_chain", level: "5", building_instance_key: "no_inst" },
+    },
     { table: "building_levels_tables", origin: "manual", values: { level_name: "dup", chain: "chain_a", level: "6" } },
-    { table: "building_levels_tables", origin: "manual", values: { level_name: "a_1", chain: "chain_a", level: "0", create_cost: "9" } },
+    {
+      table: "building_levels_tables",
+      origin: "manual",
+      values: { level_name: "a_1", chain: "chain_a", level: "0", create_cost: "9" },
+    },
     { table: "building_upgrades_junction_tables", origin: "manual", values: { from: "a_1", to: "ghost" } },
-    { table: "start_pos_region_slot_templates_tables", origin: "manual", values: { campaign: "camp_main", region: "region_a", slot_template: "x", slot_type: "y" } },
+    {
+      table: "start_pos_region_slot_templates_tables",
+      origin: "manual",
+      values: { campaign: "camp_main", region: "region_a", slot_template: "x", slot_type: "y" },
+    },
     loc("", "no key"),
   ]),
 };
@@ -228,8 +252,16 @@ const reads = async (loaded: Loaded, mods: Mod[], withPending: boolean) => {
       });
     }
   }
-  queries.push({ campaign, region: "region_a", culture: "cul_emp", subculture: "sub_emp", faction: "fac_emp", primaryBuilding: "a_2" });
-  for (const culture of [undefined, "cul_emp", "cul_dwf"]) queries.push({ mode: "horde", campaign, region: "", culture });
+  queries.push({
+    campaign,
+    region: "region_a",
+    culture: "cul_emp",
+    subculture: "sub_emp",
+    faction: "fac_emp",
+    primaryBuilding: "a_2",
+  });
+  for (const culture of [undefined, "cul_emp", "cul_dwf"])
+    queries.push({ mode: "horde", campaign, region: "", culture });
   const views: Record<string, unknown> = {};
   const caiChains = [...catalog.catalog.chainKeys, "no_such_chain"];
   const cai: Record<string, unknown> = {};
@@ -247,7 +279,7 @@ const reads = async (loaded: Loaded, mods: Mod[], withPending: boolean) => {
     for (const [name, edits] of Object.entries(PENDING)) {
       const stateViews: Record<string, unknown> = {};
       let pendingCatalog: unknown;
-      for (const query of queries.filter((_, i) => i % 3 === 0 || (query_isHorde(queries[i])))) {
+      for (const query of queries.filter((_, i) => i % 3 === 0 || query_isHorde(queries[i]))) {
         const response = asObject(await loaded.call("getBuildingsRegionView", mods, query, edits));
         pendingCatalog ??= response.catalog;
         delete response.catalog;
@@ -345,7 +377,9 @@ describe.skipIf(!available)("buildings data on a synthetic world", () => {
         success: false,
         error: expect.stringMatching(addonError),
       });
-      expect(await loaded.call("getBuildingsRegionView", mods, { campaign: "camp_main", region: "region_a" })).toMatchObject({
+      expect(
+        await loaded.call("getBuildingsRegionView", mods, { campaign: "camp_main", region: "region_a" }),
+      ).toMatchObject({
         success: false,
         error: expect.stringMatching(addonError),
       });
