@@ -2,27 +2,20 @@
 
 Be concise and token-conscious. Avoid unnecessary repository exploration, repeated file reads, and unrelated changes.
 
-Perform simple file and symbol discovery directly; do not spawn subagents for trivial searches or file reads.
-
-For Claude Code, explicitly select Sonnet for delegated exploration and implementation. Use Opus subagents only when their stronger reasoning is necessary. For Codex use Luna High.
-
-Delegate exploration only when its scope justifies the additional agent context and initialization overhead.
-
 ## Delegation
 
-Delegate implementation work when operating in Plan mode, and when it would save tokens when not in Plan mode.
-
-When in Plan mode:
-
+- Perform simple file and symbol discovery directly; do not spawn subagents for trivial searches or file reads.
 - Keep planning, architectural decisions, and ambiguity resolution with the parent agent.
-- Delegate implementation to agent (Sonnet if Claude or Luna High if Codex) when it's is capable of completing the task reliably.
-- Use `fork_turns="none"` by default.
-- Give agent a compact, self-contained task with the goal, constraints, acceptance criteria, and relevant file hints.
-- Avoid duplicate repository exploration between the parent and agent.
-- Normally use one agent Max implementation worker.
+- Prefer delegating substantial implementation when executing an approved plan and a worker can complete it reliably. Outside planned workflows, delegate only when the expected benefit justifies the context and initialization overhead.
+- Delegate exploration only when its scope justifies the additional agent context.
+- For Claude Code, explicitly select Sonnet for delegated exploration and implementation. Use Opus subagents only when their stronger reasoning is necessary. For Codex use Luna High.
+- Normally use at most one implementation worker. Use additional subagents only for genuinely independent work when the expected benefit outweighs the overhead.
+- Use `fork_turns="none"` by default in Codex.
+- Give workers a compact, self-contained task with goals, constraints, acceptance criteria, verified entry points, and relevant implementation patterns.
+- Avoid duplicate repository exploration between the parent and workers; verify source behavior where correctness depends on it.
+- Reuse workers for small related follow-up tasks when their existing context remains useful. Prefer a fresh worker with a concise handoff when the previous context is excessively large or the task changes substantially.
 - Keep delegation and worker summaries concise.
-
-Only use additional subagents for genuinely independent parallel work that wouldn't cost more tokens than non-parallel work.
+- Optimize total task cost across all agents without sacrificing correctness.
 
 ## UI and UX
 
@@ -38,7 +31,7 @@ For non-UI work, do not read `docs/DESIGN.md` unless relevant.
 
 ## Subsystem documentation
 
-Before exploring code for these areas, read the matching doc in `docs/`:
+Before exploring code for these areas, consult the relevant sections of the matching document in `docs/`. Read the entire document only when necessary for understanding the task:
 
 - `IPC.md`: main ↔ renderer channels by feature, message conventions, adding a channel.
 - `FLOWS.md`: node-graph flows: format, node catalogue, manual vs launch execution, adding a node type.
@@ -59,6 +52,8 @@ Use Codebase Memory MCP for architecture discovery and persistent project knowle
 - Use `get_architecture` and targeted graph queries to locate subsystems, entry points, dependencies, and callers before broad filesystem searches.
 - Check `index_status` when freshness is uncertain. Verify important findings against source code, which takes precedence over stored memory.
 - Do not reindex unnecessarily.
+- These instructions also apply to subagents. Ensure the index corresponds to the active worktree.
+- If Codebase Memory MCP is unavailable or its index is unsuitable, fall back to targeted source searches rather than repeatedly attempting unavailable tools.
 
 ## Maintaining architectural memory
 
@@ -107,14 +102,15 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 Use WHMM's headless tools for inspecting, querying, editing, comparing,
 validating, and subsetting WH3 pack files.
 
-Documentation: /mnt/k/projects/whmm/docs/HEADLESS.md
+Documentation: `docs/HEADLESS.md` in the relevant WHMM checkout.
 
-Prefer the WHMM MCP tools when available. Otherwise invoke the CLI:
-node /mnt/k/projects/whmm/dist/cli/main.js --help
+Prefer the WHMM MCP tools when available and appropriate for the active checkout. Otherwise invoke the CLI from the repository root. From WSL on a Windows checkout:
 
-If the tooling is missing or its source changed, build from the WHMM repo:
-cd /mnt/k/projects/whmm
-yarn build:tools
+```bash
+node.exe dist/cli/main.js --help
+```
+
+If the tooling is missing or its source changed, run `yarn build:tools` in that checkout using the platform-appropriate toolchain. From WSL on a Windows checkout, invoke Windows Yarn (e.g. `cmd.exe /d /c yarn build:tools`). For work outside WHMM, the usual checkout is `/mnt/k/projects/whmm`.
 
 - Use --format json for machine-readable CLI results.
 - Use explicit input packs and load order.
