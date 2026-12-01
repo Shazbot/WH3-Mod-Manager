@@ -312,8 +312,8 @@ async function getDataPath(log: (msg: string) => void, game = appData.currentGam
   return appData.gamesToGameFolderPaths[game].dataFolder as string;
 }
 
-/** The game and folders a native scan started with, so a game switch during the scan cannot mix two games. */
-interface ScanSource {
+/** The game and folders a scan started with, so a game switch during the scan cannot mix two games. */
+export interface ScanSource {
   game: SupportedGames;
   contentFolder: string;
   dataFolder: string;
@@ -402,9 +402,14 @@ export async function getDataMod(
   return mod;
 }
 
-const getDataMods = async (gameDir: string, log: (msg: string) => void, subFolder?: string): Promise<Mod[]> => {
-  let dataPath = await getDataPath(log);
-  if (!dataPath) throw new Error("Data folder not found");
+const getDataMods = async (
+  gameDir: string,
+  log: (msg: string) => void,
+  source: ScanSource,
+  publishNames: (names: Set<string>) => void,
+  subFolder?: string,
+): Promise<Mod[]> => {
+  let dataPath = source.dataFolder;
 
   if (subFolder) {
     dataPath = nodePath.join(dataPath, subFolder);
@@ -423,18 +428,17 @@ const getDataMods = async (gameDir: string, log: (msg: string) => void, subFolde
         vanillaPacks.push(found[1]);
       }
     });
-    if (appData.currentGame == "attila") {
+    if (source.game == "attila") {
       vanillaPacks.push("charlemagne.pack");
     }
-    if (appData.currentGame == "rome2") {
+    if (source.game == "rome2") {
       vanillaPacks.push("gaul.pack", "blood_rome2.pack", "punic.pack");
     }
   } catch (e) {
-    if (gameToManifest[appData.currentGame])
-      vanillaPacks.splice(0, 0, ...(gameToManifest[appData.currentGame] as string[]));
+    if (gameToManifest[source.game]) vanillaPacks.splice(0, 0, ...(gameToManifest[source.game] as string[]));
   }
 
-  appData.allVanillaPackNames = new Set(vanillaPacks.filter((pack) => pack.endsWith(".pack")));
+  publishNames(new Set(vanillaPacks.filter((pack) => pack.endsWith(".pack"))));
 
   const files = await dumbfs.promises.readdir(dataPath, { withFileTypes: true });
 
@@ -446,7 +450,7 @@ const getDataMods = async (gameDir: string, log: (msg: string) => void, subFolde
         !vanillaPacks.find((vanillaPack) => file.name === vanillaPack),
     )
     .map(async (file) => {
-      return getDataMod(nodePath.join(dataPath, file.name), log);
+      return getDataMod(nodePath.join(dataPath, file.name), log, undefined, source);
     });
 
   const fulfilled = await Promise.allSettled(dataModsPromises);
@@ -803,6 +807,8 @@ export const getCustomMods = async (folder: CustomModFolder, log: (msg: string) 
 
 /** The values the scan starts with; see `ScanSource` for why a native scan copies them. */
 interface ScanSetup {
+  /** Numbers each scan in start order, see `publishVanillaNames`. */
+  scanId: number;
   game: SupportedGames;
   contentFolder: string;
   gamePath: string;
@@ -816,19 +822,38 @@ const logSymlinkedDataMods = (dataMods: Mod[]) =>
     dataMods.filter((mod) => mod.isSymbolicLink),
   );
 
-// Like the original scan, this reads the game folder live for each data scan; only the content folder and the
-// subscription times are saved at the start.
+let scansStarted = 0;
+let lastNamesScan = 0;
+
+/** A scan may publish the vanilla pack names only for the current game with the folders it scanned, and not after a later scan did. */
+const publishVanillaNames = (setup: ScanSetup, dataFolder: string, names: Set<string>) => {
+  const folders = appData.gamesToGameFolderPaths[setup.game];
+  if (
+    appData.currentGame !== setup.game ||
+    folders?.gamePath !== setup.gamePath ||
+    folders?.dataFolder !== dataFolder ||
+    setup.scanId < lastNamesScan
+  )
+    return;
+  lastNamesScan = setup.scanId;
+  appData.allVanillaPackNames = names;
+};
+
 const scanWithTypeScript = async (setup: ScanSetup, log: (msg: string) => void): Promise<Mod[]> => {
   const mods: Mod[] = [];
-  const liveGamePath = () => appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string;
+  const { gamePath } = setup;
+  const dataFolder = await getDataPath(log, setup.game);
+  if (!dataFolder) throw new Error("Data folder not found");
+  const source: ScanSource = { game: setup.game, contentFolder: setup.contentFolder, dataFolder };
+  const publishNames = (names: Set<string>) => publishVanillaNames(setup, dataFolder, names);
 
-  const moddingDataMods = await getDataMods(liveGamePath(), log, "modding");
+  const moddingDataMods = await getDataMods(gamePath, log, source, publishNames, "modding");
   moddingDataMods.forEach((mod) => {
     mod.isInModding = true;
   });
   mods.push(...moddingDataMods);
 
-  const dataMods = await getDataMods(liveGamePath(), log);
+  const dataMods = await getDataMods(gamePath, log, source, publishNames);
   mods.push(...dataMods);
 
   logSymlinkedDataMods(dataMods);
@@ -838,7 +863,7 @@ const scanWithTypeScript = async (setup: ScanSetup, log: (msg: string) => void):
     .filter((file) => file.isDirectory())
     .map(async (contentSubFolder) => {
       // log(`Reading folder ${contentFolder}\\${file.name}`);
-      return getContentModInFolder(contentSubFolder.name, log, setup.subscriptionTimes);
+      return getContentModInFolder(contentSubFolder.name, log, setup.subscriptionTimes, undefined, source);
     });
 
   const settledMods = await Promise.allSettled(newMods);
@@ -850,7 +875,7 @@ const scanWithTypeScript = async (setup: ScanSetup, log: (msg: string) => void):
     }
   });
 
-  for (const customFolder of appData.gamesToGameFolderPaths[appData.currentGame].customModFolders || []) {
+  for (const customFolder of setup.customFolders) {
     mods.push(...(await getCustomMods(customFolder, log)));
   }
 
@@ -891,7 +916,7 @@ const scanWithNative = async (setup: ScanSetup, log: (msg: string) => void): Pro
     console.error("Native mod scan found a file name it cannot represent, falling back to the TypeScript scan.");
     return undefined;
   }
-  appData.allVanillaPackNames = new Set(result.vanillaPackNames.filter((pack) => pack.endsWith(".pack")));
+  publishVanillaNames(setup, dataFolder, new Set(result.vanillaPackNames.filter((pack) => pack.endsWith(".pack"))));
 
   const buildMod = async (record: ModScanRecord): Promise<Mod> => {
     if (record.kind === "data") {
@@ -948,6 +973,7 @@ const scanWithNative = async (setup: ScanSetup, log: (msg: string) => void): Pro
 };
 
 async function getModsWith(log: (msg: string) => void, scan: (setup: ScanSetup) => Promise<Mod[]>): Promise<Mod[]> {
+  const scanId = ++scansStarted;
   const game = appData.currentGame;
   const customFolders = [...(appData.gamesToGameFolderPaths[game].customModFolders || [])];
 
@@ -962,7 +988,7 @@ async function getModsWith(log: (msg: string) => void, scan: (setup: ScanSetup) 
 
   const subscriptionTimes = await getWorkshopSubscriptionTimes(game, log);
 
-  const mods = await scan({ game, contentFolder, gamePath, customFolders, subscriptionTimes });
+  const mods = await scan({ scanId, game, contentFolder, gamePath, customFolders, subscriptionTimes });
 
   // if a mod in data is missing a thumbnail, use the content mod's thumbnail
   for (const mod of mods) {

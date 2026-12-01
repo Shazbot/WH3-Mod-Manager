@@ -14,7 +14,7 @@ const scanMocks = vi.hoisted(() => ({
   calls: [] as unknown[],
   results: [] as { supported: boolean }[],
   legacyFailures: new Set<string>(),
-  onSteamLookup: undefined as (() => void) | undefined,
+  onSteamLookup: undefined as (() => void | Promise<void>) | undefined,
 }));
 
 vi.mock("../src/backend/main", async (importOriginal) => {
@@ -43,7 +43,7 @@ vi.mock("../src/gamePathDiscovery", () => ({
     steamAppsFolder: scanMocks.steamRoot,
   }),
   getSteamInstallPathFromMain: async () => {
-    scanMocks.onSteamLookup?.();
+    await scanMocks.onSteamLookup?.();
     return scanMocks.steamRoot;
   },
   getLastUpdatedFromMain: async () => undefined,
@@ -861,24 +861,21 @@ describe("getMods TypeScript scan baseline", () => {
       };
     };
   };
-  const expectNewGameDataOnly = (mods: Awaited<ReturnType<typeof modFunctions.getMods>>) => {
-    expect(mods.filter((mod) => mod.isInData).map((mod) => mod.name)).toEqual(["rome-mod.pack"]);
-    expect([...appData.allVanillaPackNames]).toEqual([
-      "rome-vanilla.pack",
-      "gaul.pack",
-      "blood_rome2.pack",
-      "punic.pack",
-    ]);
+  const expectOriginalGameDataOnly = (mods: Awaited<ReturnType<typeof modFunctions.getMods>>) => {
+    expect(mods.filter((mod) => mod.isInData).map((mod) => mod.name)).toEqual(["wh3-mod.pack"]);
+    expect(mods.some((mod) => mod.path.startsWith(path.join(root, "rome-game")))).toBe(false);
+    // The scan's game is no longer current, so it publishes no names.
+    expect([...appData.allVanillaPackNames]).toEqual([]);
   };
 
-  it("filters the data folder of the game the TypeScript scan reads with that game's manifest after a switch during the subscription lookup", async () => {
+  it("filters the data folder of the game the TypeScript scan started with, with that game's manifest, after a switch during the subscription lookup", async () => {
     vi.spyOn(console, "log").mockImplementation(quiet);
     const switchGame = await twoGameFixture();
     scanMocks.onSteamLookup = switchGame;
-    expectNewGameDataOnly(await modFunctions.getModsFromTypeScript(quiet));
+    expectOriginalGameDataOnly(await modFunctions.getModsFromTypeScript(quiet));
   });
 
-  it("filters the data folder with the same game's manifest when a command error follows a game switch", async (context) => {
+  it("filters the data folder of the game the scan started with, with that game's manifest, when a command error follows a game switch", async (context) => {
     if (!(await addonAvailable())) context.skip("native addon unavailable");
     vi.spyOn(console, "error").mockImplementation(quiet);
     vi.spyOn(console, "log").mockImplementation(quiet);
@@ -887,6 +884,166 @@ describe("getMods TypeScript scan baseline", () => {
       switchGame();
       throw new Error("synthetic native failure");
     };
-    expectNewGameDataOnly(await modFunctions.getMods(quiet));
+    expectOriginalGameDataOnly(await modFunctions.getMods(quiet));
+  });
+
+  it("builds the Workshop mods of the game the TypeScript scan started with after a switch during the subscription lookup", async () => {
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const switchGame = await twoGameFixture();
+    await write(path.join(contentDir, "70", "workshop.pack"));
+    scanMocks.onSteamLookup = switchGame;
+    const mods = await modFunctions.getModsFromTypeScript(quiet);
+    expect(mods.map((mod) => mod.name).sort()).toEqual(["wh3-mod.pack", "workshop.pack"]);
+    expect(mods.find((mod) => mod.name === "workshop.pack")?.path).toBe(path.join(contentDir, "70", "workshop.pack"));
+  });
+
+  it("uses the saved game for the subscription fallback of the TypeScript scan after a switch during the first lookup", async () => {
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const switchGame = await twoGameFixture();
+    await write(path.join(contentDir, "70", "workshop.pack"));
+    await writeSubscriptions("wh3", {});
+    let lookups = 0;
+    scanMocks.onSteamLookup = async () => {
+      // The first lookup is the scan's own. The Workshop id is missing from its result, so a later lookup is the
+      // fallback, which starts after the switch and reads each game's own, different time.
+      if (++lookups === 1) return switchGame();
+      if (lookups !== 2) return;
+      await writeSubscriptions("wh3", { "70": 111 });
+      await writeSubscriptions("rome2", { "70": 222 });
+    };
+    const mods = await modFunctions.getModsFromTypeScript(quiet);
+    expect(lookups).toBeGreaterThan(1);
+    expect(mods.find((mod) => mod.name === "workshop.pack")?.subbedTime).toBe(111_000);
+  });
+
+  describe("vanilla pack names", () => {
+    const runs: [string, () => Promise<unknown>, boolean][] = [
+      ["the TypeScript scan", () => modFunctions.getModsFromTypeScript(quiet), false],
+      ["getMods", () => modFunctions.getMods(quiet), false],
+      [
+        "getMods falling back to the TypeScript scan",
+        () => {
+          scanMocks.modScan = async () => {
+            throw new Error("synthetic native failure");
+          };
+          return modFunctions.getMods(quiet);
+        },
+        true,
+      ],
+    ];
+    /** Stops the first subscription lookup, which is the older scan's, until released. */
+    const holdFirstLookup = () => {
+      let release!: () => void;
+      let reach!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const reached = new Promise<void>((resolve) => (reach = resolve));
+      let first = true;
+      scanMocks.onSteamLookup = () => {
+        if (!first) return;
+        first = false;
+        reach();
+        return gate;
+      };
+      return { reached, release };
+    };
+    const names = () => [...appData.allVanillaPackNames];
+
+    describe.each(runs)("%s", (_name, run, needsAddon) => {
+      beforeEach(() => {
+        vi.spyOn(console, "log").mockImplementation(quiet);
+        vi.spyOn(console, "error").mockImplementation(quiet);
+      });
+      const gateOnAddon = async (context: { skip: (reason: string) => void }) => {
+        if (needsAddon && !(await addonAvailable())) context.skip("native addon unavailable");
+      };
+
+      it("keeps the newer scan's names when an older scan finishes last", async (context) => {
+        await gateOnAddon(context);
+        await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+        const held = holdFirstLookup();
+        const older = run();
+        await held.reached;
+        await run();
+        expect(names()).toEqual(["A.pack"]);
+        await write(path.join(dataDir, "manifest.txt"), "B.pack\n");
+        held.release();
+        await older;
+        expect(names()).toEqual(["A.pack"]);
+      });
+
+      it("publishes nothing when the game changed", async (context) => {
+        await gateOnAddon(context);
+        await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+        appData.allVanillaPackNames = new Set(["sentinel.pack"]);
+        const held = holdFirstLookup();
+        const older = run();
+        await held.reached;
+        appData.currentGame = "rome2";
+        appData.gamesToGameFolderPaths.rome2 = { ...appData.gamesToGameFolderPaths.wh3 };
+        held.release();
+        await older;
+        expect(names()).toEqual(["sentinel.pack"]);
+      });
+
+      it("publishes nothing when the game folder of the same game changed", async (context) => {
+        await gateOnAddon(context);
+        await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+        appData.allVanillaPackNames = new Set(["sentinel.pack"]);
+        const held = holdFirstLookup();
+        const older = run();
+        await held.reached;
+        appData.gamesToGameFolderPaths.wh3.gamePath = path.join(root, "moved-game");
+        held.release();
+        await older;
+        expect(names()).toEqual(["sentinel.pack"]);
+      });
+
+      it("lets an older scan publish when the newer one failed before publishing", async (context) => {
+        await gateOnAddon(context);
+        await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+        const held = holdFirstLookup();
+        const older = run();
+        await held.reached;
+        const contentFolder = appData.gamesToGameFolderPaths.wh3.contentFolder;
+        appData.gamesToGameFolderPaths.wh3.contentFolder = undefined;
+        scanMocks.steamRoot = "";
+        await expect(modFunctions.getModsFromTypeScript(quiet)).rejects.toThrow("Content folder not found");
+        appData.gamesToGameFolderPaths.wh3.contentFolder = contentFolder;
+        held.release();
+        await older;
+        expect(names()).toEqual(["A.pack"]);
+      });
+
+      it("keeps the names a newer scan published before it failed", async (context) => {
+        await gateOnAddon(context);
+        await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+        const held = holdFirstLookup();
+        const older = run();
+        await held.reached;
+        // The TypeScript scan publishes in its data stage and fails afterwards at the missing Workshop folder.
+        await fs.rm(contentDir, { recursive: true });
+        await expect(modFunctions.getModsFromTypeScript(quiet)).rejects.toThrow();
+        expect(names()).toEqual(["A.pack"]);
+        await write(path.join(dataDir, "manifest.txt"), "B.pack\n");
+        await fs.mkdir(contentDir);
+        held.release();
+        await older;
+        expect(names()).toEqual(["A.pack"]);
+      });
+    });
+
+    it("publishes nothing when the data folder changed during the native command", async (context) => {
+      if (!(await addonAvailable())) context.skip("native addon unavailable");
+      vi.spyOn(console, "log").mockImplementation(quiet);
+      await write(path.join(dataDir, "manifest.txt"), "A.pack\n");
+      appData.allVanillaPackNames = new Set(["sentinel.pack"]);
+      scanMocks.modScan = async (_args, real) => {
+        const result = await real();
+        appData.gamesToGameFolderPaths.wh3.dataFolder = path.join(root, "other-data");
+        return result;
+      };
+      await modFunctions.getMods(quiet);
+      expect(names()).toEqual(["sentinel.pack"]);
+    });
   });
 });
