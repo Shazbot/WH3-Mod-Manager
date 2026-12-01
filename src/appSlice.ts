@@ -1356,7 +1356,7 @@ const appSlice = createSlice({
         if (fromConfigAppState.appFolderPaths.gamePath)
           state.appFolderPaths.gamePath = fromConfigAppState.appFolderPaths.gamePath;
         if (fromConfigAppState.appFolderPaths.contentFolder)
-          state.appFolderPaths.gamePath = fromConfigAppState.appFolderPaths.contentFolder;
+          state.appFolderPaths.contentFolder = fromConfigAppState.appFolderPaths.contentFolder;
       }
 
       ensureValidCurrentTab(state);

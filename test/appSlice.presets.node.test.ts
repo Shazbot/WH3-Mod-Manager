@@ -7,8 +7,10 @@ import appReducer, {
   replacePreset,
   selectPreset,
   setIsModEnabled,
+  setFromConfig,
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
+import { selectConfigSavePayload } from "../src/config/configSavePayload";
 import { toPresetEntries } from "../src/config/presetEntries";
 import { sortByNameAndLoadOrder } from "../src/modSortingHelpers";
 
@@ -120,5 +122,18 @@ describe("map save import handoff", () => {
     const queued = appReducer(initialState, requestMapSaveImport("a.save"));
     expect(queued.pendingMapSaveImport).toBe("a.save");
     expect(appReducer(queued, clearPendingMapSaveImport()).pendingMapSaveImport).toBeUndefined();
+  });
+});
+
+it("restores the game and Workshop folders to their own config fields", () => {
+  const appFolderPaths = {
+    ...initialState.appFolderPaths,
+    gamePath: "/games/wh3",
+    contentFolder: "/workshop/content/wh3",
+  };
+  const config = { ...selectConfigSavePayload(initialState).config, appFolderPaths };
+  expect(appReducer(initialState, setFromConfig(config)).appFolderPaths).toMatchObject({
+    gamePath: appFolderPaths.gamePath,
+    contentFolder: appFolderPaths.contentFolder,
   });
 });
