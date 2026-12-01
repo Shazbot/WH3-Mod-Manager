@@ -220,7 +220,6 @@
     "style-loader": "^3.3.1",
     "tailwind-scrollbar": "^4.0.2",
     "tailwindcss": "^4.3.3",
-    "ts-loader": "^9.4.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.0.18",
     "webpack-bundle-analyzer": "^4.10.2",
