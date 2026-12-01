@@ -444,3 +444,541 @@ describe.skipIf(!getNativeBinding())("DB Clone tree through Electron IPC and the
     },
   );
 });
+
+describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electron IPC", () => {
+  it("rejects a confirmed index replaced before Rust opens it", { timeout: 60_000 }, async () => {
+    let replaceBeforeRust = false;
+    const sentPaths: Array<string | null | undefined> = [];
+    const modelResults = new Map<string, boolean>();
+    const models = new Set(["skills_build", "tech_build", "unit_viewer_build", "buildings_build", "ancillaries_build"]);
+    vi.doMock("../../src/backend/native", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("../../src/backend/native")>();
+      const { buildVanillaPackIndex, encodeVanillaPackIndex } = await import("../../src/vanillaPackIndex/format");
+      return {
+        ...actual,
+        createNativeBackend: (...params: Parameters<typeof actual.createNativeBackend>) => {
+          const backend = actual.createNativeBackend(...params);
+          return {
+            commandNames: backend.commandNames.bind(backend),
+            cancel: backend.cancel.bind(backend),
+            releaseMemory: backend.releaseMemory?.bind(backend),
+            command: async (name: string, args: string, requestId: string | null) => {
+              const isModel = models.has(name);
+              if (name === "db_clone_tree" || isModel || name === "global_search") {
+                const { vanillaPackIndex, cacheOnly } = JSON.parse(args) as {
+                  vanillaPackIndex: import("../../src/backend/bindings").VanillaPackIndexArg | null;
+                  cacheOnly?: boolean;
+                };
+                if (!cacheOnly) sentPaths.push(vanillaPackIndex?.path);
+                if (replaceBeforeRust && vanillaPackIndex?.path) {
+                  const changed = buildVanillaPackIndex(
+                    {
+                      ...vanillaPackIndex.identity,
+                      manifestSize: (vanillaPackIndex.identity.manifestSize ?? 0) + 1,
+                      manifestMtimeMs: vanillaPackIndex.identity.manifestMtimeMs ?? 0,
+                      packCount: vanillaPackIndex.identity.packCount ?? 0,
+                    },
+                    [{ packName: "extra.pack", fileNames: ["db\\b_tables\\data__", "script\\fixture.lua"] }],
+                  );
+                  await fs.writeFile(
+                    vanillaPackIndex.path,
+                    Buffer.from(await compress(encodeVanillaPackIndex(changed))),
+                  );
+                  const replacementTime = new Date(Date.now() - 60_000);
+                  await fs.utimes(vanillaPackIndex.path, replacementTime, replacementTime);
+                }
+              }
+              const json = await backend.command(name, args, requestId);
+              if (isModel && !JSON.parse(args).cacheOnly) modelResults.set(name, JSON.parse(json).degraded);
+              return json;
+            },
+          };
+        },
+      };
+    });
+    const fx = await makeFixture();
+    try {
+      const { default: appData } = await import("../../src/appData");
+      appData.allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
+      await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
+      await writeRawPack(fx.source, [packed("a_tables", [["a1", "extra"]])], metadata);
+      await writeRawPack(
+        path.join(fx.dir, "extra.pack"),
+        [packed("b_tables", [["extra"]]), { name: "script\\fixture.lua", buffer: Buffer.from("whmm_needle") }],
+        metadata,
+      );
+      const confirmed = await fx.tree("a_tables", { row: 0, col: 0 });
+      expect(confirmed?.children[0].children.map((child) => (child as IViewerTreeNodeWithData).value)).toContain(
+        "extra",
+      );
+
+      replaceBeforeRust = true;
+      const fallback = await fx.tree("a_tables", { row: 0, col: 0 });
+      expect(sentPaths).toEqual(Array(2).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
+      expect(fallback?.children[0].children).toEqual([]);
+
+      const invoke = (channel: string, ...args: unknown[]) =>
+        Promise.resolve(state.handlers.get(channel)!(state.event, ...args));
+      state.listeners.get("requestSkillsData")!(state.event, []);
+      await vi.waitFor(() => expect(modelResults.get("skills_build")).toBe(true));
+      await invoke("getTechnologyModelKey");
+      await invoke("getVisualsUnitParts", []);
+      await invoke("getBuildingsCaiRows", [], "chain");
+      await invoke("getAncillariesDetail", [], "item");
+      expect(modelResults).toEqual(new Map([...models].map((name) => [name, true])));
+      expect(sentPaths).toEqual(Array(7).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
+
+      appData.allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
+      const search = (searchId: string) =>
+        invoke("runGlobalSearch", {
+          searchId,
+          query: "whmm_needle",
+          caseSensitive: false,
+          regex: false,
+          kinds: { db: false, loc: false, text: true, rigidModel: false },
+          sources: [{ kind: "vanilla" }],
+        });
+      replaceBeforeRust = false;
+      await expect(search("confirmed")).resolves.toMatchObject({ success: true, counts: { text: 1 } });
+      replaceBeforeRust = true;
+      await expect(search("replaced")).resolves.toMatchObject({ success: true, results: [], counts: { text: 0 } });
+      expect(sentPaths.slice(-2)).toEqual(Array(2).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
+    } finally {
+      await cleanup(fx.dir);
+      vi.doUnmock("../../src/backend/native");
+    }
+  });
+});
+
+describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", () => {
+  it(
+    "keeps all save-view reads on one model when a same-signature rebuild becomes eligible",
+    { timeout: 60_000 },
+    async () => {
+      let confirmation: number | undefined;
+      let buildCount = 0;
+      let currentModel = 0;
+      const queriedModels: number[] = [];
+      let releaseFirstRead!: () => void;
+      const firstRead = new Promise<void>((resolve) => (releaseFirstRead = resolve));
+      let enteredFirstRead!: () => void;
+      const started = new Promise<void>((resolve) => (enteredFirstRead = resolve));
+      const command = vi.fn(async (name: string, args: string) => {
+        if (name === "tech_build") {
+          currentModel = ++buildCount;
+          return JSON.stringify({ signature: "shared-signature", iconLoadPlan: [], degraded: buildCount === 1 });
+        }
+        if (name === "tech_node_sets" || name === "tech_query") {
+          const captured = currentModel;
+          if (name === "tech_node_sets") {
+            enteredFirstRead();
+            await firstRead;
+          }
+          queriedModels.push(captured);
+          return name === "tech_node_sets" ? "[]" : "{}";
+        }
+        throw new Error(`Unexpected backend command ${name} with ${args}`);
+      });
+      vi.doMock("../../src/backend/native", () => ({
+        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        logToConsole: () => undefined,
+      }));
+      vi.doMock("../../src/backend/featureInputs", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/backend/featureInputs")>()),
+        prepareFeatureInputs: async () => ({
+          inputs: { sortedMods: [], vanillaPackPaths: [], vanillaPackIndex: null },
+        }),
+      }));
+      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+        getConfirmedVanillaPackIndexNumber: () => confirmation,
+      }));
+      const fx = await makeFixture();
+      try {
+        const save = Promise.resolve(state.handlers.get("saveTechnologyPack")!(state.event, { packName: "" }));
+        await Promise.race([
+          started,
+          save.then((result) => {
+            throw new Error(JSON.stringify(result));
+          }),
+        ]);
+        expect(buildCount).toBe(1);
+        confirmation = 1;
+        const read = Promise.resolve(state.handlers.get("getTechnologyModelKey")!(state.event));
+        // Let the competing build reach the queue while the first save read remains in flight.
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        releaseFirstRead();
+        await expect(save).resolves.toMatchObject({ success: false, error: "Pack name is required" });
+        await expect(read).resolves.toBe("shared-signature:0");
+        expect(queriedModels).toHaveLength(12);
+        expect(new Set(queriedModels)).toEqual(new Set([1]));
+        expect(buildCount).toBe(2);
+      } finally {
+        releaseFirstRead();
+        await cleanup(fx.dir);
+        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/backend/featureInputs");
+        vi.doUnmock("../../src/backend/native");
+      }
+    },
+  );
+});
+
+describe.skipIf(!getNativeBinding())("campaign map index capture through Electron IPC", () => {
+  it(
+    "uses the original Buildings inputs even when the map index wait changes the game and the model must retry",
+    { timeout: 60_000 },
+    async () => {
+      type IndexArg = import("../../src/backend/bindings").VanillaPackIndexArg;
+      const buildings: import("../../src/backend/bindings").BuildingsBuildArgs[] = [];
+      const maps: import("../../src/backend/bindings").EsfMapArgs[] = [];
+      let releaseIndex!: (arg: IndexArg) => void;
+      const indexWait = new Promise<IndexArg>((resolve) => (releaseIndex = resolve));
+      let indexCalls = 0;
+      const resolveIndex = vi.fn(async () => ({ arg: ++indexCalls === 1 ? await indexWait : null }));
+      const command = vi.fn(async (name: string, args: string) => {
+        if (name === "buildings_build") {
+          buildings.push(JSON.parse(args));
+          return JSON.stringify({
+            ready: true,
+            signature: `buildings-${buildings.length}`,
+            icons: [],
+            diplomacyIcons: [],
+            degraded: false,
+          });
+        }
+        if (name === "esf_map") {
+          maps.push(JSON.parse(args));
+          if (maps.length === 1) {
+            throw new Error(JSON.stringify({ code: "BUILDINGS_MODEL_STALE", message: "lost model" }));
+          }
+          return JSON.stringify({ payloadJson: "{}" });
+        }
+        throw new Error(`Unexpected backend command ${name}`);
+      });
+      vi.doMock("../../src/backend/native", () => ({
+        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        logToConsole: () => undefined,
+      }));
+      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+        resolveVanillaPackIndex: resolveIndex,
+      }));
+      const fx = await makeFixture();
+      try {
+        const { default: appData } = await import("../../src/appData");
+        appData.allVanillaPackNames = new Set(["db.pack"]);
+        appData.currentLanguage = "en";
+        const mods = [{ name: "original.pack", path: path.join(fx.dir, "original.pack"), loadOrder: 1 }];
+        const originalModPath = mods[0].path;
+        const result = Promise.resolve(state.handlers.get("getEsfMap")!(state.event, mods, "test_campaign"));
+        await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
+        appData.currentGame = "rome2";
+        appData.currentLanguage = "fr";
+        appData.allVanillaPackNames = new Set(["other.pack"]);
+        appData.isUsingEnglishLocalizations = !appData.isUsingEnglishLocalizations;
+        mods[0].path = path.join(fx.dir, "changed.pack");
+        const index = {
+          identity: { game: "wh3", dataFolder: fx.dir, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
+          path: null,
+        };
+        releaseIndex(index);
+        await expect(result).resolves.toBe('{"success":true,"map":{}}');
+        expect(resolveIndex).toHaveBeenCalledTimes(1);
+        expect(buildings).toHaveLength(2);
+        for (const build of buildings) {
+          expect(build).toMatchObject({
+            game: "wh3",
+            language: "en",
+            cacheOnly: true,
+            vanillaPackIndex: null,
+            mods: [{ path: originalModPath }],
+          });
+        }
+        expect(maps).toHaveLength(2);
+        for (const map of maps) {
+          expect(map.build).toMatchObject({
+            game: "wh3",
+            dataFolder: fx.dir,
+            vanillaPackIndex: index,
+            mods: [{ path: originalModPath }],
+          });
+        }
+      } finally {
+        releaseIndex({
+          identity: { game: "wh3", dataFolder: fx.dir, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
+          path: null,
+        });
+        await cleanup(fx.dir);
+        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/backend/native");
+      }
+    },
+  );
+});
+
+describe.skipIf(!getNativeBinding())("degraded model handles through Electron IPC", () => {
+  it.each([
+    { feature: "tech", handler: "getTechnologyNodeSets", args: [], query: "tech_node_sets" },
+    { feature: "unit_viewer", handler: "getVisualsUnitParts", args: [[]], query: "unit_viewer_parts" },
+    { feature: "buildings", handler: "getBuildingsCaiRows", args: [[], "chain"], query: "buildings_cai_rows" },
+    { feature: "ancillaries", handler: "getAncillariesDetail", args: [[], "item"], query: "ancillaries_detail" },
+  ])(
+    "$feature keeps its old handle for 30 seconds after a failed rebuild",
+    { timeout: 60_000 },
+    async ({ feature, handler, args, query }) => {
+      let confirmation: number | undefined;
+      let attempts = 0;
+      let clock = 0;
+      const signatures: string[] = [];
+      const fullBuilds: unknown[] = [];
+      let switchGame = () => {};
+      let restoreGame = () => {};
+      const fullIndexes: unknown[] = [];
+      const quickIndexes: unknown[] = [];
+      const resolveIndex = vi.fn(async () => {
+        if (feature === "tech" && attempts === 0) switchGame();
+        return {
+          arg: {
+            identity: { game: "wh3", dataFolder: state.userData, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
+            path: confirmation ? path.join(state.userData, "index.bin") : null,
+          },
+          confirmation,
+        };
+      });
+      const command = vi.fn(async (name: string, argsJson: string) => {
+        const arg = JSON.parse(argsJson);
+        if (name === `${feature}_build`) {
+          if (arg.cacheOnly) {
+            quickIndexes.push(arg.vanillaPackIndex);
+            if (attempts === 0) switchGame();
+            return JSON.stringify({ ready: false });
+          }
+          if (attempts === 0) restoreGame();
+          fullIndexes.push(arg.vanillaPackIndex);
+          fullBuilds.push(arg);
+          if (++attempts === 2) throw new Error("synthetic rebuild failure");
+          return JSON.stringify({
+            ready: true,
+            signature: `model-${attempts}`,
+            degraded: attempts === 1,
+            iconLoadPlan: [],
+            statIcons: [],
+            icons: [],
+            diplomacyIcons: [],
+          });
+        }
+        if (name === query) {
+          signatures.push(arg.signature);
+          return name === "tech_node_sets" ? "[]" : "{}";
+        }
+        throw new Error(`Unexpected backend command ${name}`);
+      });
+      vi.doMock("../../src/backend/native", () => ({
+        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        logToConsole: () => undefined,
+      }));
+      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+        getConfirmedVanillaPackIndexNumber: () => confirmation,
+        resolveVanillaPackIndex: resolveIndex,
+      }));
+      const fx = await makeFixture();
+      const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+      try {
+        const { default: appData } = await import("../../src/appData");
+        const enabledMod = { name: "original.pack", path: path.join(fx.dir, "original.pack") } as Mod;
+        const originalModPath = enabledMod.path;
+        const initialMods = [enabledMod];
+        const initialPacks = new Set(["db.pack"]);
+        const initialGame = appData.gamesToGameFolderPaths.wh3;
+        const initialLanguage = "en";
+        const initialEnglish = appData.isUsingEnglishLocalizations;
+        appData.allVanillaPackNames = initialPacks;
+        appData.currentLanguage = initialLanguage;
+        appData.enabledMods = initialMods;
+        switchGame = () => {
+          appData.currentGame = "rome2";
+          appData.currentLanguage = "fr";
+          appData.isUsingEnglishLocalizations = !initialEnglish;
+          appData.allVanillaPackNames = new Set(["other.pack"]);
+          enabledMod.path = path.join(fx.dir, "changed.pack");
+          appData.gamesToGameFolderPaths.wh3 = { ...initialGame, dataFolder: path.join(fx.dir, "other") };
+        };
+        restoreGame = () => {
+          appData.currentGame = "wh3";
+          appData.currentLanguage = initialLanguage;
+          appData.isUsingEnglishLocalizations = initialEnglish;
+          appData.allVanillaPackNames = initialPacks;
+          enabledMod.path = originalModPath;
+          appData.gamesToGameFolderPaths.wh3 = initialGame;
+        };
+        const invoke = () =>
+          Promise.resolve(
+            state.handlers.get(handler)!(state.event, ...(args.length ? [initialMods, ...args.slice(1)] : [])),
+          );
+        await invoke();
+        expect(fullBuilds[0]).toMatchObject({
+          game: "wh3",
+          language: "en",
+          schemaPath: state.schemaPath,
+          dbPackPath: path.join(fx.dir, "db.pack"),
+          mods: [{ path: originalModPath }],
+          ...(feature === "tech" ? { useEnglishLocalizations: initialEnglish } : {}),
+        });
+        await invoke();
+        expect(attempts).toBe(1);
+
+        confirmation = 1;
+        await Promise.all([invoke(), invoke()]);
+        expect(attempts).toBe(2);
+        expect(signatures).toEqual(Array(4).fill("model-1"));
+
+        confirmation = 2;
+        clock = 29_999;
+        await invoke();
+        expect(attempts).toBe(2);
+        expect(signatures[signatures.length - 1]).toBe("model-1");
+
+        clock = 30_000;
+        await Promise.all([invoke(), invoke()]);
+        expect(attempts).toBe(3);
+        expect(signatures.slice(-2)).toEqual(["model-3", "model-3"]);
+        expect(fullIndexes).toEqual([
+          expect.objectContaining({ path: null }),
+          expect.objectContaining({ path: path.join(state.userData, "index.bin") }),
+          expect.objectContaining({ path: path.join(state.userData, "index.bin") }),
+        ]);
+        expect(quickIndexes).toEqual(feature === "tech" ? [] : [null, null, null]);
+        expect(resolveIndex).toHaveBeenCalledTimes(3);
+        await invoke();
+        expect(resolveIndex).toHaveBeenCalledTimes(3);
+      } finally {
+        restoreGame();
+        now.mockRestore();
+        await cleanup(fx.dir);
+        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/backend/native");
+      }
+    },
+  );
+});
+
+describe.skipIf(!getNativeBinding())("degraded Skills handle through Electron IPC", () => {
+  it("keeps the selected subtype through a failed retry and the eventual rebuild", { timeout: 60_000 }, async () => {
+    let confirmation: number | undefined;
+    let attempts = 0;
+    let clock = 0;
+    const trees: Array<{ signature: string; subtype: string; subtypeIndex: number }> = [];
+    const command = vi.fn(async (name: string, args: string) => {
+      if (name === "skills_build") {
+        if (++attempts === 2) throw new Error("synthetic rebuild failure");
+        return JSON.stringify({
+          signature: `model-${attempts}`,
+          degraded: attempts === 1,
+          defaultSubtype: "default",
+          defaultIndex: 0,
+          iconLoadPlan: [],
+        });
+      }
+      if (name === "skills_tree") {
+        trees.push(JSON.parse(args));
+        return "{}";
+      }
+      if (name === "skills_query") return JSON.stringify({ setKey: "selected" });
+      throw new Error(`Unexpected backend command ${name}`);
+    });
+    vi.doMock("../../src/backend/native", () => ({
+      createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+      logToConsole: () => undefined,
+    }));
+    vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+      getConfirmedVanillaPackIndexNumber: () => confirmation,
+    }));
+    const fx = await makeFixture();
+    const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    try {
+      const { default: appData } = await import("../../src/appData");
+      const request = () => state.listeners.get("requestSkillsData")!(state.event, []);
+      const waitForTree = (length: number) => vi.waitFor(() => expect(trees).toHaveLength(length));
+      request();
+      await waitForTree(1);
+      expect(trees[0]).toMatchObject({ signature: "model-1", subtype: "default" });
+
+      appData.lastSkillsSelection = { currentSubtype: "selected", currentSubtypeIndex: 2 };
+      confirmation = 1;
+      request();
+      await waitForTree(2);
+      expect(attempts).toBe(2);
+
+      confirmation = 2;
+      clock = 29_999;
+      request();
+      await waitForTree(3);
+      expect(attempts).toBe(2);
+      expect(trees.slice(1)).toMatchObject([
+        { signature: "model-1", subtype: "selected", subtypeIndex: 2 },
+        { signature: "model-1", subtype: "selected", subtypeIndex: 2 },
+      ]);
+
+      clock = 30_000;
+      request();
+      await waitForTree(4);
+      expect(attempts).toBe(3);
+      expect(trees[3]).toMatchObject({ signature: "model-3", subtype: "selected", subtypeIndex: 2 });
+    } finally {
+      now.mockRestore();
+      await cleanup(fx.dir);
+      vi.doUnmock("../../src/vanillaPackIndex/store");
+      vi.doUnmock("../../src/backend/native");
+    }
+  });
+});
+
+describe.skipIf(!getNativeBinding())("global search index capture through Electron IPC", () => {
+  it("cancels while the index is resolving without starting the backend search", { timeout: 60_000 }, async () => {
+    let finishIndex!: () => void;
+    const indexWait = new Promise<void>((resolve) => (finishIndex = resolve));
+    const resolveIndex = vi.fn(async () => {
+      await indexWait;
+      return { arg: null };
+    });
+    const command = vi.fn(async (name: string) => {
+      throw new Error(`Unexpected backend command ${name}`);
+    });
+    vi.doMock("../../src/backend/native", () => ({
+      createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+      logToConsole: () => undefined,
+    }));
+    vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+      resolveVanillaPackIndex: resolveIndex,
+    }));
+    const fx = await makeFixture();
+    try {
+      const { default: appData } = await import("../../src/appData");
+      appData.allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
+      const result = Promise.resolve(
+        state.handlers.get("runGlobalSearch")!(state.event, {
+          searchId: "cancel-in-index",
+          query: "needle",
+          caseSensitive: false,
+          regex: false,
+          kinds: { db: false, loc: false, text: true, rigidModel: false },
+          sources: [{ kind: "vanilla" }],
+        }),
+      );
+      await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
+      state.listeners.get("cancelGlobalSearch")!(state.event);
+      finishIndex();
+      await expect(result).resolves.toMatchObject({ searchId: "cancel-in-index", canceled: true });
+      expect(command).not.toHaveBeenCalled();
+    } finally {
+      finishIndex();
+      await cleanup(fx.dir);
+      vi.doUnmock("../../src/vanillaPackIndex/store");
+      vi.doUnmock("../../src/backend/native");
+    }
+  });
+});

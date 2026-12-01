@@ -736,7 +736,7 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
           schemaPath: state.schemaPath,
           dataFolder,
           dbPackName: "db.pack",
-          vanillaPackIndexPath: null,
+          vanillaPackIndex: null,
         };
 
         const results: { call: unknown; ts: Result }[] = [];

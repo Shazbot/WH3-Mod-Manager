@@ -37,10 +37,20 @@ impl PackIdentity {
     /// Stats the file; `None` when it cannot be stat'ed (it is then never cached).
     pub fn of(path: &str) -> Option<PackIdentity> {
         let meta = std::fs::metadata(path).ok()?;
-        let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        let mtime_ms = mtime_ms_of(meta.modified().ok()?)?;
         let key = std::path::absolute(path).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_string());
-        Some(PackIdentity { key: key.to_lowercase(), size: meta.len(), mtime_ms: modified.as_nanos() as f64 / 1e6 })
+        Some(PackIdentity { key: key.to_lowercase(), size: meta.len(), mtime_ms })
     }
+}
+
+/// The mtime as `PackIdentity::mtime_ms` holds it (milliseconds since the epoch, from the nanoseconds).
+pub fn mtime_ms_of(modified: SystemTime) -> Option<f64> {
+    Some(modified.duration_since(UNIX_EPOCH).ok()?.as_nanos() as f64 / 1e6)
+}
+
+/// A file's stamp as the campaign map's cache key writes it (`size:mtimeMs`), from a size and mtime already read.
+pub fn stamp_text(size: u64, modified: SystemTime) -> Option<String> {
+    Some(format!("{}:{}", size, mtime_ms_of(modified)?))
 }
 
 /// 64 bit FNV-1a of the schema file, as the header's schema hash.

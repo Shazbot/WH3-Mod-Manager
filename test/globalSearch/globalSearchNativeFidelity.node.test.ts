@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { decodeVanillaPackIndex } from "../../src/vanillaPackIndex/format";
 
 vi.mock("electron", () => ({
   app: { getPath: () => os.tmpdir(), getVersion: () => "0", isPackaged: false },
@@ -84,13 +85,16 @@ describe.skipIf(!enabled)("Rust global_search on the real game", () => {
     appData.currentGame = "wh3";
     await initializeSchemaForGame("wh3");
 
+    const indexBytes = Buffer.from(await decompress(fs.readFileSync(indexFile)));
+    const index = decodeVanillaPackIndex(indexBytes);
+    if (!index) throw new Error("Cannot decode the vanilla pack index");
     const world: SearchWorld = {
       root,
       schemaPath: getSchemaFilePath("wh3"),
       vanillaPackPaths,
       wdbc: { path: wdbcPath, bytes: built.bytes },
       wlcc: { path: locFile, bytes: fs.readFileSync(locFile) },
-      wvpi: { path: indexFile, bytes: Buffer.from(await decompress(fs.readFileSync(indexFile))) as Buffer },
+      wvpi: { path: indexFile, bytes: indexBytes, identity: index.identity },
       mods: modPaths,
     };
 

@@ -32,6 +32,10 @@ pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};
 
 #[cfg(test)]
+mod index_test_support;
+#[cfg(test)]
+mod index_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod unsupported_tables_tests;

@@ -6,6 +6,7 @@
 import type { AmendedSchemaField, DBVersion, PackedFile } from "../packFileTypes";
 import { LocFields, LocVersion } from "../packFileTypes";
 import type {
+  VanillaPackIndexArg,
   DbCloneExecuteArgs,
   DbCloneExecuteResult,
   DbCloneGeneratedFile,
@@ -66,7 +67,8 @@ export interface DbCloneExecuteInputs {
   schemaPath: string;
   dataFolder: string | null;
   dbPackName: string;
-  vanillaPackIndexPath?: string | null;
+  /** Required: null only when no index can exist; identity + null path when it is not confirmed. */
+  vanillaPackIndex: VanillaPackIndexArg | null;
   vanillaLocCachePath?: string | null;
   nodesNamesToDuplicate: string[];
   nodeNameToRef: Record<string, IViewerTreeNodeWithData>;
@@ -96,7 +98,7 @@ export const buildDbCloneExecuteArgs = (inputs: DbCloneExecuteInputs): DbCloneEx
     schemaPath: inputs.schemaPath,
     dataFolder: inputs.dataFolder,
     dbPackName: inputs.dbPackName,
-    vanillaPackIndexPath: inputs.vanillaPackIndexPath ?? null,
+    vanillaPackIndex: inputs.vanillaPackIndex,
     vanillaLocCachePath: inputs.vanillaLocCachePath ?? null,
     selectedNames: [...inputs.nodesNamesToDuplicate],
     selectedNodes,
@@ -241,7 +243,7 @@ export interface DbCloneTreeInputs {
   schemaPath: string;
   dataFolder: string | null;
   dbPackName: string;
-  vanillaPackIndexPath: string | null;
+  vanillaPackIndex: VanillaPackIndexArg | null;
   dbName: string;
   dbSubname?: string | null;
   deepCloneTarget: { row: number; col: number };
@@ -257,7 +259,7 @@ export const buildDbCloneTreeArgs = (inputs: DbCloneTreeInputs): DbCloneTreeArgs
   schemaPath: inputs.schemaPath,
   dataFolder: inputs.dataFolder,
   dbPackName: inputs.dbPackName,
-  vanillaPackIndexPath: inputs.vanillaPackIndexPath,
+  vanillaPackIndex: inputs.vanillaPackIndex,
   dbName: inputs.dbName,
   // The TypeScript passed `dbSubname ?? ""`: a missing subname selects the first physical file.
   dbSubname: inputs.dbSubname ?? "",
@@ -274,7 +276,7 @@ export interface DbCloneIndirectInputs {
   schemaPath: string;
   dataFolder: string | null;
   dbPackName: string;
-  vanillaPackIndexPath: string | null;
+  vanillaPackIndex: VanillaPackIndexArg | null;
   selectedNode: IViewerTreeNodeWithData;
   existingRefs: DBCell[];
 }
@@ -285,7 +287,7 @@ export const buildDbCloneIndirectArgs = (inputs: DbCloneIndirectInputs): DbClone
   schemaPath: inputs.schemaPath,
   dataFolder: inputs.dataFolder,
   dbPackName: inputs.dbPackName,
-  vanillaPackIndexPath: inputs.vanillaPackIndexPath,
+  vanillaPackIndex: inputs.vanillaPackIndex,
   selectedNode: nodeCellRef(inputs.selectedNode),
   existingRefs: dbCellRefs(inputs.existingRefs),
 });

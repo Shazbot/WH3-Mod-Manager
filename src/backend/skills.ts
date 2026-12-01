@@ -2,7 +2,7 @@
 // handlers: building the `skills_build` arguments, grouping icon loads by pack and reading backend error codes. Kept
 // free of Electron so they can be unit tested.
 import * as nodePath from "path";
-import type { IconLoad, SkillsBuildArgs } from "./bindings";
+import type { IconLoad, SkillsBuildArgs, VanillaPackIndexArg } from "./bindings";
 import { BackendCommandError } from "./client";
 
 /** The vanilla core cache of one game, under the user data folder. */
@@ -61,7 +61,8 @@ export interface SkillsBuildInputs {
   vanillaTablePackPaths: string[];
   vanillaDbCachePath?: string;
   vanillaLocCachePath?: string;
-  vanillaPackIndexPath?: string;
+  /** Required: null only when no index can exist; identity + null path when it is not confirmed. */
+  vanillaPackIndex: VanillaPackIndexArg | null;
   vanillaPackPaths: string[];
   /** In `sortByNameAndLoadOrder` order. */
   sortedMods: ReadonlyArray<{ path: string; loadOrder?: number | null; lastChangedLocal?: number | null }>;
@@ -77,7 +78,7 @@ export const buildSkillsBuildArgs = (inputs: SkillsBuildInputs): SkillsBuildArgs
   vanillaTablePackPaths: inputs.vanillaTablePackPaths,
   ...(inputs.vanillaDbCachePath ? { vanillaDbCachePath: inputs.vanillaDbCachePath } : {}),
   ...(inputs.vanillaLocCachePath ? { vanillaLocCachePath: inputs.vanillaLocCachePath } : {}),
-  ...(inputs.vanillaPackIndexPath ? { vanillaPackIndexPath: inputs.vanillaPackIndexPath } : {}),
+  vanillaPackIndex: inputs.vanillaPackIndex,
   vanillaPackPaths: inputs.vanillaPackPaths,
   mods: inputs.sortedMods.map((mod) => ({
     path: mod.path,

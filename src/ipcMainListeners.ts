@@ -260,7 +260,6 @@ import {
   isSkillsModelGone,
   skillsCoreCacheRelativePath,
   skillsTablePathPrefixes,
-  type SkillsBuildInputs,
 } from "./backend/skills";
 import { buildTechBuildArgs, isTechModelGone, techCoreCacheRelativePath, techTablePathPrefixes } from "./backend/tech";
 import {
@@ -282,8 +281,22 @@ import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
 import {
   collectVanillaFilesUnderPrefix,
 } from "./vanillaPackIndex/format";
-import { selectPackPathsToSearch, selectVanillaPacksHoldingTables } from "./vanillaPackIndex/select";
-import { getVanillaPackIndex, getVanillaPackIndexFilePath } from "./vanillaPackIndex/store";
+import { selectPackPathsToSearch } from "./vanillaPackIndex/select";
+import {
+  captureVanillaPackIndexRequest,
+  getConfirmedVanillaPackIndexNumber,
+  getVanillaPackIndex,
+  resolveVanillaPackIndex,
+} from "./vanillaPackIndex/store";
+import {
+  captureFeatureInputs,
+  ensureFeatureHandle,
+  getFeatureDbCachePath,
+  prepareFeatureInputs,
+  type FeatureCapture,
+} from "./backend/featureInputs";
+import { DEGRADED_RETRY_MS, degradedStateOf, needsDegradedRebuild, type DegradedState } from "./utility/degradedHandle";
+import type { VanillaPackIndexArg } from "./backend/bindings";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
@@ -561,6 +574,7 @@ type BuildingsHandle = {
   key: string;
   signature: string;
   iconGeneration: number;
+  degraded: DegradedState;
   /** Runtime URLs for the extended map's diplomacy controls. */
   diplomacyIconUrls: EsfMapDiplomacyIconUrls;
 };
@@ -1245,75 +1259,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mainWindow?.webContents.send("setModData", [...tempModDatas]);
     tempModDatas.splice(0, tempModDatas.length);
   }, 200);
-  /** The vanilla loc cache the skills texts come from, made current here and passed by path (undefined: unavailable). */
-  const getSkillsVanillaLocCachePath = async (game: SupportedGames, dataFolder: string) => {
-    const localPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-    try {
-      const exactPackSet = indexExactVanillaLocPackSet(localPackPaths, game, "gui");
-      const userDataPath = app.getPath("userData");
-      const locReader = await openOrBuildVanillaLocCache({
-        userDataPath,
-        game,
-        packPaths: localPackPaths,
-        sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-        decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-        orderFingerprint: exactPackSet.orderFingerprint,
-        packSet: exactPackSet,
-      });
-      return locReader ? getVanillaLocCacheFilePath(userDataPath, game, localPackPaths) : undefined;
-    } catch (error) {
-      console.log("vanilla loc cache: exact source unavailable", error);
-      return undefined;
-    }
-  };
-  /** The inputs of `skills_build`: the vanilla caches are made current here (TypeScript) and passed by path. */
-  const prepareSkillsBuildInputs = (mods: Mod[]) =>
-    prepareBackendBuildInputs(mods, skillsTablePathPrefixes(), skillsCoreCacheRelativePath);
-  /** The shared part of `skills_build` / `tech_build`: which vanilla packs hold `tablePrefixes` and where the core cache lives. */
-  const prepareBackendBuildInputs = async (
-    mods: Mod[],
-    tablePrefixes: string[],
-    coreCacheRelativePath: (game: string) => string,
-    /** Only what a model cache lookup needs (the signature): no vanilla DB reader, pack index or table pack choice. */
-    cacheOnly = false,
-  ): Promise<SkillsBuildInputs | undefined> => {
-    const game = appData.currentGame;
-    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-    if (!dataFolder) return undefined;
-    // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
-    getMainBackend();
-    const dbPackPath = nodePath.join(dataFolder, gameToPackWithDBTablesName[game]);
-    const vanillaDbCacheReader = cacheOnly ? undefined : await getVanillaDbCacheReader();
-    const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
-    const vanillaLocCachePath = await getSkillsVanillaLocCachePath(game, dataFolder);
-    const vanillaIndex = cacheOnly ? undefined : await getVanillaPackIndex();
-    const vanillaPackIndexPath = getVanillaPackIndexFilePath(game);
-    const vanillaPackPaths = cacheOnly ? [] : getVanillaPackPathsInLoadOrder();
-    return {
-      game,
-      language: appData.currentLanguage ?? "en",
-      schemaPath: getSchemaFilePath(game),
-      dbPackPath,
-      // The packs the index says hold skills tables (`readVanillaTablePacks`); empty reads `db.pack` alone.
-      vanillaTablePackPaths: vanillaIndex
-        ? selectVanillaPacksHoldingTables(vanillaIndex, tablePrefixes, vanillaPackPaths)
-        : [],
-      vanillaDbCachePath:
-        vanillaDbCacheReader && fsExtra.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
-      vanillaLocCachePath,
-      vanillaPackIndexPath: vanillaIndex && fsExtra.existsSync(vanillaPackIndexPath) ? vanillaPackIndexPath : undefined,
-      vanillaPackPaths,
-      sortedMods: sortByNameAndLoadOrder(mods),
-      cachePath: nodePath.join(app.getPath("userData"), coreCacheRelativePath(game)),
-      appVersion: app.getVersion(),
-    };
-  };
   /** Reads icon bytes out of the packs the backend named and registers them for the asset protocol. */
-  const readIconLoadsFromPacks = async (loads: IconLoad[]) => {
+  const readIconLoadsFromPacks = async (loads: IconLoad[], game: SupportedGames = appData.currentGame) => {
     if (loads.length === 0) return undefined;
     const loaded: Record<string, AssetBytes> = {};
     for (const { packPath, paths } of groupIconLoadsByPack(loads)) {
-      const [pack] = await getIconPacks([packPath]);
+      const [pack] = await getIconPacks([packPath], game);
       if (!pack) continue;
       // Pack entries are named lower case with `\`; a table row can spell the path with capitals or `/`, which the
       // pack lookup (exact) misses, so the normalised name is tried first and the path as given after.
@@ -1331,7 +1282,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       signature: handle.signature,
       kind: "pendingIcons",
     });
-    const generation = await readIconLoadsFromPacks(pendingIcons ?? []);
+    const generation = await readIconLoadsFromPacks(pendingIcons ?? [], handle.game).catch((error) => {
+      console.warn("Could not load pending skills icons:", error);
+      return undefined;
+    });
     if (generation) handle.iconGeneration = generation;
   };
   /** A query and the icon read after it run together, so one query never reads the icons another one found. */
@@ -1377,19 +1331,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return json;
     });
   const getCachedSkillsSelection = async () => {
-    const handle = appData.skillsData;
-    if (!handle) return undefined;
-    const currentSubtype = appData.lastSkillsSelection?.currentSubtype;
-    const currentSubtypeIndex = appData.lastSkillsSelection?.currentSubtypeIndex ?? 0;
-    if (currentSubtype) {
-      const info = await querySkills(handle, {
-        kind: "setInfo",
-        subtype: currentSubtype,
-        subtypeIndex: currentSubtypeIndex,
-      }).catch(() => undefined);
-      if (info?.setKey) return { currentSubtype, currentSubtypeIndex };
-    }
-    return handle.defaultSubtype ? { currentSubtype: handle.defaultSubtype, currentSubtypeIndex: 0 } : undefined;
+    return runSkillsModelCall(async (handle) => {
+      const currentSubtype = appData.lastSkillsSelection?.currentSubtype;
+      const currentSubtypeIndex = appData.lastSkillsSelection?.currentSubtypeIndex ?? 0;
+      if (currentSubtype) {
+        const info = await querySkills(handle, {
+          kind: "setInfo",
+          subtype: currentSubtype,
+          subtypeIndex: currentSubtypeIndex,
+        }).catch(() => undefined);
+        if (info?.setKey) return { currentSubtype, currentSubtypeIndex };
+      }
+      return handle.defaultSubtype ? { currentSubtype: handle.defaultSubtype, currentSubtypeIndex: 0 } : undefined;
+    });
   };
   /**
    * One skills build at a time: the model in the backend is replaced by a build for other mods.
@@ -1397,34 +1351,102 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const skillsDataBuilds = createSerializedBuilds();
   const getSkillsDataHandleKey = (mods: Mod[]) =>
     buildSkillsHandleKey(buildSkillsDataSignature(mods, appData.currentGame), appData.currentLanguage ?? "en");
-  const getSkillsData = async (mods: Mod[]) =>
-    skillsDataBuilds.run(getSkillsDataHandleKey(mods), () => buildSkillsData(mods));
-  const buildSkillsData = async (mods: Mod[]) => {
-    console.log(
-      "getSkillsData:",
-      mods.map((mod) => mod.name),
-    );
+  /** The skills handle for `handleKey` if there is one (a degraded one included). */
+  const skillsHandleFor = (handleKey: string) =>
+    appData.skillsData && appData.lastSkillsDataSignature === handleKey ? appData.skillsData : undefined;
+  /** Whether the skills handle for `handleKey` can be used as it is: there is one and it needs no rebuild. */
+  const hasUsableSkillsHandle = (handleKey: string, capture?: FeatureCapture) => {
+    const handle = skillsHandleFor(handleKey);
+    const confirmedNow = () =>
+      capture &&
+      (appData.currentGame !== capture.game ||
+        appData.gamesToGameFolderPaths[capture.game]?.dataFolder !== capture.dataFolder)
+        ? undefined
+        : getConfirmedVanillaPackIndexNumber();
+    return !!handle && !needsDegradedRebuild(handle.degraded, performance.now(), confirmedNow);
+  };
+  /**
+   * The key and the capture are made in this tick, before the build is queued (the capture also for a call that finds a
+   * handle: a build that waits behind another one may find it replaced, and still uses its own game, language and mods).
+   */
+  const getSkillsData = async (mods: Mod[]) => {
     const handleKey = getSkillsDataHandleKey(mods);
-    if (appData.skillsData && appData.lastSkillsDataSignature === handleKey) {
-      console.log("getSkillsData: using in-memory cached skills data");
-      const cachedSelection = await getCachedSkillsSelection();
-      if (cachedSelection) {
-        await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex);
-      }
-      return;
+    const capture = captureFeatureInputs(mods, skillsTablePathPrefixes(), skillsCoreCacheRelativePath);
+    return skillsDataBuilds.run(handleKey, () => buildSkillsData(mods, handleKey, capture));
+  };
+  /** Runs `step` after every model call in flight, and before the ones behind it (they use the handle it leaves). */
+  const runSkillsExclusive = <T>(step: () => Promise<T>) => {
+    const run = skillsModelChain.then(step);
+    skillsModelChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+  /** What a handle that is used as it is gets: the user's selection again, else the default tree. */
+  const continueWithCachedSkillsSelection = async () => {
+    console.log("getSkillsData: using in-memory cached skills data");
+    const cachedSelection = await getCachedSkillsSelection();
+    if (cachedSelection) {
+      await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex);
     }
-    const inputs = await prepareSkillsBuildInputs(mods);
-    if (!inputs) return;
+  };
+  /** One build of the model for the capture: the model, its icons and the handle (not stored yet). */
+  const buildSkillsHandle = async (capture: FeatureCapture) => {
+    const { inputs, confirmation } = await prepareFeatureInputs(capture, false);
     const result = await createMainCommands().skillsBuild(buildSkillsBuildArgs(inputs));
     const handle: NonNullable<typeof appData.skillsData> = {
+      game: capture.game,
       signature: result.signature,
       iconGeneration: 0,
       defaultSubtype: result.defaultSubtype ?? undefined,
       defaultIndex: result.defaultIndex,
+      degraded: degradedStateOf(result, confirmation, performance.now()),
     };
-    handle.iconGeneration = (await readIconLoadsFromPacks(result.iconLoadPlan)) ?? 0;
-    appData.skillsData = handle;
-    appData.lastSkillsDataSignature = handleKey;
+    handle.iconGeneration =
+      (await readIconLoadsFromPacks(result.iconLoadPlan, capture.game).catch((error) => {
+        console.warn("Could not load skills build icons:", error);
+        return undefined;
+      })) ?? 0;
+    return handle;
+  };
+  const buildSkillsData = async (mods: Mod[], handleKey: string, capture: FeatureCapture | undefined) => {
+    console.log(
+      "getSkillsData:",
+      mods.map((mod) => mod.name),
+    );
+    if (hasUsableSkillsHandle(handleKey, capture)) {
+      await continueWithCachedSkillsSelection();
+      return;
+    }
+    if (!capture) return;
+    const old = skillsHandleFor(handleKey);
+    if (old) {
+      // A model built without the vanilla pack index is built again: with the other model calls held back for the swap
+      // (so none pairs the new icons with the old handle), and the old handle kept if the rebuild fails.
+      try {
+        await runSkillsExclusive(async () => {
+          const handle = await buildSkillsHandle(capture);
+          appData.skillsData = handle;
+          appData.lastSkillsDataSignature = handleKey;
+        });
+      } catch (error) {
+        console.log(
+          "Rebuilding the skills model that was built without the vanilla pack index failed; keeping it:",
+          error,
+        );
+        const triedAt = performance.now();
+        old.degraded = { ...old.degraded, triedAt, cooldownUntil: triedAt + DEGRADED_RETRY_MS };
+      }
+      await continueWithCachedSkillsSelection();
+      return;
+    }
+    const handle = await runSkillsExclusive(async () => {
+      const built = await buildSkillsHandle(capture);
+      appData.skillsData = built;
+      appData.lastSkillsDataSignature = handleKey;
+      return built;
+    });
     if (!handle.defaultSubtype) return;
     const defaultTree = await requestSkillsTreeJson(handle.defaultSubtype, handle.defaultIndex);
     if (!defaultTree) return;
@@ -1645,7 +1667,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    * passes back and the icon asset generation the stat icon URLs carry), kept under the key of the mods the renderer
    * asked for. The backend answers a rebuild with the same signature from memory.
    */
-  type UnitViewerHandle = { key: string; signature: string; iconGeneration: number };
+  type UnitViewerHandle = { key: string; signature: string; iconGeneration: number; degraded: DegradedState };
   let unitViewerHandle: UnitViewerHandle | undefined;
   const getUnitViewerHandleKey = (enabledMods: Mod[]) =>
     hash({
@@ -1660,45 +1682,57 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   /** One Unit Viewer build at a time: the model in the backend is replaced by a build for other mods. */
   const unitViewerBuilds = createSerializedBuilds();
+  /** The build of a handle: the finished model on disk first (no index work), then the full build from the capture. */
+  const buildUnitViewerHandle = async (cacheKey: string, capture: FeatureCapture): Promise<UnitViewerHandle> => {
+    const quick = await prepareFeatureInputs(capture, true);
+    let result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(quick.inputs, true));
+    let confirmation: number | undefined;
+    if (!result.ready) {
+      const full = await prepareFeatureInputs(capture, false);
+      confirmation = full.confirmation;
+      result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(full.inputs));
+    }
+    // The backend read the stat icon bytes (or took them from the model cache): no pack is opened here.
+    const iconGeneration = registerIconAssets(
+      Object.fromEntries(
+        result.statIcons.map((icon) => [
+          icon.path,
+          {
+            buffer: Buffer.from(icon.bytesBase64, "base64"),
+            mimeType: getPackedFileMimeType(icon.path) || "image/png",
+          },
+        ]),
+      ),
+    );
+    return {
+      key: cacheKey,
+      signature: result.signature,
+      iconGeneration,
+      degraded: degradedStateOf(result, confirmation, performance.now()),
+    };
+  };
   const ensureUnitViewerHandle = async (enabledMods: Mod[]): Promise<UnitViewerHandle> => {
     if (appData.currentGame !== "wh3") throw new Error("Unit Viewer is available only for Warhammer 3");
     if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
+    // The key and the capture are made in this tick, before anything is awaited or queued.
     const cacheKey = getUnitViewerHandleKey(enabledMods);
-    if (unitViewerHandle?.key === cacheKey) return unitViewerHandle;
-    return unitViewerBuilds.run(cacheKey, async () => {
-      // The build this one queued behind may have produced exactly what it was about to build.
-      if (unitViewerHandle?.key === cacheKey) return unitViewerHandle;
-      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
-      const prepare = (cacheOnly: boolean) =>
-        prepareBackendBuildInputs(
-          [...enabledMods],
+    const handle = await ensureFeatureHandle<UnitViewerHandle>({
+      key: cacheKey,
+      current: () => unitViewerHandle,
+      queue: unitViewerBuilds,
+      capture: () =>
+        captureFeatureInputs(
+          enabledMods,
           unitViewerTablePathPrefixes((tableName) => resolveTable(tableName)),
           unitViewerCoreCacheRelativePath,
-          cacheOnly,
-        );
-      const quick = await prepare(true);
-      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
-      let result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(quick, true));
-      if (!result.ready) {
-        const inputs = await prepare(false);
-        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
-        result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(inputs));
-      }
-      // The backend read the stat icon bytes (or took them from the model cache): no pack is opened here.
-      const iconGeneration = registerIconAssets(
-        Object.fromEntries(
-          result.statIcons.map((icon) => [
-            icon.path,
-            {
-              buffer: Buffer.from(icon.bytesBase64, "base64"),
-              mimeType: getPackedFileMimeType(icon.path) || "image/png",
-            },
-          ]),
         ),
-      );
-      unitViewerHandle = { key: cacheKey, signature: result.signature, iconGeneration };
-      return unitViewerHandle;
+      build: (capture) => buildUnitViewerHandle(cacheKey, capture),
+      store: (built) => {
+        unitViewerHandle = built;
+      },
     });
+    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
+    return handle;
   };
   /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
   const runUnitViewerCall = async <T>(
@@ -2039,31 +2073,56 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    * was built for. Saves, language and mod changes drop it; the backend answers a rebuild with the same signature from
    * memory.
    */
-  type TechnologyHandle = { key: string; signature: string; iconGeneration: number };
+  type TechnologyHandle = {
+    key: string;
+    game: SupportedGames;
+    signature: string;
+    iconGeneration: number;
+    degraded: DegradedState;
+  };
+  class TechnologyHandleChangedError extends Error {}
   let technologyHandle: TechnologyHandle | undefined;
   const invalidateTechnologyData = () => {
     technologyHandle = undefined;
   };
   /** One technology build at a time: the model in the backend is replaced by a build for other mods. */
   const technologyDataBuilds = createSerializedBuilds();
+  let nextTechnologySaveViewId = 0;
+  const buildTechnologyHandle = async (cacheKey: string, capture: FeatureCapture): Promise<TechnologyHandle> => {
+    const { inputs, confirmation } = await prepareFeatureInputs(capture, false);
+    const result = await createMainCommands().techBuild(
+      buildTechBuildArgs({ ...inputs, useEnglishLocalizations: capture.isUsingEnglishLocalizations }),
+    );
+    const iconGeneration =
+      (await readIconLoadsFromPacks(result.iconLoadPlan, capture.game).catch((error) => {
+        console.warn("Could not load technology build icons:", error);
+        return undefined;
+      })) ?? 0;
+    return {
+      key: cacheKey,
+      game: capture.game,
+      signature: result.signature,
+      iconGeneration,
+      degraded: degradedStateOf(result, confirmation, performance.now()),
+    };
+  };
   const ensureTechnologyHandle = async (): Promise<TechnologyHandle | undefined> => {
+    // The key and the capture are made in this tick, before anything is awaited or queued.
     const cacheKey = getTechnologyDataCacheKey();
-    if (technologyHandle?.key === cacheKey) return technologyHandle;
-    return technologyDataBuilds.run(cacheKey, async () => {
-      // The build this one queued behind may have produced exactly what it was about to build.
-      if (technologyHandle?.key === cacheKey) return technologyHandle;
-      const inputs = await prepareBackendBuildInputs(
-        [...appData.enabledMods],
-        techTablePathPrefixes((tableName) => resolveTable(tableName)),
-        techCoreCacheRelativePath,
-      );
-      if (!inputs) return undefined;
-      const result = await createMainCommands().techBuild(
-        buildTechBuildArgs({ ...inputs, useEnglishLocalizations: !!appData.isUsingEnglishLocalizations }),
-      );
-      const iconGeneration = (await readIconLoadsFromPacks(result.iconLoadPlan)) ?? 0;
-      technologyHandle = { key: cacheKey, signature: result.signature, iconGeneration };
-      return technologyHandle;
+    return ensureFeatureHandle<TechnologyHandle>({
+      key: cacheKey,
+      current: () => technologyHandle,
+      queue: technologyDataBuilds,
+      capture: () =>
+        captureFeatureInputs(
+          appData.enabledMods,
+          techTablePathPrefixes((tableName) => resolveTable(tableName)),
+          techCoreCacheRelativePath,
+        ),
+      build: (capture) => buildTechnologyHandle(cacheKey, capture),
+      store: (built) => {
+        technologyHandle = built;
+      },
     });
   };
   /** Runs a call against the current model; a model the backend lost is rebuilt once and the call repeated. */
@@ -2073,7 +2132,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       return await call(handle);
     } catch (error) {
-      if (!isTechModelGone(error)) throw error;
+      if (!isTechModelGone(error) && !(error instanceof TechnologyHandleChangedError)) throw error;
       if (technologyHandle === handle) technologyHandle = undefined;
       const rebuilt = await ensureTechnologyHandle();
       return rebuilt ? await call(rebuilt) : undefined;
@@ -2136,7 +2195,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   };
   type TechnologySaveView = Awaited<ReturnType<typeof loadTechnologySaveView>>;
   const getTechnologySaveView = async (): Promise<TechnologySaveView | undefined> =>
-    runTechnologyCall((handle) => loadTechnologySaveView(handle));
+    runTechnologyCall((handle) =>
+      // Saves don't coalesce: each view is a distinct read, but it shares the technology build queue so a build cannot
+      // replace the model halfway through the several backend queries. The handle is checked when this queued read
+      // actually starts; a changed handle takes the one existing stale retry in `runTechnologyCall` outside the queue.
+      technologyDataBuilds.run(`save-view:${++nextTechnologySaveViewId}`, async () => {
+        if (technologyHandle !== handle)
+          throw new TechnologyHandleChangedError("Technology model changed before save read");
+        return loadTechnologySaveView(handle);
+      }),
+    );
 
   // --- Campaign map ----------------------------------------------------------
   /**
@@ -2145,33 +2213,48 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    */
   ipcMain.handle("getEsfMap", async (_event, enabledMods: Mod[], campaignName?: string) => {
     try {
-      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-      if (!dataFolder) throw new Error("The Warhammer 3 data folder is not configured.");
-      const vanillaPackIndex = await getVanillaPackIndex();
-      const vanillaPackIndexPath = getVanillaPackIndexFilePath(appData.currentGame);
-      const { payloadJson } = await runBuildingsCall(enabledMods, (handle) =>
-        createMainCommands().esfMap(
-          buildEsfMapArgs({
-            game: appData.currentGame,
-            dataFolder,
-            vanillaPackPaths: getVanillaPackPathsInLoadOrder(),
-            englishLocalizationPackPaths: getVanillaLocalisationPackPathsFor(
-              appData.allVanillaPackNames,
-              appData.currentLanguage,
+      // Everything the map reads of the app is read here, before the first await: the game, folder, pack names and
+      // paths, localisation packs, mods, user data folder and the index request. The index is resolved once per call,
+      // also when `runBuildingsCall` repeats the call.
+      const capture = captureFeatureInputs(
+        enabledMods,
+        buildingsTablePathPrefixes((tableName) => resolveTable(tableName)),
+        buildingsCoreCacheRelativePath,
+      );
+      if (!capture) throw new Error("The Warhammer 3 data folder is not configured.");
+      const { game, dataFolder, request: indexRequest } = capture;
+      const vanillaPackPaths = [...indexRequest.packPaths()];
+      const englishLocalizationPackPaths = getVanillaLocalisationPackPathsFor(
+        indexRequest.packNames,
+        capture.currentLanguage,
+        dataFolder,
+        true,
+      );
+      const sortedMods = capture.sortedMods;
+      const cacheKey = getUnitViewerHandleKey(enabledMods);
+      const { appVersion, userDataPath } = capture;
+      const { arg: vanillaPackIndex } = await resolveVanillaPackIndex(indexRequest);
+      const { payloadJson } = await runBuildingsCall(
+        enabledMods,
+        (handle) =>
+          createMainCommands().esfMap(
+            buildEsfMapArgs({
+              game,
               dataFolder,
-              true,
-            ),
-            vanillaPackIndexPath:
-              vanillaPackIndex && fs.existsSync(vanillaPackIndexPath) ? vanillaPackIndexPath : undefined,
-            sortedMods: sortByNameAndLoadOrder(enabledMods),
-            campaign: campaignName,
-            buildingsSignature: handle.signature,
-            iconGeneration: handle.iconGeneration,
-            diplomacyIconUrls: handle.diplomacyIconUrls,
-            appVersion: app.getVersion(),
-            userDataPath: app.getPath("userData"),
-          }),
-        ),
+              vanillaPackPaths,
+              englishLocalizationPackPaths,
+              vanillaPackIndex,
+              sortedMods,
+              campaign: campaignName,
+              buildingsSignature: handle.signature,
+              iconGeneration: handle.iconGeneration,
+              diplomacyIconUrls: handle.diplomacyIconUrls,
+              appVersion,
+              userDataPath,
+            }),
+          ),
+        capture,
+        cacheKey,
       );
       return esfMapResponseText(payloadJson);
     } catch (error) {
@@ -2187,15 +2270,26 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mainWindow.webContents.send("buildingsDataRebuild", isRebuilding);
   };
 
-  /** The packs icon bytes are read out of, loaded lazily and only once per session. */
-  const getIconPacks = async (iconPackPaths: string[]) => {
-    const loaded = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-    const missing = iconPackPaths.filter((packPath) => !loaded.has(packPath));
-    if (missing.length > 0) {
-      await readModsByPath(missing, { skipParsingTables: true, skipVanillaIndexCache: true }, true, false);
+  /** Icon packs use the shared path cache only for its current game; cross-game reads stay request-local. */
+  const getIconPacks = async (iconPackPaths: string[], game: SupportedGames = appData.currentGame) => {
+    const loaded =
+      appData.currentGame === game ? new Map(appData.packsData.map((pack) => [pack.path, pack])) : new Map();
+    const packs: Pack[] = [];
+    for (const packPath of iconPackPaths) {
+      let pack = loaded.get(packPath);
+      if (!pack) {
+        // `appData.packsData` is keyed by path alone and may hold a pack parsed under another game's header rules.
+        // Read this icon source with the build's captured game; append only if that game is still current afterward.
+        pack = await readPackRegistered(packPath, {
+          skipParsingTables: true,
+          skipVanillaIndexCache: true,
+          game,
+        });
+        if (appData.currentGame === game) appendPacksData(pack, undefined, false);
+      }
+      packs.push(pack);
     }
-    const byPath = new Map(appData.packsData.map((pack) => [pack.path, pack]));
-    return iconPackPaths.map((packPath) => byPath.get(packPath)).filter((pack): pack is Pack => !!pack);
+    return packs;
   };
 
   /**
@@ -2213,7 +2307,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (effectKeys.length === 0) return undefined;
 
     const skillsSignature = getSkillsDataHandleKey(enabledMods);
-    if (!appData.skillsData || appData.lastSkillsDataSignature !== skillsSignature) {
+    if (!hasUsableSkillsHandle(skillsSignature)) {
       await getSkillsData(enabledMods);
     }
     if (!appData.skillsData || appData.lastSkillsDataSignature !== skillsSignature) return undefined;
@@ -2232,75 +2326,97 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
   /** One Buildings build at a time: the model in the backend is replaced by a build for other mods. */
   const buildingsBuilds = createSerializedBuilds();
-  const ensureBuildingsHandle = async (enabledMods: Mod[]): Promise<BuildingsHandle> => {
-    if (appData.currentGame !== "wh3") throw new Error("Buildings are available only for Warhammer 3");
-    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-    // The same inputs decide the model of every backend-built feature of the wh3 tabs.
-    const cacheKey = getUnitViewerHandleKey(enabledMods);
-    if (buildingsHandle?.key === cacheKey) return buildingsHandle;
-    return buildingsBuilds.run(cacheKey, async () => {
-      if (buildingsHandle?.key === cacheKey) return buildingsHandle;
-      // The backend reads the startpos slot template rows itself (part of the model's signature) and caches them.
-      const startpos = {
-        dataFolder: appData.gamesToGameFolderPaths.wh3.dataFolder ?? "",
-        cachePath: startposSlotTemplatesCachePath(app.getPath("userData")),
-      };
-      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
-      const prepare = (cacheOnly: boolean) =>
-        prepareBackendBuildInputs(
-          [...enabledMods],
+  const buildBuildingsHandle = async (cacheKey: string, capture: FeatureCapture): Promise<BuildingsHandle> => {
+    // The backend reads the startpos slot template rows itself (part of the model's signature) and caches them.
+    const startpos = {
+      dataFolder: capture.dataFolder,
+      cachePath: startposSlotTemplatesCachePath(capture.userDataPath),
+    };
+    // The finished model on disk is asked first, with only the inputs its signature needs (no index work).
+    const quick = await prepareFeatureInputs(capture, true);
+    // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
+    let result = await createMainCommands().buildingsBuild(
+      buildBuildingsBuildArgs({ ...quick.inputs, vanillaPackPaths: [...capture.request.packPaths()] }, startpos, true),
+    );
+    let confirmation: number | undefined;
+    if (!result.ready) {
+      const full = await prepareFeatureInputs(capture, false);
+      confirmation = full.confirmation;
+      sendBuildingsDataRebuild(true);
+      try {
+        result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(full.inputs, startpos));
+      } finally {
+        sendBuildingsDataRebuild(false);
+      }
+    }
+    // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
+    const iconGeneration = registerIconAssets(
+      Object.fromEntries(
+        result.icons.map((icon) => [
+          icon.path,
+          {
+            buffer: Buffer.from(icon.bytesBase64, "base64"),
+            mimeType: getPackedFileMimeType(icon.path) || "image/png",
+          },
+        ]),
+      ),
+    );
+    return {
+      key: cacheKey,
+      signature: result.signature,
+      iconGeneration,
+      degraded: degradedStateOf(result, confirmation, performance.now()),
+      diplomacyIconUrls: Object.fromEntries(
+        result.diplomacyIcons.map(({ key, path }) => [key, iconAssetUrl(iconGeneration, path)]),
+      ) as EsfMapDiplomacyIconUrls,
+    };
+  };
+  const ensureBuildingsHandle = async (
+    enabledMods: Mod[],
+    captured?: FeatureCapture,
+    capturedKey?: string,
+  ): Promise<BuildingsHandle> => {
+    if ((captured?.game ?? appData.currentGame) !== "wh3")
+      throw new Error("Buildings are available only for Warhammer 3");
+    if (!(captured?.dataFolder ?? appData.gamesToGameFolderPaths.wh3.dataFolder))
+      throw new Error("Warhammer 3 data folder is not configured");
+    // The same inputs decide the model of every backend-built feature of the wh3 tabs. The key and the capture are made
+    // in this tick, before anything is awaited or queued.
+    const cacheKey = capturedKey ?? getUnitViewerHandleKey(enabledMods);
+    const handle = await ensureFeatureHandle<BuildingsHandle>({
+      key: cacheKey,
+      current: () => buildingsHandle,
+      queue: buildingsBuilds,
+      preCaptured: captured,
+      capture: () =>
+        captured ??
+        captureFeatureInputs(
+          enabledMods,
           buildingsTablePathPrefixes((tableName) => resolveTable(tableName)),
           buildingsCoreCacheRelativePath,
-          cacheOnly,
-        );
-      const quick = await prepare(true);
-      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
-      // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
-      let result = await createMainCommands().buildingsBuild(
-        buildBuildingsBuildArgs({ ...quick, vanillaPackPaths: getVanillaPackPathsInLoadOrder() }, startpos, true),
-      );
-      if (!result.ready) {
-        const inputs = await prepare(false);
-        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
-        sendBuildingsDataRebuild(true);
-        try {
-          result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(inputs, startpos));
-        } finally {
-          sendBuildingsDataRebuild(false);
-        }
-      }
-      // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
-      const iconGeneration = registerIconAssets(
-        Object.fromEntries(
-          result.icons.map((icon) => [
-            icon.path,
-            {
-              buffer: Buffer.from(icon.bytesBase64, "base64"),
-              mimeType: getPackedFileMimeType(icon.path) || "image/png",
-            },
-          ]),
         ),
-      );
-      buildingsHandle = {
-        key: cacheKey,
-        signature: result.signature,
-        iconGeneration,
-        diplomacyIconUrls: Object.fromEntries(
-          result.diplomacyIcons.map(({ key, path }) => [key, iconAssetUrl(iconGeneration, path)]),
-        ) as EsfMapDiplomacyIconUrls,
-      };
-      return buildingsHandle;
+      build: (capture) => buildBuildingsHandle(cacheKey, capture),
+      store: (built) => {
+        buildingsHandle = built;
+      },
     });
+    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
+    return handle;
   };
   /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
-  const runBuildingsCall = async <T>(enabledMods: Mod[], call: (handle: BuildingsHandle) => Promise<T>): Promise<T> => {
-    const handle = await ensureBuildingsHandle(enabledMods);
+  const runBuildingsCall = async <T>(
+    enabledMods: Mod[],
+    call: (handle: BuildingsHandle) => Promise<T>,
+    captured?: FeatureCapture,
+    capturedKey?: string,
+  ): Promise<T> => {
+    const handle = await ensureBuildingsHandle(enabledMods, captured, capturedKey);
     try {
       return await call(handle);
     } catch (error) {
       if (!isBuildingsModelGone(error)) throw error;
       if (buildingsHandle === handle) buildingsHandle = undefined;
-      return call(await ensureBuildingsHandle(enabledMods));
+      return call(await ensureBuildingsHandle(enabledMods, captured, capturedKey));
     }
   };
 
@@ -2407,49 +2523,62 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // --- Ancillaries -----------------------------------------------------------
   // The data lives in the backend (`ancillaries_build` / `_catalog` / `_detail`, docs/NATIVE.md S3d-1). Main keeps a
   // handle `{key, signature, iconGeneration}`, the pending rows conversion, the table schemas and the ability tooltips.
-  type AncillariesHandle = { key: string; signature: string; iconGeneration: number };
+  type AncillariesHandle = { key: string; signature: string; iconGeneration: number; degraded: DegradedState };
   let ancillariesHandle: AncillariesHandle | undefined;
   /** One Ancillaries build at a time: the model in the backend is replaced by a build for other mods. */
   const ancillariesBuilds = createSerializedBuilds();
+  const buildAncillariesHandle = async (cacheKey: string, capture: FeatureCapture): Promise<AncillariesHandle> => {
+    // The finished model on disk is asked first, with only the inputs its signature needs (no index work).
+    const quick = await prepareFeatureInputs(capture, true);
+    let result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(quick.inputs, true));
+    let confirmation: number | undefined;
+    if (!result.ready) {
+      const full = await prepareFeatureInputs(capture, false);
+      confirmation = full.confirmation;
+      result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(full.inputs));
+    }
+    // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
+    const iconGeneration = registerIconAssets(
+      Object.fromEntries(
+        result.icons.map((icon) => [
+          icon.path,
+          {
+            buffer: Buffer.from(icon.bytesBase64, "base64"),
+            mimeType: getPackedFileMimeType(icon.path) || "image/png",
+          },
+        ]),
+      ),
+    );
+    return {
+      key: cacheKey,
+      signature: result.signature,
+      iconGeneration,
+      degraded: degradedStateOf(result, confirmation, performance.now()),
+    };
+  };
   const ensureAncillariesHandle = async (enabledMods: Mod[]): Promise<AncillariesHandle> => {
     if (appData.currentGame !== "wh3") throw new Error("Ancillaries are available only for Warhammer 3");
     if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-    // The same inputs decide the model of every backend-built feature of the wh3 tabs.
+    // The same inputs decide the model of every backend-built feature of the wh3 tabs. The key and the capture are made
+    // in this tick, before anything is awaited or queued.
     const cacheKey = getUnitViewerHandleKey(enabledMods);
-    if (ancillariesHandle?.key === cacheKey) return ancillariesHandle;
-    return ancillariesBuilds.run(cacheKey, async () => {
-      if (ancillariesHandle?.key === cacheKey) return ancillariesHandle;
-      // The finished model on disk is asked first, with only the inputs its signature needs; a miss prepares the rest.
-      const prepare = (cacheOnly: boolean) =>
-        prepareBackendBuildInputs(
-          [...enabledMods],
+    const handle = await ensureFeatureHandle<AncillariesHandle>({
+      key: cacheKey,
+      current: () => ancillariesHandle,
+      queue: ancillariesBuilds,
+      capture: () =>
+        captureFeatureInputs(
+          enabledMods,
           ancillariesTablePathPrefixes((tableName) => resolveTable(tableName)),
           ancillariesCoreCacheRelativePath,
-          cacheOnly,
-        );
-      const quick = await prepare(true);
-      if (!quick) throw new Error("Warhammer 3 data folder is not configured");
-      let result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(quick, true));
-      if (!result.ready) {
-        const inputs = await prepare(false);
-        if (!inputs) throw new Error("Warhammer 3 data folder is not configured");
-        result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(inputs));
-      }
-      // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
-      const iconGeneration = registerIconAssets(
-        Object.fromEntries(
-          result.icons.map((icon) => [
-            icon.path,
-            {
-              buffer: Buffer.from(icon.bytesBase64, "base64"),
-              mimeType: getPackedFileMimeType(icon.path) || "image/png",
-            },
-          ]),
         ),
-      );
-      ancillariesHandle = { key: cacheKey, signature: result.signature, iconGeneration };
-      return ancillariesHandle;
+      build: (capture) => buildAncillariesHandle(cacheKey, capture),
+      store: (built) => {
+        ancillariesHandle = built;
+      },
     });
+    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
+    return handle;
   };
   /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
   const runAncillariesCall = async <T>(
@@ -5496,26 +5625,38 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const targets = resolveSearchTargets(request, catalog);
       const game = appData.currentGame;
       const needed = vanillaSourcesNeeded(targets);
+      // Everything the search reads of the app is read here, in the tick `game` is, before the awaits below: the
+      // folder, the vanilla pack names (so the localisation packs and the pack paths), the schema and the index request.
+      const searchDataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+      const indexRequest = captureVanillaPackIndexRequest();
+      const searchLocPackPaths = searchDataFolder
+        ? getVanillaLocalisationPackPathsFor(
+            indexRequest.packNames,
+            appData.currentLanguage,
+            searchDataFolder,
+            appData.isUsingEnglishLocalizations,
+          )
+        : [];
+      const searchSchemaPath = getSchemaFilePath(game);
+      const searchUserDataPath = app.getPath("userData");
 
       // The vanilla caches the Rust search reads are made current here, in TypeScript, and passed by path. A cache
       // that is unavailable is left out; Rust then reports the usual warning for it.
       let vanillaDbCachePath: string | undefined;
       if (needed.db && !cancelState.canceled) {
-        const reader = await getVanillaDbCacheReader();
-        const filePath = getVanillaDbCacheFilePath(game);
-        if (reader && fs.existsSync(filePath)) vanillaDbCachePath = filePath;
+        // Only while the current game is still the search's game: the reader belongs to the current game.
+        vanillaDbCachePath = await getFeatureDbCachePath(game);
       }
       let vanillaLocCachePath: string | undefined;
       if (needed.loc && !cancelState.canceled) {
-        const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-        if (dataFolder) {
-          const packPaths = getVanillaLocalisationPackPaths(dataFolder);
+        if (searchDataFolder) {
+          const packPaths = searchLocPackPaths;
           try {
             const exactPackSet = indexExactVanillaLocPackSet(packPaths, game, "gui");
             const reader = cancelState.canceled
               ? undefined
               : await openOrBuildVanillaLocCache({
-                  userDataPath: app.getPath("userData"),
+                  userDataPath: searchUserDataPath,
                   game,
                   packPaths,
                   sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
@@ -5524,17 +5665,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                   shouldCancel: () => cancelState.canceled,
                   packSet: exactPackSet,
                 });
-            if (reader) vanillaLocCachePath = getVanillaLocCacheFilePath(app.getPath("userData"), game, packPaths);
+            if (reader) vanillaLocCachePath = getVanillaLocCacheFilePath(searchUserDataPath, game, packPaths);
           } catch (error) {
             if (!cancelState.canceled) console.log("vanilla loc cache: exact source unavailable", error);
           }
         }
       }
-      let vanillaPackIndexPath: string | undefined;
+      // The index is resolved once, and only when a vanilla files target needs it; otherwise Rust is given null.
+      let vanillaPackIndex: VanillaPackIndexArg | null = null;
       if (needed.files && !cancelState.canceled) {
-        const index = await getVanillaPackIndex();
-        const filePath = getVanillaPackIndexFilePath(game);
-        if (index && fs.existsSync(filePath)) vanillaPackIndexPath = filePath;
+        vanillaPackIndex = (await resolveVanillaPackIndex(indexRequest)).arg;
       }
 
       if (cancelState.canceled) {
@@ -5555,11 +5695,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           request,
           targets,
           game,
-          schemaPath: getSchemaFilePath(game),
+          schemaPath: searchSchemaPath,
           vanillaDbCachePath,
           vanillaLocCachePath,
-          vanillaPackIndexPath,
-          vanillaPackPathsInLoadOrder: getVanillaPackPathsInLoadOrder(),
+          vanillaPackIndex,
+          vanillaPackPathsInLoadOrder: [...indexRequest.packPaths()],
         }),
         cancelState.requestId,
       );
@@ -8401,7 +8541,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
 
     const skillsDataSignature = getSkillsDataHandleKey(enabledMods);
-    if (appData.skillsData && appData.lastSkillsDataSignature === skillsDataSignature) {
+    if (hasUsableSkillsHandle(skillsDataSignature)) {
       const cachedSelection = await getCachedSkillsSelection();
       if (cachedSelection) {
         await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex).catch((error) =>
@@ -8487,32 +8627,38 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return getDBPackedFilePath(dbTable as DBTableSelection);
   };
   const viewerTableRequests = createInFlightTableRequests();
-  const openVanillaViewerIndex = async (game: string, dataFolder: string | undefined) => {
+  /**
+   * Opens the vanilla index for the viewer and answers the path of its file, or undefined (no index, not confirmed, or
+   * the game changed meanwhile). The request is captured in this tick for the game asked for; browsing packs never causes a
+   * retry of a failed save, so a click is not a compress and a write.
+   */
+  const openVanillaViewerIndex = async (game: string, dataFolder: string | undefined): Promise<string | undefined> => {
     if (!dataFolder || appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
       return undefined;
-    const vanillaIndex = await getVanillaPackIndex();
+    const resolved = await resolveVanillaPackIndex(captureVanillaPackIndexRequest(), { retryFailedSave: false });
+    const identity = resolved.arg?.identity;
+    const indexPath = resolved.arg?.path;
     if (
-      !vanillaIndex ||
+      !identity ||
+      !indexPath ||
       appData.currentGame !== game ||
       appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder ||
-      vanillaIndex.identity.game !== game ||
-      vanillaIndex.identity.dataFolder !== dataFolder
-    ) return undefined;
-    const opened = await createMainCommands().vanillaPackIndexOpen({
-      path: getVanillaPackIndexFilePath(game),
-      identity: vanillaIndex.identity,
-    });
+      identity.game !== game ||
+      identity.dataFolder !== dataFolder
+    )
+      return undefined;
+    const opened = await createMainCommands().vanillaPackIndexOpen({ path: indexPath, identity });
     if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return undefined;
-    return opened.status === "ready" ? opened : undefined;
+    return opened.status === "ready" ? indexPath : undefined;
   };
   const resolveVanillaViewerFilePackPath = async (packPath: string, fileName: string): Promise<string> => {
     if (!canUseVanillaDbCacheForPack(packPath)) return packPath;
     const game = appData.currentGame;
     const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-    const opened = await openVanillaViewerIndex(game, dataFolder);
-    if (!opened) return packPath;
+    const indexPath = await openVanillaViewerIndex(game, dataFolder);
+    if (!indexPath) return packPath;
     const { packs } = await createMainCommands().vanillaPackIndexFind({
-      path: getVanillaPackIndexFilePath(game),
+      path: indexPath,
       files: [fileName],
     });
     if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder) return packPath;
@@ -8684,10 +8830,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
         const game = appData.currentGame;
         const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-        const opened = await openVanillaViewerIndex(game, dataFolder);
-        if (!opened) return { success: true, children: [] };
+        const indexPath = await openVanillaViewerIndex(game, dataFolder);
+        if (!indexPath) return { success: true, children: [] };
         const { children } = await createMainCommands().vanillaPackIndexTreeChildrenAll({
-          path: getVanillaPackIndexFilePath(game),
+          path: indexPath,
           prefix,
           filter: { excludeViewerTables: true, excludeBranches: ["db", "unusedtables"] },
         });
@@ -8725,10 +8871,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
         const game = appData.currentGame;
         const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-        const opened = await openVanillaViewerIndex(game, dataFolder);
-        if (!opened) return { success: true, filePaths: [], folderPaths: [], truncated: false };
+        const indexPath = await openVanillaViewerIndex(game, dataFolder);
+        if (!indexPath) return { success: true, filePaths: [], folderPaths: [], truncated: false };
         const result = await createMainCommands().vanillaPackIndexSearch({
-          path: getVanillaPackIndexFilePath(game),
+          path: indexPath,
           query,
           maxResults: VANILLA_FILE_SEARCH_MAX_RESULTS,
           filter: { excludeViewerTables: true },

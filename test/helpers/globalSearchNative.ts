@@ -18,7 +18,7 @@ export interface SearchWorld {
   /** Files the Rust command reads. */
   wdbc?: { path: string; bytes: Uint8Array };
   wlcc?: { path: string; bytes: Uint8Array };
-  wvpi?: { path: string; bytes: Buffer };
+  wvpi?: { path: string; bytes: Buffer; identity: NonNullable<GlobalSearchArgs["vanillaPackIndex"]>["identity"] };
   /** Every pack a request may name, for the catalog. */
   mods: string[];
 }
@@ -81,7 +81,7 @@ export const rustArgs = (world: SearchWorld, request: GlobalSearchRequest, extra
     schemaPath: world.schemaPath,
     vanillaDbCachePath: world.wdbc?.path ?? null,
     vanillaLocCachePath: world.wlcc?.path ?? null,
-    vanillaPackIndexPath: world.wvpi?.path ?? null,
+    vanillaPackIndex: world.wvpi ? { path: world.wvpi.path, identity: world.wvpi.identity } : null,
     vanillaPackPathsInLoadOrder: world.vanillaPackPaths,
     ...extra,
   };

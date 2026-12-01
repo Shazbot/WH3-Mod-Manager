@@ -266,9 +266,13 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         );
         const cachePath = path.join(dir, "vanilla-pack-index-wh3.bin");
         await fs.writeFile(cachePath, Buffer.from(await compress(encodeVanillaPackIndex(index), 1)));
-        vi.doMock("../../src/vanillaPackIndex/store", () => ({
-          getVanillaPackIndex: async () => index,
-          getVanillaPackIndexFilePath: () => cachePath,
+        vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
+          ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
+          resolveVanillaPackIndex: async () => ({
+            index,
+            arg: { identity: index.identity, path: cachePath },
+            confirmation: 1,
+          }),
         }));
         const { api } = await makeViewer(dir, 1);
         const dbPackPath = path.join(dir, "db.pack");

@@ -15,7 +15,7 @@ use crate::error::CommandError;
 use crate::events::BackendEvent;
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -50,9 +50,8 @@ pub struct GlobalSearchArgs {
     /// The vanilla loc cache (`WLCC`).
     #[serde(default)]
     pub vanilla_loc_cache_path: Option<String>,
-    /// The vanilla pack file index (`WVPI`).
-    #[serde(default)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack file index (`WVPI`): null when none can exist; unconfirmed behaves like a missing index.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// `getVanillaPackPathsInLoadOrder()`.
     #[serde(default)]
     pub vanilla_pack_paths_in_load_order: Vec<String>,
@@ -142,7 +141,9 @@ pub async fn global_search(ctx: CommandContext, args: GlobalSearchArgs) -> Resul
             };
             let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
             let vanilla_loc = args.vanilla_loc_cache_path.as_deref().and_then(|p| loc_reader(registry, p).ok());
-            let vanilla_index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            // Resolved whenever main sent an index (as before, when a path was opened the same way); unconfirmed gives the
+            // missing-index warning and no vanilla file hits.
+            let vanilla_index = resolve_index(registry, args.vanilla_pack_index.as_ref()).index().cloned();
             let input = SearchInput {
                 search_id: args.search_id.clone(),
                 query: args.query.encode_utf16().collect(),

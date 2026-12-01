@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
 use whmm_core::vanilla_loc_cache::reader::VanillaLocCache;
-use whmm_core::vanilla_pack_index::{select_packs_holding_files, VanillaPackIndex};
+use whmm_core::vanilla_pack_index::{select_packs_holding_files, PackIndexIdentity, VanillaPackIndex};
 use whmm_features::cache::{schema_hash, PackIdentity};
 use whmm_features::icons::{IconLoad, IconLocator, ModIconFiles};
 use whmm_features::input::{read_pack_locs, read_tables, SortedPack};
@@ -30,7 +30,7 @@ use crate::compat::load_schema;
 use crate::error::CommandError;
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
 /// No model was built yet.
 pub const SKILLS_MODEL_MISSING: &str = "SKILLS_MODEL_MISSING";
@@ -72,6 +72,8 @@ pub(crate) struct SkillsModel {
     mod_icons: Vec<ModIconFiles>,
     icons: Mutex<IconState>,
     build: SkillsBuildResult,
+    /// The index identity this model was built for while it was unconfirmed (a degraded model).
+    degraded_for: Option<PackIndexIdentity>,
 }
 
 impl SkillsModel {
@@ -153,10 +155,9 @@ pub struct SkillsBuildArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_loc_cache_path: Option<String>,
-    /// The vanilla pack index (`WVPI`) icons are located with; without it only the mods hold icons.
-    #[serde(default)]
-    #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index (`WVPI`) icons are located with: null when none can exist; with an identity but no
+    /// confirmed file (or one that does not hold that identity) the model is built without it and is "degraded".
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths).
     #[serde(default)]
     pub vanilla_pack_paths: Vec<String>,
@@ -181,6 +182,8 @@ pub struct SkillsBuildResult {
     pub icon_load_plan: Vec<IconLoad>,
     /// Whether the vanilla core came from the disk cache.
     pub core_from_cache: bool,
+    /// Built while the vanilla pack index was unconfirmed: answers only a call that is unconfirmed too.
+    pub degraded: bool,
 }
 
 struct ModRead {
@@ -227,9 +230,17 @@ pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<
                 .ok_or_else(|| CommandError::internal(format!("Cannot read {}", args.db_pack_path)))?;
             let mod_identities: Vec<Option<PackIdentity>> = args.mods.iter().map(|m| PackIdentity::of(&m.path)).collect();
             let signature = signature_of(&args, &db_identity, &mod_identities);
-            if let Some(model) = ctx.backend().shared.skills.model.lock().expect("skills lock").as_ref() {
-                if model.signature == signature {
-                    return Ok(model.build.clone());
+            let arg = args.vanilla_pack_index.as_ref();
+            let mut resolved = None;
+            let current = ctx.backend().shared.skills.model.lock().expect("skills lock").clone();
+            if let Some(model) = current.as_ref().filter(|m| m.signature == signature) {
+                match &model.degraded_for {
+                    None => return Ok(model.build.clone()),
+                    Some(built_for) => {
+                        if degraded_model_hits(registry, built_for, arg, false, &mut resolved) {
+                            return Ok(model.build.clone());
+                        }
+                    }
                 }
             }
             let schema = load_schema(&args.schema_path)?;
@@ -239,7 +250,9 @@ pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<
             let specs = all_table_specs();
             let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
             let vanilla_loc = args.vanilla_loc_cache_path.as_deref().and_then(|p| loc_reader(registry, p).ok());
-            let index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            let used = resolved.unwrap_or_else(|| resolve_index(registry, arg));
+            let degraded = degraded_for(arg, &used);
+            let index = used.index().cloned();
 
             // The vanilla core: disk cache, else the vanilla packs.
             let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
@@ -355,6 +368,7 @@ pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<
                 default_index,
                 icon_load_plan: plan,
                 core_from_cache,
+                degraded: degraded.is_some(),
             };
             let model = SkillsModel {
                 signature,
@@ -367,6 +381,7 @@ pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<
                 mod_icons,
                 icons: Mutex::new(icon_state),
                 build: build.clone(),
+                degraded_for: degraded,
             };
             ctx.check_cancelled()?;
             *ctx.backend().shared.skills.model.lock().expect("skills lock") = Some(Arc::new(model));
@@ -782,7 +797,7 @@ mod tests {
             vanilla_table_pack_paths: Vec::new(),
             vanilla_db_cache_path: None,
             vanilla_loc_cache_path: None,
-            vanilla_pack_index_path: None,
+            vanilla_pack_index: None,
             vanilla_pack_paths: Vec::new(),
             mods: vec![SkillsModArg { path: mod_path, load_order: None, last_changed_local: Some(1.0) }],
             cache_path: dir.join("skills-core.bin").to_string_lossy().into_owned(),
@@ -914,5 +929,27 @@ mod tests {
         args["dbPackPath"] = w.dir.join("missing.pack").to_string_lossy().to_string().into();
         assert_eq!(call(&b, "skills_build", args).await.unwrap_err().code, crate::INTERNAL);
         let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// The index of a call that main could not confirm never reaches the model (see `index_test_support`).
+    #[tokio::test]
+    async fn an_unconfirmed_vanilla_pack_index_gives_a_degraded_model() {
+        const CLAIM: &str = "ui\\campaign ui\\skills\\icon_one.png";
+        let w = world("degraded");
+        let holder = write(&w.dir, "ui_v.pack", &build_pack(&[Entry { name: CLAIM, payload: vec![1] }]));
+        let mut base = build_args_json(&w.args);
+        base["vanillaPackPaths"] = serde_json::json!([w.args.db_pack_path, holder]);
+        base["mods"] = serde_json::json!([]);
+        crate::index_test_support::degraded_scenario(crate::index_test_support::Case {
+            command: "skills_build",
+            base,
+            dir: w.dir.clone(),
+            claim_path: CLAIM,
+            model_cache: None,
+            pending_saves: || 0,
+            reached: crate::index_test_support::plan_names_pack(CLAIM, w.args.db_pack_path.clone()),
+            scanned: crate::index_test_support::plan_names_pack(CLAIM, holder),
+        })
+        .await;
     }
 }

@@ -328,12 +328,12 @@ const loadedAddons = () => {
       appData.allVanillaPackNames = new Set(compat.allVanillaPackNames);
 
       if (mode === "index") {
-        const { getVanillaPackIndexFile } = await import("../src/vanillaPackIndex/store");
+        const { captureVanillaPackIndexRequest, resolveVanillaPackIndex } = await import("../src/vanillaPackIndex/store");
         const times: { kind: string; index: number; ms: number; file: string | undefined }[] = [];
         for (let index = 0; index < 1 + 5; index++) {
           if (index > 0) gcNow();
           const started = performance.now();
-          const file = await getVanillaPackIndexFile();
+          const file = (await resolveVanillaPackIndex(captureVanillaPackIndexRequest())).arg?.path ?? undefined;
           const ms = performance.now() - started;
           times.push({ kind: index === 0 ? "cold" : "warm", index, ms: round1(ms), file });
           expect(file, "no index file").toBeDefined();
@@ -367,7 +367,7 @@ const loadedAddons = () => {
               schemaPath: "schema.json",
               dataFolder,
               dbPackName: "db.pack",
-              vanillaPackIndexPath: null,
+              vanillaPackIndex: null,
               dbName: entry.spec.selection.dbName,
               dbSubname: entry.spec.selection.dbSubname,
               deepCloneTarget: entry.spec.target,

@@ -88,6 +88,7 @@ describe("buildGlobalSearchArgs", () => {
   });
 
   it("maps the request, the resolved targets and the vanilla sources", () => {
+    const index = { identity: { game: "wh3", dataFolder: "data", manifestSize: 1, manifestMtimeMs: 2, packCount: 3 }, path: "C:\\user\\vanilla-pack-index-wh3.bin" };
     const args = buildGlobalSearchArgs({
       request: request({ locSearchIn: "keys", maxResults: 10, maxResultsPerTarget: 5, maxResultsPerFile: 2, maxFileBytes: 99 }),
       targets,
@@ -95,7 +96,7 @@ describe("buildGlobalSearchArgs", () => {
       schemaPath: "C:\\app\\schema_wh3.json.zst",
       vanillaDbCachePath: "C:\\user\\vanilla-db-cache-wh3.bin",
       vanillaLocCachePath: "C:\\user\\vanilla-loc-cache-wh3-1.bin",
-      vanillaPackIndexPath: "C:\\user\\vanilla-pack-index-wh3.bin",
+      vanillaPackIndex: index,
       vanillaPackPathsInLoadOrder: ["C:\\data\\a.pack", "C:\\data\\b.pack"],
     });
     expect(args).toEqual({
@@ -116,15 +117,15 @@ describe("buildGlobalSearchArgs", () => {
       schemaPath: "C:\\app\\schema_wh3.json.zst",
       vanillaDbCachePath: "C:\\user\\vanilla-db-cache-wh3.bin",
       vanillaLocCachePath: "C:\\user\\vanilla-loc-cache-wh3-1.bin",
-      vanillaPackIndexPath: "C:\\user\\vanilla-pack-index-wh3.bin",
+      vanillaPackIndex: index,
       vanillaPackPathsInLoadOrder: ["C:\\data\\a.pack", "C:\\data\\b.pack"],
     });
   });
 
   it("leaves out what is absent, so Rust reports the missing source itself", () => {
-    const args = buildGlobalSearchArgs({ request: request(), targets, game: "wh3", schemaPath: "s", vanillaPackPathsInLoadOrder: [] });
+    const args = buildGlobalSearchArgs({ request: request(), targets, game: "wh3", schemaPath: "s", vanillaPackIndex: null, vanillaPackPathsInLoadOrder: [] });
     expect(Object.keys(args).sort()).toEqual(
-      ["caseSensitive", "game", "query", "regex", "schemaPath", "searchId", "targets", "vanillaPackPathsInLoadOrder"].sort(),
+      ["caseSensitive", "game", "query", "regex", "schemaPath", "searchId", "targets", "vanillaPackIndex", "vanillaPackPathsInLoadOrder"].sort(),
     );
   });
 });
@@ -226,7 +227,7 @@ describe.skipIf(!binding)("global_search through the main backend", () => {
     try {
       const response = toGlobalSearchResponse(
         await createMainCommands().globalSearch(
-          buildGlobalSearchArgs({ request: req, targets, game: "wh3", schemaPath, vanillaPackPathsInLoadOrder: [] }),
+          buildGlobalSearchArgs({ request: req, targets, game: "wh3", schemaPath, vanillaPackIndex: null, vanillaPackPathsInLoadOrder: [] }),
           requestId,
         ),
       );
@@ -254,7 +255,7 @@ describe.skipIf(!binding)("global_search through the main backend", () => {
     const req = request({ query: "", sources: [{ kind: "pack", path: "x.pack" }] });
     const response = toGlobalSearchResponse(
       await createMainCommands().globalSearch(
-        buildGlobalSearchArgs({ request: req, targets: resolveSearchTargets(req, {}), game: "wh3", schemaPath, vanillaPackPathsInLoadOrder: [] }),
+        buildGlobalSearchArgs({ request: req, targets: resolveSearchTargets(req, {}), game: "wh3", schemaPath, vanillaPackIndex: null, vanillaPackPathsInLoadOrder: [] }),
         "main-gs-2",
       ),
     );
@@ -278,7 +279,7 @@ describe.skipIf(!binding)("global_search through the main backend", () => {
     try {
       const response = toGlobalSearchResponse(
         await createMainCommands().globalSearch(
-          buildGlobalSearchArgs({ request: req, targets: resolveSearchTargets(req, {}), game: "wh3", schemaPath, vanillaPackPathsInLoadOrder: [] }),
+          buildGlobalSearchArgs({ request: req, targets: resolveSearchTargets(req, {}), game: "wh3", schemaPath, vanillaPackIndex: null, vanillaPackPathsInLoadOrder: [] }),
           requestId,
         ),
       );

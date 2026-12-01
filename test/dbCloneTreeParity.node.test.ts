@@ -85,13 +85,18 @@ vi.mock("electron-log/main", () => {
   });
   return { default: log };
 });
-// "No index" runs hide the index from both sides (the TS getVanillaPackIndex and the new getVanillaPackIndexFile).
+// "No index" runs hide the index from both sides (the TS getVanillaPackIndex and whichever index API the port provides).
 vi.mock("../src/vanillaPackIndex/store", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   const wrapped: Record<string, unknown> = { ...actual };
   for (const name of ["getVanillaPackIndex", "getVanillaPackIndexFile"]) {
     const original = actual[name] as ((...args: unknown[]) => Promise<unknown>) | undefined;
     if (original) wrapped[name] = async (...args: unknown[]) => (state.noIndex ? undefined : original(...args));
+  }
+  const resolve = actual.resolveVanillaPackIndex as ((...args: unknown[]) => Promise<unknown>) | undefined;
+  if (resolve) {
+    wrapped.resolveVanillaPackIndex = async (...args: unknown[]) =>
+      state.noIndex ? { arg: null, confirmation: undefined, index: undefined } : resolve(...args);
   }
   return wrapped;
 });
@@ -106,7 +111,10 @@ vi.mock("../src/backend/main", async (importOriginal) => {
           const value = Reflect.get(target, property, receiver);
           if ((property === "dbCloneTree" || property === "dbCloneIndirectRefs") && typeof value === "function") {
             return (commandArgs: any, ...rest: unknown[]) => {
-              state.commandCalls.push({ command: String(property), index: commandArgs?.vanillaPackIndexPath ?? null });
+              state.commandCalls.push({
+                command: String(property),
+                index: commandArgs?.vanillaPackIndex?.path ?? commandArgs?.vanillaPackIndexPath ?? null,
+              });
               return value.apply(target, [commandArgs, ...rest]);
             };
           }

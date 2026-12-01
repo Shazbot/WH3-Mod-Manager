@@ -1,6 +1,7 @@
 import { Pack, PackCollisions, PackedFile } from "./packFileTypes";
 import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGames";
 import { emptyGameConfig } from "./config/migrateAppConfig";
+import type { DegradedState } from "./utility/degradedHandle";
 
 interface AppData {
   /**
@@ -8,10 +9,13 @@ interface AppData {
    * the icon asset generation the tree URLs carry and the tree the first build selects.
    */
   skillsData?: {
+    game: SupportedGames;
     signature: string;
     iconGeneration: number;
     defaultSubtype?: string;
     defaultIndex: number;
+    /** Whether the model was built while the vanilla pack index was unconfirmed (see `utility/degradedHandle.ts`). */
+    degraded: DegradedState;
   };
 
   // gamePaths: Record<string, string>;

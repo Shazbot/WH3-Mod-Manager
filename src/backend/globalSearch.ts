@@ -10,7 +10,13 @@ import type {
   GlobalSearchResult,
   GlobalSearchResultBatch,
 } from "../globalSearch/types";
-import type { GlobalSearchArgs, GlobalSearchProgressEvent, GlobalSearchResultsEvent, SearchResponse } from "./bindings";
+import type {
+  GlobalSearchArgs,
+  GlobalSearchProgressEvent,
+  GlobalSearchResultsEvent,
+  SearchResponse,
+  VanillaPackIndexArg,
+} from "./bindings";
 
 export const GLOBAL_SEARCH_PROGRESS_EVENT = "global_search_progress";
 export const GLOBAL_SEARCH_RESULTS_EVENT = "global_search_results";
@@ -32,7 +38,8 @@ export interface GlobalSearchInputs {
   /** Only the vanilla sources that exist and are current; an absent one is simply left out (Rust then warns). */
   vanillaDbCachePath?: string;
   vanillaLocCachePath?: string;
-  vanillaPackIndexPath?: string;
+  /** Required: null when no index is wanted (or none can exist); identity + null path when it is not confirmed. */
+  vanillaPackIndex: VanillaPackIndexArg | null;
   vanillaPackPathsInLoadOrder: readonly string[];
 }
 
@@ -59,7 +66,7 @@ export const buildGlobalSearchArgs = (inputs: GlobalSearchInputs): GlobalSearchA
     schemaPath: inputs.schemaPath,
     ...(inputs.vanillaDbCachePath ? { vanillaDbCachePath: inputs.vanillaDbCachePath } : {}),
     ...(inputs.vanillaLocCachePath ? { vanillaLocCachePath: inputs.vanillaLocCachePath } : {}),
-    ...(inputs.vanillaPackIndexPath ? { vanillaPackIndexPath: inputs.vanillaPackIndexPath } : {}),
+    vanillaPackIndex: inputs.vanillaPackIndex,
     vanillaPackPathsInLoadOrder: [...inputs.vanillaPackPathsInLoadOrder],
   };
 };

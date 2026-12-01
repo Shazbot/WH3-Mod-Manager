@@ -3,7 +3,7 @@
 use whmm_core::vanilla_pack_index::packs_under_prefix;
 
 use crate::backend::Shared;
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{resolve_index, IndexUse, VanillaPackIndexArg};
 
 /// `toDBTablePrefix`.
 pub(crate) fn to_db_table_prefix(table: &str) -> String {
@@ -83,20 +83,36 @@ pub(crate) fn same_path(a: &str, b: &str) -> bool {
     a.trim_end_matches('/') == b.trim_end_matches('/')
 }
 
+/// The vanilla pack index of ONE command: resolved at the first table that needs it, once, and used for every table
+/// after it (also by the parallel parts of the command), so a command never mixes the index and the fallback.
+pub(crate) struct RoutingIndex<'a> {
+    registry: &'a crate::vanilla_cache::CacheRegistry,
+    arg: Option<&'a VanillaPackIndexArg>,
+    resolved: std::sync::OnceLock<IndexUse>,
+}
+
+impl<'a> RoutingIndex<'a> {
+    pub(crate) fn new(shared: &'a Shared, arg: Option<&'a VanillaPackIndexArg>) -> Self {
+        RoutingIndex { registry: &shared.caches, arg, resolved: std::sync::OnceLock::new() }
+    }
+
+    fn get(&self) -> &IndexUse {
+        self.resolved.get_or_init(|| resolve_index(self.registry, self.arg))
+    }
+}
+
 /// `getVanillaPackPathsForDBTable`: the vanilla packs of the data folder that win a file of the table. The data
-/// folder's `db.pack` when there is no usable vanilla index.
+/// folder's `db.pack` when there is no usable (confirmed) vanilla index.
 pub(crate) fn vanilla_pack_paths(
-    shared: &Shared,
+    index: &RoutingIndex<'_>,
     data_folder: Option<&str>,
     db_pack_name: &str,
-    vanilla_pack_index_path: Option<&str>,
     table: &str,
 ) -> Vec<String> {
     let Some(data_folder) = data_folder else { return Vec::new() };
     let fallback = vec![join_path(data_folder, db_pack_name)];
-    let Some(index_path) = vanilla_pack_index_path else { return fallback };
-    let Ok(index) = index_reader(&shared.caches, index_path) else { return fallback };
-    packs_under_prefix(&index, &to_db_table_prefix(table)).into_iter().map(|name| join_path(data_folder, name)).collect()
+    let Some(index) = index.get().index() else { return fallback };
+    packs_under_prefix(index, &to_db_table_prefix(table)).into_iter().map(|name| join_path(data_folder, name)).collect()
 }
 
 #[cfg(test)]
@@ -145,15 +161,19 @@ mod tests {
         ], &["db.pack", "dlc.pack", "local.pack"])).unwrap();
         let index = index.to_string_lossy().into_owned();
         let backend = crate::packs::tests::backend();
-        let paths = |table: &str| vanilla_pack_paths(&backend.shared, Some("C:\\game\\data"), "db.pack", Some(&index), table);
+        let arg = crate::db_clone::execute_tests::index_arg(&index);
+        let arg: VanillaPackIndexArg = serde_json::from_value(arg).unwrap();
+        let routing = RoutingIndex::new(&backend.shared, Some(&arg));
+        let paths = |table: &str| vanilla_pack_paths(&routing, Some("C:\\game\\data"), "db.pack", table);
         assert_eq!(paths("main_units_tables"), ["C:\\game\\data\\db.pack"]);
         assert_eq!(paths("db\\main_units_tables"), ["C:\\game\\data\\db.pack"]);
         assert_eq!(paths("dlc_units_tables"), ["C:\\game\\data\\dlc.pack"]);
         assert_eq!(paths("shared_tables"), ["C:\\game\\data\\dlc.pack"]);
         assert!(paths("missing_tables").is_empty());
         // No index file: the data folder's db pack; no data folder: nothing.
-        assert_eq!(vanilla_pack_paths(&backend.shared, Some("C:\\game\\data"), "db.pack", None, "missing_tables"), ["C:\\game\\data\\db.pack"]);
-        assert!(vanilla_pack_paths(&backend.shared, None, "db.pack", Some(&index), "shared_tables").is_empty());
+        let none = RoutingIndex::new(&backend.shared, None);
+        assert_eq!(vanilla_pack_paths(&none, Some("C:\\game\\data"), "db.pack", "missing_tables"), ["C:\\game\\data\\db.pack"]);
+        assert!(vanilla_pack_paths(&routing, None, "db.pack", "shared_tables").is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

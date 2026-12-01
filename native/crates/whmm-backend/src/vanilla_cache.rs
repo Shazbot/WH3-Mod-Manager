@@ -46,16 +46,70 @@ pub(crate) struct Entry {
     pub(crate) index_identity: Option<PackIndexIdentity>,
 }
 
+/// A pack index opened for the features and DB Clone: its own slot, separate from the viewer's [`Entry`] for the same
+/// path, so a lookup for one identity can never replace or remove what the viewer opened. It is only ever handed out
+/// for an identity the reader is current for (`is_current`), also when it is already open.
+#[derive(Clone)]
+pub(crate) struct FeatureIndex {
+    pub(crate) reader: Arc<VanillaPackIndex>,
+    /// The file stamp taken BEFORE the file was opened.
+    pub(crate) stamp: Option<(u64, Option<SystemTime>)>,
+    /// The same stamp as the campaign map's key writes it (`size:mtime`).
+    pub(crate) stamp_text: String,
+}
+
 /// Open readers keyed by normalised path. Interior mutability: `Backend` is shared and cloned.
 #[derive(Default)]
 pub(crate) struct CacheRegistry {
     entries: Mutex<HashMap<String, Entry>>,
+    /// The feature / DB Clone slot of a pack index, by path.
+    features: Mutex<HashMap<String, FeatureIndex>>,
+    /// The identity the viewer last opened a pack index with, by path: later path-only reads are checked against it,
+    /// whatever became of the open reader (a failed open or a replaced file never turns into an unchecked read).
+    viewer_wanted: Mutex<HashMap<String, PackIndexIdentity>>,
 }
 
 impl CacheRegistry {
     /// Closes every open reader (in-flight reads keep their own reference).
     pub(crate) fn clear(&self) {
         self.entries.lock().expect("cache registry").clear();
+        self.features.lock().expect("cache registry").clear();
+        self.viewer_wanted.lock().expect("cache registry").clear();
+    }
+
+    /// `vanilla_cache_close`: releases every slot of the path, the viewer's and the features'.
+    pub(crate) fn release(&self, key: &str) -> bool {
+        let entry = self.remove(key);
+        let feature = self.features.lock().map(|mut m| m.remove(key).is_some()).unwrap_or(false);
+        let wanted = self.viewer_wanted.lock().map(|mut m| m.remove(key).is_some()).unwrap_or(false);
+        entry || feature || wanted
+    }
+
+    pub(crate) fn feature_index(&self, key: &str) -> Option<FeatureIndex> {
+        self.features.lock().ok()?.get(key).cloned()
+    }
+    pub(crate) fn set_feature_index(&self, key: String, slot: FeatureIndex) {
+        if let Ok(mut map) = self.features.lock() {
+            map.insert(key, slot);
+        }
+    }
+    pub(crate) fn remove_feature_index(&self, key: &str) {
+        if let Ok(mut map) = self.features.lock() {
+            map.remove(key);
+        }
+    }
+
+    pub(crate) fn viewer_wanted(&self, key: &str) -> Option<PackIndexIdentity> {
+        self.viewer_wanted.lock().ok()?.get(key).cloned()
+    }
+    /// What the viewer asked its last open for: an identity (checked from now on) or none (the open was unchecked).
+    pub(crate) fn set_viewer_wanted(&self, key: &str, identity: Option<PackIndexIdentity>) {
+        if let Ok(mut map) = self.viewer_wanted.lock() {
+            match identity {
+                Some(identity) => map.insert(key.to_string(), identity),
+                None => map.remove(key),
+            };
+        }
     }
 }
 
@@ -684,7 +738,7 @@ pub async fn vanilla_cache_close(
     ctx: CommandContext,
     args: VanillaCachePathArgs,
 ) -> Result<VanillaCacheCloseResult, CommandError> {
-    Ok(VanillaCacheCloseResult { closed: ctx.backend().shared.caches.remove(&registry_key(&args.path)) })
+    Ok(VanillaCacheCloseResult { closed: ctx.backend().shared.caches.release(&registry_key(&args.path)) })
 }
 
 pub fn commands() -> Vec<Command> {

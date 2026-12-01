@@ -34,17 +34,20 @@ pub struct MapEntry {
     pub background_text: Option<ImageRef>,
 }
 
-/// Size and mtime of the file, not its path: the pack index lives in the user data folder, which a copy of the
-/// profile or another install path changes without changing what it says.
-fn identity_text(path: &str) -> String {
+/// Size and mtime of a file as the key writes them, not its path: the pack index lives in the user data folder, which
+/// a copy of the profile or another install path changes without changing what it says. The text is the same for the
+/// same file whoever takes it, so a stamp taken before the file was opened (see `whmm-backend`'s index resolve step)
+/// equals `identity_text` of that file.
+pub fn identity_text(path: &str) -> String {
     match PackIdentity::of(path) {
         Some(identity) => format!("{}:{}", identity.size, identity.mtime_ms),
         None => "-1:-1".to_string(),
     }
 }
 
-/// The cache key of a planned load.
-pub fn cache_key(game_id: &str, data_folder: &str, vanilla_pack_index_path: Option<&str>, app_version: &str, plan: &MapPlan) -> String {
+/// The cache key of a planned load. `vanilla_index_stamp` is the stamp (`size:mtime`, see `crate::cache::stamp_text`)
+/// of the vanilla pack index file taken BEFORE the index that was really used was opened; `None` when none was used.
+pub fn cache_key(game_id: &str, data_folder: &str, vanilla_index_stamp: Option<&str>, app_version: &str, plan: &MapPlan) -> String {
     let inputs: Vec<String> = plan
         .inputs
         .iter()
@@ -55,7 +58,7 @@ pub fn cache_key(game_id: &str, data_folder: &str, vanilla_pack_index_path: Opti
         "app": app_version,
         "game": game_id,
         "dataFolder": std::path::absolute(data_folder).map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_else(|_| data_folder.to_lowercase()),
-        "wvpi": vanilla_pack_index_path.map(identity_text),
+        "wvpi": vanilla_index_stamp,
         "campaign": plan.campaign_key(),
         "winners": plan.winners(),
         "inputs": inputs,
@@ -175,6 +178,17 @@ pub fn read_entry(path: &str, key: &str) -> Option<MapEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stamp_taken_from_metadata_reads_like_the_identity_text_of_the_file() {
+        let dir = temp("stamp-text");
+        let path = dir.join("index.bin");
+        fs::write(&path, b"abc").unwrap();
+        let meta = fs::metadata(&path).unwrap();
+        let stamp = crate::cache::stamp_text(meta.len(), meta.modified().unwrap()).unwrap();
+        assert_eq!(stamp, identity_text(&path.to_string_lossy()));
+        assert!(stamp.starts_with("3:"));
+    }
 
     fn temp(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("whmm-map-cache-{}-{tag}", std::process::id()));

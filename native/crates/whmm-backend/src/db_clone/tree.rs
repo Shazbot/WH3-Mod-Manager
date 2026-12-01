@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
 
 use super::refs::is_ignored_table;
-use super::routing::{same_path, vanilla_pack_paths};
+use super::routing::{same_path, vanilla_pack_paths, RoutingIndex};
 use super::source::{
     forward_rows, open_reverse_packs, reverse_refs_in, DbCloneForwardQuery, DbCloneForwardRow, DbCloneForwardRows,
     DbCloneForwardRowsArgs, DbCloneReverseRef,
@@ -31,6 +31,7 @@ use crate::backend::Shared;
 use crate::error::CommandError;
 use crate::pack_view::{JsTextOwned, ViewSchema};
 use crate::packs::{game_of, view_schema, OpenPack};
+use crate::vanilla_pack_cache::VanillaPackIndexArg;
 
 /// One node of a tree as a flat pre-order list (every parent before its children). Unlike `DbCloneTreeNode`
 /// (the `db_clone_execute` input), `isIndirectRef` can be absent: the TypeScript tree has it unset on direct nodes
@@ -72,7 +73,8 @@ pub struct DbCloneTreeArgs {
     pub data_folder: Option<String>,
     /// `gameToPackWithDBTablesName`.
     pub db_pack_name: String,
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// `currentDBTableSelection.dbName` / `dbSubname` (an absent subname selects the first physical file).
     pub db_name: String,
     pub db_subname: Option<String>,
@@ -96,7 +98,8 @@ pub struct DbCloneIndirectRefsArgs {
     pub schema_path: String,
     pub data_folder: Option<String>,
     pub db_pack_name: String,
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     pub selected_node: DbCloneCellRef,
     pub existing_refs: Vec<DbCloneCellRef>,
 }
@@ -144,7 +147,7 @@ struct Lookups<'a> {
     pack_path: &'a str,
     data_folder: Option<&'a str>,
     db_pack_name: &'a str,
-    index_path: Option<&'a str>,
+    index: RoutingIndex<'a>,
     schema: Arc<ViewSchema>,
     vanilla: HashMap<String, Rc<Vec<String>>>,
     forward_paths: HashMap<String, Rc<Vec<String>>>,
@@ -156,7 +159,7 @@ impl Lookups<'_> {
         if let Some(paths) = self.vanilla.get(table) {
             return paths.clone();
         }
-        let paths = Rc::new(vanilla_pack_paths(self.shared, self.data_folder, self.db_pack_name, self.index_path, table));
+        let paths = Rc::new(vanilla_pack_paths(&self.index, self.data_folder, self.db_pack_name, table));
         self.vanilla.insert(table.to_string(), paths.clone());
         paths
     }
@@ -277,7 +280,7 @@ struct Context<'a> {
     pack_path: &'a str,
     data_folder: &'a Option<String>,
     db_pack_name: &'a str,
-    index_path: &'a Option<String>,
+    vanilla_index: &'a Option<VanillaPackIndexArg>,
 }
 
 fn open_lookups<'a>(shared: &'a Shared, ctx: Context<'a>, schema: Arc<ViewSchema>) -> Result<Lookups<'a>, CommandError> {
@@ -289,7 +292,7 @@ fn open_lookups<'a>(shared: &'a Shared, ctx: Context<'a>, schema: Arc<ViewSchema
         // An empty folder is a missing one (`!dataFolder`).
         data_folder: ctx.data_folder.as_deref().filter(|folder| !folder.is_empty()),
         db_pack_name: ctx.db_pack_name,
-        index_path: ctx.index_path.as_deref(),
+        index: RoutingIndex::new(shared, ctx.vanilla_index.as_ref()),
         schema,
         vanilla: HashMap::new(),
         forward_paths: HashMap::new(),
@@ -309,7 +312,7 @@ pub(crate) fn build_indirect_refs(shared: &Shared, args: &DbCloneIndirectRefsArg
         pack_path: &args.pack_path,
         data_folder: &args.data_folder,
         db_pack_name: &args.db_pack_name,
-        index_path: &args.vanilla_pack_index_path,
+        vanilla_index: &args.vanilla_pack_index,
     };
     let mut lookups = open_lookups(shared, ctx, schema)?;
     let known: HashSet<Cell> = args.existing_refs.iter().map(cell_of).collect();
@@ -575,7 +578,7 @@ pub(crate) fn build_tree(shared: &Shared, args: &DbCloneTreeArgs) -> Result<Opti
         pack_path: &args.pack_path,
         data_folder: &args.data_folder,
         db_pack_name: &args.db_pack_name,
-        index_path: &args.vanilla_pack_index_path,
+        vanilla_index: &args.vanilla_pack_index,
     };
     let mut lookups = open_lookups(shared, ctx, schema.clone())?;
     if lookups.data_folder.is_none() || !schema.tables.contains_key(&args.db_name) {

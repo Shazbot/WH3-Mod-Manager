@@ -17,16 +17,33 @@ import appData from "../appData";
 let cachedKey = "";
 let cachedPaths: string[] = [];
 
-export const getVanillaPackPathsInLoadOrder = (): string[] => {
-  const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+/**
+ * The paths of `packNames` in `dataFolder` that exist, in the order given. Pure apart from the file checks, so a caller
+ * that fixed its inputs earlier gets the answer for those inputs whatever the current game became since.
+ */
+export const computeVanillaPackPaths = (dataFolder: string, packNames: Iterable<string>): string[] =>
+  [...packNames].map((packName) => nodePath.join(dataFolder, packName)).filter((packPath) => fs.existsSync(packPath));
+
+/** The same list for explicit inputs, memoized like `getVanillaPackPathsInLoadOrder` (same key, same results). */
+export const getVanillaPackPathsFor = (
+  game: string,
+  dataFolder: string | undefined,
+  packNames: ReadonlySet<string> | readonly string[],
+): string[] => {
   if (!dataFolder) return [];
 
-  const key = `${appData.currentGame}|${dataFolder}|${appData.allVanillaPackNames.size}`;
+  const count = Array.isArray(packNames) ? new Set(packNames).size : (packNames as ReadonlySet<string>).size;
+  const key = `${game}|${dataFolder}|${count}`;
   if (key === cachedKey) return cachedPaths;
 
-  cachedPaths = [...appData.allVanillaPackNames]
-    .map((packName) => nodePath.join(dataFolder, packName))
-    .filter((packPath) => fs.existsSync(packPath));
+  cachedPaths = computeVanillaPackPaths(dataFolder, packNames);
   cachedKey = key;
   return cachedPaths;
 };
+
+export const getVanillaPackPathsInLoadOrder = (): string[] =>
+  getVanillaPackPathsFor(
+    appData.currentGame,
+    appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder,
+    appData.allVanillaPackNames,
+  );

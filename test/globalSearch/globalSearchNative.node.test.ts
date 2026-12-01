@@ -220,7 +220,7 @@ beforeAll(async () => {
     wdbc: { path: writeWorldFile(root, "vanilla-db-cache-wh3.bin", wdbcBytes), bytes: wdbcBytes },
     wlcc: { path: writeWorldFile(root, "vanilla-loc-cache-wh3.bin", wlccBytes), bytes: wlccBytes },
     // the file the store writes is zstd of the encoded index; the TypeScript reader is given the decoded bytes
-    wvpi: { path: writeWorldFile(root, "vanilla-pack-index-wh3.bin", await compress(wvpiBytes)), bytes: wvpiBytes },
+    wvpi: { path: writeWorldFile(root, "vanilla-pack-index-wh3.bin", await compress(wvpiBytes)), bytes: wvpiBytes, identity: indexIdentity },
     mods: [alpha, beta],
   };
 });

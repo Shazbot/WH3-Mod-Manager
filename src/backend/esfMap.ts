@@ -2,7 +2,7 @@
 // map handlers (S3e): the `esf_map` arguments, the cache file names, the slot template resource lookup `readSaveForMap`
 // needs and the answer text. Kept free of Electron so they can be unit tested. Same shape as `./buildings`.
 import * as nodePath from "path";
-import type { EsfMapArgs, EsfMapDiplomacyIcon } from "./bindings";
+import type { EsfMapArgs, EsfMapDiplomacyIcon, VanillaPackIndexArg } from "./bindings";
 
 /** The undecorated payload of the last map, in the user data folder. (The retired `esf-map-data-cache.bin` is not read.) */
 export const ESF_MAP_PAYLOAD_CACHE_FILE = "esf-map-payload-cache.bin";
@@ -23,7 +23,8 @@ export interface EsfMapInputs {
   vanillaPackPaths: string[];
   /** `getVanillaLocalisationPackPaths(.., true)`: the English text layer of the map. */
   englishLocalizationPackPaths: string[];
-  vanillaPackIndexPath?: string;
+  /** Required: null only when no index can exist; identity + null path when it is not confirmed. */
+  vanillaPackIndex: VanillaPackIndexArg | null;
   /** In `sortByNameAndLoadOrder` order (the last one wins). */
   sortedMods: ReadonlyArray<{ path: string }>;
   campaign?: string;
@@ -41,7 +42,7 @@ export const buildEsfMapArgs = (inputs: EsfMapInputs): EsfMapArgs => ({
     dataFolder: inputs.dataFolder,
     vanillaPackPaths: inputs.vanillaPackPaths,
     englishLocalizationPackPaths: inputs.englishLocalizationPackPaths,
-    ...(inputs.vanillaPackIndexPath ? { vanillaPackIndexPath: inputs.vanillaPackIndexPath } : {}),
+    vanillaPackIndex: inputs.vanillaPackIndex,
     mods: inputs.sortedMods.map((mod) => ({ path: mod.path })),
     ...(inputs.campaign ? { campaign: inputs.campaign } : {}),
   },

@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   cancel: vi.fn<(id: string) => void>(),
   createBackend: undefined as (() => void) | undefined,
   locCache: vi.fn<() => Promise<{ path: string } | undefined>>(),
-  index: vi.fn<() => Promise<string | undefined>>(),
+  index: vi.fn<() => Promise<string | null | undefined>>(),
   existing: new Set<string>(),
 }));
 
@@ -26,7 +26,19 @@ vi.mock("../../src/backend/native", () => ({
 }));
 vi.mock("../../src/packsDataLoader", () => ({ getVanillaLocCache: () => h.locCache() }));
 vi.mock("../../src/vanillaPackIndex/store", () => ({
-  getVanillaPackIndexFile: () => h.index(),
+  captureVanillaPackIndexRequest: () => ({
+    identity: {
+      game: appData.currentGame,
+      dataFolder: "C:\\game\\data",
+      manifestSize: 1,
+      manifestMtimeMs: 2,
+      packCount: 3,
+    },
+  }),
+  resolveVanillaPackIndex: async (request: { identity: object }) => {
+    const path = await h.index();
+    return { arg: path === undefined ? null : { identity: request.identity, path } };
+  },
 }));
 vi.mock("node:fs", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs")>();
@@ -212,15 +224,19 @@ describe("arguments", () => {
   it("passes the vanilla index file the store confirmed, and the loc cache path", async () => {
     h.command.mockResolvedValue(JSON.stringify({ status: "done", message: "x" }));
     await run().result;
-    expect(argsOf()).toMatchObject({ vanillaPackIndexPath: null, vanillaLocCachePath: "C:\\userdata\\loc.bin" });
+    expect(argsOf()).toMatchObject({ vanillaPackIndex: null, vanillaLocCachePath: "C:\\userdata\\loc.bin" });
 
     h.index.mockResolvedValue("C:\\userdata\\index.bin");
     await run().result;
-    expect(argsOf().vanillaPackIndexPath).toBe("C:\\userdata\\index.bin");
+    expect(argsOf().vanillaPackIndex?.path).toBe("C:\\userdata\\index.bin");
+
+    h.index.mockResolvedValue(null);
+    await run().result;
+    expect(argsOf().vanillaPackIndex).toMatchObject({ identity: { game: "wh3" }, path: null });
 
     h.index.mockResolvedValue(undefined);
     await run().result;
-    expect(argsOf().vanillaPackIndexPath).toBeNull();
+    expect(argsOf().vanillaPackIndex).toBeNull();
 
     h.locCache.mockResolvedValue(undefined);
     await run().result;

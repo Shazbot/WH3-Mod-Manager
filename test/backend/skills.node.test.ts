@@ -17,6 +17,7 @@ describe("skills backend helpers", () => {
       schemaPath: "s.zst",
       dbPackPath: "db.pack",
       vanillaTablePackPaths: [],
+      vanillaPackIndex: null,
       vanillaPackPaths: ["a.pack"],
       sortedMods: [{ path: "m1.pack", loadOrder: 2 }, { path: "m2.pack", lastChangedLocal: 5 }, { path: "m3.pack" }],
       cachePath: "c.bin",
@@ -29,11 +30,15 @@ describe("skills backend helpers", () => {
     ]);
     expect(args).not.toHaveProperty("vanillaDbCachePath");
     expect(args).not.toHaveProperty("vanillaLocCachePath");
-    expect(args).not.toHaveProperty("vanillaPackIndexPath");
+    expect(args.vanillaPackIndex).toBeNull();
     expect(args.language).toBe("en");
   });
 
   it("passes the optional vanilla cache paths through", () => {
+    const index = {
+      identity: { game: "wh3", dataFolder: "data", manifestSize: 1, manifestMtimeMs: 2, packCount: 3 },
+      path: null,
+    };
     const args = buildSkillsBuildArgs({
       game: "wh3",
       language: "en",
@@ -42,16 +47,16 @@ describe("skills backend helpers", () => {
       vanillaTablePackPaths: ["d"],
       vanillaDbCachePath: "x.wdbc",
       vanillaLocCachePath: "x.wlcc",
-      vanillaPackIndexPath: "x.wvpi",
+      vanillaPackIndex: index,
       vanillaPackPaths: [],
       sortedMods: [],
       cachePath: "c",
       appVersion: "1",
     });
-    expect([args.vanillaDbCachePath, args.vanillaLocCachePath, args.vanillaPackIndexPath]).toEqual([
+    expect([args.vanillaDbCachePath, args.vanillaLocCachePath, args.vanillaPackIndex]).toEqual([
       "x.wdbc",
       "x.wlcc",
-      "x.wvpi",
+      index,
     ]);
   });
 

@@ -7,7 +7,8 @@ import { format } from "date-fns";
 import * as nodePath from "path";
 import { randomUUID } from "node:crypto";
 import { isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
-import { getVanillaPackIndexFile } from "./vanillaPackIndex/store";
+import type { VanillaPackIndexArg } from "./backend/bindings";
+import { captureVanillaPackIndexRequest, resolveVanillaPackIndex } from "./vanillaPackIndex/store";
 import { describeDBCloneSaveError } from "./utility/dbCloneSave";
 import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
 import {
@@ -32,14 +33,14 @@ interface DBCloneExecutionContext {
 }
 
 /**
- * Starts the lookup of the vanilla pack index file for Rust. Rust does not check an index's identity, so
- * `getVanillaPackIndexFile` only answers with a file confirmed to hold the current index; null means the db pack
- * fallback. Call it synchronously while the call's game is still the current one: it fixes the identity at that
- * moment, so neither a game switch nor time spent queued changes the answer. It never rejects, so an unused
- * (shared) lookup cannot cause an unhandled rejection.
+ * Starts the lookup of the vanilla pack index for Rust, and answers what Rust is given: `null` only when no index can
+ * exist, else the identity with the confirmed path (or no path when the file is not confirmed: Rust then routes to the
+ * db pack). Rust checks that identity against the file. Call it synchronously while the call's game is still the current
+ * one: the request is captured in that tick, so neither a game switch nor time spent queued changes the answer. It never
+ * rejects, so an unused (shared) lookup cannot cause an unhandled rejection.
  */
-const startVanillaPackIndexLookup = (): Promise<string | null> =>
-  getVanillaPackIndexFile().then((path) => path ?? null);
+const startVanillaPackIndexLookup = (): Promise<VanillaPackIndexArg | null> =>
+  resolveVanillaPackIndex(captureVanillaPackIndexRequest()).then((resolved) => resolved.arg);
 
 /**
  * A renderer can ask for the same tree more than once while its modal is mounting (React StrictMode
@@ -93,7 +94,7 @@ export const buildDBReferenceTree = (
         schemaPath: getSchemaFilePath(game),
         dataFolder,
         dbPackName: gameToPackWithDBTablesName[game],
-        vanillaPackIndexPath: await indexLookup,
+        vanillaPackIndex: await indexLookup,
         dbName: currentDBTableSelection.dbName,
         dbSubname: currentDBTableSelection.dbSubname,
         deepCloneTarget,
@@ -115,7 +116,7 @@ export const buildDBIndirectReferences = async (
   if (shouldIgnoreDBCloneTable(selectedNode.tableName)) return [];
   const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder || null;
   if (!dataFolder) return [];
-  const vanillaPackIndexPath = await startVanillaPackIndexLookup();
+  const vanillaPackIndex = await startVanillaPackIndexLookup();
   const nodes = await createMainCommands().dbCloneIndirectRefs(
     buildDbCloneIndirectArgs({
       packPath,
@@ -123,7 +124,7 @@ export const buildDBIndirectReferences = async (
       schemaPath: getSchemaFilePath(game),
       dataFolder,
       dbPackName: gameToPackWithDBTablesName[game],
-      vanillaPackIndexPath,
+      vanillaPackIndex,
       selectedNode,
       existingRefs,
     }),
@@ -168,7 +169,7 @@ export async function executeDBDuplication(
       vanillaLocCachePath = cache?.path ?? null;
       if (isCanceled()) return canceledBeforeStart();
     }
-    const vanillaPackIndexPath = await indexLookup;
+    const vanillaPackIndex = await indexLookup;
     if (isCanceled()) return canceledBeforeStart();
 
     const args = buildDbCloneExecuteArgs({
@@ -177,7 +178,7 @@ export async function executeDBDuplication(
       schemaPath: getSchemaFilePath(game),
       dataFolder,
       dbPackName: gameToPackWithDBTablesName[game],
-      vanillaPackIndexPath,
+      vanillaPackIndex,
       vanillaLocCachePath,
       nodesNamesToDuplicate,
       nodeNameToRef,

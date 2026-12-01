@@ -78,6 +78,14 @@ fn write_schema(dir: &std::path::Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// The `vanillaPackIndex` argument for a file `index_bytes` wrote (its identity is the one fixed there).
+pub(super) fn index_arg(path: &str) -> serde_json::Value {
+    json!({
+        "identity": { "game": "wh3", "dataFolder": "d", "manifestSize": 1, "manifestMtimeMs": 2, "packCount": 2 },
+        "path": path,
+    })
+}
+
 /// A WVPI with one checkpoint: `(path, pack id)` entries and the pack names.
 pub(super) fn index_bytes(entries: &[(&str, u16)], names: &[&str]) -> Vec<u8> {
     let identity = r#"{"game":"wh3","dataFolder":"d","manifestSize":1,"manifestMtimeMs":2,"packCount":2}"#;
@@ -197,7 +205,7 @@ fn args(fx: &Fx, nodes: &[N], renames: &[(usize, &str)]) -> Value {
     let names: Vec<String> = nodes.iter().map(node_name).collect();
     json!({
         "packPath": fx.pack, "game": "wh3", "schemaPath": fx.schema, "dataFolder": fx.data, "dbPackName": "db.pack",
-        "vanillaPackIndexPath": null, "vanillaLocCachePath": null,
+        "vanillaPackIndex": null, "vanillaLocCachePath": null,
         "selectedNames": names,
         "selectedNodes": nodes.iter().zip(&names).map(|(node, name)| json!({
             "lookupName": name, "name": name, "tableName": node.table, "columnName": node.column, "value": node.value, "isIndirectRef": node.indirect
@@ -615,17 +623,59 @@ fn a_key_collision_that_only_a_vanilla_pack_holds_is_found_through_the_routing()
     // No index path: the fallback is the data folder's db.pack, which does not hold gamma.
     assert_eq!(run_ok(&fx, &a)["status"], "done");
     // A usable index routes a_tables to vanilla_a.pack.
-    a["vanillaPackIndexPath"] = json!(index.to_string_lossy());
+    a["vanillaPackIndex"] = index_arg(&index.to_string_lossy());
     let result = run_ok(&fx, &a);
     assert_eq!(error_of(&result), ("Key collision: a_tables.key already contains 'gamma'", Some("Key collision: a_tables.key already contains 'gamma'")));
     // An index that cannot be opened falls back to db.pack as well.
-    a["vanillaPackIndexPath"] = json!(fx.path("no-such-index.bin"));
+    a["vanillaPackIndex"] = index_arg(&fx.path("no-such-index.bin"));
     assert_eq!(run_ok(&fx, &a)["status"], "done");
     // The fallback finds a collision in db.pack itself.
     let mut a = args(&fx, &nodes(), &[(0, "quiet"), (1, "b2")]);
     assert_eq!(error_of(&run_ok(&fx, &a)).0, "Key collision: a_tables.key already contains 'quiet'");
-    a["vanillaPackIndexPath"] = json!(index.to_string_lossy());
+    a["vanillaPackIndex"] = index_arg(&index.to_string_lossy());
     assert_eq!(run_ok(&fx, &a)["status"], "done");
+}
+
+/// Execute resolves the index once: every way it is not usable gives the db pack for all tables (no collision with the
+/// vanilla packs), the confirmed one routes a_tables and b_tables, and a file replaced after the first lookup (here by
+/// one of another identity) changes nothing for the table that follows.
+#[test]
+fn execute_resolves_the_index_once_and_routes_every_table_the_same_way() {
+    use crate::index_test_support::{index_arg as arg, write_index};
+    let fx = fixture("routing-once", vec![], vec![], &[("a_title_alpha", "Alpha Title")]);
+    std::fs::write(
+        format!("{}\\vanilla_a.pack", fx.data),
+        build_pack(&[entry("db\\a_tables\\data__", table(&[vec![s8("gamma"), cell("I32", "1"), cell("I64", "2"), cell("F32", "3")]]))]),
+    )
+    .unwrap();
+    std::fs::write(
+        format!("{}\\vanilla_b.pack", fx.data),
+        build_pack(&[entry("db\\b_tables\\data__", table(&[vec![s8("bV"), s8("x"), cell("I32", "1")]]))]),
+    )
+    .unwrap();
+    let entries: &[(&str, u16)] = &[("db\\a_tables\\data__", 0), ("db\\b_tables\\data__", 1)];
+    let names = ["vanilla_a.pack", "vanilla_b.pack"];
+    let index = write_index(&fx.dir, "once-index.bin", entries, &names, 1);
+    let mut a = args(&fx, &simple_nodes(), &[(0, "fresh"), (1, "bV")]);
+
+    a["vanillaPackIndex"] = arg(Some(&index), 1);
+    assert_eq!(error_of(&run_ok(&fx, &a)).0, "Key collision: b_tables.id already contains 'bV'", "the confirmed index routes b_tables");
+    for unusable in [arg(Some(&index), 2), arg(None, 1), arg(Some(&fx.path("none.bin")), 1), serde_json::Value::Null] {
+        a["vanillaPackIndex"] = unusable.clone();
+        assert_eq!(run_ok(&fx, &a)["status"], "done", "{unusable}");
+    }
+
+    a["vanillaPackIndex"] = arg(Some(&index), 1);
+    let (dir, replaced) = (fx.dir.clone(), index.clone());
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().push((
+        index.clone(),
+        Box::new(move || {
+            write_index(&dir, "once-index.bin", entries, &names, 2);
+        }),
+    ));
+    let result = run_ok(&fx, &a);
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().retain(|(path, _)| *path != replaced);
+    assert_eq!(error_of(&result).0, "Key collision: b_tables.id already contains 'bV'", "b_tables still follows the first lookup");
 }
 
 fn loc_fixture(tag: &str, loc_rows: &[(&str, &str)], mod_extra: Vec<Entry>) -> Fx {

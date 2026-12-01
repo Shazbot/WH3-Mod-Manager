@@ -25,13 +25,14 @@ use super::localization::{build_localization, DbCloneLocalizationFile, DbCloneLo
 use super::output::{db_file_payload, encode_cell_text, group_output, write_output, DbCloneOutputBatch};
 use super::refs::{is_ignored_table, numeric_id_column};
 use super::rewrite::{rewrite_file, DbCloneRename, FileShape, RenameIndex};
-use super::routing::{join_path, same_path, vanilla_pack_paths};
+use super::routing::{join_path, same_path, vanilla_pack_paths, RoutingIndex};
 use super::source::{column_values, open_reverse_packs, reverse_refs_in, source_rows, SourceCell};
 use crate::backend::Shared;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
 use crate::pack_view::{JsTextOwned, ViewSchema};
 use crate::packs::{base64, game_of, parse_db_table_path, view_schema, OpenPack};
+use crate::vanilla_pack_cache::VanillaPackIndexArg;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Wire types
@@ -86,7 +87,8 @@ pub struct DbCloneExecuteArgs {
     pub data_folder: Option<String>,
     /// `gameToPackWithDBTablesName`: the data folder's pack with the vanilla DB tables.
     pub db_pack_name: String,
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     pub vanilla_loc_cache_path: Option<String>,
     /// `nodesNamesToDuplicate`, in order.
     #[specta(type = Vec<String>)]
@@ -465,6 +467,7 @@ pub(crate) fn execute_db_clone(shared: &Shared, args: &DbCloneExecuteArgs, repor
         schema,
         tree,
         data_folder: args.data_folder.as_deref().filter(|folder| !folder.is_empty()),
+        index: RoutingIndex::new(shared, args.vanilla_pack_index.as_ref()),
         search_paths: HashMap::new(),
         existing: HashMap::new(),
         reverse_packs: HashMap::new(),
@@ -495,6 +498,8 @@ struct Run<'a> {
     schema: Arc<ViewSchema>,
     tree: FlatTree<'a>,
     data_folder: Option<&'a str>,
+    /// The vanilla pack index of this run, resolved once.
+    index: RoutingIndex<'a>,
     /// `searchPackPathsByTable`.
     search_paths: HashMap<String, Rc<Vec<String>>>,
     /// `tableColumnValuesCache`.
@@ -528,13 +533,7 @@ impl Run<'_> {
             return paths.clone();
         }
         let mut paths = vec![self.args.pack_path.clone()];
-        let routed = vanilla_pack_paths(
-            self.shared,
-            self.data_folder,
-            &self.args.db_pack_name,
-            self.args.vanilla_pack_index_path.as_deref(),
-            table,
-        );
+        let routed = vanilla_pack_paths(&self.index, self.data_folder, &self.args.db_pack_name, table);
         for path in routed {
             if !paths.contains(&path) {
                 paths.push(path);

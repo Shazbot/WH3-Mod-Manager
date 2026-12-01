@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
-use whmm_core::vanilla_pack_index::select_packs_holding_files;
+use whmm_core::vanilla_pack_index::{select_packs_holding_files, PackIndexIdentity};
 use whmm_features::cache::{schema_hash, PackIdentity};
 use whmm_features::icons::{icon_asset_url, IconLoad, IconLocator, ModIconFiles};
 use whmm_features::input::{read_pack_locs_exact, read_tables, SortedPack};
@@ -30,7 +30,7 @@ use crate::compat::load_schema;
 use crate::error::CommandError;
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
 /// No model was built yet.
 pub const UNIT_VIEWER_MODEL_MISSING: &str = "UNIT_VIEWER_MODEL_MISSING";
@@ -62,6 +62,8 @@ pub(crate) struct UnitViewerModel {
     packed: Option<PackedUnits>,
     /// From the model cache: the part list, kept in the file.
     parts: Option<JsObject<UnitPartsInfo>>,
+    /// The index identity this model was built for while it was unconfirmed (a degraded model).
+    degraded_for: Option<PackIndexIdentity>,
 }
 
 /// Model cache writes in flight (they run off the build's path; tests wait for them).
@@ -70,6 +72,10 @@ pub(crate) static PENDING_MODEL_SAVES: std::sync::atomic::AtomicUsize = std::syn
 /// Writes the finished model to its cache file on a thread of its own, unless a newer build replaced it meanwhile.
 fn save_model_in_background(backend: &crate::backend::Backend, model: Arc<UnitViewerModel>, path: String, app_version: String) {
     use std::sync::atomic::Ordering;
+    // A degraded model (built without the index it should have had) is never written.
+    if model.degraded_for.is_some() {
+        return;
+    }
     PENDING_MODEL_SAVES.fetch_add(1, Ordering::SeqCst);
     let backend = backend.clone();
     std::thread::spawn(move || {
@@ -134,10 +140,9 @@ pub struct UnitViewerBuildArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_loc_cache_path: Option<String>,
-    /// The vanilla pack index (`WVPI`) the stat icons are located with; without it only the mods hold icons.
-    #[serde(default)]
-    #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index (`WVPI`) the stat icons are located with: null when none can exist; with an identity but
+    /// no confirmed file (or one that does not hold that identity) the model is built without it and is "degraded".
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths).
     #[serde(default)]
     pub vanilla_pack_paths: Vec<String>,
@@ -173,6 +178,9 @@ pub struct UnitViewerBuildResult {
     pub ready: bool,
     /// The bytes of the stat icons the plan names, read by the backend (a model cache hit opens no pack).
     pub stat_icons: Vec<StatIconBytes>,
+    /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+    /// from disk and for a not-ready `cacheOnly` result).
+    pub degraded: bool,
 }
 
 /// A stat icon with its bytes as base64.
@@ -260,9 +268,16 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                 .map_err(|e| CommandError::invalid_args(format!("Cannot read schema {}: {e}", args.schema_path)))?;
             let hash = schema_hash(&schema_bytes);
             let signature = signature_of(&args, &hash, &db_identity, loc_identity.as_ref(), &mod_identities);
-            if let Some(model) = ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock").as_ref() {
-                if model.signature == signature {
-                    return Ok(model.build.clone());
+            let arg = args.vanilla_pack_index.as_ref();
+            let cache_only = args.cache_only == Some(true);
+            let mut resolved = None;
+            let current = ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock").clone();
+            // A good model answers every call; a degraded one is looked at only after the disk model.
+            let mut degraded_model = None;
+            if let Some(model) = current.filter(|m| m.signature == signature) {
+                match model.degraded_for {
+                    None => return Ok(model.build.clone()),
+                    Some(_) => degraded_model = Some(model),
                 }
             }
             // The finished model on disk: no table, schema or vanilla reader is touched on a hit.
@@ -274,6 +289,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                     model_from_cache: true,
                     ready: true,
                     stat_icons: to_icon_bytes(&cached.stat_icons),
+                    degraded: false,
                 };
                 let model = UnitViewerModel {
                     signature,
@@ -283,12 +299,19 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                     packed: Some(cached.units),
                     parts: Some(cached.parts),
                     build: result.clone(),
+                    degraded_for: None,
                 };
                 ctx.check_cancelled()?;
                 *ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock") = Some(Arc::new(model));
                 return Ok(result);
             }
-            if args.cache_only == Some(true) {
+            if let Some(model) = &degraded_model {
+                let built_for = model.degraded_for.as_ref().expect("degraded model");
+                if degraded_model_hits(registry, built_for, arg, cache_only, &mut resolved) {
+                    return Ok(model.build.clone());
+                }
+            }
+            if cache_only {
                 return Ok(UnitViewerBuildResult {
                     signature: String::new(),
                     icon_load_plan: Vec::new(),
@@ -296,12 +319,15 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                     model_from_cache: false,
                     ready: false,
                     stat_icons: Vec::new(),
+                    degraded: false,
                 });
             }
             let schema = load_schema(&args.schema_path)?;
             let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
             let vanilla_loc = args.vanilla_loc_cache_path.as_deref().and_then(|p| loc_reader(registry, p).ok());
-            let index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            let used = resolved.unwrap_or_else(|| resolve_index(registry, arg));
+            let degraded = degraded_for(arg, &used);
+            let index = used.index().cloned();
 
             // The vanilla core: disk cache, else the vanilla packs.
             let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
@@ -453,6 +479,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                 core_from_cache,
                 model_from_cache: false,
                 ready: true,
+                degraded: degraded.is_some(),
             };
             let model = Arc::new(UnitViewerModel {
                 signature,
@@ -462,6 +489,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                 packed: None,
                 parts: None,
                 build: result.clone(),
+                degraded_for: degraded,
             });
             ctx.check_cancelled()?;
             *ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock") = Some(model.clone());
@@ -739,7 +767,7 @@ mod tests {
             vanilla_table_pack_paths: Vec::new(),
             vanilla_db_cache_path: None,
             vanilla_loc_cache_path: None,
-            vanilla_pack_index_path: None,
+            vanilla_pack_index: None,
             vanilla_pack_paths: vec![db_path, ui_pack.clone()],
             mods: vec![
                 UnitViewerModArg { path: mod_a, load_order: None, last_changed_local: Some(1.0) },
@@ -997,5 +1025,23 @@ mod tests {
         args["schemaPath"] = w.dir.join("missing.zst").to_string_lossy().to_string().into();
         assert_eq!(call(&b, "unit_viewer_build", args).await.unwrap_err().code, crate::INVALID_ARGS);
         let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// The index of a call that main could not confirm never reaches the model (see `index_test_support`).
+    #[tokio::test]
+    async fn an_unconfirmed_vanilla_pack_index_gives_a_degraded_model() {
+        const CLAIM: &str = "ui\\unit stats\\health.png";
+        let w = world("degraded");
+        crate::index_test_support::degraded_scenario(crate::index_test_support::Case {
+            command: "unit_viewer_build",
+            base: build_args_json(&w.args),
+            dir: w.dir.clone(),
+            claim_path: CLAIM,
+            model_cache: Some(w.args.model_cache_path.clone()),
+            pending_saves: || PENDING_MODEL_SAVES.load(std::sync::atomic::Ordering::SeqCst),
+            reached: crate::index_test_support::plan_names_pack(CLAIM, w.args.db_pack_path.clone()),
+            scanned: crate::index_test_support::plan_names_pack(CLAIM, w.ui_pack.clone()),
+        })
+        .await;
     }
 }

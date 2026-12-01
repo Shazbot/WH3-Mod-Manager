@@ -23,7 +23,8 @@ import {
   reportVanillaDbCacheBuildProgress,
 } from "../vanillaDbCache/progress";
 import { createCacheRebuildPolicy } from "../vanillaDbCache/rebuildPolicy";
-import { getVanillaPackPathsInLoadOrder } from "../utility/vanillaPackPaths";
+import type { VanillaPackIndexArg } from "../backend/bindings";
+import { getVanillaPackPathsFor } from "../utility/vanillaPackPaths";
 import {
   VanillaPackIndex,
   VanillaPackIndexIdentity,
@@ -39,7 +40,8 @@ const CACHE_COMPRESSION_LEVEL = 1;
 const cacheFileName = (game: string) => `vanilla-pack-index-${game}.bin`;
 
 /** Where the game's vanilla pack index file lives; it may not exist yet. */
-export const getVanillaPackIndexFilePath = (game: string) => nodePath.join(app.getPath("userData"), cacheFileName(game));
+export const getVanillaPackIndexFilePath = (game: string) =>
+  nodePath.join(app.getPath("userData"), cacheFileName(game));
 
 const indexByGame = new Map<string, VanillaPackIndex>();
 /** In flight builds, so several callers arriving at once do not each parse 260 pack indices. */
@@ -48,41 +50,57 @@ const buildsInFlight = new Map<string, Promise<VanillaPackIndex | undefined>>();
 const rebuildPolicy = createCacheRebuildPolicy();
 
 /**
- * What one build or lookup is about, fixed in one synchronous step: the identity and the very pack paths whose count
- * it records. A build uses only this, never `appData` again, so a game switch while it runs cannot index another
- * game's packs under this identity.
+ * What one request for the index is about. Everything it needs from `appData` is read ONCE, synchronously and cheaply
+ * (game, data folder, vanilla pack names), when it is captured; the pack paths and the identity are worked out from that
+ * capture, at most once each, the first time they are wanted, and never read `appData`. So a game switch (or a changed
+ * pack name list) while the request is in use cannot mix two games: the identity, the build, the save and the confirmed
+ * path of one request all belong to the game it was captured for.
  */
-interface IndexRequest {
-  identity: VanillaPackIndexIdentity;
-  game: SupportedGames;
-  packPaths: readonly string[];
+export interface VanillaPackIndexRequest {
+  readonly game: SupportedGames;
+  readonly dataFolder: string | undefined;
+  readonly packNames: readonly string[];
+  /** The vanilla packs of the capture that exist, in load order. */
+  packPaths(): readonly string[];
+  /** One manifest stat on the first call. Undefined: no data folder, no packs or no manifest. */
+  identity(): VanillaPackIndexIdentity | undefined;
 }
 
-const getRequest = (): IndexRequest | undefined => {
+export const captureVanillaPackIndexRequest = (): VanillaPackIndexRequest => {
   const game = appData.currentGame;
   const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-  if (!dataFolder) return undefined;
-
-  const packPaths = [...getVanillaPackPathsInLoadOrder()];
-  if (packPaths.length === 0) return undefined;
-
-  try {
-    // One stat stands in for all 260 packs: a game update rewrites the manifest that names them.
-    const manifestStat = fs.statSync(nodePath.join(dataFolder, "manifest.txt"));
-    return {
-      game,
-      packPaths,
-      identity: {
-        game,
-        dataFolder,
-        manifestSize: manifestStat.size,
-        manifestMtimeMs: manifestStat.mtimeMs,
-        packCount: packPaths.length,
-      },
-    };
-  } catch {
-    return undefined;
-  }
+  // Copied: the set may be changed in place later.
+  const packNames = [...appData.allVanillaPackNames];
+  let paths: readonly string[] | undefined;
+  let identity: { value: VanillaPackIndexIdentity | undefined } | undefined;
+  const request: VanillaPackIndexRequest = {
+    game,
+    dataFolder,
+    packNames,
+    packPaths: () => (paths ??= [...getVanillaPackPathsFor(game, dataFolder, packNames)]),
+    identity: () => {
+      if (identity) return identity.value;
+      identity = { value: undefined };
+      if (!dataFolder) return undefined;
+      const packPaths = request.packPaths();
+      if (packPaths.length === 0) return undefined;
+      try {
+        // One stat stands in for all 260 packs: a game update rewrites the manifest that names them.
+        const manifestStat = fs.statSync(nodePath.join(dataFolder, "manifest.txt"));
+        identity.value = {
+          game,
+          dataFolder,
+          manifestSize: manifestStat.size,
+          manifestMtimeMs: manifestStat.mtimeMs,
+          packCount: packPaths.length,
+        };
+      } catch {
+        // No manifest: no index can exist.
+      }
+      return identity.value;
+    },
+  };
+  return request;
 };
 
 const identityKey = (identity: VanillaPackIndexIdentity): string => JSON.stringify(identity);
@@ -114,30 +132,56 @@ const reportProgress = (
   });
 };
 
+/** The file's stamp, or undefined when it is not there. */
+const statOf = (path: string): FileStamp | undefined => {
+  try {
+    const stat = fs.statSync(path);
+    return { size: stat.size, mtimeMs: stat.mtimeMs };
+  } catch {
+    return undefined;
+  }
+};
+
+interface FileStamp {
+  size: number;
+  mtimeMs: number;
+}
+
+const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined): boolean =>
+  !!a && !!b && a.size === b.size && a.mtimeMs === b.mtimeMs;
+
+/** The index of the file and the stamp the file had before and after it was read (equal: nothing replaced it meanwhile). */
 const loadFromDisk = async (
   cacheFilePath: string,
   identity: VanillaPackIndexIdentity,
-): Promise<VanillaPackIndex | undefined> => {
+): Promise<{ index: VanillaPackIndex; stamp: FileStamp | undefined } | undefined> => {
   try {
+    const before = statOf(cacheFilePath);
     const compressed = await fs.promises.readFile(cacheFilePath);
     const decoded = decodeVanillaPackIndex(Buffer.from(await zstdDecompress(compressed)));
-    if (!decoded) return undefined;
-    return isVanillaPackIndexCurrent(decoded, identity) ? decoded : undefined;
+    if (!decoded || !isVanillaPackIndexCurrent(decoded, identity)) return undefined;
+    const after = statOf(cacheFilePath);
+    return { index: decoded, stamp: sameStamp(before, after) ? after : undefined };
   } catch {
     // Missing or unreadable is the normal first-run case, not something to report.
     return undefined;
   }
 };
 
-/** Whether the file now holds the index. A failed write leaves the earlier file untouched (it is renamed into place). */
-const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Promise<boolean> => {
+/**
+ * The stamp of the file the write put in place, or undefined when it failed. A failed write leaves the earlier file
+ * untouched (it is renamed into place). The stamp is taken from the finished `.building` file BEFORE the rename: the
+ * rename keeps size and mtime, and nothing can have replaced the file in between.
+ */
+const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Promise<FileStamp | undefined> => {
   const temporaryPath = `${cacheFilePath}.building`;
   try {
     const compressed = await zstdCompress(encodeVanillaPackIndex(index), CACHE_COMPRESSION_LEVEL);
     // Written aside and renamed, so a crash mid-write cannot leave a half file where a whole one was.
     await fs.promises.writeFile(temporaryPath, compressed);
+    const stat = await fs.promises.stat(temporaryPath);
     await fs.promises.rename(temporaryPath, cacheFilePath);
-    return true;
+    return { size: stat.size, mtimeMs: stat.mtimeMs };
   } catch (error) {
     console.error(`vanilla pack index: could not write ${cacheFilePath}:`, error);
     try {
@@ -145,12 +189,33 @@ const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Prom
     } catch {
       // Nothing further to do; the next build overwrites it anyway.
     }
-    return false;
+    return undefined;
   }
 };
 
-/** The identity key whose index the game's cache file is known to hold (after a load or a write that succeeded). */
-const keyOnDisk = new Map<string, string>();
+/**
+ * What the game's cache file is known to hold: the identity key, the file's stamp and a confirmation number. It is used
+ * only while the file still has the stamp, so a file replaced by another process is not confirmed. Each time a file is
+ * newly confirmed (a load, a write) it gets a number higher than any before; a record restored after a failed write
+ * keeps its own.
+ */
+interface ConfirmedFile extends FileStamp {
+  key: string;
+  confirmation: number;
+}
+
+const confirmedFiles = new Map<string, ConfirmedFile>();
+let lastConfirmation = 0;
+
+/** The record of `key` if the file still has the stamp recorded for it (a stale record is forgotten). */
+const confirmedRecord = (game: string, key: string, cacheFilePath: string): ConfirmedFile | undefined => {
+  const record = confirmedFiles.get(game);
+  if (!record || record.key !== key) return undefined;
+  if (sameStamp(record, statOf(cacheFilePath))) return record;
+  confirmedFiles.delete(game);
+  return undefined;
+};
+
 /**
  * Bumped when a write of the game's file starts and when it ends: odd while a write is running, even otherwise. A
  * load may record what it read only if the epoch was even when it started and has not moved since, i.e. no write was
@@ -166,27 +231,28 @@ let writeChain: Promise<unknown> = Promise.resolve();
 const persist = (key: string, game: string, cacheFilePath: string, index: VanillaPackIndex): Promise<boolean> => {
   const shared = writesInFlight.get(key);
   if (shared) return shared;
-  let previous: string | undefined;
+  let previous: ConfirmedFile | undefined;
   const write = writeChain
     .then(() => {
       // Forgotten before the rename can replace the file, so nobody is told the old identity is on disk meanwhile.
       // (The epoch turns odd here and even again below, on success and failure alike.)
-      previous = keyOnDisk.get(game);
-      keyOnDisk.delete(game);
+      previous = confirmedFiles.get(game);
+      confirmedFiles.delete(game);
       bumpWriteEpoch(game);
       return writeToDisk(cacheFilePath, index);
     })
-    .catch(() => false)
-    .then((written) => {
+    .catch(() => undefined)
+    .then((stamp) => {
       bumpWriteEpoch(game);
-      // Replaces any other identity of this game: the file holds this one now.
-      if (written) keyOnDisk.set(game, key);
-      // A failed write leaves the earlier file in place (rename is the only step that replaces it).
-      else if (previous !== undefined && !keyOnDisk.has(game) && fs.existsSync(cacheFilePath)) {
-        keyOnDisk.set(game, previous);
+      // Replaces any other identity of this game: the file holds this one now, under a new confirmation number.
+      if (stamp) confirmedFiles.set(game, { key, ...stamp, confirmation: ++lastConfirmation });
+      // A failed write leaves the earlier file in place (rename is the only step that replaces it); its record comes
+      // back with its own number and is used only while the file still has its stamp.
+      else if (previous !== undefined && !confirmedFiles.has(game) && fs.existsSync(cacheFilePath)) {
+        confirmedFiles.set(game, previous);
       }
       if (writesInFlight.get(key) === write) writesInFlight.delete(key);
-      return written;
+      return !!stamp;
     });
   writesInFlight.set(key, write);
   writeChain = write;
@@ -203,8 +269,12 @@ const persist = (key: string, game: string, cacheFilePath: string, index: Vanill
  */
 const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const buildFromPacks = async (request: IndexRequest, buildId: string): Promise<VanillaPackIndex> => {
-  const { identity, packPaths } = request;
+const buildFromPacks = async (
+  request: VanillaPackIndexRequest,
+  identity: VanillaPackIndexIdentity,
+  buildId: string,
+): Promise<VanillaPackIndex> => {
+  const packPaths = request.packPaths();
   // Imported here rather than at module load: packFileSerializer pulls in a large dependency graph,
   // and nothing needs it until an index actually has to be built.
   const { readPack } = await import("../packFileSerializer");
@@ -263,17 +333,11 @@ const buildFromPacks = async (request: IndexRequest, buildId: string): Promise<V
   return index;
 };
 
-/**
- * The vanilla pack index for the current game, building it if there is no usable file.
- *
- * Undefined means "no index available" - no data folder, no manifest, or a build that failed. Every
- * caller must have a path that works without it.
- */
-export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefined> => {
-  const request = getRequest();
-  if (!request) return undefined;
-  const { identity } = request;
-
+/** The index of a request's identity: from memory, from the file, or built (and written) from the request's packs. */
+const obtainIndex = async (
+  request: VanillaPackIndexRequest,
+  identity: VanillaPackIndexIdentity,
+): Promise<VanillaPackIndex | undefined> => {
   const key = identityKey(identity);
   const cached = indexByGame.get(key);
   if (cached) return cached;
@@ -292,14 +356,20 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
       const epoch = writeEpoch.get(identity.game) ?? 0;
       const fromDisk = await loadFromDisk(cacheFilePath, identity);
       if (fromDisk) {
-        console.log(`vanilla pack index: loaded ${fromDisk.block.count} file(s) from ${cacheFilePath}`);
-        indexByGame.set(key, fromDisk);
-        // A write that was running at the start, or started or ended during the read, may have replaced the file we read.
-        if (epoch % 2 === 0 && (writeEpoch.get(identity.game) ?? 0) === epoch) keyOnDisk.set(identity.game, key);
-        return fromDisk;
+        console.log(`vanilla pack index: loaded ${fromDisk.index.block.count} file(s) from ${cacheFilePath}`);
+        indexByGame.set(key, fromDisk.index);
+        // A write that was running at the start, or started or ended during the read, may have replaced the file we
+        // read, and so may anything else (the stamp before and after the read must be the same).
+        if (epoch % 2 === 0 && (writeEpoch.get(identity.game) ?? 0) === epoch && fromDisk.stamp) {
+          const known = confirmedFiles.get(identity.game);
+          if (!(known && known.key === key && sameStamp(known, fromDisk.stamp))) {
+            confirmedFiles.set(identity.game, { key, ...fromDisk.stamp, confirmation: ++lastConfirmation });
+          }
+        }
+        return fromDisk.index;
       }
 
-      const built = await buildFromPacks(request, buildId);
+      const built = await buildFromPacks(request, identity, buildId);
       indexByGame.set(key, built);
 
       reportProgress(identity, buildId, "writing", 90);
@@ -332,36 +402,86 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
 };
 
 /**
- * The path of the index file, only when the file on disk is confirmed to hold the index of the identity at the
- * moment of the call (Rust does not check an index's identity, so a file of another identity must never be handed
- * out). Undefined means: no index, or it could not be written, or the file is gone; callers use their db-pack
- * fallback. Waits for a write in flight, retries a failed write once per call, and never rejects.
+ * The vanilla pack index for the current game, building it if there is no usable file.
  *
- * The identity is worked out and `getVanillaPackIndex` is called in the same tick, so a game switch while this
- * waits changes nothing. (A file of the same game can still be replaced by another identity after the answer; that
- * needs the data folder to change in between.)
+ * Undefined means "no index available" - no data folder, no manifest, or a build that failed. Every
+ * caller must have a path that works without it. For callers that only need the index in memory: it does not wait for
+ * the file to be written any more than it ever did.
  */
-export const getVanillaPackIndexFile = async (): Promise<string | undefined> => {
+export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefined> => {
+  const request = captureVanillaPackIndexRequest();
+  const identity = request.identity();
+  return identity ? obtainIndex(request, identity) : undefined;
+};
+
+export interface ResolvedVanillaPackIndex {
+  /** The index in memory, if there is one. */
+  index?: VanillaPackIndex;
+  /**
+   * What Rust is given. `null` ONLY when no index can exist (no data folder, no packs, no manifest). Otherwise always the
+   * identity, with `path: null` when the file is not confirmed (also after a failed build or a blocked one).
+   */
+  arg: VanillaPackIndexArg | null;
+  /** The confirmation number behind `arg.path`, else undefined. */
+  confirmation?: number;
+}
+
+export interface ResolveVanillaPackIndexOptions {
+  /** Retry a failed write of the file (default true). A write in progress is waited for either way. */
+  retryFailedSave?: boolean;
+}
+
+/**
+ * The index of a request and, if the file on disk is confirmed to hold exactly that index, its path: Rust checks the
+ * identity it is given, so what is handed out is the one identity of the request, never a second manifest stat.
+ * Waits for a write in flight, retries a failed write once per call (unless asked not to) and never rejects.
+ */
+export const resolveVanillaPackIndex = async (
+  request: VanillaPackIndexRequest,
+  options: ResolveVanillaPackIndexOptions = {},
+): Promise<ResolvedVanillaPackIndex> => {
+  let identity: VanillaPackIndexIdentity | undefined;
   try {
-    const request = getRequest();
-    if (!request) return undefined;
-    const identity = request.identity;
+    identity = request.identity();
+    if (!identity) return { arg: null };
+    const asArg = (path: string | null): VanillaPackIndexArg => ({
+      identity: identity as VanillaPackIndexIdentity,
+      path,
+    });
     const key = identityKey(identity);
-    const indexPromise = getVanillaPackIndex();
-    const index = await indexPromise;
-    if (!index) return undefined;
+    const index = await obtainIndex(request, identity);
+    if (!index) return { arg: asArg(null) };
 
     const cacheFilePath = nodePath.join(app.getPath("userData"), cacheFileName(identity.game));
     const inFlight = writesInFlight.get(key);
     if (inFlight) await inFlight;
-    if (keyOnDisk.get(identity.game) === key && !fs.existsSync(cacheFilePath)) keyOnDisk.delete(identity.game);
-    if (keyOnDisk.get(identity.game) !== key && !(await persist(key, identity.game, cacheFilePath, index))) {
-      console.warn("vanilla pack index: the index file could not be written; callers fall back to the db pack");
-      return undefined;
+    let record = confirmedRecord(identity.game, key, cacheFilePath);
+    if (!record && options.retryFailedSave !== false) {
+      if (await persist(key, identity.game, cacheFilePath, index))
+        record = confirmedRecord(identity.game, key, cacheFilePath);
+      else console.warn("vanilla pack index: the index file could not be written; callers fall back to the db pack");
     }
-    return keyOnDisk.get(identity.game) === key && fs.existsSync(cacheFilePath) ? cacheFilePath : undefined;
+    return record
+      ? { index, arg: asArg(cacheFilePath), confirmation: record.confirmation }
+      : { index, arg: asArg(null) };
   } catch (error) {
     console.warn("vanilla pack index: could not provide the index file:", error);
+    return { arg: identity ? { identity, path: null } : null };
+  }
+};
+
+/**
+ * The confirmation number of the CURRENT game's index file if it is confirmed right now and still has its stamp, else
+ * undefined. Only stats: no load, build, save or await; never throws.
+ */
+export const getConfirmedVanillaPackIndexNumber = (): number | undefined => {
+  try {
+    const request = captureVanillaPackIndexRequest();
+    const identity = request.identity();
+    if (!identity) return undefined;
+    const cacheFilePath = nodePath.join(app.getPath("userData"), cacheFileName(identity.game));
+    return confirmedRecord(identity.game, identityKey(identity), cacheFilePath)?.confirmation;
+  } catch {
     return undefined;
   }
 };

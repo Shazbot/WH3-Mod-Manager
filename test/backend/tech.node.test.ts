@@ -8,6 +8,7 @@ describe("tech backend helpers", () => {
     schemaPath: "s.zst",
     dbPackPath: "db.pack",
     vanillaTablePackPaths: [],
+    vanillaPackIndex: null,
     vanillaPackPaths: ["a.pack"],
     sortedMods: [{ path: "m1.pack", loadOrder: 2 }, { path: "m2.pack" }],
     cachePath: "c.bin",

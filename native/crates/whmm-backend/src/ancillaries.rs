@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
-use whmm_core::vanilla_pack_index::FirstPackPathByName;
+use whmm_core::vanilla_pack_index::{FirstPackPathByName, PackIndexIdentity};
 use whmm_features::ancillaries::assemble::{build_data, merge, tables_of, AncillariesData, Merged};
 use whmm_features::ancillaries::cache as core_cache;
 use whmm_features::ancillaries::extract::{Source, ANCILLARY_TABLE_SPECS};
@@ -28,7 +28,7 @@ use crate::error::CommandError;
 use crate::registry::Command;
 use crate::unit_viewer::{base64, ui_files};
 use crate::vanilla_cache::{db_reader, loc_reader};
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
 /// No model was built yet.
 pub const ANCILLARIES_MODEL_MISSING: &str = "ANCILLARIES_MODEL_MISSING";
@@ -85,6 +85,8 @@ pub(crate) struct AncillariesModel {
     /// build reuses the bytes of an icon whose pack path is the same and whose pack has the same identity.
     icon_pack_ids: HashMap<String, PackIdentity>,
     build: AncillariesBuildResult,
+    /// The index identity this model was built for while it was unconfirmed (a degraded model).
+    degraded_for: Option<PackIndexIdentity>,
 }
 
 /// The bytes of the icons of `plan` that `previous` already holds: the same normalised path, read out of the same pack
@@ -132,6 +134,10 @@ pub(crate) static PENDING_MODEL_SAVES: std::sync::atomic::AtomicUsize = std::syn
 /// Writes the finished model to its cache file on a thread of its own, unless a newer build replaced it meanwhile.
 fn save_model_in_background(backend: &crate::backend::Backend, model: Arc<AncillariesModel>, path: String, app_version: String) {
     use std::sync::atomic::Ordering;
+    // A degraded model (built without the index it should have had) is never written.
+    if model.degraded_for.is_some() {
+        return;
+    }
     PENDING_MODEL_SAVES.fetch_add(1, Ordering::SeqCst);
     let backend = backend.clone();
     std::thread::spawn(move || {
@@ -205,10 +211,10 @@ pub struct AncillariesBuildArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_loc_cache_path: Option<String>,
-    /// The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned.
-    #[serde(default)]
-    #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index (`WVPI`) the icons are located with: null when none can exist; with an identity but no
+    /// confirmed file (or one that does not hold that identity) the vanilla UI packs are scanned and the model is
+    /// "degraded".
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths).
     #[serde(default)]
     pub vanilla_pack_paths: Vec<String>,
@@ -250,6 +256,9 @@ pub struct AncillariesBuildResult {
     pub icon_load_plan: Vec<IconLoad>,
     /// The bytes of the icons the plan names that could be read (a model cache hit opens no pack).
     pub icons: Vec<AncillariesIconBytes>,
+    /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+    /// from disk and for a not-ready `cacheOnly` result).
+    pub degraded: bool,
 }
 
 fn to_icon_bytes(icons: &[IconBytes]) -> Vec<AncillariesIconBytes> {
@@ -302,6 +311,7 @@ fn not_ready() -> AncillariesBuildResult {
         core_from_cache: false,
         icon_load_plan: Vec::new(),
         icons: Vec::new(),
+        degraded: false,
     }
 }
 
@@ -332,9 +342,15 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
             let hash = schema_hash(&schema_bytes);
             let signature = signature_of(&args, &hash, &db_identity, loc_identity.as_ref(), &mod_identities);
             let previous: Option<Arc<AncillariesModel>> = ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock").clone();
-            if let Some(model) = previous.as_ref() {
-                if model.signature == signature {
-                    return Ok(model.build.clone());
+            let arg = args.vanilla_pack_index.as_ref();
+            let cache_only = args.cache_only == Some(true);
+            let mut resolved = None;
+            // A good model answers every call; a degraded one is looked at only after the disk model.
+            let mut degraded_model = None;
+            if let Some(model) = previous.as_ref().filter(|m| m.signature == signature) {
+                match model.degraded_for {
+                    None => return Ok(model.build.clone()),
+                    Some(_) => degraded_model = Some(model.clone()),
                 }
             }
             // The finished model on disk: no table, schema or vanilla reader is touched on a hit.
@@ -347,6 +363,7 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                     core_from_cache: false,
                     icon_load_plan: cached.icon_load_plan,
                     icons: to_icon_bytes(&cached.icons),
+                    degraded: false,
                 };
                 let model = AncillariesModel {
                     signature,
@@ -358,18 +375,27 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                     loaded: cached.icons.iter().map(|i| normalize_icon_path(&i.path)).collect(),
                     icons: cached.icons,
                     build: result.clone(),
+                    degraded_for: None,
                 };
                 ctx.check_cancelled()?;
                 *ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock") = Some(Arc::new(model));
                 return Ok(result);
             }
-            if args.cache_only == Some(true) {
+            if let Some(model) = &degraded_model {
+                let built_for = model.degraded_for.as_ref().expect("degraded model");
+                if degraded_model_hits(registry, built_for, arg, cache_only, &mut resolved) {
+                    return Ok(model.build.clone());
+                }
+            }
+            if cache_only {
                 return Ok(not_ready());
             }
             let schema = load_schema(&args.schema_path)?;
             let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
             let vanilla_loc = args.vanilla_loc_cache_path.as_deref().and_then(|p| loc_reader(registry, p).ok());
-            let index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            let used = resolved.unwrap_or_else(|| resolve_index(registry, arg));
+            let degraded = degraded_for(arg, &used);
+            let index = used.index().cloned();
 
             // The vanilla core: disk cache, else the vanilla packs and the vanilla loc.
             let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
@@ -509,6 +535,7 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 core_from_cache,
                 icons: icons_b64,
                 icon_load_plan: plan,
+                degraded: degraded.is_some(),
             };
             let model = Arc::new(AncillariesModel {
                 signature,
@@ -520,6 +547,7 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 loaded: icons.iter().map(|i| normalize_icon_path(&i.path)).collect(),
                 icons,
                 build: result.clone(),
+                degraded_for: degraded,
             });
             ctx.check_cancelled()?;
             *ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock") = Some(model.clone());
@@ -766,7 +794,7 @@ mod tests {
             vanilla_table_pack_paths: Vec::new(),
             vanilla_db_cache_path: None,
             vanilla_loc_cache_path: None,
-            vanilla_pack_index_path: None,
+            vanilla_pack_index: None,
             vanilla_pack_paths: vec![db_path, ui_pack.clone()],
             mods: vec![
                 AncillariesModArg { path: mod_a, load_order: None, last_changed_local: Some(1.0) },
@@ -1118,5 +1146,23 @@ mod tests {
         let r = call(&b, "ancillaries_build", args).await.unwrap();
         assert_eq!(r["ready"], true);
         let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// The index of a call that main could not confirm never reaches the model (see `index_test_support`).
+    #[tokio::test]
+    async fn an_unconfirmed_vanilla_pack_index_gives_a_degraded_model() {
+        const CLAIM: &str = "ui\\campaign ui\\ancillaries\\other.png";
+        let w = world("degraded");
+        crate::index_test_support::degraded_scenario(crate::index_test_support::Case {
+            command: "ancillaries_build",
+            base: build_args_json(&w.args),
+            dir: w.dir.clone(),
+            claim_path: CLAIM,
+            model_cache: Some(w.args.model_cache_path.clone()),
+            pending_saves: || PENDING_MODEL_SAVES.load(std::sync::atomic::Ordering::SeqCst),
+            reached: crate::index_test_support::plan_names_pack(CLAIM, w.args.db_pack_path.clone()),
+            scanned: crate::index_test_support::plan_names_pack(CLAIM, w.ui_pack.clone()),
+        })
+        .await;
     }
 }

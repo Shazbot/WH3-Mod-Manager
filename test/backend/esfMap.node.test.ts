@@ -15,6 +15,7 @@ describe("campaign map backend helpers", () => {
     game: "wh3",
     dataFolder: "K:\\game\\data",
     vanillaPackPaths: ["a.pack"],
+    vanillaPackIndex: null,
     englishLocalizationPackPaths: ["local_en.pack"],
     sortedMods: [{ path: "m1.pack", loadOrder: 3 }, { path: "m2.pack" }],
     buildingsSignature: "sig",
@@ -30,6 +31,7 @@ describe("campaign map backend helpers", () => {
       game: "wh3",
       dataFolder: "K:\\game\\data",
       vanillaPackPaths: ["a.pack"],
+      vanillaPackIndex: null,
       englishLocalizationPackPaths: ["local_en.pack"],
       mods: [{ path: "m1.pack" }, { path: "m2.pack" }],
     });
@@ -40,8 +42,12 @@ describe("campaign map backend helpers", () => {
     expect(args).toMatchObject({ buildingsSignature: "sig", iconGeneration: 4, appVersion: "1.2.3" });
     expect(args.cachePath).toBe(esfMapPayloadCachePath("U"));
     expect(args.imageDir).toBe(esfMapImageDir("U"));
-    const withOptionals = buildEsfMapArgs({ ...inputs, campaign: "wh3_main_chaos", vanillaPackIndexPath: "idx.bin" });
-    expect(withOptionals.build).toMatchObject({ campaign: "wh3_main_chaos", vanillaPackIndexPath: "idx.bin" });
+    const index = {
+      identity: { game: "wh3", dataFolder: "data", manifestSize: 1, manifestMtimeMs: 2, packCount: 3 },
+      path: "idx.bin",
+    };
+    const withOptionals = buildEsfMapArgs({ ...inputs, campaign: "wh3_main_chaos", vanillaPackIndex: index });
+    expect(withOptionals.build).toMatchObject({ campaign: "wh3_main_chaos", vanillaPackIndex: index });
   });
 
   it("names the new cache files apart from the retired ones", () => {

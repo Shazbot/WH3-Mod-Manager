@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 use whmm_core::db::FieldType;
 
-use super::execute_tests::{def, entry, fld, index_bytes, table};
+use super::execute_tests::{def, entry, fld, index_arg, index_bytes, table};
 use super::output::encode_cell_text;
 use super::tree::*;
 use crate::pack_view::JsTextOwned;
@@ -157,7 +157,7 @@ fn text(args: &Value) -> String {
 fn tree_args(w: &W, q: &Q) -> Value {
     json!({
         "packPath": w.pack, "game": "wh3", "schemaPath": w.schema, "dataFolder": w.data, "dbPackName": "db.pack",
-        "vanillaPackIndexPath": null, "dbName": q.db, "dbSubname": q.subname, "row": q.row, "col": q.col,
+        "vanillaPackIndex": null, "dbName": q.db, "dbSubname": q.subname, "row": q.row, "col": q.col,
         "existingRefs": q.refs.iter().map(cell_json).collect::<Vec<_>>(),
         "selectedNodes": q.sel.iter().map(cell_json).collect::<Vec<_>>(),
         "existingTree": q.tree,
@@ -176,7 +176,7 @@ fn tree(w: &W, q: &Q) -> Option<Vec<Out>> {
 fn indirect_args(w: &W, selected: [&str; 3], refs: &[[&str; 3]]) -> Value {
     json!({
         "packPath": w.pack, "game": "wh3", "schemaPath": w.schema, "dataFolder": w.data, "dbPackName": "db.pack",
-        "vanillaPackIndexPath": null, "selectedNode": cell_json(&selected), "existingRefs": refs.iter().map(cell_json).collect::<Vec<_>>(),
+        "vanillaPackIndex": null, "selectedNode": cell_json(&selected), "existingRefs": refs.iter().map(cell_json).collect::<Vec<_>>(),
     })
 }
 
@@ -543,9 +543,108 @@ fn vanilla_lookups_fall_back_to_the_db_pack_or_follow_the_index() {
     let index = w.path("index.bin");
     std::fs::write(&index, index_bytes(&[("db\\b_tables\\data__", 0), ("db\\d_tables\\data__", 0)], &["extra.pack", "db.pack"])).unwrap();
     let mut args = tree_args(&w, &q("a_tables", 0, 0));
-    args["vanillaPackIndexPath"] = json!(index);
+    args["vanillaPackIndex"] = index_arg(&index);
     let routed = out(&run_args(&w, &args).unwrap().unwrap());
     assert_eq!(&routed[..4], &[wrap("key"), o(0, "a_tables", "key", "a1"), o(1, "b_tables", "key", "b1"), o(2, "d_tables", "key", "dx")]);
+}
+
+/// The routing world of `vanilla_lookups_fall_back_to_the_db_pack_or_follow_the_index`: with the index, b and d are read
+/// from extra.pack (d1 becomes dx); without a confirmed index from db.pack.
+fn routing_world(tag: &str) -> (W, String) {
+    let db_files: Files = &[("b_tables", "data__", &[&["b1", "d1"]]), ("d_tables", "data__", &[&["d1"]])];
+    let w = world(tag, &w1_tables(), &[("a_tables", "data__", &[&["a1", "b1", "c1"]])], db_files);
+    std::fs::write(w.dir.join("data").join("extra.pack"), pack_bytes(&[("b_tables", "data__", &[&["b1", "dx"]]), ("d_tables", "data__", &[&["dx"]])])).unwrap();
+    let index = crate::index_test_support::write_index(
+        &w.dir,
+        "index.bin",
+        &[("db\\b_tables\\data__", 0), ("db\\d_tables\\data__", 0)],
+        &["extra.pack", "db.pack"],
+        1,
+    );
+    (w, index)
+}
+
+/// Every way an index is not usable gives the db pack for the WHOLE command (tree and indirect refs), and the
+/// confirmed index the routed packs: right, wrong identity, no path, missing file, none possible.
+#[test]
+fn an_index_that_is_not_confirmed_routes_every_table_to_the_db_pack() {
+    use crate::index_test_support::index_arg as arg;
+    let (w, index) = routing_world("routing-matrix");
+    let missing = w.dir.join("none.bin").to_string_lossy().into_owned();
+    let tree_with = |arg: Value| {
+        let mut args = tree_args(&w, &q("a_tables", 0, 0));
+        args["vanillaPackIndex"] = arg;
+        out(&run_args(&w, &args).unwrap().unwrap())
+    };
+    let indirect_with = |arg: Value| {
+        let mut args = indirect_args(&w, ["d_tables", "key", "dx"], &[]);
+        args["vanillaPackIndex"] = arg;
+        out(&run_indirect(&w, &args).unwrap())
+    };
+    let (routed_tree, fallback_tree) = (tree_with(arg(Some(&index), 1)), tree_with(Value::Null));
+    let (routed_refs, fallback_refs) = (indirect_with(arg(Some(&index), 1)), indirect_with(Value::Null));
+    assert_eq!(routed_tree[3], o(2, "d_tables", "key", "dx"));
+    assert_eq!(fallback_tree[3], o(2, "d_tables", "key", "d1"));
+    assert!(!routed_refs.is_empty() && fallback_refs.is_empty(), "{routed_refs:?}");
+    for unusable in [arg(Some(&index), 2), arg(None, 1), arg(Some(&missing), 1)] {
+        assert_eq!(tree_with(unusable.clone()), fallback_tree, "{unusable}");
+        assert_eq!(indirect_with(unusable.clone()), fallback_refs, "{unusable}");
+    }
+}
+
+/// The index is resolved once per command: a file replaced after that first lookup (here by one of another identity)
+/// changes nothing for the tables that follow, so one command never mixes the index and the fallback.
+#[test]
+fn a_file_replaced_in_the_middle_of_a_command_does_not_mix_the_index_and_the_fallback() {
+    use crate::index_test_support::{index_arg as arg, write_index};
+    let (w, index) = routing_world("routing-replaced");
+    let hook = |dir: std::path::PathBuf| -> crate::vanilla_pack_cache::ResolveHook {
+        Box::new(move || {
+            write_index(&dir, "index.bin", &[("db\\b_tables\\data__", 0), ("db\\d_tables\\data__", 0)], &["extra.pack", "db.pack"], 2);
+        })
+    };
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().push((index.clone(), hook(w.dir.clone())));
+    let mut args = tree_args(&w, &q("a_tables", 0, 0));
+    args["vanillaPackIndex"] = arg(Some(&index), 1);
+    let tree_result = out(&run_args(&w, &args).unwrap().unwrap());
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().retain(|(path, _)| *path != index);
+    assert_eq!(tree_result[2], o(1, "b_tables", "key", "b1"));
+    assert_eq!(tree_result[3], o(2, "d_tables", "key", "dx"), "b and d were both routed by the index of the first lookup");
+}
+
+/// The same for indirect refs: one command routes two tables (b and c both refer to d), both through the index of the
+/// first lookup, whatever happens to the file after it.
+#[test]
+fn a_file_replaced_in_the_middle_of_indirect_refs_does_not_mix_the_index_and_the_fallback() {
+    use crate::index_test_support::{index_arg as arg, write_index};
+    let (w, _) = routing_world("routing-replaced-indirect");
+    std::fs::write(
+        w.dir.join("data").join("extra.pack"),
+        pack_bytes(&[("b_tables", "data__", &[&["b1", "dx"]]), ("c_tables", "data__", &[&["c1", "dx"]]), ("d_tables", "data__", &[&["dx"]])]),
+    )
+    .unwrap();
+    let entries: &[(&str, u16)] = &[("db\\b_tables\\data__", 0), ("db\\c_tables\\data__", 0), ("db\\d_tables\\data__", 0)];
+    let names = ["extra.pack", "db.pack"];
+    let index = write_index(&w.dir, "index.bin", entries, &names, 1);
+    let ask = || {
+        let mut args = indirect_args(&w, ["d_tables", "key", "dx"], &[]);
+        args["vanillaPackIndex"] = arg(Some(&index), 1);
+        out(&run_indirect(&w, &args).unwrap())
+    };
+    let confirmed = ask();
+    let tables: std::collections::BTreeSet<&str> = confirmed.iter().map(|node| node.table.as_str()).collect();
+    assert!(tables.contains("b_tables") && tables.contains("c_tables"), "two tables were routed: {confirmed:?}");
+
+    let dir = w.dir.clone();
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().push((
+        index.clone(),
+        Box::new(move || {
+            write_index(&dir, "index.bin", entries, &names, 2);
+        }),
+    ));
+    let replaced = ask();
+    crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().retain(|(path, _)| *path != index);
+    assert_eq!(replaced, confirmed, "the tables after the first lookup follow the index of the first lookup");
 }
 
 #[test]

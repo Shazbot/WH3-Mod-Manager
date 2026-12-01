@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::PackGame;
-use whmm_core::vanilla_pack_index::{files_under_prefix, units_to_string, FirstPackPathByName};
+use whmm_core::vanilla_pack_index::{files_under_prefix, units_to_string, FirstPackPathByName, PackIndexIdentity};
 use whmm_features::buildings::assemble::{build_data, row_record, tables_of};
 use whmm_features::buildings::cache::{self as core_cache, Core};
 use whmm_features::buildings::derive::{resolve_cultures_without_chains, resolve_region_buildings, BuildingsRegionQuery, BuildingsRegionView};
@@ -36,7 +36,7 @@ use crate::error::CommandError;
 use crate::registry::Command;
 use crate::unit_viewer::{base64, ui_files};
 use crate::vanilla_cache::{db_reader, loc_reader};
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
 /// No model was built yet.
 pub const BUILDINGS_MODEL_MISSING: &str = "BUILDINGS_MODEL_MISSING";
@@ -131,6 +131,8 @@ pub(crate) struct BuildingsModel {
     /// The identity (size and mtime) each pack of the icon plan had when its icons were read, by pack path.
     icon_pack_ids: HashMap<String, PackIdentity>,
     build: BuildingsBuildResult,
+    /// The index identity this model was built for while it was unconfirmed (a degraded model).
+    degraded_for: Option<PackIndexIdentity>,
     /// The vanilla `db.pack` (the clone source a row no pack claims falls back to).
     db_pack_path: String,
     /// The last pending rows overlay: the rows as JSON text and the data they give (catalog and region view are asked
@@ -213,6 +215,10 @@ pub(crate) static PENDING_MODEL_SAVES: std::sync::atomic::AtomicUsize = std::syn
 /// Writes the finished model to its cache file on a thread of its own, unless a newer build replaced it meanwhile.
 fn save_model_in_background(backend: &crate::backend::Backend, model: Arc<BuildingsModel>, path: String, app_version: String) {
     use std::sync::atomic::Ordering;
+    // A degraded model (built without the index it should have had) is never written.
+    if model.degraded_for.is_some() {
+        return;
+    }
     PENDING_MODEL_SAVES.fetch_add(1, Ordering::SeqCst);
     let backend = backend.clone();
     std::thread::spawn(move || {
@@ -286,10 +292,10 @@ pub struct BuildingsBuildArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_loc_cache_path: Option<String>,
-    /// The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned.
-    #[serde(default)]
-    #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index (`WVPI`) the icons are located with: null when none can exist; with an identity but no
+    /// confirmed file (or one that does not hold that identity) the vanilla UI packs are scanned and the model is
+    /// "degraded".
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). The building
     /// frame is read out of the one named `ui2.pack`.
     #[serde(default)]
@@ -357,6 +363,9 @@ pub struct BuildingsBuildResult {
     pub diplomacy_icons: Vec<DiplomacyIcon>,
     /// The faction flag paths that were loaded (the map's flag lookup).
     pub faction_flag_paths: Vec<String>,
+    /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+    /// from disk and for a not-ready `cacheOnly` result).
+    pub degraded: bool,
 }
 
 fn to_icon_bytes(icons: &[IconBytes]) -> Vec<BuildingsIconBytes> {
@@ -440,6 +449,7 @@ fn not_ready() -> BuildingsBuildResult {
         building_icon_paths: Vec::new(),
         diplomacy_icons: Vec::new(),
         faction_flag_paths: Vec::new(),
+        degraded: false,
     }
 }
 
@@ -450,6 +460,7 @@ fn result_of(
     plan: Vec<IconLoad>,
     icons: &[IconBytes],
     facts: &IconFacts,
+    degraded: bool,
 ) -> BuildingsBuildResult {
     BuildingsBuildResult {
         signature,
@@ -462,6 +473,7 @@ fn result_of(
         building_icon_paths: facts.building_icon_paths.clone(),
         diplomacy_icons: facts.diplomacy_icons.clone(),
         faction_flag_paths: facts.faction_flag_paths.clone(),
+        degraded,
     }
 }
 
@@ -511,15 +523,21 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                 &startpos_rows,
             );
             let previous: Option<Arc<BuildingsModel>> = ctx.backend().shared.buildings.model.lock().expect("buildings lock").clone();
-            if let Some(model) = previous.as_ref() {
-                if model.signature == signature {
-                    return Ok(model.build.clone());
+            let arg = args.vanilla_pack_index.as_ref();
+            let cache_only = args.cache_only == Some(true);
+            let mut resolved = None;
+            // A good model answers every call; a degraded one is looked at only after the disk model.
+            let mut degraded_model = None;
+            if let Some(model) = previous.as_ref().filter(|m| m.signature == signature) {
+                match model.degraded_for {
+                    None => return Ok(model.build.clone()),
+                    Some(_) => degraded_model = Some(model.clone()),
                 }
             }
             // The finished model on disk: no table, schema or vanilla reader is touched on a hit.
             if let Some(cached) = model_cache::load(&args.model_cache_path, &signature, &args.app_version) {
                 let icon_pack_ids = known_identities(identities_of_plan(&cached.icon_load_plan));
-                let result = result_of(signature.clone(), true, false, cached.icon_load_plan, &cached.icons, &cached.facts);
+                let result = result_of(signature.clone(), true, false, cached.icon_load_plan, &cached.icons, &cached.facts, false);
                 let model = BuildingsModel {
                     signature,
                     data: LazyData::packed(cached.data),
@@ -530,6 +548,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                     icons: cached.icons,
                     icon_pack_ids,
                     build: result.clone(),
+                    degraded_for: None,
                     db_pack_path: args.db_pack_path.clone(),
                     overlay: Mutex::new(None),
                 };
@@ -537,13 +556,21 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                 *ctx.backend().shared.buildings.model.lock().expect("buildings lock") = Some(Arc::new(model));
                 return Ok(result);
             }
-            if args.cache_only == Some(true) {
+            if let Some(model) = &degraded_model {
+                let built_for = model.degraded_for.as_ref().expect("degraded model");
+                if degraded_model_hits(registry, built_for, arg, cache_only, &mut resolved) {
+                    return Ok(model.build.clone());
+                }
+            }
+            if cache_only {
                 return Ok(not_ready());
             }
             let schema = load_schema(&args.schema_path)?;
             let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
             let vanilla_loc = args.vanilla_loc_cache_path.as_deref().and_then(|p| loc_reader(registry, p).ok());
-            let index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            let used = resolved.unwrap_or_else(|| resolve_index(registry, arg));
+            let degraded = degraded_for(arg, &used);
+            let index = used.index().cloned();
 
             // The vanilla core: disk cache, else the vanilla packs, the frame and the vanilla loc.
             let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
@@ -732,7 +759,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                         .collect()
                 })
                 .unwrap_or_default();
-            let result = result_of(signature.clone(), false, core_from_cache, plan, &icons, &facts);
+            let result = result_of(signature.clone(), false, core_from_cache, plan, &icons, &facts, degraded.is_some());
             let model = Arc::new(BuildingsModel {
                 signature,
                 icon_pack_ids: known_identities(pack_ids),
@@ -743,6 +770,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                 loaded,
                 icons,
                 build: result.clone(),
+                degraded_for: degraded,
                 db_pack_path: args.db_pack_path.clone(),
                 overlay: Mutex::new(None),
             });
@@ -1099,7 +1127,7 @@ mod tests {
             vanilla_table_pack_paths: Vec::new(),
             vanilla_db_cache_path: None,
             vanilla_loc_cache_path: None,
-            vanilla_pack_index_path: None,
+            vanilla_pack_index: None,
             vanilla_pack_paths: vec![db_path, ui2_path.clone()],
             mods: vec![
                 BuildingsModArg { path: write(&dir, "mod_a.pack", &mod_a()), load_order: None, last_changed_local: Some(1.0) },
@@ -1631,5 +1659,25 @@ mod tests {
         let resources = call(&b3, "buildings_slot_template_resources", serde_json::json!({"signature": signature})).await.unwrap();
         assert_eq!(resources["resources"], serde_json::json!([{"key": "tmpl", "resource": "res"}]));
         let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// The index of a call that main could not confirm never reaches the model (see `index_test_support`). The
+    /// buildings list the index's icon folder in `buildingIconPaths`, so a claimed icon there is the stale content.
+    #[tokio::test]
+    async fn an_unconfirmed_vanilla_pack_index_gives_a_degraded_model() {
+        const CLAIM: &str = "ui\\buildings\\icons\\ghost.png";
+        let w = world("degraded");
+        crate::index_test_support::degraded_scenario(crate::index_test_support::Case {
+            command: "buildings_build",
+            base: build_args_json(&w.args),
+            dir: w.dir.clone(),
+            claim_path: CLAIM,
+            model_cache: Some(w.args.model_cache_path.clone()),
+            pending_saves: || PENDING_MODEL_SAVES.load(std::sync::atomic::Ordering::SeqCst),
+            reached: Box::new(|r| r["buildingIconPaths"].as_array().unwrap().iter().any(|p| p == CLAIM)),
+            // what scanning the packs finds: the icon the ui2 pack holds
+            scanned: Box::new(|r| r["buildingIconPaths"].as_array().unwrap().iter().any(|p| p == "ui\\buildings\\icons\\browse.png")),
+        })
+        .await;
     }
 }

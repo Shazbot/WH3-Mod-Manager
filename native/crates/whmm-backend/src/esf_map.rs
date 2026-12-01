@@ -29,7 +29,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
-use crate::vanilla_pack_cache::index_reader;
+use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -50,10 +50,9 @@ pub struct EsfMapBuildArgs {
     /// The English localisation pack paths (`getVanillaLocalisationPackPaths(.., true)`): the text layer of the map.
     #[serde(default)]
     pub english_localization_pack_paths: Vec<String>,
-    /// The vanilla pack index (`WVPI`).
-    #[serde(default)]
-    #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    /// The vanilla pack index (`WVPI`): null when none can exist; unconfirmed (no path, or a file that does not hold
+    /// the identity) scans the vanilla packs like a missing index.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// Enabled mods in `sortByNameAndLoadOrder` order (the last one wins).
     pub mods: Vec<EsfMapModArg>,
     /// The requested campaign key; `wh3_main_combi` when absent.
@@ -132,7 +131,8 @@ pub async fn esf_map_build(ctx: CommandContext, args: EsfMapBuildArgs) -> Result
         .spawn_cpu(move || {
             ctx.check_cancelled()?;
             let registry = &ctx.backend().shared.caches;
-            let index = args.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
+            let used = resolve_index(registry, args.vanilla_pack_index.as_ref());
+            let index = used.index().cloned();
             let mods: Vec<String> = args.mods.iter().map(|m| m.path.clone()).collect();
             let campaign = args.campaign.clone().unwrap_or_else(|| DEFAULT_ESF_CAMPAIGN.to_string());
             let loaded = load_esf_map_data(&LoadArgs {
@@ -286,6 +286,28 @@ fn load_args<'a>(args: &'a EsfMapBuildArgs, game: PackGame, mods: &'a [String], 
     }
 }
 
+/// The index is resolved ONCE per call: the plan reads it, the build after it uses the same `IndexUse`, and the key's
+/// `wvpi` part is the stamp taken before that index was opened (null when none was used), so a file replaced after the
+/// open can never give this plan's result the new file's stamp.
+fn plan_and_key(
+    registry: &crate::vanilla_cache::CacheRegistry,
+    build: &EsfMapBuildArgs,
+    game: PackGame,
+    mods: &[String],
+    campaign: &str,
+    app_version: &str,
+) -> Result<(crate::vanilla_pack_cache::IndexUse, whmm_features::esf_map::loader::MapPlan, String, f64), CommandError> {
+    let used = resolve_index(registry, build.vanilla_pack_index.as_ref());
+    // The "plan" timing starts after the index is open, as before.
+    let started = Instant::now();
+    let plan = {
+        let load = load_args(build, game, mods, campaign, used.index().map(|index| index.as_ref()));
+        plan_esf_map(&load).map_err(CommandError::internal)?
+    };
+    let key = cache_key(&build.game, &build.data_folder, used.stamp_text(), app_version, &plan);
+    Ok((used, plan, key, ms(started)))
+}
+
 fn images_of(entry: &MapEntry) -> Vec<&whmm_features::esf_map::decorate::ImageRef> {
     entry.background.iter().chain(entry.background_text.iter()).collect()
 }
@@ -307,15 +329,13 @@ pub async fn esf_map(ctx: CommandContext, args: EsfMapArgs) -> Result<EsfMapResu
             ctx.check_cancelled()?;
             let mut timings: Vec<EsfMapTiming> = Vec::new();
             let registry = &ctx.backend().shared.caches;
-            let index = args.build.vanilla_pack_index_path.as_deref().and_then(|p| index_reader(registry, p).ok());
             let mods: Vec<String> = args.build.mods.iter().map(|m| m.path.clone()).collect();
             let campaign = args.build.campaign.clone().unwrap_or_else(|| DEFAULT_ESF_CAMPAIGN.to_string());
-            let load = load_args(&args.build, game, &mods, &campaign, index.as_deref());
 
-            let started = Instant::now();
-            let plan = plan_esf_map(&load).map_err(CommandError::internal)?;
-            let key = cache_key(&args.build.game, &args.build.data_folder, args.build.vanilla_pack_index_path.as_deref(), &args.app_version, &plan);
-            timings.push(EsfMapTiming { phase: "plan".to_string(), ms: ms(started) });
+            let (used, plan, key, plan_ms) = plan_and_key(registry, &args.build, game, &mods, &campaign, &args.app_version)?;
+            let index = used.index().cloned();
+            let load = load_args(&args.build, game, &mods, &campaign, index.as_deref());
+            timings.push(EsfMapTiming { phase: "plan".to_string(), ms: plan_ms });
             ctx.check_cancelled()?;
 
             let state = &ctx.backend().shared.esf_map;
@@ -483,5 +503,56 @@ mod tests {
         assert_eq!(third["source"], "built");
         assert_ne!(third["signature"], first["signature"]);
         assert_eq!(third["rows"].as_array().unwrap().len(), 1);
+    }
+
+    /// The campaign map's cache key, as `esf_map` takes it: the index is resolved once and the key's `wvpi` is the
+    /// stamp taken before that index was opened, in the text `identity_text` gives for the file.
+    fn key_of(b: &Backend, w: &World, arg: Value) -> Value {
+        let mut args = build_args(w, &[]);
+        args["vanillaPackIndex"] = arg;
+        let build: EsfMapBuildArgs = serde_json::from_value(args).unwrap();
+        let (_, _, key, _) = plan_and_key(&b.shared.caches, &build, PackGame::from_id("wh3").unwrap(), &[], "wh3_main_combi", "1.0.0").unwrap();
+        serde_json::from_str(&key).unwrap()
+    }
+
+    fn map_index(w: &World) -> String {
+        crate::index_test_support::write_index(
+            &w.dir,
+            "wvpi.bin",
+            &[("campaign_maps\\wh3_main_combi\\map_data.esf", 0), ("campaign_maps\\wh3_main_combi\\wh3_main_combi_map.dds", 0)],
+            &["data_maps.pack"],
+            1,
+        )
+    }
+
+    #[test]
+    fn the_key_has_the_stamp_of_the_index_that_was_used() {
+        use crate::index_test_support::index_arg;
+        let (w, b) = (world("be-key"), backend());
+        let index = map_index(&w);
+        let stamp = whmm_features::esf_map::cache::identity_text(&index);
+        assert_eq!(key_of(&b, &w, index_arg(Some(&index), 1))["wvpi"], json!(stamp));
+        // no index used: null (unconfirmed by identity, without a path, or none possible)
+        for arg in [index_arg(Some(&index), 2), index_arg(None, 1), Value::Null] {
+            assert_eq!(key_of(&b, &w, arg.clone())["wvpi"], Value::Null, "{arg}");
+        }
+    }
+
+    /// The file is replaced after the index was opened and before the key is made: the result stays under the stamp of
+    /// the file it was read from, so the new file's key can never find it.
+    #[test]
+    fn a_file_replaced_after_the_open_does_not_give_the_result_the_new_stamp() {
+        use crate::index_test_support::{bump_mtime, index_arg};
+        let (w, b) = (world("be-race"), backend());
+        let index = map_index(&w);
+        let before = whmm_features::esf_map::cache::identity_text(&index);
+        let hooked = index.clone();
+        crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().push((index.clone(), Box::new(move || bump_mtime(std::path::Path::new(&hooked)))));
+        let raced = key_of(&b, &w, index_arg(Some(&index), 1));
+        crate::vanilla_pack_cache::AFTER_RESOLVE.lock().unwrap().retain(|(path, _)| *path != index);
+        let after = whmm_features::esf_map::cache::identity_text(&index);
+        assert_ne!(before, after);
+        assert_eq!(raced["wvpi"], json!(before), "the stamp from before the open");
+        assert_eq!(key_of(&b, &w, index_arg(Some(&index), 1))["wvpi"], json!(after), "the next call sees the new file");
     }
 }

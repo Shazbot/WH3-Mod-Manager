@@ -13,6 +13,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use whmm_core::vanilla_db_cache::reader::OpenFailure;
@@ -23,7 +24,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
-use crate::vanilla_cache::{file_stamp, miss_error, registry_key, CacheRegistry, Entry, Reader};
+use crate::vanilla_cache::{file_stamp, miss_error, registry_key, CacheRegistry, Entry, FeatureIndex, Reader};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Registry access
@@ -35,25 +36,30 @@ fn open_failure(path: &str, failure: OpenFailure) -> Result<String, CommandError
     }
 }
 
-/// The open index for `path`: reused while the file is unchanged, reopened (with the identity it was opened with)
-/// when its size or mtime moved, opened without an identity when never opened.
+/// The open index for a viewer read of `path` (the path-only commands). The viewer's slot keeps the identity its last
+/// open asked for (`CacheRegistry::viewer_wanted`): while the file's stamp is the one the reader was opened with the
+/// reader is used; a changed file is opened again and must be current for that identity, or the read is an error,
+/// every time, until the viewer opens the index again (`vanilla_pack_index_open`). A path whose last open asked for no
+/// identity, or that was never opened, is opened unchecked.
 pub(crate) fn index_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaPackIndex>, CommandError> {
     let key = registry_key(path);
     let stamp = file_stamp(Path::new(path));
-    let existing = registry.get(&key);
-    if let Some(Entry { reader: Reader::PackIndex(reader), stamp: opened, .. }) = &existing {
-        if *opened == stamp {
-            return Ok(reader.clone());
+    let wanted = registry.viewer_wanted(&key);
+    if let Some(Entry { reader: Reader::PackIndex(reader), stamp: opened, index_identity, .. }) = registry.get(&key) {
+        // The reader must have been opened for the identity the viewer wants NOW: two commands running at once can
+        // leave an entry that was opened unchecked, or for another identity, after the wanted one was set.
+        if opened == stamp && index_identity == wanted {
+            return Ok(reader);
         }
     }
-    let identity = existing.and_then(|e| e.index_identity);
-    match open_index(path, identity.as_ref())? {
+    match open_index(path, wanted.as_ref())? {
         Ok(reader) => {
             let reader = Arc::new(reader);
-            registry.insert(key, Entry { reader: Reader::PackIndex(reader.clone()), stamp, identity: None, index_identity: identity });
+            registry.insert(key, Entry { reader: Reader::PackIndex(reader.clone()), stamp, identity: None, index_identity: wanted });
             Ok(reader)
         }
         Err(reason) => {
+            // Only the reader goes; the wanted identity stays, so the next read is checked as well.
             registry.remove(&key);
             Err(miss_error(path, &reason))
         }
@@ -68,6 +74,161 @@ fn open_index(path: &str, identity: Option<&PackIndexIdentity>) -> Result<Result
         },
         Err(failure) => Ok(Err(open_failure(path, failure)?)),
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The index as the features and DB Clone take it
+
+/// What main hands a feature or DB Clone command about the vanilla pack index (`vanillaPackIndex`; `null` when no index
+/// can exist): the identity the index must have been built from and, when main confirmed the file, its path.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackIndexArg {
+    pub identity: PackIndexIdentityArgs,
+    pub path: Option<String>,
+}
+
+impl PackIndexIdentityArgs {
+    pub(crate) fn to_identity(&self) -> PackIndexIdentity {
+        PackIndexIdentity {
+            game: self.game.clone(),
+            data_folder: self.data_folder.clone(),
+            manifest_size: self.manifest_size,
+            manifest_mtime_ms: self.manifest_mtime_ms,
+            pack_count: self.pack_count,
+        }
+    }
+}
+
+/// The outcome of [`resolve_index`].
+#[derive(Clone)]
+pub(crate) enum IndexUse {
+    /// No index can exist (the argument is null): today's behaviour without an index.
+    NotPossible,
+    /// The file holds exactly the given identity. `stamp_text` is the file stamp taken before it was opened.
+    Confirmed { index: Arc<VanillaPackIndex>, stamp_text: String },
+    /// There should be an index but it could not be confirmed (no path, missing or unreadable file, other identity).
+    Unconfirmed,
+}
+
+impl IndexUse {
+    pub(crate) fn index(&self) -> Option<&Arc<VanillaPackIndex>> {
+        match self {
+            IndexUse::Confirmed { index, .. } => Some(index),
+            _ => None,
+        }
+    }
+    pub(crate) fn stamp_text(&self) -> Option<&str> {
+        match self {
+            IndexUse::Confirmed { stamp_text, .. } => Some(stamp_text),
+            _ => None,
+        }
+    }
+    pub(crate) fn is_unconfirmed(&self) -> bool {
+        matches!(self, IndexUse::Unconfirmed)
+    }
+}
+
+#[cfg(test)]
+pub(crate) type ResolveHook = Box<dyn Fn() + Send + Sync>;
+/// Test hook: called (by path) right after a path has been resolved, to change the file at that point.
+#[cfg(test)]
+pub(crate) static AFTER_RESOLVE: std::sync::Mutex<Vec<(String, ResolveHook)>> = std::sync::Mutex::new(Vec::new());
+
+/// The one place a feature or DB Clone command turns `vanillaPackIndex` into an index; call it ONCE per command and use
+/// the result for the whole command. Never fails: whatever cannot be confirmed (an IO error included) is
+/// [`IndexUse::Unconfirmed`], with a warning when a path was given.
+///
+/// The feature slot is checked against the identity that was given on every call, also when a reader is open already;
+/// a reader the viewer holds is shared only for the same stamp and an exactly matching identity. A failed lookup
+/// touches the feature slot only.
+pub(crate) fn resolve_index(registry: &CacheRegistry, arg: Option<&VanillaPackIndexArg>) -> IndexUse {
+    let Some(arg) = arg else { return IndexUse::NotPossible };
+    let Some(path) = arg.path.as_deref() else { return IndexUse::Unconfirmed };
+    let used = resolve_path(registry, path, &arg.identity.to_identity());
+    #[cfg(test)]
+    {
+        let hooks = AFTER_RESOLVE.lock().expect("resolve hooks");
+        for (hooked, run) in hooks.iter() {
+            if hooked == path {
+                run();
+            }
+        }
+    }
+    used
+}
+
+fn resolve_path(registry: &CacheRegistry, path: &str, identity: &PackIndexIdentity) -> IndexUse {
+    let key = registry_key(path);
+    // The stamp comes first: a file replaced after this point can only make a stale stamp, never a stamp that fits
+    // other contents than the ones opened.
+    let Some((stamp, stamp_text)) = stamp_of(path) else {
+        log::warn!("vanilla pack index {path} cannot be read; using the fallback");
+        registry.remove_feature_index(&key);
+        return IndexUse::Unconfirmed;
+    };
+    if let Some(slot) = registry.feature_index(&key) {
+        if slot.stamp == stamp && slot.reader.is_current(identity) {
+            return IndexUse::Confirmed { index: slot.reader, stamp_text: slot.stamp_text };
+        }
+    }
+    if let Some(Entry { reader: Reader::PackIndex(reader), stamp: opened, .. }) = registry.get(&key) {
+        if opened == stamp && reader.is_current(identity) {
+            registry.set_feature_index(key, FeatureIndex { reader: reader.clone(), stamp, stamp_text: stamp_text.clone() });
+            return IndexUse::Confirmed { index: reader, stamp_text };
+        }
+    }
+    match VanillaPackIndex::open_path(Path::new(path)) {
+        Ok(reader) if reader.is_current(identity) => {
+            let reader = Arc::new(reader);
+            registry.set_feature_index(key, FeatureIndex { reader: reader.clone(), stamp, stamp_text: stamp_text.clone() });
+            IndexUse::Confirmed { index: reader, stamp_text }
+        }
+        Ok(_) => {
+            log::warn!("vanilla pack index {path} was built from other inputs than the expected identity; using the fallback");
+            registry.remove_feature_index(&key);
+            IndexUse::Unconfirmed
+        }
+        Err(failure) => {
+            log::warn!("vanilla pack index {path} cannot be opened ({failure:?}); using the fallback");
+            registry.remove_feature_index(&key);
+            IndexUse::Unconfirmed
+        }
+    }
+}
+
+/// The identity a model was built for when the index was unconfirmed (a degraded model), else `None`. A call whose
+/// argument is null (no index can exist) builds a normal model.
+pub(crate) fn degraded_for(arg: Option<&VanillaPackIndexArg>, used: &IndexUse) -> Option<PackIndexIdentity> {
+    match (arg, used) {
+        (Some(arg), IndexUse::Unconfirmed) => Some(arg.identity.to_identity()),
+        _ => None,
+    }
+}
+
+/// Whether a degraded in-memory model (built for `built_for`) answers this call: only a call that is not `cacheOnly`,
+/// asks for the same identity and is itself unconfirmed. Resolves the index (once; the value is kept in `resolved` for
+/// the build that follows when this is a miss).
+pub(crate) fn degraded_model_hits(
+    registry: &CacheRegistry,
+    built_for: &PackIndexIdentity,
+    arg: Option<&VanillaPackIndexArg>,
+    cache_only: bool,
+    resolved: &mut Option<IndexUse>,
+) -> bool {
+    let Some(arg) = arg else { return false };
+    if cache_only || arg.identity.to_identity() != *built_for {
+        return false;
+    }
+    resolved.get_or_insert_with(|| resolve_index(registry, Some(arg))).is_unconfirmed()
+}
+
+/// The file's stamp as the registry keeps it, and the same stamp as text, from one `metadata` call.
+fn stamp_of(path: &str) -> Option<(Option<(u64, Option<SystemTime>)>, String)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta.modified().ok()?;
+    let text = whmm_features::cache::stamp_text(meta.len(), modified)?;
+    Some((Some((meta.len(), Some(modified))), text))
 }
 
 fn files_cache_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaPackFilesCache>, CommandError> {
@@ -395,13 +556,9 @@ pub async fn vanilla_pack_index_open(
 ) -> Result<VanillaPackIndexOpenResult, CommandError> {
     on_pool(ctx, move |registry| {
         let key = registry_key(&args.path);
-        let identity: Option<PackIndexIdentity> = args.identity.map(|i| PackIndexIdentity {
-            game: i.game,
-            data_folder: i.data_folder,
-            manifest_size: i.manifest_size,
-            manifest_mtime_ms: i.manifest_mtime_ms,
-            pack_count: i.pack_count,
-        });
+        let identity: Option<PackIndexIdentity> = args.identity.as_ref().map(PackIndexIdentityArgs::to_identity);
+        // From now on the viewer's path reads are checked against this (or unchecked, when none was given).
+        registry.set_viewer_wanted(&key, identity.clone());
         let stamp = file_stamp(Path::new(&args.path));
         if let Some(Entry { reader: Reader::PackIndex(reader), stamp: opened, index_identity, .. }) = registry.get(&key) {
             if opened == stamp && index_identity == identity {

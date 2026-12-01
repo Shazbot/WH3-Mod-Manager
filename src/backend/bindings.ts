@@ -69,8 +69,12 @@ export type AncillariesBuildArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned. */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`) the icons are located with: null when none can exist; with an identity but no
+	 *  confirmed file (or one that does not hold that identity) the vanilla UI packs are scanned and the model is
+	 *  "degraded".
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
 	vanillaPackPaths?: string[],
 	/**
@@ -101,6 +105,11 @@ export type AncillariesBuildResult = {
 	iconLoadPlan: IconLoad[],
 	/**  The bytes of the icons the plan names that could be read (a model cache hit opens no pack). */
 	icons: AncillariesIconBytes[],
+	/**
+	 *  Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+	 *  from disk and for a not-ready `cacheOnly` result).
+	 */
+	degraded: boolean,
 };
 
 /**  `AncillariesCatalog` without `dbPackPath`, `tableSchemas` and `moddersPrefix`. */
@@ -328,8 +337,12 @@ export type BuildingsBuildArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack index (`WVPI`) the icons are located with; without it the vanilla UI packs are scanned. */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`) the icons are located with: null when none can exist; with an identity but no
+	 *  confirmed file (or one that does not hold that identity) the vanilla UI packs are scanned and the model is
+	 *  "degraded".
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**
 	 *  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). The building
 	 *  frame is read out of the one named `ui2.pack`.
@@ -388,6 +401,11 @@ export type BuildingsBuildResult = {
 	diplomacyIcons: DiplomacyIcon[],
 	/**  The faction flag paths that were loaded (the map's flag lookup). */
 	factionFlagPaths: string[],
+	/**
+	 *  Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+	 *  from disk and for a not-ready `cacheOnly` result).
+	 */
+	degraded: boolean,
 };
 
 /**  `getBuildingsCaiRows`: a chain's CAI rows, by table. */
@@ -712,7 +730,8 @@ export type DbCloneExecuteArgs = {
 	dataFolder: string | null,
 	/**  `gameToPackWithDBTablesName`: the data folder's pack with the vanilla DB tables. */
 	dbPackName: string,
-	vanillaPackIndexPath: string | null,
+	/**  The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one. */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	vanillaLocCachePath: string | null,
 	/**  `nodesNamesToDuplicate`, in order. */
 	selectedNames: string[],
@@ -778,7 +797,8 @@ export type DbCloneIndirectRefsArgs = {
 	schemaPath: string,
 	dataFolder: string | null,
 	dbPackName: string,
-	vanillaPackIndexPath: string | null,
+	/**  The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one. */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	selectedNode: DbCloneCellRef,
 	existingRefs: DbCloneCellRef[],
 };
@@ -814,7 +834,8 @@ export type DbCloneTreeArgs = {
 	dataFolder: string | null,
 	/**  `gameToPackWithDBTablesName`. */
 	dbPackName: string,
-	vanillaPackIndexPath: string | null,
+	/**  The vanilla pack index: null when none can exist; unconfirmed routes to the db pack like a missing one. */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  `currentDBTableSelection.dbName` / `dbSubname` (an absent subname selects the first physical file). */
 	dbName: string,
 	dbSubname: string | null,
@@ -1018,8 +1039,11 @@ export type EsfMapBuildArgs = {
 	vanillaPackPaths?: string[],
 	/**  The English localisation pack paths (`getVanillaLocalisationPackPaths(.., true)`): the text layer of the map. */
 	englishLocalizationPackPaths?: string[],
-	/**  The vanilla pack index (`WVPI`). */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`): null when none can exist; unconfirmed (no path, or a file that does not hold
+	 *  the identity) scans the vanilla packs like a missing index.
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  Enabled mods in `sortByNameAndLoadOrder` order (the last one wins). */
 	mods: EsfMapModArg[],
 	/**  The requested campaign key; `wh3_main_combi` when absent. */
@@ -1152,8 +1176,8 @@ export type GlobalSearchArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`). */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack file index (`WVPI`). */
-	vanillaPackIndexPath?: string | null,
+	/**  The vanilla pack file index (`WVPI`): null when none can exist; unconfirmed behaves like a missing index. */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  `getVanillaPackPathsInLoadOrder()`. */
 	vanillaPackPathsInLoadOrder?: string[],
 	/**  Test seam: rigid model scan window in bytes (default 4 MiB). */
@@ -1632,8 +1656,11 @@ export type SkillsBuildArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack index (`WVPI`) icons are located with; without it only the mods hold icons. */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`) icons are located with: null when none can exist; with an identity but no
+	 *  confirmed file (or one that does not hold that identity) the model is built without it and is "degraded".
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
 	vanillaPackPaths?: string[],
 	/**  Enabled mods in `sortByNameAndLoadOrder` order, which is also the order their rows apply in: the last wins. */
@@ -1654,6 +1681,8 @@ export type SkillsBuildResult = {
 	iconLoadPlan: IconLoad[],
 	/**  Whether the vanilla core came from the disk cache. */
 	coreFromCache: boolean,
+	/**  Built while the vanilla pack index was unconfirmed: answers only a call that is unconfirmed too. */
+	degraded: boolean,
 };
 
 /**  `SkillsEditorData`. */
@@ -1806,8 +1835,11 @@ export type TechBuildArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack index (`WVPI`) icons are located with; without it only the mods hold icons. */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`) icons are located with: null when none can exist; with an identity but no
+	 *  confirmed file (or one that does not hold that identity) the model is built without it and is "degraded".
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
 	vanillaPackPaths?: string[],
 	/**
@@ -1832,6 +1864,8 @@ export type TechBuildResult = {
 	iconLoadPlan: IconLoad[],
 	/**  Whether the vanilla core came from the disk cache. */
 	coreFromCache: boolean,
+	/**  Built while the vanilla pack index was unconfirmed: answers only a call that is unconfirmed too. */
+	degraded: boolean,
 };
 
 /**  The set-independent lists (`allTechnologies`, `allTechnologyIcons`, `allEffects`). */
@@ -2150,8 +2184,11 @@ export type UnitViewerBuildArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The vanilla loc cache (`WLCC`); without it only the mods' texts exist. Its identity is part of the signature. */
 	vanillaLocCachePath?: string | null,
-	/**  The vanilla pack index (`WVPI`) the stat icons are located with; without it only the mods hold icons. */
-	vanillaPackIndexPath?: string | null,
+	/**
+	 *  The vanilla pack index (`WVPI`) the stat icons are located with: null when none can exist; with an identity but
+	 *  no confirmed file (or one that does not hold that identity) the model is built without it and is "degraded".
+	 */
+	vanillaPackIndex: VanillaPackIndexArg | null,
 	/**  Every vanilla pack path in load order (the WVPI answers with pack names, these give the paths). */
 	vanillaPackPaths?: string[],
 	/**
@@ -2186,6 +2223,11 @@ export type UnitViewerBuildResult = {
 	ready: boolean,
 	/**  The bytes of the stat icons the plan names, read by the backend (a model cache hit opens no pack). */
 	statIcons: StatIconBytes[],
+	/**
+	 *  Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
+	 *  from disk and for a not-ready `cacheOnly` result).
+	 */
+	degraded: boolean,
 };
 
 export type UnitViewerCatalog = {
@@ -2661,6 +2703,15 @@ export type VanillaPackFilesCacheValidation = {
 	/**  Distinct pack paths and the packed files or names they carry; 0 when not valid. */
 	entryCount: number,
 	fileCount: number | null,
+};
+
+/**
+ *  What main hands a feature or DB Clone command about the vanilla pack index (`vanillaPackIndex`; `null` when no index
+ *  can exist): the identity the index must have been built from and, when main confirmed the file, its path.
+ */
+export type VanillaPackIndexArg = {
+	identity: PackIndexIdentityArgs,
+	path: string | null,
 };
 
 export type VanillaPackIndexFile = {

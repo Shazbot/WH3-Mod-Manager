@@ -269,7 +269,13 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(loaded.appData.skillsData).toBeUndefined();
       // a query on a handle (made up here) rejects with it
-      loaded.appData.skillsData = { signature: "x", iconGeneration: 0, defaultIndex: 0 };
+      loaded.appData.skillsData = {
+        game: "wh3",
+        signature: "x",
+        iconGeneration: 0,
+        defaultIndex: 0,
+        degraded: { degraded: false, triedAt: 0 },
+      };
       await expect(loaded.call("getSkillsEditorData")).rejects.toThrow(
         /The Rust backend needs the WHMM native addon.*WHMM_NATIVE=off/,
       );

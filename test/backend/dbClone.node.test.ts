@@ -27,6 +27,7 @@ const inputs = (overrides: Partial<DbCloneExecuteInputs> = {}): DbCloneExecuteIn
   schemaPath: "C:\\schema.zst",
   dataFolder: "C:\\data",
   dbPackName: "db.pack",
+  vanillaPackIndex: null,
   nodesNamesToDuplicate: [],
   nodeNameToRef: {},
   nodeNameToRenameValue: {},
@@ -117,7 +118,7 @@ describe("buildDbCloneExecuteArgs", () => {
       ["empty", ""],
     ]);
     expect(args.defaultRenameValues).toEqual([["toString", "x"]]);
-    expect(args.vanillaPackIndexPath).toBeNull();
+    expect(args.vanillaPackIndex).toBeNull();
     expect(args.vanillaLocCachePath).toBeNull();
     expect(args.tree.map(({ name }) => name)).toEqual(["", "t_tables key : a", "child"]);
     expect(JSON.parse(JSON.stringify(args)).selectedNodes[1].lookupName).toBe("t_tables key : a\ud800");
@@ -327,7 +328,7 @@ describe("reference tree helpers", () => {
       schemaPath: "s",
       dataFolder: null,
       dbPackName: "db.pack",
-      vanillaPackIndexPath: null,
+      vanillaPackIndex: null,
       dbName: "t_tables",
       deepCloneTarget: { row: -1, col: -1 },
       existingRefs: [["t", "c", "v"]] as DBCell[],

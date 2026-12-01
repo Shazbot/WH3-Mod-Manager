@@ -7,7 +7,7 @@ import type { DbCloneIndirectRefsArgs, DbCloneTreeArgs, DbCloneTreeWireNode } fr
 
 const h = vi.hoisted(() => ({
   command: vi.fn<(name: string, args: string, id: string | null) => Promise<string>>(),
-  index: vi.fn<() => Promise<string | undefined>>(),
+  index: vi.fn<() => Promise<string | null | undefined>>(),
   schemaPath: vi.fn<(game: string) => string>(),
 }));
 
@@ -21,7 +21,19 @@ vi.mock("../../src/backend/native", () => ({
 }));
 vi.mock("../../src/packsDataLoader", () => ({ getVanillaLocCache: () => Promise.resolve(undefined) }));
 vi.mock("../../src/vanillaPackIndex/store", () => ({
-  getVanillaPackIndexFile: () => h.index(),
+  captureVanillaPackIndexRequest: () => ({
+    identity: {
+      game: appData.currentGame,
+      dataFolder: "C:\\game\\data",
+      manifestSize: 1,
+      manifestMtimeMs: 2,
+      packCount: 3,
+    },
+  }),
+  resolveVanillaPackIndex: async (request: { identity: object }) => {
+    const path = await h.index();
+    return { arg: path === undefined ? null : { identity: request.identity, path } };
+  },
 }));
 vi.mock("../../src/schema", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/schema")>();
@@ -79,7 +91,7 @@ describe("arguments", () => {
       schemaPath: "C:\\schema-wh3.zst",
       dataFolder: "C:\\game\\data",
       dbPackName: "db.pack",
-      vanillaPackIndexPath: null,
+      vanillaPackIndex: null,
       dbName: "t_tables",
       dbSubname: "",
       row: 3,
@@ -119,7 +131,7 @@ describe("arguments", () => {
       schemaPath: "C:\\schema-wh3.zst",
       dataFolder: "C:\\game\\data",
       dbPackName: "db.pack",
-      vanillaPackIndexPath: null,
+      vanillaPackIndex: null,
       selectedNode: { tableName: "t_tables", columnName: "key", value: "sel" },
       existingRefs: [{ tableName: "a_tables", columnName: "k", value: "v" }],
     });
@@ -182,13 +194,21 @@ describe("vanilla pack index", () => {
   it("passes the file the store confirmed, and null when it has none", async () => {
     await build();
     expect(h.index).toHaveBeenCalledTimes(1);
-    expect(treeArgs(0).vanillaPackIndexPath).toBeNull();
+    expect(treeArgs(0).vanillaPackIndex).toBeNull();
 
     h.index.mockResolvedValue("C:\\userdata\\index-wh3.bin");
     await buildDBReferenceTree("p3", selection(), { row: 0, col: 0 }, [], []);
-    expect(treeArgs(1).vanillaPackIndexPath).toBe("C:\\userdata\\index-wh3.bin");
+    expect(treeArgs(1).vanillaPackIndex?.path).toBe("C:\\userdata\\index-wh3.bin");
     await buildDBIndirectReferences("p", node("s"), []);
-    expect(JSON.parse(h.command.mock.calls[2][1]).vanillaPackIndexPath).toBe("C:\\userdata\\index-wh3.bin");
+    expect(JSON.parse(h.command.mock.calls[2][1]).vanillaPackIndex?.path).toBe("C:\\userdata\\index-wh3.bin");
+    h.index.mockResolvedValue(null);
+    await build();
+    expect(treeArgs(3).vanillaPackIndex).toMatchObject({ identity: { game: "wh3" }, path: null });
+    await buildDBIndirectReferences("p", node("s"), []);
+    expect(JSON.parse(h.command.mock.calls[4][1]).vanillaPackIndex).toMatchObject({
+      identity: { game: "wh3" },
+      path: null,
+    });
   });
 
   it("starts the lookup before the call yields, and keeps its answer when the game changes while it waits", async () => {
@@ -203,7 +223,7 @@ describe("vanilla pack index", () => {
       game: "wh3",
       schemaPath: "C:\\schema-wh3.zst",
       dataFolder: "C:\\game\\data",
-      vanillaPackIndexPath: "C:\\userdata\\index-wh3.bin",
+      vanillaPackIndex: { identity: { game: "wh3" }, path: "C:\\userdata\\index-wh3.bin" },
     });
     expect(h.schemaPath).not.toHaveBeenCalledWith("rome2");
   });
@@ -220,7 +240,10 @@ describe("vanilla pack index", () => {
     release();
     await first;
     await second;
-    expect(treeArgs(1)).toMatchObject({ game: "wh3", vanillaPackIndexPath: "C:\\userdata\\index-wh3.bin" });
+    expect(treeArgs(1)).toMatchObject({
+      game: "wh3",
+      vanillaPackIndex: { identity: { game: "wh3" }, path: "C:\\userdata\\index-wh3.bin" },
+    });
   });
 });
 

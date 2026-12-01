@@ -14,6 +14,7 @@ describe("buildings backend helpers", () => {
     schemaPath: "s.zst",
     dbPackPath: "db.pack",
     vanillaTablePackPaths: [],
+    vanillaPackIndex: null,
     vanillaPackPaths: ["a.pack", "ui2.pack"],
     sortedMods: [{ path: "m1.pack", loadOrder: 2 }, { path: "m2.pack" }],
     cachePath: "buildings/core-cache-wh3.bin",
