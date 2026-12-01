@@ -16,6 +16,9 @@ import { findSteamInstallPath } from "./steamPaths";
 import { forkSteamWorker as fork } from "./steamWorker";
 import { ensureLegacyWorkshopPack } from "./utility/legacyWorkshopPack";
 import { findSteamAppLocationForMain, getLastUpdatedFromMain, getSteamInstallPathFromMain } from "./gamePathDiscovery";
+import { createMainCommands } from "./backend/main";
+import { getNativeBinding } from "./native/loader";
+import type { ModScanArgs, ModScanRecord } from "./backend/bindings";
 
 const matchAuthorNameInSteamHtmlTag = /.*>(.+?)'s .*?<\/a>/;
 const matchBreadcrumbsInSteamPageHtml = /<div class="breadcrumbs">(.*?)<\/div>/s;
@@ -302,20 +305,25 @@ export function fetchModData(
   }
 }
 
-async function getDataPath(log: (msg: string) => void): Promise<string> {
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].dataFolder) {
-    await getFolderPaths(log);
+async function getDataPath(log: (msg: string) => void, game = appData.currentGame): Promise<string> {
+  if (!appData.gamesToGameFolderPaths[game].dataFolder) {
+    await getFolderPaths(log, game);
   }
-  return appData.gamesToGameFolderPaths[appData.currentGame].dataFolder as string;
+  return appData.gamesToGameFolderPaths[game].dataFolder as string;
 }
 
-export async function getDataMod(filePath: string, log: (msg: string) => void): Promise<Mod> {
-  const dataPath = await getDataPath(log);
-  if (!dataPath) throw new Error("Data folder not found");
+/** The game and folders a native scan started with, so a game switch during the scan cannot mix two games. */
+interface ScanSource {
+  game: SupportedGames;
+  contentFolder: string;
+  dataFolder: string;
+}
 
-  // console.log("file path is:", filePath);
-  const fileName = nodePath.basename(filePath);
-
+/** Node's `lstat` of a pack, unless the native scan already read plain values from it. */
+async function statPack(filePath: string, log: (msg: string) => void, record?: ModScanRecord) {
+  if (record && !record.needsNodeStat) {
+    return { lastChangedLocal: record.modifiedMs ?? undefined, size: record.size ?? -1, isSymbolicLink: false };
+  }
   let lastChangedLocal = undefined;
   let size = -1;
   let isSymbolicLink = false;
@@ -327,6 +335,22 @@ export async function getDataMod(filePath: string, log: (msg: string) => void): 
   } catch (err) {
     log(`ERROR: ${err}`);
   }
+  return { lastChangedLocal, size, isSymbolicLink };
+}
+
+export async function getDataMod(
+  filePath: string,
+  log: (msg: string) => void,
+  record?: ModScanRecord,
+  source?: ScanSource,
+): Promise<Mod> {
+  const dataPath = source?.dataFolder ?? (await getDataPath(log));
+  if (!dataPath) throw new Error("Data folder not found");
+
+  // console.log("file path is:", filePath);
+  const fileName = nodePath.basename(filePath);
+
+  const { lastChangedLocal, size, isSymbolicLink } = await statPack(filePath, log, record);
 
   let doesThumbnailExist = false;
   let thumbnailPath = nodePath.join(dataPath, fileName.replace(/\.pack$/, ".png"));
@@ -599,62 +623,68 @@ export async function getContentModInFolder(
   contentSubFolderName: string,
   log: (msg: string) => void,
   subscriptionTimes?: ReadonlyMap<string, number>,
+  record?: ModScanRecord,
+  source?: ScanSource,
 ): Promise<Mod> {
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) {
+  if (!source && !appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) {
     await getFolderPaths(log);
   }
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) throw new Error("Content folder not found");
-  const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder as string;
+  const contentFolder = source?.contentFolder ?? appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
+  if (!contentFolder) throw new Error("Content folder not found");
   const contentSubfolder = nodePath.join(contentFolder, contentSubFolderName);
 
-  let directoryBirthTime: number | undefined;
-  try {
-    const stats = await dumbfs.promises.stat(contentSubfolder);
-    directoryBirthTime = stats.birthtimeMs;
-  } catch (err) {
-    log(`ERROR: ${err}`);
+  let directoryBirthTime = record?.directoryBirthtimeMs ?? undefined;
+  if (!record || record.directoryNeedsNodeStat) {
+    try {
+      const stats = await dumbfs.promises.stat(contentSubfolder);
+      directoryBirthTime = stats.birthtimeMs;
+    } catch (err) {
+      log(`ERROR: ${err}`);
+    }
   }
 
   const steamSubscriptionTime =
     subscriptionTimes?.get(contentSubFolderName) ??
-    (await getWorkshopSubscriptionTimes(appData.currentGame, log)).get(contentSubFolderName);
+    (await getWorkshopSubscriptionTimes(source?.game ?? appData.currentGame, log)).get(contentSubFolderName);
 
-  let files = await dumbfs.promises.readdir(contentSubfolder, {
-    withFileTypes: true,
-  });
+  let packName: string | undefined;
+  let imageName: string | undefined;
+  if (record) {
+    packName = record.name;
+    imageName = record.imageName ?? undefined;
+  } else {
+    let files = await dumbfs.promises.readdir(contentSubfolder, {
+      withFileTypes: true,
+    });
 
-  if (!files.some((file) => file.name.endsWith(".pack"))) {
-    // Legacy (Shogun 2) workshop items ship as <ugchandle>_legacy.bin; expose them as a normal pack.
-    if (await ensureLegacyWorkshopPack(contentSubfolder, contentSubFolderName, log)) {
-      files = await dumbfs.promises.readdir(contentSubfolder, { withFileTypes: true });
+    if (!files.some((file) => file.name.endsWith(".pack"))) {
+      // Legacy (Shogun 2) workshop items ship as <ugchandle>_legacy.bin; expose them as a normal pack.
+      if (await ensureLegacyWorkshopPack(contentSubfolder, contentSubFolderName, log)) {
+        files = await dumbfs.promises.readdir(contentSubfolder, { withFileTypes: true });
+      }
     }
+
+    packName = files.find((file) => file.name.endsWith(".pack"))?.name;
+    imageName = (files.find((file) => file.name.endsWith(".png")) ?? files.find((file) => file.name.endsWith(".jpg")))
+      ?.name;
   }
 
-  const pack = files.find((file) => file.name.endsWith(".pack"));
-  const img = files.find((file) => file.name.endsWith(".png")) ?? files.find((file) => file.name.endsWith(".jpg"));
+  if (!packName) throw new Error(`Content folder ${contentSubFolderName} doesn't contain a pack!`);
 
-  if (!pack) throw new Error(`Content folder ${contentSubFolderName} doesn't contain a pack!`);
-
-  let lastChangedLocal = undefined;
-  let size = -1;
-  let isSymbolicLink = false;
-  try {
-    const stats = await dumbfs.promises.lstat(nodePath.join(contentSubfolder, pack.name));
-    lastChangedLocal = stats.mtimeMs;
-    size = stats.size;
-    isSymbolicLink = stats.isSymbolicLink();
-  } catch (err) {
-    log(`ERROR: ${err}`);
-  }
+  const { lastChangedLocal, size, isSymbolicLink } = await statPack(
+    nodePath.join(contentSubfolder, packName),
+    log,
+    record,
+  );
 
   // log(`Reading pack file ${contentFolder}\\${file.name}\\${pack.name}`);
-  const packPath = nodePath.join(contentSubfolder, pack.name);
-  const imgPath = (img && nodePath.join(contentSubfolder, img.name)) || "";
+  const packPath = nodePath.join(contentSubfolder, packName);
+  const imgPath = (imageName && nodePath.join(contentSubfolder, imageName)) || "";
   registerModThumbnailPath(imgPath);
   const mod: Mod = {
     author: "",
     humanName: "",
-    name: pack.name,
+    name: packName,
     path: packPath,
     modDirectory: nodePath.join(contentSubfolder),
     imgPath: imgPath,
@@ -675,20 +705,15 @@ export async function getContentModInFolder(
   return mod;
 }
 
-export async function getCustomMod(filePath: string, sourceId: string, log: (msg: string) => void): Promise<Mod> {
+export async function getCustomMod(
+  filePath: string,
+  sourceId: string,
+  log: (msg: string) => void,
+  record?: ModScanRecord,
+): Promise<Mod> {
   const fileName = nodePath.basename(filePath);
   const modDirectory = nodePath.dirname(filePath);
-  let lastChangedLocal: number | undefined;
-  let size = -1;
-  let isSymbolicLink = false;
-  try {
-    const stats = await dumbfs.promises.lstat(filePath);
-    lastChangedLocal = stats.mtimeMs;
-    size = stats.size;
-    isSymbolicLink = stats.isSymbolicLink();
-  } catch (error) {
-    log(`ERROR: ${error}`);
-  }
+  const { lastChangedLocal, size, isSymbolicLink } = await statPack(filePath, log, record);
 
   const thumbnailBasePath = nodePath.join(modDirectory, fileName.replace(/\.pack$/i, ""));
   const thumbnailCandidates = [`${thumbnailBasePath}.png`, `${thumbnailBasePath}.jpg`];
@@ -776,43 +801,44 @@ export const getCustomMods = async (folder: CustomModFolder, log: (msg: string) 
   );
 };
 
-export async function getMods(log: (msg: string) => void): Promise<Mod[]> {
-  const mods: Mod[] = [];
+/** The values the scan starts with; see `ScanSource` for why a native scan copies them. */
+interface ScanSetup {
+  game: SupportedGames;
+  contentFolder: string;
+  gamePath: string;
+  customFolders: CustomModFolder[];
+  subscriptionTimes: ReadonlyMap<string, number>;
+}
 
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) {
-    await getFolderPaths(log);
-  }
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) throw new Error("Content folder not found");
-  const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder as string;
-
-  if (!appData.gamesToGameFolderPaths[appData.currentGame].gamePath) throw new Error("Game folder not found");
-
-  const workshopSubscriptionTimes = await getWorkshopSubscriptionTimes(appData.currentGame, log);
-
-  const moddingDataMods = await getDataMods(
-    appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
-    log,
-    "modding",
-  );
-  moddingDataMods.forEach((mod) => {
-    mod.isInModding = true;
-  });
-  mods.push(...moddingDataMods);
-
-  const dataMods = await getDataMods(appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string, log);
-  mods.push(...dataMods);
-
+const logSymlinkedDataMods = (dataMods: Mod[]) =>
   console.log(
     "DATA MODS THAT ARE SIMLINKS:",
     dataMods.filter((mod) => mod.isSymbolicLink),
   );
 
-  const files = await dumbfs.promises.readdir(contentFolder, { withFileTypes: true });
+// Like the original scan, this reads the game folder live for each data scan; only the content folder and the
+// subscription times are saved at the start.
+const scanWithTypeScript = async (setup: ScanSetup, log: (msg: string) => void): Promise<Mod[]> => {
+  const mods: Mod[] = [];
+  const liveGamePath = () => appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string;
+
+  const moddingDataMods = await getDataMods(liveGamePath(), log, "modding");
+  moddingDataMods.forEach((mod) => {
+    mod.isInModding = true;
+  });
+  mods.push(...moddingDataMods);
+
+  const dataMods = await getDataMods(liveGamePath(), log);
+  mods.push(...dataMods);
+
+  logSymlinkedDataMods(dataMods);
+
+  const files = await dumbfs.promises.readdir(setup.contentFolder, { withFileTypes: true });
   const newMods = files
     .filter((file) => file.isDirectory())
     .map(async (contentSubFolder) => {
       // log(`Reading folder ${contentFolder}\\${file.name}`);
-      return getContentModInFolder(contentSubFolder.name, log, workshopSubscriptionTimes);
+      return getContentModInFolder(contentSubFolder.name, log, setup.subscriptionTimes);
     });
 
   const settledMods = await Promise.allSettled(newMods);
@@ -828,6 +854,116 @@ export async function getMods(log: (msg: string) => void): Promise<Mod[]> {
     mods.push(...(await getCustomMods(customFolder, log)));
   }
 
+  return mods;
+};
+
+const scanWithNative = async (setup: ScanSetup, log: (msg: string) => void): Promise<Mod[] | undefined> => {
+  if (!getNativeBinding()) return undefined;
+
+  const { game, customFolders } = setup;
+  const dataFolder = await getDataPath(log, game);
+  if (!dataFolder) throw new Error("Data folder not found");
+  const source: ScanSource = { game, contentFolder: setup.contentFolder, dataFolder };
+  const moddingPath = nodePath.join(dataFolder, "modding");
+  const args: ModScanArgs = {
+    gamePath: setup.gamePath,
+    dataPath: dataFolder,
+    moddingPath,
+    contentPath: setup.contentFolder,
+    customFolders: customFolders.map(({ id, path }) => ({ id, path })),
+    fallbackVanillaPackNames: gameToManifest[game] || [],
+    manifestAdditions:
+      game === "attila"
+        ? ["charlemagne.pack"]
+        : game === "rome2"
+          ? ["gaul.pack", "blood_rome2.pack", "punic.pack"]
+          : [],
+  };
+
+  let result;
+  try {
+    result = await createMainCommands().modScan(args);
+  } catch (error) {
+    console.error("Native mod scan failed, falling back to the TypeScript scan:", error);
+    return undefined;
+  }
+  if (!result.supported) {
+    console.error("Native mod scan found a file name it cannot represent, falling back to the TypeScript scan.");
+    return undefined;
+  }
+  appData.allVanillaPackNames = new Set(result.vanillaPackNames.filter((pack) => pack.endsWith(".pack")));
+
+  const buildMod = async (record: ModScanRecord): Promise<Mod> => {
+    if (record.kind === "data") {
+      const mod = await getDataMod(
+        nodePath.join(record.isModding ? moddingPath : dataFolder, record.name),
+        log,
+        record,
+        source,
+      );
+      if (record.isModding) mod.isInModding = true;
+      return mod;
+    }
+    if (record.kind === "custom") {
+      const folder = customFolders[record.folderIndex as number];
+      const parent = record.parentName === null ? [] : [record.parentName];
+      return getCustomMod(nodePath.join(folder.path, ...parent, record.name), folder.id, log, record);
+    }
+    const workshopId = record.sourceKey as string;
+    return getContentModInFolder(
+      workshopId,
+      log,
+      setup.subscriptionTimes,
+      record.kind === "workshop" ? record : undefined,
+      source,
+    );
+  };
+  // Like the TypeScript scan, build one group at a time (modding, data, Workshop, then each custom folder): starting every mod at
+  // once keeps the main thread busy for one long stretch.
+  const groupOf = (record: ModScanRecord) =>
+    record.kind === "data"
+      ? record.isModding
+        ? "modding"
+        : "data"
+      : record.kind === "custom"
+        ? `custom ${record.folderIndex}`
+        : "workshop";
+  const settledMods: PromiseSettledResult<Mod>[] = [];
+  for (let start = 0; start < result.records.length;) {
+    let end = start + 1;
+    while (end < result.records.length && groupOf(result.records[end]) === groupOf(result.records[start])) end++;
+    settledMods.push(...(await Promise.allSettled(result.records.slice(start, end).map(buildMod))));
+    start = end;
+  }
+  const mods: Mod[] = [];
+  const dataMods: Mod[] = [];
+  settledMods.forEach((settled, index) => {
+    if (settled.status !== "fulfilled") return;
+    mods.push(settled.value);
+    const record = result.records[index];
+    if (record.kind === "data" && !record.isModding) dataMods.push(settled.value);
+  });
+  logSymlinkedDataMods(dataMods);
+  return mods;
+};
+
+async function getModsWith(log: (msg: string) => void, scan: (setup: ScanSetup) => Promise<Mod[]>): Promise<Mod[]> {
+  const game = appData.currentGame;
+  const customFolders = [...(appData.gamesToGameFolderPaths[game].customModFolders || [])];
+
+  if (!appData.gamesToGameFolderPaths[game].contentFolder) {
+    await getFolderPaths(log, game);
+  }
+  if (!appData.gamesToGameFolderPaths[game].contentFolder) throw new Error("Content folder not found");
+  const contentFolder = appData.gamesToGameFolderPaths[game].contentFolder as string;
+
+  if (!appData.gamesToGameFolderPaths[game].gamePath) throw new Error("Game folder not found");
+  const gamePath = appData.gamesToGameFolderPaths[game].gamePath as string;
+
+  const subscriptionTimes = await getWorkshopSubscriptionTimes(game, log);
+
+  const mods = await scan({ game, contentFolder, gamePath, customFolders, subscriptionTimes });
+
   // if a mod in data is missing a thumbnail, use the content mod's thumbnail
   for (const mod of mods) {
     if (mod.isInData && mod.imgPath == "") {
@@ -840,3 +976,9 @@ export async function getMods(log: (msg: string) => void): Promise<Mod[]> {
 
   return mods;
 }
+
+export const getModsFromTypeScript = (log: (msg: string) => void): Promise<Mod[]> =>
+  getModsWith(log, (setup) => scanWithTypeScript(setup, log));
+
+export const getMods = (log: (msg: string) => void): Promise<Mod[]> =>
+  getModsWith(log, async (setup) => (await scanWithNative(setup, log)) ?? scanWithTypeScript(setup, log));

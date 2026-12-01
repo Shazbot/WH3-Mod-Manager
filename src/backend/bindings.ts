@@ -1244,6 +1244,62 @@ export type LocSearchIn = "keys" | "values" | "both";
 
 export type MatchedIn = "key" | "value";
 
+export type ModScanArgs = {
+	/**  Game root. The manifest is always read from `<gamePath>/data/manifest.txt`. */
+	gamePath: string,
+	/**  The selected game data folder (`<gamePath>/data` in normal installations). */
+	dataPath: string,
+	/**  The selected game modding folder (`<dataFolder>/modding`). */
+	moddingPath: string,
+	contentPath: string,
+	customFolders: ModScanCustomFolder[],
+	/**  Used only when the game manifest cannot be read, matching `gameToManifest`. */
+	fallbackVanillaPackNames: string[],
+	/**  Appended only when the manifest itself was read successfully. */
+	manifestAdditions: string[],
+};
+
+export type ModScanCustomFolder = {
+	id: string,
+	path: string,
+};
+
+export type ModScanKind = "data" |
+/**  A Workshop folder with a pack, fully described by the record. */
+"workshop" |
+/**  A Workshop folder TypeScript has to handle itself: no pack in it (legacy conversion) or it could not be listed. */
+"workshopFallback" | "custom";
+
+export type ModScanRecord = {
+	kind: ModScanKind,
+	name: string,
+	/**  Workshop folder name or custom source id. Null for data mods. */
+	sourceKey: string | null,
+	/**  Configured custom-folder index; preserves duplicate ids and configured order. */
+	folderIndex: number | null,
+	/**  Parent entry name for a one-level custom child. Null for custom root files and other record kinds. */
+	parentName: string | null,
+	isModding: boolean,
+	modifiedMs: number | null,
+	size: number | null,
+	/**  TypeScript repeats Node's `lstat` of the pack, with its error logging and fallback fields, when this is true. */
+	needsNodeStat: boolean,
+	/**  Workshop folder creation time, as Node's `stat` (which follows links) reports it. */
+	directoryBirthtimeMs: number | null,
+	/**  TypeScript repeats Node's `stat` of the Workshop folder when this is true. */
+	directoryNeedsNodeStat: boolean,
+	/**  Workshop image selected using the existing case-sensitive `.png`, then `.jpg` rule. */
+	imageName: string | null,
+};
+
+export type ModScanResult = {
+	/**  False means an entry name was not representable without changing it; TS should use its reference scanner. */
+	supported: boolean,
+	/**  Manifest tokens in file order, including non-pack tokens. The adapter applies the existing `.pack` filter. */
+	vanillaPackNames: string[],
+	records: ModScanRecord[],
+};
+
 export type NativeStatus = {
 	version: string,
 	platform: string,
@@ -2970,6 +3026,7 @@ export const COMMAND_NAMES = [
   "esf_map_build",
   "esf_map_slot_templates",
   "global_search",
+  "mod_scan",
   "native_status",
   "pack_close",
   "pack_create_empty",
@@ -3049,6 +3106,7 @@ export interface Commands {
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
@@ -3146,6 +3204,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  modScan: async (args, requestId) =>
+    JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>

@@ -13,6 +13,7 @@ mod esf_map;
 pub mod game_paths;
 pub mod events;
 pub mod log_bridge;
+pub mod mod_scan;
 mod pack_view;
 mod packs;
 mod registry;

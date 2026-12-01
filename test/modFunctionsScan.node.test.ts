@@ -1,16 +1,51 @@
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const scanMocks = vi.hoisted(() => ({ steamRoot: "" }));
+type ModScanHook = (
+  args: unknown,
+  real: () => Promise<{ supported: boolean; records: Record<string, unknown>[] }>,
+) => Promise<unknown>;
+const scanMocks = vi.hoisted(() => ({
+  steamRoot: "",
+  modScan: undefined as ModScanHook | undefined,
+  calls: [] as unknown[],
+  results: [] as { supported: boolean }[],
+  legacyFailures: new Set<string>(),
+  onSteamLookup: undefined as (() => void) | undefined,
+}));
+
+vi.mock("../src/backend/main", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/backend/main")>();
+  return {
+    ...actual,
+    createMainCommands: () => {
+      const commands = actual.createMainCommands();
+      return {
+        ...commands,
+        modScan: async (args: Parameters<typeof commands.modScan>[0]) => {
+          scanMocks.calls.push(args);
+          const real = () => commands.modScan(args);
+          const result = await (scanMocks.modScan ? scanMocks.modScan(args, real) : real());
+          scanMocks.results.push(result as { supported: boolean });
+          return result;
+        },
+      };
+    },
+  };
+});
 
 vi.mock("../src/gamePathDiscovery", () => ({
   findSteamAppLocationForMain: async () => ({
     steamInstallPath: scanMocks.steamRoot,
     steamAppsFolder: scanMocks.steamRoot,
   }),
-  getSteamInstallPathFromMain: async () => scanMocks.steamRoot,
+  getSteamInstallPathFromMain: async () => {
+    scanMocks.onSteamLookup?.();
+    return scanMocks.steamRoot;
+  },
   getLastUpdatedFromMain: async () => undefined,
 }));
 vi.mock("../src/steamPaths", () => ({ findSteamInstallPath: async () => scanMocks.steamRoot }));
@@ -23,8 +58,10 @@ vi.mock("../src/utility/legacyWorkshopPack", async () => {
   const nativeFs = await import("node:fs/promises");
   return {
     ensureLegacyWorkshopPack: vi.fn(async (folder: string, id: string) => {
+      if (scanMocks.legacyFailures.has(id)) throw new Error(`synthetic legacy conversion failure for ${id}`);
       if (!(await nativeFs.readdir(folder)).some((name) => name.endsWith("_legacy.bin"))) return undefined;
       await nativeFs.writeFile(path.join(folder, `${id}.pack`), "legacy-pack-bytes");
+      await nativeFs.utimes(path.join(folder, `${id}.pack`), 1_700_000_000.5, 1_700_000_000.5);
       return `${id}.pack`;
     }),
     isLegacyWorkshopBin: (name: string) => name.endsWith("_legacy.bin"),
@@ -43,6 +80,32 @@ let customDir = "";
 let modFunctions: ScanModules;
 let appData: typeof import("../src/appData").default;
 const quiet = () => undefined;
+const addonAvailable = async () => Boolean((await import("../src/native/loader")).getNativeBinding());
+const subscriptionsVdf = (entries: Record<string, number>) =>
+  `"subscribedfiles"\n{\n${Object.entries(entries)
+    .map(([id, time]) => ` "${id}"\n {\n  "publishedfileid" "${id}"\n  "time_subscribed" "${time}"\n }\n`)
+    .join("")}}`;
+const writeSubscriptions = async (game: "wh3" | "rome2", entries: Record<string, number>) => {
+  const { gameToSteamId } = await import("../src/supportedGames");
+  await write(
+    path.join(steamDir, "userdata", "76561198000000000", "ugc", `${gameToSteamId[game]}_subscriptions.vdf`),
+    subscriptionsVdf(entries),
+  );
+};
+/** Node's `utimes` cannot set times before 1970, so Windows PowerShell sets them (1.5 seconds before the epoch). */
+const setTimeBefore1970 = (files: string[]) => {
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "$env:WHMM_TEST_FILES -split '\\|' | ForEach-Object { [IO.File]::SetLastWriteTimeUtc($_, [datetime]::new(621355968000000000 - 15000000, 'Utc')) }",
+    ],
+    { env: { ...process.env, WHMM_TEST_FILES: files.join("|") } },
+  );
+};
+const setTime = (file: string, seconds: number) => fs.utimes(file, seconds, seconds);
 
 const write = async (file: string, contents = "pack") => {
   await fs.mkdir(path.dirname(file), { recursive: true });
@@ -86,6 +149,11 @@ afterEach(async () => {
   if (root) await fs.rm(root, { recursive: true, force: true, maxRetries: 3 });
   root = "";
   scanMocks.steamRoot = "";
+  scanMocks.modScan = undefined;
+  scanMocks.calls = [];
+  scanMocks.results = [];
+  scanMocks.legacyFailures.clear();
+  scanMocks.onSteamLookup = undefined;
   vi.restoreAllMocks();
   vi.resetModules();
 });
@@ -225,7 +293,7 @@ describe("getMods TypeScript scan baseline", () => {
     expect([...appData.allVanillaPackNames]).toContain("charlemagne.pack");
   });
 
-  it("logs a pack lstat failure and retains its fallback fields", async () => {
+  const lstatFailureFixture = async () => {
     const dataPackPath = await write(path.join(dataDir, "bad-stat.pack"));
     const contentPackPath = await write(path.join(contentDir, "bad-content-stat", "bad-content.pack"));
     const customPackPath = await write(path.join(customDir, "bad-custom-stat.pack"));
@@ -239,16 +307,48 @@ describe("getMods TypeScript scan baseline", () => {
       }
       return originalLstat(file, ...args);
     });
-    const logs: string[] = [];
-    const mods = await modFunctions.getMods((message) => logs.push(message));
+    return contentDirectoryStat;
+  };
+  const expectLstatFallbacks = (
+    mods: Awaited<ReturnType<typeof modFunctions.getMods>>,
+    logs: string[],
+    birthtime: number,
+  ) => {
     for (const name of ["bad-stat.pack", "bad-content.pack", "bad-custom-stat.pack"]) {
       const mod = mods.find((item) => item.name === name)!;
       expect(mod.lastChangedLocal).toBeUndefined();
       expect(mod.size).toBe(-1);
       expect(mod.isSymbolicLink).toBe(false);
     }
-    expect(mods.find((item) => item.name === "bad-content.pack")?.subbedTime).toBe(contentDirectoryStat.birthtimeMs);
+    expect(mods.find((item) => item.name === "bad-content.pack")?.subbedTime).toBe(birthtime);
     expect(logs.filter((message) => message.includes("synthetic lstat failure"))).toHaveLength(3);
+  };
+
+  it("logs a pack lstat failure and retains its fallback fields", async () => {
+    const contentDirectoryStat = await lstatFailureFixture();
+    const logs: string[] = [];
+    const mods = await modFunctions.getModsFromTypeScript((message) => logs.push(message));
+    expectLstatFallbacks(mods, logs, contentDirectoryStat.birthtimeMs);
+  });
+
+  it("logs a pack lstat failure and retains its fallback fields through getMods", async () => {
+    const contentDirectoryStat = await lstatFailureFixture();
+    if (await addonAvailable()) {
+      // Rust does not call Node's lstat, so it reports the failed stat the way it would see it: a record that needs Node's.
+      scanMocks.modScan = async (_args, real) => {
+        const result = await real();
+        for (const record of result.records) {
+          if (["bad-stat.pack", "bad-content.pack", "bad-custom-stat.pack"].includes(record.name as string)) {
+            Object.assign(record, { needsNodeStat: true, modifiedMs: null, size: null });
+          }
+        }
+        return result;
+      };
+    }
+    const logs: string[] = [];
+    const mods = await modFunctions.getMods((message) => logs.push(message));
+    expectLstatFallbacks(mods, logs, contentDirectoryStat.birthtimeMs);
+    expect(scanMocks.results.length).toBe((await addonAvailable()) ? 1 : 0);
   });
 
   it("reports Windows file symlinks with the link's Node lstat metadata and skips them in custom folders", async (context) => {
@@ -334,5 +434,459 @@ describe("getMods TypeScript scan baseline", () => {
     expect(ensureLegacyWorkshopPack).toHaveBeenCalledTimes(1);
     expect(mods.some((mod) => mod.workshopId === "77" && mod.name === "77.pack")).toBe(true);
     expect(await fs.readFile(path.join(contentDir, "77", "77.pack"), "utf8")).toBe("legacy-pack-bytes");
+  });
+
+  const parityFixture = async () => {
+    const customTwo = path.join(root, "custom-two");
+    const moddingDir = path.join(dataDir, "modding");
+    appData.gamesToGameFolderPaths.wh3.customModFolders = [
+      { id: "dup", path: customDir },
+      { id: "dup", path: customTwo },
+      { id: "absent", path: path.join(root, "absent") },
+    ];
+    await write(path.join(dataDir, "manifest.txt"), "vanilla.pack\n\ufeffbase.pack ignored.pack\n");
+    await Promise.all(["vanilla.pack", "base.pack"].map((name) => write(path.join(dataDir, name))));
+    await Promise.all([
+      write(path.join(moddingDir, "m-one.pack")),
+      write(path.join(moddingDir, "M-two.pack")),
+      write(path.join(moddingDir, "m-thumb.pack")),
+      write(path.join(moddingDir, "m-thumb.png")),
+      write(path.join(dataDir, "d-frac.pack")),
+      write(path.join(dataDir, "d-post2038.pack")),
+      write(path.join(dataDir, "d-pre1970.pack")),
+      write(path.join(dataDir, "d-thumb.pack")),
+      write(path.join(dataDir, "d-thumb.jpg")),
+      write(path.join(dataDir, "d-json.pack")),
+      write(path.join(dataDir, "d-json.json"), '{"merged":["a","b"]}'),
+      write(path.join(dataDir, "d-badjson.pack")),
+      write(path.join(dataDir, "d-badjson.json"), "{"),
+      write(path.join(dataDir, "shared.pack")),
+      write(path.join(dataDir, "upper.PACK")),
+      write(path.join(dataDir, "nested", "ignored.pack")),
+      write(path.join(contentDir, "500", "shared.pack")),
+      write(path.join(contentDir, "500", "pic.png")),
+      write(path.join(contentDir, "100", "b.pack")),
+      write(path.join(contentDir, "100", "A.pack")),
+      write(path.join(contentDir, "100", "z.jpg")),
+      write(path.join(contentDir, "100", "a.png")),
+      write(path.join(contentDir, "101", "readme.txt")),
+      write(path.join(contentDir, "102", "legacy_legacy.bin")),
+      write(path.join(contentDir, "105", "subscribed.pack")),
+      write(path.join(contentDir, "105", "only.jpg")),
+      write(path.join(contentDir, "106", "post2038.pack")),
+      write(path.join(contentDir, "107", "x.png")),
+      write(path.join(contentDir, "107", "x.pack")),
+      write(path.join(contentDir, "loose-file.pack")),
+      write(path.join(customDir, "root.pack")),
+      write(path.join(customDir, "root.png")),
+      write(path.join(customDir, "pre1970.pack")),
+      write(path.join(customDir, "frac.pack")),
+      write(path.join(customDir, "child-one", "nested.pack")),
+      write(path.join(customDir, "child-one", "other.jpg")),
+      write(path.join(customDir, "child-one", "nested.json"), "[1,2]"),
+      write(path.join(customDir, "child-two", "UPPER.PACK")),
+      write(path.join(customDir, "whmm_backups", "backup.pack")),
+      write(path.join(customDir, "child-one", "deeper", "ignored.pack")),
+      write(path.join(customTwo, "root.pack")),
+      write(path.join(customTwo, "second.pack")),
+    ]);
+    await fs.mkdir(path.join(dataDir, "dir.pack"));
+    await fs.mkdir(path.join(contentDir, "103", "x.pack"), { recursive: true });
+    await Promise.all([
+      setTime(path.join(dataDir, "d-frac.pack"), 1_700_000_000.123456),
+      setTime(path.join(dataDir, "d-post2038.pack"), 2_147_483_648.5),
+      setTime(path.join(contentDir, "106", "post2038.pack"), 2_147_483_649.25),
+      setTime(path.join(customDir, "frac.pack"), 1_234_567_890.987654),
+    ]);
+    if (process.platform === "win32") {
+      setTimeBefore1970([path.join(dataDir, "d-pre1970.pack"), path.join(customDir, "pre1970.pack")]);
+    }
+    await writeSubscriptions("wh3", { "100": 111, "105": 222 });
+  };
+
+  const readdirCalls: string[] = [];
+  const readdirSpy = async () => {
+    const nativeFs = await import("node:fs");
+    const calls = readdirCalls;
+    calls.length = 0;
+    if (vi.isMockFunction(nativeFs.promises.readdir)) return calls;
+    const original = nativeFs.promises.readdir.bind(nativeFs.promises);
+    vi.spyOn(nativeFs.promises, "readdir").mockImplementation(((target: string, ...rest: unknown[]) => {
+      calls.push(String(target));
+      return (original as (...args: unknown[]) => unknown)(target, ...rest);
+    }) as unknown as typeof nativeFs.promises.readdir);
+    return calls;
+  };
+
+  /** Runs `getMods` and the TypeScript scanner on the same files and returns both sides. */
+  const scanBoth = async (afterFirstScan?: () => Promise<void>) => {
+    const readdirs = await readdirSpy();
+    const nativeLogs: string[] = [];
+    const tsLogs: string[] = [];
+    appData.allVanillaPackNames = new Set();
+    const native = await modFunctions.getMods((message) => nativeLogs.push(message));
+    const nativeVanilla = [...appData.allVanillaPackNames];
+    const nativeReaddirs = readdirs.splice(0);
+    await afterFirstScan?.();
+    appData.allVanillaPackNames = new Set();
+    const typeScript = await modFunctions.getModsFromTypeScript((message) => tsLogs.push(message));
+    const tsVanilla = [...appData.allVanillaPackNames];
+    const tsReaddirs = readdirs.splice(0);
+    return { native, typeScript, nativeVanilla, tsVanilla, nativeLogs, tsLogs, nativeReaddirs, tsReaddirs };
+  };
+
+  const expectNativeResultWasUsed = (nativeReaddirs: string[], tsReaddirs: string[]) => {
+    expect(scanMocks.calls).toHaveLength(1);
+    expect(scanMocks.results).toHaveLength(1);
+    expect(scanMocks.results[0].supported).toBe(true);
+    const roots = [dataDir, path.join(dataDir, "modding"), contentDir];
+    for (const folder of roots) expect(nativeReaddirs).not.toContain(folder);
+    for (const folder of [dataDir, contentDir]) expect(tsReaddirs).toContain(folder);
+  };
+
+  const expectSameScan = (both: Awaited<ReturnType<typeof scanBoth>>) => {
+    expect(both.native).toStrictEqual(both.typeScript);
+    expect(both.native.map((mod) => Object.keys(mod))).toStrictEqual(both.typeScript.map((mod) => Object.keys(mod)));
+    expect(both.nativeVanilla).toStrictEqual(both.tsVanilla);
+    expect([...both.nativeLogs].sort()).toStrictEqual([...both.tsLogs].sort());
+  };
+
+  it("gives getMods and the TypeScript scanner the same mods for every source, name and time", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable: getMods is the TypeScript scanner");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await parityFixture();
+    for (const withManifest of [true, false]) {
+      if (!withManifest) await fs.rm(path.join(dataDir, "manifest.txt"));
+      scanMocks.calls = [];
+      scanMocks.results = [];
+      const both = await scanBoth(() => fs.rm(path.join(contentDir, "102", "102.pack"), { force: true }));
+      expectNativeResultWasUsed(both.nativeReaddirs, both.tsReaddirs);
+      expectSameScan(both);
+      const names = both.native.map((mod) => mod.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["m-one.pack", "d-pre1970.pack", "x.pack", "102.pack", "second.pack"]),
+      );
+      expect(both.native.filter((mod) => mod.sourceId === "dup")).toHaveLength(6);
+      expect(both.native.find((mod) => mod.name === "shared.pack" && mod.isInData)?.imgPath).toBe(
+        path.join(contentDir, "500", "pic.png"),
+      );
+      expect(both.native.find((mod) => mod.name === "d-pre1970.pack")?.lastChangedLocal).toBe(
+        (await fs.lstat(path.join(dataDir, "d-pre1970.pack"))).mtimeMs,
+      );
+      expect(both.native.some((mod) => mod.name === "dir.pack")).toBe(false);
+      expect(both.nativeVanilla).toEqual(
+        withManifest ? ["vanilla.pack", "base.pack"] : expect.arrayContaining(["data.pack"]),
+      );
+    }
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it("gives getMods and the TypeScript scanner the same mods for junctions", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable: getMods is the TypeScript scanner");
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const target = path.join(root, "junction-target");
+    await write(path.join(target, "inside.pack"));
+    await write(path.join(dataDir, "manifest.txt"), "");
+    await write(path.join(contentDir, "9", "plain.pack"));
+    await fs.mkdir(customDir, { recursive: true });
+    await fs.symlink(target, path.join(dataDir, "junction-mod.pack"), "junction");
+    await fs.symlink(target, path.join(contentDir, "junction-folder"), "junction");
+    await fs.symlink(target, path.join(contentDir, "9", "junction-pack.pack"), "junction");
+    await fs.symlink(target, path.join(customDir, "junction-child"), "junction");
+    const both = await scanBoth();
+    expectNativeResultWasUsed(both.nativeReaddirs, both.tsReaddirs);
+    expectSameScan(both);
+    expect(both.native.find((mod) => mod.name === "junction-mod.pack")?.isSymbolicLink).toBe(true);
+    expect(both.native.some((mod) => mod.workshopId === "junction-folder")).toBe(false);
+  });
+
+  it("gives getMods and the TypeScript scanner the same mods for file symlinks", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable: getMods is the TypeScript scanner");
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const target = await write(path.join(root, "link-target.bin"), "outside-link-target");
+    await write(path.join(dataDir, "manifest.txt"), "");
+    await fs.mkdir(path.join(contentDir, "9"), { recursive: true });
+    await fs.mkdir(customDir, { recursive: true });
+    try {
+      await fs.symlink(target, path.join(dataDir, "data-link.pack"), "file");
+      await fs.symlink(target, path.join(contentDir, "9", "content-link.pack"), "file");
+      await fs.symlink(target, path.join(customDir, "custom-link.pack"), "file");
+    } catch (error) {
+      context.skip(`file symlink creation unavailable in this environment: ${String(error)}`);
+    }
+    const both = await scanBoth();
+    expectNativeResultWasUsed(both.nativeReaddirs, both.tsReaddirs);
+    expectSameScan(both);
+    expect(both.native.find((mod) => mod.name === "data-link.pack")?.isSymbolicLink).toBe(true);
+    expect(both.native.find((mod) => mod.name === "content-link.pack")?.isSymbolicLink).toBe(true);
+  });
+
+  /** Windows reparse points whose tag is not a name surrogate (the kind a cloud placeholder has), made with FSCTL_SET_REPARSE_POINT. */
+  const setReparseTag = async (targets: string[]) => {
+    const script = path.join(root, "set-reparse-tag.ps1");
+    await fs.writeFile(
+      script,
+      [
+        "Add-Type -TypeDefinition @'",
+        "using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles;",
+        "public static class ReparseTag {",
+        '  [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern SafeFileHandle CreateFileW(string n, uint a, uint s, IntPtr sa, uint d, uint f, IntPtr t);',
+        '  [DllImport("kernel32.dll", SetLastError=true)] static extern bool DeviceIoControl(SafeFileHandle h, uint c, byte[] i, uint il, IntPtr o, uint ol, out uint r, IntPtr ov);',
+        "  public static int Set(string path) {",
+        "    var h = CreateFileW(path, 0x40000000, 0, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);",
+        "    if (h.IsInvalid) return Marshal.GetLastWin32Error();",
+        "    var buffer = new byte[8]; BitConverter.GetBytes(0x80001234u).CopyTo(buffer, 0);",
+        "    uint returned; bool ok = DeviceIoControl(h, 0x900A4, buffer, 8, IntPtr.Zero, 0, out returned, IntPtr.Zero);",
+        "    int error = ok ? 0 : Marshal.GetLastWin32Error(); h.Dispose(); return error;",
+        "  }",
+        "}",
+        "'@",
+        "foreach ($p in ($env:WHMM_TEST_FILES -split '\\|')) { $r = [ReparseTag]::Set($p); if ($r -ne 0) { throw \"reparse tag failed ($r) for $p\" } }",
+      ].join("\n"),
+    );
+    execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], {
+      env: { ...process.env, WHMM_TEST_FILES: targets.join("|") },
+    });
+  };
+
+  it("gives getMods and the TypeScript scanner the same mods for reparse points without a name-surrogate tag", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable: getMods is the TypeScript scanner");
+    if (process.platform !== "win32") context.skip("reparse points are Windows only");
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await write(path.join(dataDir, "manifest.txt"), "");
+    const tagged = [
+      await write(path.join(dataDir, "rp-data.pack")),
+      await write(path.join(contentDir, "9", "rp-workshop.pack")),
+      await write(path.join(customDir, "rp-custom.pack")),
+      await write(path.join(customDir, "child", "rp-child.pack")),
+      path.join(contentDir, "rp-folder"),
+    ];
+    await write(path.join(dataDir, "plain.pack"));
+    await write(path.join(contentDir, "8", "plain.pack"));
+    await write(path.join(customDir, "plain.pack"));
+    await fs.mkdir(tagged[4]);
+    try {
+      await setReparseTag(tagged);
+      const both = await scanBoth();
+      expectNativeResultWasUsed(both.nativeReaddirs, both.tsReaddirs);
+      expectSameScan(both);
+      const names = both.native.map((mod) => mod.name);
+      expect(names).toEqual(expect.arrayContaining(["rp-data.pack", "rp-workshop.pack", "plain.pack"]));
+      expect(names).not.toContain("rp-custom.pack");
+      expect(names).not.toContain("rp-child.pack");
+      expect(both.native.some((mod) => mod.workshopId === "rp-folder")).toBe(false);
+    } finally {
+      await Promise.all(
+        tagged.map((target) => fs.rm(target, { force: true }).catch(() => fs.rmdir(target).catch(quiet))),
+      );
+    }
+  });
+
+  const simpleFixture = async () => {
+    await write(path.join(dataDir, "manifest.txt"), "vanilla.pack\n");
+    await write(path.join(dataDir, "data-mod.pack"));
+    await write(path.join(contentDir, "70", "workshop.pack"));
+    await write(path.join(customDir, "child", "custom.pack"));
+  };
+
+  it("falls back to the TypeScript scan with a logged error when the command fails", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    const failure = new Error("synthetic native failure");
+    scanMocks.modScan = async () => {
+      throw failure;
+    };
+    const both = await scanBoth();
+    expect(both.native).toStrictEqual(both.typeScript);
+    expect(both.nativeVanilla).toStrictEqual(both.tsVanilla);
+    expect(both.nativeReaddirs).toContain(dataDir);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(String(errors.mock.calls[0][0])).toContain("Native mod scan failed");
+    expect(errors.mock.calls[0][1]).toBe(failure);
+  });
+
+  it("falls back to the TypeScript scan with a logged error when the result is unsupported", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    scanMocks.modScan = async (_args, real) => ({
+      ...(await real()),
+      supported: false,
+      records: [],
+      vanillaPackNames: [],
+    });
+    const both = await scanBoth();
+    expect(both.native).toStrictEqual(both.typeScript);
+    expect(both.nativeVanilla).toStrictEqual(both.tsVanilla);
+    expect(both.nativeReaddirs).toContain(dataDir);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(String(errors.mock.calls[0][0])).toContain("cannot represent");
+  });
+
+  it("rejects like the TypeScript scan when a folder cannot be listed, after logging the native error", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    await fs.rm(contentDir, { recursive: true });
+    const typeScriptError = await modFunctions.getModsFromTypeScript(quiet).catch((error: Error) => error);
+    expect(typeScriptError).toBeInstanceOf(Error);
+    const nativeError = await modFunctions.getMods(quiet).catch((error: Error) => error);
+    expect((nativeError as Error).message).toBe((typeScriptError as Error).message);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(String(errors.mock.calls[0][0])).toContain("Native mod scan failed");
+  });
+
+  it("runs the TypeScript scan without logging or a native call when the addon is missing", async (context) => {
+    if (await addonAvailable()) context.skip("native addon available");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    const both = await scanBoth();
+    expect(both.native).toStrictEqual(both.typeScript);
+    expect(scanMocks.calls).toHaveLength(0);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it("drops only a mod that fails to build, without rescanning", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    const errors = vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    await write(path.join(contentDir, "88", "88_legacy.bin"));
+    await write(path.join(contentDir, "99", "last.pack"));
+    scanMocks.legacyFailures.add("88");
+    const readdirs = await readdirSpy();
+    const mods = await modFunctions.getMods(quiet);
+    expect(mods.map((mod) => mod.name).filter((name) => name !== "data-mod.pack")).toEqual(
+      expect.arrayContaining(["workshop.pack", "last.pack", "custom.pack"]),
+    );
+    expect(mods.some((mod) => mod.workshopId === "88")).toBe(false);
+    expect(scanMocks.calls).toHaveLength(1);
+    expect(readdirs).not.toContain(dataDir);
+    expect(readdirs).not.toContain(contentDir);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it("keeps Node's logs for Workshop folders that take the normal path", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    await simpleFixture();
+    await write(path.join(contentDir, "77", "77_legacy.bin"));
+    const nativeFs = await import("node:fs");
+    const originalStat = nativeFs.promises.stat.bind(nativeFs.promises);
+    vi.spyOn(nativeFs.promises, "stat").mockImplementation((async (file: string, ...args: unknown[]) => {
+      if (String(file) === path.join(contentDir, "77")) {
+        throw Object.assign(new Error("synthetic stat failure"), { code: "EACCES" });
+      }
+      return (originalStat as (...rest: unknown[]) => unknown)(file, ...args);
+    }) as unknown as typeof nativeFs.promises.stat);
+    const both = await scanBoth(() => fs.rm(path.join(contentDir, "77", "77.pack")));
+    expectNativeResultWasUsed(both.nativeReaddirs, both.tsReaddirs);
+    expectSameScan(both);
+    expect(both.nativeLogs.filter((message) => message.includes("synthetic stat failure"))).toHaveLength(1);
+    expect(both.native.some((mod) => mod.workshopId === "77")).toBe(true);
+  });
+
+  it("builds every mod from the game the scan started with when the game changes during the command", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const otherRoot = path.join(root, "other-game");
+    const other = {
+      gamePath: path.join(otherRoot, "game"),
+      dataFolder: path.join(otherRoot, "game", "data"),
+      contentFolder: path.join(otherRoot, "content"),
+      customModFolders: [{ id: "other-source", path: path.join(otherRoot, "custom") }],
+      modSourceOrder: ["data", "workshop", "other-source"],
+    };
+    await write(path.join(dataDir, "manifest.txt"), "");
+    await write(path.join(dataDir, "with-thumb.pack"));
+    await write(path.join(dataDir, "with-thumb.png"));
+    await write(path.join(dataDir, "other-thumb.pack"));
+    await write(path.join(other.dataFolder, "other-thumb.png"));
+    await write(path.join(contentDir, "70", "workshop.pack"));
+    await write(path.join(contentDir, "77", "77_legacy.bin"));
+    await write(path.join(other.contentFolder, "70", "other-workshop.pack"));
+    await write(path.join(other.contentFolder, "77", "other-legacy.pack"));
+    await write(path.join(customDir, "custom.pack"));
+    await write(path.join(other.customModFolders[0].path, "other-custom.pack"));
+    await writeSubscriptions("wh3", {});
+    scanMocks.modScan = async (_args, real) => {
+      const result = await real();
+      appData.currentGame = "rome2";
+      appData.gamesToGameFolderPaths.rome2 = other;
+      await writeSubscriptions("wh3", { "77": 111 });
+      await writeSubscriptions("rome2", { "77": 222 });
+      return result;
+    };
+    const mods = await modFunctions.getMods(quiet);
+    expect(scanMocks.calls).toHaveLength(1);
+    expect(appData.currentGame).toBe("rome2");
+    expect(mods.map((mod) => mod.name).sort()).toEqual(
+      ["77.pack", "custom.pack", "other-thumb.pack", "with-thumb.pack", "workshop.pack"].sort(),
+    );
+    for (const mod of mods) {
+      expect(mod.path.startsWith(otherRoot)).toBe(false);
+      expect(mod.modDirectory.startsWith(otherRoot)).toBe(false);
+      expect(mod.imgPath.startsWith(otherRoot)).toBe(false);
+    }
+    expect(mods.find((mod) => mod.name === "with-thumb.pack")?.imgPath).toBe(path.join(dataDir, "with-thumb.png"));
+    expect(mods.find((mod) => mod.name === "other-thumb.pack")?.imgPath).toBe("");
+    expect(mods.find((mod) => mod.name === "77.pack")?.subbedTime).toBe(111_000);
+    expect(mods.find((mod) => mod.name === "77.pack")?.path).toBe(path.join(contentDir, "77", "77.pack"));
+  });
+
+  /** wh3 is current; rome2 has its own manifest, data folder and vanilla pack. Returns the switch to rome2. */
+  const twoGameFixture = async () => {
+    const rome = path.join(root, "rome-game");
+    const romeData = path.join(rome, "data");
+    await write(path.join(dataDir, "manifest.txt"), "wh3-vanilla.pack\n");
+    await write(path.join(dataDir, "wh3-vanilla.pack"));
+    await write(path.join(dataDir, "wh3-mod.pack"));
+    await write(path.join(romeData, "manifest.txt"), "rome-vanilla.pack\n");
+    await write(path.join(romeData, "rome-vanilla.pack"));
+    await write(path.join(romeData, "rome-mod.pack"));
+    return () => {
+      appData.currentGame = "rome2";
+      appData.gamesToGameFolderPaths.rome2 = {
+        gamePath: rome,
+        dataFolder: romeData,
+        contentFolder: path.join(root, "rome-content"),
+        customModFolders: [],
+        modSourceOrder: ["data", "workshop"],
+      };
+    };
+  };
+  const expectNewGameDataOnly = (mods: Awaited<ReturnType<typeof modFunctions.getMods>>) => {
+    expect(mods.filter((mod) => mod.isInData).map((mod) => mod.name)).toEqual(["rome-mod.pack"]);
+    expect([...appData.allVanillaPackNames]).toEqual([
+      "rome-vanilla.pack",
+      "gaul.pack",
+      "blood_rome2.pack",
+      "punic.pack",
+    ]);
+  };
+
+  it("filters the data folder of the game the TypeScript scan reads with that game's manifest after a switch during the subscription lookup", async () => {
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const switchGame = await twoGameFixture();
+    scanMocks.onSteamLookup = switchGame;
+    expectNewGameDataOnly(await modFunctions.getModsFromTypeScript(quiet));
+  });
+
+  it("filters the data folder with the same game's manifest when a command error follows a game switch", async (context) => {
+    if (!(await addonAvailable())) context.skip("native addon unavailable");
+    vi.spyOn(console, "error").mockImplementation(quiet);
+    vi.spyOn(console, "log").mockImplementation(quiet);
+    const switchGame = await twoGameFixture();
+    scanMocks.modScan = async () => {
+      switchGame();
+      throw new Error("synthetic native failure");
+    };
+    expectNewGameDataOnly(await modFunctions.getMods(quiet));
   });
 });
