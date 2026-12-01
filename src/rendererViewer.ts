@@ -3,8 +3,6 @@ import "./index.css";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-material.css";
 
-import hash from "object-hash";
-
 import store from "./store";
 import { renderViewerWindow } from "./appViewer";
 import { setupRendererLogging } from "./rendererCommon";
@@ -16,16 +14,14 @@ import {
   setModdersPrefix,
   setPacksData,
   setRecentPackPaths,
-  setReferencesHash,
   setStartArgs,
   setDeletedPackFilePaths,
   setUnsavedPacksData,
   applySavedPackData,
   markViewerPackStale,
 } from "./appSlice";
-import { DBFieldName, DBFileName, DBVersion, Pack, PackedFile } from "./packFileTypes";
-import { dataFromBackend, doneRequests, packDataStore } from "./components/viewer/packDataStore";
-import { tableNameWithDBPrefix } from "./utility/packFileHelpers";
+import { DBFieldName, DBFileName, DBVersion, PackedFile } from "./packFileTypes";
+import { dataFromBackend } from "./components/viewer/packDataStore";
 
 configureFlowbite();
 setupRendererLogging();
@@ -96,49 +92,6 @@ window.api?.setDeletedPackFilePaths((event, packPath: string, deletedFilePaths: 
     }),
   );
 });
-
-window.api?.setPackDataStore((event, packPath: string, pack: Pack, tableReferenceRequests: TableReferenceRequest[]) => {
-  packDataStore[packPath] = pack;
-
-  doneRequests[packPath] = doneRequests[packPath] || [];
-  tableReferenceRequests
-    .filter(
-      (tableReferenceRequest) =>
-        !doneRequests[packPath].some(
-          (doneReq) => tableNameWithDBPrefix(tableReferenceRequest.tableName) == tableNameWithDBPrefix(doneReq),
-        ),
-    )
-    .forEach((tableReferenceRequest) => {
-      doneRequests[packPath].push(tableNameWithDBPrefix(tableReferenceRequest.tableName));
-    });
-
-  store.dispatch(setReferencesHash(hash(packDataStore[packPath].packedFiles.map((pf) => pf.name))));
-});
-
-window.api?.appendPackDataStore(
-  (event, packPath: string, packFilesToAppend: PackedFile[], tableReferenceRequests: TableReferenceRequest[]) => {
-    const pack = packDataStore[packPath];
-    if (!pack) return;
-
-    pack.packedFiles = pack.packedFiles
-      .filter((pF) => !packFilesToAppend.some((pFPlus) => pFPlus.name == pF.name))
-      .concat(packFilesToAppend);
-
-    doneRequests[packPath] = doneRequests[packPath] || [];
-    tableReferenceRequests
-      .filter(
-        (tableReferenceRequest) =>
-          !doneRequests[packPath].some(
-            (doneReq) => tableNameWithDBPrefix(tableReferenceRequest.tableName) == tableNameWithDBPrefix(doneReq),
-          ),
-      )
-      .forEach((tableReferenceRequest) => {
-        doneRequests[packPath].push(tableNameWithDBPrefix(tableReferenceRequest.tableName));
-      });
-
-    store.dispatch(setReferencesHash(hash(packDataStore[packPath].packedFiles.map((pf) => pf.name))));
-  },
-);
 
 window.api?.setDBNameToDBVersions(
   (

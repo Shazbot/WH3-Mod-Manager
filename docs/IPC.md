@@ -126,8 +126,8 @@ Legend:
 ### Pack viewer: reading
 
 - **I** `reloadPackForViewer`, `getVanillaPackFileTree`, `searchVanillaPackFiles`, `getPackFilesList`, `getViewerPackCatalog`, `readFileFromPack`, `getDBNameToDBVersions`, `getDefaultTableVersions`
-- **S** `requestOpenModInViewer`, `viewerIsReady`, `viewerClosedPack`, `setViewerActivePack`, `getPackData`, `getPackDataWithLocs`, `getTableReferences`
-- **E** `openModInViewer`, `viewerPackChangedOnDisk`, `setPacksData`, `setPacksDataRead`, `setPackDataStore`, `appendPackDataStore`, `setDBNameToDBVersions`, `vanillaDbCacheBuildProgress`
+- **S** `requestOpenModInViewer`, `viewerIsReady`, `viewerClosedPack`, `setViewerActivePack`, `getPackData`, `getPackDataWithLocs`
+- **E** `openModInViewer`, `viewerPackChangedOnDisk`, `setPacksData`, `setPacksDataRead`, `setDBNameToDBVersions`, `vanillaDbCacheBuildProgress`
 
 Native disk views travel as JSON text inside `setPacksData` and in the `packData` field of `reloadPackForViewer`. Preload decodes them into the existing `PackViewData` contract, including table preamble bytes and the optional `readOnly` and `parseError` fields.
 
@@ -174,6 +174,7 @@ The smaller incremental `db_clone_*` commands were retired in S4d-17, and `db_cl
 ### Skills and tech trees
 
 - **I** `prefetchSkillsForSubtype` and `getSkillsEditorData` (since S3b-1 they answer the backend's **JSON text**, never parsed in main; the preload wrappers parse it, so `window.api` still returns the objects), `saveSkillsPack`, `saveSkillsChanges`, `getTechnologyNodeSets`, `getTechnologyTree`, `getTechnologyModelKey`, `getTechnologyCatalog` (since S3b-2 the three technology reads answer the backend's **JSON text**, never parsed in main, and the preload wrappers parse it; the tree no longer carries `allTechnologies` / `allTechnologyIcons` / `allEffects`, `getTechnologyCatalog` answers them once per model), `saveTechnologyPack`, `saveTechnologyChanges`
+- The four saves generate files in main and atomically replace the destination through Rust. Successful Technology writes invalidate the Technology model.
 - **S** `requestOpenSkillsWindow`, `skillsAreReady`, `requestSkillsData`, `getSkillsForSubtype`, `setSkillsSelection`, `createNewSkillTree`, `setSkillsViewOptions`, `requestOpenTechTreesWindow`, `techTreesAreReady`
 - **E** `setSkillsData` (the payload is the JSON text of the tree since S3b-1; `window.api.setSkillsData` parses it in the preload, `appData.queuedSkillsData` holds the text), `setSkillsViewOptions`
 

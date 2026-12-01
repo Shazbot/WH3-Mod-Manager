@@ -155,7 +155,7 @@ import { readAppConfig, setStartingConfig, writeAppConfig } from "./appConfigFun
 import { applyConfigSavePayloadToAppData } from "./config/applyConfigSavePayload";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
-import { packDataStore } from "./components/viewer/packDataStore";
+import { writeGeneratedPack } from "./backend/generatedPack";
 import i18n from "./configs/i18next.config";
 import { buildDBIndirectReferences, buildDBReferenceTree } from "./DBClone";
 import { getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
@@ -211,7 +211,6 @@ import {
 } from "./packsDataLoader";
 import {
   addFakeUpdate,
-  amendSchemaField,
   chunkSchemaIntoRows,
   prepareLaunchOverwritePacks,
   getDBVersion,
@@ -6853,7 +6852,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       for (const pf of packFiles) {
         console.log(`  ${pf.name}: ${pf.file_size} bytes`);
       }
-      await writePack(packFiles, packPath);
+      await writeGeneratedPack(packFiles, packPath);
       console.log("Skills pack written successfully");
       return { success: true, packPath, packName: finalPackName };
     } catch (err: any) {
@@ -7164,7 +7163,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       for (const pf of packFiles) {
         console.log(`  ${pf.name}: ${pf.file_size} bytes`);
       }
-      await writePack(packFiles, packPath);
+      await writeGeneratedPack(packFiles, packPath);
       console.log("Changes pack written successfully");
       return { success: true, packPath, packName: finalPackName };
     } catch (err: any) {
@@ -7807,7 +7806,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         packFiles.push({ name: `text\\db\\${tableName}.loc`, file_size: buffer.length, buffer });
       }
       if (packFiles.length < 1) return { success: false, error: "No technology data to save" };
-      await writePack(packFiles, packPath);
+      await writeGeneratedPack(packFiles, packPath);
       invalidateTechnologyData();
       return {
         success: true,
@@ -8323,7 +8322,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         packFiles.push({ name: `text\\db\\${tableName}.loc`, file_size: buffer.length, buffer });
       }
       if (packFiles.length < 1) return { success: false, error: "No technology changes detected" };
-      await writePack(packFiles, packPath);
+      await writeGeneratedPack(packFiles, packPath);
       invalidateTechnologyData();
       return {
         success: true,
@@ -9966,74 +9965,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const cancelState = dbDuplicationCancelStateByWebContentsId.get(event.sender.id);
     if (cancelState) cancelState.canceled = true;
   });
-  ipcMain.on(
-    "getTableReferences",
-    async (event, packPath: string, tableReferenceRequests: TableReferenceRequest[], withPack: boolean) => {
-      console.log("ON getTableReferences, with pack:", withPack);
-      console.log("to read:", tableReferenceRequests);
-      const newPack = await readPack(packPath, {
-        tablesToRead: tableReferenceRequests.map(
-          (req) => (req.tableName.startsWith("db") && req.tableName) || `db\\${req.tableName}`,
-        ),
-      });
-      // console.log(
-      //   "after getting refs1",
-      //   newPack.packedFiles.filter((packedFile) => packedFile.schemaFields).map((pf) => pf.name)
-      // );
-      if (!packDataStore[packPath]) {
-        packDataStore[packPath] = newPack;
-      } else {
-        const existingPack = packDataStore[packPath];
-        newPack.packedFiles
-          .filter((packedFile) => packedFile.schemaFields)
-          .forEach((newPackedFile) => {
-            const index = existingPack.packedFiles.findIndex(
-              (existingPackedFile) => existingPackedFile.name == newPackedFile.name,
-            );
-            if (index != -1) {
-              existingPack.packedFiles.splice(index, 1);
-            }
-            existingPack.packedFiles.push(newPackedFile);
-          });
-        // console.log(
-        //   "after getting refs2",
-        //   newPack.packedFiles.filter((packedFile) => packedFile.schemaFields).map((pf) => pf.name)
-        // );
-      }
-      packDataStore[packPath].packedFiles
-        .filter((pF) => pF.schemaFields)
-        .forEach((pF) => {
-          const dbVersion = getDBVersion(pF);
-          if (!dbVersion) {
-            return;
-          }
-          if (pF.schemaFields) {
-            pF.schemaFields = amendSchemaField(pF.schemaFields, dbVersion);
-            pF.tableSchema = dbVersion;
-          }
-        });
-      // console.log("packDataStore in INDEX", packDataStore);
-      if (withPack)
-        windows.viewerWindow?.webContents.send(
-          "setPackDataStore",
-          packPath,
-          packDataStore[packPath],
-          tableReferenceRequests,
-        );
-      else {
-        const onlyAskedForPFs = newPack.packedFiles
-          .filter((pF) => pF.schemaFields)
-          .map((pF) => packDataStore[packPath].packedFiles.find((amendedPF) => amendedPF.name == pF.name))
-          .filter((pF) => pF);
-        windows.viewerWindow?.webContents.send(
-          "appendPackDataStore",
-          packPath,
-          onlyAskedForPFs,
-          tableReferenceRequests,
-        );
-      }
-    },
-  );
   ipcMain.handle(
     "buildDBReferenceTree",
     async (

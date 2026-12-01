@@ -29,18 +29,6 @@ vi.mock("node:crypto", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:crypto")>()),
   randomInt: () => state.nextInt++,
 }));
-// The files a save hands to `writePack` are captured (and still written).
-vi.mock("../../src/packFileSerializer", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../src/packFileSerializer")>();
-  return {
-    ...original,
-    writePack: async (files: Array<{ name: string; buffer?: Buffer }>, packPath: string, ...rest: unknown[]) => {
-      state.written.push({ packPath, files: files.map((file) => ({ name: file.name, buffer: file.buffer })) });
-      return (original.writePack as (...args: unknown[]) => unknown)(files, packPath, ...rest);
-    },
-  };
-});
-
 vi.mock("electron", () => {
   const stub = (): unknown =>
     new Proxy(function () {}, {
@@ -249,7 +237,7 @@ const writtenSummary = (from: number) =>
   }));
 
 /** `saveTechnologyChanges` and `saveTechnologyPack` against the loaded model, in a fresh pack folder. */
-const saves = async (loaded: Loaded, mods: Mod[], outDir: string) => {
+const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: () => number) => {
   loaded.appData.enabledMods = mods;
   fs.mkdirSync(outDir, { recursive: true });
   state.nextInt = 1000;
@@ -260,6 +248,32 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string) => {
       written: writtenSummary(from),
     };
   };
+  const save = async (channel: string, input: { packDirectory: string; packName: string; [key: string]: unknown }) => {
+    await loaded.call("getTechnologyModelKey");
+    const builds = countBuilds();
+    const random = state.nextInt;
+    const writes = state.written.length;
+    const missing = path.join(outDir, "missing");
+    await expect(loaded.call(channel, { ...input, packDirectory: missing })).resolves.toEqual({
+      success: false,
+      error: expect.stringMatching(/Pack save failed/),
+    });
+    expect(fs.existsSync(missing)).toBe(false);
+    await loaded.call("getTechnologyModelKey");
+    expect(countBuilds()).toBe(builds);
+    state.nextInt = random;
+    state.written.length = writes;
+
+    const result = await loaded.call(channel, input);
+    expect(result).toMatchObject({
+      success: true,
+      packName: input.packName + ".pack",
+      packPath: path.join(outDir, input.packName + ".pack"),
+    });
+    await loaded.call("getTechnologyModelKey");
+    expect(countBuilds()).toBe(builds + 1);
+    return result;
+  };
   const effects = [
     { effectKey: "e_atk", localizedKey: "Strike", value: "5" },
     { effectKey: "e_modonly", localizedKey: "m", value: "-2" },
@@ -268,7 +282,7 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string) => {
   let from = state.written.length;
   note(
     "changes",
-    await loaded.call("saveTechnologyChanges", {
+    await save("saveTechnologyChanges", {
       setKey: "set_a",
       packName: "tech_changes",
       packDirectory: outDir,
@@ -383,7 +397,7 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string) => {
   };
   note(
     "cloneSet",
-    await loaded.call("saveTechnologyPack", {
+    await save("saveTechnologyPack", {
       ...wholeTree,
       setKey: "set_a",
       technologyNodeSetOverride: "set_clone",
@@ -465,7 +479,32 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
     // saves, then a read on the same process: the save dropped the model, the rebuilt one answers the same
     for (const name of ["userdata-saves", "userdata-saves2"]) fs.mkdirSync(path.join(ROOT, name), { recursive: true });
     const savesLoaded = await loadFresh(path.join(ROOT, "userdata-saves"), world.dataFolder);
-    results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"));
+    const main = await import("../../src/backend/main");
+    const createCommands = main.createMainCommands;
+    let builds = 0;
+    const spy = vi.spyOn(main, "createMainCommands").mockImplementation(() => {
+      const commands = createCommands();
+      return {
+        ...commands,
+        techBuild: (...args) => {
+          builds++;
+          return commands.techBuild(...args);
+        },
+      };
+    });
+    const generated = await import("../../src/backend/generatedPack");
+    const write = generated.writeGeneratedPack;
+    const writeSpy = vi.spyOn(generated, "writeGeneratedPack").mockImplementation(async (...args) => {
+      const [files, packPath] = args;
+      state.written.push({ packPath, files: files.map((file) => ({ name: file.name, buffer: file.buffer })) });
+      return write(...args);
+    });
+    try {
+      results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"), () => builds);
+    } finally {
+      writeSpy.mockRestore();
+      spy.mockRestore();
+    }
     const readBefore = await reads(await loadFresh(path.join(ROOT, "userdata-saves2"), world.dataFolder), [a, b]);
     expect(await reads(savesLoaded, [a, b]), "after the saves").toEqual(readBefore);
     fs.rmSync(ROOT, { recursive: true, force: true });

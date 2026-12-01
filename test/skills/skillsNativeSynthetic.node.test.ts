@@ -219,6 +219,49 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
     resetNativeBindingForTests();
   });
 
+  it("writes both Skills save variants and reports destination failures", async () => {
+    const world = await makeWorld();
+    const userData = path.join(ROOT, "userdata-save");
+    fs.mkdirSync(userData, { recursive: true });
+    const loaded = await loadFresh(userData, world.dataFolder);
+    loaded.appData.enabledMods = [];
+    loaded.send("requestSkillsData", []);
+    await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.queuedSkillsData, "skills data");
+
+    try {
+      const common = { subtype: "st1", subtypeIndex: 0, edges: [], generationTimestamp: "123" };
+      const cases = [
+        ["saveSkillsPack", { ...common, nodes: [] }],
+        [
+          "saveSkillsChanges",
+          {
+            ...common,
+            overrideNodes: [{ originalNodeKey: "node", characterSkillKey: "skill", tier: 0, indent: 0 }],
+            newNodes: [],
+            replacedNodes: [],
+            deletedNodeKeys: [],
+          },
+        ],
+      ] as const;
+      for (const [channel, data] of cases) {
+        const packName = channel + ".pack";
+        const packPath = path.join(ROOT, packName);
+        await expect(
+          loaded.call(channel, { ...data, packName, packDirectory: path.join(ROOT, "missing") }),
+        ).resolves.toEqual({ success: false, error: expect.stringMatching(/Pack save failed/) });
+        expect(fs.existsSync(path.join(ROOT, "missing"))).toBe(false);
+        await expect(loaded.call(channel, { ...data, packName, packDirectory: ROOT })).resolves.toEqual({
+          success: true,
+          packName,
+          packPath,
+        });
+        expect(fs.readFileSync(packPath).subarray(0, 4).toString()).toBe("PFH5");
+      }
+    } finally {
+      fs.rmSync(ROOT, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("builds the frozen answers", async () => {
     const world = await makeWorld();
     const [a, b, c] = world.mods.map(toMod);

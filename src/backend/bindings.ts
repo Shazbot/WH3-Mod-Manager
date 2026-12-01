@@ -1155,6 +1155,11 @@ export type FileToFileReference = {
 	packFileName: string,
 };
 
+export type GeneratedPackFile = {
+	name: string,
+	bytesBase64: string,
+};
+
 export type GlobalSearchArgs = {
 	/**  Echoed on every event and in the response, so a stale run can be ignored. */
 	searchId: string,
@@ -1474,6 +1479,12 @@ export type PackWriteCommittedFlowResult = {
 	savedPath: string,
 	flowName: string,
 	alreadyExists: boolean,
+};
+
+export type PackWriteGeneratedArgs = {
+	path: string,
+	game: string,
+	files: GeneratedPackFile[],
 };
 
 /**
@@ -2961,6 +2972,7 @@ export const COMMAND_NAMES = [
   "pack_staging",
   "pack_view",
   "pack_write_committed_flow",
+  "pack_write_generated",
   "skills_build",
   "skills_editor_data",
   "skills_query",
@@ -3035,6 +3047,7 @@ export interface Commands {
   packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
+  packWriteGenerated(args: PackWriteGeneratedArgs, requestId?: string): Promise<PackCreateEmptyResult>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
@@ -3141,6 +3154,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_view", JSON.stringify(args), requestId)) as PackViewJson,
   packWriteCommittedFlow: async (args, requestId) =>
     JSON.parse(await transport("pack_write_committed_flow", JSON.stringify(args), requestId)) as PackWriteCommittedFlowResult,
+  packWriteGenerated: async (args, requestId) =>
+    JSON.parse(await transport("pack_write_generated", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
   skillsBuild: async (args, requestId) =>
     JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
   skillsEditorData: async (args, requestId) =>

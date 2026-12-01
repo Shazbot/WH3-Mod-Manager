@@ -28,6 +28,7 @@ pub enum WriteData {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackWriteEntry {
     pub name: String,
+    name_sort_key: Option<Vec<u16>>,
     pub is_compressed: bool,
     pub file_name_hash: Option<u32>,
     pub data: WriteData,
@@ -35,7 +36,14 @@ pub struct PackWriteEntry {
 
 impl PackWriteEntry {
     pub fn buffer(name: impl Into<String>, bytes: Vec<u8>, is_compressed: bool) -> Self {
-        Self { name: name.into(), is_compressed, file_name_hash: None, data: WriteData::Buffer(bytes) }
+        Self { name: name.into(), name_sort_key: None, is_compressed, file_name_hash: None, data: WriteData::Buffer(bytes) }
+    }
+
+    /// JavaScript orders names by their original UTF-16 units, before replacing lone surrogates for UTF-8 output.
+    pub fn generated_buffer(name: Vec<u16>, bytes: Vec<u8>) -> Self {
+        let mut entry = Self::buffer(String::from_utf16_lossy(&name), bytes, false);
+        entry.name_sort_key = Some(name);
+        entry
     }
 
     /// `packEntryAsSource`.
@@ -43,6 +51,7 @@ impl PackWriteEntry {
         let e = &index.entries[i];
         Self {
             name: e.name.clone(),
+            name_sort_key: None,
             is_compressed: e.is_compressed,
             file_name_hash: e.file_name_hash,
             data: WriteData::Source { path: index.path.clone(), start_pos: e.start_pos, file_size: u64::from(e.file_size) },
@@ -489,7 +498,14 @@ fn write_new_pack(
     dependency_packs: &[String],
     pack_type: PackType,
 ) -> Result<(), PackError> {
-    files.sort_by(|a, b| compare_packed_file_names(&a.name, &b.name));
+    files.sort_by(|a, b| {
+        match (&a.name_sort_key, &b.name_sort_key) {
+            (None, None) => compare_packed_file_names(&a.name, &b.name),
+            (Some(a), Some(b)) => a.cmp(b),
+            (Some(key), None) => key.iter().copied().cmp(b.name.encode_utf16()),
+            (None, Some(key)) => a.name.encode_utf16().cmp(key.iter().copied()),
+        }
+    });
     let metadata = PackWriteMetadata {
         game,
         byte_mask: pack_type.byte_mask(),
@@ -715,6 +731,7 @@ mod tests {
         assert_eq!(msg(write_raw_pack(&out, &[], &raw)), format!("Invalid pack {out}: dependency index is not null terminated"));
         let src = PackWriteEntry {
             name: "s".into(),
+            name_sort_key: None,
             is_compressed: false,
             file_name_hash: None,
             data: WriteData::Source { path: d.file("missing.pack"), start_pos: 0, file_size: 3 },

@@ -213,17 +213,6 @@ declare global {
     row: number;
   }
 
-  interface TableReferenceRequest {
-    key: string;
-    tableName: string;
-    tableColumnName: string;
-  }
-
-  interface SetPackDataStorePayload {
-    packPath: string;
-    pack: Pack;
-  }
-
   interface SetUnsavedPacksDataPayload {
     packPath: string;
     unsavedFileData: PackedFile[];

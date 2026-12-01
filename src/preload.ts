@@ -1,6 +1,6 @@
 import { ipcRenderer, webUtils } from "electron";
 import type { VisualsUnitPartsInfo } from "./visuals/unitParts";
-import { DBFieldName, DBFileName, DBVersion, Pack, PackCollisions, PackedFile } from "./packFileTypes";
+import { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } from "./packFileTypes";
 import { GameFolderPaths } from "./appData";
 import { SupportedGames } from "./supportedGames";
 import debounce from "just-debounce-it";
@@ -596,24 +596,6 @@ const api = {
   },
   terminateGame: () => ipcRenderer.send("terminateGame"),
 
-  setPackDataStore: (
-    callback: (
-      event: Electron.IpcRendererEvent,
-      packPath: string,
-      pack: Pack,
-      tableReferenceRequests: TableReferenceRequest[],
-    ) => void,
-  ) => ipcRenderer.on("setPackDataStore", callback),
-  appendPackDataStore: (
-    callback: (
-      event: Electron.IpcRendererEvent,
-      packPath: string,
-      packFilesToAppend: PackedFile[],
-      tableReferenceRequests: TableReferenceRequest[],
-    ) => void,
-  ) => ipcRenderer.on("appendPackDataStore", callback),
-  getTableReferences: (packPath: string, tableReferenceRequests: TableReferenceRequest[], withPack: boolean) =>
-    ipcRenderer.send("getTableReferences", packPath, tableReferenceRequests, withPack),
   setDBNameToDBVersions: (
     callback: (
       event: Electron.IpcRendererEvent,

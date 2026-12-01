@@ -273,6 +273,7 @@ struct Staging {
     upserts: Vec<StagedFile>,
     deleted: Vec<String>,
     source_stamp: Option<Stamp>,
+    source_replaced: bool,
 }
 
 #[derive(Clone)]
@@ -1612,6 +1613,7 @@ pub async fn pack_stage(ctx: CommandContext, args: PackStageArgs) -> Result<Stag
         }
         if next.upserts.is_empty() && next.deleted.is_empty() {
             next.source_stamp = None;
+            next.source_replaced = false;
         }
         state.staging = next;
         Ok(staged_state(&state.staging))
@@ -1719,6 +1721,71 @@ pub async fn pack_create_empty(ctx: CommandContext, args: PackCreateEmptyArgs) -
             false,
             || Ok(()),
         ).map_err(writer_error)?;
+        Ok(PackCreateEmptyResult { saved_path: path })
+    }).await?
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneratedPackFile {
+    #[specta(type = String)]
+    name: JsTextOwned,
+    bytes_base64: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackWriteGeneratedArgs {
+    path: String,
+    game: String,
+    files: Vec<GeneratedPackFile>,
+}
+
+/// Publishes a complete generated pack without discarding pending viewer edits.
+#[specta::specta]
+pub async fn pack_write_generated(ctx: CommandContext, args: PackWriteGeneratedArgs) -> Result<PackCreateEmptyResult, CommandError> {
+    let game = game_of(&args.game)?;
+    let backend = ctx.backend().clone();
+    backend.clone().spawn_cpu(move || {
+        let path = args.path;
+        let mut entries = Vec::with_capacity(args.files.len());
+        for file in args.files {
+            let name = &file.name.0;
+            let file_error = |message: &str| {
+                CommandError::invalid_args(format!("{}: {message}", String::from_utf16_lossy(name)))
+            };
+            if name.is_empty() || name.contains(&0) {
+                return Err(file_error("Invalid packed filename"));
+            }
+            let bytes = whmm_core::db::base64_decode(&file.bytes_base64)
+                .map_err(|error| file_error(&error.to_string()))?;
+            if base64(&bytes) != file.bytes_base64 {
+                return Err(file_error("Invalid base64 value"));
+            }
+            if bytes.len() > i32::MAX as usize {
+                return Err(file_error("Packed file exceeds the size limit"));
+            }
+            entries.push(whmm_core::pack_write::PackWriteEntry::generated_buffer(file.name.0, bytes));
+        }
+        let packs = &backend.shared.packs;
+        let slot = packs.slot(&path)?;
+        let _saving = packs.save_gate.lock().map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+        let operation = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?.operation.clone();
+        let _operation = operation.lock().map_err(|_| CommandError::internal("pack operation poisoned"))?;
+        let mut state = slot.lock().map_err(|_| CommandError::internal("pack slot poisoned"))?;
+        whmm_core::pack_write::write_pack_gui_as(
+            &path,
+            game,
+            entries,
+            None,
+            &whmm_core::pack_write::RewriteOptions::default(),
+            true,
+            || Ok(()),
+        ).map_err(writer_error)?;
+        state.reader = Arc::default();
+        state.staging.source_replaced = !state.staging.upserts.is_empty() || !state.staging.deleted.is_empty();
+        drop(state);
+        packs.forget_empty_slot(&path, &slot);
         Ok(PackCreateEmptyResult { saved_path: path })
     }).await?
 }
@@ -1832,7 +1899,7 @@ pub async fn pack_save(ctx: CommandContext, args: PackSaveArgs) -> Result<PackSa
         if no_edits && !save_as {
             return Err(CommandError::invalid_args("No unsaved files found for this pack"));
         }
-        if staging.source_stamp.is_some_and(|stamp| stamp_of(&args.path).ok() != Some(stamp)) {
+        if staging.source_replaced || staging.source_stamp.is_some_and(|stamp| stamp_of(&args.path).ok() != Some(stamp)) {
             return Err(writer_error(whmm_core::pack_write::PackSaveError::SourceChanged));
         }
         let reader = if source_is_memory { None } else { Some(backend.shared.packs.open_slot(&args.path, game, &source_slot)?) };
@@ -1893,7 +1960,7 @@ pub async fn pack_invalidate(ctx: CommandContext, args: PackPathArgs) -> Result<
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_create_empty, pack_write_committed_flow, pack_close, pack_invalidate]
+    collect_commands![pack_open, pack_view, pack_files_list, pack_read_file, pack_rows_for_save, pack_stage, pack_staging, pack_discard, pack_save, pack_create_empty, pack_write_generated, pack_write_committed_flow, pack_close, pack_invalidate]
 }
 
 #[cfg(test)]
@@ -2210,6 +2277,61 @@ pub(crate) mod tests {
         assert_eq!(loc[0], json!({"key": "k1", "text": "one", "tooltip": "0"}));
         let no_locs = call(&b, "pack_rows_for_save", json!({"path": pack, "game": "wh3", "schemaPath": schema, "tables": ["things_tables"], "includeLocs": false})).await.unwrap();
         assert!(no_locs["rowsByTable"].get("__loc__").is_none());
+    }
+
+    #[tokio::test]
+    async fn generated_write_reopens_same_stamp_and_keeps_staging_conflicted() {
+        let dir = temp_dir("generated-write");
+        let target = dir.join("generated.pack");
+        let path = target.to_string_lossy().into_owned();
+        let b = backend();
+        let generated = |bytes: &str| json!({"path": path, "game": "wh3", "files": [{"name": "a.txt", "bytesBase64": bytes}]});
+        let read = json!({"path": path, "game": "wh3", "fileName": "a.txt", "wantBytes": true});
+        call(&b, "pack_write_generated", generated("b2xk")).await.unwrap();
+        let stamp = stamp_of(&path).unwrap();
+        assert_eq!(call(&b, "pack_read_file", read.clone()).await.unwrap()["bytesBase64"], "b2xk");
+        call(&b, "pack_stage", json!({"path": path, "game": "wh3", "operations": [
+            {"kind": "upsertText", "name": "pending.txt", "text": "pending"}
+        ]})).await.unwrap();
+        let staging = call(&b, "pack_staging", json!({"path": path})).await.unwrap();
+        let old_bytes = std::fs::read(&target).unwrap();
+        let old_reader = b.shared.packs.open(&path, PackGame::Wh3).unwrap();
+        for bad_file in [
+            json!({"name": "bad.txt", "bytesBase64": "YQ==junk"}),
+            json!({"name": "bad.txt", "bytesBase64": "YQ!"}),
+            json!({"name": "bad.txt"}),
+        ] {
+            let args = json!({"path": path, "game": "wh3", "files": [
+                {"name": "ok.txt", "bytesBase64": ""}, bad_file
+            ]});
+            assert_eq!(call(&b, "pack_write_generated", args).await.unwrap_err().code, "INVALID_ARGS");
+        }
+        let missing = dir.join("missing").join("output.pack");
+        assert!(call(&b, "pack_write_generated", json!({"path": missing, "game": "wh3", "files": []})).await.is_err());
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(&target).unwrap();
+            assert_eq!(call(&b, "pack_write_generated", generated("bmV3")).await.unwrap_err().code, "PACK_TARGET_LOCKED");
+        }
+        assert_eq!(std::fs::read(&target).unwrap(), old_bytes);
+        assert!(Arc::ptr_eq(&old_reader, &b.shared.packs.open(&path, PackGame::Wh3).unwrap()));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        assert_eq!(call(&b, "pack_staging", json!({"path": path})).await.unwrap(), staging);
+
+        call(&b, "pack_write_generated", generated("bmV3")).await.unwrap();
+        std::fs::OpenOptions::new().write(true).open(&target).unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(stamp.1.unwrap())).unwrap();
+        assert_eq!(stamp_of(&path).unwrap(), stamp);
+        assert_eq!(call(&b, "pack_read_file", read).await.unwrap()["bytesBase64"], "bmV3");
+        assert_eq!(call(&b, "pack_staging", json!({"path": path})).await.unwrap(), staging);
+        assert_eq!(call(&b, "pack_save", json!({"path": path, "game": "wh3"})).await.unwrap_err().code, "PACK_SOURCE_CHANGED");
+        call(&b, "pack_discard", json!({"path": path})).await.unwrap();
+        call(&b, "pack_stage", json!({"path": path, "game": "wh3", "operations": [
+            {"kind": "upsertText", "name": "pending.txt", "text": "fresh"}
+        ]})).await.unwrap();
+        call(&b, "pack_save", json!({"path": path, "game": "wh3"})).await.unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]

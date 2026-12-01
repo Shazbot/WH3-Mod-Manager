@@ -190,6 +190,7 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
       let enteredFirstQuery!: () => void;
       const started = new Promise<void>((resolve) => (enteredFirstQuery = resolve));
       const command = vi.fn(async (name: string, args: string) => {
+        if (name === "pack_write_generated") return JSON.stringify({ savedPath: JSON.parse(args).path });
         if (name === "skills_build") {
           currentModel = ++buildCount;
           return JSON.stringify({
@@ -287,6 +288,7 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
     async ({ code, queried, dropsModel }) => {
       const kinds: string[] = [];
       const command = vi.fn(async (name: string, args: string) => {
+        if (name === "pack_write_generated") return JSON.stringify({ savedPath: JSON.parse(args).path });
         if (name === "skills_build") {
           return JSON.stringify({
             signature: "model",

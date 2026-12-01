@@ -1,7 +1,6 @@
 import { DBFieldName, DBFileName, DBVersion, Pack } from "@/src/packFileTypes";
 
 export const packDataStore = {} as Record<string, Pack>;
-export const doneRequests = {} as Record<string, string[]>;
 export const dataFromBackend = { DBNameToDBVersions: {}, DBFieldsThatReference: {} } as {
   DBNameToDBVersions: Record<string, DBVersion[]>;
   DBFieldsThatReference: Record<DBFileName, Record<DBFieldName, string[]>>;
@@ -11,5 +10,4 @@ export const dataFromBackend = { DBNameToDBVersions: {}, DBFieldsThatReference: 
 
 export const clearPackDataStoreForPack = (packPath: string): void => {
   delete packDataStore[packPath];
-  delete doneRequests[packPath];
 };

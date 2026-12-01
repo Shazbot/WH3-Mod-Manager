@@ -28,7 +28,6 @@ import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/option
 import equal from "fast-deep-equal";
 import { format } from "date-fns";
 import { SupportedGames, vanillaPackNames } from "./supportedGames";
-import { packDataStore } from "./components/viewer/packDataStore";
 import { getUsedModImport } from "./usedMods";
 import { isSupportedLanguage } from "./utility/sharedHelpers";
 import { isWorkshopMod, resolveModsBySourcePriority } from "./modSources";
@@ -2185,12 +2184,6 @@ const appSlice = createSlice({
     setDeepCloneTarget: (state: AppState, action: PayloadAction<DeepCloneTarget | undefined>) => {
       state.deepCloneTarget = action.payload;
     },
-    setReferencesHash: (state: AppState, action: PayloadAction<string>) => {
-      state.referencesHash = action.payload;
-    },
-    setPackDataStore: (state: AppState, action: PayloadAction<SetPackDataStorePayload>) => {
-      packDataStore[action.payload.packPath] = action.payload.pack;
-    },
     setUserFlowOptions: (
       state: AppState,
       action: PayloadAction<{ packName: string; flowFileName: string; values: UserFlowOptionValues }>,
@@ -2379,8 +2372,6 @@ export const {
 
   // for DB viewer
   setDeepCloneTarget,
-  setPackDataStore,
-  setReferencesHash,
 
   // for skills
   setSkillNodeLevel,
