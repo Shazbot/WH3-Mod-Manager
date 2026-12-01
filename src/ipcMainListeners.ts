@@ -1289,6 +1289,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   };
   /** A query and the icon read after it run together, so one query never reads the icons another one found. */
   let skillsModelChain: Promise<unknown> = Promise.resolve();
+  const dropGoneSkillsHandle = (handle: NonNullable<typeof appData.skillsData>) => {
+    if (appData.skillsData === handle) {
+      appData.skillsData = undefined;
+      appData.lastSkillsDataSignature = undefined;
+    }
+  };
   const runSkillsModelCall = <T>(call: (handle: NonNullable<typeof appData.skillsData>) => Promise<T>) => {
     const run = skillsModelChain.then(async (): Promise<T | undefined> => {
       const handle = appData.skillsData;
@@ -1297,10 +1303,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         return await call(handle);
       } catch (error) {
         if (isSkillsModelGone(error)) {
-          if (appData.skillsData === handle) {
-            appData.skillsData = undefined;
-            appData.lastSkillsDataSignature = undefined;
-          }
+          dropGoneSkillsHandle(handle);
           return undefined;
         }
         if (backendErrorCode(error) === "INVALID_ARGS") return undefined;
@@ -6539,10 +6542,33 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const defaultModdersPrefix = normalizeGeneratedPrefix(appData.moddersPrefix);
       const kp = defaultModdersPrefix || "custom";
       const setSuffix = buildDefaultSkillSetSuffix(subtype);
-      const currentSetCampaignKey =
-        (await runSkillsModelCall((handle) => querySkills(handle, { kind: "setInfo", subtype, subtypeIndex })))
-          ?.campaignKey || "";
-      const usedKeysQuery = await runSkillsModelCall((handle) => querySkills(handle, { kind: "usedKeys" }));
+      // One save reads one model: all three queries run in one model call. As before, a query the model
+      // rejects (INVALID_ARGS) gives undefined for that query alone, and a lost model gives undefined for
+      // it and every later query (the handle is dropped, exactly as a separate call would have found it).
+      const savedModelReads = await runSkillsModelCall(async (handle) => {
+        let gone = false;
+        const read = async (query: Omit<SkillsQueryArgs, "signature">) => {
+          if (gone) return undefined;
+          try {
+            return await querySkills(handle, query);
+          } catch (error) {
+            if (isSkillsModelGone(error)) {
+              gone = true;
+              dropGoneSkillsHandle(handle);
+              return undefined;
+            }
+            if (backendErrorCode(error) === "INVALID_ARGS") return undefined;
+            throw error;
+          }
+        };
+        return {
+          setInfo: await read({ kind: "setInfo", subtype, subtypeIndex }),
+          usedKeys: await read({ kind: "usedKeys" }),
+          originalSet: await read({ kind: "originalSet", subtype }),
+        };
+      });
+      const currentSetCampaignKey = savedModelReads?.setInfo?.campaignKey || "";
+      const usedKeysQuery = savedModelReads?.usedKeys;
       const tn = resolveSkillGenerationTemplate(tableNameTemplate?.trim() || "${prefix}_${setSuffix}_${timestamp}", {
         prefix: kp,
         setSuffix,
@@ -6669,9 +6695,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       {
         const tableName = "character_skill_node_sets_tables";
         const schema = getPreferredSchema(tableName);
-        const originalSet = (
-          await runSkillsModelCall((handle) => querySkills(handle, { kind: "originalSet", subtype }))
-        )?.originalSet;
+        const originalSet = savedModelReads?.originalSet?.originalSet;
         const rows = [
           buildRowFromSchema(schema.fields, {
             key: newSetKey,
