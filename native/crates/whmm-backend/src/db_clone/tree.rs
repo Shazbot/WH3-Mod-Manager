@@ -140,7 +140,6 @@ pub(crate) fn reverse_pack_paths(selected: &str, vanilla: &[String]) -> Vec<Stri
 struct Lookups<'a> {
     shared: &'a Shared,
     game: PackGame,
-    game_id: &'a str,
     schema_path: &'a str,
     pack_path: &'a str,
     data_folder: Option<&'a str>,
@@ -191,7 +190,6 @@ impl Lookups<'_> {
             self.game,
             &DbCloneForwardRowsArgs {
                 pack_paths,
-                game: self.game_id.to_string(),
                 schema_path: self.schema_path.to_string(),
                 table_name: table.to_string(),
                 subname: None,
@@ -286,7 +284,6 @@ fn open_lookups<'a>(shared: &'a Shared, ctx: Context<'a>, schema: Arc<ViewSchema
     Ok(Lookups {
         shared,
         game: game_of(ctx.game)?,
-        game_id: ctx.game,
         schema_path: ctx.schema_path,
         pack_path: ctx.pack_path,
         // An empty folder is a missing one (`!dataFolder`).
@@ -599,7 +596,6 @@ pub(crate) fn build_tree(shared: &Shared, args: &DbCloneTreeArgs) -> Result<Opti
         game,
         &DbCloneForwardRowsArgs {
             pack_paths: vec![args.pack_path.clone()],
-            game: args.game.clone(),
             schema_path: args.schema_path.clone(),
             table_name: args.db_name.clone(),
             subname: Some(args.db_subname.clone().unwrap_or_default()),

@@ -127,4 +127,33 @@ mod tests {
         assert_eq!(to_db_table_prefix("db\\units_tables"), "db\\units_tables\\");
         assert_eq!(to_db_table_prefix("db\\units_tables\\data__"), "db\\units_tables\\data__");
     }
+
+    /// The routing the retired TypeScript `getVanillaPackNamesForDBTable` test pinned: only the pack that wins files
+    /// under the table's prefix, no match by longer table names, and an index that lacks the table gives no pack
+    /// at all (not the db pack fallback).
+    #[test]
+    fn index_routing_picks_only_the_winning_packs_of_the_table() {
+        use crate::db_clone::execute_tests::index_bytes;
+        let dir = crate::packs::tests::temp_dir("routing-index");
+        let index = dir.join("index.bin");
+        std::fs::write(&index, index_bytes(&[
+            ("db\\main_units_tables\\data__", 0),
+            ("db\\shared_tables\\data__", 1),
+            ("db\\dlc_units_tables\\data__", 1),
+            ("db\\main_units_tables_extra\\data__", 1),
+            ("text\\db\\local.loc", 2),
+        ], &["db.pack", "dlc.pack", "local.pack"])).unwrap();
+        let index = index.to_string_lossy().into_owned();
+        let backend = crate::packs::tests::backend();
+        let paths = |table: &str| vanilla_pack_paths(&backend.shared, Some("C:\\game\\data"), "db.pack", Some(&index), table);
+        assert_eq!(paths("main_units_tables"), ["C:\\game\\data\\db.pack"]);
+        assert_eq!(paths("db\\main_units_tables"), ["C:\\game\\data\\db.pack"]);
+        assert_eq!(paths("dlc_units_tables"), ["C:\\game\\data\\dlc.pack"]);
+        assert_eq!(paths("shared_tables"), ["C:\\game\\data\\dlc.pack"]);
+        assert!(paths("missing_tables").is_empty());
+        // No index file: the data folder's db pack; no data folder: nothing.
+        assert_eq!(vanilla_pack_paths(&backend.shared, Some("C:\\game\\data"), "db.pack", None, "missing_tables"), ["C:\\game\\data\\db.pack"]);
+        assert!(vanilla_pack_paths(&backend.shared, None, "db.pack", Some(&index), "shared_tables").is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

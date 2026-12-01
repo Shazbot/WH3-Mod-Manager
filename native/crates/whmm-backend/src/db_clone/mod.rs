@@ -23,35 +23,13 @@ mod tree_tests;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
-use crate::packs::game_of;
 use crate::registry::Command;
 
 pub use execute::*;
-use source::*;
 pub use tree::*;
 
-/// Reads full partial-table rows and forward matches in sorted pack order, reusing pack-view tables and bounded
-/// single-column row indexes. A successful key search is confined to the first file containing a match.
-#[specta::specta]
-pub async fn db_clone_forward_rows(ctx: CommandContext, args: DbCloneForwardRowsArgs) -> Result<Option<DbCloneForwardRows>, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || forward_rows(&backend.shared, game, &args)).await?
-}
-
-/// Finds reverse references in ordered packs using the same partial GUI parse and resolved cell values as pack view.
-/// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision.
-#[specta::specta]
-pub async fn db_clone_reverse_refs(ctx: CommandContext, args: DbCloneReverseRefsArgs) -> Result<Vec<DbCloneReverseRef>, CommandError> {
-    let game = game_of(&args.game)?;
-    let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || {
-        reverse_refs(&backend.shared, game, &args.pack_paths, &args.schema_path, &args.table_name, &args.reverse_ref_column, &args.target_columns, &args.value.0)
-    }).await?
-}
-
 /// Builds the reference tree of a DB Clone (`buildDBReferenceTree`) as a flat pre-order list, or null where the
-/// TypeScript returns undefined. Not used by the app yet (S4d-18).
+/// TypeScript returns undefined. `buildDBReferenceTree` in `src/DBClone.ts` is an adapter over it.
 #[specta::specta]
 pub async fn db_clone_tree(ctx: CommandContext, args: DbCloneTreeArgs) -> Result<Option<Vec<DbCloneTreeWireNode>>, CommandError> {
     let backend = ctx.backend().clone();
@@ -96,5 +74,5 @@ pub async fn db_clone_execute(ctx: CommandContext, args: DbCloneExecuteArgs) -> 
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![db_clone_execute, db_clone_forward_rows, db_clone_indirect_refs, db_clone_reverse_refs, db_clone_tree]
+    collect_commands![db_clone_execute, db_clone_indirect_refs, db_clone_tree]
 }

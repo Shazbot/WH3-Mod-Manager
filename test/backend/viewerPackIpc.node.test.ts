@@ -716,20 +716,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           metadata,
         );
         await writeRawPack(path.join(dir, "db.pack"), [], metadata);
-        const { DBNameToDBVersions, gameToDBFieldsReferencedBy, gameToDBFieldsThatReference, gameToReferences } =
-          await import("../../src/schema");
-        for (const [tableName, versions] of Object.entries(definitions)) {
-          DBNameToDBVersions.wh3[tableName] = versions.map((version) => ({
-            ...version,
-            fields: version.fields.map((field) => ({
-              ...field,
-              is_reference: field.is_reference ? [`${field.is_reference[0]}_tables`, field.is_reference[1]] : null,
-            })),
-          }));
-          gameToReferences.wh3[tableName] = ["key"];
-        }
-        gameToDBFieldsReferencedBy.wh3[rootTable] = {};
-        gameToDBFieldsThatReference.wh3[rootTable] = { link: [linkTable, "key"] };
+        // The clone reads the schema file written above; the reference maps of the renderer are not involved.
         const node = (
           tableName: string,
           value: string,
@@ -740,6 +727,10 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           value,
           name: `${tableName} key : ${value}`,
           children,
+        });
+        const indirectNode = (tableName: string, value: string): IViewerTreeNodeWithData => ({
+          ...node(tableName, value),
+          isIndirectRef: true,
         });
         const firstLeaf = node(leafTable, "leaf_1", [node(rootTable, "sibling")]);
 
@@ -755,10 +746,16 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           tableName: "",
           columnName: "",
           value: "",
-          children: [node(rootTable, "start", [node(linkTable, "link_1", [firstLeaf, node(leafTable, "leaf_2")])])],
+          // The leaf row that only the shadowed link file reaches is an indirect reference of the root: a leaf row
+          // names it in `root`.
+          children: [
+            node(rootTable, "start", [
+              node(linkTable, "link_1", [firstLeaf, node(leafTable, "leaf_2")]),
+              indirectNode(leafTable, "skipped"),
+            ]),
+          ],
         });
 
-        gameToDBFieldsReferencedBy.wh3[rootTable] = { key: [[leafTable, "root"]] };
         const expanded = await api.buildDBReferenceTree(
           source,
           { dbName: rootTable, dbSubname: "rows", packPath: source },
@@ -771,7 +768,16 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           tableName: "",
           columnName: "",
           value: "",
-          children: [node(rootTable, "start", [firstLeaf, { ...node(leafTable, "leaf_2"), isIndirectRef: true }])],
+          // `link_1` names `leaf_1` in its `leaf` column, so it is an indirect reference of that leaf.
+          children: [
+            node(rootTable, "start", [
+              {
+                ...firstLeaf,
+                children: [...firstLeaf.children, indirectNode(linkTable, "link_1")],
+              },
+              indirectNode(leafTable, "leaf_2"),
+            ]),
+          ],
         });
       } finally {
         const { getMainBackend } = await import("../../src/backend/main");
@@ -812,12 +818,35 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         expect(state.sent.has("applySavedPackData")).toBe(true);
         expect((await nextView()).packedFiles[tablePath].schemaFields?.[1].fields[0].val).toBe(17);
 
-        const { gameToDBFieldsReferencedBy, gameToDBFieldsThatReference, gameToReferences } =
-          await import("../../src/schema");
+        // The clone reads the schema file: the parent table's `id` is referenced by `amount`, and its `child` column
+        // references the clone table's key (so `key` is what a reverse lookup returns).
         const parentTable = "viewer_ipc_parent_tables";
-        gameToDBFieldsReferencedBy.wh3[parentTable] = { id: [[table.dbName, "amount"]] };
-        gameToDBFieldsThatReference.wh3[table.dbName] = { amount: [parentTable, "id"] };
-        gameToReferences.wh3[table.dbName] = ["key"];
+        await fs.writeFile(
+          state.schemaPath,
+          await compress(
+            Buffer.from(
+              JSON.stringify({
+                definitions: {
+                  [table.dbName]: [
+                    {
+                      ...schema,
+                      fields: [keyField, { ...schema.fields[1], is_reference: ["viewer_ipc_parent", "id"] }],
+                    },
+                  ],
+                  [parentTable]: [
+                    {
+                      version: 0,
+                      fields: [
+                        { ...keyField, name: "id" },
+                        { ...keyField, name: "child", is_key: false, is_reference: ["viewer_ipc", "key"] },
+                      ],
+                    },
+                  ],
+                },
+              }),
+            ),
+          ),
+        );
         const selected = {
           name: `${parentTable} id : 17`,
           children: [],

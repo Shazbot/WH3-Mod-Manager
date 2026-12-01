@@ -2,8 +2,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 use whmm_core::db::CellValue;
 use whmm_core::pack::{PackEntry, PackGame};
 
@@ -12,69 +10,22 @@ use crate::error::CommandError;
 use crate::pack_view::{JsTextOwned, TableData, ViewSchema};
 use crate::packs::{parse_db_table_path, read_db_table, view_schema, OpenPack, ReverseRefIndexKey};
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbCloneReverseRefsArgs {
-    /// Ordered selected pack followed by routed vanilla pack paths.
-    pub pack_paths: Vec<String>,
-    pub game: String,
-    pub schema_path: String,
-    pub table_name: String,
-    pub reverse_ref_column: String,
-    pub target_columns: Vec<String>,
-    #[specta(type = String)]
-    pub value: JsTextOwned,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+/// A reverse-reference result: the target column and its resolved value.
+#[derive(Debug, Clone)]
 pub struct DbCloneReverseRef {
     pub target_column: String,
-    #[specta(type = String)]
     pub value: JsTextOwned,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[derive(Debug, Clone)]
 pub enum DbCloneForwardQuery {
-    Row { #[specta(type = u32)] row: usize, #[specta(type = u32)] column: usize },
-    Key {
-        columns: Vec<String>,
-        #[specta(type = String)]
-        value: JsTextOwned,
-        #[serde(default)]
-        first_row_only: bool,
-    },
+    Row { row: usize, column: usize },
+    Key { columns: Vec<String>, value: JsTextOwned, first_row_only: bool },
 }
 
-impl<'de> Deserialize<'de> for DbCloneForwardQuery {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
-        #[derive(Deserialize)] struct Kind { kind: String }
-        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Row { row: usize, column: usize }
-        #[derive(Deserialize)] #[serde(rename_all = "camelCase")] struct Key { columns: Vec<String>, value: JsTextOwned, #[serde(default)] first_row_only: bool }
-        let raw = Box::<RawValue>::deserialize(deserializer)?;
-        let kind: Kind = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-        Ok(match kind.kind.as_str() {
-            "row" => {
-                let row: Row = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-                Self::Row { row: row.row, column: row.column }
-            }
-            "key" => {
-                // Parse from the original JSON text so lone UTF-16 surrogates remain valid JS cell values.
-                let key: Key = serde_json::from_str(raw.get()).map_err(D::Error::custom)?;
-                Self::Key { columns: key.columns, value: key.value, first_row_only: key.first_row_only }
-            }
-            _ => return Err(D::Error::custom(format!("Unknown DB clone forward query kind {}", kind.kind))),
-        })
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct DbCloneForwardRowsArgs {
     pub pack_paths: Vec<String>,
-    pub game: String,
     pub schema_path: String,
     pub table_name: String,
     /// Root-table subname, including the empty string that selects the first physical table file.
@@ -84,26 +35,20 @@ pub struct DbCloneForwardRowsArgs {
     pub query: DbCloneForwardQuery,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct DbCloneForwardCell {
     pub column_name: String,
-    #[specta(type = String)]
     pub value: JsTextOwned,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub reference: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct DbCloneForwardRow {
     pub cells: Vec<DbCloneForwardCell>,
-    #[specta(type = u32)]
     pub match_column_index: usize,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct DbCloneForwardRows {
     pub pack_path: String,
     pub file_name: String,
@@ -339,7 +284,9 @@ pub(crate) fn forward_rows(shared: &Shared, game: PackGame, args: &DbCloneForwar
 }
 
 /// Finds reverse references in ordered packs using the same partial GUI parse and resolved cell values as pack view.
-/// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision.
+/// Parsed table files and reverse-column row indexes are cached by source stamp and schema revision. The build opens
+/// the packs once per table and calls `reverse_refs_in`; this one-shot form is for the tests.
+#[cfg(test)]
 pub(crate) fn reverse_refs(
     shared: &Shared,
     game: PackGame,

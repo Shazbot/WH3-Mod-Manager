@@ -797,3 +797,43 @@ async fn trees_a_thousand_levels_deep_cross_the_json_wire_in_both_directions() {
     let nodes: Vec<DbCloneTreeWireNode> = serde_json::from_str::<Option<Vec<DbCloneTreeWireNode>>>(&reply).unwrap().unwrap();
     assert_eq!(out(&nodes), skipped);
 }
+
+// -- Coverage that the retired `db_clone_reverse_refs` / `db_clone_forward_rows` command tests used to give. --------
+
+#[tokio::test]
+async fn staged_viewer_edits_do_not_change_the_reverse_lookups() {
+    let w = reverse_world("staged");
+    let before = indirect(&w, ["s_tables", "key", "sv"], &[]);
+    let stage = json!({"path": w.pack, "game": "wh3", "operations": [{"kind": "delete", "name": "db\\t1_tables\\data__"}]});
+    w.b.call("pack_stage", &stage.to_string(), None).await.unwrap();
+    assert_eq!(indirect(&w, ["s_tables", "key", "sv"], &[]), before);
+    assert_eq!(tree(&w, &q("t1_tables", 0, 0)).unwrap()[1], o(0, "t1_tables", "tk", "m1"));
+}
+
+#[test]
+fn a_replaced_pack_and_a_replaced_schema_are_read_again() {
+    let w = reverse_world("reopen");
+    let first = indirect(&w, ["s_tables", "key", "sv"], &[]);
+    assert_eq!(first.len(), 4);
+    // The pack changes size: parsed tables and reverse indexes of the old one must not be reused.
+    std::fs::write(&w.pack, pack_bytes(&[("t1_tables", "data__", &[&["fresh", "sv"]])])).unwrap();
+    assert_eq!(indirect(&w, ["s_tables", "key", "sv"], &[]), vec![oi_free("t1_tables", "tk", "fresh"), oi_free("t1_tables", "tk", "v1"), oi_free("t1_tables", "tk", "m2")]);
+    // The schema loses the reference of t1.c: the lookup follows the new schema without the old graph.
+    let other = world("reopen-schema", &[
+        ("s_tables", &[("key", KEY)]),
+        ("t1_tables", &[("tk", KEY), ("c", KEY)]),
+        ("t2_tables", &[("uk", KEY), ("c", Some(("s", "key")))]),
+    ], &[], &[]);
+    std::fs::copy(&other.schema, &w.schema).unwrap();
+    assert_eq!(indirect(&w, ["s_tables", "key", "sv"], &[]), vec![]);
+}
+
+#[test]
+fn a_truncated_table_keeps_its_complete_rows() {
+    let w = reverse_world("partial");
+    let rows: Vec<Vec<Vec<u8>>> = [["complete", "sv"], ["truncated", "sv"]].iter().map(|r| r.iter().map(|c| s16(c)).collect()).collect();
+    let mut bytes = table(&rows);
+    bytes.truncate(bytes.len() - 3);
+    std::fs::write(&w.pack, build_pack(&[entry("db\\t1_tables\\data__", bytes)])).unwrap();
+    assert_eq!(indirect(&w, ["s_tables", "key", "sv"], &[]), vec![oi_free("t1_tables", "tk", "complete"), oi_free("t1_tables", "tk", "v1"), oi_free("t1_tables", "tk", "m2")]);
+}

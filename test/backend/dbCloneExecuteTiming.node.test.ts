@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   cancel: vi.fn<(id: string) => void>(),
   createBackend: undefined as (() => void) | undefined,
   locCache: vi.fn<() => Promise<{ path: string } | undefined>>(),
-  index: vi.fn<() => Promise<object | undefined>>(),
+  index: vi.fn<() => Promise<string | undefined>>(),
   existing: new Set<string>(),
 }));
 
@@ -26,8 +26,7 @@ vi.mock("../../src/backend/native", () => ({
 }));
 vi.mock("../../src/packsDataLoader", () => ({ getVanillaLocCache: () => h.locCache() }));
 vi.mock("../../src/vanillaPackIndex/store", () => ({
-  getVanillaPackIndex: () => h.index(),
-  getVanillaPackIndexFilePath: () => "C:\\userdata\\index.bin",
+  getVanillaPackIndexFile: () => h.index(),
 }));
 vi.mock("node:fs", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs")>();
@@ -210,16 +209,12 @@ describe("failures", () => {
 });
 
 describe("arguments", () => {
-  it("passes the vanilla index only when it is loaded and on disk, and the loc cache path", async () => {
+  it("passes the vanilla index file the store confirmed, and the loc cache path", async () => {
     h.command.mockResolvedValue(JSON.stringify({ status: "done", message: "x" }));
     await run().result;
     expect(argsOf()).toMatchObject({ vanillaPackIndexPath: null, vanillaLocCachePath: "C:\\userdata\\loc.bin" });
 
-    h.index.mockResolvedValue({});
-    await run().result;
-    expect(argsOf().vanillaPackIndexPath).toBeNull();
-
-    h.existing.add("C:\\userdata\\index.bin");
+    h.index.mockResolvedValue("C:\\userdata\\index.bin");
     await run().result;
     expect(argsOf().vanillaPackIndexPath).toBe("C:\\userdata\\index.bin");
 

@@ -2,14 +2,19 @@ import { deserialize, serialize } from "node:v8";
 import { describe, expect, it } from "vitest";
 import {
   buildDbCloneExecuteArgs,
+  buildDbCloneIndirectArgs,
+  buildDbCloneTreeArgs,
   createDbCloneProgressListener,
   flattenDBCloneTree,
+  flattenExistingDBCloneTree,
+  rebuildDBCloneIndirectNodes,
+  rebuildDBCloneTree,
   rebuildGeneratedPackedFiles,
   renamePairs,
   terminalDbCloneProgress,
   type DbCloneExecuteInputs,
 } from "../../src/backend/dbClone";
-import type { DbCloneGeneratedFile } from "../../src/backend/bindings";
+import type { DbCloneGeneratedFile, DbCloneTreeWireNode } from "../../src/backend/bindings";
 import { LocFields, LocVersion } from "../../src/packFileTypes";
 import { dbClonePackedFilesToBuildingsRows } from "../../src/buildingsData/dbCloneRows";
 
@@ -258,5 +263,100 @@ describe("rebuildGeneratedPackedFiles", () => {
     expect(rows.rows[0]).toEqual({ table: "t_tables", values: { key: "new\ud800", n: "7" }, origin: "clone" });
     expect(rows.tableSchemas.t_tables).toEqual(dbSchema);
     expect(rows.rows.some((row) => row.table !== "t_tables" && row.values.key === "t_key")).toBe(true);
+  });
+});
+
+describe("reference tree helpers", () => {
+  const wire = (
+    name: string,
+    parent: number | null,
+    extra: Partial<DbCloneTreeWireNode> = {},
+  ): DbCloneTreeWireNode => ({
+    name,
+    tableName: "t_tables",
+    columnName: "key",
+    value: name,
+    parent,
+    ...extra,
+  });
+
+  it("flattens an existing tree in pre-order and keeps isIndirectRef only where it was set", () => {
+    const tree = node("a", [node("b", [node("c")], { isIndirectRef: false }), node("d", [], { isIndirectRef: true })]);
+    const flat = flattenExistingDBCloneTree(tree);
+    expect(flat.map((n) => [n.name, n.parent])).toEqual([
+      ["a", null],
+      ["b", 0],
+      ["c", 1],
+      ["d", 0],
+    ]);
+    expect(flat.map((n) => n.isIndirectRef)).toEqual([undefined, false, undefined, true]);
+    expect("isIndirectRef" in flat[0]).toBe(false);
+    expect(flattenExistingDBCloneTree(undefined)).toEqual([]);
+    expect(flattenExistingDBCloneTree(null)).toEqual([]);
+  });
+
+  it("round-trips a tree 5,000 levels deep and wide sibling lists", () => {
+    let deep = node("n0");
+    for (let i = 1; i < 5000; i++) deep = node(`n${i}`, [deep]);
+    const flat = flattenExistingDBCloneTree(deep);
+    expect(flat).toHaveLength(5000);
+    let rebuilt = rebuildDBCloneTree(flat);
+    let depth = 0;
+    for (; rebuilt; rebuilt = rebuilt.children[0] as IViewerTreeNodeWithData) depth++;
+    expect(depth).toBe(5000);
+    const wide = rebuildDBCloneTree([wire("r", null), ...Array.from({ length: 3000 }, (_, i) => wire(`c${i}`, 0))]);
+    expect(wide.children.map((c) => c.name)).toEqual(Array.from({ length: 3000 }, (_, i) => `c${i}`));
+  });
+
+  it("rejects a parent that does not come before its node, and builds parentless indirect nodes in order", () => {
+    expect(() => rebuildDBCloneTree([wire("a", null), wire("b", 2), wire("c", 0)])).toThrow("Invalid DB clone tree");
+    const nodes = rebuildDBCloneIndirectNodes([
+      wire("x", null, { isIndirectRef: true }),
+      wire("y", null, { isIndirectRef: true }),
+    ]);
+    expect(nodes.map((n) => n.name)).toEqual(["x", "y"]);
+    expect(nodes.every((n) => n.isIndirectRef === true && Array.isArray(n.children) && n.children.length === 0)).toBe(
+      true,
+    );
+  });
+
+  it("builds the arguments with empty strings for missing values and an empty subname for none", () => {
+    const base = {
+      packPath: "p",
+      game: "wh3",
+      schemaPath: "s",
+      dataFolder: null,
+      dbPackName: "db.pack",
+      vanillaPackIndexPath: null,
+      dbName: "t_tables",
+      deepCloneTarget: { row: -1, col: -1 },
+      existingRefs: [["t", "c", "v"]] as DBCell[],
+      selectedNodesByName: [{ ...node("x"), value: undefined as unknown as string }],
+      existingTree: [],
+    };
+    const args = buildDbCloneTreeArgs(base);
+    expect(args.dbSubname).toBe("");
+    expect(args.dataFolder).toBeNull();
+    expect(args.selectedNodes).toEqual([{ tableName: "t_tables", columnName: "key", value: "" }]);
+    const bare = buildDbCloneTreeArgs({
+      ...base,
+      existingRefs: [[undefined, undefined, "v"]] as unknown as DBCell[],
+      selectedNodesByName: [{ name: "x" } as IViewerTreeNodeWithData],
+    });
+    expect(bare.existingRefs).toEqual([{ tableName: "", columnName: "", value: "v" }]);
+    expect(bare.selectedNodes).toEqual([{ tableName: "", columnName: "", value: "" }]);
+    expect(args.existingRefs).toEqual([{ tableName: "t", columnName: "c", value: "v" }]);
+    expect(buildDbCloneIndirectArgs({ ...base, selectedNode: node("x"), existingRefs: [] }).selectedNode).toEqual({
+      tableName: "t_tables",
+      columnName: "key",
+      value: "x",
+    });
+  });
+
+  it("keeps lone surrogates in names and values through the structured clone to the renderer", () => {
+    const rebuilt = rebuildDBCloneTree([wire("a\ud800", null, { value: "v\udc00" })]);
+    const clone = deserialize(serialize(rebuilt)) as IViewerTreeNodeWithData;
+    expect(clone.name).toBe("a\ud800");
+    expect(clone.value).toBe("v\udc00");
   });
 });

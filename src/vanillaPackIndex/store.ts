@@ -112,13 +112,15 @@ const loadFromDisk = async (
   }
 };
 
-const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Promise<void> => {
+/** Whether the file now holds the index. A failed write leaves the earlier file untouched (it is renamed into place). */
+const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Promise<boolean> => {
   const temporaryPath = `${cacheFilePath}.building`;
   try {
     const compressed = await zstdCompress(encodeVanillaPackIndex(index), CACHE_COMPRESSION_LEVEL);
     // Written aside and renamed, so a crash mid-write cannot leave a half file where a whole one was.
     await fs.promises.writeFile(temporaryPath, compressed);
     await fs.promises.rename(temporaryPath, cacheFilePath);
+    return true;
   } catch (error) {
     console.error(`vanilla pack index: could not write ${cacheFilePath}:`, error);
     try {
@@ -126,7 +128,52 @@ const writeToDisk = async (cacheFilePath: string, index: VanillaPackIndex): Prom
     } catch {
       // Nothing further to do; the next build overwrites it anyway.
     }
+    return false;
   }
+};
+
+/** The identity key whose index the game's cache file is known to hold (after a load or a write that succeeded). */
+const keyOnDisk = new Map<string, string>();
+/**
+ * Bumped when a write of the game's file starts and when it ends: odd while a write is running, even otherwise. A
+ * load may record what it read only if the epoch was even when it started and has not moved since, i.e. no write was
+ * running at the start and none started or ended during the read.
+ */
+const writeEpoch = new Map<string, number>();
+const bumpWriteEpoch = (game: string) => writeEpoch.set(game, (writeEpoch.get(game) ?? 0) + 1);
+/** Writes in flight by identity key, so concurrent callers share one. */
+const writesInFlight = new Map<string, Promise<boolean>>();
+/** Every write goes through this chain: the `.building` temporary file is one name per game, never written twice at once. */
+let writeChain: Promise<unknown> = Promise.resolve();
+
+const persist = (key: string, game: string, cacheFilePath: string, index: VanillaPackIndex): Promise<boolean> => {
+  const shared = writesInFlight.get(key);
+  if (shared) return shared;
+  let previous: string | undefined;
+  const write = writeChain
+    .then(() => {
+      // Forgotten before the rename can replace the file, so nobody is told the old identity is on disk meanwhile.
+      // (The epoch turns odd here and even again below, on success and failure alike.)
+      previous = keyOnDisk.get(game);
+      keyOnDisk.delete(game);
+      bumpWriteEpoch(game);
+      return writeToDisk(cacheFilePath, index);
+    })
+    .catch(() => false)
+    .then((written) => {
+      bumpWriteEpoch(game);
+      // Replaces any other identity of this game: the file holds this one now.
+      if (written) keyOnDisk.set(game, key);
+      // A failed write leaves the earlier file in place (rename is the only step that replaces it).
+      else if (previous !== undefined && !keyOnDisk.has(game) && fs.existsSync(cacheFilePath)) {
+        keyOnDisk.set(game, previous);
+      }
+      if (writesInFlight.get(key) === write) writesInFlight.delete(key);
+      return written;
+    });
+  writesInFlight.set(key, write);
+  writeChain = write;
+  return write;
 };
 
 /**
@@ -219,10 +266,13 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
     try {
       // Loading is a single 38ms read, so nothing is reported for it: a card that flickered up and
       // straight back down would be noise.
+      const epoch = writeEpoch.get(identity.game) ?? 0;
       const fromDisk = await loadFromDisk(cacheFilePath, identity);
       if (fromDisk) {
         console.log(`vanilla pack index: loaded ${fromDisk.block.count} file(s) from ${cacheFilePath}`);
         indexByGame.set(key, fromDisk);
+        // A write that was running at the start, or started or ended during the read, may have replaced the file we read.
+        if (epoch % 2 === 0 && (writeEpoch.get(identity.game) ?? 0) === epoch) keyOnDisk.set(identity.game, key);
         return fromDisk;
       }
 
@@ -230,7 +280,7 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
       indexByGame.set(key, built);
 
       reportProgress(identity, buildId, "writing", 90);
-      await writeToDisk(cacheFilePath, built);
+      await persist(key, identity.game, cacheFilePath, built);
 
       reportProgress(identity, buildId, "complete", 100, "complete");
       return built;
@@ -258,7 +308,41 @@ export const getVanillaPackIndex = async (): Promise<VanillaPackIndex | undefine
   return work;
 };
 
-/** Drops what is held in memory. The file on disk stands or falls on its own identity. */
+/**
+ * The path of the index file, only when the file on disk is confirmed to hold the index of the identity at the
+ * moment of the call (Rust does not check an index's identity, so a file of another identity must never be handed
+ * out). Undefined means: no index, or it could not be written, or the file is gone; callers use their db-pack
+ * fallback. Waits for a write in flight, retries a failed write once per call, and never rejects.
+ *
+ * The identity is worked out and `getVanillaPackIndex` is called in the same tick, so a game switch while this
+ * waits changes nothing. (A file of the same game can still be replaced by another identity after the answer; that
+ * needs the data folder to change in between.)
+ */
+export const getVanillaPackIndexFile = async (): Promise<string | undefined> => {
+  try {
+    const identity = getIdentity();
+    if (!identity) return undefined;
+    const key = identityKey(identity);
+    const indexPromise = getVanillaPackIndex();
+    const index = await indexPromise;
+    if (!index) return undefined;
+
+    const cacheFilePath = nodePath.join(app.getPath("userData"), cacheFileName(identity.game));
+    const inFlight = writesInFlight.get(key);
+    if (inFlight) await inFlight;
+    if (keyOnDisk.get(identity.game) === key && !fs.existsSync(cacheFilePath)) keyOnDisk.delete(identity.game);
+    if (keyOnDisk.get(identity.game) !== key && !(await persist(key, identity.game, cacheFilePath, index))) {
+      console.warn("vanilla pack index: the index file could not be written; callers fall back to the db pack");
+      return undefined;
+    }
+    return keyOnDisk.get(identity.game) === key && fs.existsSync(cacheFilePath) ? cacheFilePath : undefined;
+  } catch (error) {
+    console.warn("vanilla pack index: could not provide the index file:", error);
+    return undefined;
+  }
+};
+
+/** Drops what is held in memory (the file on disk, and what it is known to hold, are not affected). The file on disk stands or falls on its own identity. */
 export const clearVanillaPackIndexCache = (): void => {
   indexByGame.clear();
   buildsInFlight.clear();

@@ -453,3 +453,54 @@ Backend calls and bytes (per run, from a wrapper around the backend's `command` 
 
 Measured: the whole `executeDBDuplication` call including the cache preparation in main (loc cache, vanilla index), the argument build (the tree clone happens before the clock starts), the command, and the result rebuild. Not measured: tree building, IPC to the renderer, the dialog. The first version of the new call took 10.4 s warm on the large case; the benchmark showed the cause (a reverse-reference index cache of 16 columns that 600 nodes overflowed) and the numbers above are after the fix, see `docs/NATIVE.md` S4d-16b. An earlier cold run with caches rebuilt in every process (about 8 s for the vanilla pack index) is not representative and was dropped.
 
+
+## DB Clone tree (S4d-18)
+
+Windows, installed WH3, the reference tree builders `buildDBReferenceTree` and `buildDBIndirectReferences` with the same saved inputs in three trees: the original TypeScript (`74412197`), the intermediate version (`2f6f3b67`: TypeScript tree, many small `db_clone_forward_rows` / `db_clone_reverse_refs` commands) and the new one (`db_clone_tree` / `db_clone_indirect_refs`). Opt-in: `WHMM_BENCH=1`, `test/dbCloneTreeBench.node.test.ts`, one process per case and version; the same file ran in all three trees. One machine, one install; all vanilla DB tables are in `db.pack` (tables won by other vanilla packs were not measured, this install has none). The state of the machine is known only to this extent: every process started with no other node, cargo or rustc process running (checked and logged before each process), the OS file cache was warm, node v24.14.0. Nothing else is claimed about what the machine was doing.
+
+Each version loaded its own addon, set with `WHMM_NATIVE_PATH` and checked from the process report of the running process (path and SHA-256 in every raw file): original `74412197` built in a separate copy (`SHA-256 16748880...`), intermediate `2f6f3b67` built in its own copy (`de186f0f...`), new = the worktree's addon (`0fe0df2d...`). The two old addons were built with `cargo build --release --locked --offline -p whmm-node` and a separate `CARGO_TARGET_DIR` each.
+
+Inputs are saved results of the parity harness (`WHMM_FIDELITY`, `test/dbCloneTreeParity.node.test.ts`), chosen by node count. Every timed sample is compared completely with the dump's result outside the clock; a difference fails the run. Cases:
+
+| Case | Call | Result nodes | Existing tree |
+| --- | --- | --- | --- |
+| small | `vanilla.building_levels_tables/direct-1895` | 51 | none |
+| medium | `vanilla.technologies_tables/direct-350` | 2,445 | none |
+| large | `vanilla.agent_subtypes_tables/direct-220` (among the largest direct calls) | 19,840 | none |
+| expand | `vanilla.main_units_tables/expand-first-child-tree-only` | 14,287 | 19,425 nodes, flattened and rebuilt |
+| indirect | `vanilla.effects_tables/indirect-first-child-norefs` | 8,442 nodes | none |
+
+Cold is the first call of a new process: the clock covers that call only (the build of the result and, in the new version, backend creation, the vanilla index lookup and the command); module imports, the schema load and the copy of the cache files into a temp userData happen before it. Warm is three measured calls after two unmeasured ones in the same process. Six processes per case and version, rotating the order of the versions every round (6 cold and 18 warm samples per cell, garbage collection before every sample). Medians in ms with min to max:
+
+| Case | Run | Original TS | Intermediate | New |
+| --- | --- | --- | --- | --- |
+| small | cold | 2,993 (2,726 to 3,232) | 274 (257 to 300) | 265 (248 to 301) |
+| small | warm | 403 (373 to 451) | 30.9 (29.4 to 35.0) | 8.5 (7.8 to 10.9) |
+| medium | cold | 2,901 (2,805 to 3,031) | 308 (290 to 335) | 292 (283 to 313) |
+| medium | warm | 496 (462 to 576) | 50.8 (47.9 to 55.6) | 21.2 (20.0 to 28.9) |
+| large | cold | 6,197 (6,128 to 6,335) | 2,299 (2,161 to 2,393) | 693 (663 to 754) |
+| large | warm | 2,681 (2,562 to 2,841) | 2,057 (1,904 to 2,451) | 387 (373 to 488) |
+| expand | cold | 5,906 (5,717 to 6,442) | 2,147 (1,955 to 2,255) | 684 (676 to 718) |
+| expand | warm | 2,421 (2,296 to 2,748) | 1,856 (1,683 to 2,271) | 412 (392 to 493) |
+| indirect | cold | 1,873 (1,813 to 2,069) | 123 (116 to 158) | 160 (155 to 181) |
+| indirect | warm | 65.0 (55.0 to 80.8) | 28.4 (26.6 to 44.5) | 39.9 (36.0 to 53.0) |
+
+**Slower than an older version.** The indirect case is slower in the new version than in the intermediate one, warm and cold. The user accepted this on 2026-12-01. No renderer code was found that calls `buildDBIndirectReferences` (only the preload method and the main handler); tree building does its own indirect search inside Rust. A repeat in a new folder (8 processes per version, rotating order, 10 warm calls each, 80 warm samples per version) confirmed it: warm median 29.3 ms (26.9 to 46.1) intermediate, 40.7 ms (35.5 to 61.2) new, 62.6 ms (47.5 to 91.9) original; cold 125 ms intermediate, 160 ms new. A probe in separate processes (a throwaway file that wraps the backend's `command`, 40 warm calls per version) measured: the intermediate version's single `db_clone_reverse_refs` call takes a median of 15.7 ms wall for a 756 KB result, 28.6 ms for the whole call, so about 13 ms is outside the command, of which about 2.3 ms is parsing the reply; the rest was not broken down. The new `db_clone_indirect_refs` call takes 32.6 ms wall for a 2.0 MB result; outside it, parsing the reply took 4.3 ms and rebuilding the nodes 0.3 ms (39.2 ms for the whole call). So the new command takes about 17 ms longer than the reverse lookup in the intermediate version. What inside the new command takes the time (building the nodes, serialising 2.0 MB, handing the string to JavaScript) was not measured, so the cause is not known. For the other four cases the MEDIANS of the new version are faster than both older versions, warm and cold; the cold ranges of small and medium overlap with the intermediate version's.
+
+Longest main-thread stall, median over the processes, ms. Cold: a 10 ms timer in the cold call itself, without the counting wrapper. Warm: a 2 ms timer in two untimed calls that also run the counting wrapper (`Buffer.byteLength` on the arguments and the reply, up to about 4 MB), which adds main-thread time, so the warm numbers include it. The method sees timer gaps: a deliberate 60 ms synchronous block in every process was read as 58.2 to 74.5 ms, so differences smaller than that spread (about 16 ms) cannot be told apart from measurement noise (no cause for the spread was measured). That includes the small and medium warm differences and the cold expansion difference:
+
+| Case | Original cold / warm | Intermediate cold / warm | New cold / warm |
+| --- | --- | --- | --- |
+| small | 838 / 398 | 13.6 / 0.5 | 8.4 / 6.0 |
+| medium | 1,036 / 515 | 12.5 / 4.3 | 9.1 / 13.3 |
+| large | 3,837 / 2,613 | 15.4 / 22.8 | 13.9 / 22.9 |
+| expand | 3,423 / 2,447 | 14.1 / 23.5 | 21.7 / 42.1 |
+| indirect | 234 / 60.0 | 15.1 / 19.8 | 9.9 / 14.6 |
+
+The original runs the tree on the main thread (a stall of about the length of the call). Every stall of the new version whose median is longer than the intermediate version's: warm small 0.5 to 6.0 ms, warm medium 4.3 to 13.3 ms, warm large 22.8 to 22.9 ms, warm expansion 23.5 to 42.1 ms, and cold expansion 14.1 to 21.7 ms; all the other stalls are shorter or equal in the new version (cold small, medium, large and indirect, warm indirect). Several of these differences are inside the noise described above. The user accepted these stalls on 2026-12-01. The costs measured on the JavaScript side of the new call are flattening the existing tree, `JSON.stringify` of the arguments, parsing the reply and rebuilding the tree (below); what else the main thread does during a new-version call was not measured.
+
+Backend calls and bytes per call (counted in separate untimed calls with a wrapper around the backend's `command`): the original makes none; the intermediate makes 83 / 102 / 3,980 / 4,052 / 1 calls (small / medium / large / expand / indirect) with 29 KB / 35 KB / 1.39 MB / 1.42 MB / 0.3 KB sent and 6.7 KB / 164 KB / 2.26 MB / 4.41 MB / 756 KB received; the new version makes 1 call in every case, with 0.5 KB / 0.5 KB / 0.5 KB / 4.03 MB / 0.5 KB sent and 10.3 KB / 481 KB / 4.11 MB / 2.90 MB / 2.01 MB received. Peak RSS of the process (median): large 1.40 GB original, 686 MB intermediate, 706 MB new.
+
+Index lookup, `getVanillaPackIndexFile` in the new version, 5 processes: 38.9 ms cold (35.8 to 47.0, loaded from disk), 0.6 ms warm (0.5 to 0.8, 25 calls). Argument build and result rebuild (`WHMM_BENCH_MODE=split`, 5 processes, 10 warm repeats each, medians of the warm repeats): flattening the 19,425 node existing tree 2.6 ms, `JSON.stringify` of the arguments (4.0 MB) 8.6 ms; parsing the result string 1.3 ms (medium, 481 KB), 11.8 ms (large, 4.1 MB), 7.0 ms (expand, 2.9 MB); `rebuildDBCloneTree` 0.6 ms (medium), 3.3 ms (large), 1.5 ms (expand). Without an existing tree the argument build costs about 0.1 ms.
+
+Not measured: IPC to the renderer, the dialog, tables won by other vanilla packs, and the time spent inside the Rust command. Raw files: one JSON per process under `%TEMP%\b1b2\bench\` (`round0` to `round5`, `index`, `split`, `rep-indirect1`, `probe2`). Run one process with `WHMM_BENCH=1 WHMM_BENCH_VERSION=<name> WHMM_BENCH_CASE=small|medium|large|expand|indirect WHMM_BENCH_OUT=<file.json> WHMM_NATIVE_PATH=<addon> WHMM_BENCH_DUMPS=<parity dump folder>`, with `WHMM_BENCH_MODE=index` or `split` (new version only) for the other two measurements; `WHMM_BENCH_WARMUPS` and `WHMM_BENCH_WARM` set the warm-up and warm counts. The old trees need the file copied into their `test` folder and their own addon (built in a separate copy with its own `CARGO_TARGET_DIR`).

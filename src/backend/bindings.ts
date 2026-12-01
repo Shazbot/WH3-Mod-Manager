@@ -741,37 +741,6 @@ export type DbCloneExecuteResult = {
 	generatedFiles?: DbCloneGeneratedFile[] | null,
 };
 
-export type DbCloneForwardCell = {
-	columnName: string,
-	value: string,
-	reference?: string[] | null,
-};
-
-export type DbCloneForwardQuery = { kind: "row"; row: number; column: number } | { kind: "key"; columns: string[]; value: string; firstRowOnly?: boolean };
-
-export type DbCloneForwardRow = {
-	cells: DbCloneForwardCell[],
-	matchColumnIndex: number,
-};
-
-export type DbCloneForwardRows = {
-	packPath: string,
-	fileName: string,
-	rows: DbCloneForwardRow[],
-};
-
-export type DbCloneForwardRowsArgs = {
-	packPaths: string[],
-	game: string,
-	schemaPath: string,
-	tableName: string,
-	/**  Root-table subname, including the empty string that selects the first physical table file. */
-	subname: string | null,
-	/**  Pins a later lookup to the physical file returned by a previous request. */
-	fileName: string | null,
-	query: DbCloneForwardQuery,
-};
-
 /**  One cell of a generated file: its column, the resolved text and the encoded bytes (base64). */
 export type DbCloneGeneratedCell = {
 	name: string,
@@ -822,22 +791,6 @@ export type DbCloneProgress = {
 	message?: string | null,
 	current?: number | null,
 	total?: number | null,
-};
-
-export type DbCloneReverseRef = {
-	targetColumn: string,
-	value: string,
-};
-
-export type DbCloneReverseRefsArgs = {
-	/**  Ordered selected pack followed by routed vanilla pack paths. */
-	packPaths: string[],
-	game: string,
-	schemaPath: string,
-	tableName: string,
-	reverseRefColumn: string,
-	targetColumns: string[],
-	value: string,
 };
 
 /**  An entry of `nodeNameToRef`: the node under the name that was looked up, without children. */
@@ -2936,9 +2889,7 @@ export const COMMAND_NAMES = [
   "buildings_slot_template_resources",
   "compat_check",
   "db_clone_execute",
-  "db_clone_forward_rows",
   "db_clone_indirect_refs",
-  "db_clone_reverse_refs",
   "db_clone_tree",
   "dev_ticker",
   "esf_map",
@@ -3012,9 +2963,7 @@ export interface Commands {
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
-  dbCloneForwardRows(args: DbCloneForwardRowsArgs, requestId?: string): Promise<DbCloneForwardRows | null>;
   dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
-  dbCloneReverseRefs(args: DbCloneReverseRefsArgs, requestId?: string): Promise<DbCloneReverseRef[]>;
   dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
@@ -3099,12 +3048,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   dbCloneExecute: async (args, requestId) =>
     JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
-  dbCloneForwardRows: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_forward_rows", JSON.stringify(args), requestId)) as DbCloneForwardRows | null,
   dbCloneIndirectRefs: async (args, requestId) =>
     JSON.parse(await transport("db_clone_indirect_refs", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[],
-  dbCloneReverseRefs: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_reverse_refs", JSON.stringify(args), requestId)) as DbCloneReverseRef[],
   dbCloneTree: async (args, requestId) =>
     JSON.parse(await transport("db_clone_tree", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[] | null,
   devTicker: async (args, requestId) =>

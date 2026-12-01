@@ -1,12 +1,14 @@
 /*
- * Golden for the Rust DB Clone tree commands (`db_clone_tree`, `db_clone_indirect_refs`, S4d-18).
+ * Golden for the Rust DB Clone tree commands (`db_clone_tree`, `db_clone_indirect_refs`, S4d-18/S4d-18b).
  *
- * Each synthetic world below is built into temp packs and a temp schema. Every call runs the TypeScript
- * `buildDBReferenceTree` / `buildDBIndirectReferences` of src/DBClone.ts and the new commands through the real addon,
- * and the complete results (flat pre-order lists, names, order, absent `isIndirectRef`) must be identical to each
- * other and to test/fixtures/dbCloneTreeGolden.json. The file holds the TypeScript results, rewritten with
- * `WHMM_UPDATE_GOLDEN=1`, so the comparison with the commands still works once the TypeScript builders are removed
- * (then only the `ts` side of this file goes).
+ * Each synthetic world below is built into temp packs and a temp schema. Every call goes through the adapters
+ * `buildDBReferenceTree` / `buildDBIndirectReferences` of src/DBClone.ts (the nested result is flattened for the
+ * comparison) and through the raw commands of the real addon. The complete results (flat pre-order lists, names,
+ * order, key sets, absent `isIndirectRef`) must match test/fixtures/dbCloneTreeGolden.json.
+ *
+ * That file holds the results of the TypeScript builders, which were removed in S4d-18b. It is not regenerated from
+ * Rust output, so `WHMM_UPDATE_GOLDEN=1` fails here: a change of the golden means a change of behaviour that was
+ * agreed with the TypeScript, and needs a reviewed edit by hand.
  *
  * Lone surrogates are written as U+E000 (a lead) and U+E001 (a trail) in the world definitions.
  */
@@ -656,6 +658,24 @@ const nest = (flat: (FlatIn | FlatOut)[]): IViewerTreeNodeWithData => {
   return nodes[0];
 };
 
+/** Same keys on every entry: an absent `isIndirectRef` is not an `undefined` one. */
+const expectSameKeys = (actual: Result, expected: Result, label: string) => {
+  expect(actual?.length, label).toBe(expected?.length);
+  actual?.forEach((entry, index) =>
+    expect(Object.keys(entry).sort(), `${label} #${index}`).toEqual(Object.keys(expected![index]).sort()),
+  );
+};
+
+/** Every node of the nested result has an array of children (the renderer relies on it). */
+const expectNestedShape = (root: IViewerTreeNodeWithData) => {
+  const stack = [root];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    expect(Array.isArray(current.children)).toBe(true);
+    stack.push(...(current.children as IViewerTreeNodeWithData[]));
+  }
+};
+
 const cellNode = ([tableName, columnName, rawValue]: Cell): IViewerTreeNodeWithData => {
   const value = lone(rawValue);
   return { name: `${tableName} ${columnName} : ${value}`, children: [], tableName, columnName, value };
@@ -669,7 +689,7 @@ const goldenFile = async (): Promise<Record<string, { call: unknown; ts: Result 
 
 const describeNative = getNativeBinding() ? describe : describe.skip;
 
-describeNative("DB Clone tree commands against the TypeScript builders", () => {
+describeNative("DB Clone tree adapters and commands against the TypeScript golden", () => {
   const dirs: string[] = [];
   afterAll(async () => {
     const { getMainBackend } = await import("../src/backend/main");
@@ -678,14 +698,13 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
   });
 
   it(
-    "gives identical complete results for every call of every world, as the golden file",
+    "gives the golden results for every call of every world, through the adapters and the raw commands",
     { timeout: 600_000 },
     async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-db-clone-tree-golden-"));
       dirs.push(dir);
       state.userData = dir;
       const { default: appData } = await import("../src/appData");
-      const schemaModule = await import("../src/schema");
       const dbClone = await import("../src/DBClone");
       const { createMainCommands } = await import("../src/backend/main");
       const commands = createMainCommands();
@@ -708,13 +727,6 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
           world.tables.map(([name, fields]) => [name, [versionOf(fields, false)]]),
         );
         await fs.writeFile(state.schemaPath, await compress(Buffer.from(JSON.stringify({ definitions }))));
-        // The maps the TypeScript builders read, rebuilt by the real schema code from this world's tables.
-        const processed = Object.fromEntries(world.tables.map(([name, fields]) => [name, [versionOf(fields, true)]]));
-        schemaModule.DBNameToDBVersions.wh3 = processed;
-        schemaModule.gameToReferences.wh3 = {};
-        schemaModule.gameToDBFieldsThatReference.wh3 = {};
-        schemaModule.gameToDBFieldsReferencedBy.wh3 = {};
-
         const modPack = path.join(dir, `${world.name}-mod.pack`);
         await writePack(modPack, world.mod);
         await writePack(path.join(dataFolder, "db.pack"), world.vanilla ?? []);
@@ -728,10 +740,9 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
         };
 
         const results: { call: unknown; ts: Result }[] = [];
-        const nativeResults: Result[] = [];
         for (const call of world.calls) {
-          let ts: Result;
-          let native: Result;
+          let viaAdapter: Result;
+          let raw: Result;
           if (call.kind === "tree") {
             let existing: FlatIn[] | FlatOut[] | undefined = call.tree;
             if (call.treeFrom) {
@@ -751,8 +762,9 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
               (call.sel ?? []).map(cellNode),
               existing?.length ? nest(existing) : undefined,
             );
-            ts = built ? flatten(built) : null;
-            const reply = await commands.dbCloneTree({
+            if (built) expectNestedShape(built);
+            viaAdapter = built ? flatten(built) : null;
+            raw = (await commands.dbCloneTree({
               ...context,
               packPath,
               dbName: call.db,
@@ -762,30 +774,24 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
               existingRefs: (call.refs ?? []).map(cellRef),
               selectedNodes: (call.sel ?? []).map(cellRef),
               existingTree: (existing ?? []).map(toWire),
-            });
-            native = reply as Result;
+            })) as Result;
           } else {
             const selected = cellNode(call.selected);
             const found = await dbClone.buildDBIndirectReferences(modPack, selected, (call.refs ?? []).map(cellTuple));
-            ts = found.map((item) => ({
-              name: item.name,
-              tableName: item.tableName,
-              columnName: item.columnName,
-              value: item.value,
-              parent: null,
-              ...(item.isIndirectRef === undefined ? {} : { isIndirectRef: item.isIndirectRef }),
-            }));
-            native = (await commands.dbCloneIndirectRefs({
+            found.forEach(expectNestedShape);
+            viaAdapter = found.map((item) => ({ ...flatten(item)[0], parent: null }));
+            raw = (await commands.dbCloneIndirectRefs({
               ...context,
               packPath: modPack,
               selectedNode: cellRef(call.selected),
               existingRefs: (call.refs ?? []).map(cellRef),
             })) as Result;
           }
-          results.push({ call: JSON.parse(JSON.stringify(call)), ts });
-          nativeResults.push(native);
-          // The whole result, including order, names and absent flags, must agree.
-          expect(native, `${world.name}: ${JSON.stringify(call).slice(0, 160)}`).toStrictEqual(ts);
+          results.push({ call: JSON.parse(JSON.stringify(call)), ts: viaAdapter });
+          // The whole result, including order, names, key sets and absent flags, must agree.
+          const label = `${world.name}: ${JSON.stringify(call).slice(0, 160)}`;
+          expect(raw, label).toStrictEqual(viaAdapter);
+          expectSameKeys(raw, viaAdapter, label);
         }
         recorded[world.name] = results;
         // Every world must exercise something.
@@ -795,17 +801,19 @@ describeNative("DB Clone tree commands against the TypeScript builders", () => {
         ).toBe(true);
       }
 
-      if (env.WHMM_UPDATE_GOLDEN === "1") {
-        // One call per line keeps the file reviewable and its deep chain at one long line.
-        const lines = Object.entries(recorded).map(
-          ([name, calls]) =>
-            ` ${JSON.stringify(name)}: [\n${calls.map((entry) => `  ${JSON.stringify(entry)}`).join(",\n")}\n ]`,
-        );
-        await fs.writeFile(goldenPath, `{\n${lines.join(",\n")}\n}\n`);
-      }
+      // The golden holds the TypeScript results and must stay that way (see the header).
+      expect(
+        env.WHMM_UPDATE_GOLDEN,
+        "WHMM_UPDATE_GOLDEN would overwrite the TypeScript results with Rust ones",
+      ).toBeUndefined();
       const golden = await goldenFile();
       expect(Object.keys(recorded)).toEqual(Object.keys(golden));
-      for (const name of Object.keys(recorded)) expect(recorded[name], name).toStrictEqual(golden[name]);
+      for (const name of Object.keys(recorded)) {
+        expect(recorded[name], name).toStrictEqual(golden[name]);
+        recorded[name].forEach((entry, index) =>
+          expectSameKeys(entry.ts, golden[name][index].ts, `${name} #${index} against the golden`),
+        );
+      }
     },
   );
 });
