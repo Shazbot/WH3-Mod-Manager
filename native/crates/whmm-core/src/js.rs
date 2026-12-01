@@ -1,5 +1,14 @@
 //! JavaScript primitives the TypeScript checks rely on: `Number#toString`, `Number#toFixed`, `\s`, UTF-16 ordering.
 use std::cmp::Ordering;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Node's `stats.*timeMs`: whole seconds and nanoseconds are converted separately, then added, which keeps
+/// fractional-millisecond bits. Node on Windows wraps seconds to 32 bits for times before 1970 and from 2^32 on, so
+/// this returns `None` before 1970, and values from 2^31 on must not be compared with Node's.
+pub fn node_mtime_ms(time: SystemTime) -> Option<f64> {
+    let duration = time.duration_since(UNIX_EPOCH).ok()?;
+    Some(duration.as_secs() as f64 * 1_000.0 + f64::from(duration.subsec_nanos()) / 1_000_000.0)
+}
 
 /// `String(number)` (ECMAScript `Number::toString`, radix 10).
 pub fn number_to_string(v: f64) -> String {
@@ -147,6 +156,19 @@ pub fn lower(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn node_mtime_ms_keeps_seconds_and_nanoseconds_separate() {
+        use std::time::Duration;
+        let at = |secs, nanos| node_mtime_ms(UNIX_EPOCH + Duration::new(secs, nanos));
+        assert_eq!(at(1_700_000_000, 123_456_789), Some(1_700_000_000.0 * 1_000.0 + 123_456_789.0 / 1_000_000.0));
+        assert_eq!(at(1_704_001_234, 1_100), Some(1_704_001_234_000.0 + 0.0011));
+        assert_ne!(at(1_704_001_234, 1_100), Some(1_704_001_234_000_001_100.0 / 1_000_000.0));
+        assert_eq!(at(0, 0), Some(0.0));
+        assert_eq!(at(0, 500_000_000), Some(500.0));
+        assert_eq!(node_mtime_ms(UNIX_EPOCH - Duration::new(1, 500_000_000)), None);
+        assert_eq!(node_mtime_ms(UNIX_EPOCH - Duration::from_nanos(100)), None);
+    }
 
     #[test]
     fn number_strings() {

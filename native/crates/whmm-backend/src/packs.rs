@@ -628,6 +628,48 @@ fn same_path(a: &str, b: &str) -> bool {
     registry_key(&a.to_string_lossy()) == registry_key(&b.to_string_lossy())
 }
 
+fn pack_stamp_matches(
+    size: u64,
+    modified: Option<SystemTime>,
+    cache_size: Option<f64>,
+    cache_mtime_ns: Option<&str>,
+    cache_mtime_ms: Option<f64>,
+) -> bool {
+    let modified_ns = modified.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos().to_string());
+    let modified_ms = modified.and_then(whmm_core::js::node_mtime_ms);
+    cache_size == Some(size as f64)
+        && if let Some(cache_mtime_ns) = cache_mtime_ns {
+            Some(cache_mtime_ns) == modified_ns.as_deref()
+        } else {
+            cache_mtime_ms == modified_ms
+        }
+}
+
+#[cfg(test)]
+mod pack_stamp_identity_tests {
+    use super::pack_stamp_matches;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    #[test]
+    fn ns_less_legacy_identity_matches_nodes_split_fractional_milliseconds() {
+        let modified = UNIX_EPOCH + Duration::new(1_704_001_234, 1_100);
+        let node_value = 1_704_001_234_000.0012;
+        let old_rust_value = modified.duration_since(UNIX_EPOCH).unwrap().as_nanos() as f64 / 1_000_000.0;
+        assert_ne!(old_rust_value, node_value);
+        assert!(pack_stamp_matches(17, Some(modified), Some(17.0), None, Some(node_value)));
+        assert!(!pack_stamp_matches(17, Some(modified), Some(17.0), None, Some(old_rust_value)));
+        assert!(pack_stamp_matches(17, Some(modified), Some(17.0), Some("1704001234000001100"), None));
+    }
+
+    #[test]
+    fn times_before_1970_have_no_millisecond_identity() {
+        let modified = UNIX_EPOCH - Duration::new(86_400, 0);
+        assert!(pack_stamp_matches(17, Some(modified), Some(17.0), None, None));
+        assert!(!pack_stamp_matches(17, Some(modified), Some(17.0), None, Some(-86_400_000.0)));
+        assert!(!pack_stamp_matches(17, Some(modified), Some(17.0), Some("0"), None));
+    }
+}
+
 /// The vanilla cache path of `getPackData`: the table rows rebuilt from the cache, or `None` when TypeScript would
 /// fall back to parsing the pack (no cache, another pack, an unknown table, a layout that disagrees with the schema,
 /// anything unreadable).
@@ -643,13 +685,15 @@ fn vanilla_fill(
     let reader: Arc<VanillaDbCache> = db_reader(&ctx.backend().shared.caches, cache_path).ok()?;
     let meta = reader.meta();
     let (size, modified) = pack_stamp;
-    let modified_ns = modified.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos().to_string());
-    let modified_ms = modified_ns.as_deref().and_then(|ns| ns.parse::<u128>().ok()).map(|ns| ns as f64 / 1_000_000.0);
     if meta.game.as_deref() != Some(game.id())
         || !meta.db_pack_path.as_deref().is_some_and(|p| same_path(p, pack_path))
-        || meta.db_pack_size != Some(size as f64)
-        || (meta.db_pack_mtime_ns.is_some() && meta.db_pack_mtime_ns != modified_ns)
-        || (meta.db_pack_mtime_ns.is_none() && meta.db_pack_mtime_ms != modified_ms)
+        || !pack_stamp_matches(
+            size,
+            modified,
+            meta.db_pack_size,
+            meta.db_pack_mtime_ns.as_deref(),
+            meta.db_pack_mtime_ms,
+        )
     {
         return None;
     }
