@@ -46,8 +46,9 @@ let listWatcherPath: string | undefined;
 let listChangedTimer: NodeJS.Timeout | undefined;
 
 const stopTail = () => {
-  tail?.close();
+  const currentTail = tail;
   tail = undefined;
+  currentTail?.close();
 };
 
 const stopListWatcher = () => {
@@ -157,22 +158,31 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
   ipcMain.handle("gameLogOpen", async (event, path: unknown): Promise<GameLogOpenResult> => {
     const logPath = resolveLogPath(path);
     if (!logPath) return { success: false, error: "Not a game log file." };
-    stopTail();
     const sender = event.sender;
-    const send = (lines: string[], isReset: boolean) => {
-      if (!sender.isDestroyed()) sender.send("gameLogAppend", { path: logPath, lines, isReset });
-    };
     const newTail = new GameLogTail(logPath, {
-      onAppend: (lines) => send(lines, false),
-      onReset: (lines) => send(lines, true),
+      onAppend: (lines) => {
+        if (tail === newTail && !sender.isDestroyed())
+          sender.send("gameLogAppend", { path: logPath, lines, isReset: false });
+      },
+      onReset: (lines) => {
+        if (tail === newTail && !sender.isDestroyed())
+          sender.send("gameLogAppend", { path: logPath, lines, isReset: true });
+      },
     });
+    const previousTail = tail;
+    tail = newTail;
+    previousTail?.close();
     try {
       const lines = await newTail.open();
-      // A newer open may have replaced this one while the file was being read.
-      tail = newTail;
+      if (tail !== newTail) {
+        newTail.close();
+        return { success: false, error: "Game log open was cancelled." };
+      }
       return { success: true, lines };
     } catch (error) {
       newTail.close();
+      if (tail !== newTail) return { success: false, error: "Game log open was cancelled." };
+      tail = undefined;
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
   });
