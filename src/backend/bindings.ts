@@ -1975,6 +1975,20 @@ export type StagedPackState = {
 	deleted: string[],
 };
 
+export type StartProcessArgs = {
+	command: string,
+	args: string[],
+	cwdUnits: number[],
+	/**  `earlyExitMs` of `launchGame` (1500). */
+	earlyExitMs: number,
+};
+
+/**
+ *  `Failed.spawn_failed` is true when the program could not be started at all (the only case that moves on to the next
+ *  candidate); false when it started and exited with a non-zero code before `earlyExitMs`.
+ */
+export type StartProcessResult = { status: "started" } | { status: "failed"; error: string; spawnFailed: boolean };
+
 /**  A stat icon with its bytes as base64. */
 export type StatIconBytes = {
 	path: string,
@@ -3216,6 +3230,7 @@ export const COMMAND_NAMES = [
   "launch_find_game_processes",
   "launch_is_windows_process_running",
   "launch_parse_process_output",
+  "launch_start_process",
   "launch_terminate_game_process",
   "launch_write_copy_pack",
   "launch_write_mod_list",
@@ -3312,6 +3327,7 @@ export interface Commands {
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
   launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
   launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
+  launchStartProcess(args: StartProcessArgs, requestId?: string): Promise<StartProcessResult>;
   launchTerminateGameProcess(args: GameProcessArgs, requestId?: string): Promise<TerminateResult>;
   launchWriteCopyPack(args: WriteCopyPackArgs, requestId?: string): Promise<WriteCopyPackResult>;
   launchWriteModList(args: WriteModListArgs, requestId?: string): Promise<WriteModListResult>;
@@ -3432,6 +3448,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_is_windows_process_running", JSON.stringify(args), requestId)) as WindowsProcessRunning,
   launchParseProcessOutput: async (args, requestId) =>
     JSON.parse(await transport("launch_parse_process_output", JSON.stringify(args), requestId)) as ParsedProcessOutput,
+  launchStartProcess: async (args, requestId) =>
+    JSON.parse(await transport("launch_start_process", JSON.stringify(args), requestId)) as StartProcessResult,
   launchTerminateGameProcess: async (args, requestId) =>
     JSON.parse(await transport("launch_terminate_game_process", JSON.stringify(args), requestId)) as TerminateResult,
   launchWriteCopyPack: async (args, requestId) =>

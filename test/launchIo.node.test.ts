@@ -435,3 +435,91 @@ describe.skipIf(process.platform !== "win32")(
     });
   },
 );
+
+describe.skipIf(!native)("starting the game through Rust (C7 part 2)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const harmless = (script: string) => ({
+    launcher: "direct" as const,
+    command: process.execPath,
+    args: ["-e", script],
+  });
+  const spyStart = () => {
+    const real = createMainCommands();
+    const calls: unknown[] = [];
+    vi.spyOn(launchIoNative, "commands").mockImplementation(
+      () =>
+        ({
+          ...real,
+          launchStartProcess: (args: Parameters<typeof real.launchStartProcess>[0]) => {
+            calls.push(args);
+            return real.launchStartProcess(args);
+          },
+        }) as never,
+    );
+    return calls;
+  };
+
+  it("uses the Rust command, and only a spawn failure moves to the next candidate", async () => {
+    const calls = spyStart();
+    const cwd = tempDir("whmm-launch-start-");
+    const missing = { launcher: "steam" as const, command: path.join(cwd, "no-such-launcher.exe"), args: [] };
+    const exit0 = harmless("process.exit(0)");
+    expect(await launchGame([missing, exit0], cwd)).toMatchObject({ started: true, launch: { launcher: "direct" } });
+    expect(calls).toHaveLength(2);
+    // exit 7 before the early-exit time: an error, and the next candidate never runs
+    calls.length = 0;
+    const result = await launchGame([harmless("process.exit(7)"), exit0], cwd);
+    expect(result).toMatchObject({ started: false });
+    expect((result as { message: string }).message).toContain("direct: exited with code 7");
+    expect(calls).toHaveLength(1);
+    // nothing can be started: every failure is listed
+    const none = await launchGame([missing, { ...missing, launcher: "flatpak" }], cwd);
+    expect((none as { message: string }).message).toMatch(/steam: spawn .*ENOENT; flatpak: spawn .*ENOENT/);
+  });
+
+  it("survives the process that started it: launched from a separate Node process that then exits", async () => {
+    const root = tempDir("whmm launch survive ü ");
+    const recordPath = path.join(root, "record.json");
+    const recorder = path.join(root, "recorder.cjs");
+    fs.writeFileSync(
+      recorder,
+      `const fs=require("fs");const out=process.argv[2];
+fs.writeFileSync(out+".tmp",JSON.stringify({pid:process.pid,ppid:process.ppid,cwd:process.cwd(),argv:process.argv.slice(3)}));
+fs.renameSync(out+".tmp",out);setTimeout(()=>process.exit(0),30000);setInterval(()=>{},1000);`,
+    );
+    const driver = path.join(root, "driver.cjs");
+    fs.writeFileSync(
+      driver,
+      `const binding=require(process.argv[2]);
+const backend=new binding.NativeBackend(()=>{},()=>{});
+const units=(t)=>Array.from(t,(c)=>c.charCodeAt(0));
+backend.command("launch_start_process",JSON.stringify({command:process.execPath,args:[process.argv[3],process.argv[4],"a b",";"],cwdUnits:units(process.argv[5]),earlyExitMs:500}),null)
+ .then((r)=>{console.log(r);process.exit(0);},(e)=>{console.error(String(e));process.exit(3);});`,
+    );
+    const addon = path.join(process.cwd(), "native", "whmm-node-pkg", "index.cjs");
+    let pid: number | undefined;
+    try {
+      const code = await new Promise<number | null>((resolve) => {
+        const driverProcess = spawn(process.execPath, [driver, addon, recorder, recordPath, root], { stdio: "ignore" });
+        driverProcess.once("exit", resolve);
+      });
+      expect(code).toBe(0);
+      // the driver has exited; the recorder started by Rust must still be there
+      const record = JSON.parse(fs.readFileSync(recordPath, "utf8")) as { pid: number; cwd: string; argv: string[] };
+      pid = record.pid;
+      expect(record.argv).toEqual(["a b", ";"]);
+      expect(fs.realpathSync(record.cwd)).toBe(fs.realpathSync(root));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(() => process.kill(pid!, 0)).not.toThrow();
+    } finally {
+      if (pid !== undefined) {
+        try {
+          process.kill(pid);
+        } catch {
+          // already gone
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }, 30_000);
+});

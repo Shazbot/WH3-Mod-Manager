@@ -11,6 +11,7 @@ export type LaunchIoCommands = Pick<
   | "launchFindGameProcesses"
   | "launchIsWindowsProcessRunning"
   | "launchTerminateGameProcess"
+  | "launchStartProcess"
 >;
 
 /** Tests replace `commands` to inject failures into the native path or to prove it ran. */

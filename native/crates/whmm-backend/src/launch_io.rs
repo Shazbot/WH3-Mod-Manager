@@ -3,6 +3,9 @@
 //! (`src/utility/gameLaunch.ts`, `src/utility/gameProcess.ts`); Rust writes the bytes and runs the same OS commands
 //! with the same arguments as the Node code did, parsing their output the same way.
 //!
+//! Part 2 starts the game: `launch_start_process` spawns one launch candidate detached with ignored stdio and applies
+//! the early-exit rule committed in `f704e097` (see `start_process`).
+//!
 //! Paths and the mod-list text travel as UTF-16 units: Node's `utf8` writer turns a lone surrogate into U+FFFD
 //! (`EF BF BD`) and its `utf16le` writer keeps it, and JSON cannot carry a lone surrogate in a string.
 
@@ -10,6 +13,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -365,6 +369,117 @@ pub async fn launch_parse_process_output(
     })
 }
 
+// ---- starting the game ----------------------------------------------------------------------------------------
+
+/// libuv's `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP` for `detached: true`, plus `CREATE_NO_WINDOW` which libuv adds
+/// for `windowsHide` when no stdio is inherited (all of it is `ignore` here).
+#[cfg(windows)]
+const DETACHED_LAUNCH_FLAGS: u32 = 0x0000_0008 | 0x0000_0200 | CREATE_NO_WINDOW;
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StartProcessArgs {
+    pub command: String,
+    pub args: Vec<String>,
+    pub cwd_units: Vec<u16>,
+    /// `earlyExitMs` of `launchGame` (1500).
+    pub early_exit_ms: u32,
+}
+
+/// `Failed.spawn_failed` is true when the program could not be started at all (the only case that moves on to the next
+/// candidate); false when it started and exited with a non-zero code before `earlyExitMs`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum StartProcessResult {
+    Started,
+    #[serde(rename_all = "camelCase")]
+    Failed { error: String, spawn_failed: bool },
+}
+
+#[cfg(unix)]
+fn signal_name(signal: i32) -> String {
+    match signal {
+        1 => "SIGHUP".to_owned(),
+        2 => "SIGINT".to_owned(),
+        3 => "SIGQUIT".to_owned(),
+        6 => "SIGABRT".to_owned(),
+        9 => "SIGKILL".to_owned(),
+        11 => "SIGSEGV".to_owned(),
+        13 => "SIGPIPE".to_owned(),
+        14 => "SIGALRM".to_owned(),
+        15 => "SIGTERM".to_owned(),
+        other => format!("signal {other}"),
+    }
+}
+
+/// Spawns `command args` in `cwd`, detached, stdio the null device, no handle kept. Like Node's `spawn` with
+/// `{ detached: true, stdio: "ignore", windowsHide }` followed by the early-exit rule: an exit with code 0 before
+/// `early_exit_ms` is a start, any other early exit is an error (`spawn_failed: false`), and a child still running
+/// after `early_exit_ms` is a start. Only a failure to spawn is `spawn_failed: true`. The started child is left alone
+/// (a thread only reaps it when it ends, so no zombie stays on Linux).
+fn start_process(command: &str, args: &[String], cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
+    let mut process = Process::new(command);
+    process.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        process.creation_flags(DETACHED_LAUNCH_FLAGS);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Node's `detached` is setsid(); std offers setpgid only (own process group, same session).
+        process.process_group(0);
+    }
+    let mut child = match process.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            let code = error_code(&error).unwrap_or_else(|| "UNKNOWN".to_owned());
+            return StartProcessResult::Failed { error: format!("spawn {command} {code}"), spawn_failed: true };
+        }
+    };
+    let deadline = Instant::now() + Duration::from_millis(u64::from(early_exit_ms));
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return StartProcessResult::Started,
+            Ok(Some(status)) => {
+                #[cfg_attr(not(unix), allow(unused_mut))]
+                let mut detail = match status.code() {
+                    Some(code) => format!("exited with code {code}"),
+                    None => "exited with code null".to_owned(),
+                };
+                #[cfg(unix)]
+                {
+                    use std::os::unix::process::ExitStatusExt;
+                    if let Some(signal) = status.signal() {
+                        detail.push_str(&format!(" ({})", signal_name(signal)));
+                    }
+                }
+                return StartProcessResult::Failed { error: detail, spawn_failed: false };
+            }
+            Ok(None) if Instant::now() >= deadline => break,
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            // The status cannot be read: the child exists, so treat it as started (Node would also have kept waiting).
+            Err(_) => break,
+        }
+    }
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    StartProcessResult::Started
+}
+
+/// Starts one launch candidate. Never a rejection for a launch problem: the result says what happened.
+#[specta::specta]
+pub async fn launch_start_process(ctx: CommandContext, args: StartProcessArgs) -> Result<StartProcessResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || match path_from_units(&args.cwd_units) {
+            Some(cwd) => start_process(&args.command, &args.args, &cwd, args.early_exit_ms),
+            None => StartProcessResult::Failed { error: "The path is not valid on this platform".to_owned(), spawn_failed: true },
+        })
+        .await
+}
+
 pub fn commands() -> Vec<Command> {
     collect_commands![
         launch_write_mod_list,
@@ -372,7 +487,8 @@ pub fn commands() -> Vec<Command> {
         launch_find_game_processes,
         launch_is_windows_process_running,
         launch_terminate_game_process,
-        launch_parse_process_output
+        launch_parse_process_output,
+        launch_start_process
     ]
 }
 
@@ -510,6 +626,61 @@ mod tests {
         assert!(terminate_game_process(&fake, "darwin").is_ok());
         #[cfg(windows)]
         assert_eq!(is_windows_process_running(&fake), Some(false));
+    }
+
+    #[cfg(windows)]
+    fn exit_with(code: u32) -> (String, Vec<String>) {
+        ("cmd".to_owned(), vec!["/c".into(), format!("exit {code}")])
+    }
+    #[cfg(not(windows))]
+    fn exit_with(code: u32) -> (String, Vec<String>) {
+        ("sh".to_owned(), vec!["-c".into(), format!("exit {code}")])
+    }
+
+    #[test]
+    fn early_exit_rule_zero_is_started_nonzero_is_an_error_missing_is_a_spawn_failure() {
+        let cwd = std::env::temp_dir();
+        let (program, args) = exit_with(0);
+        assert_eq!(start_process(&program, &args, &cwd, 1500), StartProcessResult::Started);
+        let (program, args) = exit_with(7);
+        assert_eq!(
+            start_process(&program, &args, &cwd, 1500),
+            StartProcessResult::Failed { error: "exited with code 7".into(), spawn_failed: false }
+        );
+        assert_eq!(
+            start_process("whmm-no-such-program-4f1c9a", &[], &cwd, 1500),
+            StartProcessResult::Failed { error: "spawn whmm-no-such-program-4f1c9a ENOENT".into(), spawn_failed: true }
+        );
+        // a missing working folder cannot start anything either
+        let (program, args) = exit_with(0);
+        let gone = cwd.join("whmm-launch-io-no-such-folder-4f1c9a");
+        assert!(matches!(
+            start_process(&program, &args, &gone, 1500),
+            StartProcessResult::Failed { spawn_failed: true, .. }
+        ));
+    }
+
+    #[test]
+    fn a_child_still_running_after_the_early_exit_time_is_started_and_left_running() {
+        let dir = temp_dir("longrun");
+        let marker = dir.join("alive.txt");
+        // writes its working folder and arguments, then sleeps about 3 s
+        #[cfg(windows)]
+        let (program, args) = ("cmd".to_owned(), vec!["/c".to_owned(), format!("cd > {} & ping -n 4 127.0.0.1 > nul", marker.display())]);
+        #[cfg(not(windows))]
+        let (program, args) = ("sh".to_owned(), vec!["-c".to_owned(), format!("pwd > '{}'; sleep 3", marker.display())]);
+        let started = Instant::now();
+        assert_eq!(start_process(&program, &args, &dir, 300), StartProcessResult::Started);
+        assert!(started.elapsed() < Duration::from_millis(2500), "must return at the early-exit time, not wait for the child");
+        let wait = Instant::now();
+        while !marker.exists() && wait.elapsed() < Duration::from_secs(3) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let written = fs::read_to_string(&marker).unwrap();
+        assert_eq!(fs::canonicalize(written.trim()).unwrap(), fs::canonicalize(&dir).unwrap());
+        std::thread::sleep(Duration::from_millis(3500));
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

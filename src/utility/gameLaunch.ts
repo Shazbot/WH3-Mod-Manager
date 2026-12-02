@@ -1,7 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from "child_process";
 import * as fs from "fs";
 import * as nodePath from "path";
-import { launchIoNative, nativeError, rethrowNativeError, toUtf16Units } from "./launchIoNative";
+import { launchIoNative, nativeError, type LaunchIoCommands, rethrowNativeError, toUtf16Units } from "./launchIoNative";
 
 /**
  * Finds an executable by name on PATH. statSync follows symlinks, so a symlinked launcher still
@@ -190,6 +190,21 @@ const attemptGameLaunch = (
     });
   });
 
+/** The same attempt in Rust: spawn detached with ignored stdio, then the early-exit rule (`launch_io.rs`). */
+const attemptGameLaunchNative = async (
+  native: LaunchIoCommands,
+  launch: GameLaunchCommand,
+  cwd: string,
+  earlyExitMs: number,
+): Promise<{ started: boolean; error?: string; spawnFailed?: boolean }> => {
+  const result = await native
+    .launchStartProcess({ command: launch.command, args: launch.args, cwdUnits: toUtf16Units(cwd), earlyExitMs })
+    .catch(rethrowNativeError);
+  return result.status === "started"
+    ? { started: true }
+    : { started: false, error: result.error, spawnFailed: result.spawnFailed };
+};
+
 /**
  * Tries launchers in priority order, moving on only when a command cannot be started at all (a spawn throw or
  * `error` event such as ENOENT/EACCES). A launcher that started and then exited non-zero may already have handed the
@@ -198,11 +213,15 @@ const attemptGameLaunch = (
 export const launchGame = async (
   candidates: GameLaunchCommand[],
   cwd: string,
-  { earlyExitMs = 1500, spawnProcess = spawn }: LaunchProcessOptions = {},
+  { earlyExitMs = 1500, spawnProcess }: LaunchProcessOptions = {},
 ): Promise<GameLaunchResult> => {
   const failures: string[] = [];
+  // An injected spawn (tests) always runs the Node code; otherwise Rust starts the game when the addon is loaded.
+  const native = spawnProcess ? undefined : launchIoNative.commands();
   for (const candidate of candidates) {
-    const result = await attemptGameLaunch(candidate, cwd, earlyExitMs, spawnProcess);
+    const result = native
+      ? await attemptGameLaunchNative(native, candidate, cwd, earlyExitMs)
+      : await attemptGameLaunch(candidate, cwd, earlyExitMs, spawnProcess ?? spawn);
     if (result.started) return { started: true, launch: candidate };
     failures.push(`${candidate.launcher}: ${result.error || "failed to start"}`);
     if (!result.spawnFailed) break;
