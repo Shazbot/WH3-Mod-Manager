@@ -75,7 +75,8 @@ interface AppData {
   subscribedModIds: string[];
   isCompatCheckingVanillaPacks: boolean;
   isUsingEnglishLocalizations: boolean;
-  modsToResubscribeTo: Mod[];
+  /** Workshop ids waiting for their force resubscribe; re-resolved against the current game when replayed. */
+  modsToResubscribeTo: { workshopId: string; game: string }[];
   isViewerReady: boolean;
   areSkillsReady: boolean;
   queuedViewerData: { packPath: string; data: PackViewData | string }[];

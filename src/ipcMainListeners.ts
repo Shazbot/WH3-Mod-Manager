@@ -190,6 +190,19 @@ import {
 } from "./modSources";
 import { getModSortName, sortByNameAndLoadOrder } from "./modSortingHelpers";
 import {
+  findListedPack,
+  findListedWorkshopMod,
+  isInScannedModFolder,
+  removeDataEntry,
+  removeDataLinkPointingAt,
+  removeHelperFolder,
+  removeUserPack,
+  removeWorkshopFolder,
+  uploadFolderFor,
+  type DeleteOutcome,
+  type DeleteRoots,
+} from "./utility/userModDelete";
+import {
   createModdingFolderPacks,
   replaceEnabledModsWithGeneratedPacks,
   WHMM_MODDING_FOLDER,
@@ -2943,10 +2956,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           startTime: Date.now(),
         } as Toast);
       }
-      if (appData.modsToResubscribeTo.some((iterMod) => iterMod.name == mod.name)) {
-        appData.modsToResubscribeTo = appData.modsToResubscribeTo.filter((iterMod) => iterMod.name != mod.name);
+      if (
+        isWorkshopMod(mod) &&
+        appData.modsToResubscribeTo.some((item) => item.game === scope.game && item.workshopId === mod.workshopId)
+      ) {
+        appData.modsToResubscribeTo = appData.modsToResubscribeTo.filter(
+          (item) => !(item.game === scope.game && item.workshopId === mod.workshopId),
+        );
         if (appData.modsToResubscribeTo.length > 0) {
-          forceResubscribeMods(appData.modsToResubscribeTo);
+          // Re-resolved against the current game's list when it runs; other games' items are dropped there.
+          forceResubscribeMods(appData.modsToResubscribeTo.map((item) => ({ workshopId: item.workshopId })));
         }
       }
     }
@@ -2967,9 +2986,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const potentialSymlinkDataPath = nodePath.join(dataFolder, nodePath.basename(path));
         // Synchronous from this check to the unlink: after a switch the link of that name is another game's.
         if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game].dataFolder !== dataFolder) return;
-        fs.readlinkSync(potentialSymlinkDataPath);
-        fs.unlinkSync(potentialSymlinkDataPath);
-        await removeMod(mainWindow, path);
+        // Only a link that points at the deleted pack goes; a link of that name to another pack stays.
+        const outcome = removeDataLinkPointingAt(dataFolder, path);
+        if (outcome.ok) await removeMod(mainWindow, path);
+        else console.log(`data link ${potentialSymlinkDataPath} kept: ${outcome.reason}`);
       } catch (e) {
         console.log("deleted content pack doesn't have a symbolic link in data");
         console.log(e);
@@ -6349,6 +6369,41 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       startTime: Date.now(),
     } as Toast);
   };
+  /** The current game's configured roots for user-mod deletes; compared lexically, never realpath'ed. */
+  const currentDeleteRoots = (): DeleteRoots => {
+    const folders = appData.gamesToGameFolderPaths[appData.currentGame];
+    return {
+      gamePath: folders?.gamePath,
+      dataFolder: folders?.dataFolder,
+      contentFolder: folders?.contentFolder,
+      customModFolders: (folders?.customModFolders ?? []).map((folder) => folder.path),
+      protectedFolders: [app.getPath("userData")],
+    };
+  };
+  const reportRefusedDelete = (operation: string, subject: string, reason: string) => {
+    const message = `${operation} refused for ${subject}: ${reason}`;
+    mainWindow?.webContents.send("handleLog", message);
+    mainWindow?.webContents.send("addToast", { type: "warning", messages: [message], startTime: Date.now() } as Toast);
+  };
+  const reportFailedDelete = (operation: string, outcome: DeleteOutcome, subject: string) => {
+    if (!outcome.ok) reportRefusedDelete(operation, subject, outcome.reason);
+  };
+  /** Removes `<content>\<numeric id>` of a resolved Workshop mod; any other folder is left alone and logged. */
+  const deleteWorkshopFolderChecked = async (operation: string, listed: Mod, game: string) => {
+    if (appData.currentGame !== game) {
+      mainWindow?.webContents.send("handleLog", `${operation}: the game changed, ${listed.name} was left alone`);
+      return;
+    }
+    const folderName = nodePath.basename(nodePath.dirname(listed.path));
+    if (!/^\d+$/.test(folderName)) {
+      mainWindow?.webContents.send(
+        "handleLog",
+        `${operation}: the folder "${folderName}" is not a numeric Workshop id, so only the Steam call was made and the folder was left alone`,
+      );
+      return;
+    }
+    reportFailedDelete(operation, await removeWorkshopFolder(listed, currentDeleteRoots()), listed.name);
+  };
   ipcMain.on("copyToData", async (event, modPathsToCopy?: string[]) => {
     try {
       const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
@@ -6618,7 +6673,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const results = await Promise.allSettled(
         modsInBothPlaces.map(async (mod) => {
           mainWindow?.webContents.send("handleLog", `DELETING ${mod.path}`);
-          await fs.promises.unlink(mod.path);
+          const outcome = await removeDataEntry(mod.path, currentDeleteRoots(), false);
+          if (!outcome.ok) throw new Error(`${mod.name}: ${outcome.reason}`);
         }),
       );
       reportFileOperationFailures(
@@ -6635,7 +6691,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const overwritesDirPath = nodePath.join(gamePath, "whmm_overwrites");
         if (fsExtra.existsSync(overwritesDirPath)) {
           console.log(`DELETING whmm_overwrites directory: ${overwritesDirPath}`);
-          fsExtra.removeSync(overwritesDirPath);
+          await removeHelperFolder(overwritesDirPath);
           console.log("Successfully cleared whmm_overwrites");
         }
       }
@@ -6652,7 +6708,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const results = await Promise.allSettled(
         symLinksToDelete.map(async (mod) => {
           mainWindow?.webContents.send("handleLog", `DELETING SYMLINK ${mod.path}`);
-          await fs.promises.unlink(mod.path);
+          const outcome = await removeDataEntry(mod.path, currentDeleteRoots(), true);
+          if (!outcome.ok) throw new Error(`${mod.name}: ${outcome.reason}`);
           return mod.path;
         }),
       );
@@ -9463,10 +9520,26 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ) => {
     if (!checkIsModThumbnailValid(mod.imgPath)) return;
 
+    // The pack and its folder come from main's own list, not from the renderer's path.
+    const listedMod = findListedPack(appData.allMods, mod?.path);
+    const uploadFolderPath = listedMod && uploadFolderFor(listedMod, workshopId);
+    if (!listedMod || !uploadFolderPath || !isInScannedModFolder(listedMod.path, currentDeleteRoots())) {
+      reportRefusedDelete(
+        "Upload folder",
+        String(mod?.name ?? ""),
+        "the mod is not in the current mod list or the Workshop id is not numeric",
+      );
+      return;
+    }
+
     if (appData.compressModsOnUpload && appData.currentGame === "wh3") {
-      const compressionResponse = await compressPackWithAnalysis(mod.path, appData.isRigidModelV2CompressionEnabled, {
-        allowNoEligible: true,
-      });
+      const compressionResponse = await compressPackWithAnalysis(
+        listedMod.path,
+        appData.isRigidModelV2CompressionEnabled,
+        {
+          allowNoEligible: true,
+        },
+      );
       if (!compressionResponse.success) {
         const message = i18n.t("compressModsOnUploadFailed", {
           mod: mod.name,
@@ -9483,11 +9556,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     }
 
-    const uploadFolderName = workshopId;
-    const uploadFolderPath = nodePath.join(nodePath.dirname(mod.path), "whmm_uploads_" + uploadFolderName);
     await fs.rmSync(uploadFolderPath, { recursive: true, force: true });
     await fs.mkdirSync(uploadFolderPath, { recursive: true });
-    await fs.linkSync(mod.path, nodePath.join(uploadFolderPath, mod.name));
+    await fs.linkSync(listedMod.path, nodePath.join(uploadFolderPath, listedMod.name));
     await fs.linkSync(mod.imgPath, nodePath.join(uploadFolderPath, nodePath.basename(mod.imgPath)));
     const args = [
       gameToSteamId[appData.currentGame],
@@ -9626,7 +9697,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("deletePack", async (event, mod: Mod) => {
     try {
-      await fsExtra.remove(mod.path);
+      const listed = findListedPack(appData.allMods, mod?.path);
+      reportFailedDelete(
+        "Delete Mod",
+        await removeUserPack(listed, currentDeleteRoots()),
+        nodePath.basename(String(mod?.path ?? "")),
+      );
     } catch (e) {
       console.log(e);
     }
@@ -9664,9 +9740,22 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log(e);
     }
   };
-  const forceResubscribeMods = (mods: Mod[]) => {
+  // The renderer only names the mods (workshopId); main resolves each against its own list for the current game.
+  const forceResubscribeMods = (requests: { workshopId: string }[]) => {
     try {
-      appData.modsToResubscribeTo = mods;
+      const game = appData.currentGame;
+      const mods: Mod[] = [];
+      for (const request of Array.isArray(requests) ? requests : []) {
+        const listed = findListedWorkshopMod(appData.allMods, request?.workshopId, currentDeleteRoots().contentFolder);
+        if (listed && !mods.some((iterMod) => iterMod.workshopId === listed.workshopId)) mods.push(listed);
+        else if (!listed)
+          mainWindow?.webContents.send(
+            "handleLog",
+            `Force resubscribe: ${request?.workshopId} is not in the current game's list, skipped`,
+          );
+      }
+      appData.modsToResubscribeTo = mods.map((iterMod) => ({ workshopId: iterMod.workshopId, game }));
+      if (mods.length === 0) return;
       const mod = mods[0];
       mainWindow?.webContents.send("addToast", {
         type: "info",
@@ -9687,11 +9776,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         await new Promise((resolve) => setTimeout(resolve, 200));
         console.log("unsubscribe finished, deleting file:", mod.path);
         try {
-          fsExtra.removeSync(nodePath.dirname(mod.path));
+          await deleteWorkshopFolderChecked("Force resubscribe", mod, game);
         } catch (e) {
           /* empty */
         }
         await new Promise((resolve) => setTimeout(resolve, 200));
+        if (appData.currentGame !== game) return;
         resubscribeToMods([mod.workshopId]);
       });
     } catch (e) {
@@ -9871,8 +9961,18 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     );
     forceResubscribeMods(mods);
   });
-  ipcMain.on("unsubscribeToMod", async (event, mod: Mod) => {
+  ipcMain.on("unsubscribeToMod", async (event, request: Mod) => {
     try {
+      const game = appData.currentGame;
+      const mod = findListedWorkshopMod(appData.allMods, request?.workshopId, currentDeleteRoots().contentFolder);
+      if (!mod) {
+        reportRefusedDelete(
+          "Unsubscribe",
+          String(request?.name ?? ""),
+          "the mod is not in the current game's Workshop list",
+        );
+        return;
+      }
       const child = fork(
         nodePath.join(__dirname, "sub.js"),
         [gameToSteamId[appData.currentGame], "unsubscribe", mod.workshopId],
@@ -9887,7 +9987,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           [gameToSteamId[appData.currentGame], "unsubscribe", mod.workshopId],
           {},
         );
-        fsExtra.removeSync(nodePath.dirname(mod.path));
+        try {
+          await deleteWorkshopFolderChecked("Unsubscribe", mod, game);
+        } catch (e) {
+          console.log(e);
+        }
       });
     } catch (e) {
       console.log(e);

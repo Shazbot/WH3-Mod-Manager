@@ -796,6 +796,44 @@ describe("deleting a Workshop pack", () => {
     expect(await exists(path.join(h.root, "marker.txt"))).toBe(true);
   });
 
+  it("keeps a link of that name that points at a different pack", async (context) => {
+    const app = await boot();
+    const packPath = path.join(app.folders.wh3.contentFolder, "123", "a.pack");
+    const elsewhere = path.join(h.root, "custom", "a.pack");
+    await fs.mkdir(path.dirname(elsewhere), { recursive: true });
+    await fs.writeFile(elsewhere, "custom copy");
+    const wh3Link = path.join(app.folders.wh3.dataFolder, "a.pack");
+    if (!(await link(elsewhere, wh3Link, context))) return;
+    await app.switchTo("wh3");
+    await setOf(0).content.fire("unlink", packPath);
+    await settleFileWork();
+    expect(await exists(wh3Link)).toBe(true);
+    expect(await fs.readFile(elsewhere, "utf8")).toBe("custom copy");
+  });
+
+  it("drops a queued resubscribe from another game instead of deleting its folder", async () => {
+    const app = await boot();
+    const romeFolder = path.join(app.folders.rome2.contentFolder, "777");
+    await fs.mkdir(romeFolder, { recursive: true });
+    await fs.writeFile(path.join(romeFolder, "r.pack"), "rome pack");
+    const wh3Pack = path.join(app.folders.wh3.contentFolder, "555", "n.pack");
+    await fs.mkdir(path.dirname(wh3Pack), { recursive: true });
+    await fs.writeFile(wh3Pack, "pack");
+    await app.switchTo("wh3");
+    const romeMod = await packMod(romeFolder, "r.pack", { workshopId: "777", isInData: false, sourceKind: "workshop" });
+    // The queue holds the pack being resubscribed in wh3, then a mod queued while rome2 was the game.
+    app.appData.modsToResubscribeTo = [
+      { workshopId: "555", game: "wh3", name: "n.pack" },
+      { ...romeMod, game: "rome2" },
+    ] as never;
+    await setOf(0).content.fire("add", wh3Pack);
+    await settleFileWork();
+    for (const { child } of h.forks.filter((entry) => entry.args[1] === "unsubscribe")) child.emit("message", {});
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await exists(path.join(romeFolder, "r.pack"))).toBe(true);
+    expect(h.forks.filter((entry) => entry.args[1] === "unsubscribe")).toHaveLength(0);
+  });
+
   it("removes nothing after a game switch during the handler", async (context) => {
     const { app, packPath, wh3Link, romeLink, content } = await prepare(context);
     const gate = oneShot();
