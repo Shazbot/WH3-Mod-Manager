@@ -212,7 +212,7 @@ import {
   readPackRegistered,
 } from "./packsDataLoader";
 import {
-  addFakeUpdate,
+  fakeUpdateModPack,
   chunkSchemaIntoRows,
   prepareLaunchOverwritePacks,
   getDBVersion,
@@ -9560,20 +9560,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("fakeUpdatePack", async (event, mod: Mod) => {
     try {
-      const backupFolderPath = nodePath.join(nodePath.dirname(mod.path), "whmm_backups");
-      const backupFilePath = nodePath.join(
-        backupFolderPath,
-        nodePath.parse(mod.name).name + "-" + format(new Date(), "dd-MM-yyyy-HH-mm") + nodePath.parse(mod.name).ext,
-      );
-      const uploadFilePath = nodePath.join(
-        backupFolderPath,
-        nodePath.parse(mod.name).name + "-NEW-" + format(new Date(), "dd-MM-yyyy-HH-mm") + nodePath.parse(mod.name).ext,
-      );
-      await fs.mkdirSync(backupFolderPath, { recursive: true });
-      await fs.copyFileSync(mod.path, backupFilePath);
-      await addFakeUpdate(mod.path, uploadFilePath);
-      await fsExtra.remove(mod.path);
-      await fsExtra.move(uploadFilePath, mod.path, { overwrite: true });
+      await fakeUpdateModPack(mod);
     } catch (e) {
       console.log(e);
     }

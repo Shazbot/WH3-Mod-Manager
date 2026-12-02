@@ -946,7 +946,52 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
       schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }] }],
     } as PackedFile,
   ];
-  await writeCopyPack(pathSource, pathTarget, toAdd);
+  // writeCopyPack only logs its failures, so the output is read back before the caller may trust it.
+  const source = await readPack(pathSource, { skipParsingTables: true, skipVanillaIndexCache: true });
+  if (source.packedFiles.length < 1) throw new Error(`Fake update failed: could not read any files from ${pathSource}`);
+  const expectedNames = new Set(source.packedFiles.map((packedFile) => packedFile.name));
+  for (const added of toAdd) expectedNames.add(added.name);
+  await writeCopyPack(pathSource, pathTarget, toAdd, source);
+  let written: Pack | undefined;
+  try {
+    written = await readPack(pathTarget, { skipParsingTables: true, skipVanillaIndexCache: true });
+  } catch (e) {
+    console.log(e);
+  }
+  const writtenNames = new Set(written?.packedFiles.map((packedFile) => packedFile.name));
+  const writtenSize = fs.existsSync(pathTarget) ? fs.statSync(pathTarget).size : 0;
+  if (
+    !written ||
+    written.packedFiles.length !== expectedNames.size ||
+    [...expectedNames].some((name) => !writtenNames.has(name)) ||
+    // The index can be complete while the data behind it was cut short.
+    written.packedFiles.some((packedFile) => packedFile.start_pos + packedFile.file_size > writtenSize)
+  ) {
+    throw new Error(
+      `Fake update failed: ${pathTarget} was not written completely ` +
+        `(expected ${expectedNames.size} files, found ${written?.packedFiles.length ?? 0})`,
+    );
+  }
+};
+/**
+ * Backs up a mod pack, writes a fake-updated copy next to the backup and only then replaces the mod with it.
+ * On failure the mod is left untouched, the half-written copy is removed and the backup is kept.
+ */
+export const fakeUpdateModPack = async (mod: { name: string; path: string }) => {
+  const backupFolderPath = nodePath.join(nodePath.dirname(mod.path), "whmm_backups");
+  const stamp = format(new Date(), "dd-MM-yyyy-HH-mm");
+  const parsedName = nodePath.parse(mod.name);
+  const backupFilePath = nodePath.join(backupFolderPath, parsedName.name + "-" + stamp + parsedName.ext);
+  const uploadFilePath = nodePath.join(backupFolderPath, parsedName.name + "-NEW-" + stamp + parsedName.ext);
+  fs.mkdirSync(backupFolderPath, { recursive: true });
+  fs.copyFileSync(mod.path, backupFilePath);
+  try {
+    await addFakeUpdate(mod.path, uploadFilePath);
+    await fsExtra.move(uploadFilePath, mod.path, { overwrite: true });
+  } catch (e) {
+    await fsExtra.remove(uploadFilePath).catch(() => undefined);
+    throw e;
+  }
 };
 /**
  * An overwrite rebuilds its whole table from the parsed rows, so a table the app could not read in full would
