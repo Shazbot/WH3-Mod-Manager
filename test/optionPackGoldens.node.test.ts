@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../src/appData";
-import { writeStartGamePack } from "../src/packFileSerializer";
+import { getNativeBinding } from "../src/native/loader";
+import { optionPackNative, writeStartGamePack } from "../src/packFileSerializer";
 import { DBNameToDBVersions } from "../src/schema";
 import type { DBVersion, Pack, PackedFile, SchemaField } from "../src/packFileTypes";
 
@@ -22,11 +23,12 @@ vi.mock("electron-is-dev", () => ({
  */
 const FIXTURE_DIR = path.join(__dirname, "fixtures", "optionPack");
 const MANIFEST_PATH = path.join(FIXTURE_DIR, "manifest.json");
+const GAME_MANIFEST_PATH = path.join(FIXTURE_DIR, "manifest-games.json");
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 type CaseInput = {
   id: string;
-  game: "wh3" | "attila";
+  game: "wh3" | "attila" | "shogun2" | "threeKingdoms";
   options: Record<string, boolean>;
   mixerStartposHex?: string;
   luaSocketLoader?: string;
@@ -90,6 +92,16 @@ export const CASES: CaseInput[] = [
     game: "attila",
     options: { isScriptLoggingEnabled: true, isSkipIntroMoviesEnabled: true, isLuaSocketEnabled: true },
     luaSocketLoader: LUA,
+  },
+];
+
+/** Added in C6a part 2 (one small case per header / compression variant and per game with intro movies); own manifest so the part 1 manifest stays byte-identical. */
+export const GAME_CASES: CaseInput[] = [
+  { id: "shogun2-script-logging", game: "shogun2", options: { isScriptLoggingEnabled: true } },
+  {
+    id: "threekingdoms-skip-intro-logging",
+    game: "threeKingdoms",
+    options: { isSkipIntroMoviesEnabled: true, isScriptLoggingEnabled: true },
   },
 ];
 
@@ -169,7 +181,19 @@ export const buildPermissionPacks = (rows: Array<[string, string, boolean]>) => 
 
 const originalGame = appData.currentGame;
 const originalSchema = DBNameToDBVersions.wh3[PERMISSIONS_TABLE];
+/** Addon on unless WHMM_NATIVE=off; a missing addon is a failure, never a skip. */
+const nativeExpected = () => process.env.WHMM_NATIVE?.trim().toLowerCase() !== "off";
+let nativeCalls = 0;
+const realNativeCommands = optionPackNative.commands;
+beforeEach(() => {
+  optionPackNative.commands = () => {
+    const commands = realNativeCommands();
+    if (commands) nativeCalls += 1;
+    return commands;
+  };
+});
 afterEach(() => {
+  optionPackNative.commands = realNativeCommands;
   appData.currentGame = originalGame;
   if (originalSchema) DBNameToDBVersions.wh3[PERMISSIONS_TABLE] = originalSchema;
   else delete DBNameToDBVersions.wh3[PERMISSIONS_TABLE];
@@ -199,30 +223,47 @@ const render = async (input: CaseInput): Promise<Buffer> => {
 describe("launch option pack byte goldens", () => {
   if (process.env.WHMM_WRITE_OPTION_PACK_GOLDENS === "1") {
     it("writes the goldens", async () => {
-      const manifest: unknown[] = [];
-      for (const input of CASES) {
-        const bytes = await render(input);
-        await writeFile(path.join(FIXTURE_DIR, `${input.id}.pack`), bytes);
-        manifest.push({ ...input, file: `${input.id}.pack`, sha256: sha(bytes), size: bytes.length });
+      for (const [manifestPath, cases] of [
+        [MANIFEST_PATH, CASES],
+        [GAME_MANIFEST_PATH, GAME_CASES],
+      ] as const) {
+        const manifest: unknown[] = [];
+        for (const input of cases) {
+          const bytes = await render(input);
+          await writeFile(path.join(FIXTURE_DIR, `${input.id}.pack`), bytes);
+          manifest.push({ ...input, file: `${input.id}.pack`, sha256: sha(bytes), size: bytes.length });
+        }
+        await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
       }
-      await writeFile(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n");
     });
     return;
   }
 
-  it("lists every case in the manifest, with unchanged inputs", async () => {
-    const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Array<CaseInput & { file: string }>;
-    expect(manifest.map(({ file: _file, sha256: _sha, size: _size, ...input }: any) => input)).toEqual(CASES);
+  it("runs with the addon on or off as the environment says", () => {
+    expect(getNativeBinding() !== undefined).toBe(nativeExpected());
   });
 
-  for (const input of CASES) {
-    it(`writes ${input.id} byte for byte`, async () => {
-      const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Array<{ id: string; sha256: string }>;
-      const golden = await readFile(path.join(FIXTURE_DIR, `${input.id}.pack`));
-      expect(manifest.find((entry) => entry.id === input.id)?.sha256).toBe(sha(golden));
-      const bytes = await render(input);
-      expect(sha(bytes)).toBe(sha(golden));
-      expect(bytes.equals(golden)).toBe(true);
+  for (const [manifestPath, cases] of [
+    [MANIFEST_PATH, CASES],
+    [GAME_MANIFEST_PATH, GAME_CASES],
+  ] as const) {
+    it(`lists every case in ${path.basename(manifestPath)}, with unchanged inputs`, async () => {
+      const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Array<CaseInput & { file: string }>;
+      expect(manifest.map(({ file: _file, sha256: _sha, size: _size, ...input }: any) => input)).toEqual(cases);
     });
+
+    for (const input of cases) {
+      it(`writes ${input.id} byte for byte`, async () => {
+        const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Array<{ id: string; sha256: string }>;
+        const golden = await readFile(path.join(FIXTURE_DIR, `${input.id}.pack`));
+        expect(manifest.find((entry) => entry.id === input.id)?.sha256).toBe(sha(golden));
+        const callsBefore = nativeCalls;
+        const bytes = await render(input);
+        // The run really went through Rust (addon on) or Node (WHMM_NATIVE=off): never a silent mix.
+        expect(nativeCalls - callsBefore).toBe(nativeExpected() ? 1 : 0);
+        expect(sha(bytes)).toBe(sha(golden));
+        expect(bytes.equals(golden)).toBe(true);
+      });
+    }
   }
 });

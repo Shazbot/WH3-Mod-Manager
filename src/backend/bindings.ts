@@ -290,6 +290,16 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+/**
+ *  The auto-start Lua texts (they stay in `src/helperPackData.ts`); TypeScript sends all three when either auto-start
+ *  option is on and Rust picks by the option rules.
+ */
+export type AutoStartScripts = {
+	customBattle: string,
+	newCampaign: string,
+	newCampaignContinue: string,
+};
+
 export type AutoUnlock = {
 	rank: number | null,
 	skillLevel: number | null,
@@ -1364,6 +1374,13 @@ export type NodeRequirement = {
  *  the generated TypeScript.
  */
 export type Num = number | null;
+
+export type OptionPackFlags = {
+	skipIntroMovies: boolean,
+	scriptLogging: boolean,
+	autoStartCustomBattle: boolean,
+	autoStartNewCampaign: boolean,
+};
 
 export type PackClosed = {
 	/**  Whether the pack was open. */
@@ -3058,6 +3075,24 @@ export type VortexData = {
 	numVortexes?: number | null,
 };
 
+export type WriteOptionPackArgs = {
+	pathUnits: number[],
+	/**  A `packGames` id. */
+	game: string,
+	flags: OptionPackFlags,
+	autoStartScripts: AutoStartScripts | null,
+	/**  Trimmed Mixer startpos bytes (base64). An empty one is still an entry. */
+	mixerStartposBase64: string | null,
+	/**  LuaSocket loader script text; empty means none. */
+	luaSocketLoader: string | null,
+	/**  The already serialised units-as-generals entry (guid and version blocks plus fields), base64. */
+	unitsAsGeneralsBase64: string | null,
+};
+
+export type WriteOptionPackResult = {
+	written: boolean,
+};
+
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
 export const COMMAND_NAMES = [
@@ -3082,6 +3117,7 @@ export const COMMAND_NAMES = [
   "esf_map_build",
   "esf_map_slot_templates",
   "global_search",
+  "launch_write_option_pack",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
   "mod_files_remove_upload_folder",
@@ -3170,6 +3206,7 @@ export interface Commands {
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
@@ -3279,6 +3316,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  launchWriteOptionPack: async (args, requestId) =>
+    JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
   modFilesRemoveDataEntry: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveHelperFolder: async (args, requestId) =>

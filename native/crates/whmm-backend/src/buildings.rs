@@ -175,7 +175,7 @@ fn known_identities(ids: HashMap<String, Option<PackIdentity>>) -> HashMap<Strin
 }
 
 /// `base64` decoding (the frame travels as base64 inside the data).
-fn base64_decode(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let value = |c: u8| -> Option<u32> {
         match c {
             b'A'..=b'Z' => Some(u32::from(c - b'A')),

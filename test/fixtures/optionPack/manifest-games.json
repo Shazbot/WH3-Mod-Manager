@@ -1,0 +1,23 @@
+[
+  {
+    "id": "shogun2-script-logging",
+    "game": "shogun2",
+    "options": {
+      "isScriptLoggingEnabled": true
+    },
+    "file": "shogun2-script-logging.pack",
+    "sha256": "58dd6a2e72478941338ec6c7bb867a6f5baec6836e5d79081660d9f77679b587",
+    "size": 63
+  },
+  {
+    "id": "threekingdoms-skip-intro-logging",
+    "game": "threeKingdoms",
+    "options": {
+      "isSkipIntroMoviesEnabled": true,
+      "isScriptLoggingEnabled": true
+    },
+    "file": "threekingdoms-skip-intro-logging.pack",
+    "sha256": "93a13fbb4d08a941511f40bd2497a82fa000494470a9562da5a26d66935787ab",
+    "size": 1326
+  }
+]

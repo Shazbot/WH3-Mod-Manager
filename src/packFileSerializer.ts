@@ -39,6 +39,9 @@ import getPackTableData, { isSchemaFieldNumber, isSchemaFieldNumberInteger } fro
 import deepClone from "clone-deep";
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
 import { getSavesFolderPath } from "./gameSaves";
+import { createMainCommands } from "./backend/main";
+import type { Commands } from "./backend/client";
+import { getNativeBinding } from "./native/loader";
 import * as fs from "fs";
 import { comparePackedFileNames } from "./utility/packFileSorting";
 import bs from "binary-search";
@@ -1532,6 +1535,87 @@ export const writePackLegacy = async (
     if (outFile) await outFile.close();
   }
 };
+type OptionPackCommands = Pick<Commands, "launchWriteOptionPack">;
+
+/** Where the option pack is written: the Rust command when the addon is loaded, else the Node code. Tests replace it. */
+export const optionPackNative: { commands: () => OptionPackCommands | undefined } = {
+  commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+};
+
+const toUtf16Units = (value: string): number[] => {
+  const units: number[] = [];
+  for (let index = 0; index < value.length; index += 1) units.push(value.charCodeAt(index));
+  return units;
+};
+
+/** The bytes of one option pack entry: the optional guid and version blocks, then its serialised fields. */
+const serializeOptionPackEntry = (packFile: PackedFile): Buffer => {
+  const parts: Buffer[] = [];
+  if (packFile.guid != null) {
+    const guid = packFile.guid;
+    const length = Buffer.alloc(2);
+    length.writeInt16LE(guid.length, 0);
+    const twoByteGUID = guid
+      .split("")
+      .map((str) => str + "\0")
+      .join("");
+    parts.push(Buffer.from([0xfd, 0xfe, 0xfc, 0xff]), length, Buffer.from(twoByteGUID, "utf-8")); // guid marker
+  }
+  if (packFile.version != null) {
+    const version = Buffer.alloc(9);
+    version.writeInt32LE(packFile.version, 0); // db version
+    version.writeInt8(1, 4);
+    version.writeInt32LE((packFile.schemaFields?.length ?? 0) / ver_schema.length, 5);
+    parts.push(Buffer.from([0xfc, 0xfd, 0xfe, 0xff]), version); // version marker
+  }
+  for (const schemaField of packFile.schemaFields ?? []) parts.push(serializeSchemaFieldToBuffer(schemaField));
+  return Buffer.concat(parts);
+};
+
+const writeStartGamePackNative = async (
+  native: OptionPackCommands,
+  packsData: Pack[],
+  path: string,
+  enabledMods: Mod[],
+  startGameOptions: StartGameOptions,
+  mixerStartpos: Buffer | undefined,
+  luaSocketLoaderScript: string | undefined,
+): Promise<boolean> => {
+  let unitsAsGenerals: Buffer | undefined;
+  if (startGameOptions.isMakeUnitsGeneralsEnabled) {
+    const entries: PackedFile[] = [];
+    createBattlePermissionsData(packsData, entries, enabledMods);
+    if (entries[0]) unitsAsGenerals = serializeOptionPackEntry(entries[0]);
+  }
+  const autoStart = startGameOptions.isAutoStartCustomBattleEnabled || startGameOptions.isAutoStartNewCampaignEnabled;
+  const result = await native.launchWriteOptionPack({
+    pathUnits: toUtf16Units(path),
+    game: appData.currentGame,
+    flags: {
+      skipIntroMovies: !!startGameOptions.isSkipIntroMoviesEnabled,
+      scriptLogging: !!startGameOptions.isScriptLoggingEnabled,
+      autoStartCustomBattle: !!startGameOptions.isAutoStartCustomBattleEnabled,
+      autoStartNewCampaign: !!startGameOptions.isAutoStartNewCampaignEnabled,
+    },
+    autoStartScripts: autoStart
+      ? {
+          customBattle: autoStartCustomBattleScript,
+          newCampaign: autoStartNewCampaignScript,
+          newCampaignContinue: autoStartNewCampaignContinueScript,
+        }
+      : null,
+    mixerStartposBase64: mixerStartpos ? mixerStartpos.toString("base64") : null,
+    luaSocketLoader: luaSocketLoaderScript || null,
+    unitsAsGeneralsBase64: unitsAsGenerals ? unitsAsGenerals.toString("base64") : null,
+  });
+  return result.written;
+};
+
+/**
+ * Writes the launch option pack (`!!!!out.pack`); resolves false, leaving the file alone, when no option adds an entry.
+ * Runs in Rust when the addon is loaded (a native rejection throws, never falls back to Node); the failure keeps the
+ * Node errno `code` (`EBUSY`...) that `writeLaunchOptionPack` classifies.
+ */
 export const writeStartGamePack = async (
   packsData: Pack[],
   path: string,
@@ -1540,6 +1624,17 @@ export const writeStartGamePack = async (
   mixerStartpos?: Buffer,
   luaSocketLoaderScript?: string,
 ): Promise<boolean> => {
+  const native = optionPackNative.commands();
+  if (native)
+    return writeStartGamePackNative(
+      native,
+      packsData,
+      path,
+      enabledMods,
+      startGameOptions,
+      mixerStartpos,
+      luaSocketLoaderScript,
+    );
   let outFile: BinaryFile | undefined;
   try {
     const header = gameToPackHeader[appData.currentGame];
@@ -1587,31 +1682,7 @@ export const writeStartGamePack = async (
     await startGameIndexAccumulator.flush();
     for (const packFile of packFiles) {
       if (!packFile.schemaFields) continue;
-      if (packFile.guid != null) {
-        const guid = packFile.guid;
-        // console.log("guid is " + guid);
-        await outFile.write(Buffer.from([0xfd, 0xfe, 0xfc, 0xff])); // guid marker
-        await outFile.writeInt16(guid.length);
-        const twoByteGUID = guid
-          .split("")
-          .map((str) => str + "\0")
-          .join("");
-        // console.log(twoByteGUID);
-        await outFile.write(Buffer.from(twoByteGUID, "utf-8"));
-      }
-      if (packFile.version != null) {
-        // console.log(packFile.version);
-        await outFile.write(Buffer.from([0xfc, 0xfd, 0xfe, 0xff])); // version marker
-        await outFile.writeInt32(packFile.version); // db version
-        await outFile.writeInt8(1);
-        // console.log("NUM OF FIELDS:");
-        // console.log(packFile.schemaFields.length / ver_schema.length);
-        await outFile.writeInt32(packFile.schemaFields.length / ver_schema.length);
-      }
-      // console.log(general_unit_index);
-      // console.log(dbVersionNumFields);
-      // Use buffered approach to write all schema fields at once
-      await writeFieldBuffered(outFile, packFile.schemaFields);
+      await outFile.write(serializeOptionPackEntry(packFile));
     }
     return true;
   } finally {

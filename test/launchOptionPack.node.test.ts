@@ -12,7 +12,8 @@ import {
   writeLaunchOptionPack,
   type OptionPackDeps,
 } from "../src/launchOptionPack";
-import { writeStartGamePack } from "../src/packFileSerializer";
+import { getNativeBinding } from "../src/native/loader";
+import { optionPackNative, writeStartGamePack } from "../src/packFileSerializer";
 import { tryOpenFile } from "../src/utility/fileHelpers";
 
 vi.mock("../src/native/zstd", () => ({
@@ -42,6 +43,25 @@ const makeDirectory = async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "whmm-option-pack-"));
   directories.push(directory);
   return directory;
+};
+
+/** A child process holds `target` open with FileShare.None until afterEach kills it. Windows only. */
+const holdOpenWithoutSharing = async (target: string) => {
+  const child = spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:WHMM_TEST_LOCK_PATH,'Open','ReadWrite','None'); Write-Output LOCKED; Start-Sleep -Seconds 60`,
+    ],
+    { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, WHMM_TEST_LOCK_PATH: target } },
+  );
+  children.push(child);
+  await new Promise<void>((resolve, reject) => {
+    child.stdout!.on("data", (chunk: Buffer) => chunk.toString().includes("LOCKED") && resolve());
+    child.on("error", reject);
+    child.on("exit", () => reject(new Error("lock holder exited early")));
+  });
 };
 
 type Harness = ReturnType<typeof makeHarness>;
@@ -227,21 +247,7 @@ describe("launch option pack decisions", () => {
     const directory = await makeDirectory();
     const packPath = path.join(directory, "!!!!out.pack");
     await writeFile(packPath, "held");
-    const child = spawn(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-Command",
-        `$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:WHMM_TEST_LOCK_PATH,'Open','ReadWrite','None'); Write-Output LOCKED; Start-Sleep -Seconds 60`,
-      ],
-      { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, WHMM_TEST_LOCK_PATH: packPath } },
-    );
-    children.push(child);
-    await new Promise<void>((resolve, reject) => {
-      child.stdout!.on("data", (chunk: Buffer) => chunk.toString().includes("LOCKED") && resolve());
-      child.on("error", reject);
-      child.on("exit", () => reject(new Error("lock holder exited early")));
-    });
+    await holdOpenWithoutSharing(packPath);
     const error = await tryOpenFile(packPath).then(
       () => undefined,
       (caught: unknown) => caught,
@@ -253,6 +259,69 @@ describe("launch option pack decisions", () => {
     expect(await run(harness)).toBe("lock-timeout");
     expect(harness.count("terminate")).toBe(1);
     expect(harness.count("write")).toBe(0);
+  });
+});
+
+describe("writing the real option pack over a held file", () => {
+  const scriptLogging = { isScriptLoggingEnabled: true } as unknown as StartGameOptions;
+
+  it("rejects with the Node lock code the retry loop reads (Windows, held by a child without sharing)", async () => {
+    if (process.platform !== "win32") return;
+    const directory = await makeDirectory();
+    const packPath = path.join(directory, "!!!!out.pack");
+    await writeFile(packPath, "held");
+    await holdOpenWithoutSharing(packPath);
+    appData.currentGame = "wh3";
+    let nativeCalls = 0;
+    const realCommands = optionPackNative.commands;
+    optionPackNative.commands = () => {
+      const commands = realCommands();
+      if (commands) nativeCalls += 1;
+      return commands;
+    };
+    try {
+      const error = await writeStartGamePack([], packPath, [], scriptLogging, undefined, undefined).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeDefined();
+      console.log("held-open write error code:", (error as { code?: string }).code, "native calls:", nativeCalls);
+      expect((error as { code?: string }).code).toBe("EBUSY");
+      expect(isFileLockError(error)).toBe(true);
+      // the addon is on unless WHMM_NATIVE=off, and then the write really went through it
+      expect(nativeCalls).toBe(getNativeBinding() ? 1 : 0);
+
+      // and the retry loop treats it as a lock: every attempt retried, one toast, one terminate, no report
+      const harness = makeHarness({
+        checkLock: async () => {},
+        write: () => writeStartGamePack([], packPath, [], scriptLogging, undefined, undefined),
+      });
+      expect(await run(harness)).toBe("lock-timeout");
+      expect(harness.count("delay")).toBe(OPTION_PACK_MAX_ATTEMPTS);
+      expect(harness.count("toast")).toBe(1);
+      expect(harness.count("terminate")).toBe(1);
+      expect(harness.count("error")).toBe(0);
+    } finally {
+      optionPackNative.commands = realCommands;
+    }
+  });
+
+  it("rejects a missing folder with ENOENT, which is not a lock", async () => {
+    const directory = await makeDirectory();
+    appData.currentGame = "wh3";
+    const error = await writeStartGamePack(
+      [],
+      path.join(directory, "missing", "!!!!out.pack"),
+      [],
+      scriptLogging,
+      undefined,
+      undefined,
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect((error as { code?: string }).code).toBe("ENOENT");
+    expect(isFileLockError(error)).toBe(false);
   });
 });
 
