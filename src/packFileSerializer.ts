@@ -1384,7 +1384,10 @@ export const writePackStream = async (
       dependencyPacks.length > 0 ? dependencyPacks : existingPackToAppend?.dependencyPacks || [];
     // Calculate pack_file_index_size based on dependency packs
     const pack_file_index_size = finalDependencyPacks.reduce((acc, dep) => acc + Buffer.byteLength(dep, "utf8") + 1, 0);
-    const index_size = allPackFiles.reduce((acc, pack) => acc + new Blob([pack.name]).size + 1 + 5, 0);
+    const index_size = allPackFiles.reduce(
+      (acc, pack) => acc + new Blob([pack.name]).size + 1 + 4 + (supportsCompression[appData.currentGame] ? 1 : 0),
+      0,
+    );
     // Use StreamWriter to batch header writes with backpressure handling
     streamWriter.addString(header);
     streamWriter.addInt32(byteMask);
@@ -1597,7 +1600,10 @@ export const writePackLegacy = async (
       dependencyPacks.length > 0 ? dependencyPacks : existingPackToAppend?.dependencyPacks || [];
     // Calculate pack_file_index_size based on dependency packs
     const pack_file_index_size = finalDependencyPacks.reduce((acc, dep) => acc + Buffer.byteLength(dep, "utf8") + 1, 0);
-    const index_size = allPackFiles.reduce((acc, pack) => acc + new Blob([pack.name]).size + 1 + 5, 0);
+    const index_size = allPackFiles.reduce(
+      (acc, pack) => acc + new Blob([pack.name]).size + 1 + 4 + (supportsCompression[appData.currentGame] ? 1 : 0),
+      0,
+    );
     // Use BufferAccumulator to batch header writes and reduce Promise overhead
     const headerAccumulator = new BufferAccumulator(outFile);
     headerAccumulator.addString(header);
@@ -1994,6 +2000,8 @@ class StreamWriter {
   }
   // Force flush all queued buffers
   async flush(): Promise<void> {
+    // Nothing queued or in flight: processQueue() would return without settling, so waiting would never end.
+    if (this.writeQueue.length === 0 && !this.isWriting) return;
     const promise = new Promise<void>((resolve, reject) => {
       this.writePromises.push({ resolve, reject });
     });
@@ -3230,8 +3238,9 @@ const writePackHeader = async (
   await outFile.writeInt32(pack_file_index_size);
   await outFile.writeInt32(packedFiles.length);
   // Calculate packed file index size
+  const hasCompressionByte = headerHasCompressionByte(originalHeader.header.toString("ascii"));
   const packed_file_index_size = packedFiles.reduce(
-    (acc, file) => acc + 4 + 1 + Buffer.byteLength(file.name, "utf8") + 1,
+    (acc, file) => acc + 4 + (hasCompressionByte ? 1 : 0) + Buffer.byteLength(file.name, "utf8") + 1,
     0,
   );
   await outFile.writeInt32(packed_file_index_size);
@@ -3246,7 +3255,7 @@ const writePackHeader = async (
   let totalIndexSize = 0;
   for (const file of packedFiles) {
     totalIndexSize += 4; // file_size (int32)
-    totalIndexSize += 1; // is_compressed (int8)
+    if (hasCompressionByte) totalIndexSize += 1; // is_compressed (int8)
     totalIndexSize += Buffer.byteLength(file.name + "\0", "utf8"); // filename + null terminator
   }
   // Create buffer for entire file index and write all at once
@@ -3256,9 +3265,11 @@ const writePackHeader = async (
     // Write file_size
     indexBuffer.writeInt32LE(file.file_size, offset);
     offset += 4;
-    // Write is_compressed flag
-    indexBuffer.writeInt8(file.is_compressed ? 1 : 0, offset);
-    offset += 1;
+    // Write is_compressed flag (PFH5 only)
+    if (hasCompressionByte) {
+      indexBuffer.writeInt8(file.is_compressed ? 1 : 0, offset);
+      offset += 1;
+    }
     // Write filename with null terminator
     const filenameBytes = Buffer.from(file.name + "\0", "utf8");
     filenameBytes.copy(indexBuffer, offset);
