@@ -1,4 +1,4 @@
-import BinaryFile from "binary-file";
+import BinaryFile from "./utility/binaryFile";
 import { isPackedFlowName } from "./nodeGraph/flowPackOperations";
 import { isLoadOrderRulesPackedFilePath } from "./utility/loadOrderRulesFile";
 import {

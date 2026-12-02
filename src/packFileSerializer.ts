@@ -1,4 +1,4 @@
-import BinaryFile from "binary-file";
+import BinaryFile from "./utility/binaryFile";
 import { createWriteStream, WriteStream } from "fs";
 import { pipeline, Writable } from "stream";
 import { promisify } from "util";
@@ -852,6 +852,7 @@ export const mergeMods = async (mods: Mod[], existingPath?: string) => {
   const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
   if (!dataFolder) return;
   let outFile: BinaryFile | undefined;
+  const openedSourceFiles: BinaryFile[] = [];
   try {
     const targetPath =
       existingPath || nodePath.join(dataFolder, "merged-" + format(new Date(), "dd-MM-yyyy-HH-mm-ss") + ".pack");
@@ -904,6 +905,7 @@ export const mergeMods = async (mods: Mod[], existingPath?: string) => {
     for (const sourcePack of sources) {
       const sourceFile = new BinaryFile(sourcePack.path, "r", true);
       await sourceFile.open();
+      openedSourceFiles.push(sourceFile);
       for (const packedFile of sourcePack.packedFiles) {
         packNameToFileHandle[packedFile.name] = sourceFile;
       }
@@ -925,13 +927,11 @@ export const mergeMods = async (mods: Mod[], existingPath?: string) => {
       const data: Buffer = await sourceFile.read(packedFile.file_size, packedFile.start_pos);
       await outFile.write(data);
     }
-    for (const fileHandle of Object.values(packNameToFileHandle)) {
-      await fileHandle.close();
-    }
     return targetPath;
   } catch (e) {
     console.log(e);
   } finally {
+    for (const sourceFile of openedSourceFiles) await sourceFile.close();
     if (outFile) await outFile.close();
   }
 };
