@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   findExecutableOnPath,
@@ -134,7 +135,7 @@ describe("resolveGameLaunch", () => {
 });
 
 describe("launchGame", () => {
-  it("falls through after a launcher exits early with a failure", async () => {
+  it("reports an early non-zero exit and never tries the next candidate", async () => {
     const directory = makeDirectory();
     const markerPath = path.join(directory, "fallback-ran");
     const candidates = [
@@ -153,32 +154,89 @@ describe("launchGame", () => {
     // Allow the real Node subprocess to start on Windows and on busy test runners.
     const result = await launchGame(candidates, directory, { earlyExitMs: 2000 });
 
-    expect(result).toMatchObject({ started: true, launch: { launcher: "snap" } });
-    expect(fs.readFileSync(markerPath, "utf8")).toBe("yes");
+    expect(result.started).toBe(false);
+    expect(result.started || result.message).toBe("Unable to launch the game. steam: exited with code 7");
+    expect(fs.existsSync(markerPath)).toBe(false);
   });
 
-  it("reports every early launcher failure", async () => {
-    const plan = resolveGameLaunchPlan({
-      gameExecutablePath: GAME_EXE,
-      steamId: STEAM_ID,
-      modListFileName: "used_mods.txt",
-      platform: "linux",
-      findExecutable: withInstalled("steam", "protontricks-launch"),
-      isLauncherAvailable: () => true,
+  it("does not spawn the second candidate after an early non-zero exit (injected spawn)", async () => {
+    const spawnProcess = vi.fn(() => {
+      const child = new EventEmitter() as EventEmitter & { unref: () => void };
+      child.unref = () => {};
+      setImmediate(() => {
+        child.emit("spawn");
+        child.emit("exit", 1, null);
+      });
+      return child;
     });
-    expect(plan.kind).toBe("launch");
-    if (plan.kind !== "launch") return;
-    const candidates = plan.candidates.map((candidate, index) => ({
-      ...candidate,
-      command: process.execPath,
-      args: ["-e", `process.exit(${index + 2})`],
-    }));
+    const candidates = [
+      { launcher: "steam" as const, command: "steam", args: [] },
+      { launcher: "snap" as const, command: "snap", args: [] },
+    ];
+
+    const result = await launchGame(candidates, ".", { earlyExitMs: 2000, spawnProcess: spawnProcess as never });
+
+    expect(result.started).toBe(false);
+    expect(spawnProcess).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries the next candidate when a command cannot be started (ENOENT)", async () => {
+    const spawnProcess = vi.fn((command: string) => {
+      const child = new EventEmitter() as EventEmitter & { unref: () => void };
+      child.unref = () => {};
+      setImmediate(() => {
+        if (command === "steam") {
+          child.emit("error", Object.assign(new Error("spawn steam ENOENT"), { code: "ENOENT" }));
+        } else {
+          child.emit("spawn");
+          child.emit("exit", 0, null);
+        }
+      });
+      return child;
+    });
+    const candidates = [
+      { launcher: "steam" as const, command: "steam", args: [] },
+      { launcher: "snap" as const, command: "snap", args: [] },
+    ];
+
+    const result = await launchGame(candidates, ".", { earlyExitMs: 2000, spawnProcess: spawnProcess as never });
+
+    expect(result).toMatchObject({ started: true, launch: { launcher: "snap" } });
+    expect(spawnProcess).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries the next candidate when spawn throws", async () => {
+    const spawnProcess = vi.fn((command: string) => {
+      if (command === "steam") throw new Error("EACCES");
+      const child = new EventEmitter() as EventEmitter & { unref: () => void };
+      child.unref = () => {};
+      setImmediate(() => {
+        child.emit("spawn");
+        child.emit("exit", 0, null);
+      });
+      return child;
+    });
+    const candidates = [
+      { launcher: "steam" as const, command: "steam", args: [] },
+      { launcher: "snap" as const, command: "snap", args: [] },
+    ];
+
+    const result = await launchGame(candidates, ".", { spawnProcess: spawnProcess as never });
+
+    expect(result).toMatchObject({ started: true, launch: { launcher: "snap" } });
+  });
+
+  it("reports every launcher that could not be started", async () => {
+    const candidates = [
+      { launcher: "steam" as const, command: path.join(makeDirectory(), "missing-a"), args: [] },
+      { launcher: "protontricks-launch" as const, command: path.join(makeDirectory(), "missing-b"), args: [] },
+    ];
 
     const result = await launchGame(candidates, makeDirectory(), { earlyExitMs: 2000 });
 
     expect(result.started).toBe(false);
-    expect(result.started || result.message).toContain("steam: exited with code 2");
-    expect(result.started || result.message).toContain("protontricks-launch: exited with code 3");
+    expect(result.started || result.message).toContain("steam: spawn");
+    expect(result.started || result.message).toContain("protontricks-launch: spawn");
   });
 });
 

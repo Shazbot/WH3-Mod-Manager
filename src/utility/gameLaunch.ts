@@ -154,17 +154,17 @@ const attemptGameLaunch = (
   cwd: string,
   earlyExitMs: number,
   spawnProcess: typeof spawn,
-): Promise<{ started: boolean; error?: string }> =>
+): Promise<{ started: boolean; error?: string; spawnFailed?: boolean }> =>
   new Promise((resolve) => {
     let child: ChildProcess;
     let timer: NodeJS.Timeout | undefined;
     let settled = false;
-    const finish = (started: boolean, error?: string) => {
+    const finish = (started: boolean, error?: string, spawnFailed?: boolean) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
       if (started) child.unref();
-      resolve({ started, error });
+      resolve({ started, error, spawnFailed });
     };
 
     try {
@@ -175,11 +175,11 @@ const attemptGameLaunch = (
         windowsHide: process.platform === "win32",
       });
     } catch (error) {
-      finish(false, error instanceof Error ? error.message : String(error));
+      finish(false, error instanceof Error ? error.message : String(error), true);
       return;
     }
 
-    child.once("error", (error) => finish(false, error.message));
+    child.once("error", (error) => finish(false, error.message, true));
     child.once("exit", (code, signal) => {
       if (code === 0) finish(true);
       else finish(false, `exited with code ${code ?? "null"}${signal ? ` (${signal})` : ""}`);
@@ -189,7 +189,11 @@ const attemptGameLaunch = (
     });
   });
 
-/** Tries launchers in priority order, falling through when one rejects the request immediately. */
+/**
+ * Tries launchers in priority order, moving on only when a command cannot be started at all (a spawn throw or
+ * `error` event such as ENOENT/EACCES). A launcher that started and then exited non-zero may already have handed the
+ * game to Steam, so that is reported as an error and no further candidate runs.
+ */
 export const launchGame = async (
   candidates: GameLaunchCommand[],
   cwd: string,
@@ -200,6 +204,7 @@ export const launchGame = async (
     const result = await attemptGameLaunch(candidate, cwd, earlyExitMs, spawnProcess);
     if (result.started) return { started: true, launch: candidate };
     failures.push(`${candidate.launcher}: ${result.error || "failed to start"}`);
+    if (!result.spawnFailed) break;
   }
   return { started: false, message: `Unable to launch the game. ${failures.join("; ")}` };
 };
