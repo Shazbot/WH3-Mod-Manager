@@ -2128,11 +2128,15 @@ const matchPackNamesInsideSaveFile = /\0[^\0]+?\.pack/g;
 export const getPacksInSave = async (saveName: string): Promise<string[]> => {
   console.log("Getting packs from save: ", saveName);
   const savePath = nodePath.join(getSavesFolderPath(), saveName);
-  let file: BinaryFile;
   try {
-    file = new BinaryFile(savePath, "r", true);
+    const file = new BinaryFile(savePath, "r", true);
     await file.open();
-    const header = await file.read(await file.size());
+    let header: Buffer;
+    try {
+      header = await file.read(await file.size());
+    } finally {
+      await file.close();
+    }
     const ascii = header.toString("ascii");
     console.log(
       "mods in save:",
