@@ -260,7 +260,8 @@ describe("addFakeUpdate", () => {
   it("rejects when the output cannot be written", async () => {
     environment = await createEnvironment(standardEntries(tableBytes({ guid: false, version: undefined })));
     const output = path.join(environment.directory, "missing-folder", "fake.pack");
-    await expect(addFakeUpdate(environment.packPath, output)).rejects.toThrow(/Fake update failed/);
+    // The write error itself reaches the caller; no partial output exists.
+    await expect(addFakeUpdate(environment.packPath, output)).rejects.toThrow(/ENOENT/);
   });
 
   it("rejects when the source is not a readable pack", async () => {

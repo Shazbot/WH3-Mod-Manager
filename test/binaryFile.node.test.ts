@@ -83,7 +83,7 @@ describe("BinaryFile failed open", () => {
       writeCopyPack(sourcePath, target, [], sourceMod as unknown as Parameters<typeof writeCopyPack>[3]),
       "writeCopyPack",
     );
-    // writeCopyPack logs write errors instead of throwing.
-    expect(result.status).toBe("fulfilled");
+    // The open error reaches the caller instead of hanging or being swallowed.
+    expect(result.status).toBe("rejected");
   });
 });

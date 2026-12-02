@@ -858,7 +858,7 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
       schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }] }],
     } as PackedFile,
   ];
-  // writeCopyPack only logs its failures, so the output is read back before the caller may trust it.
+  // The output is read back before the caller may trust it.
   const source = await readPack(pathSource, { skipParsingTables: true, skipVanillaIndexCache: true });
   if (source.packedFiles.length < 1) throw new Error(`Fake update failed: could not read any files from ${pathSource}`);
   const expectedNames = new Set(source.packedFiles.map((packedFile) => packedFile.name));
@@ -1054,7 +1054,8 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
 /**
  * The launch's overwrite packs. Every mod's targeted tables are read first and nothing is created
  * unless none is partly read or undecodable, so a refused launch leaves no overwrite folder or file behind.
- * Returns the message to show when it refuses; other read or write failures still throw.
+ * Returns the message to show when it refuses or when a pack can't be written (the packs this call already wrote are
+ * removed again); other read failures still throw.
  */
 export const prepareLaunchOverwritePacks = async (
   mods: ReadonlyArray<{ path: string; name: string }>,
@@ -1079,8 +1080,12 @@ export const prepareLaunchOverwritePacks = async (
     try {
       await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
     } catch (error) {
+      // The launch must not go on with a missing or partial overwrite pack, nor leave this call's earlier ones behind.
+      await Promise.all(packs.map((pack) => fsExtra.remove(pack.targetPath).catch(() => undefined)));
       if (error instanceof UnreadableOverwriteTargetError) return { message: error.message };
-      throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(error);
+      return { message: `Could not write the data overwrite pack for ${mod.name}: ${reason}` };
     }
     packs.push({ sourcePath: mod.path, name: mod.name, targetPath });
   }
@@ -1096,6 +1101,8 @@ export const writeCopyPack = async (
   let sourceFile: BinaryFile | undefined;
   // eslint-disable-next-line @typescript-eslint/no-inferrable-types
   let sourceFileId: number = -1;
+  let targetOpened = false;
+  let failed = false;
   try {
     // console.log(pathSource);
     sourceMod = sourceMod || (await readPack(pathSource, { skipParsingTables: true }));
@@ -1109,12 +1116,13 @@ export const writeCopyPack = async (
     const packFilesToAddWithoutReplaced = packFilesToAdd.filter((packFiletoAdd) =>
       sourceMod?.packedFiles.every((existingPackFile) => existingPackFile.name != packFiletoAdd.name),
     );
-    if (packFiles.length < 1) return;
+    if (packFiles.length < 1) throw new Error(`Cannot copy ${pathSource}: it has no files`);
     outFile = new BinaryFile(pathTarget, "w", true);
     sourceFile = new BinaryFile(pathSource, "r", true);
     await sourceFile.open();
     sourceFileId = fs.openSync(pathSource, "r");
     await outFile.open();
+    targetOpened = true;
     await outFile.write(sourceMod.packHeader.header);
     await outFile.writeInt32(sourceMod.packHeader.byteMask);
     await outFile.writeInt32(sourceMod.packHeader.refFileCount);
@@ -1167,11 +1175,17 @@ export const writeCopyPack = async (
       if (packFile.schemaFields) await outFile.write(packFile.schemaFields[0].fields[0].val as Buffer);
     }
   } catch (e) {
-    console.log(e);
+    failed = true;
+    throw e;
   } finally {
-    if (outFile) await outFile.close();
-    if (sourceFile) await sourceFile.close();
-    if (sourceFileId >= 0) fs.closeSync(sourceFileId);
+    try {
+      if (outFile) await outFile.close();
+      if (sourceFile) await sourceFile.close();
+      if (sourceFileId >= 0) fs.closeSync(sourceFileId);
+    } finally {
+      // Only a file this call opened for writing (and so created or truncated) is removed, never anything else.
+      if (failed && targetOpened) fs.rmSync(pathTarget, { force: true });
+    }
   }
 };
 // Stream-based version of writePack with better performance for large files
