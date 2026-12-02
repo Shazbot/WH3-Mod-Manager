@@ -1,0 +1,160 @@
+[
+  {
+    "id": "wh3-skip-intro",
+    "game": "wh3",
+    "options": {
+      "isSkipIntroMoviesEnabled": true
+    },
+    "file": "wh3-skip-intro.pack",
+    "sha256": "d36603f7c55ec0a95d2be214cbbb5facd8820a935a9738de8e4a77f7e88e7eb4",
+    "size": 3825
+  },
+  {
+    "id": "wh3-script-logging",
+    "game": "wh3",
+    "options": {
+      "isScriptLoggingEnabled": true
+    },
+    "file": "wh3-script-logging.pack",
+    "sha256": "2d8c78d1bd724d9914fc70fa20442b0a39943455ada613ef42ed471ec09470f9",
+    "size": 64
+  },
+  {
+    "id": "wh3-auto-custom-battle",
+    "game": "wh3",
+    "options": {
+      "isAutoStartCustomBattleEnabled": true
+    },
+    "file": "wh3-auto-custom-battle.pack",
+    "sha256": "141a274def409b6f43d45a88eeda71851f607f83f71a474f9eb5fe5fd68c8177",
+    "size": 1298
+  },
+  {
+    "id": "wh3-auto-new-campaign",
+    "game": "wh3",
+    "options": {
+      "isAutoStartNewCampaignEnabled": true
+    },
+    "file": "wh3-auto-new-campaign.pack",
+    "sha256": "9c3ea1a51ce1dbfd9c31e4d13101c7c421a86b113a431a7610a24424e54cfaaa",
+    "size": 7597
+  },
+  {
+    "id": "wh3-luasocket",
+    "game": "wh3",
+    "options": {
+      "isLuaSocketEnabled": true
+    },
+    "luaSocketLoader": "package.cpath = package.cpath .. \";C:/synthetic/?.dll\"\nrequire(\"synthetic\")\n",
+    "file": "wh3-luasocket.pack",
+    "sha256": "56ce43ec1455f6a616d8270e3d16693aba70b2dd02c5ebfd4d924ff0253a9f26",
+    "size": 156
+  },
+  {
+    "id": "wh3-mixer-startpos",
+    "game": "wh3",
+    "options": {
+      "isRemoveUnusedMixerFactionsEnabled": true
+    },
+    "mixerStartposHex": "0102030405060708090a0b0c0d0e0f10",
+    "file": "wh3-mixer-startpos.pack",
+    "sha256": "6f91470b96d010bf5130ade847fe7c7852445d4bc3bcab0ac396d3f8bf59c733",
+    "size": 87
+  },
+  {
+    "id": "wh3-units-as-generals",
+    "game": "wh3",
+    "options": {
+      "isMakeUnitsGeneralsEnabled": true
+    },
+    "battlePermissionRows": [
+      [
+        "wh_main_emp_empire",
+        "wh_main_emp_inf_swordsmen",
+        false
+      ],
+      [
+        "wh_main_emp_empire",
+        "wh_main_emp_cha_general",
+        true
+      ],
+      [
+        "wh_main_brt_bretonnia",
+        "wh_main_brt_cav_knights",
+        true
+      ]
+    ],
+    "file": "wh3-units-as-generals.pack",
+    "sha256": "7b34e1c6a6ee5189e17554436e84ab1de8b5c3a39bd3d34b7124b8cc8e6632f5",
+    "size": 452
+  },
+  {
+    "id": "wh3-combo-all",
+    "game": "wh3",
+    "options": {
+      "isMakeUnitsGeneralsEnabled": true,
+      "isSkipIntroMoviesEnabled": true,
+      "isScriptLoggingEnabled": true,
+      "isAutoStartNewCampaignEnabled": true,
+      "isRemoveUnusedMixerFactionsEnabled": true,
+      "isLuaSocketEnabled": true
+    },
+    "mixerStartposHex": "0102030405060708090a0b0c0d0e0f10",
+    "luaSocketLoader": "package.cpath = package.cpath .. \";C:/synthetic/?.dll\"\nrequire(\"synthetic\")\n",
+    "battlePermissionRows": [
+      [
+        "wh_main_emp_empire",
+        "wh_main_emp_inf_swordsmen",
+        false
+      ],
+      [
+        "wh_main_emp_empire",
+        "wh_main_emp_cha_general",
+        true
+      ],
+      [
+        "wh_main_brt_bretonnia",
+        "wh_main_brt_cav_knights",
+        true
+      ]
+    ],
+    "file": "wh3-combo-all.pack",
+    "sha256": "eb4aa3222c4dd7d3afedaf5c20faec818de3947fc5aa0fda0837150e18aa45e3",
+    "size": 12041
+  },
+  {
+    "id": "wh3-custom-battle-wins-over-campaign",
+    "game": "wh3",
+    "options": {
+      "isAutoStartCustomBattleEnabled": true,
+      "isAutoStartNewCampaignEnabled": true,
+      "isScriptLoggingEnabled": true
+    },
+    "file": "wh3-custom-battle-wins-over-campaign.pack",
+    "sha256": "9a223cc995ab234a411e4029f97b9e4bb037f55afeb7178e05414fb0d4e844fb",
+    "size": 1334
+  },
+  {
+    "id": "attila-script-logging",
+    "game": "attila",
+    "options": {
+      "isScriptLoggingEnabled": true
+    },
+    "file": "attila-script-logging.pack",
+    "sha256": "c24e596b48b8178e5a4d870269413e06ca60984dedc0a9d2c04c9fb3458fe48f",
+    "size": 63
+  },
+  {
+    "id": "attila-combo",
+    "game": "attila",
+    "options": {
+      "isScriptLoggingEnabled": true,
+      "isSkipIntroMoviesEnabled": true,
+      "isLuaSocketEnabled": true
+    },
+    "luaSocketLoader": "package.cpath = package.cpath .. \";C:/synthetic/?.dll\"\nrequire(\"synthetic\")\n",
+    "file": "attila-combo.pack",
+    "sha256": "e147a835274be3571c401d1836ffcb89290a40501636b6a0e804542c65c3aa76",
+    "size": 190
+  }
+]

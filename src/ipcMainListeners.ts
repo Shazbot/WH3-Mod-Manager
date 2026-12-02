@@ -339,6 +339,7 @@ import {
   supportedGames,
   SupportedLanguage,
 } from "./supportedGames";
+import { writeLaunchOptionPack } from "./launchOptionPack";
 import { tryOpenFile } from "./utility/fileHelpers";
 import { findLatestScriptLog } from "./utility/logPaths";
 import {
@@ -10826,40 +10827,35 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               })
             : undefined;
           log("writing start game pack");
-          let failedWriting = true;
-          for (let i = 0; i < 10; i++) {
-            try {
-              tryOpenFile(tempPackPath);
-              await writeStartGamePack(
+          const enabledModsForPack = sortedMods.concat(vanillaPacks);
+          const optionPackOutcome = await writeLaunchOptionPack({
+            checkLock: () => tryOpenFile(tempPackPath),
+            write: () =>
+              writeStartGamePack(
                 appData.packsData,
                 tempPackPath,
-                sortedMods.concat(vanillaPacks),
+                enabledModsForPack,
                 startGameOptions,
                 mixerStartpos,
                 luaSocketLoader,
-              );
-              failedWriting = false;
-              break;
-            } catch (e) {
-              await new Promise((resolve) => setTimeout(resolve, 500));
-              if (i == 0) {
-                mainWindow?.webContents.send("addToast", {
-                  type: "info",
-                  messages: ["Game still closing, retrying..."],
-                  startTime: Date.now(),
-                } as Toast);
-              }
-              if (i == 9) {
-                terminateCurrentGame();
-              }
-            }
-          }
-          if (!failedWriting) {
+              ),
+            terminateGame: terminateCurrentGame,
+            notifyRetry: (message) =>
+              mainWindow?.webContents.send("addToast", {
+                type: "info",
+                messages: [message],
+                startTime: Date.now(),
+              } as Toast),
+            reportError: (message, error) => reportGameLaunchError(message, error),
+          });
+          if (optionPackOutcome === "written") {
             log("done writing temp pack");
             startGameTempPackPath = tempPackPath;
             extraEnabledMods =
               `\nadd_working_directory "${linuxBit + nodePath.join(appDataPath, "tempPacks")}";` +
               `\nmod "${tempPackName}";`;
+          } else if (optionPackOutcome === "nothing-to-write") {
+            log("nothing to write in temp pack, leaving it out of the mod list");
           } else {
             log("gave up trying to write temp pack");
           }

@@ -1539,7 +1539,7 @@ export const writeStartGamePack = async (
   startGameOptions: StartGameOptions,
   mixerStartpos?: Buffer,
   luaSocketLoaderScript?: string,
-) => {
+): Promise<boolean> => {
   let outFile: BinaryFile | undefined;
   try {
     const header = gameToPackHeader[appData.currentGame];
@@ -1559,7 +1559,7 @@ export const writeStartGamePack = async (
       createModScriptData(packFiles, "pj_auto_new_campaign_continue", autoStartNewCampaignContinueScript, "campaign");
     }
     if (mixerStartpos) createMixerStartposData(packFiles, mixerStartpos);
-    if (packFiles.length < 1) return;
+    if (packFiles.length < 1) return false;
     outFile = new BinaryFile(path, "w", true);
     await outFile.open();
     const index_size = packFiles.reduce((acc, pack) => acc + new Blob([pack.name]).size + 1 + 5, 0);
@@ -1613,6 +1613,7 @@ export const writeStartGamePack = async (
       // Use buffered approach to write all schema fields at once
       await writeFieldBuffered(outFile, packFile.schemaFields);
     }
+    return true;
   } finally {
     if (outFile) await outFile.close();
   }
