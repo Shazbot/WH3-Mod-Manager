@@ -2308,11 +2308,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!pack) {
         // `appData.packsData` is keyed by path alone and may hold a pack parsed under another game's header rules.
         // Read this icon source with the build's captured game; append only if that game is still current afterward.
-        pack = await readPackRegistered(packPath, {
-          skipParsingTables: true,
-          skipVanillaIndexCache: true,
-          game,
-        });
+        try {
+          pack = await readPackRegistered(packPath, {
+            skipParsingTables: true,
+            skipVanillaIndexCache: true,
+            game,
+          });
+        } catch (error) {
+          console.error("icon packs: skipping unreadable pack", packPath, error);
+          continue;
+        }
         if (appData.currentGame === game) appendPacksData(pack, undefined, false);
       }
       packs.push(pack);
@@ -9180,13 +9185,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (appData.packsData.every((pack) => pack.path != mod.path)) {
         console.log("READING " + mod.name);
         if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setCurrentlyReadingMod", mod.name);
-        const newPack = await readPackRegistered(mod.path, {
-          skipParsingTables,
-          readScripts,
-          tablesToRead,
-          filesToRead,
-          readLocs,
-        });
+        let newPack: Pack;
+        try {
+          newPack = await readPackRegistered(mod.path, {
+            skipParsingTables,
+            readScripts,
+            tablesToRead,
+            filesToRead,
+            readLocs,
+          });
+        } catch (error) {
+          // One pack with a bad index must not stop the rest of the scan.
+          console.error("readMods: skipping unreadable pack", mod.path, error);
+          if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
+          continue;
+        }
         if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
         if (appData.packsData.every((pack) => pack.path != mod.path)) {
           appendPacksData(newPack, mod, emitToMainWindow);
@@ -10112,9 +10125,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         });
       } else {
         console.log("reading from new pack");
-        newPack = await readPack(mod.path, {
-          tablesToRead,
-        });
+        try {
+          newPack = await readPack(mod.path, {
+            tablesToRead,
+          });
+        } catch (error) {
+          console.error("readTablesFromMods: skipping unreadable pack", mod.path, error);
+          continue;
+        }
       }
       appendPacksData(newPack, mod);
     }

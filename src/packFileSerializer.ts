@@ -863,7 +863,12 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
     } as PackedFile,
   ];
   // The output is read back before the caller may trust it.
-  const source = await readPack(pathSource, { skipParsingTables: true, skipVanillaIndexCache: true });
+  let source: Pack;
+  try {
+    source = await readPack(pathSource, { skipParsingTables: true, skipVanillaIndexCache: true });
+  } catch (error) {
+    throw new Error(`Fake update failed: ${(error as Error).message}`);
+  }
   if (source.packedFiles.length < 1) throw new Error(`Fake update failed: could not read any files from ${pathSource}`);
   const expectedNames = new Set(source.packedFiles.map((packedFile) => packedFile.name));
   for (const added of toAdd) expectedNames.add(added.name);
@@ -1100,9 +1105,15 @@ export const prepareLaunchOverwritePacks = async (
   for (const mod of mods) {
     const overwrites = overwritesByPath[mod.path];
     if (!overwrites || overwrites.length == 0) continue;
-    const preflightPack = await readPack(mod.path, {
-      tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath),
-    });
+    let preflightPack: Pack;
+    try {
+      preflightPack = await readPack(mod.path, {
+        tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath),
+      });
+    } catch (error) {
+      // A pack whose index does not fit used to read as empty and end up in the message below; keep it a message.
+      return { message: `Could not read ${mod.name} to check its data overwrites: ${(error as Error).message}` };
+    }
     const unreadableTarget = findUnreadableOverwriteTarget(preflightPack, overwrites);
     if (unreadableTarget) return { message: unreadableTarget };
   }
@@ -2677,6 +2688,7 @@ export const readPack = async (
   // let file: BinaryFile | undefined;
   // eslint-disable-next-line @typescript-eslint/no-inferrable-types
   let fileId: number = -1;
+  let badIndexError: unknown;
   try {
     fileId = fs.openSync(modPath, "r");
     // console.log(`${modPath} file opened`);
@@ -2690,7 +2702,14 @@ export const readPack = async (
       dependencyPacks.push(...cachedVanillaPackIndex.dependencyPacks);
       console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     } else {
-      const indexedPack = readPackIndex(modPath, { game: packReadingOptions.game ?? appData.currentGame });
+      let indexedPack: ReturnType<typeof readPackIndex>;
+      try {
+        indexedPack = readPackIndex(modPath, { game: packReadingOptions.game ?? appData.currentGame });
+      } catch (indexError) {
+        // A pack whose index does not fit is not an empty pack: raise it (the catch below swallows other failures).
+        badIndexError = indexError;
+        throw indexError;
+      }
       packHeader = {
         header: indexedPack.header.signature,
         byteMask: indexedPack.header.byteMask,
@@ -2894,6 +2913,7 @@ export const readPack = async (
       );
     }
   } catch (e) {
+    if (badIndexError !== undefined) throw badIndexError;
     console.log(e);
   } finally {
     try {

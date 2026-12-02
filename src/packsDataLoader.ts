@@ -316,7 +316,15 @@ export const readModsByPath = async (
     if (emitToMainWindow) {
       windows.mainWindow?.webContents.send("setCurrentlyReadingMod", modPath);
     }
-    const newPack = await readPackRegistered(modPath, packReadingOptions);
+    let newPack: Pack;
+    try {
+      newPack = await readPackRegistered(modPath, packReadingOptions);
+    } catch (error) {
+      // One pack with a bad index must not stop the rest of the load.
+      console.error("readModsByPath: skipping unreadable pack", modPath, error);
+      if (emitToMainWindow) windows.mainWindow?.webContents.send("setLastModThatWasRead", modPath);
+      continue;
+    }
     if (emitToMainWindow) {
       windows.mainWindow?.webContents.send("setLastModThatWasRead", modPath);
     }

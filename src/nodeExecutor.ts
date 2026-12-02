@@ -982,7 +982,14 @@ const loadExistingOutputPackFiles = async (
     return [];
   }
 
-  const existingPack = await readPackCached(packPath, {}, executionContext);
+  let existingPack: Pack;
+  try {
+    existingPack = await readPackCached(packPath, {}, executionContext);
+  } catch (error) {
+    throw new Error(
+      `Cannot append to existing output pack ${packPath}: failed to read its pack index (${(error as Error).message})`,
+    );
+  }
   if (!existingPack.packHeader) {
     throw new Error(`Cannot append to existing output pack ${packPath}: failed to read its pack index`);
   }
