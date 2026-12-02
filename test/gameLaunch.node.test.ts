@@ -12,6 +12,8 @@ import {
   resolveGameLaunch,
   resolveGameLaunchPlan,
   type LinuxLauncher,
+  checkGameNotRunning,
+  GAME_ALREADY_RUNNING_MESSAGE,
   writeSteamAppIdFile,
 } from "../src/utility/gameLaunch";
 
@@ -356,5 +358,73 @@ describe("writeSteamAppIdFile", () => {
     expect(block).toContain('"addToast"');
     expect(block).toContain('type: "warning"');
     expect(handler).not.toContain("fs.writeFileSync(steamAppIdPath");
+  });
+});
+
+describe("checkGameNotRunning", () => {
+  const find = (ids: number[]) => vi.fn(async () => ids);
+
+  it("refuses on the poll flag without asking the process list", async () => {
+    const findProcessIds = find([]);
+    expect(await checkGameNotRunning({ isPolledRunning: () => true, findProcessIds })).toBe(
+      GAME_ALREADY_RUNNING_MESSAGE,
+    );
+    expect(findProcessIds).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the process list sees the game before the poll does", async () => {
+    expect(await checkGameNotRunning({ isPolledRunning: () => false, findProcessIds: find([-1]) })).toBe(
+      GAME_ALREADY_RUNNING_MESSAGE,
+    );
+  });
+
+  it("allows a launch when nothing is running", async () => {
+    expect(await checkGameNotRunning({ isPolledRunning: () => false, findProcessIds: find([]) })).toBeUndefined();
+  });
+
+  it("falls back to the poll flag when the process list fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = async () => {
+      throw new Error("tasklist failed");
+    };
+    expect(await checkGameNotRunning({ isPolledRunning: () => false, findProcessIds: failing })).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it("passes only after the stop sequence of a headless restart has finished (fakes)", async () => {
+    // Mirrors appControl/server.ts stopGame: kill, wait for the process to go, wait for the poll flag, then relaunch.
+    let polled = true;
+    let alive = true;
+    const guard = () =>
+      checkGameNotRunning({ isPolledRunning: () => polled, findProcessIds: async () => (alive ? [-1] : []) });
+    expect(await guard()).toBe(GAME_ALREADY_RUNNING_MESSAGE); // restart validation, game still running
+    alive = false; // taskkill done, the poll has not noticed yet
+    expect(await guard()).toBe(GAME_ALREADY_RUNNING_MESSAGE);
+    polled = false; // the poll noticed: stopGame's waits are over
+    expect(await guard()).toBeUndefined(); // the relaunch's startGame is let through
+  });
+
+  it("restart stops the game by waiting for the same two signals the guard reads", () => {
+    const server = fs.readFileSync(path.join(process.cwd(), "src", "appControl", "server.ts"), "utf8");
+    const stop = server.slice(server.indexOf("const stopGame"), server.indexOf("const handleRequest"));
+    expect(stop).toContain("findGameProcessIds(processName)).length === 0");
+    expect(stop).toContain("waitUntil(() => !appData.isWH3Running");
+    expect(server).toContain("validateOnly: true");
+  });
+
+  it("runs first in the startGame handler, before staging or any write, and reports through launchOutcome", () => {
+    const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
+    const start = handler.indexOf('"startGame",');
+    const begin = handler.indexOf("beginGameLaunch()", start);
+    const guard = handler.indexOf("checkGameNotRunning({", start);
+    const staging = handler.indexOf("activeWorkshopStagingRun = workshopStagingRun", start);
+    expect(begin).toBeGreaterThan(start);
+    expect(guard).toBeGreaterThan(begin);
+    expect(guard).toBeLessThan(handler.indexOf("activeWorkshopStagingRun", begin));
+    expect(guard).toBeLessThan(staging);
+    const block = handler.slice(guard, guard + 900);
+    expect(block).toContain("reportLaunchOutcome({ started: false, message: alreadyRunningMessage })");
+    expect(block).toContain('"addToast"');
+    expect(block).toContain("return;");
   });
 });

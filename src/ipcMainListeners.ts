@@ -356,7 +356,13 @@ import {
   parseLoadOrderRulesFile,
 } from "./utility/loadOrderRulesFile";
 import { collator, comparePackedFileNames } from "./utility/packFileSorting";
-import { buildGameLaunchArguments, launchGame, resolveGameLaunchPlan, writeSteamAppIdFile } from "./utility/gameLaunch";
+import {
+  buildGameLaunchArguments,
+  launchGame,
+  resolveGameLaunchPlan,
+  writeSteamAppIdFile,
+  checkGameNotRunning,
+} from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
@@ -10448,6 +10454,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     ) => {
       const reportLaunchOutcome = beginGameLaunch();
       let lastLaunchErrorMessage: string | undefined;
+      // Before anything is written or staged: a second launch must not rewrite the mod list under a running game.
+      const alreadyRunningMessage = await checkGameNotRunning({
+        isPolledRunning: () => appData.isWH3Running,
+        findProcessIds: () => findGameProcessIds(gameToProcessName[appData.currentGame]),
+      });
+      if (alreadyRunningMessage) {
+        mainWindow?.webContents.send("handleLog", alreadyRunningMessage);
+        mainWindow?.webContents.send("addToast", {
+          type: "warning",
+          messages: [alreadyRunningMessage],
+          startTime: Date.now(),
+        } as Toast);
+        reportLaunchOutcome({ started: false, message: alreadyRunningMessage });
+        return;
+      }
       const requestedWorkshopStaging =
         startGameOptions?.workshopModStagingMode === "copy" || startGameOptions?.workshopModStagingMode === "symlink";
       const runId = requestedWorkshopStaging

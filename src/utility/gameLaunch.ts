@@ -225,3 +225,24 @@ export const writeSteamAppIdFile = (
     return false;
   }
 };
+
+export const GAME_ALREADY_RUNNING_MESSAGE =
+  "The game is already running. Close it before launching again (the headless launch with restart stops it first).";
+
+/**
+ * The startGame guard: a message when the game is running, else undefined. It trusts the running-game poll flag
+ * (the one the Play buttons and the headless stop wait on) and also asks the process list, which covers the poll's
+ * two-second lag. If the process list cannot be read, the flag alone decides.
+ */
+export const checkGameNotRunning = async (state: {
+  isPolledRunning: () => boolean;
+  findProcessIds: () => Promise<number[]>;
+}): Promise<string | undefined> => {
+  if (state.isPolledRunning()) return GAME_ALREADY_RUNNING_MESSAGE;
+  try {
+    if ((await state.findProcessIds()).length > 0) return GAME_ALREADY_RUNNING_MESSAGE;
+  } catch (error) {
+    console.error("Could not check for a running game:", error);
+  }
+  return undefined;
+};
