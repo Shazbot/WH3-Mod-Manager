@@ -578,7 +578,7 @@ describe("launch handler wiring (source assertions: the real startGame handler m
   it("reports an overwrite refusal before any overwrite side effect, then cleans up once and returns", () => {
     const start = handler.indexOf("await prepareLaunchOverwritePacks(");
     expect(start).toBeGreaterThan(0);
-    const block = handler.slice(start - 400, start + 1200);
+    const block = handler.slice(start - 400, start + 2400);
     expect(block).toContain("reportGameLaunchError(overwriteResult.message);");
     expect(block.match(/cleanStagingAfterFailedLaunch\(\)/g)).toHaveLength(1);
     expect(block).toContain("return;");

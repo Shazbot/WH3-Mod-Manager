@@ -10866,6 +10866,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         let enabledModsToLoad = sortedMods.filter((iterMod) => !startGameOptions.packDataOverwrites[iterMod.path]);
         console.log("enabledModsWithOverwrites:", enabledModsWithOverwrites);
         const overwriteModEntries: Array<{ sourcePath: string; name: string }> = [];
+        /** Mods with overwrites whose targeted tables were all gone: no overwrite pack, the original loads. */
+        const modsWithoutOverwritePack = new Set<string>();
         let overwritesDirPath: string | undefined;
         /** Original pack path -> the overwrite copy a flow should read in its place. */
         const packPathSubstitutes = new Map<string, string>();
@@ -10887,6 +10889,23 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             await cleanStagingAfterFailedLaunch();
             return;
           }
+          for (const warning of overwriteResult.warnings) {
+            console.warn(warning);
+            mainWindow?.webContents.send("addToast", {
+              type: "warning",
+              messages: [warning],
+              startTime: Date.now(),
+            } as Toast);
+          }
+          // A mod whose targeted tables are all gone got no overwrite pack: it loads as the original mod.
+          const overwrittenPaths = new Set(overwriteResult.packs.map((pack) => pack.sourcePath));
+          for (const iterMod of enabledModsWithOverwrites) {
+            if (!overwrittenPaths.has(iterMod.path)) modsWithoutOverwritePack.add(iterMod.path);
+          }
+          enabledModsToLoad = sortedMods.filter(
+            (iterMod) =>
+              !startGameOptions.packDataOverwrites[iterMod.path] || modsWithoutOverwritePack.has(iterMod.path),
+          );
           extraEnabledMods += `\nadd_working_directory "${linuxBit + overwritesDirPath}";`;
           for (const pack of overwriteResult.packs) {
             // Held back rather than appended, because a flow may still replace this pack outright -
@@ -11016,7 +11035,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             const flowRefusalNotices: string[] = [];
             for (const pack of enabledModsWithFlows) {
               // Check if this pack has overwrites - if so, use the overwritten pack
-              const hasOverwrites = enabledModsWithOverwrites.some((overwritePack) => overwritePack.path === pack.path);
+              const hasOverwrites = enabledModsWithOverwrites.some(
+                (overwritePack) => overwritePack.path === pack.path && !modsWithoutOverwritePack.has(pack.path),
+              );
               const packPathToUse = hasOverwrites ? nodePath.join(mergedDirPath, pack.name) : pack.path;
               const sourcePackForFlowExecution = hasOverwrites
                 ? undefined

@@ -954,8 +954,19 @@ export const findUnreadableOverwriteTarget = (
   }
   return undefined;
 };
-export const createOverwritePack = async (pathSource: string, pathTarget: string, overwrites: PackDataOverwrite[]) => {
-  if (overwrites.length == 0) return;
+/** A targeted table that got no overwrite, and why. */
+export type SkippedOverwriteTable = { table: string; reason: string };
+/**
+ * Writes the overwrite copy of a pack. A targeted table that is gone from the pack, or that cannot be rebuilt, is
+ * skipped and reported in `skipped`; when no targeted table is left nothing is written (`written` is false).
+ */
+export const createOverwritePack = async (
+  pathSource: string,
+  pathTarget: string,
+  overwrites: PackDataOverwrite[],
+): Promise<{ written: boolean; skipped: SkippedOverwriteTable[] }> => {
+  const skipped: SkippedOverwriteTable[] = [];
+  if (overwrites.length == 0) return { written: false, skipped };
   const tablesToRead = overwrites.map((overwrite) => overwrite.packFilePath);
   console.log("to read for new overwrite pack:", tablesToRead);
   const sourceMod = await readPack(pathSource, { tablesToRead });
@@ -963,12 +974,22 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
   const unreadableTarget = findUnreadableOverwriteTarget(sourceMod, overwrites);
   if (unreadableTarget) throw new UnreadableOverwriteTargetError(unreadableTarget);
   const packFilesToAdd: PackedFile[] = [];
+  for (const table of new Set(tablesToRead)) {
+    if (!sourceMod.packedFiles.some((packedFile) => packedFile.name == table)) {
+      skipped.push({ table, reason: "the table no longer exists in the mod" });
+    }
+  }
   for (const packedFile of sourceMod.packedFiles) {
     if (tablesToRead.includes(packedFile.name)) {
       const packViewData = getPackViewData(sourceMod, packedFile.name);
-      if (packViewData) {
+      if (!packViewData) {
+        skipped.push({ table: packedFile.name, reason: "its table data could not be prepared" });
+      } else {
         const packTableDatas = getPackTableData(packedFile.name, packViewData);
-        if (!packTableDatas) continue;
+        if (!packTableDatas) {
+          skipped.push({ table: packedFile.name, reason: "its table data could not be prepared" });
+          continue;
+        }
         const packTableData = packTableDatas[packedFile.name];
         console.log("PARSED packTableData for", packedFile.name, packTableData);
         const currentTableOverwrites = overwrites.filter(
@@ -977,6 +998,7 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
         if (currentTableOverwrites.length == 0) continue;
         const dbversion = getDBVersion(packedFile);
         if (!dbversion) {
+          skipped.push({ table: packedFile.name, reason: "its table version is unknown" });
           continue;
         }
         let clonedTableData = deepClone(packTableData) as PlainPackFileData;
@@ -1042,7 +1064,7 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
     }
   }
   console.log("packFilesToAdd:", packFilesToAdd);
-  console.log("tableSchema:", packFilesToAdd[0].tableSchema);
+  if (packFilesToAdd.length == 0) return { written: false, skipped };
   // const randomHexString = [...Array(100)].map(() => Math.floor(Math.random() * 16).toString(16)).join("");
   // const toAdd = [
   //   {
@@ -1054,18 +1076,27 @@ export const createOverwritePack = async (pathSource: string, pathTarget: string
   //   } as PackedFile,
   // ];
   await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod);
+  return { written: true, skipped };
 };
+/** The warning for one mod's skipped overwrite tables. */
+const describeSkippedOverwrites = (modName: string, skipped: SkippedOverwriteTable[], written: boolean) =>
+  `Data overwrites for ${modName} were skipped for ${skipped.map(({ table, reason }) => `${table} (${reason})`).join(", ")}.` +
+  (written ? "" : " No overwrite pack was made; the original mod is loaded.");
 /**
  * The launch's overwrite packs. Every mod's targeted tables are read first and nothing is created
  * unless none is partly read or undecodable, so a refused launch leaves no overwrite folder or file behind.
  * Returns the message to show when it refuses or when a pack can't be written (the packs this call already wrote are
  * removed again); other read failures still throw.
+ * A targeted table that no longer exists (or can't be rebuilt) is skipped with a warning. A mod left with no table to
+ * overwrite gets no pack (and no stale one from an earlier launch) and is not in `packs`: the caller loads the original.
  */
 export const prepareLaunchOverwritePacks = async (
   mods: ReadonlyArray<{ path: string; name: string }>,
   overwritesByPath: Record<string, PackDataOverwrite[]>,
   overwritesDirPath: string,
-): Promise<{ message: string } | { packs: Array<{ sourcePath: string; name: string; targetPath: string }> }> => {
+): Promise<
+  { message: string } | { packs: Array<{ sourcePath: string; name: string; targetPath: string }>; warnings: string[] }
+> => {
   for (const mod of mods) {
     const overwrites = overwritesByPath[mod.path];
     if (!overwrites || overwrites.length == 0) continue;
@@ -1079,10 +1110,12 @@ export const prepareLaunchOverwritePacks = async (
     await fsExtra.ensureDir(overwritesDirPath);
   }
   const packs: Array<{ sourcePath: string; name: string; targetPath: string }> = [];
+  const warnings: string[] = [];
   for (const mod of mods) {
     const targetPath = nodePath.join(overwritesDirPath, mod.name);
+    let outcome: Awaited<ReturnType<typeof createOverwritePack>>;
     try {
-      await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
+      outcome = await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
     } catch (error) {
       // The launch must not go on with a missing or partial overwrite pack, nor leave this call's earlier ones behind.
       await Promise.all(packs.map((pack) => fsExtra.remove(pack.targetPath).catch(() => undefined)));
@@ -1091,9 +1124,16 @@ export const prepareLaunchOverwritePacks = async (
       console.error(error);
       return { message: `Could not write the data overwrite pack for ${mod.name}: ${reason}` };
     }
+    if (outcome.skipped.length > 0)
+      warnings.push(describeSkippedOverwrites(mod.name, outcome.skipped, outcome.written));
+    if (!outcome.written) {
+      // An overwrite pack from an earlier launch must not shadow the original mod.
+      if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) fs.unlinkSync(targetPath);
+      continue;
+    }
     packs.push({ sourcePath: mod.path, name: mod.name, targetPath });
   }
-  return { packs };
+  return { packs, warnings };
 };
 /** Whether index entries of a pack with this header signature carry the is_compressed byte (PFH5 only). */
 const headerHasCompressionByte = (header: string) =>
