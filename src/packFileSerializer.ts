@@ -3072,9 +3072,11 @@ export const renamePackedFilesWithOptions = async (
         const newFileName = replaceBaseFilename(packedFile.name, newBaseFilename);
         console.log(`Renaming with options: ${packedFile.name} -> ${newFileName}`);
         // Create a copy of the packed file with new name
+        // The old hash belongs to the old name and packCore has no hash generator, so a renamed entry carries none.
         const renamedFile: PackedFile = {
           ...packedFile,
           name: newFileName,
+          file_name_hash: undefined,
         };
         renameMap.set(packedFile.name, renamedFile);
         renamedFiles.push(renamedFile);
@@ -3090,6 +3092,17 @@ export const renamePackedFilesWithOptions = async (
         // Remove backup since no changes were made
         await fsExtra.remove(backupPath);
         return;
+      }
+    }
+    // A hashed pack needs a hash for every entry; refuse before anything is written.
+    if (hasPackedFileNameHash(originalPack.packHeader.byteMask)) {
+      for (const packedFile of originalPack.packedFiles) {
+        const hash = renameMap.get(packedFile.name)?.file_name_hash ?? packedFile.file_name_hash;
+        if (!Number.isInteger(hash) || hash! < 0 || hash! > 0xffffffff) {
+          throw new Error(
+            `Cannot rename ${packedFile.name}: this pack stores a filename hash per entry and a hash for the new name cannot be generated`,
+          );
+        }
       }
     }
     // Create new pack with renamed files (safe - doesn't touch original)
@@ -3259,8 +3272,10 @@ const writePackHeader = async (
   await outFile.writeInt32(packedFiles.length);
   // Calculate packed file index size
   const hasCompressionByte = headerHasCompressionByte(originalHeader.header.toString("ascii"));
+  const hasFileNameHash = hasPackedFileNameHash(originalHeader.byteMask);
   const packed_file_index_size = packedFiles.reduce(
-    (acc, file) => acc + 4 + (hasCompressionByte ? 1 : 0) + Buffer.byteLength(file.name, "utf8") + 1,
+    (acc, file) =>
+      acc + 4 + (hasFileNameHash ? 4 : 0) + (hasCompressionByte ? 1 : 0) + Buffer.byteLength(file.name, "utf8") + 1,
     0,
   );
   await outFile.writeInt32(packed_file_index_size);
@@ -3275,6 +3290,7 @@ const writePackHeader = async (
   let totalIndexSize = 0;
   for (const file of packedFiles) {
     totalIndexSize += 4; // file_size (int32)
+    if (hasFileNameHash) totalIndexSize += 4; // filename hash (uint32)
     if (hasCompressionByte) totalIndexSize += 1; // is_compressed (int8)
     totalIndexSize += Buffer.byteLength(file.name + "\0", "utf8"); // filename + null terminator
   }
@@ -3285,6 +3301,11 @@ const writePackHeader = async (
     // Write file_size
     indexBuffer.writeInt32LE(file.file_size, offset);
     offset += 4;
+    if (hasFileNameHash) {
+      if (file.file_name_hash === undefined) throw new Error(`Packed file ${file.name} has no filename hash`);
+      indexBuffer.writeUInt32LE(file.file_name_hash, offset);
+      offset += 4;
+    }
     // Write is_compressed flag (PFH5 only)
     if (hasCompressionByte) {
       indexBuffer.writeInt8(file.is_compressed ? 1 : 0, offset);

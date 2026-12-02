@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,5 +111,50 @@ describe("renamePackedFilesWithOptions", () => {
     expect(back.find((file) => file.name === "a\\uno.txt")?.bytes).toBe(FILES[1].bytes.toString("hex"));
     if (game === "wh3")
       expect(sha(await readFile(target))).toBe("786431bcb40f921ee865b2221e6fbbd8ea8f170343f652e0d39594a8060e24b5");
+  });
+});
+
+describe("renamePackedFilesWithOptions with the 0x40 filename hash bit", () => {
+  const HASHES = [0xa0b0c0d0, 0xa0b0c0d1];
+  const hashedPack = async (game: PackGame) => {
+    dir = await mkdtemp(path.join(tmpdir(), "whmm-rename-hash-"));
+    appData.currentGame = game;
+    const target = path.join(dir, "rename.pack");
+    await writeRawPack(
+      target,
+      [...FILES]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((file, index) => ({
+          name: file.name,
+          buffer: file.bytes,
+          is_compressed: false,
+          file_name_hash: HASHES[index],
+        })),
+      { game, byteMask: 0x43, refFileCount: 0, headerBuffer: Buffer.from([255, 255, 255, 127]), dependencies: [] },
+    );
+    return target;
+  };
+  const hashesOf = async (packPath: string, game: PackGame) => {
+    const pack = await readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true, game });
+    return pack.packedFiles.map((file) => [file.name, file.file_name_hash]).sort();
+  };
+
+  it.each<PackGame>(["wh3", "attila"])("keeps every hash when no entry is renamed (%s)", async (game) => {
+    const target = await hashedPack(game);
+    const before = await readFile(target);
+    await renamePackedFilesWithOptions(target, "nomatch", "x", false, true);
+    expect(await hashesOf(target, game)).toEqual([
+      ["a\\one.txt", HASHES[0]],
+      ["b\\two.bin", HASHES[1]],
+    ]);
+    expect(await readFile(target)).toEqual(before);
+  });
+
+  it.each<PackGame>(["wh3", "attila"])("refuses a rename that would need a new hash (%s)", async (game) => {
+    const target = await hashedPack(game);
+    const before = await readFile(target);
+    await expect(renamePackedFilesWithOptions(target, "one", "uno", false)).rejects.toThrow(/filename hash/);
+    expect(await readFile(target)).toEqual(before);
+    expect(await readdir(dir!)).toEqual(["rename.pack"]);
   });
 });
