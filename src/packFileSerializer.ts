@@ -989,6 +989,15 @@ export const fakeUpdateModPack = async (mod: { name: string; path: string }) => 
     await addFakeUpdate(mod.path, uploadFilePath);
     await fsExtra.move(uploadFilePath, mod.path, { overwrite: true });
   } catch (e) {
+    // A failed overwrite-move can already have removed the mod. Then the verified copy is the only one left.
+    if (!fs.existsSync(mod.path)) {
+      const reason = e instanceof Error ? e.message : String(e);
+      throw new Error(
+        `Replacing ${mod.path} failed and the mod is gone from its folder. The updated copy was kept at ` +
+          `${uploadFilePath} and the backup is at ${backupFilePath}. (${reason})`,
+        { cause: e },
+      );
+    }
     await fsExtra.remove(uploadFilePath).catch(() => undefined);
     throw e;
   }
