@@ -1740,7 +1740,10 @@ export const writeStartGamePack = async (
     if (packFiles.length < 1) return false;
     outFile = new BinaryFile(path, "w", true);
     await outFile.open();
-    const index_size = packFiles.reduce((acc, pack) => acc + new Blob([pack.name]).size + 1 + 5, 0);
+    const index_size = packFiles.reduce(
+      (acc, pack) => acc + new Blob([pack.name]).size + 1 + 4 + (supportsCompression[appData.currentGame] ? 1 : 0),
+      0,
+    );
     // Use BufferAccumulator to batch header writes
     const startGameHeaderAccumulator = new BufferAccumulator(outFile);
     startGameHeaderAccumulator.addString(header);

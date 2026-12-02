@@ -141,7 +141,7 @@
       "isScriptLoggingEnabled": true
     },
     "file": "attila-script-logging.pack",
-    "sha256": "c24e596b48b8178e5a4d870269413e06ca60984dedc0a9d2c04c9fb3458fe48f",
+    "sha256": "52894d4a86ed5783969af27e01322795c5553a2a0c9d6a8617bf894dd940fb67",
     "size": 63
   },
   {
@@ -154,7 +154,7 @@
     },
     "luaSocketLoader": "package.cpath = package.cpath .. \";C:/synthetic/?.dll\"\nrequire(\"synthetic\")\n",
     "file": "attila-combo.pack",
-    "sha256": "e147a835274be3571c401d1836ffcb89290a40501636b6a0e804542c65c3aa76",
+    "sha256": "dede7e6b2389758de74a0a8adc37eb30cd58a59c67480fea555945a7196d1cbb",
     "size": 190
   }
 ]

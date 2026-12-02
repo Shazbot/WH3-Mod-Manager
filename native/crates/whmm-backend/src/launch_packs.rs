@@ -4,8 +4,8 @@
 //! units-as-generals entry bytes from the in-memory pack data; this module owns the container (header, index, data),
 //! the entry order and the fixed entries. Bytes are pinned by `test/optionPackGoldens.node.test.ts`.
 //!
-//! Quirk kept on purpose: the index size counts one byte per entry for the compression flag even for games without
-//! it (PFH3/PFH4), exactly as the TypeScript writer did.
+//! The index size is name + NUL + 4 bytes per entry, plus the one-byte compression flag only for games that have it
+//! (`PackGame::supports_compression`); PFH3/PFH4 packs have no flag, so counting it made them unreadable.
 
 use std::io::Write;
 
@@ -138,7 +138,8 @@ fn build_pack(game: PackGame, entries: &[(&'static str, Vec<u8>)]) -> Result<Opt
         return Ok(None);
     }
     let too_big = || invalid("The option pack is too large");
-    let index_size: usize = entries.iter().map(|(name, _)| name.len() + 1 + 5).sum();
+    let entry_overhead = 1 + 4 + usize::from(game.supports_compression());
+    let index_size: usize = entries.iter().map(|(name, _)| name.len() + entry_overhead).sum();
     let mut out = Vec::with_capacity(28 + index_size + entries.iter().map(|(_, data)| data.len()).sum::<usize>());
     out.extend_from_slice(game.signature().as_bytes());
     out.extend_from_slice(&3i32.to_le_bytes()); // byte mask
@@ -313,9 +314,9 @@ mod tests {
             assert_eq!(&bytes[4..8], 3i32.to_le_bytes());
             assert_eq!(&bytes[8..16], [0u8; 8]);
             assert_eq!(&bytes[16..20], 1i32.to_le_bytes());
-            // index size is name + NUL + 5 for every game, with or without the flag byte
+            // index size is name + NUL + 4, plus the flag byte only for formats that have it
             let name = SCRIPT_LOGGING_ENTRY.len();
-            assert_eq!(&bytes[20..24], ((name + 6) as i32).to_le_bytes(), "{game}");
+            assert_eq!(&bytes[20..24], ((name + 5 + usize::from(compression)) as i32).to_le_bytes(), "{game}");
             assert_eq!(&bytes[24..28], 0x7fff_ffffi32.to_le_bytes());
             let entry_len = 4 + usize::from(compression) + name + 1;
             assert_eq!(bytes.len(), 28 + entry_len + 1, "{game}");
