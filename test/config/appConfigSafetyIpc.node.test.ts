@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
-import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { injectReadFailure, injectWriteFailure } from "./configIoFaults";
 
 const ipc = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -155,24 +155,9 @@ const start = async () => {
 };
 
 const ud = () => path.join(ipc.root, "userData");
-/** Fails writes of the userData config's temp file (old and new writers) while `state.failures > 0`. */
-const failConfigTempWrites = (state: { failures: number }) => {
-  const isConfigTemp = (file: unknown) => {
-    const name = path.basename(String(file));
-    return path.dirname(String(file)) === ud() && (name === "config_temp.json" || name.startsWith("config.json."));
-  };
-  const fail = () => Object.assign(new Error("ENOSPC: simulated"), { code: "ENOSPC" });
-  const realWrite = fsSync.promises.writeFile;
-  const realOpen = fsSync.promises.open;
-  vi.spyOn(fsSync.promises, "writeFile").mockImplementation(((file: never, ...rest: never[]) => {
-    if (isConfigTemp(file) && state.failures-- > 0) return Promise.reject(fail());
-    return (realWrite as (...a: unknown[]) => Promise<void>)(file, ...rest);
-  }) as never);
-  vi.spyOn(fsSync.promises, "open").mockImplementation(((file: never, ...rest: never[]) => {
-    if (isConfigTemp(file) && state.failures-- > 0) return Promise.reject(fail());
-    return (realOpen as (...a: unknown[]) => Promise<unknown>)(file, ...rest);
-  }) as never);
-};
+/** Fails writes of the userData config while `state.failures > 0` (any step in Node, a failed result from Rust). */
+const failConfigTempWrites = (state: { failures: number }) =>
+  injectWriteFailure(userConfig(), "writeFile", { attempts: 0, ...state });
 
 it("an unreadable config.json is not replaced by a later save", async () => {
   const t = await start();
@@ -185,11 +170,7 @@ it("an unreadable config.json is not replaced by a later save", async () => {
 it("a config.json that fails to read (EACCES) is not replaced by a later save", async () => {
   const t = await start();
   await fs.writeFile(userConfig(), "KEEP");
-  const realRead = fsSync.promises.readFile;
-  vi.spyOn(fsSync.promises, "readFile").mockImplementation(((file: never, ...rest: never[]) =>
-    String(file) === userConfig()
-      ? Promise.reject(Object.assign(new Error("EACCES: simulated"), { code: "EACCES" }))
-      : (realRead as (...a: unknown[]) => Promise<unknown>)(file, ...rest)) as never);
+  await injectReadFailure(userConfig(), "EACCES");
   await t.readConfig();
   vi.restoreAllMocks();
   await t.save("a");
@@ -210,7 +191,7 @@ it("an invalid config.json is preserved byte-for-byte after a save", async () =>
 it("a save whose write failed once still lands when the same payload is saved again", async () => {
   const t = await start();
   await t.readConfig();
-  failConfigTempWrites({ failures: 1 });
+  await failConfigTempWrites({ failures: 1 });
   await t.save("a");
   await t.save("a");
   await vi.waitFor(async () => expect(await fs.readFile(userConfig(), "utf8")).toBe(t.json("a")));
@@ -220,7 +201,28 @@ it("the old config.json survives a failure at the temp-write step", async () => 
   const t = await start();
   await fs.writeFile(userConfig(), t.json("old"));
   await t.readConfig();
-  failConfigTempWrites({ failures: 100 });
+  await failConfigTempWrites({ failures: 100 });
   await t.save("new");
   expect(await fs.readFile(userConfig(), "utf8")).toBe(t.json("old"));
+}, 20_000);
+
+it("an unexpected throw while reading blocks saves, tells the user, and leaves config.json untouched", async () => {
+  const t = await start();
+  await fs.writeFile(userConfig(), t.json("old"));
+  // not one of readAppConfig's classified results: it throws after the file was read fine
+  const realLog = console.log.bind(console);
+  vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    if (args[0] === "read app config from:") throw new Error("unexpected failure");
+    realLog(...args);
+  });
+  await t.readConfig();
+  vi.restoreAllMocks();
+  expect(t.names()).toContain("failedReadingConfig");
+  expect(t.toasts().join("\n")).toContain("unexpected failure");
+  expect(t.sent.some(([name, message]) => name === "handleLog" && String(message).includes("unexpected failure"))).toBe(
+    true,
+  );
+  await t.save("new");
+  expect(await fs.readFile(userConfig(), "utf8")).toBe(t.json("old"));
+  expect(await fs.readdir(ud())).toEqual(["config.json"]);
 }, 20_000);

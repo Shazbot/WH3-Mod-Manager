@@ -27,7 +27,7 @@ pub struct SteamPathResult {
 #[serde(rename_all = "camelCase")]
 pub struct SteamInstallPathArgs {}
 
-fn path_from_units(units: &[u16]) -> Option<PathBuf> {
+pub(crate) fn path_from_units(units: &[u16]) -> Option<PathBuf> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStringExt;

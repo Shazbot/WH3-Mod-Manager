@@ -5,7 +5,7 @@
 //! Streaming and positional: raw entries are copied from a source pack range in 1 MiB chunks without
 //! decoding or recompressing, in-memory entries are written as given. Pure std.
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
@@ -369,17 +369,8 @@ pub fn compare_packed_file_names(a: &str, b: &str) -> std::cmp::Ordering {
 
 /// Reserves a unique sibling so concurrent writes can each build a complete output before publishing.
 fn unique_temp(path: &str) -> Result<String, PackError> {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    for _ in 0..1024 {
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp = format!("{path}.whmm-tmp-{}-{n}", std::process::id());
-        match OpenOptions::new().write(true).create_new(true).open(&tmp) {
-            Ok(_) => return Ok(tmp),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(io_err(e)),
-        }
-    }
-    Err(PackError(format!("Cannot create temporary file for {path}: too many collisions")))
+    let (tmp, _file) = crate::fs_safe::create_unique_temp(std::ffi::OsStr::new(path)).map_err(io_err)?;
+    Ok(tmp.to_string_lossy().into_owned())
 }
 
 /// A failed publication leaves the caller's pending edits available for a retry.
@@ -579,6 +570,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn staged_publication_reports_a_locked_destination() {
+        use std::fs::OpenOptions;
         use std::os::windows::fs::OpenOptionsExt;
 
         let dir = Dir::new("locked-save");

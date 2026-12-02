@@ -3,6 +3,14 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  injectCopyFailure,
+  injectReadFailure,
+  injectReadRejection,
+  injectWriteFailure,
+  nativeActive,
+  type WriteFaults,
+} from "./configIoFaults";
 
 const env = vi.hoisted(() => ({ root: "" }));
 vi.mock("electron", () => ({
@@ -64,8 +72,8 @@ const load = async () => {
   return { ...functions, payload, json, reporter };
 };
 
-const listTmp = async (dir: string) => (await fs.readdir(dir)).filter((name) => name.endsWith(".tmp"));
-const rejection = (code: string) => Object.assign(new Error(`${code}: simulated`), { code });
+const listTmp = async (dir: string) =>
+  (await fs.readdir(dir)).filter((name) => name.endsWith(".tmp") || name.includes(".whmm-tmp-"));
 
 describe("reading", () => {
   it("reports a missing config", async () => {
@@ -113,9 +121,7 @@ describe("reading", () => {
   it("treats a non-ENOENT read error as unreadable and blocks every save", async () => {
     const { readAppConfig, writeAppConfig, flushAppConfigWrites, payload, areAppConfigWritesBlocked } = await load();
     await fs.writeFile(configPath(), "KEEP");
-    const real = fs.readFile;
-    vi.spyOn(fsSync.promises, "readFile").mockImplementation(((file: string, ...rest: never[]) =>
-      String(file) === configPath() ? Promise.reject(rejection("EBUSY")) : real(file, ...rest)) as never);
+    await injectReadFailure(configPath(), "EBUSY");
     expect((await readAppConfig()).status).toBe("unreadable");
     vi.restoreAllMocks();
     expect(areAppConfigWritesBlocked()).toBe(true);
@@ -152,13 +158,32 @@ describe("reading", () => {
   it("treats a failed backup of an invalid config as unreadable and blocks saves", async () => {
     const { readAppConfig, writeAppConfig, flushAppConfigWrites, payload } = await load();
     await fs.writeFile(configPath(), "{ not json");
-    vi.spyOn(fsSync.promises, "copyFile").mockRejectedValue(rejection("EACCES"));
+    await injectCopyFailure("EACCES");
     const result = await readAppConfig();
     vi.restoreAllMocks();
     expect(result.status).toBe("unreadable");
     writeAppConfig(payload("a"));
     await flushAppConfigWrites();
     expect(await fs.readFile(configPath(), "utf8")).toBe("{ not json");
+  });
+});
+
+describe("backend lookup failure", () => {
+  it("a throwing command lookup is unreadable (never missing), blocks every save", async () => {
+    const { readAppConfig, writeAppConfig, flushAppConfigWrites, payload, areAppConfigWritesBlocked } = await load();
+    const { configIoNative } = await import("../../src/config/appConfigIo");
+    await fs.writeFile(configPath(), "KEEP");
+    vi.spyOn(configIoNative, "commands").mockImplementation(() => {
+      throw new Error("backend lookup exploded");
+    });
+    const result = await readAppConfig();
+    vi.restoreAllMocks();
+    expect(result.status).toBe("unreadable");
+    expect(result.status === "unreadable" && result.error).toContain("backend lookup exploded");
+    expect(areAppConfigWritesBlocked()).toBe(true);
+    writeAppConfig(payload("a"));
+    await flushAppConfigWrites();
+    expect(await fs.readFile(configPath(), "utf8")).toBe("KEEP");
   });
 });
 
@@ -178,15 +203,20 @@ describe("writing", () => {
     const { writeFileSafely } = await import("../../src/config/appConfigIo");
     const real = fsSync.promises.open;
     const names: string[] = [];
-    vi.spyOn(fsSync.promises, "open").mockImplementation(((file: string, ...rest: never[]) => {
-      names.push(String(file));
-      return (real as (...args: unknown[]) => unknown)(file, ...rest);
-    }) as never);
+    if (!nativeActive()) {
+      vi.spyOn(fsSync.promises, "open").mockImplementation(((file: string, ...rest: never[]) => {
+        names.push(String(file));
+        return (real as (...args: unknown[]) => unknown)(file, ...rest);
+      }) as never);
+    }
     await fs.writeFile(path.join(userDataDir(), "config_temp.json"), "LEFTOVER");
     const target = configPath();
     await Promise.all([writeFileSafely(target, "one"), writeFileSafely(target, "two")]);
-    expect(new Set(names).size).toBe(2);
-    expect(names.every((n) => n.endsWith(".tmp") && !n.endsWith("config_temp.json"))).toBe(true);
+    if (!nativeActive()) {
+      expect(new Set(names).size).toBe(2);
+      expect(names.every((n) => n.endsWith(".tmp") && !n.endsWith("config_temp.json"))).toBe(true);
+    }
+    expect(["one", "two"]).toContain(await fs.readFile(target, "utf8"));
     expect(await fs.readFile(path.join(userDataDir(), "config_temp.json"), "utf8")).toBe("LEFTOVER");
     expect(await listTmp(userDataDir())).toEqual([]);
   });
@@ -195,47 +225,12 @@ describe("writing", () => {
   it.each(steps)("a failing %s step keeps the old config, removes its temp file and retries", async (step) => {
     const { writeAppConfig, flushAppConfigWrites, payload, json, reporter } = await load();
     await fs.writeFile(configPath(), "OLD");
-    const failures = { count: 0 };
-    const failFirst = (fail: () => never) => {
-      if (failures.count++ < 2) fail();
-    };
-    const realOpen = fsSync.promises.open;
-    const realRename = fsSync.promises.rename;
-    if (step === "rename") {
-      vi.spyOn(fsSync.promises, "rename").mockImplementation((async (from: string, to: string) => {
-        if (String(to) === configPath()) {
-          failFirst(() => {
-            throw rejection("EBUSY");
-          });
-        }
-        return realRename(from, to);
-      }) as never);
-    } else {
-      vi.spyOn(fsSync.promises, "open").mockImplementation((async (...args: unknown[]) => {
-        const handle = await (realOpen as (...a: unknown[]) => Promise<fsSync.promises.FileHandle>)(...args);
-        // only the config.json temp file fails; the version backup is best effort and must not hide a failure
-        if (!String(args[0]).includes("config.json.")) return handle;
-        if (step === "open") {
-          if (failures.count++ < 2) {
-            await handle.close();
-            throw rejection("EACCES");
-          }
-        } else {
-          const original = handle[step].bind(handle) as (...a: unknown[]) => Promise<unknown>;
-          (handle as unknown as Record<string, unknown>)[step] = async (...a: unknown[]) => {
-            failFirst(() => {
-              throw rejection("ENOSPC");
-            });
-            return original(...a);
-          };
-        }
-        return handle;
-      }) as never);
-    }
-
+    // exactly the two failing attempts happen, and the third (final retry) succeeds
+    const faults: WriteFaults = { attempts: 0, failures: 2 };
+    await injectWriteFailure(configPath(), step, faults);
     writeAppConfig(payload("a"));
     await flushAppConfigWrites();
-    // exactly the two failing attempts happened, and the third (final retry) succeeded
+    expect(faults.attempts).toBe(3);
     expect(await fs.readFile(configPath(), "utf8")).toBe(json("a"));
     expect(await listTmp(userDataDir())).toEqual([]);
     expect(reporter).not.toHaveBeenCalled();
@@ -244,22 +239,7 @@ describe("writing", () => {
   it.each(steps)("when every %s attempt fails the old config stays and one toast is reported", async (step) => {
     const { writeAppConfig, flushAppConfigWrites, payload, reporter } = await load();
     await fs.writeFile(configPath(), "OLD");
-    const realOpen = fsSync.promises.open;
-    if (step === "rename") {
-      vi.spyOn(fsSync.promises, "rename").mockRejectedValue(rejection("EBUSY"));
-    } else {
-      vi.spyOn(fsSync.promises, "open").mockImplementation((async (...args: unknown[]) => {
-        const handle = await (realOpen as (...a: unknown[]) => Promise<fsSync.promises.FileHandle>)(...args);
-        if (step === "open") {
-          await handle.close();
-          throw rejection("EACCES");
-        }
-        (handle as unknown as Record<string, unknown>)[step] = async () => {
-          throw rejection("ENOSPC");
-        };
-        return handle;
-      }) as never);
-    }
+    await injectWriteFailure(configPath(), step, { attempts: 0, failures: Infinity });
     writeAppConfig(payload("a"));
     await flushAppConfigWrites();
     await flushAppConfigWrites(); // a second failing round of the same streak reports nothing more
@@ -271,31 +251,26 @@ describe("writing", () => {
 
   it("writes an identical payload later after the first attempt failed", async () => {
     const { writeAppConfig, flushAppConfigWrites, payload, json, hasPendingAppConfigWrites } = await load();
-    const rename = vi.spyOn(fsSync.promises, "rename").mockRejectedValue(rejection("EBUSY"));
+    await injectWriteFailure(configPath(), "rename", { attempts: 0, failures: Infinity });
     writeAppConfig(payload("a"));
     await flushAppConfigWrites();
     expect(hasPendingAppConfigWrites()).toBe(true);
     await expect(fs.stat(configPath())).rejects.toMatchObject({ code: "ENOENT" });
-    rename.mockRestore();
+    vi.restoreAllMocks();
     writeAppConfig(payload("a")); // same payload as the one that failed: it must not be skipped as unchanged
     await vi.waitFor(async () => expect(await fs.readFile(configPath(), "utf8")).toBe(json("a")));
   });
 
   it("flush does one round of attempts and resolves on a permanent failure", async () => {
     const { writeAppConfig, flushAppConfigWrites, payload } = await load();
-    const realRename = fsSync.promises.rename;
-    const targets: string[] = [];
-    vi.spyOn(fsSync.promises, "rename").mockImplementation((async (from: string, to: string) => {
-      if (String(to) !== configPath()) return realRename(from, to);
-      targets.push(String(to));
-      throw rejection("EBUSY");
-    }) as never);
+    const faults: WriteFaults = { attempts: 0, failures: Infinity };
+    await injectWriteFailure(configPath(), "rename", faults);
     writeAppConfig(payload("a"));
     await flushAppConfigWrites();
     // 1 attempt + 2 retries for one round, however many flush calls wait on it
-    expect(targets).toHaveLength(3);
+    expect(faults.attempts).toBe(3);
     await flushAppConfigWrites(); // nothing active: exactly one more round
-    expect(targets).toHaveLength(6);
+    expect(faults.attempts).toBe(6);
   });
 
   it.skipIf(!isWin)("still writes userData when the exe-dir copy fails", async () => {
@@ -340,9 +315,87 @@ describe("pre-port backup", () => {
     const next = await load();
     await fs.writeFile(configPath(), next.json("x"));
     expect((await next.readAppConfig()).status).toBe("ok");
-    vi.spyOn(fsSync.promises, "copyFile").mockRejectedValue(rejection("EACCES"));
+    await injectCopyFailure("EACCES");
     next.writeAppConfig(next.payload("b"));
     await next.flushAppConfigWrites();
     expect(await fs.readFile(configPath(), "utf8")).toBe(next.json("b"));
+  });
+});
+
+describe.skipIf(!nativeActive())("native file I/O", () => {
+  const nodeFsSpies = () => [
+    vi.spyOn(fsSync.promises, "readFile"),
+    vi.spyOn(fsSync.promises, "writeFile"),
+    vi.spyOn(fsSync.promises, "open"),
+    vi.spyOn(fsSync.promises, "rename"),
+    vi.spyOn(fsSync.promises, "copyFile"),
+    vi.spyOn(fsSync.promises, "rm"),
+  ];
+
+  it("does not touch the Node fs for config reads, writes and backups", async () => {
+    const { readConfigFile, writeFileSafely, copyIfAbsent, backUpInvalidConfig } =
+      await import("../../src/config/appConfigIo");
+    const spies = nodeFsSpies();
+    await writeFileSafely(configPath(), "{ not json");
+    expect(await readConfigFile(configPath())).toEqual({ status: "ok", data: "{ not json" });
+    expect(await readConfigFile(path.join(userDataDir(), "nope.json"))).toEqual({ status: "missing" });
+    expect(await copyIfAbsent(configPath(), path.join(userDataDir(), "copy.json"))).toBe(true);
+    expect(await copyIfAbsent(configPath(), path.join(userDataDir(), "copy.json"))).toBe(false);
+    const backup = await backUpInvalidConfig(configPath());
+    expect(path.basename(backup)).toMatch(/^config_invalid_\d{8}-\d{6}\.json$/);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    spies.forEach((spy) => spy.mockRestore());
+    expect(await fs.readFile(backup, "utf8")).toBe("{ not json");
+    expect(await listTmp(userDataDir())).toEqual([]);
+  });
+
+  it("does not touch the Node fs for a whole save cycle", async () => {
+    const { readAppConfig, writeAppConfig, flushAppConfigWrites, payload, json } = await load();
+    await fs.writeFile(configPath(), json("original"));
+    const spies = nodeFsSpies();
+    expect((await readAppConfig()).status).toBe("ok");
+    writeAppConfig(payload("a"));
+    await flushAppConfigWrites();
+    // the version backup, the pre-port copy and the config itself all went through Rust
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    spies.forEach((spy) => spy.mockRestore());
+    expect(await fs.readFile(configPath(), "utf8")).toBe(json("a"));
+    expect(await fs.readFile(path.join(userDataDir(), "config_backup_pre_rust.json"), "utf8")).toBe(json("original"));
+  });
+
+  it("a rejecting backend read is unreadable (never missing), blocks every save and does not fall back to Node", async () => {
+    const { readAppConfig, writeAppConfig, flushAppConfigWrites, payload, areAppConfigWritesBlocked } = await load();
+    await fs.writeFile(configPath(), "KEEP");
+    await injectReadRejection("backend exploded");
+    const nodeRead = vi.spyOn(fsSync.promises, "readFile");
+    const result = await readAppConfig();
+    expect(result.status).toBe("unreadable");
+    expect(result.status === "unreadable" && result.error).toContain("backend exploded");
+    expect(nodeRead).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    expect(areAppConfigWritesBlocked()).toBe(true);
+    writeAppConfig(payload("a"));
+    await flushAppConfigWrites();
+    expect(await fs.readFile(configPath(), "utf8")).toBe("KEEP");
+  });
+
+  it("a rejecting backend write is a failed attempt that the queue retries", async () => {
+    const { writeAppConfig, flushAppConfigWrites, payload, json, reporter } = await load();
+    await fs.writeFile(configPath(), "OLD");
+    const faults: WriteFaults = { attempts: 0, failures: 2 };
+    await injectWriteFailure(configPath(), "writeFile", faults, { rejects: true });
+    writeAppConfig(payload("a"));
+    await flushAppConfigWrites();
+    expect(faults.attempts).toBe(3);
+    expect(await fs.readFile(configPath(), "utf8")).toBe(json("a"));
+    expect(reporter).not.toHaveBeenCalled();
+  });
+
+  it("a Rust-side read error never makes a file invalid", async () => {
+    const { readAppConfig } = await load();
+    await fs.mkdir(configPath()); // a folder: unreadable in Rust
+    const result = await readAppConfig();
+    expect(result.status).toBe("unreadable");
+    expect((await fs.readdir(userDataDir())).filter((n) => n.startsWith("config_invalid_"))).toEqual([]);
   });
 });

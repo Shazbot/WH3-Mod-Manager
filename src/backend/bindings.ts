@@ -708,6 +708,25 @@ export type CompatProgress = {
 	type: CheckType,
 };
 
+export type ConfigCopyArgs = {
+	sourceUnits: number[],
+	destinationUnits: number[],
+};
+
+export type ConfigPathArgs = {
+	pathUnits: number[],
+};
+
+/**  `missing` is exactly Node's ENOENT/ENOTDIR (Windows: file/path not found); every other failure is `unreadable`. */
+export type ConfigReadResult = { status: "ok"; text: string } | { status: "missing" } | { status: "unreadable"; code: string | null; message: string };
+
+export type ConfigWriteArgs = {
+	pathUnits: number[],
+	text: string,
+};
+
+export type ConfigWriteResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
+
 export type Culture = {
 	key: string,
 	name: string,
@@ -3018,6 +3037,9 @@ export const COMMAND_NAMES = [
   "buildings_region_view",
   "buildings_slot_template_resources",
   "compat_check",
+  "config_copy_if_absent",
+  "config_read_file",
+  "config_write_file",
   "db_clone_execute",
   "db_clone_indirect_refs",
   "db_clone_tree",
@@ -3098,6 +3120,9 @@ export interface Commands {
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
+  configCopyIfAbsent(args: ConfigCopyArgs, requestId?: string): Promise<boolean>;
+  configReadFile(args: ConfigPathArgs, requestId?: string): Promise<ConfigReadResult>;
+  configWriteFile(args: ConfigWriteArgs, requestId?: string): Promise<ConfigWriteResult>;
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
   dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
@@ -3188,6 +3213,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
+  configCopyIfAbsent: async (args, requestId) =>
+    JSON.parse(await transport("config_copy_if_absent", JSON.stringify(args), requestId)) as boolean,
+  configReadFile: async (args, requestId) =>
+    JSON.parse(await transport("config_read_file", JSON.stringify(args), requestId)) as ConfigReadResult,
+  configWriteFile: async (args, requestId) =>
+    JSON.parse(await transport("config_write_file", JSON.stringify(args), requestId)) as ConfigWriteResult,
   dbCloneExecute: async (args, requestId) =>
     JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
   dbCloneIndirectRefs: async (args, requestId) =>

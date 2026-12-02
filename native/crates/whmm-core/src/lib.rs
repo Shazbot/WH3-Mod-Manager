@@ -5,6 +5,7 @@ pub mod codec_bench;
 pub mod collation;
 pub mod compression;
 pub mod db;
+pub mod fs_safe;
 pub mod js;
 pub mod lua_check;
 pub mod pack;

@@ -152,7 +152,13 @@ import * as nodePath from "path";
 import { getTrimmedMixerStartpos } from "./mixerStartpos";
 import { ensureLuaSocketDll, luaSocketDllResourcePath, luaSocketLoaderScript } from "./luaSocket";
 import { version } from "react";
-import { readAppConfig, setAppConfigErrorReporter, setStartingConfig, writeAppConfig } from "./appConfigFunctions";
+import {
+  blockAppConfigWrites,
+  readAppConfig,
+  setAppConfigErrorReporter,
+  setStartingConfig,
+  writeAppConfig,
+} from "./appConfigFunctions";
 import { applyConfigSavePayloadToAppData } from "./config/applyConfigSavePayload";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
@@ -3522,7 +3528,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const readConfig = async (): Promise<ConfigForRenderer> => {
     try {
       // readAppConfig has already migrated anything older than the current config version
-      const result = await readAppConfig();
+      let result: Awaited<ReturnType<typeof readAppConfig>>;
+      try {
+        result = await readAppConfig();
+      } catch (error) {
+        // Not one of the classified results: treat it like unreadable so a bad read can never lead to overwriting the file.
+        const message = error instanceof Error ? error.message : String(error);
+        blockAppConfigWrites(`reading the app config failed unexpectedly: ${message}`);
+        reportConfigProblem([
+          `Could not read the app config: ${message}`,
+          "Starting with default settings. Saving the config is turned off for this session so the file is not overwritten. Fix the problem and restart WHMM.",
+        ]);
+        throw error;
+      }
       if (result.status !== "ok") {
         // Either way the renderer gets the first-run flow ("failedReadingConfig"); only the message differs.
         if (result.status === "unreadable") {
