@@ -208,3 +208,20 @@ export const launchGame = async (
   }
   return { started: false, message: `Unable to launch the game. ${failures.join("; ")}` };
 };
+
+/** Writes `steam_appid.txt` (Attila, Rome 2, Shogun 2). A failure is reported through `notify` and never thrown, so the launch continues. */
+export const writeSteamAppIdFile = (
+  filePath: string,
+  steamId: string,
+  writeFile: (filePath: string, data: string) => void,
+  notify: (message: string) => void,
+): boolean => {
+  try {
+    writeFile(filePath, steamId);
+    return true;
+  } catch (error) {
+    console.error("Failed to create steam_appid.txt:", error);
+    notify(`Could not write steam_appid.txt (${filePath}): ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+};

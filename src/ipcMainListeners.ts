@@ -356,7 +356,7 @@ import {
   parseLoadOrderRulesFile,
 } from "./utility/loadOrderRulesFile";
 import { collator, comparePackedFileNames } from "./utility/packFileSorting";
-import { buildGameLaunchArguments, launchGame, resolveGameLaunchPlan } from "./utility/gameLaunch";
+import { buildGameLaunchArguments, launchGame, resolveGameLaunchPlan, writeSteamAppIdFile } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
@@ -11242,11 +11242,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             "steam_appid.txt",
           );
           const steamId = gameToSteamId[appData.currentGame];
-          try {
-            fs.writeFileSync(steamAppIdPath, steamId);
-          } catch (e) {
-            console.error("Failed to create steam_appid.txt:", e);
-          }
+          writeSteamAppIdFile(steamAppIdPath, steamId, fs.writeFileSync, (message) => {
+            mainWindow?.webContents.send("handleLog", message);
+            mainWindow?.webContents.send("addToast", {
+              type: "warning",
+              messages: [message],
+              startTime: Date.now(),
+            } as Toast);
+          });
         }
         mainWindow?.webContents.send("handleLog", "starting game:");
         for (const candidate of launchPlan.kind === "launch" ? launchPlan.candidates : []) {

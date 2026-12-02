@@ -12,6 +12,7 @@ import {
   resolveGameLaunch,
   resolveGameLaunchPlan,
   type LinuxLauncher,
+  writeSteamAppIdFile,
 } from "../src/utility/gameLaunch";
 
 const isWindows = process.platform === "win32";
@@ -321,5 +322,39 @@ describe("launch arguments as the launcher receives them", () => {
 
     expect(received.argv).toContain(awkwardSave);
     expect(received.argv.at(-1)).toBe("used_mods.txt;");
+  });
+});
+
+describe("writeSteamAppIdFile", () => {
+  it("writes the id and stays quiet", () => {
+    const write = vi.fn();
+    const notify = vi.fn();
+    expect(writeSteamAppIdFile("/game/steam_appid.txt", "34330", write, notify)).toBe(true);
+    expect(write).toHaveBeenCalledWith("/game/steam_appid.txt", "34330");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("warns with the file and the error when the write fails, without throwing", () => {
+    const notify = vi.fn();
+    const failing = () => {
+      throw new Error("EACCES: permission denied");
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(writeSteamAppIdFile("/game/steam_appid.txt", "34330", failing, notify)).toBe(false);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0]).toContain("steam_appid.txt");
+    expect(notify.mock.calls[0][0]).toContain("/game/steam_appid.txt");
+    expect(notify.mock.calls[0][0]).toContain("EACCES: permission denied");
+    vi.restoreAllMocks();
+  });
+
+  it("is what the startGame handler uses, with a warning toast", () => {
+    const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
+    const call = handler.indexOf("writeSteamAppIdFile(steamAppIdPath");
+    expect(call).toBeGreaterThan(0);
+    const block = handler.slice(call, call + 400);
+    expect(block).toContain('"addToast"');
+    expect(block).toContain('type: "warning"');
+    expect(handler).not.toContain("fs.writeFileSync(steamAppIdPath");
   });
 });
