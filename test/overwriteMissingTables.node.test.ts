@@ -129,6 +129,6 @@ describe("the startGame handler", () => {
   it("loads the original of a mod that got no overwrite pack", () => {
     expect(block).toContain("overwrittenPaths");
     expect(block).toMatch(/enabledModsToLoad = sortedMods\.filter\(/);
-    expect(block.indexOf("enabledModsToLoad =")).toBeLessThan(block.indexOf("add_working_directory"));
+    expect(block.indexOf("enabledModsToLoad =")).toBeLessThan(block.indexOf("buildExtraWorkingDirectoryLine("));
   });
 });

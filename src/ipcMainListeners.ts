@@ -362,6 +362,10 @@ import {
   resolveGameLaunchPlan,
   writeSteamAppIdFile,
   checkGameNotRunning,
+  buildExtraWorkingDirectoryLine,
+  buildExtraModLine,
+  buildModListText,
+  writeModListFile,
 } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
@@ -10578,8 +10582,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         if (!gamePath) return;
         if (!dataFolder) return;
         const appDataPath = app.getPath("userData");
-        const myModsPath = nodePath.join(gamePath, "my_mods.txt");
-        const usedModsPath = nodePath.join(gamePath, "used_mods.txt");
         let sortedMods = sortByNameAndLoadOrder(mods.filter((mod) => mod.isEnabled));
         const workshopModStagingMode =
           startGameOptions.workshopModStagingMode === "copy" || startGameOptions.workshopModStagingMode === "symlink"
@@ -10891,8 +10893,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             log("done writing temp pack");
             startGameTempPackPath = tempPackPath;
             extraEnabledMods =
-              `\nadd_working_directory "${linuxBit + nodePath.join(appDataPath, "tempPacks")}";` +
-              `\nmod "${tempPackName}";`;
+              buildExtraWorkingDirectoryLine(nodePath.join(appDataPath, "tempPacks"), linuxBit) +
+              buildExtraModLine(tempPackName);
           } else if (optionPackOutcome === "nothing-to-write") {
             log("nothing to write in temp pack, leaving it out of the mod list");
           } else {
@@ -10945,7 +10947,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             (iterMod) =>
               !startGameOptions.packDataOverwrites[iterMod.path] || modsWithoutOverwritePack.has(iterMod.path),
           );
-          extraEnabledMods += `\nadd_working_directory "${linuxBit + overwritesDirPath}";`;
+          extraEnabledMods += buildExtraWorkingDirectoryLine(overwritesDirPath, linuxBit);
           for (const pack of overwriteResult.packs) {
             // Held back rather than appended, because a flow may still replace this pack outright -
             // and that decision is only known once flows have run, further down.
@@ -11173,14 +11175,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const afterReplacements = applyFlowReplacements(enabledModsToLoad, overwriteModEntries, replacedPackPaths);
         enabledModsToLoad = afterReplacements.mods;
         for (const overwriteEntry of afterReplacements.overwriteEntries) {
-          extraEnabledMods += `\nmod "${overwriteEntry.name}";`;
+          extraEnabledMods += buildExtraModLine(overwriteEntry.name);
         }
         // Add flow packs to the mod list
         if (createdFlowPacks.length > 0) {
-          extraEnabledMods += `\nadd_working_directory "${linuxBit + whmmFlowsPath}";`;
+          extraEnabledMods += buildExtraWorkingDirectoryLine(whmmFlowsPath, linuxBit);
           for (const flowPackPath of createdFlowPacks) {
             const packFileName = nodePath.basename(flowPackPath);
-            extraEnabledMods += `\nmod "${packFileName}";`;
+            extraEnabledMods += buildExtraModLine(packFileName);
             console.log(`Added flow pack to mod list: ${packFileName}`);
           }
         }
@@ -11199,9 +11201,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             isWorkshop: isWorkshopMod(mod),
           })),
         });
-        const text =
-          workingDirectoryLines.concat(enabledModsToLoad.map((mod) => `mod "${mod.name}";`)).join("\n") +
-          extraEnabledMods;
+        const text = buildModListText(
+          workingDirectoryLines,
+          enabledModsToLoad.map((mod) => mod.name),
+          extraEnabledMods,
+        );
         try {
           enabledModsToLoad
             .filter((mod) => mod.isInModding)
@@ -11229,16 +11233,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           await cleanStagingAfterFailedLaunch();
           return;
         }
-        let fileNameWithModList = "used_mods.txt";
-        try {
-          const encoding = appData.currentGame == "shogun2" ? "utf16le" : "utf8";
-          log("writing used_mods.txt");
-          await fs.writeFileSync(usedModsPath, text, { encoding });
-        } catch (e) {
-          log("failed writing to used_mods.txt, trying to use my_mods.txt");
-          fileNameWithModList = "my_mods.txt";
-          await fs.writeFileSync(myModsPath, text);
-        }
+        const fileNameWithModList = writeModListFile(gamePath, text, appData.currentGame, log);
         const gameExecutablePath = nodePath.join(gamePath, gameToProcessName[appData.currentGame]);
         if (!fs.existsSync(gameExecutablePath)) {
           reportGameLaunchError(`Game executable not found: ${gameExecutablePath}`);

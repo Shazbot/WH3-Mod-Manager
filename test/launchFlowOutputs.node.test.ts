@@ -585,7 +585,7 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     // Neither the folder nor a pack is created by the handler itself any more.
     expect(handler).not.toMatch(/ensureDir\(overwritesDirPath\)/);
     expect(handler).not.toContain("await createOverwritePack(");
-    expect(block.indexOf("reportGameLaunchError")).toBeLessThan(block.indexOf("add_working_directory"));
+    expect(block.indexOf("reportGameLaunchError")).toBeLessThan(block.indexOf("buildExtraWorkingDirectoryLine("));
   });
 
   it("loads every enabled mod: nothing skips the sources of an enabled merged pack, and no .json sidecar is read", () => {

@@ -1,0 +1,4 @@
+mod "!!!first.pack";
+mod "Zwölf Mönche ü.pack";
+mod "mod with spaces.pack";
+mod "日本語.pack";

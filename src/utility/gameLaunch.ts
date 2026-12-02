@@ -246,3 +246,37 @@ export const checkGameNotRunning = async (state: {
   }
   return undefined;
 };
+
+/** `\nadd_working_directory "<linuxBit><dir>";`, appended after the regular mod lines (`linuxBit` is "Z:" on Linux). */
+export const buildExtraWorkingDirectoryLine = (directory: string, linuxBit: string) =>
+  `\nadd_working_directory "${linuxBit + directory}";`;
+
+/** `\nmod "<name>";`, appended after the regular mod lines. */
+export const buildExtraModLine = (name: string) => `\nmod "${name}";`;
+
+/** The mod list text: working-directory lines, then one `mod` line per enabled mod, joined by `\n`, then the extras. */
+export const buildModListText = (workingDirectoryLines: string[], modNames: string[], extraEnabledMods: string) =>
+  workingDirectoryLines.concat(modNames.map((name) => `mod "${name}";`)).join("\n") + extraEnabledMods;
+
+/**
+ * Writes `used_mods.txt` (utf16le for Shogun 2, utf8 otherwise); if that throws, `my_mods.txt` as plain utf8 (for every
+ * game, Shogun 2 included, as it always was). Returns the file name the game is told to read. A failure of the
+ * fallback write propagates.
+ */
+export const writeModListFile = (
+  gamePath: string,
+  text: string,
+  game: string,
+  log: (message: string) => void = () => undefined,
+  writeFile: (filePath: string, data: string, options?: { encoding: BufferEncoding }) => void = fs.writeFileSync,
+): "used_mods.txt" | "my_mods.txt" => {
+  try {
+    log("writing used_mods.txt");
+    writeFile(nodePath.join(gamePath, "used_mods.txt"), text, { encoding: game == "shogun2" ? "utf16le" : "utf8" });
+    return "used_mods.txt";
+  } catch {
+    log("failed writing to used_mods.txt, trying to use my_mods.txt");
+    writeFile(nodePath.join(gamePath, "my_mods.txt"), text);
+    return "my_mods.txt";
+  }
+};

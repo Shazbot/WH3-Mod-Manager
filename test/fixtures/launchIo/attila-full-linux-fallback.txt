@@ -1,0 +1,12 @@
+add_working_directory "Z:/synthetic/workshop/1234";
+add_working_directory "C:\synthetic\data folder\mods";
+mod "!!!first.pack";
+mod "Zwölf Mönche ü.pack";
+mod "mod with spaces.pack";
+mod "日本語.pack";
+add_working_directory "Z:/synthetic/user data/tempPacks";
+mod "!!!!out.pack";
+add_working_directory "Z:/synthetic/overwrites ü";
+mod "overwrite_one.pack";
+add_working_directory "Z:/synthetic/flows";
+mod "flow_one.pack";

@@ -1,0 +1,562 @@
+[
+  {
+    "id": "wh3-empty-used",
+    "game": "wh3",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "wh3-empty-fallback",
+    "game": "wh3",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "wh3-mods-only-used",
+    "game": "wh3",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "wh3-mods-only-fallback",
+    "game": "wh3",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "wh3-full-linux-used",
+    "game": "wh3",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "wh3-full-linux-fallback",
+    "game": "wh3",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "wh3-full-windows-used",
+    "game": "wh3",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "wh3-full-windows-fallback",
+    "game": "wh3",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "wh2-empty-used",
+    "game": "wh2",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "wh2-empty-fallback",
+    "game": "wh2",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "wh2-mods-only-used",
+    "game": "wh2",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "wh2-mods-only-fallback",
+    "game": "wh2",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "wh2-full-linux-used",
+    "game": "wh2",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "wh2-full-linux-fallback",
+    "game": "wh2",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "wh2-full-windows-used",
+    "game": "wh2",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "wh2-full-windows-fallback",
+    "game": "wh2",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "threeKingdoms-empty-used",
+    "game": "threeKingdoms",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "threeKingdoms-empty-fallback",
+    "game": "threeKingdoms",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "threeKingdoms-mods-only-used",
+    "game": "threeKingdoms",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "threeKingdoms-mods-only-fallback",
+    "game": "threeKingdoms",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "threeKingdoms-full-linux-used",
+    "game": "threeKingdoms",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "threeKingdoms-full-linux-fallback",
+    "game": "threeKingdoms",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "threeKingdoms-full-windows-used",
+    "game": "threeKingdoms",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "threeKingdoms-full-windows-fallback",
+    "game": "threeKingdoms",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "attila-empty-used",
+    "game": "attila",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "attila-empty-fallback",
+    "game": "attila",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "attila-mods-only-used",
+    "game": "attila",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "attila-mods-only-fallback",
+    "game": "attila",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "attila-full-linux-used",
+    "game": "attila",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "attila-full-linux-fallback",
+    "game": "attila",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "attila-full-windows-used",
+    "game": "attila",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "attila-full-windows-fallback",
+    "game": "attila",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "troy-empty-used",
+    "game": "troy",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "troy-empty-fallback",
+    "game": "troy",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "troy-mods-only-used",
+    "game": "troy",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "troy-mods-only-fallback",
+    "game": "troy",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "troy-full-linux-used",
+    "game": "troy",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "troy-full-linux-fallback",
+    "game": "troy",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "troy-full-windows-used",
+    "game": "troy",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "troy-full-windows-fallback",
+    "game": "troy",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "pharaoh-empty-used",
+    "game": "pharaoh",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "pharaoh-empty-fallback",
+    "game": "pharaoh",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "pharaoh-mods-only-used",
+    "game": "pharaoh",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "pharaoh-mods-only-fallback",
+    "game": "pharaoh",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "pharaoh-full-linux-used",
+    "game": "pharaoh",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "pharaoh-full-linux-fallback",
+    "game": "pharaoh",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "pharaoh-full-windows-used",
+    "game": "pharaoh",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "pharaoh-full-windows-fallback",
+    "game": "pharaoh",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "dynasties-empty-used",
+    "game": "dynasties",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "dynasties-empty-fallback",
+    "game": "dynasties",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "dynasties-mods-only-used",
+    "game": "dynasties",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "dynasties-mods-only-fallback",
+    "game": "dynasties",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "dynasties-full-linux-used",
+    "game": "dynasties",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "dynasties-full-linux-fallback",
+    "game": "dynasties",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "dynasties-full-windows-used",
+    "game": "dynasties",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "dynasties-full-windows-fallback",
+    "game": "dynasties",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "rome2-empty-used",
+    "game": "rome2",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "rome2-empty-fallback",
+    "game": "rome2",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "rome2-mods-only-used",
+    "game": "rome2",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "rome2-mods-only-fallback",
+    "game": "rome2",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "rome2-full-linux-used",
+    "game": "rome2",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "rome2-full-linux-fallback",
+    "game": "rome2",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "rome2-full-windows-used",
+    "game": "rome2",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "rome2-full-windows-fallback",
+    "game": "rome2",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "shogun2-empty-used",
+    "game": "shogun2",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "shogun2-empty-fallback",
+    "game": "shogun2",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "shogun2-mods-only-used",
+    "game": "shogun2",
+    "kind": "used",
+    "sha256": "288d7f11b7cd87442cc6a3fd947a1fc16d4d7b2ac50fb7cb56fbecb36b88000d",
+    "size": 182
+  },
+  {
+    "id": "shogun2-mods-only-fallback",
+    "game": "shogun2",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "shogun2-full-linux-used",
+    "game": "shogun2",
+    "kind": "used",
+    "sha256": "fc59e984876749563be02fea461bcd5dcf6f2b4bbd051c62377527e4348a4d5a",
+    "size": 836
+  },
+  {
+    "id": "shogun2-full-linux-fallback",
+    "game": "shogun2",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "shogun2-full-windows-used",
+    "game": "shogun2",
+    "kind": "used",
+    "sha256": "3440015e774abfd4901a2ae980756a92fbd87e699306768fcd3a481379ab326e",
+    "size": 824
+  },
+  {
+    "id": "shogun2-full-windows-fallback",
+    "game": "shogun2",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "thrones-empty-used",
+    "game": "thrones",
+    "kind": "used",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "thrones-empty-fallback",
+    "game": "thrones",
+    "kind": "fallback",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0
+  },
+  {
+    "id": "thrones-mods-only-used",
+    "game": "thrones",
+    "kind": "used",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "thrones-mods-only-fallback",
+    "game": "thrones",
+    "kind": "fallback",
+    "sha256": "6df4bd26c96767c4158cda662b3034c43d37a7bb854b7838acf5c602e69e152d",
+    "size": 100
+  },
+  {
+    "id": "thrones-full-linux-used",
+    "game": "thrones",
+    "kind": "used",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "thrones-full-linux-fallback",
+    "game": "thrones",
+    "kind": "fallback",
+    "sha256": "3a7f66a49dfc411ba88c3975e1264e43b85fa5640626537f15d3bec91c25cca1",
+    "size": 428
+  },
+  {
+    "id": "thrones-full-windows-used",
+    "game": "thrones",
+    "kind": "used",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  },
+  {
+    "id": "thrones-full-windows-fallback",
+    "game": "thrones",
+    "kind": "fallback",
+    "sha256": "34cbff4892479cfbdc994a3c2b852a3ef7e7ad1dd0b49d13c1b68de0e3fc7ae2",
+    "size": 422
+  }
+]
