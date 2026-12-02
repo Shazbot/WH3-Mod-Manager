@@ -74,10 +74,42 @@ pub fn write_file_safely(target: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 pub fn write_file_safely_with(fs: &mut impl SafeFs, target: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_file_streaming_with(fs, target, |sink| sink(bytes))
+}
+
+/// Like [`write_file_safely`] for output too big to hold in memory: `produce` calls the sink with consecutive chunks.
+/// Same steps and guarantees (unique temp beside the target, sync, rename; the old target is never deleted first and
+/// only this call's own temp is removed on failure).
+pub fn write_file_streaming(
+    target: &Path,
+    produce: impl FnOnce(&mut dyn FnMut(&[u8]) -> io::Result<()>) -> io::Result<()>,
+) -> io::Result<()> {
+    write_file_streaming_with(&mut RealFs, target, produce)
+}
+
+pub fn write_file_streaming_with(
+    fs: &mut impl SafeFs,
+    target: &Path,
+    produce: impl FnOnce(&mut dyn FnMut(&[u8]) -> io::Result<()>) -> io::Result<()>,
+) -> io::Result<()> {
+    write_file_streaming_opt_with(fs, target, true, produce)
+}
+
+/// [`write_file_streaming_with`] with the sync made optional: `durable = false` skips the `sync_all` before the rename
+/// (still atomic: unique temp, rename over, target never deleted first, own temp removed on failure), for output that
+/// is rebuilt on every launch and so needs no durability.
+pub fn write_file_streaming_opt_with(
+    fs: &mut impl SafeFs,
+    target: &Path,
+    durable: bool,
+    produce: impl FnOnce(&mut dyn FnMut(&[u8]) -> io::Result<()>) -> io::Result<()>,
+) -> io::Result<()> {
     let (temp, mut file) = fs.create_temp(target)?;
     let result = (|| {
-        fs.write_all(&mut file, bytes)?;
-        fs.sync(&file)?;
+        produce(&mut |chunk: &[u8]| fs.write_all(&mut file, chunk))?;
+        if durable {
+            fs.sync(&file)?;
+        }
         drop(file);
         fs.rename(&temp, target)
     })();

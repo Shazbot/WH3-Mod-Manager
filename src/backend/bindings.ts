@@ -737,6 +737,17 @@ export type ConfigWriteArgs = {
 
 export type ConfigWriteResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
 
+/**
+ *  One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
+ *  appended one. `bytes_base64` is the whole stored entry (for a rebuilt table: preamble, row count, rows).
+ */
+export type CopyPackEntry = {
+	name: string,
+	bytesBase64: string,
+	/**  Filename hash; needed for an added entry when the source index carries hashes (0x40 byte mask bit). */
+	fileNameHash: number | null,
+};
+
 export type Culture = {
 	key: string,
 	name: string,
@@ -3075,6 +3086,26 @@ export type VortexData = {
 	numVortexes?: number | null,
 };
 
+export type WriteCopyPackArgs = {
+	sourcePathUnits: number[],
+	targetPathUnits: number[],
+	entries: CopyPackEntry[],
+	/**
+	 *  Write the source's entries sorted by name (`comparePackedFileNames`, what `readPack` hands `writeCopyPack`)
+	 *  instead of in index order.
+	 */
+	sorted: boolean,
+	/**
+	 *  `true` syncs the temp file to disk before the rename. `false` (launch overwrite packs, rebuilt every launch)
+	 *  skips the sync; the write is still atomic.
+	 */
+	durable: boolean,
+};
+
+export type WriteCopyPackResult = {
+	fileCount: number,
+};
+
 export type WriteOptionPackArgs = {
 	pathUnits: number[],
 	/**  A `packGames` id. */
@@ -3117,6 +3148,7 @@ export const COMMAND_NAMES = [
   "esf_map_build",
   "esf_map_slot_templates",
   "global_search",
+  "launch_write_copy_pack",
   "launch_write_option_pack",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
@@ -3206,6 +3238,7 @@ export interface Commands {
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  launchWriteCopyPack(args: WriteCopyPackArgs, requestId?: string): Promise<WriteCopyPackResult>;
   launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
@@ -3316,6 +3349,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  launchWriteCopyPack: async (args, requestId) =>
+    JSON.parse(await transport("launch_write_copy_pack", JSON.stringify(args), requestId)) as WriteCopyPackResult,
   launchWriteOptionPack: async (args, requestId) =>
     JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
   modFilesRemoveDataEntry: async (args, requestId) =>

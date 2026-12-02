@@ -3,12 +3,13 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../src/appData";
 import { writeRawPack } from "../src/packCore";
 import type { PackGame } from "../src/packCore";
-import { addFakeUpdate, createOverwritePack, readPack, writeCopyPack } from "../src/packFileSerializer";
+import { getNativeBinding } from "../src/native/loader";
+import { addFakeUpdate, copyPackNative, createOverwritePack, readPack, writeCopyPack } from "../src/packFileSerializer";
 import { DBNameToDBVersions } from "../src/schema";
 import { field } from "./helpers/partialFlowFixtures";
 
@@ -290,6 +291,26 @@ const entryBytes = (entry: EntrySpec) => (entry.kind === "table" ? tableBytes(en
 const schemaTables = (entries: EntrySpec[]) => entries.flatMap((entry) => (entry.kind === "table" ? [entry] : []));
 
 const originalGame = appData.currentGame;
+/** Calls of the native copy command; with the addon on every written case must go through it, with it off none. */
+let nativeCopyCalls = 0;
+let nativeDurable: boolean[] = [];
+beforeEach(() => {
+  nativeCopyCalls = 0;
+  nativeDurable = [];
+  const original = copyPackNative.commands.bind(copyPackNative);
+  vi.spyOn(copyPackNative, "commands").mockImplementation(() => {
+    const commands = original();
+    return (
+      commands && {
+        launchWriteCopyPack: (args, requestId) => {
+          nativeCopyCalls += 1;
+          nativeDurable.push(args.durable);
+          return commands.launchWriteCopyPack(args, requestId);
+        },
+      }
+    );
+  });
+});
 const registered: Array<{ game: PackGame; name: string; original: unknown }> = [];
 afterEach(() => {
   vi.restoreAllMocks();
@@ -449,6 +470,21 @@ describe("overwrite and fake-update pack byte goldens", () => {
     expect(manifest.map(({ file: _file, sha256: _sha, size: _size, ...input }: any) => input)).toEqual(CASES);
   });
 
+  it.skipIf(!getNativeBinding())(
+    "syncs the fake update and plain copies but not the launch overwrite packs",
+    async () => {
+      const byId = (id: string) => CASES.find((input) => input.id === id)!;
+      await render(byId("pfh5-remove"));
+      expect(nativeDurable).toEqual([false]);
+      nativeDurable = [];
+      await render(byId("pfh5-fake-update"));
+      expect(nativeDurable).toEqual([true]);
+      nativeDurable = [];
+      await render(byId("pfh5-replaced-and-added"));
+      expect(nativeDurable).toEqual([true]);
+    },
+  );
+
   for (const input of CASES) {
     it(`writes ${input.id} byte for byte`, async () => {
       const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Array<{
@@ -468,6 +504,7 @@ describe("overwrite and fake-update pack byte goldens", () => {
       expect(bytes).toBeDefined();
       expect(sha(bytes!)).toBe(sha(golden));
       expect(bytes!.equals(golden)).toBe(true);
+      expect(nativeCopyCalls).toBe(getNativeBinding() ? 1 : 0);
     });
   }
 });

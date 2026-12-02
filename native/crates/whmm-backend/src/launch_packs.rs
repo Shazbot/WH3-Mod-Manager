@@ -4,10 +4,19 @@
 //! units-as-generals entry bytes from the in-memory pack data; this module owns the container (header, index, data),
 //! the entry order and the fixed entries. Bytes are pinned by `test/optionPackGoldens.node.test.ts`.
 //!
+//! C6b part 2 adds `launch_write_copy_pack`, the container of `writeCopyPack` (`src/packFileSerializer.ts`): the data
+//! overwrite packs and the fake-update copy. Rust reads the source's header and index itself, copies untouched entries
+//! from it and writes the replaced and added entries TypeScript sends, publishing through `whmm_core::fs_safe` (temp
+//! beside the target, sync, rename) so a failure never leaves a partial target. Bytes are pinned by
+//! `test/overwritePackGoldens.node.test.ts`.
+//!
 //! The index size is name + NUL + 4 bytes per entry, plus the one-byte compression flag only for games that have it
 //! (`PackGame::supports_compression`); PFH3/PFH4 packs have no flag, so counting it made them unreadable.
 
-use std::io::Write;
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io::{self, Write};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +27,9 @@ use crate::config_io::error_code;
 use crate::error::CommandError;
 use crate::game_paths::path_from_units;
 use crate::registry::Command;
-use whmm_core::pack::PackGame;
+use whmm_core::fs_safe::{self, SafeFs};
+use whmm_core::pack::{read_pack_index_from, resolve_path, PackGame, PackIndex, ReadAt, DEFAULT_MAX_INDEX_BYTES, PFH_FILENAME_HASH_MASK};
+use whmm_core::pack_write::compare_packed_file_names;
 
 /// What the game never plays: a minimal valid CAMV/VP8 movie (`emptyMovie` in `src/helperPackData.ts`).
 const EMPTY_MOVIE: &[u8] = include_bytes!("launch_packs/empty_movie.bin");
@@ -187,8 +198,242 @@ pub async fn launch_write_option_pack(ctx: CommandContext, args: WriteOptionPack
         .await?
 }
 
+/// One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
+/// appended one. `bytes_base64` is the whole stored entry (for a rebuilt table: preamble, row count, rows).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyPackEntry {
+    pub name: String,
+    pub bytes_base64: String,
+    /// Filename hash; needed for an added entry when the source index carries hashes (0x40 byte mask bit).
+    pub file_name_hash: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteCopyPackArgs {
+    pub source_path_units: Vec<u16>,
+    pub target_path_units: Vec<u16>,
+    pub entries: Vec<CopyPackEntry>,
+    /// Write the source's entries sorted by name (`comparePackedFileNames`, what `readPack` hands `writeCopyPack`)
+    /// instead of in index order.
+    pub sorted: bool,
+    /// `true` syncs the temp file to disk before the rename. `false` (launch overwrite packs, rebuilt every launch)
+    /// skips the sync; the write is still atomic.
+    pub durable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteCopyPackResult {
+    pub file_count: u32,
+}
+
+struct Replacement {
+    name: String,
+    bytes: Vec<u8>,
+    hash: Option<u32>,
+}
+
+enum Segment {
+    /// A byte range of the source file.
+    Source { start: u64, len: u64 },
+    /// The bytes of `replacements[i]`.
+    Entry(usize),
+}
+
+/// Header, dependency bytes and index (all in memory), then the data pieces in order.
+struct CopyPlan {
+    head: Vec<u8>,
+    segments: Vec<Segment>,
+    file_count: u32,
+}
+
+const INVALID_PACK: &str = "INVALID_PACK";
+/// Largest piece read from the source at once.
+const COPY_CHUNK: u64 = 8 * 1024 * 1024;
+
+/// A failure of `syscall` on `path` the way Node words it: the code first (`ENOENT: no such file or directory, open
+/// '<path>'`, `EBUSY: <OS text>`), so callers matching the message text keep working.
+fn io_error(error: io::Error, syscall: &str, path: &Path) -> CommandError {
+    let code = error_code(&error).unwrap_or_else(|| "IO".to_owned());
+    let message = match code.as_str() {
+        "ENOENT" => format!("ENOENT: no such file or directory, {syscall} '{}'", path.display()),
+        "IO" => error.to_string(),
+        c if c.starts_with("OS_") => error.to_string(),
+        c => format!("{c}: {error}"),
+    };
+    CommandError::new(code, message)
+}
+
+/// The layout `writeCopyPack` produces: header fields from the source (byte mask, reference count, dependency size and
+/// bytes), the entry count, the index size, `0x7fffffff`, then one index entry per source entry (in index or sorted
+/// order) followed by the added ones. Replaced and added entries get compression flag 0 (PFH5 only); untouched ones
+/// keep theirs. Hashes: a replacement's own, else the source's; an added entry of a hashed pack must bring one.
+/// Source trailing bytes are not copied, as before.
+fn plan_copy(index: &PackIndex, label: &str, replacements: &[Replacement], sorted: bool) -> Result<CopyPlan, CommandError> {
+    if index.entries.is_empty() {
+        return Err(CommandError::new(INVALID_PACK, format!("Cannot copy {label}: it has no files")));
+    }
+    let mut by_name: HashMap<&str, usize> = HashMap::with_capacity(replacements.len());
+    for (i, replacement) in replacements.iter().enumerate() {
+        if by_name.insert(replacement.name.as_str(), i).is_some() {
+            return Err(invalid(format!("Two entries to write are named {}", replacement.name)));
+        }
+    }
+    let mut order: Vec<usize> = (0..index.entries.len()).collect();
+    if sorted {
+        order.sort_by(|a, b| compare_packed_file_names(&index.entries[*a].name, &index.entries[*b].name));
+    }
+    let source_names: HashSet<&str> = index.entries.iter().map(|e| e.name.as_str()).collect();
+    let added: Vec<usize> = (0..replacements.len()).filter(|i| !source_names.contains(replacements[*i].name.as_str())).collect();
+
+    let has_hash = index.header.byte_mask & PFH_FILENAME_HASH_MASK != 0;
+    let has_compression = index.game.supports_compression();
+    let too_big = || invalid("The pack is too large to write");
+    let total = index.entries.len() + added.len();
+    let mut entry_index: Vec<u8> = Vec::new();
+    let mut segments: Vec<Segment> = Vec::new();
+    let mut add_index_entry = |name: &str, size: usize, hash: Option<u32>, compressed: bool| -> Result<(), CommandError> {
+        entry_index.extend_from_slice(&i32::try_from(size).map_err(|_| too_big())?.to_le_bytes());
+        if has_hash {
+            let hash = hash.ok_or_else(|| invalid(format!("Packed file {name} has no filename hash and none can be generated")))?;
+            entry_index.extend_from_slice(&hash.to_le_bytes());
+        }
+        if has_compression {
+            entry_index.push(u8::from(compressed));
+        }
+        entry_index.extend_from_slice(name.as_bytes());
+        entry_index.push(0);
+        Ok(())
+    };
+    for &i in &order {
+        let entry = &index.entries[i];
+        match by_name.get(entry.name.as_str()) {
+            Some(&r) => {
+                let replacement = &replacements[r];
+                add_index_entry(&entry.name, replacement.bytes.len(), replacement.hash.or(entry.file_name_hash), false)?;
+                if !replacement.bytes.is_empty() {
+                    segments.push(Segment::Entry(r));
+                }
+            }
+            None => {
+                add_index_entry(&entry.name, entry.file_size as usize, entry.file_name_hash, entry.is_compressed)?;
+                let (start, len) = (entry.start_pos, u64::from(entry.file_size));
+                match segments.last_mut() {
+                    // neighbours in the source are copied as one range
+                    Some(Segment::Source { start: last_start, len: last_len }) if *last_start + *last_len == start => *last_len += len,
+                    _ if len == 0 => {}
+                    _ => segments.push(Segment::Source { start, len }),
+                }
+            }
+        }
+    }
+    for &r in &added {
+        let replacement = &replacements[r];
+        add_index_entry(&replacement.name, replacement.bytes.len(), replacement.hash, false)?;
+        if !replacement.bytes.is_empty() {
+            segments.push(Segment::Entry(r));
+        }
+    }
+
+    let mut head = Vec::with_capacity(28 + index.dependency_bytes.len() + entry_index.len());
+    head.extend_from_slice(&index.header.raw_header[0..4]);
+    head.extend_from_slice(&index.header.byte_mask.to_le_bytes());
+    head.extend_from_slice(&index.header.ref_file_count.to_le_bytes());
+    head.extend_from_slice(&index.header.dependency_index_size.to_le_bytes());
+    head.extend_from_slice(&i32::try_from(total).map_err(|_| too_big())?.to_le_bytes());
+    head.extend_from_slice(&i32::try_from(entry_index.len()).map_err(|_| too_big())?.to_le_bytes());
+    head.extend_from_slice(&0x7fff_ffffi32.to_le_bytes()); // header buffer
+    head.extend_from_slice(&index.dependency_bytes);
+    head.extend_from_slice(&entry_index);
+    Ok(CopyPlan { head, segments, file_count: u32::try_from(total).map_err(|_| too_big())? })
+}
+
+fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+    let mut done = 0;
+    while done < buf.len() {
+        match file.read_at(&mut buf[done..], offset + done as u64) {
+            Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "The source pack ended early (it changed while it was copied)")),
+            Ok(n) => done += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// The game whose index layout a header signature has (`PFH5` has the compression flag, `PFH4` and `PFH3` do not). An
+/// unknown signature falls through to the reader's own "header does not match" error.
+fn game_of_signature(signature: &[u8]) -> PackGame {
+    match signature.iter().map(|b| (b & 0x7f) as char).collect::<String>().as_str() {
+        "PFH4" => PackGame::Attila,
+        "PFH3" => PackGame::Shogun2,
+        _ => PackGame::Wh3,
+    }
+}
+
+fn copy_pack(fs: &mut impl SafeFs, source: &Path, target: &Path, replacements: Vec<Replacement>, sorted: bool, durable: bool) -> Result<WriteCopyPackResult, CommandError> {
+    let label = source.to_string_lossy().into_owned();
+    let file = File::open(source).map_err(|e| io_error(e, "open", source))?;
+    let meta = file.metadata().map_err(|e| io_error(e, "stat", source))?;
+    let size = meta.len();
+    if !meta.is_file() {
+        return Err(CommandError::new(INVALID_PACK, format!("Invalid pack {label}: path is not a regular file")));
+    }
+    let mut signature = [0u8; 4];
+    let _ = file.read_at(&mut signature, 0);
+    let index = read_pack_index_from(&file, size, &label, resolve_path(&label), game_of_signature(&signature), DEFAULT_MAX_INDEX_BYTES)
+        .map_err(|error| CommandError::new(INVALID_PACK, error.to_string()))?;
+    let plan = plan_copy(&index, &label, &replacements, sorted)?;
+    drop(index);
+    fs_safe::write_file_streaming_opt_with(fs, target, durable, move |sink| {
+        sink(&plan.head)?;
+        let mut buffer: Vec<u8> = Vec::new();
+        for segment in &plan.segments {
+            match segment {
+                Segment::Entry(i) => sink(&replacements[*i].bytes)?,
+                Segment::Source { start, len } => {
+                    let (mut position, mut left) = (*start, *len);
+                    while left > 0 {
+                        let n = left.min(COPY_CHUNK);
+                        buffer.resize(n as usize, 0);
+                        read_exact_at(&file, &mut buffer, position)?;
+                        sink(&buffer)?;
+                        position += n;
+                        left -= n;
+                    }
+                }
+            }
+        }
+        Ok(())
+    })
+    .map_err(|e| io_error(e, "open", target))?;
+    Ok(WriteCopyPackResult { file_count: plan.file_count })
+}
+
+/// Writes the copy of a pack with some entries replaced and some appended (`writeCopyPack`). The target is published
+/// atomically: on any failure the previous target is untouched and no temp file is left. A failure is a `CommandError`
+/// whose code is the Node errno name (`EBUSY`, `EACCES`/`EPERM`, `ENOENT`...), `INVALID_PACK` for an unreadable source,
+/// or `INVALID_ARGS` (an added entry without a hash in a hashed pack, duplicate names).
+#[specta::specta]
+pub async fn launch_write_copy_pack(ctx: CommandContext, args: WriteCopyPackArgs) -> Result<WriteCopyPackResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            let source = path_from_units(&args.source_path_units).ok_or_else(|| CommandError::new("INVALID_PATH", "The source path is not valid on this platform"))?;
+            let target = path_from_units(&args.target_path_units).ok_or_else(|| CommandError::new("INVALID_PATH", "The target path is not valid on this platform"))?;
+            let replacements = args
+                .entries
+                .into_iter()
+                .map(|entry| Ok(Replacement { bytes: decode(&format!("entry {}", entry.name), &entry.bytes_base64)?, name: entry.name, hash: entry.file_name_hash }))
+                .collect::<Result<Vec<_>, CommandError>>()?;
+            copy_pack(&mut fs_safe::RealFs, &source, &target, replacements, args.sorted, args.durable)
+        })
+        .await?
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![launch_write_option_pack]
+    collect_commands![launch_write_option_pack, launch_write_copy_pack]
 }
 
 #[cfg(test)]
@@ -381,6 +626,363 @@ mod tests {
         let bytes = fs::read(&target).unwrap();
         assert_eq!(bytes.len(), 28 + 4 + 1 + SCRIPT_LOGGING_ENTRY.len() + 1 + 1);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    // ---- launch_write_copy_pack ----
+
+    use std::cell::Cell;
+    use std::path::PathBuf as Pb;
+    use whmm_core::fs_safe::RealFs;
+    use whmm_core::pack::{PackReader, PFH_HEADER_SIZE};
+    use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
+
+    struct Src {
+        name: &'static str,
+        bytes: Vec<u8>,
+        compressed: bool,
+        hash: Option<u32>,
+    }
+
+    fn src(name: &'static str, bytes: &[u8], compressed: bool, hash: Option<u32>) -> Src {
+        Src { name, bytes: bytes.to_vec(), compressed, hash }
+    }
+
+    fn make_source(path: &Path, game: &str, byte_mask: i32, deps: &[&str], entries: &[Src]) {
+        let game = PackGame::from_id(game).unwrap();
+        let list: Vec<PackWriteEntry> = entries
+            .iter()
+            .map(|e| {
+                let mut entry = PackWriteEntry::buffer(e.name, e.bytes.clone(), e.compressed);
+                entry.file_name_hash = e.hash;
+                entry
+            })
+            .collect();
+        let metadata = PackWriteMetadata {
+            game,
+            byte_mask,
+            ref_file_count: 7,
+            header_buffer: [1, 2, 3, 4],
+            dependencies: deps.iter().map(|d| (*d).to_owned()).collect(),
+            dependency_bytes: None,
+            trailing_bytes: Some(b"TRAILING".to_vec()),
+            pack_type: None,
+        };
+        write_raw_pack(path.to_str().unwrap(), &list, &metadata).unwrap();
+        // the raw writer sets the reference count to the dependency count; make it a value the copy must carry over
+        let mut bytes = fs::read(path).unwrap();
+        bytes[8..12].copy_from_slice(&7i32.to_le_bytes());
+        fs::write(path, bytes).unwrap();
+    }
+
+    fn repl(name: &str, bytes: &[u8], hash: Option<u32>) -> Replacement {
+        Replacement { name: name.to_owned(), bytes: bytes.to_vec(), hash }
+    }
+
+    fn run(source: &Path, target: &Path, replacements: Vec<Replacement>, sorted: bool) -> Result<WriteCopyPackResult, CommandError> {
+        copy_pack(&mut RealFs, source, target, replacements, sorted, true)
+    }
+
+    type BackEntry = (String, Vec<u8>, bool, Option<u32>);
+
+    /// (name, stored bytes, compressed, hash) in index order.
+    fn read_back(path: &Path, game: &str) -> (PackReader, Vec<BackEntry>) {
+        let reader = PackReader::open(path.to_str().unwrap(), PackGame::from_id(game).unwrap(), DEFAULT_MAX_INDEX_BYTES).unwrap();
+        let entries = reader
+            .index()
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.name.clone(), reader.read_raw(i).unwrap(), e.is_compressed, e.file_name_hash))
+            .collect();
+        (reader, entries)
+    }
+
+    fn dir_names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        names
+    }
+
+    fn standard() -> Vec<Src> {
+        vec![
+            src("db\\a_tables\\t", b"table-bytes", false, Some(0xa0b0c0d0)),
+            src("text\\blob.bin", &[0, 255, 1, 254], true, Some(0xa1b1c1d1)),
+            src("script\\after.lua", b"print('after')", true, Some(0xa2b2c2d2)),
+            src("aaa\\first.txt", b"first", false, Some(0xa3b3c3d3)),
+        ]
+    }
+
+    #[test]
+    fn every_format_variant_matches_the_node_layout() {
+        // (game, signature, byte mask, compression flag)
+        let variants = [("wh3", "PFH5", 3, true), ("wh3", "PFH5", 0x43, true), ("attila", "PFH4", 3, false), ("attila", "PFH4", 0x43, false), ("shogun2", "PFH3", 3, false), ("shogun2", "PFH3", 0x43, false)];
+        for (game, signature, mask, compression) in variants {
+            for sorted in [false, true] {
+                let dir = temp_dir("variant");
+                let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+                let hashed = mask & 0x40 != 0;
+                let mut entries = standard();
+                for e in &mut entries {
+                    e.compressed &= compression;
+                    if !hashed {
+                        e.hash = None;
+                    }
+                }
+                make_source(&source, game, mask, &["data.pack", "local_en.pack"], &entries);
+                let replacements = vec![
+                    repl("script\\after.lua", b"replaced!", hashed.then_some(0x55667788)),
+                    repl("script\\added.lua", b"added", hashed.then_some(0x11223344)),
+                    repl("db\\a_tables\\t", b"", None),
+                ];
+                let result = run(&source, &target, replacements, sorted).unwrap();
+                assert_eq!(result.file_count, 5);
+                let (reader, back) = read_back(&target, game);
+                let header = &reader.index().header;
+                assert_eq!(&header.raw_header[0..4], signature.as_bytes());
+                assert_eq!(header.byte_mask, mask);
+                assert_eq!(header.ref_file_count, 7, "reference count is copied from the source");
+                assert_eq!(header.header_buffer, 0x7fff_ffffi32.to_le_bytes());
+                assert_eq!(reader.index().dependencies, ["data.pack", "local_en.pack"]);
+                assert_eq!(header.dependency_index_size, reader.index().dependency_bytes.len() as i32);
+                // the index is exactly consumed: size is name + NUL + 4 (+4 hash) (+1 flag) per entry
+                let expected_index: usize = back.iter().map(|(n, ..)| n.len() + 1 + 4 + if hashed { 4 } else { 0 } + usize::from(compression)).sum();
+                assert_eq!(header.file_index_size as usize, expected_index);
+                // no trailing bytes of the source, no gap
+                assert!(reader.index().trailing_bytes.is_empty());
+                let total: usize = back.iter().map(|(_, b, ..)| b.len()).sum();
+                assert_eq!(reader.index().file_size as usize, PFH_HEADER_SIZE + reader.index().dependency_bytes.len() + expected_index + total);
+                let mut expected: Vec<&str> = entries.iter().map(|e| e.name).collect();
+                if sorted {
+                    expected.sort_by(|a, b| compare_packed_file_names(a, b));
+                }
+                expected.push("script\\added.lua");
+                assert_eq!(back.iter().map(|e| e.0.as_str()).collect::<Vec<_>>(), expected, "{game} {mask} {sorted}");
+                for (name, bytes, compressed, hash) in &back {
+                    let original = entries.iter().find(|e| e.name == name);
+                    match name.as_str() {
+                        "script\\after.lua" => {
+                            assert_eq!((bytes.as_slice(), *compressed, *hash), (&b"replaced!"[..], false, hashed.then_some(0x55667788)));
+                        }
+                        "script\\added.lua" => assert_eq!((bytes.as_slice(), *compressed, *hash), (&b"added"[..], false, hashed.then_some(0x11223344))),
+                        "db\\a_tables\\t" => assert_eq!((bytes.len(), *compressed, *hash), (0, false, original.unwrap().hash)),
+                        _ => {
+                            let o = original.unwrap();
+                            assert_eq!((bytes, *compressed, *hash), (&o.bytes, o.compressed, o.hash), "{name}");
+                        }
+                    }
+                }
+                assert_eq!(dir_names(&dir), ["s.pack", "t.pack"]);
+                fs::remove_dir_all(dir).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn added_entries_follow_the_source_entries_in_the_order_given() {
+        let dir = temp_dir("added-order");
+        let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+        make_source(&source, "wh3", 3, &[], &standard());
+        let adds = vec![repl("zzz", b"1", None), repl("script\\after.lua", b"R", None), repl("bbb", b"22", None), repl("mmm", b"333", None)];
+        assert_eq!(run(&source, &target, adds, true).unwrap().file_count, 7);
+        let (_, back) = read_back(&target, "wh3");
+        let names: Vec<&str> = back.iter().map(|e| e.0.as_str()).collect();
+        assert_eq!(names, ["aaa\\first.txt", "db\\a_tables\\t", "script\\after.lua", "text\\blob.bin", "zzz", "bbb", "mmm"]);
+        assert_eq!(back[4..].iter().map(|e| e.1.clone()).collect::<Vec<_>>(), [b"1".to_vec(), b"22".to_vec(), b"333".to_vec()]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_replacement_keeps_the_source_hash_unless_it_brings_one() {
+        let dir = temp_dir("hash");
+        let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+        make_source(&source, "wh3", 0x43, &[], &standard());
+        run(&source, &target, vec![repl("script\\after.lua", b"x", None), repl("aaa\\first.txt", b"y", Some(9))], false).unwrap();
+        let (_, back) = read_back(&target, "wh3");
+        assert_eq!(back[2].3, Some(0xa2b2c2d2));
+        assert_eq!(back[3].3, Some(9));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn refusals_leave_an_existing_target_and_no_temp() {
+        let dir = temp_dir("refuse");
+        let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+        make_source(&source, "wh3", 0x43, &[], &standard());
+        fs::write(&target, b"OLD").unwrap();
+        // an added entry without a hash in a hashed pack
+        let error = run(&source, &target, vec![repl("added", b"x", None)], false).unwrap_err();
+        assert_eq!((error.code.as_str(), error.message.as_str()), (crate::error::INVALID_ARGS, "Packed file added has no filename hash and none can be generated"));
+        // two entries with one name
+        let error = run(&source, &target, vec![repl("a", b"x", Some(1)), repl("a", b"y", Some(2))], false).unwrap_err();
+        assert_eq!(error.code, crate::error::INVALID_ARGS);
+        // a pack with no files
+        let empty = dir.join("empty.pack");
+        let mut header = b"PFH5".to_vec();
+        header.extend_from_slice(&3i32.to_le_bytes());
+        header.extend_from_slice(&[0u8; 20]);
+        fs::write(&empty, &header).unwrap();
+        let error = run(&empty, &target, vec![], false).unwrap_err();
+        assert_eq!((error.code.as_str(), error.message.starts_with("Cannot copy ")), (INVALID_PACK, true));
+        // not a pack, and no source
+        let junk = dir.join("junk.pack");
+        fs::write(&junk, vec![9u8; 100]).unwrap();
+        assert_eq!(run(&junk, &target, vec![], false).unwrap_err().code, INVALID_PACK);
+        assert_eq!(run(&dir.join("gone.pack"), &target, vec![], false).unwrap_err().code, "ENOENT");
+        assert_eq!(fs::read(&target).unwrap(), b"OLD");
+        assert_eq!(dir_names(&dir), ["empty.pack", "junk.pack", "s.pack", "t.pack"]);
+        // an unhashed pack ignores hashes and needs none
+        let plain = dir.join("plain.pack");
+        make_source(&plain, "wh3", 3, &[], &standard());
+        run(&plain, &dir.join("p2.pack"), vec![repl("added", b"x", None)], false).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Step {
+        CreateTemp,
+        Write,
+        Sync,
+        Rename,
+    }
+
+    struct Faulty {
+        fail: Option<Step>,
+        writes: Cell<u32>,
+    }
+
+    impl SafeFs for Faulty {
+        fn create_temp(&mut self, target: &Path) -> io::Result<(Pb, File)> {
+            if self.fail == Some(Step::CreateTemp) {
+                return Err(io::Error::other("simulated CreateTemp"));
+            }
+            RealFs.create_temp(target)
+        }
+        fn write_all(&mut self, file: &mut File, bytes: &[u8]) -> io::Result<()> {
+            self.writes.set(self.writes.get() + 1);
+            // fail on the second chunk, so the temp already holds the header
+            if self.fail == Some(Step::Write) && self.writes.get() == 2 {
+                file.write_all(&bytes[..bytes.len() / 2])?;
+                return Err(io::Error::other("simulated Write"));
+            }
+            RealFs.write_all(file, bytes)
+        }
+        fn sync(&mut self, file: &File) -> io::Result<()> {
+            if self.fail == Some(Step::Sync) {
+                return Err(io::Error::other("simulated Sync"));
+            }
+            RealFs.sync(file)
+        }
+        fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+            if self.fail == Some(Step::Rename) {
+                return Err(io::Error::other("simulated Rename"));
+            }
+            RealFs.rename(from, to)
+        }
+        fn remove(&mut self, path: &Path) -> io::Result<()> {
+            RealFs.remove(path)
+        }
+        fn create_new(&mut self, destination: &Path) -> io::Result<File> {
+            RealFs.create_new(destination)
+        }
+        fn open_read(&mut self, source: &Path) -> io::Result<File> {
+            RealFs.open_read(source)
+        }
+        fn copy(&mut self, from: &mut File, to: &mut File) -> io::Result<()> {
+            RealFs.copy(from, to)
+        }
+    }
+
+    #[test]
+    fn a_failure_at_every_write_step_keeps_the_old_target_and_leaves_no_temp() {
+        for step in [Step::CreateTemp, Step::Write, Step::Sync, Step::Rename] {
+            let dir = temp_dir("inject");
+            let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+            make_source(&source, "wh3", 3, &["data.pack"], &standard());
+            let source_bytes = fs::read(&source).unwrap();
+            fs::write(&target, b"OLD TARGET").unwrap();
+            let mut faulty = Faulty { fail: Some(step), writes: Cell::new(0) };
+            let error = copy_pack(&mut faulty, &source, &target, vec![repl("script\\after.lua", b"new", None)], false, true).unwrap_err();
+            assert!(error.message.contains("simulated"), "{step:?}: {error:?}");
+            assert_eq!(fs::read(&target).unwrap(), b"OLD TARGET", "{step:?}");
+            assert_eq!(fs::read(&source).unwrap(), source_bytes, "{step:?}");
+            assert_eq!(dir_names(&dir), ["s.pack", "t.pack"], "{step:?}");
+            // and with no previous target no partial one appears
+            fs::remove_file(&target).unwrap();
+            let mut faulty = Faulty { fail: Some(step), writes: Cell::new(0) };
+            copy_pack(&mut faulty, &source, &target, vec![repl("script\\after.lua", b"new", None)], false, true).unwrap_err();
+            assert_eq!(dir_names(&dir), ["s.pack"], "{step:?}");
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_unsynced_write_still_publishes_atomically_and_cleans_its_temp() {
+        let dir = temp_dir("nosync");
+        let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+        make_source(&source, "wh3", 3, &[], &standard());
+        let adds = || vec![repl("script\\after.lua", b"new", None)];
+        // success: no sync call, the target is complete, no temp left
+        let mut fs = Faulty { fail: Some(Step::Sync), writes: Cell::new(0) };
+        copy_pack(&mut fs, &source, &target, adds(), false, false).unwrap();
+        let (_, back) = read_back(&target, "wh3");
+        assert_eq!(back[2].1, b"new");
+        assert_eq!(dir_names(&dir), ["s.pack", "t.pack"]);
+        // the same bytes as the durable write
+        let durable = dir.join("d.pack");
+        copy_pack(&mut RealFs, &source, &durable, adds(), false, true).unwrap();
+        assert_eq!(fs::read(&durable).unwrap(), fs::read(&target).unwrap());
+        fs::remove_file(&durable).unwrap();
+        // failures still keep the old target and remove the temp
+        for step in [Step::CreateTemp, Step::Write, Step::Rename] {
+            fs::write(&target, b"OLD TARGET").unwrap();
+            let mut faulty = Faulty { fail: Some(step), writes: Cell::new(0) };
+            let error = copy_pack(&mut faulty, &source, &target, adds(), false, false).unwrap_err();
+            assert!(error.message.contains("simulated"), "{step:?}");
+            assert_eq!(fs::read(&target).unwrap(), b"OLD TARGET", "{step:?}");
+            assert_eq!(dir_names(&dir), ["s.pack", "t.pack"], "{step:?}");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_target_folder_and_a_folder_target_carry_node_codes() {
+        let dir = temp_dir("targets");
+        let source = dir.join("s.pack");
+        make_source(&source, "wh3", 3, &[], &standard());
+        assert_eq!(run(&source, &dir.join("gone").join("t.pack"), vec![], false).unwrap_err().code, "ENOENT");
+        let folder = dir.join("t.pack");
+        fs::create_dir(&folder).unwrap();
+        let error = run(&source, &folder, vec![], false).unwrap_err();
+        assert!(!error.code.is_empty() && error.code != "IO", "{error:?}");
+        assert_eq!(dir_names(&dir), ["s.pack", "t.pack"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_source_copied_onto_itself_is_replaced_whole() {
+        let dir = temp_dir("self");
+        let source = dir.join("s.pack");
+        make_source(&source, "wh3", 3, &[], &standard());
+        run(&source, &source, vec![repl("script\\after.lua", b"new", None)], false).unwrap();
+        let (_, back) = read_back(&source, "wh3");
+        assert_eq!(back[2].1, b"new");
+        assert_eq!(dir_names(&dir), ["s.pack"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn entries_larger_than_one_copy_chunk_and_adjacent_runs_copy_exactly() {
+        let dir = temp_dir("chunk");
+        let (source, target) = (dir.join("s.pack"), dir.join("t.pack"));
+        let big: Vec<u8> = (0..(COPY_CHUNK as usize * 2 + 12345)).map(|i| (i % 251) as u8).collect();
+        let entries = vec![src("a", b"aa", false, None), src("b", &big, true, None), src("c", b"", false, None), src("d", b"dd", false, None)];
+        make_source(&source, "wh3", 3, &[], &entries);
+        run(&source, &target, vec![repl("a", b"AAA", None)], false).unwrap();
+        let (_, back) = read_back(&target, "wh3");
+        assert_eq!(back.iter().map(|e| e.1.len()).collect::<Vec<_>>(), [3, big.len(), 0, 2]);
+        assert_eq!(back[1].1, big);
+        assert!(back[1].2 && !back[0].2);
         fs::remove_dir_all(dir).unwrap();
     }
 }

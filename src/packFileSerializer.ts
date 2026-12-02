@@ -1075,7 +1075,7 @@ export const createOverwritePack = async (
   //     schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }] }],
   //   } as PackedFile,
   // ];
-  await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod);
+  await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod, { durable: false });
   return { written: true, skipped };
 };
 /** The warning for one mod's skipped overwrite tables. */
@@ -1138,7 +1138,96 @@ export const prepareLaunchOverwritePacks = async (
 /** Whether index entries of a pack with this header signature carry the is_compressed byte (PFH5 only). */
 const headerHasCompressionByte = (header: string) =>
   packGames.some((game) => packGameToHeader[game] === header && packGameSupportsCompression[game]);
+type CopyPackCommands = Pick<Commands, "launchWriteCopyPack">;
+
+/** Where `writeCopyPack` writes: the Rust command when the addon is loaded, else the Node code. Tests replace it. */
+export const copyPackNative: { commands: () => CopyPackCommands | undefined } = {
+  commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+};
+
+/**
+ * What Rust needs for `writeCopyPack`, or undefined when the entries are something only the Node writer handles (an
+ * entry without bytes, bytes that disagree with `file_size`, an entry order that is neither the index's nor sorted).
+ * Throws the Node writer's error for a hash it would refuse. A replacement is its whole stored entry (rebuilt table:
+ * preamble, row count, rows); an appended entry is its first buffer only, as in the Node writer.
+ */
+const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
+  const files = sourceMod.packedFiles;
+  let sorted = true;
+  let inIndexOrder = true;
+  for (let i = 1; i < files.length; i++) {
+    if (comparePackedFileNames(files[i - 1].name, files[i].name) > 0) sorted = false;
+    if (files[i - 1].start_pos > files[i].start_pos) inIndexOrder = false;
+  }
+  if (!sorted && !inIndexOrder) return undefined;
+  const sourceNames = new Set(files.map((file) => file.name));
+  const hashed = hasPackedFileNameHash(sourceMod.packHeader.byteMask);
+  const entries: Array<{ name: string; bytesBase64: string; fileNameHash: number | null }> = [];
+  for (const packFile of packFilesToAdd) {
+    const fields = packFile.schemaFields;
+    if (!Array.isArray(fields)) return undefined;
+    const data = fields[0]?.fields?.[0]?.val as unknown;
+    if (data !== undefined && !Buffer.isBuffer(data)) return undefined;
+    const parts: Buffer[] = [];
+    if (sourceNames.has(packFile.name)) {
+      // Only a rebuilt DB table carries a preamble; it already holds any guid/version markers and the flag byte.
+      if (packFile.dbPreamble) {
+        const count = Buffer.alloc(4);
+        count.writeInt32LE(packFile.entryCount ?? 0);
+        parts.push(packFile.dbPreamble, count);
+      }
+    } else if (!data) return undefined;
+    if (data) parts.push(data);
+    const bytes = Buffer.concat(parts);
+    if (bytes.length !== packFile.file_size) return undefined;
+    const hash = packFile.file_name_hash;
+    const validHash = Number.isInteger(hash) && hash! >= 0 && hash! <= 0xffffffff;
+    if (hashed && hash != null && !validHash) {
+      throw new Error(`Packed file ${packFile.name} has no filename hash and none can be generated`);
+    }
+    entries.push({
+      name: packFile.name,
+      bytesBase64: bytes.toString("base64"),
+      fileNameHash: validHash ? hash! : null,
+    });
+  }
+  return { entries, sorted };
+};
+
+/**
+ * Writes the copy of `pathSource` with `packFilesToAdd` replacing the entries of the same name and the rest appended.
+ * Runs in Rust when the addon is loaded (the target is published atomically, so a failure leaves the old target and
+ * no partial file; a native rejection throws and never falls back to Node); else, or for entries Rust is not given
+ * (`planNativeCopy`), in the Node code, which writes the target in place and removes it again on failure.
+ * `durable` (default true) syncs the copy to disk before it replaces the target; the launch overwrite packs pass false
+ * (rebuilt every launch, and the sync dominates the copy time). The Node writer never syncs.
+ */
 export const writeCopyPack = async (
+  pathSource: string,
+  pathTarget: string,
+  packFilesToAdd: PackedFile[],
+  sourceMod?: Pack,
+  options: { durable?: boolean } = {},
+) => {
+  const native = copyPackNative.commands();
+  if (native) {
+    sourceMod = sourceMod || (await readPack(pathSource, { skipParsingTables: true }));
+    if (sourceMod.packedFiles.length < 1) throw new Error(`Cannot copy ${pathSource}: it has no files`);
+    const plan = planNativeCopy(sourceMod, packFilesToAdd);
+    if (plan) {
+      await native.launchWriteCopyPack({
+        sourcePathUnits: toUtf16Units(pathSource),
+        targetPathUnits: toUtf16Units(pathTarget),
+        entries: plan.entries,
+        sorted: plan.sorted,
+        durable: options.durable ?? true,
+      });
+      return;
+    }
+  }
+  await writeCopyPackNode(pathSource, pathTarget, packFilesToAdd, sourceMod);
+};
+const writeCopyPackNode = async (
   pathSource: string,
   pathTarget: string,
   packFilesToAdd: PackedFile[],
