@@ -1,9 +1,15 @@
 // Checked deletes of user mods. Main resolves the mod itself from its own list for the current game; the renderer's
 // object is only an identifier. Every comparison is lexical against the configured roots (users junction `data` and
 // libraries onto other drives, so roots are never realpath'ed) and only the final entry is lstat'ed and never followed.
+// The checks and removals run in Rust (`mod_files.rs`) when the addon is loaded and in the Node code below otherwise;
+// a native failure throws and never falls back to Node. `nodeImpl` exposes the Node code (the parity test uses it).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { isWorkshopMod } from "../modSources";
+import { createMainCommands } from "../backend/main";
+import type { Commands } from "../backend/client";
+import type { DeleteRootsArgs, ModFilesResult } from "../backend/bindings";
+import { getNativeBinding } from "../native/loader";
 
 export type DeleteOutcome = { ok: true } | { ok: false; reason: string };
 
@@ -15,6 +21,43 @@ export interface DeleteRoots {
   /** Extra folders that must never be removed (userData). */
   protectedFolders?: string[];
 }
+
+type ModFilesCommands = Pick<
+  Commands,
+  | "modFilesRemoveUserPack"
+  | "modFilesRemoveDataEntry"
+  | "modFilesRemoveWorkshopFolder"
+  | "modFilesRemoveHelperFolder"
+  | "modFilesRemoveUploadFolder"
+>;
+
+/** Where the removals run: the Rust commands when the addon is available, otherwise the Node code. Tests replace it. */
+export const userModDeleteNative: { commands: () => ModFilesCommands | undefined } = {
+  commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+};
+
+const toUtf16Units = (value: string): number[] => {
+  const units: number[] = [];
+  for (let index = 0; index < value.length; index += 1) units.push(value.charCodeAt(index));
+  return units;
+};
+
+const nativeRoots = (roots: DeleteRoots): DeleteRootsArgs => ({
+  gamePathUnits: usable(roots.gamePath) ? toUtf16Units(roots.gamePath) : null,
+  dataFolderUnits: usable(roots.dataFolder) ? toUtf16Units(roots.dataFolder) : null,
+  contentFolderUnits: usable(roots.contentFolder) ? toUtf16Units(roots.contentFolder) : null,
+  customModFolderUnits: (roots.customModFolders ?? []).filter(usable).map(toUtf16Units),
+  protectedFolderUnits: (roots.protectedFolders ?? []).filter(usable).map(toUtf16Units),
+});
+
+const fromNative = (result: ModFilesResult): DeleteOutcome =>
+  result.status === "removed" ? { ok: true } : { ok: false, reason: result.reason };
+
+/** JSON cannot carry NaN or Infinity; NaN is "not comparable" in the Node code too, Infinity becomes the largest number. */
+const comparable = (value: unknown): number | null =>
+  typeof value !== "number" || Number.isNaN(value)
+    ? null
+    : Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, value));
 
 const refuse = (reason: string): DeleteOutcome => ({ ok: false, reason });
 const ok: DeleteOutcome = { ok: true };
@@ -58,6 +101,8 @@ const isRootPath = (target: string, roots: DeleteRoots): boolean => {
   ];
   return rootList.some((root) => isSamePath(root, target));
 };
+
+const uploadFolderRefusal = "only a whmm_uploads_<id> folder can be reset";
 
 const isHelperFolderName = (target: string) => path.basename(target).toLowerCase().startsWith("whmm_");
 
@@ -114,7 +159,7 @@ const isListedEntryCurrent = async (mod: Mod): Promise<boolean> => {
 };
 
 /** Delete Mod: a `*.pack` file or link directly in data or data\modding. Folders are never removed. */
-export const removeUserPack = async (mod: Mod | undefined, roots: DeleteRoots): Promise<DeleteOutcome> => {
+const nodeRemoveUserPack = async (mod: Mod | undefined, roots: DeleteRoots): Promise<DeleteOutcome> => {
   if (!mod || !usable(mod.path)) return refuse("the mod is not in the current mod list");
   const dataFolder = roots.dataFolder;
   if (!usable(dataFolder)) return refuse("no data folder is configured");
@@ -133,7 +178,7 @@ export const removeUserPack = async (mod: Mod | undefined, roots: DeleteRoots): 
 };
 
 /** Clean data / Clean symbolic links: a `*.pack` file or link whose parent is exactly the data folder (or modding). */
-export const removeDataEntry = async (
+const nodeRemoveDataEntry = async (
   entryPath: string,
   roots: DeleteRoots,
   allowModding: boolean,
@@ -156,7 +201,7 @@ export const removeDataEntry = async (
  * Unsubscribe / force resubscribe. Only `<content>\<numeric id>` is removed: as a link when it is one, otherwise
  * recursively (nested links inside it are removed as links by Node's rm, never followed).
  */
-export const removeWorkshopFolder = async (mod: Mod, roots: DeleteRoots): Promise<DeleteOutcome> => {
+const nodeRemoveWorkshopFolder = async (mod: Mod, roots: DeleteRoots): Promise<DeleteOutcome> => {
   const contentFolder = roots.contentFolder;
   if (!usable(contentFolder)) return refuse("no content folder is configured");
   if (!usable(mod.path)) return refuse("the mod has no path");
@@ -175,15 +220,90 @@ export const removeWorkshopFolder = async (mod: Mod, roots: DeleteRoots): Promis
 };
 
 /** Removes a fixed helper folder (or link of that name) that main built itself, e.g. `<game>\whmm_overwrites`. */
-export const removeHelperFolder = async (target: string): Promise<void> => {
+const nodeRemoveHelperFolder = async (target: string): Promise<void> => {
   const stats = await lstatOrUndefined(target);
   if (!stats) return;
   if (stats.isSymbolicLink()) await removeLink(target);
   else if (stats.isDirectory()) await fs.promises.rm(target, { recursive: true, force: true });
 };
 
+/** The `updateMod` upload-folder reset: only `whmm_uploads_<digits>` (or a link of that name) is removed. */
+const nodeResetUploadFolder = async (uploadFolder: string): Promise<DeleteOutcome> => {
+  if (!/^whmm_uploads_\d+$/.test(path.basename(uploadFolder))) return refuse(uploadFolderRefusal);
+  await nodeRemoveHelperFolder(uploadFolder);
+  return ok;
+};
+
+/** The Node implementations, as they run with `WHMM_NATIVE=off`. */
+export const nodeImpl = {
+  removeUserPack: nodeRemoveUserPack,
+  removeDataEntry: nodeRemoveDataEntry,
+  removeWorkshopFolder: nodeRemoveWorkshopFolder,
+  removeHelperFolder: nodeRemoveHelperFolder,
+  resetUploadFolder: nodeResetUploadFolder,
+};
+
+/** Delete Mod: `mod` is the listed mod (the lookup stays in the caller). */
+export const removeUserPack = async (mod: Mod | undefined, roots: DeleteRoots): Promise<DeleteOutcome> => {
+  const native = userModDeleteNative.commands();
+  if (!native) return nodeRemoveUserPack(mod, roots);
+  if (!mod || !usable(mod.path)) return refuse("the mod is not in the current mod list");
+  return fromNative(
+    await native.modFilesRemoveUserPack({
+      roots: nativeRoots(roots),
+      pathUnits: toUtf16Units(mod.path),
+      size: typeof mod.size === "number" && mod.size >= 0 ? comparable(mod.size) : null,
+      lastChangedLocal: comparable(mod.lastChangedLocal),
+    }),
+  );
+};
+
+/** Clean data / Clean symbolic links. */
+export const removeDataEntry = async (
+  entryPath: string,
+  roots: DeleteRoots,
+  allowModding: boolean,
+): Promise<DeleteOutcome> => {
+  const native = userModDeleteNative.commands();
+  if (!native) return nodeRemoveDataEntry(entryPath, roots, allowModding);
+  return fromNative(
+    await native.modFilesRemoveDataEntry({
+      roots: nativeRoots(roots),
+      pathUnits: usable(entryPath) ? toUtf16Units(entryPath) : [],
+      allowModding,
+    }),
+  );
+};
+
+/** Unsubscribe / force resubscribe. */
+export const removeWorkshopFolder = async (mod: Mod, roots: DeleteRoots): Promise<DeleteOutcome> => {
+  const native = userModDeleteNative.commands();
+  if (!native) return nodeRemoveWorkshopFolder(mod, roots);
+  return fromNative(
+    await native.modFilesRemoveWorkshopFolder({
+      roots: nativeRoots(roots),
+      modPathUnits: usable(mod.path) ? toUtf16Units(mod.path) : [],
+    }),
+  );
+};
+
+export const removeHelperFolder = async (target: string): Promise<void> => {
+  const native = userModDeleteNative.commands();
+  if (!native) return nodeRemoveHelperFolder(target);
+  await native.modFilesRemoveHelperFolder({ pathUnits: usable(target) ? toUtf16Units(target) : [] });
+};
+
+/** Clears `<folder>\whmm_uploads_<id>` before `updateMod` rebuilds it. Anything with another name is refused. */
+export const resetUploadFolder = async (uploadFolder: string): Promise<DeleteOutcome> => {
+  const native = userModDeleteNative.commands();
+  if (!native) return nodeResetUploadFolder(uploadFolder);
+  return fromNative(await native.modFilesRemoveUploadFolder({ pathUnits: toUtf16Units(uploadFolder) }));
+};
+
 /**
- * Synchronous: removes `<dataFolder>\<name>` only when it is a link whose target (resolved against the data folder)
+ * Synchronous on purpose and still Node: the game/data-folder check in `onPackDeleted` and this unlink must have no
+ * await between them (C3), and the native commands are async. Left for before Tauri.
+ * Removes `<dataFolder>\<name>` only when it is a link whose target (resolved against the data folder)
  * is the deleted pack.
  */
 export const removeDataLinkPointingAt = (dataFolder: string, deletedPackPath: string): DeleteOutcome => {

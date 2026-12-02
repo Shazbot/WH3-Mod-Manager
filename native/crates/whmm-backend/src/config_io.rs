@@ -65,7 +65,7 @@ fn is_missing(error: &io::Error) -> bool {
 }
 
 /// A Node-style code name where one is obvious, else `OS_<n>`.
-fn error_code(error: &io::Error) -> Option<String> {
+pub(crate) fn error_code(error: &io::Error) -> Option<String> {
     #[cfg(windows)]
     if let Some(name) = match error.raw_os_error() {
         Some(32 | 33) => Some("EBUSY"),

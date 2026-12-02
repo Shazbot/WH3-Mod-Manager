@@ -198,6 +198,7 @@ import {
   removeHelperFolder,
   removeUserPack,
   removeWorkshopFolder,
+  resetUploadFolder,
   uploadFolderFor,
   type DeleteOutcome,
   type DeleteRoots,
@@ -9556,7 +9557,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     }
 
-    await fs.rmSync(uploadFolderPath, { recursive: true, force: true });
+    const resetOutcome = await resetUploadFolder(uploadFolderPath);
+    if (!resetOutcome.ok) {
+      reportRefusedDelete("Upload folder", String(mod?.name ?? ""), resetOutcome.reason);
+      return;
+    }
     await fs.mkdirSync(uploadFolderPath, { recursive: true });
     await fs.linkSync(listedMod.path, nodePath.join(uploadFolderPath, listedMod.name));
     await fs.linkSync(mod.imgPath, nodePath.join(uploadFolderPath, nodePath.basename(mod.imgPath)));
@@ -9589,7 +9594,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 startTime: Date.now(),
               } as Toast);
             }
-            fs.rmSync(uploadFolderPath, { recursive: true, force: true });
+            void resetUploadFolder(uploadFolderPath).catch((error) =>
+              console.error("upload folder cleanup failed:", error),
+            );
             if (openInSteamAfterUpdate) {
               void openInSteam(`https://steamcommunity.com/sharedfiles/filedetails/?id=${workshopId}`);
             }
@@ -9607,7 +9614,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 /* empty */
               }
             }
-            fs.rmSync(uploadFolderPath, { recursive: true, force: true });
+            void resetUploadFolder(uploadFolderPath).catch((error) =>
+              console.error("upload folder cleanup failed:", error),
+            );
             break;
           case "progress":
             if ("progress" in response && "total" in response && response.total > 0) {

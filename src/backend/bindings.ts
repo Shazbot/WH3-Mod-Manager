@@ -956,6 +956,14 @@ export type DbVersionView = {
 	fields: DbFieldView[],
 };
 
+export type DeleteRootsArgs = {
+	gamePathUnits: number[] | null,
+	dataFolderUnits: number[] | null,
+	contentFolderUnits: number[] | null,
+	customModFolderUnits: number[][],
+	protectedFolderUnits: number[][],
+};
+
 /**  Pilot event of `dev_ticker`. */
 export type DevTick = {
 	requestId: string | null,
@@ -1262,6 +1270,9 @@ export type LocResult = {
 export type LocSearchIn = "keys" | "values" | "both";
 
 export type MatchedIn = "key" | "value";
+
+/**  `reason` is the exact text the UI shows. */
+export type ModFilesResult = { status: "removed" } | { status: "refused"; reason: string };
 
 export type ModScanArgs = {
 	/**  Game root. The manifest is always read from `<gamePath>/data/manifest.txt`. */
@@ -1619,6 +1630,29 @@ export type RegionSlot = {
 	id: string,
 	isForeignSlot?: boolean | null,
 	slotSet?: string | null,
+};
+
+export type RemoveDataEntryArgs = {
+	roots: DeleteRootsArgs,
+	pathUnits: number[],
+	allowModding: boolean,
+};
+
+export type RemoveFolderArgs = {
+	pathUnits: number[],
+};
+
+export type RemoveUserPackArgs = {
+	roots: DeleteRootsArgs,
+	pathUnits: number[],
+	/**  The listed mod's size / `lastChangedLocal`; absent or not a usable number means "not compared". */
+	size: number | null,
+	lastChangedLocal: number | null,
+};
+
+export type RemoveWorkshopFolderArgs = {
+	roots: DeleteRootsArgs,
+	modPathUnits: number[],
 };
 
 export type ResultCounts = {
@@ -3048,6 +3082,11 @@ export const COMMAND_NAMES = [
   "esf_map_build",
   "esf_map_slot_templates",
   "global_search",
+  "mod_files_remove_data_entry",
+  "mod_files_remove_helper_folder",
+  "mod_files_remove_upload_folder",
+  "mod_files_remove_user_pack",
+  "mod_files_remove_workshop_folder",
   "mod_scan",
   "native_status",
   "pack_close",
@@ -3131,6 +3170,11 @@ export interface Commands {
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesRemoveUserPack(args: RemoveUserPackArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
@@ -3235,6 +3279,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  modFilesRemoveDataEntry: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesRemoveHelperFolder: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_helper_folder", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesRemoveUploadFolder: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_upload_folder", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesRemoveUserPack: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_user_pack", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesRemoveWorkshopFolder: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_workshop_folder", JSON.stringify(args), requestId)) as ModFilesResult,
   modScan: async (args, requestId) =>
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
   nativeStatus: async (args, requestId) =>
