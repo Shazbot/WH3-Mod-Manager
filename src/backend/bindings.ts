@@ -1203,6 +1203,17 @@ export type FileToFileReference = {
 	packFileName: string,
 };
 
+export type GameProcessArgs = {
+	processName: string,
+	/**  Node's `process.platform`: `win32` runs `tasklist`/`taskkill`, `linux` runs `ps`/`pkill`. */
+	platform: string,
+};
+
+export type GameProcessIds = {
+	/**  JavaScript numbers; `[-1]` is the Windows "running" answer (no real pid is ever returned there). */
+	pids: (number | null)[],
+};
+
 export type GeneratedPackFile = {
 	name: string,
 	bytesBase64: string,
@@ -1627,6 +1638,17 @@ export type PackedFileView = {
 	readOnly?: boolean | null,
 };
 
+export type ParseProcessOutputArgs = {
+	kind: ProcessOutputKind,
+	output: string,
+	processName: string,
+};
+
+export type ParsedProcessOutput = {
+	pids: (number | null)[],
+	running: boolean,
+};
+
 /**
  *  The declarative stand-in for `includeFile` / `includeBranch`. Values are normalised like paths (`/` as `\`, lower
  *  case); empty entries are ignored.
@@ -1639,6 +1661,14 @@ export type PathFilter = {
 	/**  Exclude paths recognized by the pack viewer's DB/LOC table parser. LOC paths require a folder. */
 	excludeViewerTables?: boolean | null,
 };
+
+export type ProcessOutputKind =
+/**  `ps -eo pid=,rss=,args=` */
+"ps" |
+/**  `tasklist` with the memory filter (`findGameProcessIds`) */
+"tasklistFind" |
+/**  `tasklist` without it (`isWindowsProcessRunning`) */
+"tasklistRunning";
 
 export type ProjectileData = {
 	key: string,
@@ -2163,6 +2193,8 @@ export type TechTreeArgs = {
 	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
 	iconGeneration: number,
 };
+
+export type TerminateResult = Record<string, never>;
 
 export type TextResult = {
 	packPath: string,
@@ -3086,6 +3118,15 @@ export type VortexData = {
 	numVortexes?: number | null,
 };
 
+export type WindowsProcessArgs = {
+	imageName: string,
+};
+
+export type WindowsProcessRunning = {
+	/**  `None` when `tasklist` itself could not answer. */
+	running: boolean | null,
+};
+
 export type WriteCopyPackArgs = {
 	sourcePathUnits: number[],
 	targetPathUnits: number[],
@@ -3106,6 +3147,21 @@ export type WriteCopyPackResult = {
 	fileCount: number,
 };
 
+export type WriteModListArgs = {
+	gamePathUnits: number[],
+	/**  The whole mod-list text as UTF-16 units. */
+	textUnits: number[],
+	/**  The game id (`appData.currentGame`); only `shogun2` changes the encoding. */
+	game: string,
+};
+
+export type WriteModListResult = {
+	/**  `used_mods.txt` or `my_mods.txt`: the file the game is told to read. */
+	fileName: string,
+	/**  True when `used_mods.txt` could not be written and `my_mods.txt` was. */
+	usedFallback: boolean,
+};
+
 export type WriteOptionPackArgs = {
 	pathUnits: number[],
 	/**  A `packGames` id. */
@@ -3123,6 +3179,15 @@ export type WriteOptionPackArgs = {
 export type WriteOptionPackResult = {
 	written: boolean,
 };
+
+export type WriteSteamAppIdArgs = {
+	/**  The full path of `steam_appid.txt`. */
+	pathUnits: number[],
+	text: string,
+};
+
+/**  A refused write is a result, not a rejection: TypeScript turns it into the warning it always showed. */
+export type WriteSteamAppIdResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
 
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
@@ -3148,8 +3213,14 @@ export const COMMAND_NAMES = [
   "esf_map_build",
   "esf_map_slot_templates",
   "global_search",
+  "launch_find_game_processes",
+  "launch_is_windows_process_running",
+  "launch_parse_process_output",
+  "launch_terminate_game_process",
   "launch_write_copy_pack",
+  "launch_write_mod_list",
   "launch_write_option_pack",
+  "launch_write_steam_appid",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
   "mod_files_remove_upload_folder",
@@ -3238,8 +3309,14 @@ export interface Commands {
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
+  launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
+  launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
+  launchTerminateGameProcess(args: GameProcessArgs, requestId?: string): Promise<TerminateResult>;
   launchWriteCopyPack(args: WriteCopyPackArgs, requestId?: string): Promise<WriteCopyPackResult>;
+  launchWriteModList(args: WriteModListArgs, requestId?: string): Promise<WriteModListResult>;
   launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
+  launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
@@ -3349,10 +3426,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  launchFindGameProcesses: async (args, requestId) =>
+    JSON.parse(await transport("launch_find_game_processes", JSON.stringify(args), requestId)) as GameProcessIds,
+  launchIsWindowsProcessRunning: async (args, requestId) =>
+    JSON.parse(await transport("launch_is_windows_process_running", JSON.stringify(args), requestId)) as WindowsProcessRunning,
+  launchParseProcessOutput: async (args, requestId) =>
+    JSON.parse(await transport("launch_parse_process_output", JSON.stringify(args), requestId)) as ParsedProcessOutput,
+  launchTerminateGameProcess: async (args, requestId) =>
+    JSON.parse(await transport("launch_terminate_game_process", JSON.stringify(args), requestId)) as TerminateResult,
   launchWriteCopyPack: async (args, requestId) =>
     JSON.parse(await transport("launch_write_copy_pack", JSON.stringify(args), requestId)) as WriteCopyPackResult,
+  launchWriteModList: async (args, requestId) =>
+    JSON.parse(await transport("launch_write_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
   launchWriteOptionPack: async (args, requestId) =>
     JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
+  launchWriteSteamAppid: async (args, requestId) =>
+    JSON.parse(await transport("launch_write_steam_appid", JSON.stringify(args), requestId)) as WriteSteamAppIdResult,
   modFilesRemoveDataEntry: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveHelperFolder: async (args, requestId) =>

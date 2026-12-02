@@ -361,6 +361,7 @@ import {
   launchGame,
   resolveGameLaunchPlan,
   writeSteamAppIdFile,
+  writeSteamAppIdText,
   checkGameNotRunning,
   buildExtraWorkingDirectoryLine,
   buildExtraModLine,
@@ -11233,7 +11234,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           await cleanStagingAfterFailedLaunch();
           return;
         }
-        const fileNameWithModList = writeModListFile(gamePath, text, appData.currentGame, log);
+        const fileNameWithModList = await writeModListFile(gamePath, text, appData.currentGame, log);
         const gameExecutablePath = nodePath.join(gamePath, gameToProcessName[appData.currentGame]);
         if (!fs.existsSync(gameExecutablePath)) {
           reportGameLaunchError(`Game executable not found: ${gameExecutablePath}`);
@@ -11258,7 +11259,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             "steam_appid.txt",
           );
           const steamId = gameToSteamId[appData.currentGame];
-          writeSteamAppIdFile(steamAppIdPath, steamId, fs.writeFileSync, (message) => {
+          await writeSteamAppIdFile(steamAppIdPath, steamId, writeSteamAppIdText, (message) => {
             mainWindow?.webContents.send("handleLog", message);
             mainWindow?.webContents.send("addToast", {
               type: "warning",

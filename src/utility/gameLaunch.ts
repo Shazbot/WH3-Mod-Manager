@@ -1,6 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from "child_process";
 import * as fs from "fs";
 import * as nodePath from "path";
+import { launchIoNative, nativeError, rethrowNativeError, toUtf16Units } from "./launchIoNative";
 
 /**
  * Finds an executable by name on PATH. statSync follows symlinks, so a symlinked launcher still
@@ -209,15 +210,28 @@ export const launchGame = async (
   return { started: false, message: `Unable to launch the game. ${failures.join("; ")}` };
 };
 
+/** The steam_appid.txt write: Rust when the addon is loaded, else `fs.writeFileSync`. A failed write throws. */
+export const writeSteamAppIdText = async (filePath: string, steamId: string): Promise<void> => {
+  const native = launchIoNative.commands();
+  if (!native) {
+    fs.writeFileSync(filePath, steamId);
+    return;
+  }
+  const result = await native
+    .launchWriteSteamAppid({ pathUnits: toUtf16Units(filePath), text: steamId })
+    .catch(rethrowNativeError);
+  if (result.status === "error") throw nativeError(result.message, result.code);
+};
+
 /** Writes `steam_appid.txt` (Attila, Rome 2, Shogun 2). A failure is reported through `notify` and never thrown, so the launch continues. */
-export const writeSteamAppIdFile = (
+export const writeSteamAppIdFile = async (
   filePath: string,
   steamId: string,
-  writeFile: (filePath: string, data: string) => void,
+  writeFile: (filePath: string, data: string) => void | Promise<void>,
   notify: (message: string) => void,
-): boolean => {
+): Promise<boolean> => {
   try {
-    writeFile(filePath, steamId);
+    await writeFile(filePath, steamId);
     return true;
   } catch (error) {
     console.error("Failed to create steam_appid.txt:", error);
@@ -259,24 +273,35 @@ export const buildModListText = (workingDirectoryLines: string[], modNames: stri
   workingDirectoryLines.concat(modNames.map((name) => `mod "${name}";`)).join("\n") + extraEnabledMods;
 
 /**
- * Writes `used_mods.txt` (utf16le for Shogun 2, utf8 otherwise); if that throws, `my_mods.txt` as plain utf8 (for every
- * game, Shogun 2 included, as it always was). Returns the file name the game is told to read. A failure of the
- * fallback write propagates.
+ * Writes `used_mods.txt` (utf16le without a BOM for Shogun 2, utf8 otherwise); if that fails, `my_mods.txt` as plain
+ * utf8 (for every game, Shogun 2 included, as it always was). Returns the file name the game is told to read. A failure
+ * of the fallback write propagates. Rust does the writing when the addon is loaded (it owns the encoding and the
+ * fallback); an injected `writeFile` always runs the Node code (tests).
  */
-export const writeModListFile = (
+export const writeModListFile = async (
   gamePath: string,
   text: string,
   game: string,
   log: (message: string) => void = () => undefined,
-  writeFile: (filePath: string, data: string, options?: { encoding: BufferEncoding }) => void = fs.writeFileSync,
-): "used_mods.txt" | "my_mods.txt" => {
+  writeFile?: (filePath: string, data: string, options?: { encoding: BufferEncoding }) => void,
+): Promise<"used_mods.txt" | "my_mods.txt"> => {
+  const native = writeFile ? undefined : launchIoNative.commands();
+  if (native) {
+    log("writing used_mods.txt");
+    const result = await native
+      .launchWriteModList({ gamePathUnits: toUtf16Units(gamePath), textUnits: toUtf16Units(text), game })
+      .catch(rethrowNativeError);
+    if (result.usedFallback) log("failed writing to used_mods.txt, trying to use my_mods.txt");
+    return result.fileName === "my_mods.txt" ? "my_mods.txt" : "used_mods.txt";
+  }
+  const write = writeFile ?? fs.writeFileSync;
   try {
     log("writing used_mods.txt");
-    writeFile(nodePath.join(gamePath, "used_mods.txt"), text, { encoding: game == "shogun2" ? "utf16le" : "utf8" });
+    write(nodePath.join(gamePath, "used_mods.txt"), text, { encoding: game == "shogun2" ? "utf16le" : "utf8" });
     return "used_mods.txt";
   } catch {
     log("failed writing to used_mods.txt, trying to use my_mods.txt");
-    writeFile(nodePath.join(gamePath, "my_mods.txt"), text);
+    write(nodePath.join(gamePath, "my_mods.txt"), text);
     return "my_mods.txt";
   }
 };

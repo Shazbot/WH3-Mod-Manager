@@ -328,21 +328,21 @@ describe("launch arguments as the launcher receives them", () => {
 });
 
 describe("writeSteamAppIdFile", () => {
-  it("writes the id and stays quiet", () => {
+  it("writes the id and stays quiet", async () => {
     const write = vi.fn();
     const notify = vi.fn();
-    expect(writeSteamAppIdFile("/game/steam_appid.txt", "34330", write, notify)).toBe(true);
+    expect(await writeSteamAppIdFile("/game/steam_appid.txt", "34330", write, notify)).toBe(true);
     expect(write).toHaveBeenCalledWith("/game/steam_appid.txt", "34330");
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("warns with the file and the error when the write fails, without throwing", () => {
+  it("warns with the file and the error when the write fails, without throwing", async () => {
     const notify = vi.fn();
     const failing = () => {
       throw new Error("EACCES: permission denied");
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(writeSteamAppIdFile("/game/steam_appid.txt", "34330", failing, notify)).toBe(false);
+    expect(await writeSteamAppIdFile("/game/steam_appid.txt", "34330", failing, notify)).toBe(false);
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0][0]).toContain("steam_appid.txt");
     expect(notify.mock.calls[0][0]).toContain("/game/steam_appid.txt");

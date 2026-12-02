@@ -2,7 +2,20 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { spawn } from "node:child_process";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createMainCommands } from "../src/backend/main";
+import { getNativeBinding } from "../src/native/loader";
+import { launchIoNative } from "../src/utility/launchIoNative";
+import {
+  findGameProcessIds,
+  isWindowsProcessRunning,
+  parseLinuxProcesses,
+  parseTasklistFind,
+  parseTasklistRunning,
+  terminateGameProcess,
+} from "../src/utility/gameProcess";
 
 import {
   buildExtraModLine,
@@ -11,6 +24,7 @@ import {
   buildModListText,
   launchGame,
   writeModListFile,
+  writeSteamAppIdText,
 } from "../src/utility/gameLaunch";
 
 /**
@@ -68,10 +82,10 @@ afterEach(() => {
 });
 
 /** Primary write: used_mods.txt in a fresh game folder. Fallback: used_mods.txt is a directory, so its write throws. */
-const produce = (game: string, text: string, kind: "used" | "fallback") => {
+const produce = async (game: string, text: string, kind: "used" | "fallback") => {
   const gamePath = tempDir("whmm-launch-io-");
   if (kind === "fallback") fs.mkdirSync(path.join(gamePath, "used_mods.txt"));
-  const name = writeModListFile(gamePath, text, game);
+  const name = await writeModListFile(gamePath, text, game);
   return { name, bytes: fs.readFileSync(path.join(gamePath, name)) };
 };
 
@@ -88,13 +102,14 @@ const ALL = GAMES.flatMap((game) =>
 
 describe("mod-list file goldens", () => {
   if (process.env.WHMM_WRITE_LAUNCH_IO_GOLDENS === "1") {
-    it("regenerates the goldens", () => {
+    it("regenerates the goldens", async () => {
       fs.mkdirSync(FIXTURE_DIR, { recursive: true });
-      const manifest = ALL.map((entry) => {
-        const { bytes } = produce(entry.game, entry.text, entry.kind);
+      const manifest: Array<{ id: string; game: string; kind: string; sha256: string; size: number }> = [];
+      for (const entry of ALL) {
+        const { bytes } = await produce(entry.game, entry.text, entry.kind);
         fs.writeFileSync(path.join(FIXTURE_DIR, `${entry.id}.txt`), bytes);
-        return { id: entry.id, game: entry.game, kind: entry.kind, sha256: sha(bytes), size: bytes.length };
-      });
+        manifest.push({ id: entry.id, game: entry.game, kind: entry.kind, sha256: sha(bytes), size: bytes.length });
+      }
       fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n");
     });
   }
@@ -104,26 +119,26 @@ describe("mod-list file goldens", () => {
     expect(manifest.map((entry) => entry.id)).toEqual(ALL.map((entry) => entry.id));
   });
 
-  it.each(ALL)("writes $id byte for byte", (entry) => {
+  it.each(ALL)("writes $id byte for byte", async (entry) => {
     const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8")) as Array<{ id: string; sha256: string }>;
     const golden = fs.readFileSync(path.join(FIXTURE_DIR, `${entry.id}.txt`));
-    const { name, bytes } = produce(entry.game, entry.text, entry.kind);
+    const { name, bytes } = await produce(entry.game, entry.text, entry.kind);
     expect(name).toBe(entry.kind === "used" ? "used_mods.txt" : "my_mods.txt");
     expect(bytes.equals(golden)).toBe(true);
     expect(manifest.find((item) => item.id === entry.id)?.sha256).toBe(sha(golden));
   });
 
-  it("encodes Shogun 2 as utf16le without a BOM, its fallback and every other game as utf8", () => {
+  it("encodes Shogun 2 as utf16le without a BOM, its fallback and every other game as utf8", async () => {
     const text = CASES[1].text;
-    expect(produce("shogun2", text, "used").bytes).toEqual(Buffer.from(text, "utf16le"));
-    expect(produce("shogun2", text, "fallback").bytes).toEqual(Buffer.from(text, "utf8"));
-    expect(produce("wh3", text, "used").bytes).toEqual(Buffer.from(text, "utf8"));
-    expect(produce("wh3", text, "used").bytes.subarray(0, 3)).not.toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
+    expect((await produce("shogun2", text, "used")).bytes).toEqual(Buffer.from(text, "utf16le"));
+    expect((await produce("shogun2", text, "fallback")).bytes).toEqual(Buffer.from(text, "utf8"));
+    expect((await produce("wh3", text, "used")).bytes).toEqual(Buffer.from(text, "utf8"));
+    expect((await produce("wh3", text, "used")).bytes.subarray(0, 3)).not.toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
   });
 
-  it("uses plain newlines, no trailing newline and an empty file for an empty list", () => {
+  it("uses plain newlines, no trailing newline and an empty file for an empty list", async () => {
     expect(CASES[0].text).toBe("");
-    expect(produce("wh3", "", "used").bytes.length).toBe(0);
+    expect((await produce("wh3", "", "used")).bytes.length).toBe(0);
     expect(CASES[2].text).not.toMatch(/\r|\n$/);
     expect(CASES[2].text.split("\n")[0]).toBe('add_working_directory "Z:/synthetic/workshop/1234";');
     expect(CASES[2].text).toContain(
@@ -233,3 +248,190 @@ setInterval(() => {}, 1000);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }, 30_000);
 });
+
+const native = getNativeBinding() !== undefined;
+
+describe("launch I/O runs in Rust when the addon is loaded (C7 part 1)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const spyCommands = () => {
+    const real = createMainCommands();
+    const calls: string[] = [];
+    const wrap =
+      <K extends keyof typeof real>(name: K) =>
+      (...args: never[]) => {
+        calls.push(name);
+        return (real[name] as (...a: never[]) => unknown)(...args);
+      };
+    vi.spyOn(launchIoNative, "commands").mockImplementation(
+      () =>
+        ({
+          launchWriteModList: wrap("launchWriteModList"),
+          launchWriteSteamAppid: wrap("launchWriteSteamAppid"),
+          launchFindGameProcesses: wrap("launchFindGameProcesses"),
+          launchIsWindowsProcessRunning: wrap("launchIsWindowsProcessRunning"),
+          launchTerminateGameProcess: wrap("launchTerminateGameProcess"),
+        }) as never,
+    );
+    return calls;
+  };
+
+  it.skipIf(!native)("writes both files through the Rust commands", async () => {
+    const calls = spyCommands();
+    const gamePath = tempDir("whmm-launch-io-native-");
+    expect(await writeModListFile(gamePath, 'mod "a.pack";', "wh3")).toBe("used_mods.txt");
+    await writeSteamAppIdText(path.join(gamePath, "steam_appid.txt"), "34330");
+    expect(calls).toEqual(["launchWriteModList", "launchWriteSteamAppid"]);
+    expect(fs.readFileSync(path.join(gamePath, "steam_appid.txt"), "utf8")).toBe("34330");
+  });
+
+  it.skipIf(!native)(
+    "throws when the fallback write fails, with the OS error code, instead of falling back to Node",
+    async () => {
+      spyCommands();
+      const gamePath = tempDir("whmm-launch-io-fail-");
+      fs.mkdirSync(path.join(gamePath, "used_mods.txt"));
+      fs.mkdirSync(path.join(gamePath, "my_mods.txt"));
+      const error = await writeModListFile(gamePath, "x", "wh3").catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as NodeJS.ErrnoException).code).toMatch(/^(EACCES|EISDIR|EPERM|OS_\d+)$/);
+    },
+  );
+
+  it("logs the fallback like the Node code and reports a steam_appid.txt failure as an error", async () => {
+    const gamePath = tempDir("whmm-launch-io-log-");
+    fs.mkdirSync(path.join(gamePath, "used_mods.txt"));
+    const log = vi.fn();
+    expect(await writeModListFile(gamePath, "x", "shogun2", log)).toBe("my_mods.txt");
+    expect(log.mock.calls.map((call) => call[0])).toEqual([
+      "writing used_mods.txt",
+      "failed writing to used_mods.txt, trying to use my_mods.txt",
+    ]);
+    await expect(
+      writeSteamAppIdText(path.join(gamePath, "missing folder", "steam_appid.txt"), "1"),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("encodes lone surrogates like Node: utf8 gets U+FFFD, utf16le keeps the units", async () => {
+    const text = "a\ud800b\udc00\ud83d\ude00";
+    const utf8 = (await produce("wh3", text, "used")).bytes;
+    expect(utf8).toEqual(Buffer.from([0x61, 0xef, 0xbf, 0xbd, 0x62, 0xef, 0xbf, 0xbd, 0xf0, 0x9f, 0x98, 0x80]));
+    expect(utf8).toEqual(Buffer.from(text, "utf8"));
+    const utf16 = (await produce("shogun2", text, "used")).bytes;
+    expect(utf16).toEqual(Buffer.from([0x61, 0, 0x00, 0xd8, 0x62, 0, 0x00, 0xdc, 0x3d, 0xd8, 0x00, 0xde]));
+    expect(utf16).toEqual(Buffer.from(text, "utf16le"));
+  });
+});
+
+describe.skipIf(!native)("the Rust process-output parsers equal the Node ones", () => {
+  const commands = createMainCommands();
+  const NAME = "Warhammer3.exe";
+  const PS_SAMPLES: string[] = [
+    "",
+    "\n",
+    "  101   20000 /usr/bin/wine Warhammer3.exe -x\n 102 9000 /x/warhammer3.exe\n103 20000 /y/WARHAMMER3.EXE\r\n",
+    "104\t30000\tnothing\n  x 5 6 warhammer3.exe\n105 30000 \n106 30000 a\rwarhammer3.exe\n",
+    "107 30000 \u2028 warhammer3.exe\n108 10000 warhammer3.exe\n109 10001 warhammer3.exe",
+    "007 0020000 warhammer3.exe\r\r\n8 20000 warhammer3.exe\r",
+    "\ufeff9 20000\u00a0\u3000warhammer3.exe\u0085\n10 20000 \u0085warhammer3.exe",
+    "11 99999999999999999999999 warhammer3.exe\n12345678901234567890 20000 warhammer3.exe",
+    "1 20000 İstanbul WARHAMMER3.exe\n2 20000 WARHAMMER3.EXE",
+    "4 20000 warhammer3.exe\n\n\n5 20000 warhammer3.exe\n",
+  ];
+  const TASKLIST_SAMPLES: string[] = [
+    "",
+    "INFO: No tasks are running which match the specified criteria.\r\n",
+    "Warhammer3.exe                9876 Console                    1    1,234,567 K\r\n",
+    "warhammer3.exe                9876 Console                    1    1,234,567 K\r\n",
+    "Warhammer3.exe  1 Console  1  9 K\r\nWarhammer3.exe  2 Console  1  9 K\r\n",
+    "INFORMATION : aucune tâche en cours d'exécution ne correspond aux critères spécifiés.\r\n",
+    "WARHAMMER3.EXE",
+    "Warhammer3.ex",
+  ];
+
+  it("agree on every sample, including none, one, several and odd spacing", async () => {
+    for (const output of PS_SAMPLES) {
+      for (const name of [NAME, "warhammer3.exe", "", "x"]) {
+        const rust = await commands.launchParseProcessOutput({ kind: "ps", output, processName: name });
+        expect(rust.pids, JSON.stringify([output, name])).toEqual(parseLinuxProcesses(output, name));
+      }
+    }
+    for (const output of TASKLIST_SAMPLES) {
+      for (const name of [NAME, "warhammer3.exe", "x"]) {
+        const find = await commands.launchParseProcessOutput({ kind: "tasklistFind", output, processName: name });
+        expect(find.pids, JSON.stringify([output, name])).toEqual(parseTasklistFind(output, name));
+        const running = await commands.launchParseProcessOutput({ kind: "tasklistRunning", output, processName: name });
+        expect(running.running, JSON.stringify([output, name])).toBe(parseTasklistRunning(output, name));
+      }
+    }
+  });
+
+  it("agree on a generated corpus of ps lines with odd white space and line terminators", async () => {
+    let seed = 12345;
+    const next = (limit: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % limit;
+    };
+    const gaps = [" ", "  ", "\t", "\u00a0", "\u2028", "\r", "\u0085", "\u200b", "\ufeff", ""];
+    const numbers = ["0", "7", "10000", "10001", "20000", "00042", "x", "1e5", "-3", "99999999999999999999"];
+    const tails = ["warhammer3.exe", "WARHAMMER3.exe -a", "a\rb warhammer3.exe", "\u2029warhammer3.exe", "other", ""];
+    let output = "";
+    for (let line = 0; line < 400; line += 1) {
+      output += `${gaps[next(10)]}${numbers[next(10)]}${gaps[next(10)]}${numbers[next(10)]}${gaps[next(10)]}${tails[next(6)]}${next(4) === 0 ? "\r\n" : "\n"}`;
+    }
+    const rust = await commands.launchParseProcessOutput({ kind: "ps", output, processName: NAME });
+    expect(rust.pids.length).toBeGreaterThan(0);
+    expect(rust.pids).toEqual(parseLinuxProcesses(output, NAME));
+  });
+});
+
+describe.skipIf(process.platform !== "win32")(
+  "process checks against a harmless child with a unique image name",
+  () => {
+    const waitFor = async (check: () => Promise<boolean> | boolean, timeoutMs: number) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (await check()) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    };
+
+    it("finds it, reports it running, terminates only it by image name, then finds nothing", async () => {
+      // A copy of node.exe under a name nothing else has: tasklist/taskkill match this image name only.
+      const root = tempDir("whmm-launch-io-proc-");
+      // tasklist cuts the listed image name at 25 characters, so the name stays short.
+      const image = `whmm-lio-${Math.random().toString(16).slice(2, 10)}.exe`;
+      fs.copyFileSync(process.execPath, path.join(root, image));
+      const child = spawn(
+        path.join(root, image),
+        ["-e", "setInterval(()=>{},1000);setTimeout(()=>process.exit(0),60000)"],
+        {
+          stdio: "ignore",
+        },
+      );
+      const pid = child.pid!;
+      try {
+        expect(await waitFor(async () => (await findGameProcessIds(image)).length > 0, 15_000)).toBe(true);
+        expect(await findGameProcessIds(image)).toEqual([-1]);
+        expect(await isWindowsProcessRunning(image)).toBe(true);
+        expect(await isWindowsProcessRunning(`whmm-lio-none-${process.pid}.exe`)).toBe(false);
+        await terminateGameProcess(image);
+        expect(await waitFor(async () => (await findGameProcessIds(image)).length === 0, 15_000)).toBe(true);
+        // nothing left to kill: taskkill exits 128 and the call rejects, like the Node code
+        await expect(terminateGameProcess(image)).rejects.toThrow();
+      } finally {
+        try {
+          process.kill(pid);
+        } catch {
+          // already gone
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }, 60_000);
+
+    it("does nothing on a platform without a kill command", async () => {
+      await expect(terminateGameProcess("x", "darwin")).resolves.toBeUndefined();
+    });
+  },
+);

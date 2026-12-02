@@ -1,5 +1,6 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { launchIoNative, rethrowNativeError } from "./launchIoNative";
 
 const execFileAsync = promisify(execFile);
 const MINIMUM_GAME_RSS_KB = 10_000;
@@ -18,7 +19,7 @@ export type ProcessPriorityResult = {
   error?: string;
 };
 
-const parseLinuxProcesses = (output: string, processName: string): number[] => {
+export const parseLinuxProcesses = (output: string, processName: string): number[] => {
   const normalizedName = processName.toLowerCase();
   const pids: number[] = [];
 
@@ -37,8 +38,23 @@ const parseLinuxProcesses = (output: string, processName: string): number[] => {
   return pids;
 };
 
-/** Force-kills the game and its child processes, like the sidebar's terminate button. */
+/** The Windows `findGameProcessIds` answer: a real pid is never returned, only `-1` for "running". */
+export const parseTasklistFind = (output: string, processName: string): number[] =>
+  output.includes(processName) ? [-1] : [];
+
+export const parseTasklistRunning = (output: string, imageName: string): boolean =>
+  output.toLowerCase().includes(imageName.toLowerCase());
+
+/**
+ * Force-kills the game and its child processes, like the sidebar's terminate button. The commands (`taskkill`, `pkill`)
+ * run in Rust when the addon is loaded; a tool that fails (nothing matched) rejects either way.
+ */
 export const terminateGameProcess = async (processName: string, platform = process.platform): Promise<void> => {
+  const native = launchIoNative.commands();
+  if (native) {
+    await native.launchTerminateGameProcess({ processName, platform }).catch(rethrowNativeError);
+    return;
+  }
   if (platform === "win32") await execFileAsync("taskkill", ["/f", "/t", "/im", processName]);
   else if (platform === "linux") await execFileAsync("pkill", ["-f", processName]);
 };
@@ -48,15 +64,25 @@ export const terminateGameProcess = async (processName: string, platform = proce
  * itself could not answer.
  */
 export const isWindowsProcessRunning = async (imageName: string): Promise<boolean | undefined> => {
+  const native = launchIoNative.commands();
+  if (native)
+    return (await native.launchIsWindowsProcessRunning({ imageName }).catch(rethrowNativeError)).running ?? undefined;
   try {
     const { stdout } = await execFileAsync("tasklist", ["/nh", "/fi", `IMAGENAME eq ${imageName}`]);
-    return String(stdout).toLowerCase().includes(imageName.toLowerCase());
+    return parseTasklistRunning(String(stdout), imageName);
   } catch {
     return undefined;
   }
 };
 
 export const findGameProcessIds = async (processName: string, platform = process.platform): Promise<number[]> => {
+  const native = launchIoNative.commands();
+  if (native) {
+    const { pids } = await native.launchFindGameProcesses({ processName, platform }).catch(rethrowNativeError);
+    // JSON turns Infinity (a pid of hundreds of digits) into null; JavaScript's Number() gives Infinity.
+    return pids.map((pid) => pid ?? Infinity);
+  }
+
   if (platform === "win32") {
     const { stdout } = await execFileAsync("tasklist", [
       "/nh",
@@ -65,7 +91,7 @@ export const findGameProcessIds = async (processName: string, platform = process
       "/fi",
       `MEMUSAGE gt ${MINIMUM_GAME_RSS_KB}`,
     ]);
-    return String(stdout).includes(processName) ? [-1] : [];
+    return parseTasklistFind(String(stdout), processName);
   }
 
   const { stdout } = await execFileAsync("ps", ["-eo", "pid=,rss=,args="], {

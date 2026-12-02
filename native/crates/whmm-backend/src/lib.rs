@@ -14,6 +14,7 @@ mod esf_map;
 pub mod game_paths;
 pub mod events;
 pub mod log_bridge;
+mod launch_io;
 mod launch_packs;
 pub mod mod_files;
 pub mod mod_scan;
