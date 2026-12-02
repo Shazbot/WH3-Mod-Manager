@@ -49,6 +49,9 @@ import {
   decompressPackedPayload as decompressPackedPayloadCore,
   findUnsupportedFieldType,
   parseTypeBufferExact,
+  packGames,
+  packGameSupportsCompression,
+  packGameToHeader,
   readDbTablePreamble,
   readPackIndex,
   rewritePackFromIndex,
@@ -1091,6 +1094,9 @@ export const prepareLaunchOverwritePacks = async (
   }
   return { packs };
 };
+/** Whether index entries of a pack with this header signature carry the is_compressed byte (PFH5 only). */
+const headerHasCompressionByte = (header: string) =>
+  packGames.some((game) => packGameToHeader[game] === header && packGameSupportsCompression[game]);
 export const writeCopyPack = async (
   pathSource: string,
   pathTarget: string,
@@ -1128,7 +1134,11 @@ export const writeCopyPack = async (
     await outFile.writeInt32(sourceMod.packHeader.refFileCount);
     await outFile.writeInt32(sourceMod.packHeader.pack_file_index_size);
     await outFile.writeInt32(packFilesWithAdded.length);
-    const index_size = packFilesWithAdded.reduce((acc, pack) => acc + new Blob([pack.name]).size + 1 + 5, 0);
+    const hasCompressionByte = headerHasCompressionByte(sourceMod.packHeader.header.toString("ascii"));
+    const index_size = packFilesWithAdded.reduce(
+      (acc, pack) => acc + new Blob([pack.name]).size + 1 + 4 + (hasCompressionByte ? 1 : 0),
+      0,
+    );
     await outFile.writeInt32(index_size);
     await outFile.writeInt32(0x7fffffff); // header_buffer
     console.log("DEP PACKS:", sourceMod.dependencyPacks);
@@ -1144,7 +1154,7 @@ export const writeCopyPack = async (
       const replacementPackFile = packFilesToAdd.find((toAdd) => toAdd.name == name);
       await outFile.writeInt32(replacementPackFile ? replacementPackFile.file_size : file_size);
       // await outFile.writeInt8(is_compressed);
-      await outFile.writeInt8(replacementPackFile ? 0 : packFile.is_compressed ? 1 : 0);
+      if (hasCompressionByte) await outFile.writeInt8(replacementPackFile ? 0 : packFile.is_compressed ? 1 : 0);
       await outFile.writeString(name + "\0");
     }
     for (const packFile of packFiles) {
