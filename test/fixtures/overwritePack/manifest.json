@@ -1,0 +1,1242 @@
+[
+  {
+    "id": "pfh5-remove",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      }
+    ],
+    "file": "pfh5-remove.pack",
+    "sha256": "29bd6f79ac3f5b6c10b94722f13829c2f7935d4c4a18317f252668819c06e738",
+    "size": 185
+  },
+  {
+    "id": "pfh5-edit",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "EDIT",
+        "key": "o2",
+        "value": "99"
+      }
+    ],
+    "file": "pfh5-edit.pack",
+    "sha256": "acf38a657aa74ec99e5ac8735a5206172f44d519119b21ed5d2a5a8326cef07d",
+    "size": 193
+  },
+  {
+    "id": "pfh5-several-operations-one-table",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "EDIT",
+        "key": "o1",
+        "value": "11"
+      },
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o2"
+      },
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "EDIT",
+        "key": "o3",
+        "value": "33"
+      }
+    ],
+    "file": "pfh5-several-operations-one-table.pack",
+    "sha256": "82174b9112a8cc700c60e44e73497542d9c5c8d73a504c9dd53abb1b5008753c",
+    "size": 185
+  },
+  {
+    "id": "pfh5-two-tables",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "table",
+        "name": "db\\hdr2_tables\\second",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "guid": true,
+        "version": 3
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      },
+      {
+        "table": "db\\hdr2_tables\\second",
+        "operation": "EDIT",
+        "key": "o3",
+        "value": "77"
+      }
+    ],
+    "file": "pfh5-two-tables.pack",
+    "sha256": "14f062f6c95a7c6ecba71a536b2e669c6303e03132813b3c5d0d2443c4662220",
+    "size": 291
+  },
+  {
+    "id": "pfh5-compressed-entries",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": true
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": true
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o3"
+      }
+    ],
+    "file": "pfh5-compressed-entries.pack",
+    "sha256": "3d3a930f8edff52b8ab5999b62127372c9642bcf24f7d357e1b66ce358cb3330",
+    "size": 185
+  },
+  {
+    "id": "pfh5-guid-and-version-markers",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "guid": true,
+        "version": 3,
+        "versionFirst": true
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      }
+    ],
+    "file": "pfh5-guid-and-version-markers.pack",
+    "sha256": "3362117e08489f5670652586cf4d08c9dad73c39b49d2fbaa2e9f38ba96637c8",
+    "size": 235
+  },
+  {
+    "id": "pfh5-empty-table-result",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "version": 0
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      },
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o2"
+      },
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o3"
+      }
+    ],
+    "file": "pfh5-empty-table-result.pack",
+    "sha256": "e27918d0cc928d03acde56f99f738add899a5a9fb65d13f128830bc9151fb95d",
+    "size": 177
+  },
+  {
+    "id": "pfh5-dependency-packs",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "dependencies": [
+      "data.pack",
+      "local_en.pack"
+    ],
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o2"
+      }
+    ],
+    "file": "pfh5-dependency-packs.pack",
+    "sha256": "147922072bb73cc68a74e904465ded501a26007837d34e836630d14f7c556aaf",
+    "size": 209
+  },
+  {
+    "id": "pfh5-filename-hashes",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 67,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "hash": 2695938256
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ],
+        "hash": 2712781265
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false,
+        "hash": 2729624274
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false,
+        "hash": 2746467283
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      }
+    ],
+    "file": "pfh5-filename-hashes.pack",
+    "sha256": "1af0ad48e7a2c1cbe5d0a9574daf006f20059cc6e9d2f68ac16fbde374253d4c",
+    "size": 201
+  },
+  {
+    "id": "pfh5-partly-missing-table",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      },
+      {
+        "table": "db\\hdr_tables\\renamed_away",
+        "operation": "REMOVE",
+        "key": "o1"
+      }
+    ],
+    "file": "pfh5-partly-missing-table.pack",
+    "sha256": "29bd6f79ac3f5b6c10b94722f13829c2f7935d4c4a18317f252668819c06e738",
+    "size": 185
+  },
+  {
+    "id": "pfh5-all-tables-missing",
+    "mode": "overwrite",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\renamed_away",
+        "operation": "REMOVE",
+        "key": "o1"
+      }
+    ],
+    "expectNoFile": true,
+    "file": null,
+    "sha256": null,
+    "size": null
+  },
+  {
+    "id": "pfh4-remove",
+    "mode": "overwrite",
+    "game": "attila",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "overwrites": [
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "REMOVE",
+        "key": "o1"
+      },
+      {
+        "table": "db\\hdr_tables\\target",
+        "operation": "EDIT",
+        "key": "o3",
+        "value": "33"
+      }
+    ],
+    "file": "pfh4-remove.pack",
+    "sha256": "e9c4435b5a06a52c8abfdf5dcc89d062078b92b576d742a20c50ec728a00796b",
+    "size": 181
+  },
+  {
+    "id": "pfh5-replaced-and-added",
+    "mode": "copy",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "replaced": [
+      {
+        "name": "script\\after.lua",
+        "text": "print('replaced')\n"
+      }
+    ],
+    "added": [
+      {
+        "name": "script\\added.lua",
+        "text": "print('added')\n"
+      }
+    ],
+    "file": "pfh5-replaced-and-added.pack",
+    "sha256": "7443ab68ce14470a7e6548b767aadd820badb9210fa07680a9e75e9fd27edbab",
+    "size": 233
+  },
+  {
+    "id": "pfh5-filename-hashes-replaced-and-added",
+    "mode": "copy",
+    "game": "wh3",
+    "byteMask": 67,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "hash": 2695938256
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ],
+        "hash": 2712781265
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false,
+        "hash": 2729624274
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false,
+        "hash": 2746467283
+      }
+    ],
+    "replaced": [
+      {
+        "name": "script\\after.lua",
+        "text": "print('replaced')\n"
+      }
+    ],
+    "added": [
+      {
+        "name": "script\\added.lua",
+        "text": "print('added')\n",
+        "hash": 287454020
+      }
+    ],
+    "file": "pfh5-filename-hashes-replaced-and-added.pack",
+    "sha256": "50c9e2c4474be6c191348648d556c151de82a6dfed0d173105d84348c210b4cd",
+    "size": 253
+  },
+  {
+    "id": "pfh4-replaced-and-added",
+    "mode": "copy",
+    "game": "attila",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "replaced": [
+      {
+        "name": "script\\after.lua",
+        "text": "print('replaced')\n"
+      }
+    ],
+    "added": [
+      {
+        "name": "script\\added.lua",
+        "text": "print('added')\n"
+      }
+    ],
+    "file": "pfh4-replaced-and-added.pack",
+    "sha256": "57e661f85c5721c36a7468e3470341286a51e2f0797ccfb9c1a9332ed11b5760",
+    "size": 228
+  },
+  {
+    "id": "pfh4-filename-hashes-replaced-and-added",
+    "mode": "copy",
+    "game": "attila",
+    "byteMask": 67,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ],
+        "hash": 2695938256
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ],
+        "hash": 2712781265
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false,
+        "hash": 2729624274
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false,
+        "hash": 2746467283
+      }
+    ],
+    "replaced": [
+      {
+        "name": "script\\after.lua",
+        "text": "print('replaced')\n"
+      }
+    ],
+    "added": [
+      {
+        "name": "script\\added.lua",
+        "text": "print('added')\n",
+        "hash": 287454020
+      }
+    ],
+    "file": "pfh4-filename-hashes-replaced-and-added.pack",
+    "sha256": "988c592e965abdfd29a5f84b65cf7a1769485b7454fc1a6c7ff170c6207439f7",
+    "size": 248
+  },
+  {
+    "id": "pfh3-replaced-and-added",
+    "mode": "copy",
+    "game": "shogun2",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "replaced": [
+      {
+        "name": "script\\after.lua",
+        "text": "print('replaced')\n"
+      }
+    ],
+    "added": [
+      {
+        "name": "script\\added.lua",
+        "text": "print('added')\n"
+      }
+    ],
+    "file": "pfh3-replaced-and-added.pack",
+    "sha256": "5976e39867fff5db0ca60d9dc6772e4f5714bcc435bc8baf2069197e7c3033f1",
+    "size": 228
+  },
+  {
+    "id": "pfh5-fake-update",
+    "mode": "fakeUpdate",
+    "game": "wh3",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "file": "pfh5-fake-update.pack",
+    "sha256": "1a7955fb71e0f6a3515ce39499ebb2e6675dad3b6244bcfc09978251a9f809d7",
+    "size": 314
+  },
+  {
+    "id": "pfh5-fake-update-compressed-dependencies",
+    "mode": "fakeUpdate",
+    "game": "wh3",
+    "byteMask": 3,
+    "dependencies": [
+      "data.pack"
+    ],
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": true
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "file": "pfh5-fake-update-compressed-dependencies.pack",
+    "sha256": "bf3879e5695264a7b71145c43446ec2512aeb936a56db8b97a8911c67176fc73",
+    "size": 282
+  },
+  {
+    "id": "pfh4-fake-update",
+    "mode": "fakeUpdate",
+    "game": "attila",
+    "byteMask": 3,
+    "entries": [
+      {
+        "kind": "table",
+        "name": "db\\hdr_tables\\target",
+        "rows": [
+          [
+            "o1",
+            "10"
+          ],
+          [
+            "o2",
+            "20"
+          ],
+          [
+            "o3",
+            "30"
+          ]
+        ]
+      },
+      {
+        "kind": "table",
+        "name": "db\\neighbour_tables\\data",
+        "rows": [
+          [
+            "n1",
+            "1"
+          ]
+        ]
+      },
+      {
+        "kind": "raw",
+        "name": "text\\blob.bin",
+        "hex": "00ff01fefcfdfeff09000007",
+        "compressed": false
+      },
+      {
+        "kind": "raw",
+        "name": "script\\after.lua",
+        "hex": "7072696e742827616674657227290a",
+        "compressed": false
+      }
+    ],
+    "file": "pfh4-fake-update.pack",
+    "sha256": "f3b560fcb6e8f28f5aafa529b18abbc68c4abf11b5f183a14df794e131e805bd",
+    "size": 309
+  }
+]
