@@ -15,17 +15,18 @@ afterEach(async () => {
   dir = undefined;
 });
 
-const ENTRIES = [
+type RawEntry = { name: string; buffer: Buffer; is_compressed: boolean; file_name_hash?: number };
+const ENTRIES: RawEntry[] = [
   { name: "a\\one.txt", buffer: Buffer.from("first entry"), is_compressed: false },
   { name: "b\\two.bin", buffer: Buffer.from([1, 2, 3, 4, 5, 6, 7]), is_compressed: false },
 ];
-const sourceFor = async (game: PackGame, entries = ENTRIES) => {
+const sourceFor = async (game: PackGame, entries: RawEntry[] = ENTRIES, byteMask = 3) => {
   dir = await mkdtemp(path.join(tmpdir(), "whmm-copy-byte-"));
   await mkdir(dir, { recursive: true });
   const source = path.join(dir, "source.pack");
   await writeRawPack(source, entries, {
     game,
-    byteMask: 3,
+    byteMask,
     refFileCount: 0,
     headerBuffer: Buffer.from([255, 255, 255, 127]),
     dependencies: [],
@@ -86,5 +87,67 @@ describe("writeCopyPack follows the source pack's own format", () => {
     await writeCopyPack(source, target, [], sourceMod);
     expect(await readFile(target)).toEqual(await readFile(source));
     expect((await bytesOf(target, "wh3")).map((file) => file.compressed)).toEqual([true, false]);
+  });
+});
+
+describe("writeCopyPack with the 0x40 filename hash bit", () => {
+  const HASHED = ENTRIES.map((entry, index) => ({ ...entry, file_name_hash: 0xa0b0c0d0 + index }));
+  const withHashes = async (packPath: string, game: PackGame) => {
+    const pack = await readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true, game });
+    const raw = await readFile(packPath);
+    return pack.packedFiles
+      .map((file) => ({
+        name: file.name,
+        hash: file.file_name_hash,
+        bytes: raw.subarray(file.start_pos, file.start_pos + file.file_size).toString("hex"),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  };
+  const textFile = (name: string, text: string, file_name_hash?: number) => ({
+    name,
+    file_size: text.length,
+    start_pos: 0,
+    ...(file_name_hash === undefined ? {} : { file_name_hash }),
+    schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(text) }] }],
+  });
+
+  it.each<PackGame>(["wh3", "attila"])("copies a hashed %s pack and reads it back with its hashes", async (game) => {
+    const source = await sourceFor(game, HASHED, 0x43);
+    const target = path.join(dir!, "copy.pack");
+    const sourceMod = await readPack(source, { skipParsingTables: true, skipVanillaIndexCache: true, game });
+    await writeCopyPack(source, target, [], sourceMod);
+    expect(await withHashes(target, game)).toEqual(await withHashes(source, game));
+    expect((await withHashes(target, game)).map((file) => file.hash)).toEqual([0xa0b0c0d0, 0xa0b0c0d1]);
+    expect(await readFile(target)).toEqual(await readFile(source));
+  });
+
+  it.each<PackGame>(["wh3", "attila"])(
+    "keeps a replaced entry's hash and writes an added entry's own hash (%s)",
+    async (game) => {
+      const source = await sourceFor(game, HASHED, 0x43);
+      const target = path.join(dir!, "copy.pack");
+      const sourceMod = await readPack(source, { skipParsingTables: true, skipVanillaIndexCache: true, game });
+      const replaced = textFile("a\\one.txt", "replaced!");
+      const added = textFile("c\\added.txt", "added", 0x11223344);
+      await writeCopyPack(source, target, [replaced as never, added as never], sourceMod);
+      const copied = await withHashes(target, game);
+      expect(copied.map((file) => [file.name, file.hash])).toEqual([
+        ["a\\one.txt", 0xa0b0c0d0],
+        ["b\\two.bin", 0xa0b0c0d1],
+        ["c\\added.txt", 0x11223344],
+      ]);
+      expect(copied[0].bytes).toBe(Buffer.from("replaced!").toString("hex"));
+      expect(copied[2].bytes).toBe(Buffer.from("added").toString("hex"));
+    },
+  );
+
+  it("refuses an added entry without a hash and leaves no file", async () => {
+    const source = await sourceFor("wh3", HASHED, 0x43);
+    const target = path.join(dir!, "copy.pack");
+    const sourceMod = await readPack(source, { skipParsingTables: true, skipVanillaIndexCache: true, game: "wh3" });
+    await expect(
+      writeCopyPack(source, target, [textFile("c\\added.txt", "added") as never], sourceMod),
+    ).rejects.toThrow(/no filename hash/);
+    await expect(readFile(target)).rejects.toThrow();
   });
 });

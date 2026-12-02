@@ -44,6 +44,7 @@ import type { Commands } from "./backend/client";
 import { getNativeBinding } from "./native/loader";
 import * as fs from "fs";
 import { comparePackedFileNames } from "./utility/packFileSorting";
+import { hasPackedFileNameHash } from "./utility/packFileIndex";
 import bs from "binary-search";
 import {
   decompressPackedPayload as decompressPackedPayloadCore,
@@ -1123,6 +1124,19 @@ export const writeCopyPack = async (
       sourceMod?.packedFiles.every((existingPackFile) => existingPackFile.name != packFiletoAdd.name),
     );
     if (packFiles.length < 1) throw new Error(`Cannot copy ${pathSource}: it has no files`);
+    // With the 0x40 index bit every entry carries a filename hash. Unchanged and replaced entries keep the source's;
+    // packCore has no hash generator, so an added entry must bring its own (as writeRawPack and the pack tools require).
+    const hasFileNameHash = hasPackedFileNameHash(sourceMod.packHeader.byteMask);
+    const hashOf = (packFile: PackedFile) =>
+      packFilesToAdd.find((toAdd) => toAdd.name == packFile.name)?.file_name_hash ?? packFile.file_name_hash;
+    if (hasFileNameHash) {
+      for (const packFile of packFilesWithAdded) {
+        const hash = hashOf(packFile);
+        if (!Number.isInteger(hash) || hash! < 0 || hash! > 0xffffffff) {
+          throw new Error(`Packed file ${packFile.name} has no filename hash and none can be generated`);
+        }
+      }
+    }
     outFile = new BinaryFile(pathTarget, "w", true);
     sourceFile = new BinaryFile(pathSource, "r", true);
     await sourceFile.open();
@@ -1136,7 +1150,8 @@ export const writeCopyPack = async (
     await outFile.writeInt32(packFilesWithAdded.length);
     const hasCompressionByte = headerHasCompressionByte(sourceMod.packHeader.header.toString("ascii"));
     const index_size = packFilesWithAdded.reduce(
-      (acc, pack) => acc + new Blob([pack.name]).size + 1 + 4 + (hasCompressionByte ? 1 : 0),
+      (acc, pack) =>
+        acc + new Blob([pack.name]).size + 1 + 4 + (hasFileNameHash ? 4 : 0) + (hasCompressionByte ? 1 : 0),
       0,
     );
     await outFile.writeInt32(index_size);
@@ -1153,7 +1168,11 @@ export const writeCopyPack = async (
       // console.log("file size is " + file_size);
       const replacementPackFile = packFilesToAdd.find((toAdd) => toAdd.name == name);
       await outFile.writeInt32(replacementPackFile ? replacementPackFile.file_size : file_size);
-      // await outFile.writeInt8(is_compressed);
+      if (hasFileNameHash) {
+        const hashBytes = Buffer.alloc(4);
+        hashBytes.writeUInt32LE(hashOf(packFile)!);
+        await outFile.write(hashBytes);
+      }
       if (hasCompressionByte) await outFile.writeInt8(replacementPackFile ? 0 : packFile.is_compressed ? 1 : 0);
       await outFile.writeString(name + "\0");
     }
