@@ -9,7 +9,7 @@ import type { GameLogInfo } from "./utility/logPaths";
 const CACHE_FILE_NAME = "game-log-error-counts.bin";
 const CACHE_VERSION = 1;
 
-type Entry = {
+export type GameLogErrorCountEntry = {
   /** Shown count, including a trailing partial line. */
   errors: number;
   /** Count state up to scannedBytes, which a resumed scan continues from. */
@@ -19,9 +19,9 @@ type Entry = {
   /** Bytes counted so far: up to the last complete line, so a growing log resumes from here. */
   scannedBytes: number;
 };
-type CacheFile = { version: number; entries: Record<string, Entry> };
+type CacheFile = { version: number; entries: Record<string, GameLogErrorCountEntry> };
 
-let entries: Map<string, Entry> | undefined;
+let entries: Map<string, GameLogErrorCountEntry> | undefined;
 let isDirty = false;
 let running: Promise<void> | undefined;
 let pending: { gamePath: string; logs: GameLogInfo[] } | undefined;
@@ -35,7 +35,7 @@ const loadEntries = async () => {
   return entries;
 };
 
-const isCurrent = (entry: Entry | undefined, log: GameLogInfo): entry is Entry =>
+const isCurrent = (entry: GameLogErrorCountEntry | undefined, log: GameLogInfo): entry is GameLogErrorCountEntry =>
   !!entry && entry.size === log.size && entry.mtimeMs === log.mtimeMs;
 
 const readRange = async (path: string, start: number, end: number) => {
@@ -49,7 +49,10 @@ const readRange = async (path: string, start: number, end: number) => {
   }
 };
 
-const scanLog = async (log: GameLogInfo, previous: Entry | undefined): Promise<Entry> => {
+export const scanGameLogErrorCount = async (
+  log: GameLogInfo,
+  previous: GameLogErrorCountEntry | undefined,
+): Promise<GameLogErrorCountEntry> => {
   // Script logs are only ever appended to; lua_mod_log.txt is rewritten each launch, so it is always rescanned.
   const canResume = !!previous && log.isScriptLog && log.size >= previous.scannedBytes;
   const start = canResume ? previous.scannedBytes : 0;
@@ -94,7 +97,7 @@ const runScan = async (gamePath: string, logs: GameLogInfo[], onCounts: (counts:
     const previous = cache.get(log.path);
     if (isCurrent(previous, log)) continue;
     try {
-      const entry = await scanLog(log, previous);
+      const entry = await scanGameLogErrorCount(log, previous);
       cache.set(log.path, entry);
       isDirty = true;
       onCounts({ [log.path]: entry.errors });

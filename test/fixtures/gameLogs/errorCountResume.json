@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "partial error line is recounted when completed",
+      "fileName": "script_log_010126_1200.txt",
+      "isScriptLog": true,
+      "steps": [
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: first\npartial SCRIPT ERROR",
+          "expected": {
+            "errors": 2,
+            "resume": { "errors": 1, "linesSinceMatch": 0 },
+            "scannedBytes": 20
+          }
+        },
+        {
+          "mode": "append",
+          "text": " completed\n",
+          "expected": {
+            "errors": 2,
+            "resume": { "errors": 2, "linesSinceMatch": 0 },
+            "scannedBytes": 51
+          }
+        }
+      ]
+    },
+    {
+      "name": "traceback six lines after a start is grouped",
+      "fileName": "script_log_010126_1201.txt",
+      "isScriptLog": true,
+      "steps": [
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: first\nline 1\nline 2\nline 3\nline 4\nline 5\nstack traceback:\n",
+          "expected": {
+            "errors": 1,
+            "resume": { "errors": 1, "linesSinceMatch": 0 },
+            "scannedBytes": 72
+          }
+        }
+      ]
+    },
+    {
+      "name": "an error after six intervening lines starts a new group",
+      "fileName": "script_log_010126_1202.txt",
+      "isScriptLog": true,
+      "steps": [
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: first\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nattempt to call\n",
+          "expected": {
+            "errors": 2,
+            "resume": { "errors": 2, "linesSinceMatch": 0 },
+            "scannedBytes": 78
+          }
+        }
+      ]
+    },
+    {
+      "name": "repeated SCRIPT ERROR starts count separately",
+      "fileName": "script_log_010126_1203.txt",
+      "isScriptLog": true,
+      "steps": [
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: first\nSCRIPT ERROR: second\nstack traceback:\n",
+          "expected": {
+            "errors": 2,
+            "resume": { "errors": 2, "linesSinceMatch": 0 },
+            "scannedBytes": 58
+          }
+        }
+      ]
+    },
+    {
+      "name": "lua mod log is fully reread after rewrite",
+      "fileName": "lua_mod_log.txt",
+      "isScriptLog": false,
+      "steps": [
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: old-one\nSCRIPT ERROR: old-two\n",
+          "expected": {
+            "errors": 2,
+            "resume": { "errors": 2, "linesSinceMatch": 0 },
+            "scannedBytes": 44
+          }
+        },
+        {
+          "mode": "replace",
+          "text": "SCRIPT ERROR: fresh\nnormal filler normal filler normal filler\n",
+          "expected": {
+            "errors": 1,
+            "resume": { "errors": 1, "linesSinceMatch": 1 },
+            "scannedBytes": 62
+          }
+        }
+      ]
+    }
+  ]
+}
