@@ -6,7 +6,7 @@ Every cache here is **disposable**. A missing, corrupt or outdated file is treat
 
 ## Locations
 
-- **`<userData>`** is Electron's `app.getPath("userData")`. For the packaged app on Windows that is `%APPDATA%\wh3mm`; the folder name is the package name `wh3mm`. All app-level caches sit directly in it, beside `config.json` and its backups.
+- **`<userData>`** is Electron's `app.getPath("userData")`. For the packaged app on Windows that is `%APPDATA%\wh3mm`; the folder name is the package name `wh3mm`. All app-level caches sit directly in it, beside `config.json` and its backups (`config_backup_v<version>.json`, `config_backup_pre_rust.json`, `config_invalid_<timestamp>.json`; these are user data, not caches: see the config notes in `IPC.md`).
 - **`<game>`** is the selected game's install folder (`gamePath`).
 - **`<data>`** is its `data` folder.
 - **`<cache-dir>`** is the CLI's managed cache root: `%LOCALAPPDATA%\wh3mm` on Windows, `$XDG_CACHE_HOME/wh3mm` or `~/.cache/wh3mm` on Linux, and `~/Library/Caches/wh3mm` on macOS. `--cache-dir` overrides it and `--no-cache` disables all caching. Default persistence failures fall back to memory. MCP defaults to bounded memory only and requires an explicit permitted disk root.

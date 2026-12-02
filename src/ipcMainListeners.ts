@@ -152,7 +152,7 @@ import * as nodePath from "path";
 import { getTrimmedMixerStartpos } from "./mixerStartpos";
 import { ensureLuaSocketDll, luaSocketDllResourcePath, luaSocketLoaderScript } from "./luaSocket";
 import { version } from "react";
-import { readAppConfig, setStartingConfig, writeAppConfig } from "./appConfigFunctions";
+import { readAppConfig, setAppConfigErrorReporter, setStartingConfig, writeAppConfig } from "./appConfigFunctions";
 import { applyConfigSavePayloadToAppData } from "./config/applyConfigSavePayload";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
@@ -3510,10 +3510,35 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log("Mod list check after the watchers started failed:", error);
     }
   };
+  const reportConfigProblem = (messages: string[]) => {
+    for (const message of messages) mainWindow?.webContents.send("handleLog", message);
+    mainWindow?.webContents.send("addToast", {
+      type: "warning",
+      messages,
+      startTime: Date.now(),
+    } as Toast);
+  };
+  setAppConfigErrorReporter(reportConfigProblem);
   const readConfig = async (): Promise<ConfigForRenderer> => {
     try {
       // readAppConfig has already migrated anything older than the current config version
-      const appState = await readAppConfig();
+      const result = await readAppConfig();
+      if (result.status !== "ok") {
+        // Either way the renderer gets the first-run flow ("failedReadingConfig"); only the message differs.
+        if (result.status === "unreadable") {
+          reportConfigProblem([
+            `Could not read the app config ${result.path}: ${result.error}`,
+            "Starting with default settings. Saving the config is turned off for this session so the file is not overwritten. Fix the problem and restart WHMM.",
+          ]);
+        } else if (result.status === "invalid") {
+          reportConfigProblem([
+            `The app config ${result.path} is not valid: ${result.error}`,
+            `A copy was saved to ${result.backupPath}. Starting with default settings.`,
+          ]);
+        }
+        throw new Error(`App config unavailable (${result.status})`);
+      }
+      const appState = result.config;
       if (!appData.hasReadConfig) {
         // No separate "justRun" helper: getAllMods runs right after this and its getSubscribedIds helper
         // connects to Steam too, which is what nudges the Workshop into downloading mods.
