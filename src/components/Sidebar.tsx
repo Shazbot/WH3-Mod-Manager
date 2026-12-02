@@ -695,31 +695,6 @@ const Sidebar = memo(() => {
     ignoredMissingReqModNames,
   );
 
-  const outdatedMergedPacks = enabledMods
-    .filter((mod) => mod.mergedModsData)
-    .map((mod) => mod as ModWithDefinedMergedModsData)
-    .filter((mod) =>
-      mod.mergedModsData.some((mergedModData) => {
-        const enabledMod = enabledMods.find((enabledMod) => enabledMod.path == mergedModData.path);
-        // if (enabledMod) {
-        //   console.log(enabledMod.path);
-        //   console.log(enabledMod.lastChanged);
-        //   console.log(enabledMod.lastChangedLocal);
-        //   console.log(mergedModData.lastChanged);
-        //   if (
-        //     enabledMod.lastChanged != mergedModData.lastChanged &&
-        //     enabledMod.lastChangedLocal != mergedModData.lastChanged
-        //   )
-        //     console.log("THIS ONE");
-        // }
-        return (
-          enabledMod &&
-          enabledMod.lastChanged != mergedModData.lastChanged &&
-          enabledMod.lastChangedLocal != mergedModData.lastChanged
-        );
-      }),
-    );
-
   const timeCheckedOverwrittenDataPackedFiles: typeof overwrittenDataPackedFiles = {};
   if (dataModLastChangedLocal) {
     for (const [packName, data] of Object.entries(overwrittenDataPackedFiles)) {
@@ -1069,27 +1044,6 @@ const Sidebar = memo(() => {
             </div>
           )}
 
-          {outdatedMergedPacks.length > 0 && (
-            <div className="text-center text-red-700 font-semibold mb-4">
-              <div className="make-tooltip-w-full">
-                <SidebarTooltip
-                  placement="left"
-                  content={
-                    <>
-                      <div>{localized.outdatedMergedModsTooltip}</div>
-                      {outdatedMergedPacks.map((mod) => (
-                        <div key={mod.path}>
-                          <span className="">{mod.name + ` is not up to date`}</span>
-                        </div>
-                      ))}
-                    </>
-                  }
-                >
-                  {localized.outdatedMergedMods}
-                </SidebarTooltip>
-              </div>
-            </div>
-          )}
           {enabledMods.length > 0 && (
             <div className="text-center text-slate-100 mb-4">
               <div className="make-tooltip-w-full">
@@ -1282,9 +1236,6 @@ const Sidebar = memo(() => {
         <div className="mt-4">
           <CompatScreen />
         </div>
-        {/* <div className="mt-4">
-          <ModsMerger />
-        </div> */}
         <div className="mt-4">
           <div className="text-center mt-4">
             <button

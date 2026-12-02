@@ -587,4 +587,17 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     expect(handler).not.toContain("await createOverwritePack(");
     expect(block.indexOf("reportGameLaunchError")).toBeLessThan(block.indexOf("add_working_directory"));
   });
+
+  it("loads every enabled mod: nothing skips the sources of an enabled merged pack, and no .json sidecar is read", () => {
+    expect(handler).not.toMatch(/mergedModsData|MergedModsData|InsideMergedMods|WithoutMergedInMods/);
+    // The launch list is the sorted enabled mods, split only by data overwrites.
+    expect(handler).toMatch(
+      /const enabledModsWithOverwrites = sortedMods\.filter\(\s*\(iterMod\) => startGameOptions\.packDataOverwrites\[iterMod\.path\],?\s*\);\s*let enabledModsToLoad = sortedMods\.filter\(\s*\(iterMod\) => !startGameOptions\.packDataOverwrites\[iterMod\.path\],?\s*\);/,
+    );
+    for (const file of ["modFunctions.ts", "ipcMainListeners.ts", "packFileSerializer.ts"]) {
+      const source = readFileSync(path.join(process.cwd(), "src", file), "utf8");
+      expect(source).not.toMatch(/readJSON\([^)]*\.json/);
+      expect(source).not.toMatch(/"reMerge"|"mergeMods"|createdMergedPack/);
+    }
+  });
 });

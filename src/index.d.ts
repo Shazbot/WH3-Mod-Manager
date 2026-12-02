@@ -83,13 +83,6 @@ declare global {
     supersededRules: LoadOrderRule[];
   }
 
-  type MergedModsData = {
-    path: string;
-    lastChanged: number;
-    humanName: string;
-    name: string;
-  };
-
   interface Mod {
     humanName: string;
     name: string;
@@ -109,7 +102,6 @@ declare global {
     dependencyPacks?: string[];
     reqModIdToName?: [string, string][];
     size: number;
-    mergedModsData?: MergedModsData[];
     subbedTime?: number;
     isSymbolicLink: boolean;
     categories?: string[];
@@ -202,10 +194,6 @@ declare global {
     humanName?: string;
     author?: string;
     reqModIdToName?: [string, string][];
-  }
-  interface NewMergedPack {
-    path: string;
-    creationTime: number;
   }
 
   interface DeepCloneTarget {
@@ -322,7 +310,6 @@ declare global {
     packCollisions: PackCollisions;
     packCollisionsCheckProgress: PackCollisionsCheckProgressData;
     dataFromConfig?: ConfigForRenderer;
-    newMergedPacks: NewMergedPack[];
     pathsOfReadPacks: string[];
     appFolderPaths: GameFolderPaths;
     isSetAppFolderPathsDone: boolean;
@@ -630,10 +617,6 @@ declare global {
 
   interface ModWithDefinedReqModIdToName extends Omit<Mod, "reqModIdToName"> {
     reqModIdToName: [string, string][];
-  }
-
-  interface ModWithDefinedMergedModsData extends Omit<Mod, "mergedModsData"> {
-    mergedModsData: MergedModsData[];
   }
 
   interface IGameUpdateDataSelection {

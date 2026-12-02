@@ -16,7 +16,6 @@ export type ModListLayout = "wide" | "compact";
 export type ModRowDatum = {
   mod: Mod;
   isAlwaysEnabled: boolean;
-  isEnabledInMergedMod: boolean;
   decodedHumanName: string;
   decodedAuthor: string;
   customFolderPath?: string;

@@ -367,13 +367,6 @@ export async function getDataMod(
     }
   }
 
-  let mergedModsData = null;
-  try {
-    mergedModsData = await fsExtra.readJSON(filePath.replace(".pack", ".json"));
-    // console.log(mergedModsData);
-    // eslint-disable-next-line no-empty
-  } catch {}
-
   if (doesThumbnailExist) registerModThumbnailPath(thumbnailPath);
 
   const linuxBit = process.platform === "linux" ? "Z:" : "";
@@ -393,7 +386,6 @@ export async function getDataMod(
     isDeleted: false,
     isMovie: false,
     size,
-    mergedModsData,
     isSymbolicLink,
     tags: ["mod"],
     sourceId: DATA_MOD_SOURCE_ID,
@@ -741,13 +733,6 @@ export async function getCustomMod(
   }
   registerModThumbnailPath(imgPath);
 
-  let mergedModsData = null;
-  try {
-    mergedModsData = await fsExtra.readJSON(filePath.replace(/\.pack$/i, ".json"));
-  } catch {
-    // Companion merge metadata is optional.
-  }
-
   return {
     humanName: "",
     name: fileName,
@@ -764,7 +749,6 @@ export async function getCustomMod(
     isDeleted: false,
     isMovie: false,
     size,
-    mergedModsData,
     isSymbolicLink,
     tags: ["mod"],
     sourceId,

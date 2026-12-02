@@ -253,16 +253,6 @@ const ModRows = memo((props: ModRowsProps) => {
     () => (currentTab == "enabledMods" ? enabledMods : currentPresetMods),
     [currentPresetMods, currentTab, enabledMods],
   );
-  const enabledMergeMods = useMemo(() => enabledMods.filter((mod) => mod.mergedModsData), [enabledMods]);
-  const mergedModPaths = useMemo(() => {
-    const paths = new Set<string>();
-    enabledMergeMods.forEach((mergeMod) => {
-      (mergeMod.mergedModsData as MergedModsData[]).forEach((mergeModData) => {
-        paths.add(mergeModData.path);
-      });
-    });
-    return paths;
-  }, [enabledMergeMods]);
 
   const modsToOrder = useMemo(
     () => presetMods.filter((iterMod) => !hiddenModNames.has(iterMod.name) || alwaysEnabledModNames.has(iterMod.name)),
@@ -743,7 +733,6 @@ const ModRows = memo((props: ModRowsProps) => {
         kind: "mod",
         mod,
         isAlwaysEnabled: alwaysEnabledModNames.has(mod.name),
-        isEnabledInMergedMod: mergedModPaths.has(mod.path),
         decodedHumanName: decodeModText(mod.humanName),
         decodedAuthor: decodeModText(mod.author),
         customFolderPath:
@@ -753,7 +742,7 @@ const ModRows = memo((props: ModRowsProps) => {
         hasPackDataOverwrite: Boolean(packDataOverwrites[mod.path]),
         thumbnailSrc: getModThumbnailSrc(mod, isDev),
       })),
-    [alwaysEnabledModNames, customFolderPathBySourceId, customizableMods, isDev, mergedModPaths, packDataOverwrites],
+    [alwaysEnabledModNames, customFolderPathBySourceId, customizableMods, isDev, packDataOverwrites],
   );
 
   const rowData = useMemo(

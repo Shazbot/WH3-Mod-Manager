@@ -83,7 +83,6 @@ const initialState = {
     secondPackName: "",
     type: "Files",
   },
-  newMergedPacks: [],
   pathsOfReadPacks: [],
   appFolderPaths: {
     gamePath: "",

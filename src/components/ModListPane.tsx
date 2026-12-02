@@ -276,7 +276,6 @@ const ModListPane = memo(
                 isLast: rowData.length == index + 1,
                 domIdSuffix: uniqueModIds ? String(index) : undefined,
                 isAlwaysEnabled: row.isAlwaysEnabled,
-                isEnabledInMergedMod: row.isEnabledInMergedMod,
                 areThumbnailsEnabled,
                 isAuthorEnabled,
                 hasSubbedTimeColumn,

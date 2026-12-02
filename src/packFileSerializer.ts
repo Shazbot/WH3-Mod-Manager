@@ -30,7 +30,6 @@ import appData from "./appData";
 import { format } from "date-fns";
 import { Blob } from "buffer";
 import * as fsExtra from "fs-extra";
-import { compareModNames } from "./modSortingHelpers";
 import { getDBName, getDBPackedFilePath, parseDBTablePath, resolveParsedDBVersion } from "./utility/packFileHelpers";
 import { groupPackedFilesIntoReadRuns } from "./utility/packedFileReadRuns";
 import { normalizePackFilePathKey } from "./utility/packFilePathUtils";
@@ -844,96 +843,6 @@ const createLuaSocketLoaderData = (pack_files: PackedFile[], script: string) => 
     is_compressed: false,
     schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: scriptBuffer }] }],
   } as PackedFile);
-};
-const sortByPackName = (packFirst: Pack, packSecond: Pack) => {
-  return compareModNames(packFirst.name, packSecond.name);
-};
-export const mergeMods = async (mods: Mod[], existingPath?: string) => {
-  const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-  if (!dataFolder) return;
-  let outFile: BinaryFile | undefined;
-  const openedSourceFiles: BinaryFile[] = [];
-  try {
-    const targetPath =
-      existingPath || nodePath.join(dataFolder, "merged-" + format(new Date(), "dd-MM-yyyy-HH-mm-ss") + ".pack");
-    await fsExtra.ensureDirSync(nodePath.dirname(targetPath));
-    const packFieldsSettled = await Promise.allSettled(
-      mods.map((mod) => readPack(mod.path, { skipParsingTables: true })),
-    );
-    const sources = (packFieldsSettled.filter((pfs) => pfs.status === "fulfilled") as PromiseFulfilledResult<Pack>[])
-      .map((r) => r.value)
-      .filter((packData) => packData);
-    const header = gameToPackHeader[appData.currentGame];
-    const byteMask = 3;
-    const refFileCount = 0;
-    const pack_file_index_size = 0;
-    outFile = new BinaryFile(targetPath, "w", true);
-    await outFile.open();
-    await outFile.writeString(header);
-    await outFile.writeInt32(byteMask);
-    await outFile.writeInt32(refFileCount);
-    await outFile.writeInt32(pack_file_index_size);
-    const packedFileNameToPackFileLookup: Record<string, PackedFile> = {};
-    const packedFileNameToPackSource: Record<string, Pack> = {};
-    const reverseSortedPacksByName = sources.sort(sortByPackName).reverse();
-    for (const sourcePack of reverseSortedPacksByName) {
-      for (const packFile of sourcePack.packedFiles) {
-        const packedFileName = packFile.name;
-        packedFileNameToPackFileLookup[packedFileName] = packFile;
-        packedFileNameToPackSource[packedFileName] = sourcePack;
-      }
-    }
-    await outFile.writeInt32(Object.keys(packedFileNameToPackFileLookup).length);
-    const index_size = Object.keys(packedFileNameToPackFileLookup).reduce(
-      (acc, name) => acc + new Blob([name]).size + 1 + 5,
-      0,
-    );
-    await outFile.writeInt32(index_size);
-    await outFile.writeInt32(0x7fffffff); // header_buffer
-    const sortedPackFileNames = Object.keys(packedFileNameToPackFileLookup).sort(compareModNames);
-    const sortedPackFileNamesDBFirst = sortedPackFileNames
-      .filter((name) => name.startsWith("db\\"))
-      .concat(sortedPackFileNames.filter((name) => !name.startsWith("db\\")));
-    for (const packedFileName of sortedPackFileNamesDBFirst) {
-      const packedFile = packedFileNameToPackFileLookup[packedFileName];
-      const { name, file_size } = packedFile;
-      await outFile.writeInt32(file_size);
-      await outFile.writeInt8(0);
-      await outFile.writeString(name + "\0");
-    }
-    const packNameToFileHandle: Record<string, BinaryFile> = {};
-    for (const sourcePack of sources) {
-      const sourceFile = new BinaryFile(sourcePack.path, "r", true);
-      await sourceFile.open();
-      openedSourceFiles.push(sourceFile);
-      for (const packedFile of sourcePack.packedFiles) {
-        packNameToFileHandle[packedFile.name] = sourceFile;
-      }
-    }
-    const mergedMetaData = mods.map(
-      (mod) =>
-        ({
-          path: mod.path,
-          lastChanged: mod.lastChanged || mod.lastChangedLocal,
-          humanName: mod.humanName,
-          name: mod.name,
-        }) as MergedModsData,
-    );
-    const parsedTargetPath = nodePath.parse(targetPath);
-    await fsExtra.writeJSONSync(nodePath.join(parsedTargetPath.dir, parsedTargetPath.name + ".json"), mergedMetaData);
-    for (const packedFileName of sortedPackFileNamesDBFirst) {
-      const sourceFile = packNameToFileHandle[packedFileName];
-      const packedFile = packedFileNameToPackFileLookup[packedFileName];
-      const data: Buffer = await sourceFile.read(packedFile.file_size, packedFile.start_pos);
-      await outFile.write(data);
-    }
-    return targetPath;
-  } catch (e) {
-    console.log(e);
-  } finally {
-    for (const sourceFile of openedSourceFiles) await sourceFile.close();
-    if (outFile) await outFile.close();
-  }
 };
 export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
   const randomHexString = [...Array(100)].map(() => Math.floor(Math.random() * 16).toString(16)).join("");

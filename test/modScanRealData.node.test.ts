@@ -517,12 +517,10 @@ describe.skipIf(!ENABLED)("mod scan real data", () => {
     const kinds: Record<string, number> = { modding: 0, data: 0, workshop: 0, custom: 0 };
     let symlinks = 0;
     let thumbnails = 0;
-    let sidecars = 0;
     for (const mod of mods) {
       kinds[kind(mod)] = (kinds[kind(mod)] ?? 0) + 1;
       if (mod.isSymbolicLink) symlinks++;
       if (mod.imgPath) thumbnails++;
-      if (mod.mergedModsData) sidecars++;
     }
     // How many Workshop mods have a saved subscription time (a count only; no account or file content is printed).
     let subscriptionTimes: number | string = "unknown";
@@ -557,14 +555,13 @@ describe.skipIf(!ENABLED)("mod scan real data", () => {
       byKind: kinds,
       symlinks,
       thumbnails,
-      sidecarJson: sidecars,
       workshopWithSubscriptionTime: subscriptionTimes,
       workshopFoldersWithoutPack: noPackFolders,
       covered: Object.keys(kinds).filter((name) => kinds[name] > 0),
       // An empty group is not covered, whatever the comparison says.
       notCovered: [
         ...Object.keys(kinds).filter((name) => kinds[name] === 0),
-        ...Object.entries({ symlinks, thumbnails, sidecarJson: sidecars, workshopFoldersWithoutPack: noPackFolders })
+        ...Object.entries({ symlinks, thumbnails, workshopFoldersWithoutPack: noPackFolders })
           .filter(([, count]) => count === 0)
           .map(([name]) => name),
         ...(subscriptionTimes === 0 ? ["workshopWithSubscriptionTime"] : []),

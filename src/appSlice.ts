@@ -917,9 +917,6 @@ const appSlice = createSlice({
       if (entryInConfig && isPresetModEnabled(entryInConfig)) {
         mod.isEnabled = true;
       }
-      if (state.newMergedPacks.some((mergedPack) => mergedPack.path == mod.path)) {
-        mod.isEnabled = true;
-      }
       if (state.alwaysEnabledModNames.includes(mod.name) && !state.canDisableAlwaysEnabledMods) {
         mod.isEnabled = true;
       }
@@ -1878,22 +1875,6 @@ const appSlice = createSlice({
     setStartArgs: (state: AppState, action: PayloadAction<string[]>) => {
       state.startArgs = action.payload;
     },
-    createdMergedPack: (state: AppState, action: PayloadAction<string>) => {
-      const path = action.payload;
-      state.newMergedPacks.push({ path, creationTime: Date.now() });
-
-      const existingMod = state.currentPreset.mods.find((mod) => mod.path == path);
-      if (existingMod) {
-        existingMod.isEnabled = true;
-        sanitizeEnabledModLoadOrders(state.currentPreset.mods);
-      }
-
-      state.toasts.push({
-        type: "info",
-        messages: ["Created merged pack:", path.split("\\").pop()?.split("/").pop()],
-        startTime: Date.now(),
-      } as Toast);
-    },
     importSteamCollection: (state: AppState, action: PayloadAction<ImportSteamCollection>) => {
       const importSteamCollection = action.payload;
       const steamCollectionsToImport = state.steamCollectionsToImport;
@@ -2294,7 +2275,6 @@ export const {
   orderImportedMods,
   addMod,
   removeMod,
-  createdMergedPack,
   importSteamCollection,
   enableModsByName,
   importModsFromUsedMods,

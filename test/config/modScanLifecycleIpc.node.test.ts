@@ -48,7 +48,6 @@ const h = await vi.hoisted(async () => {
     onHeaders: undefined as (() => Promise<void>) | undefined,
     onReadPack: undefined as (() => Promise<void>) | undefined,
     onVanillaSave: undefined as (() => Promise<void>) | undefined,
-    onEnsureDir: undefined as (() => Promise<void>) | undefined,
     onFolderPaths: undefined as ((game: string) => Promise<void>) | undefined,
     onGetDataMod: undefined as (() => Promise<void>) | undefined,
     onInvalidate: undefined as (() => Promise<void>) | undefined,
@@ -193,15 +192,6 @@ vi.mock("../../src/packsDataLoader", async (importOriginal) => {
     },
   };
 });
-vi.mock("fs-extra", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("fs-extra")>();
-  const ensureDir = async (...args: unknown[]) => {
-    await h.onEnsureDir?.();
-    return (actual.ensureDir as (...a: unknown[]) => Promise<void>)(...args);
-  };
-  const base = (actual as unknown as { default: object }).default;
-  return { ...actual, ...base, ensureDir, default: { ...base, ensureDir } };
-});
 vi.mock("../../src/openDialog", () => ({
   showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(h.root, "chosen")] }),
 }));
@@ -249,7 +239,6 @@ afterEach(async () => {
     "onHeaders",
     "onReadPack",
     "onVanillaSave",
-    "onEnsureDir",
     "onFolderPaths",
     "onGetDataMod",
     "onInvalidate",
@@ -363,10 +352,10 @@ const snapshot = (app: App) => ({
   packsData: app.appData.packsData.length,
   game: app.appData.currentGame,
 });
-/** The four watchers of the n-th set (content, downloads, data, merged), when no custom folder is configured. */
+/** The three watchers of the n-th set (content, downloads, data), when no custom folder is configured. */
 const setOf = (n: number) => {
-  const [content, downloads, data, merged] = h.watchers.slice(n * 4, n * 4 + 4);
-  return { content, downloads, data, merged, all: h.watchers.slice(n * 4, n * 4 + 4) };
+  const [content, downloads, data] = h.watchers.slice(n * 3, n * 3 + 3);
+  return { content, downloads, data, all: h.watchers.slice(n * 3, n * 3 + 3) };
 };
 const readyAll = (set: ReturnType<typeof setOf>) => {
   // The downloads watcher (never ready here, as for a folder that does not exist) is not waited for.
@@ -385,14 +374,8 @@ const runWith = async (app: App, first: Mod[]) => {
 const liveWatchers = () => h.watchers.filter((watcher) => watcher.closeCalls === 0);
 
 describe("overlapping scans", () => {
-  type Stage = "subscription wait" | "headers" | "vanilla pack read" | "vanilla cache save" | "folder watchers";
-  const stages: Stage[] = [
-    "subscription wait",
-    "headers",
-    "vanilla pack read",
-    "vanilla cache save",
-    "folder watchers",
-  ];
+  type Stage = "subscription wait" | "headers" | "vanilla pack read" | "vanilla cache save";
+  const stages: Stage[] = ["subscription wait", "headers", "vanilla pack read", "vanilla cache save"];
 
   it.each(stages)("an older scan that finishes last during the %s publishes nothing more", async (stage) => {
     const app = await boot();
@@ -401,7 +384,6 @@ describe("overlapping scans", () => {
     if (stage === "headers") h.onHeaders = gate.hook;
     if (stage === "vanilla pack read") h.onReadPack = gate.hook;
     if (stage === "vanilla cache save") h.onVanillaSave = gate.hook;
-    if (stage === "folder watchers") h.onEnsureDir = gate.hook;
     h.hold = true;
     const older = app.switchTo("wh3");
     await vi.waitFor(() => expect(h.scans).toHaveLength(1));
@@ -429,7 +411,7 @@ describe("overlapping scans", () => {
     expect(after.vanillaPacks).toBe(before.vanillaPacks);
     expect(after.packsData).toBe(before.packsData);
     expect(app.appData.allMods.map((m) => m.name)).toEqual(["new.pack"]);
-    expect(liveWatchers()).toHaveLength(4);
+    expect(liveWatchers()).toHaveLength(3);
   });
 });
 
@@ -456,7 +438,7 @@ describe("callers and failures", () => {
       "setCurrentGame",
     ]);
     expect(app.appData.allMods.map((m) => m.name)).toEqual(["c.pack"]);
-    expect(liveWatchers()).toHaveLength(4);
+    expect(liveWatchers()).toHaveLength(3);
   });
 
   it("keeps the old mods and still sets up the watchers when the newest scan fails, without hanging", async () => {
@@ -473,13 +455,13 @@ describe("callers and failures", () => {
     await Promise.all(calls);
     expect(app.sentNames("modsPopulated")).toHaveLength(0);
     expect(app.appData.allMods).toBe(old);
-    expect(liveWatchers()).toHaveLength(4);
+    expect(liveWatchers()).toHaveLength(3);
   });
 });
 
 describe("game switches", () => {
-  type Stage = "scan" | "headers" | "vanilla pack read" | "folder watchers" | "folder lookup";
-  const stages: Stage[] = ["scan", "headers", "vanilla pack read", "folder watchers", "folder lookup"];
+  type Stage = "scan" | "headers" | "vanilla pack read" | "folder lookup";
+  const stages: Stage[] = ["scan", "headers", "vanilla pack read", "folder lookup"];
   const publishedGames = (app: App) =>
     app.sentNames("setCurrentGame").map(([, payload]) => (payload as { game: string }).game);
 
@@ -488,7 +470,6 @@ describe("game switches", () => {
     const gate = oneShot();
     if (stage === "headers") h.onHeaders = gate.hook;
     if (stage === "vanilla pack read") h.onReadPack = gate.hook;
-    if (stage === "folder watchers") h.onEnsureDir = gate.hook;
     if (stage === "folder lookup") {
       h.onFolderPaths = gate.hook;
       app.appData.gamesToGameFolderPaths.rome2.gamePath = undefined;
@@ -587,9 +568,9 @@ describe("watcher sets", () => {
     await fs.mkdir(custom);
     app.appData.gamesToGameFolderPaths.wh3.customModFolders = [{ id: "c", path: custom, name: "c" } as never];
     for (let i = 0; i < 3; i++) await app.switchTo("wh3");
-    expect(h.watchers).toHaveLength(15);
-    expect(h.watchers.map((w) => w.closeCalls)).toEqual([...Array(10).fill(1), ...Array(5).fill(0)]);
-    const [content, downloads, data, customWatcher, merged] = h.watchers.slice(10);
+    expect(h.watchers).toHaveLength(12);
+    expect(h.watchers.map((w) => w.closeCalls)).toEqual([...Array(8).fill(1), ...Array(4).fill(0)]);
+    const [content, downloads, data, customWatcher] = h.watchers.slice(8);
     expect(content.options).toEqual({
       depth: 1,
       ignoreInitial: true,
@@ -611,15 +592,7 @@ describe("watcher sets", () => {
     });
     expect(customWatcher.paths).toEqual([custom]);
     expect(customWatcher.options).toMatchObject({ depth: 1, ignoreInitial: true, followSymlinks: false });
-    expect(merged.options).toEqual({
-      depth: 0,
-      ignoreInitial: false,
-      awaitWriteFinish: { stabilityThreshold: 3000, pollInterval: 100 },
-      ignored: expect.any(Function),
-      backend: "polling",
-    });
-    expect(String(merged.paths)).toContain("merged");
-    expect(h.watchers.slice(0, 5).every((w) => w.listenerCount("error") === 1)).toBe(true);
+    expect(h.watchers.slice(0, 4).every((w) => w.listenerCount("error") === 1)).toBe(true);
   });
 
   it("never touches a newer set when the old one closes slowly", async () => {
@@ -630,24 +603,24 @@ describe("watcher sets", () => {
     const second = app.switchTo("wh3");
     await vi.waitFor(() => expect(setOf(0).content.closeCalls).toBe(1));
     await app.switchTo("wh3");
-    expect(h.watchers).toHaveLength(8);
+    expect(h.watchers).toHaveLength(6);
     slow.resolve();
     await second;
-    expect(h.watchers.map((w) => w.closeCalls)).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
-    expect(liveWatchers()).toHaveLength(4);
+    expect(h.watchers.map((w) => w.closeCalls)).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(liveWatchers()).toHaveLength(3);
   });
 
-  it("creates no set from a run that was superseded during a slow ensureDir", async () => {
+  it("creates no <game>\\merged folder and no watcher for one, and does not list its packs", async () => {
     const app = await boot();
-    const gate = oneShot();
-    h.onEnsureDir = gate.hook;
-    const older = app.switchTo("wh3");
-    await gate.reached;
+    const gamePath = app.folders.wh3.gamePath;
     await app.switchTo("wh3");
-    gate.release();
-    await older;
-    expect(h.watchers).toHaveLength(4);
-    expect(liveWatchers()).toHaveLength(4);
+    await expect(fs.stat(path.join(gamePath, "merged"))).rejects.toThrow();
+    await fs.mkdir(path.join(gamePath, "merged"));
+    await fs.writeFile(path.join(gamePath, "merged", "old-merged.pack"), "pack");
+    await app.switchTo("wh3");
+    expect(h.watchers).toHaveLength(6);
+    expect(h.watchers.flatMap((w) => [w.paths].flat().map(String)).some((p) => p.includes("merged"))).toBe(false);
+    expect(app.appData.allMods.some((m) => m.name === "old-merged.pack")).toBe(false);
   });
 
   it("closes the old set and creates none when the folders are gone", async () => {
@@ -659,7 +632,7 @@ describe("watcher sets", () => {
     app.appData.gamesToGameFolderPaths.wh3.dataFolder = undefined;
     h.scans[0].resolve([]);
     await run;
-    expect(h.watchers).toHaveLength(4);
+    expect(h.watchers).toHaveLength(3);
     expect(liveWatchers()).toHaveLength(0);
   });
 });
@@ -677,7 +650,7 @@ describe("events", () => {
     // The game changed but the new scan has not replaced the set yet.
     const forks = h.forks.length;
     const sent = h.sent.length;
-    for (const watcher of [first.data, first.content, first.merged]) {
+    for (const watcher of [first.data, first.content]) {
       await watcher.fire("add", file);
       await watcher.fire("change", file);
       await watcher.fire("unlink", file);

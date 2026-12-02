@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { CONFIG_VERSION, migrateAppConfig } from "../../src/config/migrateAppConfig";
+import appData from "../../src/appData";
+import { buildAppConfig } from "../../src/config/buildAppConfig";
+import { CONFIG_VERSION, emptyGameConfig, migrateAppConfig } from "../../src/config/migrateAppConfig";
+import { supportedGames } from "../../src/supportedGames";
 
 const createLegacyMod = (name: string, isEnabled: boolean, extra: Partial<Mod> = {}) =>
   ({
@@ -64,6 +67,63 @@ describe("migrateAppConfig", () => {
     });
     expect(customized.workshopOptimizerOptions).toMatchObject({ buildAtlases: true, armyScope: "subculture" });
   });
+  it("loads and saves configs that still carry mod merging leftovers, and needs none of them", () => {
+    const leftovers = [{ path: "/mods/a.pack", lastChanged: 1, humanName: "A", name: "a.pack" }];
+    const clean = migrateAppConfig(createLegacyConfig());
+    // An old (pre-version-3) config whose mods carry the removed field migrates the same as one without it.
+    const legacy = createLegacyConfig();
+    for (const mod of legacy.gameToCurrentPreset.wh3.mods)
+      (mod as Mod & { mergedModsData?: unknown }).mergedModsData = leftovers;
+    legacy.gameToPresets.wh3[0].mods[0] = createLegacyMod("alpha.pack", true, {
+      loadOrder: 0,
+      mergedModsData: leftovers,
+    } as Partial<Mod>);
+    const migrated = migrateAppConfig(legacy);
+    expect(migrated).toEqual(clean);
+    expect(JSON.stringify(migrated)).not.toContain("mergedModsData");
+    // A current-version config that has unknown merge fields anywhere loads, keeps what it needs and is saveable.
+    const current = {
+      ...clean,
+      newMergedPacks: [{ path: "/data/merged-01-01-2024-00-00-00.pack", creationTime: 1 }],
+      games: {
+        ...clean.games,
+        wh3: {
+          ...clean.games.wh3,
+          currentPreset: {
+            ...clean.games.wh3.currentPreset,
+            mods: clean.games.wh3.currentPreset.mods.map((entry) => ({ ...entry, mergedModsData: leftovers })),
+          },
+        },
+      },
+    };
+    expect(CONFIG_VERSION).toBe(3);
+    const loaded = migrateAppConfig(current);
+    expect(loaded.configVersion).toBe(3);
+    expect(loaded.games.wh3.currentPreset.mods.map((entry) => entry.name)).toEqual([
+      "alpha.pack",
+      "beta.pack",
+      "gamma.pack",
+    ]);
+    expect(() => JSON.stringify(loaded)).not.toThrow();
+    appData.currentGame = "wh3";
+    appData.gameToConfig = Object.fromEntries(
+      supportedGames.map((game) => [game, emptyGameConfig()]),
+    ) as typeof appData.gameToConfig;
+    const { games: _games, ...appOptions } = loaded;
+    const payload = {
+      currentGame: "wh3",
+      config: { ...appOptions, ...loaded.games.wh3, currentGame: "wh3" },
+    } as unknown as ConfigSavePayload;
+    const saved = buildAppConfig(payload);
+    expect(saved.games.wh3.currentPreset.mods.map((entry) => entry.name)).toEqual([
+      "alpha.pack",
+      "beta.pack",
+      "gamma.pack",
+    ]);
+    expect(saved.configVersion).toBe(3);
+    expect(() => JSON.stringify(saved)).not.toThrow();
+  });
+
   it("turns full Mod records into name/enabled/loadOrder entries", () => {
     const config = migrateAppConfig(createLegacyConfig());
 

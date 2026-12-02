@@ -46,7 +46,6 @@ const createMod = (overrides: Partial<Mod> & Pick<Mod, "name" | "path">): Mod =>
   dependencyPacks: undefined,
   reqModIdToName: undefined,
   size: 0,
-  mergedModsData: undefined,
   subbedTime: undefined,
   isSymbolicLink: false,
   categories: [],

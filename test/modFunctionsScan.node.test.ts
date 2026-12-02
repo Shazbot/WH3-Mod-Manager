@@ -248,8 +248,7 @@ describe("getMods TypeScript scan baseline", () => {
     expect(workshop.lastChangedLocal).toBe(contentStat.mtimeMs);
     expect(workshop.size).toBe(contentStat.size);
     expect(workshop.subbedTime).toBe(123456789000);
-    expect(custom.mergedModsData).toBeNull();
-    expect(Object.hasOwn(custom, "mergedModsData")).toBe(true);
+    expect(Object.hasOwn(custom, "mergedModsData")).toBe(false);
     expect(Object.hasOwn(data, "loadOrder")).toBe(true);
     expect(Object.hasOwn(data, "subbedTime")).toBe(false);
     const serialized = JSON.parse(JSON.stringify(data));
@@ -406,6 +405,29 @@ describe("getMods TypeScript scan baseline", () => {
     const mods = await modFunctions.getMods(quiet);
     expect(mods.some((mod) => mod.path === path.join(contentJunction, "inside.pack"))).toBe(contentEntry.isDirectory());
     expect(mods.some((mod) => mod.path === path.join(customJunction, "inside.pack"))).toBe(customEntry.isDirectory());
+  });
+
+  it("ignores .json files beside packs and does not list or create <game>\\merged", async () => {
+    await write(path.join(dataDir, "manifest.txt"), "");
+    await write(path.join(dataDir, "foo.pack"));
+    await write(path.join(dataDir, "foo.json"), '{"not":"an array"}');
+    await write(path.join(dataDir, "bar.pack"));
+    await write(path.join(dataDir, "bar.json"), '[{"path":"x","name":"x.pack"}]');
+    await write(path.join(customDir, "baz.pack"));
+    await write(path.join(customDir, "baz.json"), "[1,2]");
+    const mergedDir = path.join(gameDir, "merged");
+    await write(path.join(mergedDir, "old-merged.pack"));
+    await write(path.join(mergedDir, "old-merged.json"), "[]");
+    const mods = await modFunctions.getMods(quiet);
+    for (const name of ["foo.pack", "bar.pack", "baz.pack"]) {
+      const mod = mods.find((iterMod) => iterMod.name === name)!;
+      expect(mod).toBeDefined();
+      expect(Object.hasOwn(mod, "mergedModsData")).toBe(false);
+    }
+    expect(mods.some((mod) => mod.name === "old-merged.pack")).toBe(false);
+    await fs.rm(mergedDir, { recursive: true, force: true });
+    await modFunctions.getMods(quiet);
+    await expect(fs.stat(mergedDir)).rejects.toThrow();
   });
 
   it("selects PNG before JPG for data and workshop, and the named companion for custom mods", async () => {

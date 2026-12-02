@@ -98,7 +98,6 @@ const createMod = (overrides: Partial<Mod> = {}): Mod => ({
   dependencyPacks: [],
   reqModIdToName: [],
   size: 0,
-  mergedModsData: undefined,
   subbedTime: undefined,
   isSymbolicLink: false,
   categories: [],

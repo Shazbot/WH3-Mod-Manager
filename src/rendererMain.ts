@@ -16,7 +16,6 @@ import {
   addMod,
   addToast,
   applySavedPackData,
-  createdMergedPack,
   enableModsByName,
   importModsFromUsedMods,
   importSteamCollection,
@@ -70,10 +69,6 @@ setupRendererLogging();
 
 window.api?.subscribedToMods((event, ids: string[]) => {
   console.log("subbed to mods: ", ids);
-});
-
-window.api?.createdMergedPack((event, filePath: string) => {
-  store.dispatch(createdMergedPack(filePath));
 });
 
 window.api?.importSteamCollectionResponse((event, importSteamCollectionData: ImportSteamCollection) => {

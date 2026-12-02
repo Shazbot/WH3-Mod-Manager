@@ -93,8 +93,8 @@ Each switch request is numbered when it starts. A request that finds a later one
 ### Mod list, load order, data folder, merging
 
 - **I** `compareModsByteForByte`, `updateCustomModSources`, `getCustomModFolderStatuses`, `copyModsToNewCustomFolder`, `syncWorkshopModsToCustomFolder`
-- **S** `readMods`, `getAllModData`, `getCustomizableMods`, `exportModsToClipboard`, `exportModNamesToClipboard`, `openPack`, `copyModToData`, `copyToData`, `copyToDataAsSymbolicLink`, `cleanData`, `cleanSymbolicLinksInData`, `deletePack`, `makePackBackup`, `fakeUpdatePack`, `mergeMods`, `reMerge`
-- **E** `modsPopulated`, `addMod`, `removeMod`, `setModData`, `setPackHeaderData`, `setModLoadOrderRules`, `setCurrentlyReadingMod`, `setLastModThatWasRead`, `setDataModLastChangedLocal`, `setOutdatedPackFiles`, `setOverwrittenDataPackedFiles`, `setCustomizableMods`, `importModsFromUsedMods`, `createdMergedPack`
+- **S** `readMods`, `getAllModData`, `getCustomizableMods`, `exportModsToClipboard`, `exportModNamesToClipboard`, `openPack`, `copyModToData`, `copyToData`, `copyToDataAsSymbolicLink`, `cleanData`, `cleanSymbolicLinksInData`, `deletePack`, `makePackBackup`, `fakeUpdatePack`
+- **E** `modsPopulated`, `addMod`, `removeMod`, `setModData`, `setPackHeaderData`, `setModLoadOrderRules`, `setCurrentlyReadingMod`, `setLastModThatWasRead`, `setDataModLastChangedLocal`, `setOutdatedPackFiles`, `setOverwrittenDataPackedFiles`, `setCustomizableMods`, `importModsFromUsedMods`
 
 Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and `setModLoadOrderRules`, and `getAllMods` resolves once the newest run has finished. `addMod`, `removeMod` and their toasts come from the live watcher set of the current game (and from the background check once the watchers are ready); events of another game's or a closed set are ignored, and a handler that started stops once the game or the data, content or custom folders change. `workshopUpdateCheck` messages of a scan are dropped after a switch to another game and still sent while a newer scan of the same game runs.
 

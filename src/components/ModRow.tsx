@@ -1,4 +1,4 @@
-import { faCamera, faEraser, faFileArchive } from "@fortawesome/free-solid-svg-icons";
+import { faCamera, faEraser } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React, { CSSProperties, memo, useContext, useMemo } from "react";
 import { Tooltip } from "flowbite-react";
@@ -30,7 +30,6 @@ type ModRowProps = {
   onCustomizeModRightClick: (e: React.MouseEvent<HTMLOrSVGElement, MouseEvent>, mod: Mod) => void;
   onFlowOptionsClicked: (e: React.MouseEvent<HTMLOrSVGElement, MouseEvent>, mod: Mod) => void;
   onRemoveModOrder: (mod: Mod) => void;
-  isEnabledInMergedMod: boolean;
   isAlwaysEnabled: boolean;
   areThumbnailsEnabled: boolean;
   isAuthorEnabled: boolean;
@@ -75,13 +74,13 @@ const formatLastChanged = (lastChanged: number, now: number) => {
   return "";
 };
 
-type PackNameProps = Pick<ModRowProps, "mod" | "isEnabledInMergedMod" | "customFolderPath">;
+type PackNameProps = Pick<ModRowProps, "mod" | "customFolderPath">;
 
 /**
  * The pack name plus the badges that qualify it. Shared because the compact layout stacks this under the
  * human name instead of giving it a column of its own.
  */
-const PackName = ({ mod, isEnabledInMergedMod, customFolderPath }: PackNameProps) => {
+const PackName = ({ mod, customFolderPath }: PackNameProps) => {
   const localization: Record<string, string> = useContext(localizationContext);
 
   return (
@@ -115,41 +114,6 @@ const PackName = ({ mod, isEnabledInMergedMod, customFolderPath }: PackNameProps
         >
           <span className="text-red-800">
             <FontAwesomeIconMemo fill="red" icon={faCamera} />
-          </span>
-        </PortalTooltip>
-      )}
-      {mod.mergedModsData && (
-        <PortalTooltip
-          placement="bottom"
-          content={
-            <>
-              <p>Mod merges the following mods:</p>
-              {mod.mergedModsData.map((mergedModData) => (
-                <div key={mergedModData.path}>
-                  {(mergedModData.humanName && mergedModData.humanName != "" && mergedModData.humanName) ||
-                    mergedModData.name}
-                </div>
-              ))}
-            </>
-          }
-        >
-          <span className="text-gray-300">
-            <FontAwesomeIconMemo icon={faFileArchive} />
-          </span>
-        </PortalTooltip>
-      )}
-      {isEnabledInMergedMod && (
-        <PortalTooltip
-          placement="bottom"
-          content={
-            <>
-              <p>Mod is merged in another enabled pack</p>
-              <p>You can leave it enabled, but this mod will be ignored since it's inside the merged mod</p>
-            </>
-          }
-        >
-          <span className="text-gray-300">
-            <Icons.Collection className="inline h-4 overflow-visible" />
           </span>
         </PortalTooltip>
       )}
@@ -215,7 +179,6 @@ const ModRow = ({
   onModRightClick,
   onRemoveModOrder,
   isAlwaysEnabled,
-  isEnabledInMergedMod,
   areThumbnailsEnabled,
   isAuthorEnabled,
   hasSubbedTimeColumn,
@@ -402,7 +365,7 @@ const ModRow = ({
                 // secondary line. Promoted to the primary line the data-mod orange glares, so the line
                 // is knocked back - dimming here rather than in PackName keeps the wide layout as it is.
                 <span className="block truncate mod-row-title opacity-80" title={mod.name}>
-                  <PackName mod={mod} isEnabledInMergedMod={isEnabledInMergedMod} customFolderPath={customFolderPath} />
+                  <PackName mod={mod} customFolderPath={customFolderPath} />
                 </span>
               )}
               {hasAuthor && (
@@ -412,7 +375,7 @@ const ModRow = ({
               )}
               {hasHumanName && (
                 <span className="block truncate mod-row-meta opacity-90" title={mod.name}>
-                  <PackName mod={mod} isEnabledInMergedMod={isEnabledInMergedMod} customFolderPath={customFolderPath} />
+                  <PackName mod={mod} customFolderPath={customFolderPath} />
                 </span>
               )}
             </label>
@@ -504,7 +467,7 @@ const ModRow = ({
           </div>
           <div className="flex place-items-center w-min-[0px]" onContextMenu={(e) => onModRightClick(e, mod)}>
             <label className="max-w-full inline-block wrap-break-word cursor-pointer" htmlFor={checkboxId}>
-              <PackName mod={mod} isEnabledInMergedMod={isEnabledInMergedMod} customFolderPath={customFolderPath} />
+              <PackName mod={mod} customFolderPath={customFolderPath} />
             </label>
           </div>
           <div className="flex place-items-center" onContextMenu={(e) => onModRightClick(e, mod)}>

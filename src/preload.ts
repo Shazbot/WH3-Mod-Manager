@@ -116,7 +116,6 @@ const api = {
   makePackBackup: (mod: Mod) => ipcRenderer.send("makePackBackup", mod),
   forceModDownload: (mod: Mod) => ipcRenderer.send("forceModDownload", mod),
   unsubscribeToMod: (mod: Mod) => ipcRenderer.send("unsubscribeToMod", mod),
-  reMerge: (mod: Mod, modsToMerge: Mod[]) => ipcRenderer.send("reMerge", mod, modsToMerge),
   deletePack: (mod: Mod) => ipcRenderer.send("deletePack", mod),
   forceDownloadMods: (modIds: string[]) => ipcRenderer.send("forceDownloadMods", modIds),
   repairOutdatedWorkshopMods: (requests: WorkshopModRepairRequest[]) =>
@@ -124,15 +123,12 @@ const api = {
   cancelWorkshopRepairAndResubscribeMods: (mods: Mod[]) =>
     ipcRenderer.send("cancelWorkshopRepairAndResubscribeMods", mods),
   forceResubscribeMods: (mods: Mod[]) => ipcRenderer.send("forceResubscribeMods", mods),
-  mergeMods: (mods: Mod[]) => ipcRenderer.send("mergeMods", mods),
   handleLog: (callback: (event: Electron.IpcRendererEvent, msg: string) => void) =>
     ipcRenderer.on("handleLog", callback),
   workshopUpdateCheck: (callback: (event: Electron.IpcRendererEvent, message: WorkshopUpdateCheckMessage) => void) =>
     ipcRenderer.on("workshopUpdateCheck", callback),
   subscribedToMods: (callback: (event: Electron.IpcRendererEvent, ids: string[]) => void) =>
     ipcRenderer.on("subscribedToMods", callback),
-  createdMergedPack: (callback: (event: Electron.IpcRendererEvent, filePath: string) => void) =>
-    ipcRenderer.on("createdMergedPack", callback),
   importSteamCollectionResponse: (
     callback: (event: Electron.IpcRendererEvent, importSteamCollection: ImportSteamCollection) => void,
   ) => ipcRenderer.on("importSteamCollectionResponse", callback),

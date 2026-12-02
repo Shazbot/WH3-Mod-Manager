@@ -225,7 +225,6 @@ import {
   getPacksInSave,
   getPackViewData,
   preparePackedFileForViewer,
-  mergeMods,
   readFromExistingPack,
   decompressPackedPayload,
   readPack,
@@ -3268,17 +3267,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const folders = appData.gamesToGameFolderPaths[game];
     const dataFolder = folders.dataFolder;
     const contentFolder = folders.contentFolder;
-    const gamePath = folders.gamePath;
-    if (!contentFolder || !dataFolder || !gamePath) return;
-    const mergedDirPath = nodePath.join(gamePath, "/merged/");
-    let isMergedDirReady = true;
-    try {
-      await fsExtra.ensureDir(mergedDirPath);
-    } catch (e) {
-      isMergedDirReady = false;
-      console.log(e);
-    }
-    if (!run.isCurrent()) return;
+    if (!contentFolder || !dataFolder) return;
     // From here to the install there is no await: the checks above still hold and no other run can create a set.
     const customFolders = folders.customModFolders || [];
     const existingCustomFolders = customFolders.filter((folder) => fsExtra.existsSync(folder.path));
@@ -3428,42 +3417,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         );
       }
       // Content, data and custom folders hold the mods, so only they are waited for: the downloads folder
-      // (index 1) holds none and may not exist, and the merged folder reports its files as added anyway.
+      // (index 1) holds none and may not exist.
       const ready = watcherOwner.whenReady(
         set,
         set.watchers.filter((_, index) => index !== 1),
       );
-      if (isMergedDirReady) {
-        set.watchers.push(
-          watch(mergedDirPath, {
-            depth: 0,
-            ignoreInitial: false,
-            awaitWriteFinish: {
-              stabilityThreshold: 3000,
-              pollInterval: 100,
-            },
-            ignored: isIgnoredInModFolder,
-            backend: "polling",
-          })
-            .on("error", logWatcherError("merged"))
-            .on("add", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              await onNewPackFound(path, false, scope);
-            })
-            .on("unlink", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              await onPackDeleted(path, false, scope);
-            })
-            .on("change", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              console.log("pack changed:", path);
-              await onPackChangedOnDisk(path, false, scope);
-            }),
-        );
-      }
       watcherOwner.install(set);
       if (firstScan) void checkForMissedChanges(run, set, firstScan, ready);
     } catch (e) {
@@ -9666,13 +9624,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log(e);
     }
   });
-  ipcMain.on("reMerge", async (event, mod: Mod, modsToMerge: Mod[]) => {
-    try {
-      mergeMods(modsToMerge, mod.path);
-    } catch (e) {
-      console.log(e);
-    }
-  });
   ipcMain.on("deletePack", async (event, mod: Mod) => {
     try {
       await fsExtra.remove(mod.path);
@@ -9942,15 +9893,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log(e);
     }
   });
-  ipcMain.on("mergeMods", async (event, mods: Mod[]) => {
-    try {
-      mergeMods(mods).then((targetPath) => {
-        mainWindow?.webContents.send("createdMergedPack", targetPath);
-      });
-    } catch (e) {
-      console.log(e);
-    }
-  });
   const subscribeToMods = async (ids: string[]) => {
     fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[appData.currentGame], "sub", ids.join(";")], {});
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -10111,7 +10053,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       dependencyPacks: sourceMod?.dependencyPacks,
       reqModIdToName: sourceMod?.reqModIdToName,
       size,
-      mergedModsData: sourceMod?.mergedModsData,
       isSymbolicLink: false,
       tags: sourceMod?.tags || ["mod"],
       sourceId: WHMM_MODDING_FOLDER,
@@ -10810,19 +10751,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             log("gave up trying to write temp pack");
           }
         }
-        const modPathsInsideMergedMods = sortedMods
-          .filter((mod) => mod.mergedModsData)
-          .map((mod) => (mod.mergedModsData as MergedModsData[]).map((mod) => mod.path))
-          .flatMap((paths) => paths);
-        let enabledModsWithoutMergedInMods = sortedMods.filter(
-          (mod) => !modPathsInsideMergedMods.some((path) => path == mod.path),
-        );
-        const enabledModsWithOverwrites = enabledModsWithoutMergedInMods.filter(
+        const enabledModsWithOverwrites = sortedMods.filter(
           (iterMod) => startGameOptions.packDataOverwrites[iterMod.path],
         );
-        enabledModsWithoutMergedInMods = enabledModsWithoutMergedInMods.filter(
-          (iterMod) => !startGameOptions.packDataOverwrites[iterMod.path],
-        );
+        let enabledModsToLoad = sortedMods.filter((iterMod) => !startGameOptions.packDataOverwrites[iterMod.path]);
         console.log("enabledModsWithOverwrites:", enabledModsWithOverwrites);
         const overwriteModEntries: Array<{ sourcePath: string; name: string }> = [];
         let overwritesDirPath: string | undefined;
@@ -11069,12 +11001,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         // A flow that copied a pack wholesale wrote a replacement for it, so the original is dropped
         // from the mod list - loading both would put the files the flow removed back in.
         if (replacedPackPaths.size > 0) console.log("Packs replaced by flow output:", [...replacedPackPaths]);
-        const afterReplacements = applyFlowReplacements(
-          enabledModsWithoutMergedInMods,
-          overwriteModEntries,
-          replacedPackPaths,
-        );
-        enabledModsWithoutMergedInMods = afterReplacements.mods;
+        const afterReplacements = applyFlowReplacements(enabledModsToLoad, overwriteModEntries, replacedPackPaths);
+        enabledModsToLoad = afterReplacements.mods;
         for (const overwriteEntry of afterReplacements.overwriteEntries) {
           extraEnabledMods += `\nmod "${overwriteEntry.name}";`;
         }
@@ -11095,7 +11023,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           realDataPackNames,
           pathPrefix: linuxBit,
           stagedDirectories: stagedCustomFolders?.stagedDirectories,
-          mods: enabledModsWithoutMergedInMods.map((mod) => ({
+          mods: enabledModsToLoad.map((mod) => ({
             name: mod.name,
             modDirectory: mod.modDirectory,
             isInModding: mod.isInModding,
@@ -11103,10 +11031,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           })),
         });
         const text =
-          workingDirectoryLines.concat(enabledModsWithoutMergedInMods.map((mod) => `mod "${mod.name}";`)).join("\n") +
+          workingDirectoryLines.concat(enabledModsToLoad.map((mod) => `mod "${mod.name}";`)).join("\n") +
           extraEnabledMods;
         try {
-          enabledModsWithoutMergedInMods
+          enabledModsToLoad
             .filter((mod) => mod.isInModding)
             .forEach((mod) => {
               const newPath = nodePath.join(dataFolder, mod.name);
@@ -11184,7 +11112,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         let launched = false;
         if (appData.currentGame === "wh3") {
           isPreparingNativePatches = true;
-          const modPackPaths = enabledModsWithoutMergedInMods.map((mod) => {
+          const modPackPaths = enabledModsToLoad.map((mod) => {
             if (stagedWorkshopModNames.has(mod.name.toLowerCase()) && workshopStagingResult) {
               return nodePath.join(workshopStagingResult.destinationPath, mod.name);
             }
@@ -11212,10 +11140,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             return process.platform === "win32" ? resolved.toLowerCase() : resolved;
           };
           const modNamesByPath = new Map(
-            modPackPaths.map((packPath, index) => [
-              pathIdentity(packPath),
-              getModSortName(enabledModsWithoutMergedInMods[index]),
-            ]),
+            modPackPaths.map((packPath, index) => [pathIdentity(packPath), getModSortName(enabledModsToLoad[index])]),
           );
           const modNamesByFileName = new Map(mods.map((mod) => [mod.name.toLowerCase(), getModSortName(mod)]));
           const indexedPacks = new Map<string, NativePatchPack>();

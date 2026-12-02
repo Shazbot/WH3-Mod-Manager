@@ -203,12 +203,7 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
   const canUpdateEverySelection = allSelected(isUpdateable);
   const canRenameEverySelection = allSelected((mod) => mod.isInData);
   const canCopyEverySelectionToData = allSelected((mod) => !mod.isInData);
-  const canReMergeEverySelection = allSelected((mod) => !!mod.mergedModsData);
   const canDeleteDataEverySelection = allSelected((mod) => mod.isInData);
-  const canDeleteMergedEverySelection = canReMergeEverySelection;
-  const canDeleteEverySelection = allSelected((mod) => mod.isInData || !!mod.mergedModsData);
-  const canDeleteMixedSelection =
-    canDeleteEverySelection && !canDeleteDataEverySelection && !canDeleteMergedEverySelection;
 
   const onGoToWorkshopPageClick = useCallback(
     (mod: Mod) => {
@@ -282,18 +277,6 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
         )
         .filter((mod): mod is Mod => !!mod);
       if (workshopMods.length > 0) window.api?.forceResubscribeMods(workshopMods);
-    },
-    [allMods],
-  );
-  const reMerge = useCallback(
-    (mod: Mod) => {
-      if (!mod) return;
-      if (!mod.mergedModsData) return;
-
-      const modsToMerge = mod.mergedModsData
-        .map((mod) => allMods.find((iterMod) => iterMod.path == mod.path))
-        .filter((mod) => mod) as Mod[];
-      window.api?.reMerge(mod, modsToMerge);
     },
     [allMods],
   );
@@ -754,26 +737,6 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
                 </a>
               </li>
             )}
-            {canReMergeEverySelection && (
-              <li>
-                <a
-                  onClick={(event) => {
-                    event.preventDefault();
-                    runForSelectedMods(reMerge);
-                  }}
-                  href="#"
-                  className="block py-2 px-4 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-                >
-                  <Tooltip
-                    placement="right"
-                    content={<div className="min-w-40">{localized.reMergeTooltip}</div>}
-                    style="light"
-                  >
-                    {localized.reMerge}
-                  </Tooltip>
-                </a>
-              </li>
-            )}
             {canDeleteDataEverySelection && (
               <li>
                 <a
@@ -791,52 +754,6 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
                         {localized.deleteModTooltip || "Delete this mod from the data folder"}
                       </div>
                     }
-                    style="light"
-                  >
-                    <span className="flex items-center gap-2 text-red-600 dark:text-red-400">
-                      <FaTrash className="w-5 h-5"></FaTrash>
-                      {localized.deleteMod || "Delete Mod"}
-                    </span>
-                  </Tooltip>
-                </a>
-              </li>
-            )}
-            {canDeleteMergedEverySelection && (
-              <li>
-                <a
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setIsDeleteConfirmOpen(true);
-                  }}
-                  href="#"
-                  className="block py-2 px-4 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-                >
-                  <Tooltip
-                    placement="right"
-                    content={<div className="min-w-40">{localized.deleteModTooltip || "Delete this merged mod"}</div>}
-                    style="light"
-                  >
-                    <span className="flex items-center gap-2 text-red-600 dark:text-red-400">
-                      <FaTrash className="w-5 h-5"></FaTrash>
-                      {localized.deleteMod || "Delete Mod"}
-                    </span>
-                  </Tooltip>
-                </a>
-              </li>
-            )}
-            {canDeleteMixedSelection && (
-              <li>
-                <a
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setIsDeleteConfirmOpen(true);
-                  }}
-                  href="#"
-                  className="block py-2 px-4 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-                >
-                  <Tooltip
-                    placement="right"
-                    content={<div className="min-w-40">{localized.deleteModTooltip || "Delete this mod"}</div>}
                     style="light"
                   >
                     <span className="flex items-center gap-2 text-red-600 dark:text-red-400">
