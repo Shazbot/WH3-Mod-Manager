@@ -230,19 +230,6 @@ const getAuthors = (
     cb(authorsMap);
   }, 1500);
 };
-if (process.argv[3] == "getAuthors") {
-  console.log("getAuthors");
-  const ids = process.argv[4].split(",").map((id) => BigInt(id));
-  const client = steamworks.init(Number(process.argv[2]));
-
-  getAuthors(client, ids, (authorsMap) => {
-    if (process.send) process.send(authorsMap);
-    setTimeout(() => {
-      process.exit();
-    }, 200);
-  });
-}
-
 const getDependencies = (
   client: Omit<SteamworksClient, "init" | "runCallbacks">,
   ids: bigint[],
@@ -278,19 +265,6 @@ const getDependencies = (
     cb(dependenciesMap);
   });
 };
-if (process.argv[3] == "getDependencies") {
-  console.log("getDependencies");
-  const ids = parseItemIds(process.argv[4]);
-  const client = steamworks.init(Number(process.argv[2]));
-
-  getDependencies(client, ids, (dependenciesMap) => {
-    if (process.send) process.send(dependenciesMap);
-    setTimeout(() => {
-      process.exit();
-    }, 200);
-  });
-}
-
 const getItems = (
   client: Omit<SteamworksClient, "init" | "runCallbacks">,
   ids: bigint[],
