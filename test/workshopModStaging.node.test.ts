@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildWorkshopStagingWorkingDirectoryLines,
@@ -44,6 +44,11 @@ const makeStagingCompressionRunner =
       compressedFileCount: 1,
     };
   };
+
+const makeReadyStagingOptimizer = (packPath: string) => ({
+  plan: async () => ({ key: "synthetic-optimizer-key" }),
+  produce: async () => ({ status: "ready" as const, packPath, fromCache: true, warnings: [] }),
+});
 
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) {
@@ -168,6 +173,180 @@ describe("Workshop mod staging", () => {
     expect(second.requiredBytes).toBe(0);
     expect(second.compressionResults).toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+
+  it("writes the staging manifest with stable JSON bytes and one trailing newline", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
+    const result = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+
+    const manifestPath = path.join(result.destinationPath, WORKSHOP_MOD_STAGING_MANIFEST_FILENAME);
+    const manifestBytes = fs.readFileSync(manifestPath);
+    const sourceStats = fs.statSync(sourcePath);
+    const destinationStats = fs.statSync(path.join(result.destinationPath, "alpha.pack"));
+    const expectedManifest = {
+      version: 1,
+      policy: {
+        id: "workshop-mod-staging-v2",
+        mode: "copy",
+        compressMods: false,
+        includeRigidModelV2: false,
+      },
+      entries: {
+        "alpha.pack": {
+          name: "alpha.pack",
+          sourcePath,
+          sourceFingerprint: { size: sourceStats.size, mtimeMs: sourceStats.mtimeMs },
+          destinationFingerprint: { size: destinationStats.size, mtimeMs: destinationStats.mtimeMs },
+          compressed: false,
+          compressionStatus: "notRequested",
+        },
+      },
+    };
+
+    expect(manifestBytes).toEqual(Buffer.from(`${JSON.stringify(expectedManifest, null, 2)}\n`));
+    expect(manifestBytes.toString("utf8").endsWith("\n")).toBe(true);
+  });
+
+  it("warns and refreshes a malformed staging manifest", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
+    const first = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+    const manifestPath = path.join(first.destinationPath, WORKSHOP_MOD_STAGING_MANIFEST_FILENAME);
+    fs.writeFileSync(manifestPath, JSON.stringify({ broken: true }));
+
+    const refreshed = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+
+    expect(refreshed.entries[0].action).toBe("copy");
+    expect(refreshed.compressionWarnings).toContain(
+      `Ignoring invalid Workshop staging manifest ${manifestPath}; staged packs will be refreshed.`,
+    );
+    expect(fs.readFileSync(path.join(refreshed.destinationPath, "alpha.pack"), "utf8")).toBe("alpha");
+    expect(JSON.parse(fs.readFileSync(manifestPath, "utf8"))).toMatchObject({
+      version: WORKSHOP_MOD_STAGING_MANIFEST_VERSION,
+      entries: { "alpha.pack": { name: "alpha.pack", compressed: false } },
+    });
+  });
+
+  it("reports manifest replacement failure and removes its temporary files", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
+    const first = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+    const manifestPath = path.join(first.destinationPath, WORKSHOP_MOD_STAGING_MANIFEST_FILENAME);
+    fs.writeFileSync(sourcePath, "alpha-updated");
+
+    let manifestRenameAttempts = 0;
+    const originalRename = fs.promises.rename;
+    const renameSpy = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (String(to) === manifestPath) {
+        manifestRenameAttempts += 1;
+        if (manifestRenameAttempts % 2 === 1) {
+          const error = Object.assign(new Error("manifest replacement requires fallback"), { code: "EPERM" });
+          throw error;
+        }
+        throw new Error("manifest replacement blocked");
+      }
+      return originalRename(from, to);
+    });
+
+    let result: Awaited<ReturnType<typeof stageWorkshopMods>> | undefined;
+    try {
+      result = await stageWorkshopMods({
+        gameFolder,
+        mode: "copy",
+        workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+        getFreeBytes: async () => 100,
+      });
+    } finally {
+      renameSpy.mockRestore();
+    }
+
+    expect(manifestRenameAttempts).toBe(4);
+    expect(result?.compressionWarnings).toContain(
+      `Unable to persist Workshop staging manifest ${manifestPath}: manifest replacement blocked`,
+    );
+    expect(fs.readFileSync(path.join(first.destinationPath, "alpha.pack"), "utf8")).toBe("alpha-updated");
+    expect(fs.readdirSync(first.destinationPath).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("hard-links an optimizer cache entry into staging when linking succeeds", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "source");
+    const cachePath = writeSourceMod(makeDirectory(), "optimized.pack", "optimized bytes");
+    const linkSpy = vi.spyOn(fs.promises, "link");
+
+    const result = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      compressMods: true,
+      optimizerProfile: "synthetic",
+      optimizer: makeReadyStagingOptimizer(cachePath),
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+
+    const destinationPackPath = path.join(result.destinationPath, "alpha.pack");
+    expect(result.optimizerResults[0]).toMatchObject({ status: "restored", placement: "hard link" });
+    expect(linkSpy).toHaveBeenCalledOnce();
+    expect(fs.readFileSync(destinationPackPath, "utf8")).toBe("optimized bytes");
+    expect(fs.readdirSync(result.destinationPath).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+    linkSpy.mockRestore();
+  });
+
+  it("streams an optimizer cache entry when hard-linking fails and records the error code", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "source");
+    const sourceMtime = new Date("2024-02-03T04:05:06.000Z");
+    fs.utimesSync(sourcePath, sourceMtime, sourceMtime);
+    const expectedMtime = fs.statSync(sourcePath).mtimeMs;
+    const cacheBytes = Buffer.from("synthetic optimized bytes");
+    const cachePath = path.join(makeDirectory(), "optimized.pack");
+    fs.writeFileSync(cachePath, cacheBytes);
+    const fallbackError = Object.assign(new Error("synthetic cross-device link"), { code: "EXDEV" });
+    const linkSpy = vi.spyOn(fs.promises, "link").mockRejectedValueOnce(fallbackError);
+
+    const result = await stageWorkshopMods({
+      gameFolder,
+      mode: "copy",
+      compressMods: true,
+      optimizerProfile: "synthetic",
+      optimizer: makeReadyStagingOptimizer(cachePath),
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => cacheBytes.length + 100,
+    });
+
+    const destinationPackPath = path.join(result.destinationPath, "alpha.pack");
+    expect(result.optimizerResults[0]).toMatchObject({
+      status: "restored",
+      placement: "copy",
+      placementReason: "EXDEV",
+    });
+    expect(linkSpy).toHaveBeenCalledOnce();
+    expect(fs.readFileSync(destinationPackPath)).toEqual(cacheBytes);
+    expect(fs.statSync(destinationPackPath).mtimeMs).toBeCloseTo(expectedMtime, 0);
+    expect(fs.readFileSync(cachePath)).toEqual(cacheBytes);
+    expect(fs.readdirSync(result.destinationPath).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+    linkSpy.mockRestore();
   });
 
   it("restores the source-identical copy when compression is disabled after a compressed run", async () => {
