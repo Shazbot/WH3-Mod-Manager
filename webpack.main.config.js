@@ -99,6 +99,7 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: "./temp/sub.js", to: "sub.js" },
+        { from: "./temp/steamWorkerMode.js", to: "steamWorkerMode.js" },
         { from: "./locales/**/*" },
         { from: "./steamworks/**/*", to: "../" },
         { from: "./schema/**/*", to: "../schema/[name][ext]" },

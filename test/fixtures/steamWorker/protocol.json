@@ -1,0 +1,1053 @@
+{
+  "justRun": {
+    "sent": [],
+    "exits": [
+      {
+        "at": 200,
+        "code": 0
+      }
+    ],
+    "calls": []
+  },
+  "getSubscribedIds": {
+    "sent": [
+      {
+        "at": 0,
+        "message": [
+          "123",
+          "456"
+        ]
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "getSubscribedItems",
+        "args": []
+      }
+    ]
+  },
+  "download": {
+    "sent": [
+      {
+        "at": 0,
+        "message": "for id: true"
+      },
+      {
+        "at": 0,
+        "message": "for id: true"
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "11",
+          false
+        ]
+      },
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "22",
+          false
+        ]
+      }
+    ]
+  },
+  "unsubscribe": {
+    "sent": [
+      {
+        "at": 200,
+        "message": "done"
+      }
+    ],
+    "exits": [
+      {
+        "at": 200,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "unsubscribe",
+        "args": [
+          "11"
+        ]
+      },
+      {
+        "at": 0,
+        "name": "unsubscribe",
+        "args": [
+          "22"
+        ]
+      }
+    ]
+  },
+  "getModsData": {
+    "sent": [
+      {
+        "at": 1500,
+        "message": {
+          "mods": [
+            {
+              "publishedFileId": "101",
+              "creatorAppId": 1,
+              "consumerAppId": 1,
+              "title": "Synthetic item 101",
+              "description": "Synthetic description",
+              "owner": {
+                "steamId64": "9007199254740993",
+                "steamId32": "123",
+                "accountId": 123
+              },
+              "timeCreated": 10,
+              "timeUpdated": 20,
+              "timeAddedToUserList": 30,
+              "visibility": 0,
+              "banned": false,
+              "acceptedForUse": true,
+              "tags": [
+                "synthetic"
+              ],
+              "tagsTruncated": false,
+              "url": "https://example.invalid/item",
+              "numUpvotes": 1,
+              "numDownvotes": 0,
+              "numChildren": 0,
+              "statistics": {
+                "numSubscriptions": "123456789012345",
+                "numFavorites": "2",
+                "numFollowers": "3",
+                "numUniqueSubscriptions": "4",
+                "numUniqueFavorites": "5",
+                "numUniqueFollowers": "6",
+                "numUniqueWebsiteViews": "7",
+                "reportScore": "8",
+                "numSecondsPlayed": "9",
+                "numPlaytimeSessions": "10",
+                "numComments": "11",
+                "numSecondsPlayedDuringTimePeriod": "12",
+                "numPlaytimeSessionsDuringTimePeriod": "13"
+              }
+            }
+          ],
+          "dependencies": {
+            "101": [
+              "301",
+              "302"
+            ]
+          },
+          "authors": {
+            "9007199254740993": "Synthetic author"
+          },
+          "installInfoDiagnostics": [
+            {
+              "workshopId": "101",
+              "remoteTimestamp": 20,
+              "installedTimestamp": 30,
+              "state": 4,
+              "installFolder": "synthetic/101",
+              "sizeOnDisk": "9876543210"
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 1700,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "getItems",
+        "args": [
+          [
+            "101"
+          ]
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getItemDependencies",
+        "args": [
+          "101"
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getUserName",
+        "args": [
+          "9007199254740993"
+        ]
+      },
+      {
+        "at": 1500,
+        "name": "getFriendPersonaName",
+        "args": [
+          "9007199254740993"
+        ]
+      }
+    ]
+  },
+  "getModsData-dependency-error": {
+    "sent": [
+      {
+        "at": 1500,
+        "message": {
+          "mods": [
+            {
+              "publishedFileId": "101",
+              "creatorAppId": 1,
+              "consumerAppId": 1,
+              "title": "Synthetic item 101",
+              "description": "Synthetic description",
+              "owner": {
+                "steamId64": "9007199254740993",
+                "steamId32": "123",
+                "accountId": 123
+              },
+              "timeCreated": 10,
+              "timeUpdated": 20,
+              "timeAddedToUserList": 30,
+              "visibility": 0,
+              "banned": false,
+              "acceptedForUse": true,
+              "tags": [
+                "synthetic"
+              ],
+              "tagsTruncated": false,
+              "url": "https://example.invalid/item",
+              "numUpvotes": 1,
+              "numDownvotes": 0,
+              "numChildren": 0,
+              "statistics": {
+                "numSubscriptions": "123456789012345",
+                "numFavorites": "2",
+                "numFollowers": "3",
+                "numUniqueSubscriptions": "4",
+                "numUniqueFavorites": "5",
+                "numUniqueFollowers": "6",
+                "numUniqueWebsiteViews": "7",
+                "reportScore": "8",
+                "numSecondsPlayed": "9",
+                "numPlaytimeSessions": "10",
+                "numComments": "11",
+                "numSecondsPlayedDuringTimePeriod": "12",
+                "numPlaytimeSessionsDuringTimePeriod": "13"
+              }
+            }
+          ],
+          "dependencies": {
+            "101": []
+          },
+          "authors": {
+            "9007199254740993": "Synthetic author"
+          },
+          "installInfoDiagnostics": [
+            {
+              "workshopId": "101",
+              "remoteTimestamp": 20,
+              "installedTimestamp": 30,
+              "state": 4,
+              "installFolder": "synthetic/101",
+              "sizeOnDisk": "9876543210"
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 1700,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "getItems",
+        "args": [
+          [
+            "101"
+          ]
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getItemDependencies",
+        "args": [
+          "101"
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getUserName",
+        "args": [
+          "9007199254740993"
+        ]
+      },
+      {
+        "at": 1500,
+        "name": "getFriendPersonaName",
+        "args": [
+          "9007199254740993"
+        ]
+      }
+    ]
+  },
+  "checkState-progress-success": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "started",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 1000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 24,
+              "status": "downloading",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "downloadedBytes": "12",
+              "totalBytes": "100"
+            }
+          ]
+        }
+      },
+      {
+        "at": 2000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "downloadedBytes": "100",
+              "totalBytes": "100",
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 2000,
+        "message": {
+          "type": "finished",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "downloadedBytes": "100",
+              "totalBytes": "100",
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 2000,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "101",
+          true
+        ]
+      }
+    ]
+  },
+  "checkState-request-error": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "started",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 0,
+              "finalState": 0,
+              "status": "request-failed",
+              "requestAccepted": false,
+              "error": "state unavailable"
+            }
+          ]
+        }
+      },
+      {
+        "at": 0,
+        "message": {
+          "type": "finished",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 0,
+              "finalState": 0,
+              "status": "request-failed",
+              "requestAccepted": false,
+              "error": "state unavailable"
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 0,
+        "code": 0
+      }
+    ],
+    "calls": []
+  },
+  "checkState-rejection": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "finished",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "unknown",
+              "initialState": 0,
+              "finalState": 0,
+              "status": "request-failed",
+              "requestAccepted": false,
+              "error": "IPC send rejected"
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 0,
+        "code": 1
+      }
+    ],
+    "calls": []
+  },
+  "checkState-retry": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "started",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 1
+            }
+          ]
+        }
+      },
+      {
+        "at": 30000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 1,
+              "retryAccepted": true
+            }
+          ]
+        }
+      },
+      {
+        "at": 31000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 1,
+              "retryAccepted": true,
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 31000,
+        "message": {
+          "type": "finished",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 1,
+              "retryAccepted": true,
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 31000,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "101",
+          true
+        ]
+      },
+      {
+        "at": 30000,
+        "name": "download",
+        "args": [
+          "101",
+          true
+        ]
+      }
+    ]
+  },
+  "checkState-timeout": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "started",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 30000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "retryAccepted": false
+            }
+          ]
+        }
+      },
+      {
+        "at": 300000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "timed-out",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "retryAccepted": false
+            }
+          ]
+        }
+      },
+      {
+        "at": 300000,
+        "message": {
+          "type": "finished",
+          "checkedCount": 1,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 8,
+              "finalState": 8,
+              "status": "timed-out",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "retryAccepted": false
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 300000,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "101",
+          true
+        ]
+      },
+      {
+        "at": 30000,
+        "name": "download",
+        "args": [
+          "101",
+          true
+        ]
+      }
+    ]
+  },
+  "checkState-force": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "started",
+          "checkedCount": 2,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "installTimestampAfter": 30
+            },
+            {
+              "workshopId": "202",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "requested",
+              "requestAccepted": true,
+              "installTimestampBefore": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 1000,
+        "message": {
+          "type": "progress",
+          "checkedCount": 2,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "installTimestampAfter": 30
+            },
+            {
+              "workshopId": "202",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      },
+      {
+        "at": 1000,
+        "message": {
+          "type": "finished",
+          "checkedCount": 2,
+          "items": [
+            {
+              "workshopId": "101",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "installTimestampAfter": 30
+            },
+            {
+              "workshopId": "202",
+              "initialState": 4,
+              "finalState": 4,
+              "status": "updated",
+              "requestAccepted": true,
+              "installTimestampBefore": 30,
+              "installTimestampAfter": 30
+            }
+          ]
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 1000,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "202",
+          true
+        ]
+      }
+    ]
+  },
+  "getItems-bulk-recovery": {
+    "sent": [
+      {
+        "at": 0,
+        "message": [
+          {
+            "publishedFileId": "101",
+            "creatorAppId": 1,
+            "consumerAppId": 1,
+            "title": "Synthetic item 101",
+            "description": "Synthetic description",
+            "owner": {
+              "steamId64": "9007199254740993",
+              "steamId32": "123",
+              "accountId": 123
+            },
+            "timeCreated": 10,
+            "timeUpdated": 20,
+            "timeAddedToUserList": 30,
+            "visibility": 0,
+            "banned": false,
+            "acceptedForUse": true,
+            "tags": [
+              "synthetic"
+            ],
+            "tagsTruncated": false,
+            "url": "https://example.invalid/item",
+            "numUpvotes": 1,
+            "numDownvotes": 0,
+            "numChildren": 0,
+            "statistics": {
+              "numSubscriptions": "123456789012345",
+              "numFavorites": "2",
+              "numFollowers": "3",
+              "numUniqueSubscriptions": "4",
+              "numUniqueFavorites": "5",
+              "numUniqueFollowers": "6",
+              "numUniqueWebsiteViews": "7",
+              "reportScore": "8",
+              "numSecondsPlayed": "9",
+              "numPlaytimeSessions": "10",
+              "numComments": "11",
+              "numSecondsPlayedDuringTimePeriod": "12",
+              "numPlaytimeSessionsDuringTimePeriod": "13"
+            }
+          }
+        ]
+      }
+    ],
+    "exits": [
+      {
+        "at": 200,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "getItems",
+        "args": [
+          [
+            "101",
+            "202"
+          ]
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getItems",
+        "args": [
+          [
+            "101"
+          ]
+        ]
+      },
+      {
+        "at": 0,
+        "name": "getItems",
+        "args": [
+          [
+            "202"
+          ]
+        ]
+      }
+    ]
+  },
+  "upload-success": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "success",
+          "workshopId": "777",
+          "needsToAcceptAgreement": true
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "createItem",
+        "args": [
+          1
+        ]
+      }
+    ]
+  },
+  "upload-sync-error": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "error"
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "createItem",
+        "args": [
+          1
+        ]
+      }
+    ]
+  },
+  "update-progress-success": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "progress",
+          "status": 3,
+          "progress": 5,
+          "total": 10
+        }
+      },
+      {
+        "at": 0,
+        "message": {
+          "type": "success",
+          "itemId": 101,
+          "needsToAcceptAgreement": false
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "updateItemWithCallback",
+        "args": [
+          "101",
+          {
+            "contentPath": "content",
+            "previewPath": "preview",
+            "tags": [
+              "tagA",
+              "tagB"
+            ],
+            "title": "Title"
+          },
+          1,
+          100
+        ]
+      },
+      {
+        "at": 0,
+        "name": "download",
+        "args": [
+          "101",
+          false
+        ]
+      }
+    ]
+  },
+  "update-progress-error": {
+    "sent": [
+      {
+        "at": 0,
+        "message": {
+          "type": "progress",
+          "status": 3,
+          "progress": 5,
+          "total": 10
+        }
+      },
+      {
+        "at": 0,
+        "message": {
+          "type": "error",
+          "err": {}
+        }
+      }
+    ],
+    "exits": [
+      {
+        "at": 300,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "updateItemWithCallback",
+        "args": [
+          "101",
+          {
+            "contentPath": "content",
+            "previewPath": "preview",
+            "tags": [
+              "tagA"
+            ]
+          },
+          1,
+          100
+        ]
+      }
+    ]
+  },
+  "sub": {
+    "sent": [
+      {
+        "at": 200,
+        "message": "done"
+      }
+    ],
+    "exits": [
+      {
+        "at": 200,
+        "code": 0
+      }
+    ],
+    "calls": [
+      {
+        "at": 0,
+        "name": "subscribe",
+        "args": [
+          "11"
+        ]
+      },
+      {
+        "at": 0,
+        "name": "subscribe",
+        "args": [
+          "22"
+        ]
+      }
+    ]
+  }
+}
