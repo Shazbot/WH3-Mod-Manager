@@ -27,6 +27,50 @@ pub fn native_version() -> String {
     whmm_core::version().to_string()
 }
 
+#[napi(object)]
+pub struct NativeGameLogReadTailResult {
+    pub text: String,
+    pub offset: f64,
+}
+
+pub struct GameLogReadTailTask {
+    path_units: Vec<u16>,
+    offset: u64,
+}
+
+impl Task for GameLogReadTailTask {
+    type Output = whmm_backend::game_logs::GameLogReadTailResult;
+    type JsValue = NativeGameLogReadTailResult;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        guarded(|| {
+            whmm_backend::game_logs::read_tail_from_units(&self.path_units, self.offset)
+                .map_err(|error| Error::new(Status::GenericFailure, error.to_json()))
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(NativeGameLogReadTailResult {
+            text: output.text,
+            offset: output.offset as f64,
+        })
+    }
+}
+
+/// Reads complete log lines asynchronously and returns the decoded text without the backend JSON envelope.
+#[napi]
+pub fn game_log_read_tail(path_units: Vec<u16>, offset: f64) -> Result<AsyncTask<GameLogReadTailTask>> {
+    guarded(|| {
+        if !(offset >= 0.0 && offset.fract() == 0.0 && offset <= 9007199254740991.0) {
+            return Err(Error::new(Status::InvalidArg, "offset must be a non-negative safe integer"));
+        }
+        Ok(AsyncTask::new(GameLogReadTailTask {
+            path_units,
+            offset: offset as u64,
+        }))
+    })
+}
+
 /// Copies `buf` into a new Buffer. Uses `napi_create_buffer_copy` (V8-allocated memory) because
 /// Electron's V8 memory cage forbids external buffers (`napi_create_external_buffer`).
 #[napi]

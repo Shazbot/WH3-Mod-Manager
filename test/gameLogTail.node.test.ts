@@ -4,9 +4,20 @@ import * as nodePath from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GameLogTail } from "../src/gameLogTail";
+import { gameLogsNative } from "../src/utility/gameLogsNative";
 
 const directories: string[] = [];
 const tails: GameLogTail[] = [];
+type TailFixtureSet = {
+  version: number;
+  cases: {
+    name: string;
+    initialBytes: number[];
+    expectedOpenLines: string[];
+    appendBytes: number[];
+    expectedAppendLines: string[];
+  }[];
+};
 
 afterEach(async () => {
   tails.splice(0).forEach((tail) => tail.close());
@@ -20,6 +31,7 @@ const pollNow = (tail: GameLogTail) => (tail as unknown as { poll: () => Promise
 
 describe("game log tail", () => {
   it("does not start polling if the tail closes during its initial read", async () => {
+    vi.spyOn(gameLogsNative, "commands").mockReturnValue(undefined);
     let finishStat!: (stats: fs.Stats) => void;
     const statResult = new Promise<fs.Stats>((resolve) => {
       finishStat = resolve;
@@ -44,47 +56,32 @@ describe("game log tail", () => {
     expect(handle.close).toHaveBeenCalledOnce();
   });
 
-  it("keeps split UTF-8 bytes until a complete line can be decoded", async () => {
-    const directory = await fs.promises.mkdtemp(nodePath.join(os.tmpdir(), "whmm-log-tail-utf8-"));
-    directories.push(directory);
-    const file = nodePath.join(directory, "script_log_010126_1200.txt");
-    const appended: string[][] = [];
-    const tail = new GameLogTail(file, {
-      intervalMs: 60_000,
-      onAppend: (lines) => appended.push(lines),
-    });
-    tails.push(tail);
+  it("matches the shared byte-decoding fixtures", async () => {
+    const fixtures = JSON.parse(
+      await fs.promises.readFile(new URL("./fixtures/gameLogs/tail.json", import.meta.url), "utf8"),
+    ) as TailFixtureSet;
+    expect(fixtures.version).toBe(1);
 
-    const encodedLine = Buffer.from("value €\n", "utf8");
-    const euroStart = encodedLine.indexOf(0xe2);
-    await fs.promises.writeFile(file, encodedLine.subarray(0, euroStart + 1));
-    expect(await tail.open()).toEqual([]);
+    for (const [index, fixture] of fixtures.cases.entries()) {
+      const directory = await fs.promises.mkdtemp(nodePath.join(os.tmpdir(), `whmm-log-tail-bytes-${index}-`));
+      directories.push(directory);
+      const file = nodePath.join(directory, "script_log_010126_1200.txt");
+      await fs.promises.writeFile(file, Buffer.from(fixture.initialBytes));
 
-    await fs.promises.appendFile(file, encodedLine.subarray(euroStart + 1));
-    await pollNow(tail);
-    expect(appended).toEqual([["value €"]]);
-  });
+      const appended: string[][] = [];
+      const tail = new GameLogTail(file, {
+        intervalMs: 60_000,
+        onAppend: (lines) => appended.push(lines),
+      });
+      tails.push(tail);
+      expect(await tail.open(), fixture.name).toEqual(fixture.expectedOpenLines);
 
-  it("strips a UTF-8 BOM and preserves blank complete lines", async () => {
-    const directory = await fs.promises.mkdtemp(nodePath.join(os.tmpdir(), "whmm-log-tail-bom-"));
-    directories.push(directory);
-    const file = nodePath.join(directory, "script_log_010126_1200.txt");
-    await fs.promises.writeFile(file, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("first\n\n")]));
-
-    const tail = new GameLogTail(file, { intervalMs: 60_000, onAppend: vi.fn() });
-    tails.push(tail);
-    expect(await tail.open()).toEqual(["first", ""]);
-  });
-
-  it("falls back to latin1 for a complete line with invalid UTF-8", async () => {
-    const directory = await fs.promises.mkdtemp(nodePath.join(os.tmpdir(), "whmm-log-tail-latin1-"));
-    directories.push(directory);
-    const file = nodePath.join(directory, "script_log_010126_1200.txt");
-    await fs.promises.writeFile(file, Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
-
-    const tail = new GameLogTail(file, { intervalMs: 60_000, onAppend: vi.fn() });
-    tails.push(tail);
-    expect(await tail.open()).toEqual(["café"]);
+      if (fixture.appendBytes.length > 0) {
+        await fs.promises.appendFile(file, Buffer.from(fixture.appendBytes));
+        await pollNow(tail);
+      }
+      expect(appended.flat(), fixture.name).toEqual(fixture.expectedAppendLines);
+    }
   });
 
   it("emits complete lines, carries partial ones, and resends after truncation", async () => {

@@ -1,5 +1,8 @@
 import * as fs from "fs";
 
+import { gameLogsNative, toUtf16Units } from "./utility/gameLogsNative";
+import type { GameLogsNativeCommands } from "./utility/gameLogsNative";
+
 /** Decodes as UTF-8, falling back to latin1 when the bytes are not valid UTF-8. */
 export const decodeLogBytes = (buffer: Buffer): string => {
   try {
@@ -28,6 +31,7 @@ export class GameLogTail {
   private timer: NodeJS.Timeout | undefined;
   private isReading = false;
   private isClosed = false;
+  private readonly nativeCommands: GameLogsNativeCommands | undefined = gameLogsNative.commands();
 
   constructor(
     private readonly filePath: string,
@@ -53,6 +57,19 @@ export class GameLogTail {
   }
 
   private async readNew(): Promise<string[]> {
+    if (this.nativeCommands) {
+      const result = await this.nativeCommands.gameLogReadTail({
+        pathUnits: toUtf16Units(this.filePath),
+        offset: this.offset,
+      });
+      if (typeof result.offset !== "number" || !Number.isSafeInteger(result.offset) || result.offset < this.offset)
+        throw new Error("Rust returned an invalid game log byte offset");
+      this.offset = result.offset;
+      const lines = splitLines(result.text);
+      lines.pop(); // empty string after the final newline
+      return lines;
+    }
+
     const handle = await fs.promises.open(this.filePath, "r");
     try {
       const { size } = await handle.stat();

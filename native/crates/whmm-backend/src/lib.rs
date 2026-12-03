@@ -12,6 +12,7 @@ mod db_clone;
 mod error;
 mod esf_map;
 pub mod game_paths;
+pub mod game_logs;
 pub mod events;
 pub mod log_bridge;
 mod launch_io;

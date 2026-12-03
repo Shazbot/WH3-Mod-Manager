@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "single BOM and blank lines",
+      "initialBytes": [239, 187, 191, 102, 105, 114, 115, 116, 10, 10],
+      "expectedOpenLines": ["first", ""],
+      "appendBytes": [],
+      "expectedAppendLines": []
+    },
+    {
+      "name": "double BOM is stripped twice",
+      "initialBytes": [239, 187, 191, 239, 187, 191, 120, 10],
+      "expectedOpenLines": ["x"],
+      "appendBytes": [],
+      "expectedAppendLines": []
+    },
+    {
+      "name": "invalid UTF-8 falls back to Latin-1",
+      "initialBytes": [99, 97, 102, 233, 10],
+      "expectedOpenLines": ["café"],
+      "appendBytes": [],
+      "expectedAppendLines": []
+    },
+    {
+      "name": "split UTF-8 code point waits for the newline",
+      "initialBytes": [118, 97, 108, 117, 101, 32, 226],
+      "expectedOpenLines": [],
+      "appendBytes": [130, 172, 10],
+      "expectedAppendLines": ["value €"]
+    },
+    {
+      "name": "partial bytes are carried and blank completed lines are preserved",
+      "initialBytes": [111, 110, 101, 10, 112, 97, 114, 116],
+      "expectedOpenLines": ["one"],
+      "appendBytes": [105, 97, 108, 10, 10],
+      "expectedAppendLines": ["partial", ""]
+    }
+  ]
+}

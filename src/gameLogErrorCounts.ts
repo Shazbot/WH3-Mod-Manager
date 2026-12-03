@@ -4,6 +4,7 @@ import { app } from "electron";
 
 import { countErrors, initialErrorCountState, type ErrorCountState } from "./gameLog/parse";
 import { readJsonDiskCache, writeJsonDiskCache } from "./utility/jsonDiskCache";
+import { gameLogsNative, toUtf16Units } from "./utility/gameLogsNative";
 import type { GameLogInfo } from "./utility/logPaths";
 
 const CACHE_FILE_NAME = "game-log-error-counts.bin";
@@ -56,6 +57,42 @@ export const scanGameLogErrorCount = async (
   // Script logs are only ever appended to; lua_mod_log.txt is rewritten each launch, so it is always rescanned.
   const canResume = !!previous && log.isScriptLog && log.size >= previous.scannedBytes;
   const start = canResume ? previous.scannedBytes : 0;
+  const native = gameLogsNative.commands();
+  if (native) {
+    if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(log.size) || log.size < start)
+      throw new Error("Game log size is outside the safe byte range");
+    const result = await native.gameLogCountErrors({
+      pathUnits: toUtf16Units(log.path),
+      start,
+      end: log.size,
+      priorState: canResume ? previous.resume : initialErrorCountState(),
+    });
+    const { errors, scannedBytes } = result;
+    const { errors: resumeErrors, linesSinceMatch } = result.resume;
+    if (
+      typeof errors !== "number" ||
+      !Number.isSafeInteger(errors) ||
+      typeof scannedBytes !== "number" ||
+      !Number.isSafeInteger(scannedBytes) ||
+      typeof resumeErrors !== "number" ||
+      !Number.isSafeInteger(resumeErrors) ||
+      typeof linesSinceMatch !== "number" ||
+      !Number.isSafeInteger(linesSinceMatch) ||
+      scannedBytes < start ||
+      scannedBytes > log.size ||
+      linesSinceMatch < 0 ||
+      linesSinceMatch > 7
+    )
+      throw new Error("Rust returned an invalid game log error count");
+    return {
+      errors,
+      resume: { errors: resumeErrors, linesSinceMatch },
+      size: log.size,
+      mtimeMs: log.mtimeMs,
+      scannedBytes,
+    };
+  }
+
   const buffer = await readRange(log.path, start, log.size);
   // Leave a partial last line for the next scan; a log that is not growing any more gets it counted in full.
   const lastNewline = buffer.lastIndexOf(0x0a);

@@ -1203,6 +1203,40 @@ export type FileToFileReference = {
 	packFileName: string,
 };
 
+export type GameLogCountErrorsArgs = {
+	/**  UTF-16 code units preserve Windows paths without transcoding through UTF-8. */
+	pathUnits: number[],
+	start: number | null,
+	end: number | null,
+	priorState: GameLogErrorCountState,
+};
+
+export type GameLogCountErrorsResult = {
+	/**  Includes a non-empty trailing partial line, like the Game Log tab's current count. */
+	errors: number | null,
+	/**  Count state only through the last complete line; the partial line is counted again when it completes. */
+	resume: GameLogErrorCountState,
+	/**  Absolute byte offset through the last complete line. */
+	scannedBytes: number | null,
+};
+
+export type GameLogErrorCountState = {
+	errors: number | null,
+	linesSinceMatch: number | null,
+};
+
+export type GameLogReadTailArgs = {
+	/**  UTF-16 code units preserve Windows paths without transcoding through UTF-8. */
+	pathUnits: number[],
+	offset: number | null,
+};
+
+export type GameLogReadTailResult = {
+	/**  One decoded chunk avoids serializing a JSON string for every line; TypeScript splits the final newlines. */
+	text: string,
+	offset: number | null,
+};
+
 export type GameProcessArgs = {
 	processName: string,
 	/**  Node's `process.platform`: `win32` runs `tasklist`/`taskkill`, `linux` runs `ps`/`pkill`. */
@@ -3226,6 +3260,8 @@ export const COMMAND_NAMES = [
   "esf_map",
   "esf_map_build",
   "esf_map_slot_templates",
+  "game_log_count_errors",
+  "game_log_read_tail",
   "global_search",
   "launch_find_game_processes",
   "launch_is_windows_process_running",
@@ -3323,6 +3359,8 @@ export interface Commands {
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
+  gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
+  gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
   launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
@@ -3440,6 +3478,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_build", JSON.stringify(args), requestId)) as EsfMapBuildResult,
   esfMapSlotTemplates: async (args, requestId) =>
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
+  gameLogCountErrors: async (args, requestId) =>
+    JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
+  gameLogReadTail: async (args, requestId) =>
+    JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   launchFindGameProcesses: async (args, requestId) =>

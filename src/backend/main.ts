@@ -6,6 +6,8 @@ import type { NativeBackendHandle } from "../native/loader";
 import { setCacheHandleBackend } from "./cacheHandles";
 
 const MAX_REQUEST_ID_LENGTH = 200;
+/** File paths and cache byte ranges for these commands are validated and supplied by main-process code only. */
+const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set(["game_log_read_tail", "game_log_count_errors"]);
 
 let backend: NativeBackendHandle | undefined;
 let knownNames: Set<string> | undefined;
@@ -65,7 +67,7 @@ export const handleBackendCommand = (
   argsJson: unknown,
   requestId: unknown,
 ): Promise<string> => {
-  if (typeof name !== "string" || !names.has(name)) {
+  if (typeof name !== "string" || !names.has(name) || MAIN_ONLY_COMMANDS.has(name)) {
     return Promise.reject(
       new Error(JSON.stringify({ code: "UNKNOWN_COMMAND", message: `Unknown backend command: ${String(name)}` })),
     );

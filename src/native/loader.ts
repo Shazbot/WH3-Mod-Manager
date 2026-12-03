@@ -42,6 +42,11 @@ export interface NativeBackendClass {
   ): NativeBackendHandle;
 }
 
+export interface NativeGameLogReadTailResult {
+  text: string;
+  offset: number;
+}
+
 /** Rust-owned read-only pack handle (M2). Mirrors `NativePackReader` in whmm-node. */
 export interface NativePackReaderHandle {
   readonly entryCount: number;
@@ -160,6 +165,8 @@ export interface NativeEsfRoundTrip {
 
 export interface NativeBinding {
   nativeVersion(): string;
+  /** Main-process-only async tail read. Bypasses the generic backend JSON result envelope. */
+  gameLogReadTail(pathUnits: number[], offset: number): Promise<NativeGameLogReadTailResult>;
   echoBuffer(buf: Buffer): Buffer;
   sleepTask(ms: number, token: NativeCancelToken): Promise<boolean>;
   panicForTest(): string;

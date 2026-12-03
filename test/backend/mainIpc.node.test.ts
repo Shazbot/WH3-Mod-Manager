@@ -16,7 +16,7 @@ import { handleBackendCommand, registerBackendIpc } from "../../src/backend/main
 import { resetNativeBindingForTests } from "../../src/native/loader";
 
 const env = process.env;
-const names = new Set(["native_status"]);
+const names = new Set(["native_status", "game_log_read_tail", "game_log_count_errors"]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;
 
@@ -29,6 +29,16 @@ describe("backendCommand validation", () => {
     expect(await code(handleBackendCommand(target, names, "native_status", { a: 1 }, undefined))).toBe("INVALID_ARGS");
     expect(await code(handleBackendCommand(target, names, "native_status", "{}", 7))).toBe("INVALID_ARGS");
     expect(await code(handleBackendCommand(target, names, "native_status", "{}", ""))).toBe("INVALID_ARGS");
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps Game Log file commands unavailable on the generic renderer transport", async () => {
+    expect(await code(handleBackendCommand(target, names, "game_log_read_tail", "{}", undefined))).toBe(
+      "UNKNOWN_COMMAND",
+    );
+    expect(await code(handleBackendCommand(target, names, "game_log_count_errors", "{}", undefined))).toBe(
+      "UNKNOWN_COMMAND",
+    );
     expect(target.command).not.toHaveBeenCalled();
   });
 
