@@ -655,8 +655,6 @@ if (process.argv[3] == "update") {
   const modTitle = process.argv.length > 8 && process.argv[8];
   const client = steamworks.init(Number(process.argv[2]));
 
-  fs.appendFileSync("sublog.txt", modTags.toString());
-
   console.log(id);
   console.log(path);
 
