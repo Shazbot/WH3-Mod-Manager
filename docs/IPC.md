@@ -106,6 +106,8 @@ Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and 
 - **S** `subscribeToMods`, `unsubscribeToMod`, `updateMod`, `uploadMod`, `forceModDownload`, `forceDownloadMods`, `forceResubscribeMods`, `repairOutdatedWorkshopMods`, `cancelWorkshopRepairAndResubscribeMods`, `openInSteam`, `createSteamCollection`, `importSteamCollection`
 - **E** `subscribedToMods`, `workshopUpdateCheck`, `importSteamCollectionResponse`
 
+Steam subscription timestamps are read by main while building Workshop mods. When the addon is loaded, main uses the Rust `steam_workshop_read_subscriptions` backend command; Steam path resolution and logging stay in main, and the Node VDF/filesystem reader remains the addon-off path. The file-read command is excluded from generic renderer `backendCommand` access; this adds no renderer IPC channel.
+
 ### Game launch, Workshop staging, optimizer, visual asset check
 
 - **I** `getWorkshopModStagingInfo`, `clearWorkshopModStaging`, `getWorkshopOptimizerCacheInfo`, `getWorkshopOptimizerBackgroundStatus`, `clearWorkshopOptimizerCache`, `getWorkshopOptimizerRunReport`, `openWorkshopOptimizerReport`, `startVisualAssetCheck`§, `getVisualAssetCheckState`§, `openVisualAssetCheckReport`§, `showVisualAssetCheckReportInFolder`§, `saveVisualAssetCheckReport`§

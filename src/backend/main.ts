@@ -7,7 +7,11 @@ import { setCacheHandleBackend } from "./cacheHandles";
 
 const MAX_REQUEST_ID_LENGTH = 200;
 /** File paths and cache byte ranges for these commands are validated and supplied by main-process code only. */
-const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set(["game_log_read_tail", "game_log_count_errors"]);
+const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
+  "game_log_read_tail",
+  "game_log_count_errors",
+  "steam_workshop_read_subscriptions",
+]);
 
 let backend: NativeBackendHandle | undefined;
 let knownNames: Set<string> | undefined;

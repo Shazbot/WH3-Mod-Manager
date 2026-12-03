@@ -1,0 +1,27 @@
+[
+	{
+		"name": "numeric object order, coercions, duplicate ids and invalid timestamps",
+		"contents": "\"subscribedfiles\"\n{\n\t\"10\"\n\t{\n\t\t\"publishedfileid\" \"10\"\n\t\t\"time_subscribed\" \"9\"\n\t}\n\t\"2\"\n\t{\n\t\t\"publishedfileid\" \"2\"\n\t\t\"time_subscribed\" \"1\"\n\t}\n\t\"alpha\"\n\t{\n\t\t\"publishedfileid\" 3\n\t\t\"time_subscribed\" true\n\t}\n\t\"last\"\n\t{\n\t\t\"publishedfileid\" \"2\"\n\t\t\"time_subscribed\" 6\n\t}\n\t\"infinite\"\n\t{\n\t\t\"publishedfileid\" \"4\"\n\t\t\"time_subscribed\" \"Infinity\"\n\t}\n}\n",
+		"expected": [["2", 6], ["10", 9], ["3", 1]]
+	},
+	{
+		"name": "duplicate VDF properties keep the final value",
+		"contents": "\"subscribedfiles\"\n{\n\t\"0\"\n\t{\n\t\t\"publishedfileid\" \"1\"\n\t\t\"publishedfileid\" \"2\"\n\t\t\"time_subscribed\" 4\n\t}\n}\n",
+		"expected": [["2", 4]]
+	},
+	{
+		"name": "backslash escapes remain literal",
+		"contents": "\"subscribedfiles\"\n{\n\t\"0\"\n\t{\n\t\t\"publishedfileid\" \"1\\\\2\"\n\t\t\"time_subscribed\" 4\n\t}\n}\n",
+		"expected": []
+	},
+	{
+		"name": "root key casing and invalid VDF",
+		"contents": "\"SubscribedFiles\"\n{\n\t\"0\"\n\t{\n\t\t\"publishedfileid\" \"5\"\n\t\t\"time_subscribed\" 2\n\t}\n}\n",
+		"expected": []
+	},
+	{
+		"name": "malformed VDF",
+		"contents": "not vdf",
+		"expected": []
+	}
+]

@@ -1,6 +1,8 @@
 //! Steam discovery file parsing. The TypeScript layer still chooses among paths;
 //! this module owns the VDF/ACF text reads and their value semantics.
 
+use std::collections::HashMap;
+
 #[derive(Clone, Debug, PartialEq)]
 enum Value {
     Object(Vec<(String, Value)>),
@@ -262,6 +264,112 @@ fn parse_vdf(contents: &str) -> Result<Value, String> {
     ))
 }
 
+/// Steam's `loginusers.vdf` preference as the Node reader sees it: first `users` entry in JavaScript property order
+/// whose `MostRecent` stringifies to `"1"`, then accept the key only if it is decimal digits.
+pub fn most_recent_login_user(contents: &str) -> Option<String> {
+    let parsed = parse_vdf(contents).ok()?;
+    let Value::Object(users) = parsed.get("users")? else {
+        return None;
+    };
+    for (key, user) in js_object_values(users) {
+        let Value::Object(properties) = user else {
+            continue;
+        };
+        let Some(value) = properties
+            .iter()
+            .find(|(name, _)| name == "MostRecent")
+            .map(|(_, value)| value)
+        else {
+            continue;
+        };
+        if js_string(value) == "1" {
+            return key
+                .chars()
+                .all(|c| c.is_ascii_digit())
+                .then(|| key.to_owned());
+        }
+    }
+    None
+}
+
+/// Parses the per-app Workshop VDF into its ordered, usable records. Seconds stay finite here because JSON cannot
+/// represent Infinity; the caller applies the original JavaScript `* 1000` after deserialization.
+pub fn workshop_subscription_seconds(contents: &str) -> Vec<(String, f64)> {
+    let Ok(parsed) = parse_vdf(contents) else {
+        return Vec::new();
+    };
+    let Some(Value::Object(subscribed_files)) = parsed.get("subscribedfiles") else {
+        return Vec::new();
+    };
+    let mut result: Vec<(String, f64)> = Vec::new();
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    for (_, value) in js_object_values(subscribed_files) {
+        if !matches!(value, Value::Object(_)) {
+            continue;
+        }
+        let workshop_id = match value.get("publishedfileid") {
+            None | Some(Value::Null | Value::Undefined) => String::new(),
+            Some(value) => js_string(value),
+        };
+        if workshop_id.is_empty() || !workshop_id.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let seconds = value
+            .get("time_subscribed")
+            .and_then(js_number)
+            .unwrap_or(f64::NAN);
+        if seconds.is_finite() && seconds > 0.0 {
+            if let Some(position) = positions.get(&workshop_id).copied() {
+                result[position].1 = seconds;
+            } else {
+                positions.insert(workshop_id.clone(), result.len());
+                result.push((workshop_id, seconds));
+            }
+        }
+    }
+    result
+}
+
+/// Enumerates object entries like JavaScript: canonical array-index keys ascending, then other keys in insertion order.
+fn js_object_values(entries: &[(String, Value)]) -> Vec<(&str, &Value)> {
+    let mut indexed = Vec::new();
+    let mut other = Vec::new();
+    for (position, (key, value)) in entries.iter().enumerate() {
+        if let Some(index) = is_js_array_index(key) {
+            indexed.push((index, position, key.as_str(), value));
+        } else {
+            other.push((position, key.as_str(), value));
+        }
+    }
+    indexed.sort_by_key(|(index, _, _, _)| *index);
+    indexed
+        .into_iter()
+        .map(|(_, _, key, value)| (key, value))
+        .chain(other.into_iter().map(|(_, key, value)| (key, value)))
+        .collect()
+}
+
+fn js_string(value: &Value) -> String {
+    match value {
+        Value::Object(_) => "[object Object]".to_owned(),
+        Value::String(value) => value.clone(),
+        Value::Number(value) => crate::js::number_to_string(*value),
+        Value::Bool(value) => value.to_string(),
+        Value::Null => "null".to_owned(),
+        Value::Undefined => "undefined".to_owned(),
+    }
+}
+
+fn js_number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Object(_) | Value::Undefined => None,
+        Value::String(value) => parse_js_number(value),
+        Value::Number(value) => Some(*value),
+        Value::Bool(value) => Some(if *value { 1.0 } else { 0.0 }),
+        Value::Null => Some(0.0),
+    }
+}
+
 impl Frame {
     fn entries_get(&self, key: &str) -> Option<&Value> {
         self.entries
@@ -489,6 +597,49 @@ mod tests {
                 serde_json::from_str(&parse_last_updated(&input).unwrap()).unwrap();
             let expected: serde_json::Value = serde_json::from_str(expected).unwrap();
             assert_eq!(got, expected, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn workshop_vdf_selection_and_values_match_javascript_property_order() {
+        let login = r#""users"
+{
+  "other"
+  {
+    "MostRecent" "1"
+  }
+  "10"
+  {
+    "MostRecent" "1"
+  }
+  "2"
+  {
+    "MostRecent" "1"
+  }
+  "01"
+  {
+    "MostRecent" "1"
+  }
+}
+"#;
+        assert_eq!(most_recent_login_user(login).as_deref(), Some("2"));
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            contents: String,
+            expected: Vec<(String, f64)>,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../../test/fixtures/steamWorkshop/subscriptionCases.json"
+        ))
+        .unwrap();
+        for case in cases {
+            assert_eq!(
+                workshop_subscription_seconds(&case.contents),
+                case.expected,
+                "{}",
+                case.name
+            );
         }
     }
 }

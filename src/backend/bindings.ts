@@ -2041,6 +2041,19 @@ export type SteamPathResult = {
 	pathUnits: number[] | null,
 };
 
+export type SteamWorkshopSubscriptionsArgs = {
+	/**  Full Steam install path selected by the main process. UTF-16 keeps Windows path units intact. */
+	steamInstallPathUnits: number[],
+	/**  Numeric Steam app id, e.g. `S2_APP_ID`. */
+	appId: string,
+};
+
+export type SteamWorkshopSubscriptionsResult = {
+	userIds: string[],
+	subscriptions: WorkshopSubscriptionSeconds[],
+	diagnostics: WorkshopSubscriptionDiagnostic[],
+};
+
 export type SubtypeAndSet = {
 	key: string,
 	agentSubtype: string,
@@ -3175,6 +3188,18 @@ export type WindowsProcessRunning = {
 	running: boolean | null,
 };
 
+export type WorkshopSubscriptionDiagnostic = {
+	path: string,
+	code: string | null,
+	message: string,
+};
+
+export type WorkshopSubscriptionSeconds = {
+	workshopId: string,
+	/**  Finite seconds; TypeScript multiplies by 1000 to preserve JS overflow behavior. */
+	subscribedSeconds: number | null,
+};
+
 export type WriteCopyPackArgs = {
 	sourcePathUnits: number[],
 	targetPathUnits: number[],
@@ -3302,6 +3327,7 @@ export const COMMAND_NAMES = [
   "steam_last_updated",
   "steam_library_folders",
   "steam_manifest_exists",
+  "steam_workshop_read_subscriptions",
   "tech_build",
   "tech_catalog",
   "tech_node_sets",
@@ -3401,6 +3427,7 @@ export interface Commands {
   steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
   steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
   steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
+  steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
   techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
@@ -3562,6 +3589,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
   steamManifestExists: async (args, requestId) =>
     JSON.parse(await transport("steam_manifest_exists", JSON.stringify(args), requestId)) as boolean,
+  steamWorkshopReadSubscriptions: async (args, requestId) =>
+    JSON.parse(await transport("steam_workshop_read_subscriptions", JSON.stringify(args), requestId)) as SteamWorkshopSubscriptionsResult,
   techBuild: async (args, requestId) =>
     JSON.parse(await transport("tech_build", JSON.stringify(args), requestId)) as TechBuildResult,
   techCatalog: async (args, requestId) =>

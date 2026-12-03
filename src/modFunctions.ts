@@ -15,6 +15,7 @@ import { findSteamAppLocationForMain, getLastUpdatedFromMain, getSteamInstallPat
 import { createMainCommands } from "./backend/main";
 import { getNativeBinding } from "./native/loader";
 import type { ModScanArgs, ModScanRecord } from "./backend/bindings";
+import { readSteamWorkshopSubscriptions, steamWorkshopNative } from "./utility/steamWorkshopNative";
 
 const wh3mmWorkshopId = "2845454582";
 
@@ -385,6 +386,25 @@ const getWorkshopSubscriptionTimes = async (
   const appLocation = process.platform === "win32" ? undefined : await findSteamAppLocationForMain(gameToSteamId[game]);
   const steamInstallPath = appLocation?.steamInstallPath ?? (await getSteamInstallPath());
   if (!steamInstallPath) return new Map();
+
+  const native = steamWorkshopNative.commands();
+  if (native) {
+    const result = await readSteamWorkshopSubscriptions(native, steamInstallPath, gameToSteamId[game]);
+    for (const diagnostic of result.diagnostics) {
+      log(
+        `Unable to read Steam Workshop subscriptions at ${diagnostic.path}: ` +
+          `${diagnostic.code ? `${diagnostic.code}: ` : ""}${diagnostic.message}`,
+      );
+    }
+    return new Map(
+      result.subscriptions.map(({ workshopId, subscribedSeconds }) => {
+        if (subscribedSeconds === null || !Number.isFinite(subscribedSeconds)) {
+          throw new Error("Rust returned a non-finite Steam Workshop subscription timestamp");
+        }
+        return [workshopId, subscribedSeconds * 1000];
+      }),
+    );
+  }
 
   const subscriptionTimes = new Map<string, number>();
   for (const userId of await getSteamUserIds(steamInstallPath)) {

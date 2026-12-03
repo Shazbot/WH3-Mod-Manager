@@ -16,7 +16,12 @@ import { handleBackendCommand, registerBackendIpc } from "../../src/backend/main
 import { resetNativeBindingForTests } from "../../src/native/loader";
 
 const env = process.env;
-const names = new Set(["native_status", "game_log_read_tail", "game_log_count_errors"]);
+const names = new Set([
+  "native_status",
+  "game_log_read_tail",
+  "game_log_count_errors",
+  "steam_workshop_read_subscriptions",
+]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;
 
@@ -37,6 +42,13 @@ describe("backendCommand validation", () => {
       "UNKNOWN_COMMAND",
     );
     expect(await code(handleBackendCommand(target, names, "game_log_count_errors", "{}", undefined))).toBe(
+      "UNKNOWN_COMMAND",
+    );
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps Steam Workshop subscription file reads main-only", async () => {
+    expect(await code(handleBackendCommand(target, names, "steam_workshop_read_subscriptions", "{}", undefined))).toBe(
       "UNKNOWN_COMMAND",
     );
     expect(target.command).not.toHaveBeenCalled();

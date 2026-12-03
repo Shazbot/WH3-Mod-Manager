@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
+import cases from "./fixtures/steamWorkshop/subscriptionCases.json";
 
 import { parseWorkshopSubscriptionTimes } from "../src/workshopSubscriptions";
 
 describe("Steam Workshop subscription metadata", () => {
+  it("matches the shared ordered parser cases", () => {
+    for (const testCase of cases) {
+      expect([...parseWorkshopSubscriptionTimes(testCase.contents)]).toEqual(
+        testCase.expected.map(([id, seconds]) => [id, seconds * 1000]),
+      );
+    }
+  });
+
   it("reads the per-item subscription timestamps from Steam's VDF", () => {
     const subscriptions = parseWorkshopSubscriptionTimes(`
       "subscribedfiles"
