@@ -447,10 +447,7 @@ const statsFromNative = (metadata: WorkshopStagingMetadata): WorkshopStagingStat
   ...(metadata.linkTargetUnits ? { linkTarget: String.fromCharCode(...metadata.linkTargetUnits) } : {}),
 });
 
-const inspectStagingPath = async (
-  path: string,
-  followLinks: boolean,
-): Promise<WorkshopStagingStats | undefined> => {
+const inspectStagingPath = async (path: string, followLinks: boolean): Promise<WorkshopStagingStats | undefined> => {
   const native = await inspectWorkshopStagingPath(path, followLinks);
   if (native) return native.exists ? statsFromNative(native) : undefined;
   try {
@@ -567,9 +564,7 @@ const hasCorrectSymbolicLinkTarget = async (
 ) => {
   if (!stats.isSymbolicLink()) return false;
   try {
-    const target = stats.native
-      ? stats.linkTarget
-      : await fs.promises.readlink(destinationPath);
+    const target = stats.native ? stats.linkTarget : await fs.promises.readlink(destinationPath);
     if (target === undefined) return false;
     return (
       comparablePath(nodePath.resolve(nodePath.dirname(destinationPath), target), platform) ===
@@ -1140,11 +1135,7 @@ export const placeCachedPack = async (
 };
 
 const createSymlinkAtomically = async (entry: WorkshopStagingPlanEntry, signal?: AbortSignal) => {
-  const native = await createWorkshopStagingSymlink(
-    nodePath.resolve(entry.sourcePath),
-    entry.destinationPath,
-    signal,
-  );
+  const native = await createWorkshopStagingSymlink(nodePath.resolve(entry.sourcePath), entry.destinationPath, signal);
   if (native !== undefined) return;
   const temporaryPath = nodePath.join(
     nodePath.dirname(entry.destinationPath),

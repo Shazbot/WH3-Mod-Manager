@@ -59,8 +59,8 @@ export const inspectWorkshopStagingPath = (path: string, followLinks: boolean) =
   withCommand((commands) => commands.workshopStagingInspect({ pathUnits: pathUnits(path), followLinks }));
 
 export const listWorkshopStagingEntries = (path: string, managedPacksOnly = false) =>
-  withCommand(async (commands) =>
-    (await commands.workshopStagingList({ pathUnits: pathUnits(path), managedPacksOnly })).names,
+  withCommand(
+    async (commands) => (await commands.workshopStagingList({ pathUnits: pathUnits(path), managedPacksOnly })).names,
   );
 
 export const readWorkshopStagingText = (path: string) =>
@@ -105,7 +105,9 @@ const reportCopyProgress = (
 ): { unsubscribe: () => void; delivered: () => number; finish: () => void } => {
   let latest = 0;
   let finished = false;
-  const finish = () => { finished = true; };
+  const finish = () => {
+    finished = true;
+  };
   const unsubscribe = subscribeBackendEvents((name, payloadJson) => {
     if (finished || name !== "workshop_staging_copy_progress") return;
     let progress: WorkshopStagingCopyProgress;
@@ -114,7 +116,12 @@ const reportCopyProgress = (
     } catch {
       return;
     }
-    if (progress.requestId !== requestId || typeof progress.bytesCopied !== "number" || !Number.isFinite(progress.bytesCopied)) return;
+    if (
+      progress.requestId !== requestId ||
+      typeof progress.bytesCopied !== "number" ||
+      !Number.isFinite(progress.bytesCopied)
+    )
+      return;
     latest = Math.max(latest, progress.bytesCopied);
     try {
       onBytesCopied?.(latest);
@@ -148,7 +155,12 @@ const runCancellable = async <T>(
     if (signal?.aborted) cancel();
     const result = await pending;
     const completedBytes = onCompleted?.(result);
-    if (!canceled && !signal?.aborted && completedBytes !== undefined && completedBytes > (progress?.delivered() ?? 0)) {
+    if (
+      !canceled &&
+      !signal?.aborted &&
+      completedBytes !== undefined &&
+      completedBytes > (progress?.delivered() ?? 0)
+    ) {
       try {
         onBytesCopied?.(completedBytes);
       } catch {
@@ -216,15 +228,11 @@ export const placeWorkshopStagingCachedPack = (
       }
       return result as WorkshopStagingPlaceResult & { method: "copy" | "hard link" };
     },
-    (result) => (result.method === "copy" ? result.bytesCopied ?? undefined : undefined),
+    (result) => (result.method === "copy" ? (result.bytesCopied ?? undefined) : undefined),
     onBytesCopied,
   );
 
-export const createWorkshopStagingSymlink = (
-  sourcePath: string,
-  destinationPath: string,
-  signal?: AbortSignal,
-) =>
+export const createWorkshopStagingSymlink = (sourcePath: string, destinationPath: string, signal?: AbortSignal) =>
   runCancellable(signal, async (commands, requestId) => {
     await commands.workshopStagingCreateSymlink(
       { sourcePathUnits: pathUnits(sourcePath), destinationPathUnits: pathUnits(destinationPath) },

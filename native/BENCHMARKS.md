@@ -534,11 +534,11 @@ Not measured: cold disk, a Workshop folder without a pack, custom folders, Rome 
 
 Paired Windows runs compared the release addon with the Node staging path from `0b385851`. The 300 MiB copy fixtures matched in SHA-256, mtime, and normalized manifest contents. The cold source was prepared with unbuffered I/O, and the warm source was read before timing. The 400-mod runs reused all staged outputs.
 
-| Workload | Pairs | Node median | Rust median | Median paired Rust minus Node |
-| --- | ---: | ---: | ---: | ---: |
-| Cold copy | 8 | 1,284 ms | 1,298 ms | +2 ms |
-| Warm copy | 8 | 2,532 ms | 1,752 ms | −522 ms |
-| Unchanged plan | 16 | 86 ms | 141 ms | +50 ms |
-| Unchanged staging with checkpoints | 16 | 20.27 s | 29.82 s | +9.77 s |
+| Workload                           | Pairs | Node median | Rust median | Median paired Rust minus Node |
+| ---------------------------------- | ----: | ----------: | ----------: | ----------------------------: |
+| Cold copy                          |     8 |    1,284 ms |    1,298 ms |                         +2 ms |
+| Warm copy                          |     8 |    2,532 ms |    1,752 ms |                       −522 ms |
+| Unchanged plan                     |    16 |       86 ms |      141 ms |                        +50 ms |
+| Unchanged staging with checkpoints |    16 |     20.27 s |     29.82 s |                       +9.77 s |
 
 Rust took longer in every unchanged pair. The user accepted the regression and approved continuing to S6-4.

@@ -1,3 +1,5 @@
+import nodePath from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { WorkshopStagingCommands } from "../src/utility/workshopStagingNative";
@@ -29,7 +31,10 @@ describe("Workshop staging native adapter", () => {
     await expect(createWorkshopStagingDirectory("relative/staging")).resolves.toBe(true);
 
     const expectedUnits = (value: string) => Array.from(value, (character) => character.charCodeAt(0));
-    expect(write).toHaveBeenCalledWith({ pathUnits: expectedUnits(nodePath.resolve("relative/manifest.json")), contents: "{}\n" });
+    expect(write).toHaveBeenCalledWith({
+      pathUnits: expectedUnits(nodePath.resolve("relative/manifest.json")),
+      contents: "{}\n",
+    });
     expect(createDirectory).toHaveBeenCalledWith({ pathUnits: expectedUnits(nodePath.resolve("relative/staging")) });
   });
 
@@ -44,4 +49,3 @@ describe("Workshop staging native adapter", () => {
     expect(inspect).toHaveBeenCalledTimes(1);
   });
 });
-import nodePath from "node:path";

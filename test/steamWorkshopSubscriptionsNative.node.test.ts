@@ -38,11 +38,15 @@ const nodeRead = async (steamRoot: string, appId: string) => {
       return String((value as Record<string, unknown>).MostRecent) === "1";
     })?.[0];
     if (selected && /^\d+$/.test(selected)) ids.push(selected);
-  } catch {}
+  } catch {
+    // The Node reader tolerates missing or unreadable Steam directories and login metadata.
+  }
   try {
     const entries = await fs.promises.readdir(path.join(steamRoot, "userdata"), { withFileTypes: true });
     ids.push(...entries.filter((entry) => entry.isDirectory() && /^\d+$/.test(entry.name)).map((entry) => entry.name));
-  } catch {}
+  } catch {
+    // The Node reader tolerates missing or unreadable Steam directories and login metadata.
+  }
   const uniqueIds = [...new Set(ids)];
   const subscriptions = new Map<string, number>();
   const diagnostics: { path: string; code?: string }[] = [];
@@ -93,7 +97,12 @@ describe.skipIf(!binding)("Steam Workshop subscription addon parity", () => {
     });
     expect(actual.userIds).toEqual(expected.userIds);
     expect(
-      new Map(actual.subscriptions.map(({ workshopId, subscribedSeconds }) => [workshopId, subscribedSeconds * 1000])),
+      new Map(
+        actual.subscriptions.map(({ workshopId, subscribedSeconds }) => {
+          if (subscribedSeconds === null) throw new Error("Missing subscription timestamp");
+          return [workshopId, subscribedSeconds * 1000];
+        }),
+      ),
     ).toEqual(expected.subscriptions);
     expect(actual.subscriptions.map(({ workshopId }) => workshopId)).toEqual([...expected.subscriptions.keys()]);
     expect(actual.diagnostics.map(({ path: file, code }) => ({ path: file, code }))).toEqual(expected.diagnostics);
@@ -106,7 +115,7 @@ describe.skipIf(!binding)("Steam Workshop subscription addon parity", () => {
     expect(steamWorkshopNative.commands()).toBeUndefined();
     for (const testCase of cases) {
       expect([...parseWorkshopSubscriptionTimes(testCase.contents)]).toEqual(
-        testCase.expected.map(([id, seconds]) => [id, seconds * 1000]),
+        testCase.expected.map(([id, seconds]) => [id, Number(seconds) * 1000]),
       );
     }
   });

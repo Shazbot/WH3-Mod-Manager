@@ -1143,3 +1143,9 @@ These commands are main-only and excluded from generic renderer `backendCommand`
 The build copies the release executable to `native/whmm-steam-pkg/whmm-steam.exe` (a gitignored build artifact). Webpack copies it beside the existing vendored SDK DLL at `.webpack/steamworks/dist/win64/whmm-steam.exe`, which preserves the same relative lookup in development and packaged app resources. The build verifier checks every imported Steam API name against exports in the vendored DLL and prints both hashes; SDK hash differences are reported while compatibility is checked by imported/exported symbol names.
 
 The fake protocol tests use synthetic child processes and never initialize Steam. Rust fake goldens compare decoded JSON values, message order, timings and exit behavior; they do not assert raw JSON byte serialization or object key order against Node. A live Steam smoke check remains manual: with a logged-in Steam client, verify `getSubscribedIds` and `checkState` for a known item.
+
+## Pre-Tauri follow-ups after S6
+
+- Port the remaining Steam HTTP calls in `resolveLegacyPackName`, `getSteamCollectionName`, and `importSteamCollection`.
+- Move the Workshop optimizer's WH3AssetHost runner, the TypeScript staging orchestration, and the synchronous path helpers in `src/steamPaths.ts`. Staging still gets free-space information from Node's `statfs`.
+- Resolve the earlier synchronous `removeDataLinkPointingAt` path and native patch helper launch in `src/nativePatches/launch.ts`. Cover the remaining Node-only `writeCopyPack` inputs and review the Windows `SW_HIDE` and Linux `setsid` launch differences.

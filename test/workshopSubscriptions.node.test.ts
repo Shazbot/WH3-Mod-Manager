@@ -7,7 +7,7 @@ describe("Steam Workshop subscription metadata", () => {
   it("matches the shared ordered parser cases", () => {
     for (const testCase of cases) {
       expect([...parseWorkshopSubscriptionTimes(testCase.contents)]).toEqual(
-        testCase.expected.map(([id, seconds]) => [id, seconds * 1000]),
+        testCase.expected.map(([id, seconds]) => [id, Number(seconds) * 1000]),
       );
     }
   });
