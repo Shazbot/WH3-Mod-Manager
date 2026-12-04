@@ -94,6 +94,46 @@ fn count_digits(bytes: &[u8], index: &mut usize) -> usize {
     *index - start
 }
 
+/// `parseFloat(text)`: leading JS whitespace skipped, then the longest prefix that is a decimal literal (or
+/// `Infinity`); NaN when there is none. `0x10` is 0 and `1e` is 1.
+pub fn parse_float(text: &str) -> f64 {
+    let text = text.trim_start_matches(is_trim_char);
+    let (negative, unsigned) = match text.as_bytes().first() {
+        Some(b'+') => (false, &text[1..]),
+        Some(b'-') => (true, &text[1..]),
+        _ => (false, text),
+    };
+    let sign = |value: f64| if negative { -value } else { value };
+    if unsigned.starts_with("Infinity") {
+        return sign(f64::INFINITY);
+    }
+    let bytes = unsigned.as_bytes();
+    let mut index = 0;
+    let int_digits = count_digits(bytes, &mut index);
+    let mut frac_digits = 0;
+    if index < bytes.len() && bytes[index] == b'.' {
+        let mut after = index + 1;
+        frac_digits = count_digits(bytes, &mut after);
+        if int_digits > 0 || frac_digits > 0 {
+            index = after;
+        }
+    }
+    if int_digits == 0 && frac_digits == 0 {
+        return f64::NAN;
+    }
+    // An exponent only counts with at least one digit.
+    if index < bytes.len() && (bytes[index] == b'e' || bytes[index] == b'E') {
+        let mut after = index + 1;
+        if after < bytes.len() && (bytes[after] == b'+' || bytes[after] == b'-') {
+            after += 1;
+        }
+        if count_digits(bytes, &mut after) > 0 {
+            index = after;
+        }
+    }
+    sign(unsigned[..index].parse::<f64>().unwrap_or(f64::NAN))
+}
+
 /// `Number(value)` for a JSON value; `None` is `undefined` (NaN).
 pub fn to_number(value: Option<&Json>) -> f64 {
     match value {
@@ -208,6 +248,33 @@ mod tests {
             }
         }
         assert!(string_to_number("-0").is_sign_negative() && string_to_number("-0") == 0.0);
+    }
+
+    #[test]
+    fn parse_float_edge_cases() {
+        let cases: &[(&str, f64)] = &[
+            ("1e3", 1000.0),
+            (" 12 ", 12.0),
+            ("12px", 12.0),
+            ("0x10", 0.0),
+            ("1.", 1.0),
+            (".5", 0.5),
+            ("-.5e-1", -0.05),
+            ("1e", 1.0),
+            ("1e+", 1.0),
+            ("3.14.15", 3.14),
+            ("1_000", 1.0),
+            ("Infinity", f64::INFINITY),
+            ("-Infinityx", f64::NEG_INFINITY),
+            ("\u{a0}\n7", 7.0),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(parse_float(text), *expected, "{text:?}");
+        }
+        for text in ["", "  ", "abc", ".", "-", "e5", "infinity", "+-1", "--1"] {
+            assert!(parse_float(text).is_nan(), "{text:?}");
+        }
+        assert!(parse_float("-0").is_sign_negative() && parse_float("-0") == 0.0);
     }
 
     #[test]

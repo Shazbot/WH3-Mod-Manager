@@ -40,6 +40,11 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "columnselection",
     "columnselectiondropdown",
     "groupbycolumns",
+    "textsurround",
+    "appendtext",
+    "textjoin",
+    "groupedcolumnstotext",
+    "removetables",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -62,7 +67,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 
 impl NodeActions<FlowData> for EngineNodes {
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{sources, tables};
+        use crate::nodes::{sources, tables, text};
         Ok(match call.node_type {
             "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
             "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
@@ -74,6 +79,11 @@ impl NodeActions<FlowData> for EngineNodes {
             "columnselection" => tables::column_selection_node(&mut call),
             "columnselectiondropdown" => tables::column_selection_dropdown_node(&mut call),
             "groupbycolumns" => tables::group_by_columns_node(&mut call),
+            "textsurround" => text::text_surround(&call),
+            "appendtext" => text::append_text(&call),
+            "textjoin" => text::text_join(&call),
+            "groupedcolumnstotext" => text::grouped_columns_to_text(&call),
+            "removetables" => text::remove_tables(&mut call),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }

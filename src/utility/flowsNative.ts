@@ -61,6 +61,11 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "columnselection",
   "columnselectiondropdown",
   "groupbycolumns",
+  "textsurround",
+  "appendtext",
+  "textjoin",
+  "groupedcolumnstotext",
+  "removetables",
 ]);
 
 /**

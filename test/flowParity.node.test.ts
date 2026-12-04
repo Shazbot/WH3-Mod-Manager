@@ -187,6 +187,11 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
         "columnselectiondropdown",
         "groupbycolumns",
         "conditionalbranch",
+        "textsurround",
+        "appendtext",
+        "textjoin",
+        "groupedcolumnstotext",
+        "removetables",
       ]) {
         expect([...compared.types], type).toContain(type);
       }

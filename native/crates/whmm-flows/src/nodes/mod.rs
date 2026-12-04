@@ -4,6 +4,7 @@ use crate::json::{Json, JsonObject};
 
 pub mod sources;
 pub mod tables;
+pub mod text;
 
 /// `getNodeConfig`: the config as it is when the request carries one (even `null`), else the text parsed as JSON
 /// (`None` for empty or unparsable text).
