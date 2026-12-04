@@ -1146,6 +1146,6 @@ The fake protocol tests use synthetic child processes and never initialize Steam
 
 ## Pre-Tauri follow-ups after S6
 
-- Port the remaining Steam HTTP calls in `resolveLegacyPackName`, `getSteamCollectionName`, and `importSteamCollection`.
+- Port the remaining Steam HTTP calls in `resolveLegacyPackName`, `getSteamCollectionName`, and `importSteamCollection`. Port the GitHub update checks as well.
 - Move the Workshop optimizer's WH3AssetHost runner, the TypeScript staging orchestration, and the synchronous path helpers in `src/steamPaths.ts`. Staging still gets free-space information from Node's `statfs`.
 - Resolve the earlier synchronous `removeDataLinkPointingAt` path and native patch helper launch in `src/nativePatches/launch.ts`. Cover the remaining Node-only `writeCopyPack` inputs and review the Windows `SW_HIDE` and Linux `setsid` launch differences.
