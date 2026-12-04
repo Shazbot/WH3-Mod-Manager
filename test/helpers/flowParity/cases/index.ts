@@ -4,6 +4,7 @@ import { saveChangesCases } from "./savechanges";
 import { smokeCases } from "./smoke";
 import { executorCases } from "./executor";
 import { generateCases } from "./generate";
+import { generateMoreCases } from "./generatemore";
 import { packOpCases } from "./packops";
 import { launchCases } from "./launch";
 import { sourceCases } from "./sources";
@@ -35,6 +36,7 @@ export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
     ...(await aliasingCases()),
     ...(await saveChangesCases()),
     ...(await writerStepTwoCases()),
+    ...(await generateMoreCases()),
   ];
   const names = new Set<string>();
   for (const fixture of fixtures) {

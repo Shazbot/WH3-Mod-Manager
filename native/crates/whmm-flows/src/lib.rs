@@ -69,6 +69,10 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "customrowsinput",
     "readtsvfrompack",
     "editloctext",
+    "generaterows",
+    "generaterowsschema",
+    "addnewcolumn",
+    "getcountercolumn",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -92,7 +96,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 impl NodeActions<FlowData> for EngineNodes {
 
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{custom, filters, numeric, sources, tableops, tables, text, writers};
+        use crate::nodes::{custom, filters, generate, numeric, sources, tableops, tables, text, writers};
         // A node body that throws is caught by `executeNode`: the node fails with the message (and keeps its taint).
         let throwing = |outcome: Result<NodeResult<FlowData>, String>| outcome.unwrap_or_else(NodeResult::failure);
         Ok(match call.node_type {
@@ -131,6 +135,9 @@ impl NodeActions<FlowData> for EngineNodes {
             "customrowsinput" => throwing(custom::custom_rows_input(&call)),
             "readtsvfrompack" => throwing(custom::read_tsv_from_pack(ctx, &call)),
             "editloctext" => throwing(custom::edit_loc_text(&mut call)),
+            "generaterows" | "generaterowsschema" => throwing(generate::generate_rows(ctx, &mut call)),
+            "addnewcolumn" => throwing(generate::add_new_column(&mut call)),
+            "getcountercolumn" => throwing(generate::get_counter_column(ctx, &mut call)),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }

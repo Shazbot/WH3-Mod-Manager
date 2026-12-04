@@ -1,6 +1,10 @@
 {
   "algorithm": "sha256",
   "files": {
+    "add-column-extras/golden.json": "7ce500855cdad20828ad19513c72b39179e0c5d86a0c0d845cbc0c66303d79fd",
+    "add-column-extras/graph.json": "2cf9f42b22e68f28730441fc103853bdd147fd8551d46d928e564692d5a94489",
+    "add-column-extras/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
+    "add-column-extras/packs/override_mod.pack": "f6f016554bc783d2594762fc9295fa0b7699989e2f9fcb83b6d726f39273c7af",
     "alias-branches-same-table/golden.json": "cbfc8cc97a64bf0a9d83ef95b049a28aea5bf01b6c9758b2098b4e04813e7a65",
     "alias-branches-same-table/graph.json": "dcd3583266503e4fe0aa359b24d45866866ee3c8c28b5f0dfc103eea48040c15",
     "alias-branches-same-table/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
@@ -81,6 +85,10 @@
     "generate-rows-schema/graph.json": "331b5dc2661c6b5ad174af01a03ca847ad7da51fcad84383dab2404ac527c0ba",
     "generate-rows-schema/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
     "generate-rows-schema/packs/override_mod.pack": "f6f016554bc783d2594762fc9295fa0b7699989e2f9fcb83b6d726f39273c7af",
+    "generate-types-and-chains/golden.json": "65b48dc8c4c6c27975eeca030c7237af1cfa50acab86f46f07ea5e748bdb0c13",
+    "generate-types-and-chains/graph.json": "ed44d286b9c44677a072aeca6c26291218e56a282f14a545d44bb013cd39a751",
+    "generate-types-and-chains/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
+    "generate-types-and-chains/packs/override_mod.pack": "f6f016554bc783d2594762fc9295fa0b7699989e2f9fcb83b6d726f39273c7af",
     "launch-clear-failure/golden.json": "428e72527387ba72061563960fbb971d5f0473fa405f18a0d2aac93dafb4ffac",
     "launch-clear-failure/graph.json": "70c81a3cb5dc2d1b7fb2318ccb2a868a08fdb371622bc84d355e70f2164f2542",
     "launch-clear-failure/packs/clear_mod.pack": "50b365e8f5364dd10bdd37cb70486c3b8451432f9acbffd2ac7ac7c86b02b32c",

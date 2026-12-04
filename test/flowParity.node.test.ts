@@ -57,6 +57,7 @@ vi.mock("electron-is-dev", () => ({
  * (S7-1 step 2 on); each part adds a name here as soon as Rust runs that fixture, which takes it off the skip-list below.
  */
 const RUST_COVERED_FIXTURES: readonly string[] = [
+  "add-column-extras",
   "alias-branches-same-table",
   "alias-later-mod",
   "alias-same-mod-later-flow",
@@ -69,6 +70,10 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "exec-last-edge-wins",
   "exec-node-configs",
   "exec-queue-order-diamond",
+  "generate-add-columns-counter",
+  "generate-rows-counters",
+  "generate-rows-schema",
+  "generate-types-and-chains",
   "numeric-adjustment",
   "prepare-flow-options",
   "save-changed-merge-launch",

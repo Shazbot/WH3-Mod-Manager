@@ -121,6 +121,13 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)"
         expect(mismatch, `${flow.mod} ${flow.flow}`).toBeUndefined();
         expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
         // What the flows saved: the same files, byte for byte (the packs' sizes and digests) and the same decoded rows.
+        const filesMismatch =
+          findMismatch(flow.files.rust, flow.files.ts) ?? findMismatch(flow.files.ts, flow.files.rust);
+        if (filesMismatch) {
+          process.stderr.write(
+            `FILES ${flow.mod} ${flow.flow} ${filesMismatch}\n RUST ${JSON.stringify(flow.files.rust).slice(0, 1500)}\n TS ${JSON.stringify(flow.files.ts).slice(0, 1500)}\n`,
+          );
+        }
         expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
       }
       const fullyCovered = flows.filter((flow) => flow.fullyCovered).map((flow) => `${flow.mod} ${flow.flow}`);

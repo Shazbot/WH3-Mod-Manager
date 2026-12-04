@@ -245,6 +245,7 @@ export interface RustExecuteGraphRequest {
     allVanillaPackNames: string[];
     moddersPrefix: string;
   };
+  defaultTableVersions?: Record<string, number>;
   schemas: Record<string, DBVersion[]>;
   deterministic: FlowDeterminism;
   /** `-new Date(now).getTimezoneOffset()` of the pinned clock under its zone (0 under UTC); Rust formats local time with it. */

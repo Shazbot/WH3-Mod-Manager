@@ -46,6 +46,8 @@ pub struct FlowEnvironment {
     pub app_data: AppData,
     /// `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions.
     pub schemas: Json,
+    /// `getDefaultTableVersions()`: table name to its default version (`null` when the app has none).
+    pub default_table_versions: Json,
     /// The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`), when it got a reader.
     pub vanilla_db_cache_path: Option<String>,
     /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
@@ -61,11 +63,32 @@ pub struct OpenRequest {
     pub in_windows: bool,
 }
 
+/// The members of one `Set<number>` of `globalCounterTracking`. A counter normally holds integers; a start number a flow
+/// option made a string puts strings in the set too (kept apart, as a JS set keeps them apart from numbers).
+#[derive(Clone, Debug, Default)]
+pub struct UsedNumbers {
+    /// `f64` bits, `-0` as `0` and every `NaN` the same (`SameValueZero`).
+    pub numbers: HashSet<u64>,
+    pub strings: HashSet<String>,
+}
+
+impl UsedNumbers {
+    pub fn number_key(value: f64) -> u64 {
+        if value == 0.0 {
+            0
+        } else if value.is_nan() {
+            f64::NAN.to_bits()
+        } else {
+            value.to_bits()
+        }
+    }
+}
+
 /// `globalCounterTracking`: the numbers a counter column has used, per source column. It spans every flow of a launch
 /// and is cleared by `resetCounters` (audit E1). The shape is finalised with the counter producers (S7-2).
 #[derive(Clone, Debug, Default)]
 pub struct CounterState {
-    pub used: HashMap<String, HashSet<i64>>,
+    pub used: HashMap<String, UsedNumbers>,
     pub taint: CounterTaint,
 }
 

@@ -78,7 +78,7 @@ fn text(value: &str) -> Json {
 }
 
 /// `tableSchema.fields` as the request carried them (each field is the JS object).
-fn schema_fields(table: &PackedTable) -> Vec<Json> {
+pub(crate) fn schema_fields(table: &PackedTable) -> Vec<Json> {
     table.table_schema.as_ref().and_then(|schema| schema.json.get("fields")).and_then(Json::as_arr).cloned().unwrap_or_default()
 }
 
@@ -136,7 +136,7 @@ pub(crate) fn schema_with(version: Json, fields: Vec<Json>) -> Option<Arc<Schema
 }
 
 /// `{...tableSchema, fields}`.
-fn schema_spread(table: &PackedTable, fields: Vec<Json>) -> Option<Arc<SchemaVersion>> {
+pub(crate) fn schema_spread(table: &PackedTable, fields: Vec<Json>) -> Option<Arc<SchemaVersion>> {
     let mut object = table.table_schema.as_ref().and_then(|schema| schema.json.as_obj().cloned()).unwrap_or_default();
     object.insert("fields", Json::Arr(fields));
     schema_of(Json::Obj(object))

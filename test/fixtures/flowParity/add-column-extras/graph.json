@@ -1,0 +1,634 @@
+{
+  "description": "Add New Column beyond the basic fixture: regex replacement with capture groups and `$&` / `$$` patterns, an invalid regex (the value stays), a literal substring replacement with `$` in the replacement, divide by a string zero, `add` with a string operand, conditions of every operator, a filter after an overwrite, two transformations that share an output column name, and Get Counter Column (a `db\\` name, a missing table, a missing column, the default column name).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "add",
+          "type": "addnewcolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "add",
+            "type": "addnewcolumn",
+            "transformations": [
+              {
+                "sourceColumn": "key",
+                "transformationType": "regex_replace",
+                "regexPattern": "^wh_(\\w+)_(\\w)$",
+                "regexReplacement": "[$2/$1/$&/$$]",
+                "outputColumnName": "regexed"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "regex_replace",
+                "regexPattern": "(unclosed",
+                "regexReplacement": "x",
+                "outputColumnName": "bad_regex"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "rename_substring",
+                "findSubstring": "_",
+                "replaceValue": "$&$&",
+                "outputColumnName": "doubled"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "replace_substring_whole",
+                "findSubstring": "inf",
+                "replaceValue": "INFANTRY",
+                "outputColumnName": "whole"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "rename_whole",
+                "matchValue": "wh_inf_a",
+                "replaceValue": "renamed",
+                "outputColumnName": "exact"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "transformationType": "divide",
+                "numericValue": "0",
+                "outputColumnName": "div_zero"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "transformationType": "add",
+                "numericValue": "5",
+                "outputColumnName": "add_text"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "transformationType": "multiply",
+                "numericValue": 0,
+                "outputColumnName": "mul_zero"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "suffix",
+                "suffix": "_c1",
+                "conditionColumn": "category",
+                "conditionOperator": "startsWith",
+                "conditionValue": "inf",
+                "outputColumnName": "cond_starts"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "suffix",
+                "suffix": "_c2",
+                "conditionColumn": "category",
+                "conditionOperator": "equals",
+                "conditionValue": "ranged",
+                "outputColumnName": "cond_equals"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "suffix",
+                "suffix": "_c3",
+                "conditionColumn": "category",
+                "conditionOperator": "notEquals",
+                "conditionValue": "cavalry",
+                "outputColumnName": "cond_not"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "suffix",
+                "suffix": "_c4",
+                "conditionColumn": "category",
+                "conditionOperator": "contains",
+                "conditionValue": "alr",
+                "outputColumnName": "cond_contains"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "prefix",
+                "prefix": "a_",
+                "outputColumnName": "shared"
+              },
+              {
+                "sourceColumn": "category",
+                "transformationType": "prefix",
+                "prefix": "b_",
+                "outputColumnName": "shared"
+              },
+              {
+                "sourceColumn": "key",
+                "transformationType": "suffix",
+                "suffix": "_ow",
+                "overwriteSource": true,
+                "outputColumnName": "key"
+              },
+              {
+                "sourceColumn": "category",
+                "transformationType": "filterequal",
+                "filterValue": "cavalry",
+                "outputColumnName": "drop"
+              }
+            ]
+          }
+        },
+        {
+          "id": "counter_db",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_db",
+            "type": "getcountercolumn",
+            "selectedTable": "db\\land_units_tables",
+            "selectedColumn": "hit_points",
+            "newColumnName": "hp_counter"
+          }
+        },
+        {
+          "id": "counter_default",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_default",
+            "type": "getcountercolumn",
+            "selectedTable": "main_units_tables",
+            "selectedColumn": "tier"
+          }
+        },
+        {
+          "id": "counter_missing_table",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_missing_table",
+            "type": "getcountercolumn",
+            "selectedTable": "nothing_tables",
+            "selectedColumn": "x"
+          }
+        },
+        {
+          "id": "counter_missing_column",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_missing_column",
+            "type": "getcountercolumn",
+            "selectedTable": "land_units_tables",
+            "selectedColumn": "nope"
+          }
+        },
+        {
+          "id": "counter_no_table",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_no_table",
+            "type": "getcountercolumn",
+            "selectedTable": "",
+            "selectedColumn": "x"
+          }
+        },
+        {
+          "id": "save_add",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_add",
+            "type": "savechanges",
+            "packName": "add_extras",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "dump_add",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_add",
+            "type": "dumptotsv",
+            "filename": "add_extras_dump",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_counter_db",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_counter_db",
+            "type": "dumptotsv",
+            "filename": "counter_db_dump",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_counter_default",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_counter_default",
+            "type": "dumptotsv",
+            "filename": "counter_default_dump",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "land:->add:",
+          "sourceId": "land",
+          "targetId": "add"
+        },
+        {
+          "id": "packs:->counter_db:",
+          "sourceId": "packs",
+          "targetId": "counter_db"
+        },
+        {
+          "id": "packs:->counter_default:",
+          "sourceId": "packs",
+          "targetId": "counter_default"
+        },
+        {
+          "id": "packs:->counter_missing_table:",
+          "sourceId": "packs",
+          "targetId": "counter_missing_table"
+        },
+        {
+          "id": "packs:->counter_missing_column:",
+          "sourceId": "packs",
+          "targetId": "counter_missing_column"
+        },
+        {
+          "id": "packs:->counter_no_table:",
+          "sourceId": "packs",
+          "targetId": "counter_no_table"
+        },
+        {
+          "id": "add:->save_add:",
+          "sourceId": "add",
+          "targetId": "save_add"
+        },
+        {
+          "id": "add:->dump_add:",
+          "sourceId": "add",
+          "targetId": "dump_add"
+        },
+        {
+          "id": "counter_db:->dump_counter_db:",
+          "sourceId": "counter_db",
+          "targetId": "dump_counter_db"
+        },
+        {
+          "id": "counter_default:->dump_counter_default:",
+          "sourceId": "counter_default",
+          "targetId": "dump_counter_default"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "packedfiles",
+      "tableselectiondropdown",
+      "addnewcolumn",
+      "getcountercolumn",
+      "savechanges",
+      "dumptotsv"
+    ],
+    "rules": [
+      "E1"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

@@ -198,6 +198,7 @@ export const runRustLive = async (
 ): Promise<LiveObservation> => {
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
+  const defaultTableVersions = await flowsNative.defaultTableVersions();
   const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
   const all = [...environment.modPacks, ...(environment.dataModPacks ?? [])];
   const request: RustExecuteGraphRequest = {
@@ -216,6 +217,7 @@ export const runRustLive = async (
     deterministic: determinism,
     utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
     includeNodeData: true,
+    ...(defaultTableVersions ? { defaultTableVersions } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
     runs: [

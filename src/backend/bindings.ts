@@ -1257,6 +1257,8 @@ export type FlowsExecuteGraphArgs = {
 	appData: FlowAppDataArgs,
 	/**  `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions. */
 	schemas?: unknown,
+	/**  `getDefaultTableVersions()`: table name to its default version. */
+	defaultTableVersions?: unknown,
 	deterministic?: FlowDeterminismArgs | null,
 	/**
 	 *  One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,

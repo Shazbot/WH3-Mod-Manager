@@ -22,6 +22,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
     description:
       "Output packs and the flow cache file are written atomically (temp file and rename), not by `open(path, 'w')` in place.",
     fixtures: [
+      "add-column-extras",
       "alias-branches-same-table",
       "alias-later-mod",
       "alias-same-mod-later-flow",
@@ -41,6 +42,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "generate-add-columns-counter",
       "generate-rows-counters",
       "generate-rows-schema",
+      "generate-types-and-chains",
       "launch-clear-failure",
       "launch-failed-flow",
       "launch-overwrite-substitutes",
@@ -150,6 +152,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
     description:
       "The manual-run result drops `data`, `elseData`, `multiOutputs` and `activeOutputHandles` per node (the renderer reads only success, error, warnings and the totals).",
     fixtures: [
+      "add-column-extras",
       "alias-branches-same-table",
       "alias-later-mod",
       "alias-same-mod-later-flow",
@@ -169,6 +172,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "generate-add-columns-counter",
       "generate-rows-counters",
       "generate-rows-schema",
+      "generate-types-and-chains",
       "launch-clear-failure",
       "launch-failed-flow",
       "launch-native-patch-failure",

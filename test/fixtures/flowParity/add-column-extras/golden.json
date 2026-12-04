@@ -1,0 +1,208 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 12,
+        "successCount": 12,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "counter_db",
+          "counter_default",
+          "counter_missing_table",
+          "counter_missing_column",
+          "counter_no_table",
+          "add",
+          "dump_counter_db",
+          "dump_counter_default",
+          "save_add",
+          "dump_add"
+        ],
+        "nodes": {
+          "add": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_db": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_missing_column": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_missing_table": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_no_table": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_add": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_counter_db": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_counter_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_add": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/add_extras_dump.tsv",
+        "change": "added",
+        "size": 1436,
+        "sha256": "146ab8b747b1a315a3ab3a352bf5c62cde4460caa8a5fa43356e9d6cfe3db17f",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\tregexed\tbad_regex\tdoubled\twhole\texact\tdiv_zero\tadd_text\tmul_zero\tcond_starts\tcond_equals\tcond_not\tcond_contains\tshared\tshared\nwh_inf_a_ow\tinfantry\t100\t20\t5.500\t0\t500\t[a/inf/wh_inf_a/$]\twh_inf_a\twh__inf__a\tINFANTRY\trenamed\tInfinity\t1005\t100\twh_inf_a_c1\twh_inf_a\twh_inf_a_c3\twh_inf_a\tb_infantry\tb_infantry\nwh_rng_c_ow\tranged\t60\t50\t6.700\t1\t700\t[c/rng/wh_rng_c/$]\twh_rng_c\twh__rng__c\twh_rng_c\twh_rng_c\tInfinity\t605\t60\twh_rng_c\twh_rng_c_c2\twh_rng_c_c3\twh_rng_c\tb_ranged\tb_ranged\nwh_inf_d_ow\tinfantry\t120\t25\t0.100\t0\t600\t[d/inf/wh_inf_d/$]\twh_inf_d\twh__inf__d\tINFANTRY\twh_inf_d\tInfinity\t1205\t120\twh_inf_d_c1\twh_inf_d\twh_inf_d_c3\twh_inf_d\tb_infantry\tb_infantry\nwh_new_e_ow\tinfantry\t80\t10\t4.000\t0\t300\t[e/new/wh_new_e/$]\twh_new_e\twh__new__e\twh_new_e\twh_new_e\tInfinity\t805\t80\twh_new_e_c1\twh_new_e\twh_new_e_c3\twh_new_e\tb_infantry\tb_infantry\nwh_Ünit_f_ow\tranged\t90\t15\t7.125\t1\t450\twh_Ünit_f\twh_Ünit_f\twh__Ünit__f\twh_Ünit_f\twh_Ünit_f\tInfinity\t905\t90\twh_Ünit_f\twh_Ünit_f_c2\twh_Ünit_f_c3\twh_Ünit_f\tb_ranged\tb_ranged\nwh_neg_g_ow\tinfantry\t-5\t-3\t-2.500\t0\t0\t[g/neg/wh_neg_g/$]\twh_neg_g\twh__neg__g\twh_neg_g\twh_neg_g\t-Infinity\t-55\t-5\twh_neg_g_c1\twh_neg_g\twh_neg_g_c3\twh_neg_g\tb_infantry\tb_infantry\nwh_$&_dollar_ow\tranged\t70\t12\t3.300\t1\t350\twh_$&_dollar\twh_$&_dollar\twh__$&__dollar\twh_$&_dollar\twh_$&_dollar\tInfinity\t705\t70\twh_$&_dollar\twh_$&_dollar_c2\twh_$&_dollar_c3\twh_$&_dollar\tb_ranged\tb_ranged"
+      },
+      {
+        "path": "game/counter_db_dump.tsv",
+        "change": "added",
+        "size": 41,
+        "sha256": "2fa7af2601efb0c504f48969de9b8d089fd91d86f24ee8f258df48e45b79bf65",
+        "text": "hp_counter\n100\n200\n60\n120\n250\n80\n90\n-5\n70"
+      },
+      {
+        "path": "game/counter_default_dump.tsv",
+        "change": "added",
+        "size": 18,
+        "sha256": "d27dae864f0ea204571a84e016bad63fcdd6106d93277e53d694224fe806ba1f",
+        "text": "counter_tier\n1\n2\n1"
+      },
+      {
+        "path": "game/whmm_flows/add_extras.pack",
+        "change": "added",
+        "size": 1505,
+        "sha256": "a7a0ee15752fd7fdba031967bdc1939d55494906f68e4085c7ad80700e3290ec",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\add_extras_ab3bm6",
+              "size": 806,
+              "sha256": "ad122223b825141674bc73744520483606623c0cd43afcb3fd97354f8d0b1921",
+              "decodeError": "Invalid Boolean value 8 at 95"
+            },
+            {
+              "name": "db\\land_units_tables\\add_extras_pk7964",
+              "size": 583,
+              "sha256": "a805a32804fdc71a0f5d8705e8fad7d4ef9c7b410a9664c7a6019663fe86154e",
+              "decodeError": "Invalid Boolean value 8 at 95"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

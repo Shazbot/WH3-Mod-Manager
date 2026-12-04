@@ -357,7 +357,14 @@ export const compareCorpusFlowsLive = async (
         });
         // The TS `prepareFlow` of the corpus reads the real schema; the pruned graph holds no schema-aware node.
         const tsBefore = await snapshotFolder(gamePath);
-        const ts = await runTsLive(pruned, "launch", normalizer.normalizeText, roots);
+        // Each Rust request starts its random stream from the seed, so the TypeScript stream starts over for every flow too.
+        const restartRandom = installDeterminism(DEFAULT_DETERMINISM);
+        let ts: LiveObservation;
+        try {
+          ts = await runTsLive(pruned, "launch", normalizer.normalizeText, roots);
+        } finally {
+          restartRandom();
+        }
         const tsAfter = await snapshotFolder(gamePath);
         const rustBefore = await snapshotFolder(rustGamePath);
         const rust = await runRustLive(

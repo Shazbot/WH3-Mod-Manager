@@ -128,6 +128,12 @@ fn big_int_64(value: &Json) -> Result<i64, String> {
 fn text_of(value: Option<&Json>) -> String {
     match value {
         None | Some(Json::Null) => String::new(),
+        // A `Buffer` stringifies as its bytes read as UTF-8 (a pre-encoded cell reaching a string branch).
+        Some(Json::Obj(object)) if object.get("$bytesHex").is_some() => {
+            let hex = object.get("$bytesHex").and_then(Json::as_str).unwrap_or("");
+            let bytes: Vec<u8> = hex.as_bytes().chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap_or("00"), 16).unwrap_or(0)).collect();
+            String::from_utf8_lossy(&bytes).into_owned()
+        }
         Some(other) => other.to_js_string(),
     }
 }

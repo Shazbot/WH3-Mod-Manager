@@ -1,0 +1,320 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "gen",
+          "typed",
+          "save_out",
+          "save_other",
+          "dump_out",
+          "dump_other",
+          "save_typed",
+          "dump_typed"
+        ],
+        "nodes": {
+          "dump_other": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_out": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_typed": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "gen": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_other": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_out": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_typed": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/gen_other_dump.tsv",
+        "change": "added",
+        "size": 135,
+        "sha256": "5ab0c3c534564ca748e58a37f07eec63f92a82a1b3e59eff196eaf5627fc6202",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nfixed\tnone\t0\t0\t0\t0\t0\nfixed\tnone\t0\t0\t0\t0\t0\nfixed\tnone\t0\t0\t0\t0\t0\nfixed\tnone\t0\t0\t0\t0\t0"
+      },
+      {
+        "path": "game/gen_out_dump.tsv",
+        "change": "added",
+        "size": 493,
+        "sha256": "cd9a58ee9fd457d2160ab63c50746d624536d2c5a8ecaafc9f873bc967c88192",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\ng_wh_inf_a\tinfantry\t1005\t18\t5.5\t0\t50\ng_wh_inf_a_x\tinfantry\t1205\t23\t0.1\t0\t501\ng_wh_inf_d\tinfantry\t805\t8\t4\t0\t5011\ng_wh_inf_d_x\tinfantry\t-55\t-5\t-2.5\t0\t50111\ng_wh_new_e\tundefined\tundefined\tundefined\tundefined\tundefined\tundefined\ng_wh_new_e_x\tundefined\tundefined\tundefined\tundefined\tundefined\tundefined\ng_wh_neg_g\tundefined\tundefined\tundefined\tundefined\tundefined\tundefined\ng_wh_neg_g_x\tundefined\tundefined\tundefined\tundefined\tundefined\tundefined"
+      },
+      {
+        "path": "game/gen_typed_dump.tsv",
+        "change": "added",
+        "size": 448,
+        "sha256": "06e524e8087d7094cc68c6080fe3d50b6d124b96d6686f1b0bfb669b276473cd",
+        "text": "flag\tratio\twhole\twrapped\tname\tmaybe\twide\tcolour\nwh_inf_a\t102.5\t101\t7000000\twh_inf_a\t\téwh_inf_a\t\nwh_rng_c\t62.5\t61\t4200000\twh_rng_c\t\téwh_rng_c\t\nwh_inf_d\t122.5\t121\t8400000\twh_inf_d\t\téwh_inf_d\t\nwh_cav_b\t252.5\t251\t17500000\twh_cav_b\t\téwh_cav_b\t\nwh_new_e\t82.5\t81\t5600000\twh_new_e\t\téwh_new_e\t\nwh_Ünit_f\t92.5\t91\t6300000\twh_Ünit_f\t\téwh_Ünit_f\t\nwh_neg_g\t-2.5\t-4\t-350000\twh_neg_g\t\téwh_neg_g\t\nwh_$&_dollar\t72.5\t71\t4900000\twh_$&_dollar\t\téwh_$&_dollar\t"
+      },
+      {
+        "path": "game/whmm_flows/gen_other.pack",
+        "change": "added",
+        "size": 204,
+        "sha256": "500e4937d741fc7be809e51208e3a0d5cff636dca171586f88c670ef1b54bf2d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\gen_other_ab3bm6",
+              "size": 133,
+              "sha256": "6d3ec1d2b226356ed1c6693903b18266df7ca8788d8963868912eba9d69e49d6",
+              "rows": [
+                [
+                  "fixed",
+                  "none",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "fixed",
+                  "none",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "fixed",
+                  "none",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "fixed",
+                  "none",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/gen_out.pack",
+        "change": "added",
+        "size": 406,
+        "sha256": "999ac17169728a8c2c9a3f731a1b8d227850e21ddb6a40bbb451bc401c622dab",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\gen_out_pk7964",
+              "size": 337,
+              "sha256": "8e117046da3260ebfa3c5758d61e3f0f0b601ad3981a6772b1ecadd6ebcb209b",
+              "rows": [
+                [
+                  "g_wh_inf_a",
+                  "infantry",
+                  1005,
+                  18,
+                  5.5,
+                  0,
+                  50
+                ],
+                [
+                  "g_wh_inf_a_x",
+                  "infantry",
+                  1205,
+                  23,
+                  0.10000000149011612,
+                  0,
+                  501
+                ],
+                [
+                  "g_wh_inf_d",
+                  "infantry",
+                  805,
+                  8,
+                  4,
+                  0,
+                  5011
+                ],
+                [
+                  "g_wh_inf_d_x",
+                  "infantry",
+                  -55,
+                  -5,
+                  -2.5,
+                  0,
+                  50111
+                ],
+                [
+                  "g_wh_new_e",
+                  "undefined",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "g_wh_new_e_x",
+                  "undefined",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "g_wh_neg_g",
+                  "undefined",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  "g_wh_neg_g_x",
+                  "undefined",
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/gen_typed.pack",
+        "change": "added",
+        "size": 677,
+        "sha256": "42a0840b9cd8ddf2bd51cf4c874321bbac3bd8046cba7b250de532a75bc820b6",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\custom_t\\gen_typed_y9nyvr",
+              "size": 615,
+              "sha256": "6f489f1e5d53c2ee51e5a6a7a0516528fa2bf56f59e3e52d35188475daf238a8",
+              "decodeError": "no schema version 1 for custom_t"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

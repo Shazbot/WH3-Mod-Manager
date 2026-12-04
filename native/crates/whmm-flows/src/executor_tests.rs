@@ -138,6 +138,7 @@ fn context() -> FlowContext {
             modders_prefix: String::new(),
         },
         schemas: Json::Null,
+            default_table_versions: Json::Null,
         vanilla_db_cache_path: None,
         vanilla_pack_index_path: None,
     });
@@ -177,7 +178,7 @@ fn e1_counters_reset_only_when_asked_and_a_fresh_run_keeps_them_otherwise() {
     let nodes = [node("a", "x")];
     for (reset, expect_kept) in [(true, false), (false, true)] {
         let mut ctx = context();
-        ctx.counters.used.entry("col".into()).or_default().insert(7);
+        ctx.counters.used.entry("col".into()).or_default().numbers.insert(7);
         ctx.counters.taint.read_and_merge(&mut crate::taint::TaintScope::new(crate::taint::InputTaint::single(DataTaint::base(vec![source("f")]))), "col");
         execute_graph(
             &GraphRun { nodes: &nodes, connections: &[], node_configs: None, reset_counters: reset },

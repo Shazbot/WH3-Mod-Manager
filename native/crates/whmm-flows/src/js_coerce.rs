@@ -94,6 +94,21 @@ fn count_digits(bytes: &[u8], index: &mut usize) -> usize {
     *index - start
 }
 
+/// `parseInt(text, 10)`: leading JS whitespace skipped, an optional sign, then the decimal digits; NaN when there are none.
+pub fn parse_int10(text: &str) -> f64 {
+    let trimmed = js_trim(text);
+    let (negative, rest) = match trimmed.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, trimmed.strip_prefix('+').unwrap_or(trimmed)),
+    };
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        return f64::NAN;
+    }
+    let value: f64 = digits.parse().unwrap_or(f64::NAN);
+    if negative { -value } else { value }
+}
+
 /// `parseFloat(text)`: leading JS whitespace skipped, then the longest prefix that is a decimal literal (or
 /// `Infinity`); NaN when there is none. `0x10` is 0 and `1e` is 1.
 pub fn parse_float(text: &str) -> f64 {

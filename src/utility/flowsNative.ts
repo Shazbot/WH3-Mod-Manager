@@ -16,6 +16,8 @@ export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNo
 export interface VanillaCaches {
   dbCachePath?: string;
   packIndexPath?: string;
+  /** `getDefaultTableVersions()`, for the nodes that pick a schema version (Generate Rows). */
+  defaultTableVersions?: Record<string, number>;
 }
 
 /**
@@ -26,6 +28,7 @@ export interface VanillaCaches {
 export const flowsNative: {
   commands: () => FlowsCommands | undefined;
   ensureVanillaCaches: () => Promise<VanillaCaches>;
+  defaultTableVersions: () => Promise<Record<string, number> | undefined>;
   discardCorruptCache: (reason: string) => Promise<void>;
   openSavedFile: (open: SavedFileOpen) => Promise<void>;
 } = {
@@ -41,6 +44,7 @@ export const flowsNative: {
       packIndexPath: index ? packIndex.getVanillaPackIndexFilePath(game) : undefined,
     };
   },
+  defaultTableVersions: async () => (await import("../packsDataLoader")).getDefaultTableVersions(),
   discardCorruptCache: async (reason) => {
     const dbCache = await import("../vanillaDbCache/store");
     await dbCache.discardVanillaDbCacheAfterNativeCorruption(reason);
@@ -115,6 +119,10 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "customrowsinput",
   "readtsvfrompack",
   "editloctext",
+  "generaterows",
+  "generaterowsschema",
+  "addnewcolumn",
+  "getcountercolumn",
 ]);
 
 /**
@@ -130,6 +138,12 @@ export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
 
 export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
+
+/** The covered node types that choose a table's schema version by the game's default versions. */
+export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generaterows", "generaterowsschema"]);
+
+export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => SCHEMA_VERSION_NODE_TYPES.has(node.type));
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
 export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
@@ -179,6 +193,7 @@ export const buildManualGraphArgs = (
     },
     schemas: DBNameToDBVersions[game] ?? {},
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
+    ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
     runs: [
@@ -238,7 +253,8 @@ export const executeManualGraphNatively = async (
     console.log(`Flow ${flowName} runs on the TS engine: uncovered node types ${uncovered.join(", ")}`);
     return undefined;
   }
-  const caches = graphReadsTables(request) ? await flowsNative.ensureVanillaCaches() : {};
+  const caches: VanillaCaches = graphReadsTables(request) ? await flowsNative.ensureVanillaCaches() : {};
+  if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
   const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());
   // Rust found a corrupt block: run TS's discard, so the next run behaves as it would have on TS.
   if (response.vanillaDbCacheCorrupt)

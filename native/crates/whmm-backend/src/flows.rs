@@ -67,6 +67,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(type = Unknown)]
     pub schemas: Json,
+    /// `getDefaultTableVersions()`: table name to its default version.
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub default_table_versions: Json,
     #[serde(default)]
     #[specta(optional)]
     pub deterministic: Option<FlowDeterminismArgs>,
@@ -111,6 +115,7 @@ impl FlowsExecuteGraphArgs {
                 modders_prefix: self.app_data.modders_prefix,
             },
             schemas: self.schemas,
+            default_table_versions: self.default_table_versions,
             deterministic: self.deterministic.map(|spec| DeterminismSpec {
                 now_iso: spec.now_iso,
                 random_seed: spec.random_seed,
@@ -222,11 +227,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"generaterows","data":{{}}}},{{"id":"b","type":"deepclone","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"deepclone","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("deepclone, generaterows"), "{}", error.message);
+        assert!(error.message.ends_with("deepclone, onnx"), "{}", error.message);
     }
 
     #[tokio::test]

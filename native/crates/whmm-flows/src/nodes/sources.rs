@@ -262,6 +262,7 @@ mod tests {
                     modders_prefix: String::new(),
                 },
                 schemas: Json::Null,
+            default_table_versions: Json::Null,
         vanilla_db_cache_path: None,
         vanilla_pack_index_path: None,
             }),

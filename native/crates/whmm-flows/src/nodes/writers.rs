@@ -576,6 +576,7 @@ mod tests {
             mods_folder: String::new(),
             app_data: AppData { current_game: "wh3".into(), enabled_mods: vec![], all_mods: vec![], all_vanilla_pack_names: vec![], modders_prefix: String::new() },
             schemas: Json::Null,
+            default_table_versions: Json::Null,
             vanilla_db_cache_path: None,
             vanilla_pack_index_path: None,
         });
