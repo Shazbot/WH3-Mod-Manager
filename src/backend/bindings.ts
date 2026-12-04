@@ -1263,6 +1263,10 @@ export type FlowsExecuteGraphArgs = {
 	 *  flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
 	 */
 	runs: unknown[],
+	/**  The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`); absent: tables are read from the packs. */
+	vanillaDbCachePath?: string | null,
+	/**  The app's cached vanilla pack index file (`getVanillaPackIndex`); absent: built from the vanilla pack folders. */
+	vanillaPackIndexPath?: string | null,
 	/**  `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now". */
 	utcOffsetMinutes?: number | null,
 	/**  Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too. */
@@ -1274,6 +1278,12 @@ export type FlowsExecuteGraphResult = {
 	engine: string,
 	/**  One `FlowRunResult` per run (`test/helpers/flowParity/types.ts`). */
 	runs: unknown[],
+	/**
+	 *  A block of the vanilla DB cache failed its checksum while reading. Rust dropped its reader for the rest of the
+	 *  request and read the packs; the caller runs TS's discard of the cache (close, delete, count the failure).
+	 */
+	vanillaDbCacheCorrupt?: boolean,
+	vanillaDbCacheCorruptReason?: string | null,
 };
 
 export type FolderInfo = {

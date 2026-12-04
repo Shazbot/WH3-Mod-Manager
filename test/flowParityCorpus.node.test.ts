@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   CORPUS_CASES,
   CORPUS_GOLDEN_ROOT,
+  checkVanillaCacheAgainstParse,
   compareCorpusFlowsLive,
   DATA_FOLDER,
   findChangedInput,
@@ -123,6 +124,54 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)"
     },
     1_800_000,
   );
+});
+
+describe.skipIf(!enabled)("flow parity: real corpus, live node data with the real vanilla DB cache (read only)", () => {
+  // TS builds the cache in the temp userData and both engines read it; Rust reads the same file TS ensured.
+  it.each(CORPUS_CASES)(
+    "$name: TS and Rust agree with the cache on both engines",
+    async (corpusCase) => {
+      const listingsBefore = listWatchedFolders(corpusCase);
+      const flows = await compareCorpusFlowsLive(corpusCase, { cache: true });
+      expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
+      expect(flows.length, "the case has flows").toBeGreaterThan(0);
+      for (const flow of flows) {
+        expect(findMismatch(flow.rust, flow.ts), `${flow.mod} ${flow.flow}`).toBeUndefined();
+        expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+      }
+    },
+    1_800_000,
+  );
+});
+
+describe.skipIf(!enabled)("flow parity: vanilla DB cache against a full parse (check d, read only)", () => {
+  it("serves the same rows as a parse of the real db.pack, and a corrupt block falls back and is reported", async () => {
+    const tables = [
+      "land_units_tables",
+      "main_units_tables",
+      "unit_categories_tables",
+      "battle_entities_tables",
+      "building_levels_tables",
+      "character_skills_tables",
+      "campaign_effects_tables",
+      "effects_tables",
+      "ancillaries_tables",
+      "technologies_tables",
+      "factions_tables",
+      "agent_subtypes_tables",
+    ];
+    const check = await checkVanillaCacheAgainstParse(tables);
+    expect(check.fromCache.length).toBeGreaterThan(0);
+    expect(check.fromCache.map((table) => table.fileName)).toEqual(check.fromParse.map((table) => table.fileName));
+    for (const [index, cached] of check.fromCache.entries()) {
+      const parsed = check.fromParse[index];
+      expect(findMismatch(cached.schemaFields, parsed.schemaFields), cached.fileName).toBeUndefined();
+      expect(findMismatch(parsed.schemaFields, cached.schemaFields), `${cached.fileName} (reverse)`).toBeUndefined();
+    }
+    expect(check.corrupted.flagged, "a flipped byte must be reported").toBe(true);
+    expect(check.corrupted.reason).toMatch(/checksum/);
+    expect(check.corrupted.fromParse, "after a corrupt block the tables come from the pack").toBe(true);
+  }, 1_800_000);
 });
 
 describe.skipIf(enabled)("flow parity: real corpus (opt-in)", () => {

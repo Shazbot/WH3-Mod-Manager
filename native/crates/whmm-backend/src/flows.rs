@@ -74,6 +74,14 @@ pub struct FlowsExecuteGraphArgs {
     /// flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
     #[specta(type = Vec<Unknown>)]
     pub runs: Vec<RunRequest>,
+    /// The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`); absent: tables are read from the packs.
+    #[serde(default)]
+    #[specta(optional)]
+    pub vanilla_db_cache_path: Option<String>,
+    /// The app's cached vanilla pack index file (`getVanillaPackIndex`); absent: built from the vanilla pack folders.
+    #[serde(default)]
+    #[specta(optional)]
+    pub vanilla_pack_index_path: Option<String>,
     /// `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now".
     #[serde(default)]
     #[specta(optional)]
@@ -110,6 +118,8 @@ impl FlowsExecuteGraphArgs {
             }),
             runs: self.runs,
             utc_offset_minutes: self.utc_offset_minutes.unwrap_or(0.0),
+            vanilla_db_cache_path: self.vanilla_db_cache_path,
+            vanilla_pack_index_path: self.vanilla_pack_index_path,
             include_node_data: self.include_node_data.unwrap_or(false),
         }
     }
@@ -123,6 +133,14 @@ pub struct FlowsExecuteGraphResult {
     /// One `FlowRunResult` per run (`test/helpers/flowParity/types.ts`).
     #[specta(type = Vec<Unknown>)]
     pub runs: Vec<RunResult>,
+    /// A block of the vanilla DB cache failed its checksum while reading. Rust dropped its reader for the rest of the
+    /// request and read the packs; the caller runs TS's discard of the cache (close, delete, count the failure).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[specta(optional)]
+    pub vanilla_db_cache_corrupt: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub vanilla_db_cache_corrupt_reason: Option<String>,
 }
 
 /// Runs the graphs of the request on the Rust flow engine. Rejects with `UNSUPPORTED_NODE_TYPES` (the message lists the
@@ -136,7 +154,12 @@ pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArg
         .spawn_cpu(move || execute_request(request, COVERED_NODE_TYPES, &mut EngineNodes, &|| cancel.is_cancelled()))
         .await?;
     match outcome {
-        Ok(response) => Ok(FlowsExecuteGraphResult { engine: response.engine.to_string(), runs: response.runs }),
+        Ok(response) => Ok(FlowsExecuteGraphResult {
+            engine: response.engine.to_string(),
+            runs: response.runs,
+            vanilla_db_cache_corrupt: response.vanilla_db_cache_corrupt,
+            vanilla_db_cache_corrupt_reason: response.vanilla_db_cache_corrupt_reason,
+        }),
         Err(FlowsError::UnsupportedNodeTypes(types)) => Err(CommandError::new(
             UNSUPPORTED_NODE_TYPES,
             format!("The Rust flow engine does not run these node types: {}", types.join(", ")),

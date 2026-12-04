@@ -12,9 +12,38 @@ import { DBNameToDBVersions } from "../schema";
 
 export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes">;
 
-/** Tests replace `commands` to inject failures into the native path or to prove it ran. */
-export const flowsNative: { commands: () => FlowsCommands | undefined } = {
+/** The cache files the Rust engine reads, as TS ensured them (`undefined`: none, Rust reads the packs). */
+export interface VanillaCaches {
+  dbCachePath?: string;
+  packIndexPath?: string;
+}
+
+/**
+ * Tests replace `commands` to inject failures into the native path or to prove it ran. `ensureVanillaCaches` is where TS
+ * builds a missing or stale vanilla DB cache and pack index (the build trigger and the rebuild policy stay in TS) and
+ * hands Rust their paths; `discardCorruptCache` is TS's own discard (close, delete, count against the rebuild policy).
+ */
+export const flowsNative: {
+  commands: () => FlowsCommands | undefined;
+  ensureVanillaCaches: () => Promise<VanillaCaches>;
+  discardCorruptCache: (reason: string) => Promise<void>;
+} = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+  ensureVanillaCaches: async () => {
+    const dbCache = await import("../vanillaDbCache/store");
+    const packIndex = await import("../vanillaPackIndex/store");
+    const game = appData.currentGame;
+    const reader = await dbCache.getVanillaDbCacheReader();
+    const index = await packIndex.getVanillaPackIndex();
+    return {
+      dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(game) : undefined,
+      packIndexPath: index ? packIndex.getVanillaPackIndexFilePath(game) : undefined,
+    };
+  },
+  discardCorruptCache: async (reason) => {
+    const dbCache = await import("../vanillaDbCache/store");
+    await dbCache.discardVanillaDbCacheAfterNativeCorruption(reason);
+  },
 };
 
 /**
@@ -33,6 +62,16 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "columnselectiondropdown",
   "groupbycolumns",
 ]);
+
+/**
+ * The covered node types that read tables from packs, and so need the vanilla caches ensured first (a first build takes
+ * seconds, so a graph without one of them never triggers it). Keep in step with the nodes that call
+ * `get_table_files_for_pack_and_tables` in `whmm-flows`.
+ */
+export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set(["tableselection", "tableselectiondropdown"]);
+
+export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
 export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
@@ -60,7 +99,10 @@ export interface ManualGraphResult {
 }
 
 /** The request `flows_execute_graph` takes for one manual run. Exported for tests. */
-export const buildManualGraphArgs = (request: ManualGraphRequest): FlowsExecuteGraphArgs => {
+export const buildManualGraphArgs = (
+  request: ManualGraphRequest,
+  caches: VanillaCaches = {},
+): FlowsExecuteGraphArgs => {
   const game = appData.currentGame;
   const folders = appData.gamesToGameFolderPaths[game];
   const mods = (list: ReadonlyArray<{ name: string; path: string }>) =>
@@ -79,6 +121,8 @@ export const buildManualGraphArgs = (request: ManualGraphRequest): FlowsExecuteG
     },
     schemas: DBNameToDBVersions[game] ?? {},
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
+    ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
+    ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
     runs: [
       {
         nodes: request.nodes,
@@ -135,6 +179,10 @@ export const executeManualGraphNatively = async (
     console.log(`Flow ${flowName} runs on the TS engine: uncovered node types ${uncovered.join(", ")}`);
     return undefined;
   }
-  const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request), randomUUID());
+  const caches = graphReadsTables(request) ? await flowsNative.ensureVanillaCaches() : {};
+  const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());
+  // Rust found a corrupt block: run TS's discard, so the next run behaves as it would have on TS.
+  if (response.vanillaDbCacheCorrupt)
+    await flowsNative.discardCorruptCache(response.vanillaDbCacheCorruptReason ?? "corrupt");
   return toManualGraphResult(response.runs[0] as NativeRunResult);
 };

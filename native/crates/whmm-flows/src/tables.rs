@@ -24,6 +24,9 @@ pub use whmm_core::db::Cell;
 use whmm_core::db::{parse_db_table_gui_partial, read_preamble, DbVersion};
 use whmm_core::js::{cmp_utf16, lower};
 use whmm_core::pack::{PackGame, PackReader};
+use whmm_core::vanilla_db_cache::reader::{ReadError, TypedColumn, TypedTable, VanillaDbCache, DEFAULT_DECODED_CACHE_BYTES};
+use whmm_core::vanilla_pack_index::{query::packs_under_prefix, VanillaPackIndex as VanillaPackIndexFile};
+use whmm_core::db::{CellValue, FieldType};
 
 use crate::context::FlowContext;
 use crate::json::Json;
@@ -66,6 +69,10 @@ pub struct TableCaches {
     table_files: HashMap<String, Vec<Arc<PackedTable>>>,
     /// The vanilla pack index: which vanilla pack wins each file path (`None`: no vanilla pack on disk).
     vanilla: Option<Option<Arc<VanillaIndex>>>,
+    /// The open vanilla DB cache reader (`None`: none was passed, it did not open, or it was found corrupt).
+    db_cache: Option<Option<Arc<VanillaDbCache>>>,
+    /// The F2b cached vanilla pack index, when the request carries one.
+    pack_index_file: Option<Option<Arc<VanillaPackIndexFile>>>,
 }
 
 /// `VanillaPackIndex`: the packs of `appData.allVanillaPackNames` that exist, lowest priority first, and for every
@@ -322,9 +329,9 @@ fn resolve_parsed_version(versions: &SchemaVersions, packed: Option<i32>) -> Opt
 }
 
 /// `readDBPackedFiles` for one file: the parse state (`guid`, `version`, `dbPreamble`, cells, `readOnly`, `parseError`).
-fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) -> PackedTable {
+fn blank_table(index: &PackIndexEntry, position: usize) -> PackedTable {
     let file = &index.files[position];
-    let mut table = PackedTable {
+    PackedTable {
         name: file.name.clone(),
         file_size: file.file_size,
         start_pos: file.start_pos,
@@ -337,7 +344,13 @@ fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) ->
         table_schema: None,
         rows: None,
         payload: None,
-    };
+    }
+}
+
+/// `readDBPackedFiles` for one file: the parse state read from the pack.
+fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) -> PackedTable {
+    let file = &index.files[position];
+    let mut table = blank_table(index, position);
     let Some(db_name) = parse_db_path(&file.name) else { return table };
     let Some(versions) = schema_versions(ctx, db_name) else { return table };
     let fail = |table: &mut PackedTable, message: String| {
@@ -387,6 +400,153 @@ fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) ->
     table.table_schema = Some(chosen);
     table.payload = Some(Arc::new(payload));
     table
+}
+
+
+fn canonical_lower(path: &str) -> Option<String> {
+    std::fs::canonicalize(path).ok().map(|resolved| lower(&resolved.to_string_lossy()))
+}
+
+/// `canUseVanillaDbCacheForPack`: the pack is the game's base DB pack in the data folder.
+fn is_vanilla_db_pack(ctx: &FlowContext, pack_path: &str) -> bool {
+    let Some(name) = crate::nodes::sources::base_pack_name(&ctx.env.app_data.current_game) else { return false };
+    let folder = &ctx.env.data_folder;
+    if folder.is_empty() {
+        return false;
+    }
+    match (canonical_lower(pack_path), canonical_lower(&crate::paths::join(folder, name))) {
+        (Some(left), Some(right)) => left == right,
+        _ => false,
+    }
+}
+
+fn db_cache_reader(ctx: &mut FlowContext) -> Option<Arc<VanillaDbCache>> {
+    if let Some(found) = &ctx.caches.db_cache {
+        return found.clone();
+    }
+    let opened = ctx.env.vanilla_db_cache_path.clone().and_then(|path| {
+        VanillaDbCache::open_path(std::path::Path::new(&path), None, DEFAULT_DECODED_CACHE_BYTES).ok().map(Arc::new)
+    });
+    ctx.caches.db_cache = Some(opened.clone());
+    opened
+}
+
+fn typed_value(ty: &FieldType, column: &TypedColumn, row: usize) -> Option<CellValue> {
+    Some(match column {
+        TypedColumn::I64(values) => CellValue::I64(values.get(row)?.parse().ok()?),
+        TypedColumn::Strings(values) => match ty {
+            FieldType::StringU16 => CellValue::StringU16(values.get(row)?.encode_utf16().collect()),
+            _ => CellValue::StringU8(values.get(row)?.clone()),
+        },
+        TypedColumn::OptionalStrings(values, present) => {
+            CellValue::OptionalStringU8((*present.get(row)?).then(|| values[row].clone()))
+        }
+        TypedColumn::Booleans(values) => CellValue::Boolean(u8::from(*values.get(row)?)),
+        TypedColumn::Numbers(values) => {
+            let value = *values.get(row)?;
+            match ty {
+                FieldType::I16 => CellValue::I16(value as i16),
+                FieldType::F32 => CellValue::F32(value as f32),
+                FieldType::F64 => CellValue::F64(value),
+                _ => CellValue::I32(value as i32),
+            }
+        }
+    })
+}
+
+fn typed_rows(types: &[FieldType], typed: &TypedTable) -> Option<Vec<Vec<Cell>>> {
+    let mut rows = Vec::with_capacity(typed.row_count);
+    for row in 0..typed.row_count {
+        let mut cells = Vec::with_capacity(typed.columns.len());
+        for (field_index, (ty, (_, column))) in types.iter().zip(&typed.columns).enumerate() {
+            cells.push(Cell { field_index, range: 0..0, value: typed_value(ty, column, row)? });
+        }
+        rows.push(cells);
+    }
+    Some(rows)
+}
+
+enum Fill {
+    Served,
+    NotServed,
+    Corrupt(String),
+}
+
+/// `fillPackedFileFromReader`.
+fn fill_from_reader(ctx: &mut FlowContext, reader: &VanillaDbCache, table: &mut PackedTable) -> Fill {
+    let Some(meta) = reader.table_meta(&table.name).cloned() else { return Fill::NotServed };
+    let typed = match reader.typed_table(&table.name) {
+        Ok(Some(typed)) => typed,
+        Ok(None) => return Fill::NotServed,
+        Err(ReadError::Integrity(block)) => return Fill::Corrupt(ReadError::Integrity(block).message()),
+        Err(_) => return Fill::NotServed,
+    };
+    // The version marker drives which schema the caller resolves, so it is restored first.
+    let previous = table.version;
+    table.version = meta.packed_file_version.map(|version| version as i32);
+    let Some(viewer) = get_db_version(ctx, table) else {
+        table.version = previous;
+        return Fill::NotServed;
+    };
+    // `describeSchemaDisagreement`
+    let fields = &viewer.parsed.fields;
+    let disagrees = fields.len() != meta.columns.len()
+        || fields.iter().zip(&meta.columns).any(|(field, column)| field.name != column.name || field.field_type.name() != column.field_type);
+    if disagrees {
+        table.version = previous;
+        return Fill::NotServed;
+    }
+    let types: Vec<FieldType> = fields.iter().map(|field| field.field_type.clone()).collect();
+    let Some(rows) = typed_rows(&types, &typed) else {
+        table.version = previous;
+        return Fill::NotServed;
+    };
+    table.rows = Some(rows);
+    if meta.guid.is_some() {
+        table.guid = meta.guid.clone();
+    }
+    Fill::Served
+}
+
+/// `fillVanillaTablesFromCache`: fills what the cache serves in place and returns the table prefixes that still have
+/// to be read from the pack (all of them when there is no usable cache).
+fn fill_from_vanilla_cache(ctx: &mut FlowContext, index: &PackIndexEntry, tables: &mut [PackedTable], prefixes: &[String]) -> Vec<String> {
+    let all = || prefixes.to_vec();
+    if !is_vanilla_db_pack(ctx, &index.path) {
+        return all();
+    }
+    let Some(reader) = db_cache_reader(ctx) else { return all() };
+    if !reader.meta().db_pack_path.as_deref().is_some_and(|path| canonical_lower(path).is_some() && canonical_lower(path) == canonical_lower(&index.path)) {
+        return all();
+    }
+    let mut unserved = Vec::new();
+    for prefix in prefixes {
+        // Completeness is defined by the pack index: a table the cache skipped forces the pack read.
+        let slots: Vec<usize> = (0..tables.len()).filter(|&slot| tables[slot].name.starts_with(prefix.as_str()) && parse_db_path(&tables[slot].name).is_some()).collect();
+        if slots.is_empty() {
+            continue;
+        }
+        let mut served_all = true;
+        for slot in slots {
+            if tables[slot].rows.is_some() {
+                continue;
+            }
+            match fill_from_reader(ctx, &reader, &mut tables[slot]) {
+                Fill::Served => {}
+                Fill::NotServed => served_all = false,
+                Fill::Corrupt(reason) => {
+                    // The reader is dropped for the rest of the request and the adapter runs TS's discard.
+                    ctx.caches.db_cache = Some(None);
+                    ctx.vanilla_db_cache_corrupt = Some(reason);
+                    return all();
+                }
+            }
+        }
+        if !served_all {
+            unserved.push(prefix.clone());
+        }
+    }
+    unserved
 }
 
 /// `getDBVersion` (for a DB table; loc files are not read by these nodes).
@@ -469,7 +629,14 @@ pub fn get_table_files_for_pack_and_tables(
                 }
             }
         }
-        let mut tables: Vec<PackedTable> = positions.iter().map(|&position| read_table(ctx, &index, position)).collect();
+        let mut tables: Vec<PackedTable> = positions.iter().map(|&position| blank_table(&index, position)).collect();
+        // The base DB pack is served from the vanilla DB cache when TS ensured one; whatever it cannot serve is read from the pack.
+        let unserved = fill_from_vanilla_cache(ctx, &index, &mut tables, &missing);
+        for (slot, &position) in positions.iter().enumerate() {
+            if unserved.iter().any(|prefix| tables[slot].name.starts_with(prefix.as_str())) {
+                tables[slot] = read_table(ctx, &index, position);
+            }
+        }
         amend_tables(ctx, &mut tables, &missing);
         let shared: Vec<Arc<PackedTable>> = tables.into_iter().map(Arc::new).collect();
         for name in &missing {
@@ -497,6 +664,15 @@ pub fn partial_source(table: &PackedTable, pack: Option<&str>) -> PartialSource 
         reason: table.parse_error.clone().unwrap_or_else(|| "table is read-only".into()),
         unverified: None,
     }
+}
+
+fn pack_index_file(ctx: &mut FlowContext) -> Option<Arc<VanillaPackIndexFile>> {
+    if let Some(found) = &ctx.caches.pack_index_file {
+        return found.clone();
+    }
+    let opened = ctx.env.vanilla_pack_index_path.clone().and_then(|path| VanillaPackIndexFile::open_path(std::path::Path::new(&path)).ok().map(Arc::new));
+    ctx.caches.pack_index_file = Some(opened.clone());
+    opened
 }
 
 fn vanilla_index(ctx: &mut FlowContext) -> Option<Arc<VanillaIndex>> {
@@ -556,8 +732,24 @@ pub fn narrow_files_to_packs_with_tables(ctx: &mut FlowContext, files: &[Json], 
     if vanilla_count < 2 {
         return files.to_vec();
     }
-    let Some(index) = vanilla_index(ctx) else { return files.to_vec() };
     let mut with_tables: std::collections::HashSet<String> = std::collections::HashSet::new();
+    if let Some(index_file) = pack_index_file(ctx) {
+        // The app's cached index: which vanilla pack wins a file under each table prefix.
+        for table in table_names {
+            for name in packs_under_prefix(&index_file, table) {
+                with_tables.insert(lower(name));
+            }
+        }
+        return files
+            .iter()
+            .filter(|file| {
+                let path = lower(&path_of(file));
+                !vanilla_paths.contains(&path) || with_tables.contains(crate::paths::basename(&path))
+            })
+            .cloned()
+            .collect();
+    }
+    let Some(index) = vanilla_index(ctx) else { return files.to_vec() };
     for table in table_names {
         let prefix = normalize_vanilla_path(table);
         for (path, &pack) in &index.winner_by_path {

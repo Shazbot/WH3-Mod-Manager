@@ -262,6 +262,8 @@ mod tests {
                     modders_prefix: String::new(),
                 },
                 schemas: Json::Null,
+        vanilla_db_cache_path: None,
+        vanilla_pack_index_path: None,
             }),
             Determinism::from_spec(None, 0).unwrap(),
         )

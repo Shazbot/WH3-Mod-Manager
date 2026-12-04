@@ -46,6 +46,10 @@ pub struct FlowEnvironment {
     pub app_data: AppData,
     /// `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions.
     pub schemas: Json,
+    /// The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`), when it got a reader.
+    pub vanilla_db_cache_path: Option<String>,
+    /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
+    pub vanilla_pack_index_path: Option<String>,
 }
 
 /// `globalCounterTracking`: the numbers a counter column has used, per source column. It spans every flow of a launch
@@ -79,6 +83,8 @@ pub struct FlowContext {
     pub counters: CounterState,
     /// The table read caches of this context.
     pub caches: crate::tables::TableCaches,
+    /// Set when a block of the vanilla DB cache failed its checksum: the reason. The adapter then runs TS's discard.
+    pub vanilla_db_cache_corrupt: Option<String>,
 }
 
 impl FlowContext {
@@ -93,6 +99,7 @@ impl FlowContext {
             determinism,
             counters: CounterState::default(),
             caches: crate::tables::TableCaches::default(),
+            vanilla_db_cache_corrupt: None,
         }
     }
 }

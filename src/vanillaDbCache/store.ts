@@ -711,3 +711,12 @@ export const closeVanillaDbCacheReaders = (): void => {
   for (const reader of readerByGame.values()) reader.close();
   readerByGame.clear();
 };
+
+/**
+ * A native reader found a block of the vanilla DB cache corrupt (the Rust flow engine): run the discard the TypeScript
+ * reader would have run, so the next request rebuilds the cache or gives up per the rebuild policy.
+ */
+export const discardVanillaDbCacheAfterNativeCorruption = async (reason: string): Promise<void> => {
+  const reader = readerByGame.get(appData.currentGame);
+  if (reader) await discardCorruptReader(reader, new Error(reason));
+};

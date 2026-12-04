@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ import { DBNameToDBVersions, getSchemaForGame } from "../../../src/schema";
 import { getVanillaDbCacheReader } from "../../../src/vanillaDbCache/store";
 import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
 import { readPackIndex, readPayload } from "../../../src/packCore";
+import { flowsNative } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { pruneToCovered, runRustLive, runTsLive, type LiveObservation, type PrunedGraph } from "./liveData";
 import { runLaunchSection } from "./launchDriver";
@@ -284,7 +285,10 @@ export interface CorpusLiveFlow {
  * prepared the way a launch prepares it (default option values), pruned to the covered node types, and run on the TS
  * engine and on the Rust command in the same read-only environment (real mods and vanilla packs, temp game folder).
  */
-export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<CorpusLiveFlow[]> => {
+export const compareCorpusFlowsLive = async (
+  corpusCase: CorpusCase,
+  options: { cache: boolean } = { cache: true },
+): Promise<CorpusLiveFlow[]> => {
   const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-live-"));
   const gamePath = path.join(root, "game");
   await mkdir(gamePath, { recursive: true });
@@ -305,12 +309,14 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
   appData.allMods = appData.enabledMods;
   appData.allVanillaPackNames = new Set(vanillaNames);
   const restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
-  (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = true;
+  (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = !options.cache;
   try {
     // The schema and the vanilla pack index are loaded lazily by the TS flow code.
     await getSchemaForGame("wh3");
     await getDefaultTableVersions();
     await getVanillaPackIndex();
+    // TS ensures (builds) the vanilla DB cache and pack index in the temp userData; Rust reads those same files.
+    const caches = options.cache ? await flowsNative.ensureVanillaCaches() : {};
     const normalizer = createPathNormalizer({ gamePath, root }, [
       [DATA_FOLDER, "<DATA>"],
       [WORKSHOP_ROOT, "<WORKSHOP>"],
@@ -348,6 +354,7 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
           roots,
           DEFAULT_DETERMINISM,
           normalizer.normalizeText,
+          caches,
         );
         results.push({ mod: mod.name, flow: entry.name, pruned, ts, rust });
       }
@@ -356,6 +363,136 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
   } finally {
     (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = false;
     restoreDeterminism();
+    appData.currentGame = previous.currentGame;
+    folders.gamePath = previous.gamePath;
+    folders.dataFolder = previous.dataFolder;
+    appData.enabledMods = previous.enabledMods;
+    appData.allMods = previous.allMods;
+    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    await rm(root, { recursive: true, force: true });
+  }
+};
+
+export interface CacheCheckResult {
+  tables: string[];
+  fromCache: Array<{ fileName: string; schemaFields: unknown[] | undefined }>;
+  fromParse: Array<{ fileName: string; schemaFields: unknown[] | undefined }>;
+  /** The same read with one byte flipped in a copy of the cache file. */
+  corrupted: { flagged: boolean; reason?: string; fromParse: boolean; tables: CacheCheckResult["fromParse"] };
+}
+
+/**
+ * Check (d) of S7-1 step 2c: rows from the vanilla DB cache against a full parse of the same tables of the real
+ * `db.pack`. TS builds the cache in the temp userData (never in `%APPDATA%`); Rust reads it, then reads the same tables
+ * with no cache, then with a copy of the cache whose payload has a flipped byte (it must report the corruption and fall
+ * back to the pack). Read only, like the corpus runs.
+ */
+export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promise<CacheCheckResult> => {
+  const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcache-"));
+  const gamePath = path.join(root, "game");
+  await mkdir(gamePath, { recursive: true });
+  const folders = appData.gamesToGameFolderPaths.wh3;
+  const previous = {
+    currentGame: appData.currentGame,
+    gamePath: folders.gamePath,
+    dataFolder: folders.dataFolder,
+    enabledMods: appData.enabledMods,
+    allMods: appData.allMods,
+    allVanillaPackNames: appData.allVanillaPackNames,
+  };
+  const vanillaNames = readVanillaPackNames();
+  appData.currentGame = "wh3";
+  folders.gamePath = gamePath;
+  folders.dataFolder = DATA_FOLDER;
+  appData.enabledMods = [] as any;
+  appData.allMods = [] as any;
+  appData.allVanillaPackNames = new Set(vanillaNames);
+  try {
+    await getSchemaForGame("wh3");
+    await getDefaultTableVersions();
+    await getVanillaPackIndex();
+    const caches = await flowsNative.ensureVanillaCaches();
+    if (!caches.dbCachePath) throw new Error("TS did not produce a vanilla DB cache");
+    const corruptPath = path.join(root, "corrupt-cache.bin");
+    const bytes = readFileSync(caches.dbCachePath);
+    // The column blocks are checksummed one by one and read lazily. The header, metadata, string pool and checkpoints sit
+    // at the front and a damaged one is a miss at open (TS rebuilds): damage the column data from 60% on, so the cache
+    // opens and the tables the check reads hit bad blocks.
+    const flipped = Buffer.from(bytes);
+    for (let at = Math.floor(flipped.length * 0.6); at < flipped.length; at += 997) flipped[at] ^= 0xff;
+    writeFileSync(corruptPath, flipped);
+    const commands = flowsNative.commands();
+    if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
+    const graph = {
+      nodes: [
+        {
+          id: "pack",
+          type: "packfilesdropdown",
+          data: { label: "p", type: "packfilesdropdown", selectedPack: "db.pack" },
+        },
+        {
+          id: "tables",
+          type: "tableselection",
+          data: { label: "t", type: "tableselection", textValue: tableNames.join("\n") },
+        },
+      ],
+      connections: [{ id: "c", sourceId: "pack", targetId: "tables" }],
+    };
+    const read = async (dbCachePath: string | undefined) => {
+      const response = await commands.flowsExecuteGraph({
+        context: "manual",
+        gamePath,
+        dataFolder: DATA_FOLDER,
+        modsFolder: "",
+        appData: {
+          currentGame: "wh3",
+          enabledMods: [],
+          allMods: [],
+          allVanillaPackNames: vanillaNames,
+          moddersPrefix: "",
+        },
+        schemas: DBNameToDBVersions.wh3,
+        deterministic: DEFAULT_DETERMINISM,
+        includeNodeData: true,
+        ...(dbCachePath ? { vanillaDbCachePath: dbCachePath } : {}),
+        runs: [
+          {
+            nodes: graph.nodes,
+            connections: graph.connections,
+            resetCounters: true,
+            freshContext: true,
+            flowFileName: "check",
+          },
+        ],
+      } as never);
+      const run = response.runs[0] as {
+        nodes: Record<string, { success: boolean; error?: string; data?: { tables: any[] } }>;
+      };
+      const node = run.nodes.tables;
+      if (!node?.success) throw new Error(`tableselection failed: ${node?.error}`);
+      return {
+        response,
+        tables: node.data!.tables.map((entry: any) => ({
+          fileName: entry.fileName,
+          schemaFields: entry.table.schemaFields,
+        })),
+      };
+    };
+    const cached = await read(caches.dbCachePath);
+    const parsed = await read(undefined);
+    const damaged = await read(corruptPath);
+    return {
+      tables: tableNames,
+      fromCache: cached.tables,
+      fromParse: parsed.tables,
+      corrupted: {
+        flagged: damaged.response.vanillaDbCacheCorrupt === true,
+        reason: damaged.response.vanillaDbCacheCorruptReason ?? undefined,
+        fromParse: JSON.stringify(damaged.tables) === JSON.stringify(parsed.tables),
+        tables: damaged.tables,
+      },
+    };
+  } finally {
     appData.currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;

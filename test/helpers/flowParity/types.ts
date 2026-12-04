@@ -251,6 +251,9 @@ export interface RustExecuteGraphRequest {
   utcOffsetMinutes?: number;
   /** Test only: the response carries every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles`. */
   includeNodeData?: boolean;
+  /** The vanilla DB cache file and the cached vanilla pack index file TS ensured (absent: Rust reads the packs). */
+  vanillaDbCachePath?: string;
+  vanillaPackIndexPath?: string;
   runs: Array<{
     nodes: SerializedNode[];
     connections: SerializedConnection[];

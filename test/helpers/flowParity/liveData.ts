@@ -194,6 +194,7 @@ export const runRustLive = async (
   roots: { gamePath: string; dataFolder: string; modsFolder: string; modPath: (name: string) => string },
   determinism: FlowDeterminism,
   normalizeText: (text: string) => string,
+  caches: { dbCachePath?: string; packIndexPath?: string } = {},
 ): Promise<LiveObservation> => {
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
@@ -215,6 +216,8 @@ export const runRustLive = async (
     deterministic: determinism,
     utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
     includeNodeData: true,
+    ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
+    ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
     runs: [
       {
         nodes: structuredClone(graph.nodes),

@@ -8,7 +8,9 @@ import { getNativeBinding, resetNativeBindingForTests } from "../src/native/load
 import { DBNameToDBVersions } from "../src/schema";
 import {
   RUST_FLOW_NODE_TYPES,
+  TABLE_READING_NODE_TYPES,
   buildManualGraphArgs,
+  graphReadsTables,
   canRunFlowNatively,
   executeManualGraphNatively,
   flowsNative,
@@ -161,6 +163,52 @@ describe("executeManualGraphNatively", () => {
       code: "UNSUPPORTED_NODE_TYPES",
       message: expect.stringContaining("zzz_type"),
     });
+  });
+});
+
+describe("the vanilla caches", () => {
+  const slim = (extra: Record<string, unknown> = {}) => ({ engine: "rust", runs: [slimRun()], ...extra });
+
+  it("names the table-reading node types explicitly, all of them covered", () => {
+    expect([...TABLE_READING_NODE_TYPES].sort()).toEqual(["tableselection", "tableselectiondropdown"]);
+    for (const type of TABLE_READING_NODE_TYPES) expect(RUST_FLOW_NODE_TYPES.has(type), type).toBe(true);
+    expect(graphReadsTables(graph("packedfiles", "tableselection"))).toBe(true);
+    expect(graphReadsTables(graph("packedfiles", "columnselection", "groupbycolumns"))).toBe(false);
+    expect(graphReadsTables(graph())).toBe(false);
+  });
+
+  it("ensures the caches only for a graph that reads tables, and hands Rust their paths", async () => {
+    const run = vi.fn(async () => slim());
+    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
+    const ensure = vi
+      .spyOn(flowsNative, "ensureVanillaCaches")
+      .mockResolvedValue({ dbCachePath: "C:\\u\\db.bin", packIndexPath: "C:\\u\\idx.bin" });
+    await executeManualGraphNatively(graph());
+    expect(ensure).not.toHaveBeenCalled();
+    expect((run.mock.calls[0] as unknown as [Record<string, unknown>])[0].vanillaDbCachePath).toBeUndefined();
+    await executeManualGraphNatively(graph(...[...TABLE_READING_NODE_TYPES].slice(0, 1)));
+    expect(ensure).toHaveBeenCalledTimes(1);
+    const args = (run.mock.calls[1] as unknown as [Record<string, unknown>])[0];
+    expect(args.vanillaDbCachePath).toBe("C:\\u\\db.bin");
+    expect(args.vanillaPackIndexPath).toBe("C:\\u\\idx.bin");
+  });
+
+  it("runs TS's discard when Rust reports a corrupt cache, and not otherwise", async () => {
+    const discard = vi.spyOn(flowsNative, "discardCorruptCache").mockResolvedValue(undefined);
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
+    const withReport = vi.fn(async () =>
+      slim({
+        vanillaDbCacheCorrupt: true,
+        vanillaDbCacheCorruptReason: "vanilla DB cache block failed its checksum: x",
+      }),
+    );
+    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(withReport as never));
+    await executeManualGraphNatively(graph(...[...TABLE_READING_NODE_TYPES].slice(0, 1)));
+    expect(discard).toHaveBeenCalledWith("vanilla DB cache block failed its checksum: x");
+    discard.mockClear();
+    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands((async () => slim()) as never));
+    await executeManualGraphNatively(graph(...[...TABLE_READING_NODE_TYPES].slice(0, 1)));
+    expect(discard).not.toHaveBeenCalled();
   });
 });
 

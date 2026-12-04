@@ -69,6 +69,12 @@ pub struct ExecuteGraphRequest {
     #[serde(default)]
     pub deterministic: Option<DeterminismSpec>,
     pub runs: Vec<RunRequest>,
+    /// The vanilla DB cache file TS ensured; `None`: no cache, tables are read from the packs.
+    #[serde(default)]
+    pub vanilla_db_cache_path: Option<String>,
+    /// The app's cached vanilla pack index file; `None`: the index is built from the vanilla pack directories.
+    #[serde(default)]
+    pub vanilla_pack_index_path: Option<String>,
     /// `-new Date(now).getTimezoneOffset()` of the run's "now" (the adapter computes it for real runs, the harness from
     /// its pinned clock and zone). Local-time formatting uses this fixed offset.
     #[serde(default)]
@@ -131,6 +137,11 @@ pub struct RunResult {
 pub struct ExecuteGraphResponse {
     pub engine: &'static str,
     pub runs: Vec<RunResult>,
+    /// A vanilla DB cache block failed its checksum while reading: the adapter runs TS's discard path.
+    #[serde(rename = "vanillaDbCacheCorrupt", skip_serializing_if = "std::ops::Not::not")]
+    pub vanilla_db_cache_corrupt: bool,
+    #[serde(rename = "vanillaDbCacheCorruptReason", skip_serializing_if = "Option::is_none")]
+    pub vanilla_db_cache_corrupt_reason: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -199,6 +210,8 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         mods_folder: request.mods_folder,
         app_data: request.app_data,
         schemas: request.schemas,
+        vanilla_db_cache_path: request.vanilla_db_cache_path,
+        vanilla_pack_index_path: request.vanilla_pack_index_path,
     });
     let mut ctx = FlowContext::new(Arc::clone(&env), determinism);
     let mut runs = Vec::with_capacity(request.runs.len());
@@ -242,7 +255,12 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
             prepared,
         });
     }
-    Ok(ExecuteGraphResponse { engine: "rust", runs })
+    Ok(ExecuteGraphResponse {
+        engine: "rust",
+        runs,
+        vanilla_db_cache_corrupt: ctx.vanilla_db_cache_corrupt.is_some(),
+        vanilla_db_cache_corrupt_reason: ctx.vanilla_db_cache_corrupt.clone(),
+    })
 }
 
 #[cfg(test)]

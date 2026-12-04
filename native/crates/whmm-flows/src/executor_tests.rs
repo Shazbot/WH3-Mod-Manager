@@ -138,6 +138,8 @@ fn context() -> FlowContext {
             modders_prefix: String::new(),
         },
         schemas: Json::Null,
+        vanilla_db_cache_path: None,
+        vanilla_pack_index_path: None,
     });
     FlowContext::new(env, Determinism::from_spec(None, 0).unwrap())
 }
