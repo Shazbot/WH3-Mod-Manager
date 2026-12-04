@@ -4,6 +4,7 @@
 
 pub mod config;
 pub mod context;
+pub mod data;
 pub mod determinism;
 pub mod executor;
 pub mod js_coerce;
@@ -13,6 +14,7 @@ pub mod nodes;
 pub mod paths;
 pub mod prepare;
 pub mod request;
+pub mod tables;
 pub mod taint;
 
 #[cfg(test)]
@@ -20,27 +22,58 @@ mod executor_tests;
 
 use crate::context::FlowContext;
 use crate::executor::{NodeActions, NodeCall};
+use crate::data::FlowData;
 use crate::json::Json;
 use crate::model::NodeResult;
 
 /// The node types this engine runs. A graph with any other type is refused (`UNSUPPORTED_NODE_TYPES`) and the caller
 /// runs it on the TypeScript engine. Keep `RUST_FLOW_NODE_TYPES` in `src/utility/flowsNative.ts` equal to this list
 /// (a test compares them through `flows_covered_node_types`).
-pub const COVERED_NODE_TYPES: &[&str] = &["packedfiles", "packfilesdropdown", "removepacksource", "allenabledmods", "conditionalbranch"];
+pub const COVERED_NODE_TYPES: &[&str] = &[
+    "packedfiles",
+    "packfilesdropdown",
+    "removepacksource",
+    "allenabledmods",
+    "conditionalbranch",
+    "tableselection",
+    "tableselectiondropdown",
+    "columnselection",
+    "columnselectiondropdown",
+    "groupbycolumns",
+];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
 #[derive(Debug, Default)]
 pub struct EngineNodes;
 
-impl NodeActions<Json> for EngineNodes {
-    fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, Json>) -> Result<NodeResult<Json>, String> {
-        use crate::nodes::sources;
+fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
+    NodeResult {
+        success: result.success,
+        data: result.data.map(FlowData::Json),
+        else_data: result.else_data.map(FlowData::Json),
+        multi_outputs: result.multi_outputs.map(|outputs| outputs.into_iter().map(|(key, value)| (key, FlowData::Json(value))).collect()),
+        active_output_handles: result.active_output_handles,
+        error: result.error,
+        warnings: result.warnings,
+        taint: result.taint,
+        partial_save_refusal: result.partial_save_refusal,
+    }
+}
+
+impl NodeActions<FlowData> for EngineNodes {
+    fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
+        use crate::nodes::{sources, tables};
         Ok(match call.node_type {
-            "packedfiles" => sources::packed_files(ctx, call.text_value),
-            "packfilesdropdown" => sources::pack_files_dropdown(ctx, call.text_value, call.config),
-            "removepacksource" => sources::remove_pack_source(call.text_value, call.config, call.input),
-            "allenabledmods" => sources::all_enabled_mods(ctx, call.text_value, call.config),
+            "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
+            "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
+            "removepacksource" => lift(sources::remove_pack_source(call.text_value, call.config, call.input)),
+            "allenabledmods" => lift(sources::all_enabled_mods(ctx, call.text_value, call.config)),
             "conditionalbranch" => sources::conditional_branch(&mut call),
+            "tableselection" => tables::table_selection_node(ctx, &mut call),
+            "tableselectiondropdown" => tables::table_selection_dropdown_node(ctx, &mut call),
+            "columnselection" => tables::column_selection_node(&mut call),
+            "columnselectiondropdown" => tables::column_selection_dropdown_node(&mut call),
+            "groupbycolumns" => tables::group_by_columns_node(&mut call),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }
@@ -51,7 +84,7 @@ impl NodeActions<Json> for EngineNodes {
         table_name: &str,
         _source_config: Option<&Json>,
         _source_text: &str,
-    ) -> Result<Json, String> {
+    ) -> Result<FlowData, String> {
         Err(format!("Native Patch schema '{table_name}' is not implemented by the Rust flow engine"))
     }
 }

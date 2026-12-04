@@ -13,7 +13,7 @@ import {
   type CorpusInputs,
 } from "./helpers/flowParity/corpus";
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { isWritingGoldens } from "./helpers/flowParity/fixtures";
+import { findMismatch, isWritingGoldens } from "./helpers/flowParity/fixtures";
 import type { FlowParityObservation } from "./helpers/flowParity/types";
 
 const userData = vi.hoisted(() => {
@@ -33,6 +33,18 @@ vi.mock("electron", () => ({
   },
 }));
 vi.mock("electron-is-dev", () => ({ default: false }));
+// The live node-data comparison (`compareCorpusFlowsLive`) reads vanilla packs on both engines; the cache route is not
+// compared there, so it sets this flag while it runs.
+vi.mock("../src/vanillaDbCache/store", async () => {
+  const actual = await vi.importActual<typeof import("../src/vanillaDbCache/store")>("../src/vanillaDbCache/store");
+  return {
+    ...actual,
+    fillVanillaTablesFromCache: (...args: Parameters<typeof actual.fillVanillaTablesFromCache>) =>
+      (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache
+        ? Promise.resolve({ servedTablePaths: [], unservedPrefixes: [...args[1]] })
+        : actual.fillVanillaTablesFromCache(...args),
+  };
+});
 // The global test setup stubs this module; the corpus needs the real default table versions.
 vi.mock("../src/packsDataLoader", async () => await vi.importActual("../src/packsDataLoader"));
 
@@ -93,7 +105,21 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)"
       const flows = await compareCorpusFlowsLive(corpusCase);
       expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
       expect(flows.length, "the case has flows").toBeGreaterThan(0);
-      for (const flow of flows) expect(flow.rust, `${flow.mod} ${flow.flow}`).toEqual(flow.ts);
+      for (const flow of flows) {
+        const mismatch = findMismatch(flow.rust, flow.ts);
+        if (mismatch) {
+          const at = (root: unknown) =>
+            mismatch
+              .slice(2)
+              .split(/\.|(?=\[)/)
+              .reduce<any>((value, key) => (value === undefined ? value : value[key.replace(/^\[|\]$/g, "")]), root);
+          process.stderr.write(
+            `MISMATCH ${mismatch}\n RUST ${JSON.stringify(at(flow.rust))?.slice(0, 300)}\n TS ${JSON.stringify(at(flow.ts))?.slice(0, 300)}\n`,
+          );
+        }
+        expect(mismatch, `${flow.mod} ${flow.flow}`).toBeUndefined();
+        expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+      }
     },
     1_800_000,
   );

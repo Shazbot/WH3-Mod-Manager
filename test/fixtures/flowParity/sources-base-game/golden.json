@@ -53,7 +53,9 @@
             "taint": {
               "data": {
                 "base": [],
-                "tables": []
+                "tables": [
+                  []
+                ]
               }
             }
           }

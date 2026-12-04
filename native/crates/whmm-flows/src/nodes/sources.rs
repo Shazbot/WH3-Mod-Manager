@@ -9,7 +9,8 @@ use crate::context::{FlowContext, ModRef};
 use crate::executor::NodeCall;
 use crate::js_coerce::js_trim;
 use crate::json::Json;
-use crate::model::{InputData, NodeResult};
+use crate::data::FlowData;
+use crate::model::{FlowPayload, InputData, NodeResult};
 use crate::nodes::{config_field, config_string, get_node_config, object_of};
 use crate::paths::{basename, join};
 use crate::taint::{DataTaint, ResultTaint};
@@ -138,8 +139,8 @@ pub fn is_pack_source(name: &str, path: &str, source: &str) -> bool {
 }
 
 /// `executeRemovePackSourceNode`.
-pub fn remove_pack_source(text_value: &str, config: Option<&Json>, input: &InputData<Json>) -> NodeResult<Json> {
-    let Some(data) = input.one().filter(|data| data.get("type").and_then(Json::as_str) == Some("PackFiles")) else {
+pub fn remove_pack_source(text_value: &str, config: Option<&Json>, input: &InputData<FlowData>) -> NodeResult<Json> {
+    let Some(data) = input.one().and_then(FlowData::as_json).filter(|data| data.get("type").and_then(Json::as_str) == Some("PackFiles")) else {
         return NodeResult::failure("Invalid input: Expected PackFiles data");
     };
     let parsed = get_node_config(config, text_value);
@@ -202,8 +203,8 @@ pub fn all_enabled_mods(ctx: &FlowContext, text_value: &str, config: Option<&Jso
 }
 
 /// `executeConditionalBranchNode`: a pure pass-through that reports which handle the run continues through.
-pub fn conditional_branch(call: &mut NodeCall<'_, Json>) -> NodeResult<Json> {
-    let Some(data) = call.input.one().filter(|data| data.get("type").and_then(Json::as_str) == Some("TableSelection")) else {
+pub fn conditional_branch<P: FlowPayload>(call: &mut NodeCall<'_, P>) -> NodeResult<P> {
+    let Some(data) = call.input.one().filter(|data| data.type_tag() == Some("TableSelection")) else {
         return NodeResult::failure("Invalid input: Expected TableSelection data");
     };
     let data = data.clone();
@@ -327,9 +328,9 @@ mod tests {
 
     #[test]
     fn remove_pack_source_filters_by_name_or_path_and_keeps_the_rest_of_the_payload() {
-        let input = InputData::One(
+        let input = InputData::One(FlowData::Json(
             Json::parse(r#"{"type":"PackFiles","extra":1,"files":[{"name":"a.pack","path":"C:\\m\\a.pack","loaded":true},{"name":"b.pack","path":"C:\\m\\b.pack","loaded":false}],"count":2,"loadedCount":1}"#).unwrap(),
-        );
+        ));
         let result = remove_pack_source("", Some(&Json::parse(r#"{"selectedPack":" A.pack "}"#).unwrap()), &input);
         let data = result.data.unwrap();
         assert_eq!(data.get("extra"), Some(&1usize.into()));
@@ -337,7 +338,7 @@ mod tests {
         assert_eq!(remove_pack_source("", None, &input).error.as_deref(), Some("No pack selected. Please select a pack to remove from the input."));
         assert_eq!(remove_pack_source("a.pack", None, &InputData::Null).error.as_deref(), Some("Invalid input: Expected PackFiles data"));
         assert_eq!(
-            remove_pack_source("a.pack", None, &InputData::One(obj([("type", "Text".into())]))).error.as_deref(),
+            remove_pack_source("a.pack", None, &InputData::One(FlowData::Json(obj([("type", "Text".into())])))).error.as_deref(),
             Some("Invalid input: Expected PackFiles data")
         );
     }

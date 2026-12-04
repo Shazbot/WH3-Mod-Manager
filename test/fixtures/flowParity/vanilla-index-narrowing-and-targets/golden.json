@@ -44,6 +44,7 @@
               "data": {
                 "base": [],
                 "tables": [
+                  [],
                   []
                 ]
               }
@@ -106,10 +107,35 @@
       {
         "path": "game/whmm_flows/vanilla_land.pack",
         "change": "added",
-        "size": 127,
-        "sha256": "9bdc9be939b26d4a558c2d33c085116fefed90a163150cf4a0db4b68a8198006",
+        "size": 259,
+        "sha256": "5090f75a96822511658ec320b8e857737fc743ae04deb146f88817ccbb7b88e8",
         "pack": {
           "entries": [
+            {
+              "name": "db\\land_units_tables\\vanilla_land_ab3bm6",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
             {
               "name": "db\\land_units_tables\\vanilla_land_pk7964",
               "size": 53,

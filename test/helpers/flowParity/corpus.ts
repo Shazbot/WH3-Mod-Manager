@@ -6,7 +6,7 @@ import path from "node:path";
 
 import appData from "../../../src/appData";
 import { getDefaultTableVersions } from "../../../src/packsDataLoader";
-import { getSchemaForGame } from "../../../src/schema";
+import { DBNameToDBVersions, getSchemaForGame } from "../../../src/schema";
 import { getVanillaDbCacheReader } from "../../../src/vanillaDbCache/store";
 import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
 import { readPackIndex, readPayload } from "../../../src/packCore";
@@ -305,7 +305,12 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
   appData.allMods = appData.enabledMods;
   appData.allVanillaPackNames = new Set(vanillaNames);
   const restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
+  (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = true;
   try {
+    // The schema and the vanilla pack index are loaded lazily by the TS flow code.
+    await getSchemaForGame("wh3");
+    await getDefaultTableVersions();
+    await getVanillaPackIndex();
     const normalizer = createPathNormalizer({ gamePath, root }, [
       [DATA_FOLDER, "<DATA>"],
       [WORKSHOP_ROOT, "<WORKSHOP>"],
@@ -320,7 +325,7 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
     const environment = {
       modPacks: corpusCase.mods.map((mod) => mod.name),
       vanillaPackNames: vanillaNames,
-      schemas: {},
+      schemas: DBNameToDBVersions.wh3,
     };
     const results: CorpusLiveFlow[] = [];
     for (const mod of corpusCase.mods) {
@@ -349,6 +354,7 @@ export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<Co
     }
     return results;
   } finally {
+    (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = false;
     restoreDeterminism();
     appData.currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;

@@ -144,7 +144,7 @@
     "smoke-select-save/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
     "sources-base-game/data/db.pack": "6648b9a78c597f6982e44cc481aa52bd28340d8421c4bc09a20dd202de247e05",
     "sources-base-game/data/variants.pack": "fdb0b371db7e384d44d7b9bc1e3bb5bd3a9e7900aebefe6832acba36405f2197",
-    "sources-base-game/golden.json": "39c8c5fd185ecb6a115d9864ada483bae077b792889a4e823086628b614200ca",
+    "sources-base-game/golden.json": "4b8aae0d6e4920b09a845a4730cf80ceff55c8166353598920041a0773466e3b",
     "sources-base-game/graph.json": "f3747e17b71fe63885446bbd8092f8eb143a9eea0fba47b5be1eb0027627a431",
     "sources-base-game/packs/base_mod.pack": "1695164b4a09bdede90c7cce183b3a60471b32f7cda3b9ee2944572be851a747",
     "sources-pack-inputs/golden.json": "6b6f377ce38e8acbc74482f5a5f172fd4d090684d3fae873fa3d89fdd64e8039",
@@ -182,7 +182,7 @@
     "vanilla-index-narrowing-and-targets/data/db.pack": "11f2f850e7509669d00e01961e71324350fffe48668b3f7507e83f9bf077b63b",
     "vanilla-index-narrowing-and-targets/data/ui.pack": "69be6963b6d8e73dcf389cd2afcd67207acc4da76c8a866a7f8101391602eb18",
     "vanilla-index-narrowing-and-targets/data/variants.pack": "0da82debe835508499cf4818e71f54a2bb6d381e5634049e0a22543f14c0028a",
-    "vanilla-index-narrowing-and-targets/golden.json": "6107689d89e961a7c58951c7eccc83f9017480faebf9efc57d3ef48b4a2ee1ef",
+    "vanilla-index-narrowing-and-targets/golden.json": "f4fe8197f358645a72a8485c19e0ebe2e1f6c2a3cada95daa13f894e4e1d5659",
     "vanilla-index-narrowing-and-targets/graph.json": "15d49bd65046ebf5e23ba9a9ca42e4ddd1a914bc985f5647038533793e00b3d4",
     "vanilla-index-narrowing-and-targets/packs/text_mod.pack": "9244f50470e46659fb8c5cc5ba6552a9690ce33fe430bfbc2f69e5fa288ae4c9"
   }

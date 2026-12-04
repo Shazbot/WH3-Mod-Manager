@@ -77,6 +77,8 @@ pub struct FlowContext {
     pub flow_source_pack_name: Option<String>,
     pub determinism: Determinism,
     pub counters: CounterState,
+    /// The table read caches of this context.
+    pub caches: crate::tables::TableCaches,
 }
 
 impl FlowContext {
@@ -90,6 +92,7 @@ impl FlowContext {
             flow_source_pack_name: None,
             determinism,
             counters: CounterState::default(),
+            caches: crate::tables::TableCaches::default(),
         }
     }
 }
@@ -100,5 +103,6 @@ impl FlowContext {
         self.flow_file_name = None;
         self.flow_source_pack_path = None;
         self.flow_source_pack_name = None;
+        self.caches.clear();
     }
 }

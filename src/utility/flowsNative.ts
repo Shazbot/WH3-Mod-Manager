@@ -27,6 +27,11 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "removepacksource",
   "allenabledmods",
   "conditionalbranch",
+  "tableselection",
+  "tableselectiondropdown",
+  "columnselection",
+  "columnselectiondropdown",
+  "groupbycolumns",
 ]);
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */

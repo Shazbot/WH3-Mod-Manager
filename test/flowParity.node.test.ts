@@ -38,6 +38,16 @@ vi.mock("../src/vanillaPackIndex/store", async () => ({
   getVanillaPackIndex: async () =>
     (await import("./helpers/flowParity/vanillaIndexMock")).getVanillaPackIndexFromFixture(),
 }));
+// The vanilla DB cache builds itself from whatever vanilla pack the first fixture has and needs Electron's `app`, which
+// the test does not have: TypeScript's read of a vanilla pack then threw and the pack was skipped. Both engines read the
+// packs themselves here (the cache route is checked on its own).
+vi.mock("../src/vanillaDbCache/store", async () => ({
+  ...(await vi.importActual<typeof import("../src/vanillaDbCache/store")>("../src/vanillaDbCache/store")),
+  fillVanillaTablesFromCache: async (_pack: unknown, prefixes: string[]) => ({
+    servedTablePaths: [],
+    unservedPrefixes: [...prefixes],
+  }),
+}));
 vi.mock("electron-is-dev", () => ({
   default: false,
 }));
@@ -46,7 +56,7 @@ vi.mock("electron-is-dev", () => ({
  * Fixtures the Rust engine already covers completely (every node type of the fixture). Empty until the nodes land
  * (S7-1 step 2 on); each part adds a name here as soon as Rust runs that fixture, which takes it off the skip-list below.
  */
-const RUST_COVERED_FIXTURES: readonly string[] = [];
+const RUST_COVERED_FIXTURES: readonly string[] = ["sources-base-game", "sources-pack-inputs"];
 
 const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
 
@@ -166,7 +176,18 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
 
     it("compared nodes of the covered source types", () => {
       expect(compared.nodes).toBeGreaterThan(0);
-      for (const type of ["packedfiles", "packfilesdropdown", "removepacksource", "allenabledmods"]) {
+      for (const type of [
+        "packedfiles",
+        "packfilesdropdown",
+        "removepacksource",
+        "allenabledmods",
+        "tableselection",
+        "tableselectiondropdown",
+        "columnselection",
+        "columnselectiondropdown",
+        "groupbycolumns",
+        "conditionalbranch",
+      ]) {
         expect([...compared.types], type).toContain(type);
       }
     });

@@ -108,6 +108,20 @@ export interface LiveObservation {
   nodes: Record<string, LiveNode>;
 }
 
+/** Rust writes bytes as `{ $bytesHex }`; the TS side normalizes a Buffer to `{ $bytes, $sha256 }`: bring Rust to that form. */
+const normalizeRustBytes = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalizeRustBytes);
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (typeof record.$bytesHex === "string") {
+      const bytes = Buffer.from(record.$bytesHex, "hex");
+      return { $bytes: bytes.length, $sha256: sha256Hex(bytes) };
+    }
+    return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, normalizeRustBytes(item)]));
+  }
+  return value;
+};
+
 const optional = (value: unknown) => (value === undefined || value === null ? undefined : normalizeValue(value));
 
 /** The TS engine on the pruned graph, in the environment `createFlowRoots` set up. */
@@ -226,9 +240,9 @@ export const runRustLive = async (
         success: node.success,
         error: node.error,
         warnings: node.warnings?.length ? node.warnings : undefined,
-        data: node.data === undefined ? undefined : node.data,
-        elseData: node.elseData,
-        multiOutputs: node.multiOutputs,
+        data: normalizeRustBytes(node.data),
+        elseData: normalizeRustBytes(node.elseData),
+        multiOutputs: normalizeRustBytes(node.multiOutputs),
         activeOutputHandles: node.activeOutputHandles,
         taint: node.taint,
         partialSaveRefusal: node.partialSaveRefusal,

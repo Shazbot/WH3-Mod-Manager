@@ -1,0 +1,914 @@
+//! Typed tables (S7-1 step 2b): the Rust form of the TypeScript `PackedFile` a flow's table nodes pass around, read
+//! the way `getTableFilesForPackAndTables` reads it, with `resolveEffectiveTableRows` and its taint provenance.
+//!
+//! **Shape mapping (what `includeNodeData` serialises).** A `PackedTable` becomes the `PackedFile` object after
+//! `getPacksTableData`: `name`, `file_size`, `start_pos`, `is_compressed`, then `guid`, `version` and `dbPreamble`
+//! (bytes, written as `{"$bytesHex": "..."}` for the harness normaliser) when the preamble was read, `schemaFields`
+//! (the amended cells, row after row, each `{name, resolvedKeyValue, type, fields, isKey?}` exactly as the pack viewer
+//! shows them: `whmm_core::db::cell_view`) once the table was amended, `tableSchema` (the schema version's own JSON from
+//! the request) and `readOnly` / `parseError` for a partly read file. A `TableEntry` is the `DBTablesNodeTable`:
+//! `name`, `fileName`, `sourceFile {name, path}`, `table`. The raw decompressed payload stays on the table
+//! (`payload`) so a writer can copy a partial or undecodable table's bytes (S7-2); rows are cells with their byte
+//! ranges into it.
+//!
+//! **Not ported (no observable difference):** `narrowFilesToPacksWithTables` (a pack without the table only adds
+//! nothing) and the vanilla DB cache fill (a cache hit and a pack read give the same rows; the cache shape differs in
+//! file-level fields only).
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use serde::ser::{SerializeMap, SerializeSeq};
+use serde::{Serialize, Serializer};
+use whmm_core::db::cell_view::{resolved_key_value, CellSer, Column, Resolved};
+pub use whmm_core::db::Cell;
+use whmm_core::db::{parse_db_table_gui_partial, read_preamble, DbVersion};
+use whmm_core::js::{cmp_utf16, lower};
+use whmm_core::pack::{PackGame, PackReader};
+
+use crate::context::FlowContext;
+use crate::json::Json;
+use crate::taint::{data_whole, union_taint, DataTaint, PartialSource, TaintScope, TaintSet};
+
+/// A schema version as the request carries it (`tableSchema` serialises the raw JSON) and as the codec reads it.
+#[derive(Debug)]
+pub struct SchemaVersion {
+    pub json: Json,
+    pub parsed: DbVersion,
+}
+
+/// `DBNameToDBVersions[game][table]`, in the request's order.
+pub type SchemaVersions = Arc<Vec<Arc<SchemaVersion>>>;
+
+/// The pack directory: `buildCompactPackIndex` (entries sorted by name, JS order) plus the open reader.
+pub struct PackIndexEntry {
+    pub name: String,
+    pub path: String,
+    pub file_len: u64,
+    pub files: Vec<IndexedFile>,
+    reader: PackReader,
+    entry_of: Vec<usize>,
+}
+
+#[derive(Clone, Debug)]
+pub struct IndexedFile {
+    pub name: String,
+    pub file_size: u32,
+    pub start_pos: u64,
+    pub is_compressed: bool,
+}
+
+/// The per-context read caches (a new context drops them: one context per mod, as in TypeScript).
+#[derive(Default)]
+pub struct TableCaches {
+    schemas: HashMap<String, Option<SchemaVersions>>,
+    pack_indexes: HashMap<String, Result<Arc<PackIndexEntry>, String>>,
+    /// `tableFilesByPackAndTable`: `"<index.path>|<tableName>"`.
+    table_files: HashMap<String, Vec<Arc<PackedTable>>>,
+    /// The vanilla pack index: which vanilla pack wins each file path (`None`: no vanilla pack on disk).
+    vanilla: Option<Option<Arc<VanillaIndex>>>,
+}
+
+/// `VanillaPackIndex`: the packs of `appData.allVanillaPackNames` that exist, lowest priority first, and for every
+/// lowercased file path the pack that wins it (a later pack overwrites an earlier one).
+#[derive(Debug)]
+pub struct VanillaIndex {
+    pub pack_names: Vec<String>,
+    pub winner_by_path: HashMap<String, usize>,
+}
+
+impl std::fmt::Debug for TableCaches {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "TableCaches({} indexes, {} table lists)", self.pack_indexes.len(), self.table_files.len())
+    }
+}
+
+/// A `PackedFile` of a DB table.
+#[derive(Debug)]
+pub struct PackedTable {
+    pub name: String,
+    pub file_size: u32,
+    pub start_pos: u64,
+    pub is_compressed: bool,
+    pub guid: Option<String>,
+    pub version: Option<i32>,
+    /// `dbPreamble`: the preamble bytes before the row count.
+    pub db_preamble: Option<Vec<u8>>,
+    pub read_only: bool,
+    pub parse_error: Option<String>,
+    pub table_schema: Option<Arc<SchemaVersion>>,
+    /// `schemaFields` once amended: the complete rows.
+    pub rows: Option<Vec<Vec<Cell>>>,
+    /// The decompressed payload the cells' ranges point into.
+    pub payload: Option<Arc<Vec<u8>>>,
+}
+
+impl PackedTable {
+    /// `isPartialFile`.
+    pub fn is_partial(&self) -> bool {
+        self.read_only || self.parse_error.is_some()
+    }
+
+    pub fn has_schema_rows(&self) -> bool {
+        self.table_schema.is_some() && self.rows.is_some()
+    }
+
+    /// The same table with other rows (`cloneTableDataWithRows`).
+    pub fn with_rows(&self, rows: Option<Vec<Vec<Cell>>>) -> PackedTable {
+        PackedTable {
+            name: self.name.clone(),
+            file_size: self.file_size,
+            start_pos: self.start_pos,
+            is_compressed: self.is_compressed,
+            guid: self.guid.clone(),
+            version: self.version,
+            db_preamble: self.db_preamble.clone(),
+            read_only: self.read_only,
+            parse_error: self.parse_error.clone(),
+            table_schema: self.table_schema.clone(),
+            rows,
+            payload: self.payload.clone(),
+        }
+    }
+
+    fn columns(&self) -> Vec<Column> {
+        self.table_schema
+            .as_ref()
+            .map(|schema| {
+                schema
+                    .parsed
+                    .fields
+                    .iter()
+                    .map(|field| Column { name: field.name.clone(), ty: field.field_type.clone(), is_key: field.is_key })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// `row[column].resolvedKeyValue` as text.
+    pub fn resolved(&self, cell: &Cell) -> String {
+        let raw = self.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
+        match resolved_key_value(&cell.value, raw) {
+            Resolved::Text(text) => text,
+            Resolved::Units(units) => String::from_utf16_lossy(units),
+        }
+    }
+
+    /// `getColumnIndexForPackedFile`.
+    pub fn column_index(&self, column: &str) -> Option<usize> {
+        self.table_schema.as_ref()?.parsed.fields.iter().position(|field| field.name == column)
+    }
+
+    pub fn column_name(&self, index: usize) -> &str {
+        self.table_schema.as_ref().and_then(|schema| schema.parsed.fields.get(index)).map_or("", |field| field.name.as_str())
+    }
+}
+
+struct SchemaFieldsSer<'a>(&'a PackedTable);
+
+impl Serialize for SchemaFieldsSer<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let table = self.0;
+        let columns = table.columns();
+        let rows = table.rows.as_deref().unwrap_or(&[]);
+        let mut seq = s.serialize_seq(Some(rows.len() * columns.len()))?;
+        for row in rows {
+            for (column, cell) in columns.iter().zip(row) {
+                let raw = table.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
+                seq.serialize_element(&CellSer { col: column, value: &cell.value, raw, tsv_export: false })?;
+            }
+        }
+        seq.end()
+    }
+}
+
+struct Bytes<'a>(&'a [u8]);
+
+impl Serialize for Bytes<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let hex: String = self.0.iter().map(|byte| format!("{byte:02x}")).collect();
+        let mut map = s.serialize_map(Some(1))?;
+        map.serialize_entry("$bytesHex", &hex)?;
+        map.end()
+    }
+}
+
+impl Serialize for PackedTable {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut map = s.serialize_map(None)?;
+        map.serialize_entry("name", &self.name)?;
+        map.serialize_entry("file_size", &self.file_size)?;
+        map.serialize_entry("start_pos", &(self.start_pos as i64))?;
+        map.serialize_entry("is_compressed", &self.is_compressed)?;
+        if let Some(guid) = &self.guid {
+            map.serialize_entry("guid", guid)?;
+        }
+        if let Some(version) = self.version {
+            map.serialize_entry("version", &version)?;
+        }
+        if let Some(preamble) = &self.db_preamble {
+            map.serialize_entry("dbPreamble", &Bytes(preamble))?;
+        }
+        if self.rows.is_some() {
+            map.serialize_entry("schemaFields", &SchemaFieldsSer(self))?;
+        }
+        if let Some(schema) = &self.table_schema {
+            map.serialize_entry("tableSchema", &schema.json)?;
+        }
+        if self.read_only {
+            map.serialize_entry("readOnly", &true)?;
+        }
+        if let Some(error) = &self.parse_error {
+            map.serialize_entry("parseError", error)?;
+        }
+        map.end()
+    }
+}
+
+/// `DBTablesNodeTable`.
+#[derive(Debug)]
+pub struct TableEntry {
+    /// `"db\\<table>_tables"`.
+    pub name: String,
+    pub file_name: String,
+    pub source_name: String,
+    pub source_path: String,
+    pub table: Arc<PackedTable>,
+}
+
+impl Serialize for TableEntry {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut map = s.serialize_map(Some(4))?;
+        map.serialize_entry("name", &self.name)?;
+        map.serialize_entry("fileName", &self.file_name)?;
+        map.serialize_entry("sourceFile", &SourceFile { name: &self.source_name, path: &self.source_path })?;
+        map.serialize_entry("table", &*self.table)?;
+        map.end()
+    }
+}
+
+#[derive(Serialize)]
+struct SourceFile<'a> {
+    name: &'a str,
+    path: &'a str,
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Reading
+
+fn parse_db_path(name: &str) -> Option<&str> {
+    for root in ["db", "unusedtables"] {
+        let Some(rest) = name.strip_prefix(root).and_then(|rest| rest.strip_prefix('\\')) else { continue };
+        let separator = rest.find('\\')?;
+        if separator < 1 || rest[separator + 1..].is_empty() {
+            return None;
+        }
+        return Some(&rest[..separator]);
+    }
+    None
+}
+
+fn schema_versions(ctx: &mut FlowContext, table: &str) -> Option<SchemaVersions> {
+    if let Some(found) = ctx.caches.schemas.get(table) {
+        return found.clone();
+    }
+    let versions = ctx.env.schemas.get(table).and_then(Json::as_arr).map(|list| {
+        Arc::new(
+            list.iter()
+                .filter_map(|json| {
+                    DbVersion::from_json(&json.to_json_string()).ok().map(|parsed| Arc::new(SchemaVersion { json: json.clone(), parsed }))
+                })
+                .collect::<Vec<_>>(),
+        )
+    });
+    ctx.caches.schemas.insert(table.to_string(), versions.clone());
+    versions
+}
+
+fn pack_index(ctx: &mut FlowContext, pack_path: &str) -> Result<Arc<PackIndexEntry>, String> {
+    if let Some(found) = ctx.caches.pack_indexes.get(pack_path) {
+        return found.clone();
+    }
+    let built = (|| {
+        let game = PackGame::from_id(&ctx.env.app_data.current_game).ok_or_else(|| "Unknown game".to_string())?;
+        let reader = PackReader::open(pack_path, game, whmm_core::pack::DEFAULT_MAX_INDEX_BYTES).map_err(|e| e.0)?;
+        let index = reader.index();
+        let mut order: Vec<usize> = (0..index.entries.len()).collect();
+        // `buildCompactPackIndex`: sorted by name, JS order, stable.
+        order.sort_by(|a, b| cmp_utf16(&index.entries[*a].name, &index.entries[*b].name));
+        let files = order
+            .iter()
+            .map(|&i| {
+                let entry = &index.entries[i];
+                IndexedFile { name: entry.name.clone(), file_size: entry.file_size, start_pos: entry.start_pos, is_compressed: entry.is_compressed }
+            })
+            .collect();
+        let name = pack_path.rsplit(['\\', '/']).next().unwrap_or(pack_path).to_string();
+        Ok(Arc::new(PackIndexEntry { name, path: pack_path.to_string(), file_len: index.file_size, files, entry_of: order, reader }))
+    })();
+    ctx.caches.pack_indexes.insert(pack_path.to_string(), built.clone());
+    built
+}
+
+/// `resolveParsedDBVersion`: the version the reader parses a file with, or none.
+fn resolve_parsed_version(versions: &SchemaVersions, packed: Option<i32>) -> Option<Arc<SchemaVersion>> {
+    let found = versions
+        .iter()
+        .find(|candidate| Some(candidate.parsed.version) == packed)
+        .or_else(|| versions.iter().find(|candidate| candidate.parsed.version == 0))?;
+    if packed.is_some_and(|version| found.parsed.version < version) {
+        return None;
+    }
+    Some(found.clone())
+}
+
+/// `readDBPackedFiles` for one file: the parse state (`guid`, `version`, `dbPreamble`, cells, `readOnly`, `parseError`).
+fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) -> PackedTable {
+    let file = &index.files[position];
+    let mut table = PackedTable {
+        name: file.name.clone(),
+        file_size: file.file_size,
+        start_pos: file.start_pos,
+        is_compressed: file.is_compressed,
+        guid: None,
+        version: None,
+        db_preamble: None,
+        read_only: false,
+        parse_error: None,
+        table_schema: None,
+        rows: None,
+        payload: None,
+    };
+    let Some(db_name) = parse_db_path(&file.name) else { return table };
+    let Some(versions) = schema_versions(ctx, db_name) else { return table };
+    let fail = |table: &mut PackedTable, message: String| {
+        table.read_only = true;
+        table.parse_error = Some(message);
+    };
+    let available = index.file_len.saturating_sub(file.start_pos).min(u64::from(file.file_size));
+    if available != u64::from(file.file_size) {
+        let message = format!("Truncated packed file {}: expected {} bytes, got {}", file.name, file.file_size, available);
+        fail(&mut table, message);
+        return table;
+    }
+    let payload = match index.reader.read_payload(index.entry_of[position], whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            fail(&mut table, error.0);
+            return table;
+        }
+    };
+    let preamble = match read_preamble(&payload) {
+        Ok(preamble) => preamble,
+        Err(error) => {
+            fail(&mut table, error.0);
+            return table;
+        }
+    };
+    table.guid = preamble.guid.clone();
+    table.version = preamble.version;
+    table.db_preamble = Some(payload[..preamble.bytes_len].to_vec());
+    let Some(chosen) = resolve_parsed_version(&versions, preamble.version) else {
+        table.payload = Some(Arc::new(payload));
+        return table;
+    };
+    if chosen.parsed.fields.iter().any(|field| matches!(field.field_type, whmm_core::db::FieldType::Unknown(_))) {
+        table.payload = Some(Arc::new(payload));
+        return table;
+    }
+    match parse_db_table_gui_partial(&payload, &chosen.parsed) {
+        Ok(partial) => {
+            if let Some(error) = partial.error {
+                fail(&mut table, error.0);
+            }
+            table.rows = Some(partial.table.rows);
+        }
+        Err(error) => fail(&mut table, error.0),
+    }
+    table.table_schema = Some(chosen);
+    table.payload = Some(Arc::new(payload));
+    table
+}
+
+/// `getDBVersion` (for a DB table; loc files are not read by these nodes).
+fn get_db_version(ctx: &mut FlowContext, table: &PackedTable) -> Option<Arc<SchemaVersion>> {
+    let db_name = parse_db_path(&table.name)?;
+    let versions = schema_versions(ctx, db_name)?;
+    let found = versions
+        .iter()
+        .find(|candidate| Some(candidate.parsed.version) == table.version)
+        .or_else(|| versions.iter().find(|candidate| candidate.parsed.version == 0))
+        .or_else(|| versions.first())?
+        .clone();
+    if let Some(version) = table.version {
+        if found.parsed.version < version {
+            return None;
+        }
+    }
+    Some(found)
+}
+
+/// `getPacksTableData` over the files of one pack for the requested table names: amends the cells and sets the
+/// schema. A table no schema version fits ends the whole pass, as `return` does in the TypeScript.
+fn amend_tables(ctx: &mut FlowContext, tables: &mut [PackedTable], table_names: &[String]) {
+    for table_name in table_names {
+        for table in tables.iter_mut().filter(|table| table.name.starts_with(table_name.as_str())) {
+            let Some(version) = get_db_version(ctx, table) else { return };
+            // `isUndecodableDBTable`: nothing was read and the reader says no version can decode it.
+            if table.rows.is_none() {
+                let db_versions = parse_db_path(&table.name).and_then(|name| schema_versions(ctx, name));
+                let resolved = db_versions.as_ref().and_then(|versions| resolve_parsed_version(versions, table.version));
+                let unsupported = resolved.as_ref().is_some_and(|v| v.parsed.fields.iter().any(|f| matches!(f.field_type, whmm_core::db::FieldType::Unknown(_))));
+                let undecodable = match (&db_versions, &resolved) {
+                    (None, _) => false,
+                    (Some(_), Some(_)) => unsupported,
+                    (Some(_), None) => table.db_preamble.is_some(),
+                };
+                if undecodable {
+                    table.table_schema = Some(version);
+                    continue;
+                }
+            }
+            // A table whose rows were never read counts as no rows (`chunkSchemaIntoRows(undefined)`).
+            if table.rows.is_none() {
+                table.rows = Some(Vec::new());
+            }
+            table.table_schema = Some(version);
+        }
+    }
+}
+
+/// The source pack's name and path, and the matching tables per requested table name.
+pub type MatchingTables = (String, String, Vec<Vec<Arc<PackedTable>>>);
+
+/// `getTableFilesForPackAndTables` (with an execution context): the matching tables of one pack per table name, read
+/// once per `(pack, table)` and cached. Partial tables are recorded on the node's scope every time.
+pub fn get_table_files_for_pack_and_tables(
+    ctx: &mut FlowContext,
+    scope: &mut TaintScope,
+    pack_path: &str,
+    table_names: &[String],
+) -> Result<MatchingTables, String> {
+    let index = pack_index(ctx, pack_path)?;
+    let missing: Vec<String> =
+        table_names.iter().filter(|name| !ctx.caches.table_files.contains_key(&format!("{}|{}", index.path, name))).cloned().collect();
+    if !missing.is_empty() {
+        // Indexed files of every missing table, one per name (a later duplicate replaces the value, keeps the place).
+        let mut positions: Vec<usize> = Vec::new();
+        let mut by_name: HashMap<&str, usize> = HashMap::new();
+        for name in &missing {
+            for (position, file) in index.files.iter().enumerate() {
+                if !file.name.starts_with(name.as_str()) {
+                    continue;
+                }
+                match by_name.get(file.name.as_str()) {
+                    Some(&slot) => positions[slot] = position,
+                    None => {
+                        by_name.insert(file.name.as_str(), positions.len());
+                        positions.push(position);
+                    }
+                }
+            }
+        }
+        let mut tables: Vec<PackedTable> = positions.iter().map(|&position| read_table(ctx, &index, position)).collect();
+        amend_tables(ctx, &mut tables, &missing);
+        let shared: Vec<Arc<PackedTable>> = tables.into_iter().map(Arc::new).collect();
+        for name in &missing {
+            let matching = shared
+                .iter()
+                .filter(|table| table.name == *name || table.name.starts_with(&format!("{name}\\")))
+                .cloned()
+                .collect();
+            ctx.caches.table_files.insert(format!("{}|{}", index.path, name), matching);
+        }
+    }
+    let matching: Vec<Vec<Arc<PackedTable>>> =
+        table_names.iter().map(|name| ctx.caches.table_files.get(&format!("{}|{}", index.path, name)).cloned().unwrap_or_default()).collect();
+    for table in matching.iter().flatten().filter(|table| table.is_partial()) {
+        scope.record_partial_file(partial_source(table, Some(&index.path)));
+    }
+    Ok((index.name.clone(), index.path.clone(), matching))
+}
+
+/// `partialSourceOf`.
+pub fn partial_source(table: &PackedTable, pack: Option<&str>) -> PartialSource {
+    PartialSource {
+        file: table.name.clone(),
+        pack: pack.map(str::to_string),
+        reason: table.parse_error.clone().unwrap_or_else(|| "table is read-only".into()),
+        unverified: None,
+    }
+}
+
+fn vanilla_index(ctx: &mut FlowContext) -> Option<Arc<VanillaIndex>> {
+    if let Some(found) = &ctx.caches.vanilla {
+        return found.clone();
+    }
+    let game = PackGame::from_id(&ctx.env.app_data.current_game);
+    let folder = ctx.env.data_folder.clone();
+    let mut pack_names = Vec::new();
+    let mut winner_by_path: HashMap<String, usize> = HashMap::new();
+    if let (Some(game), false) = (game, folder.is_empty()) {
+        for name in ctx.env.app_data.all_vanilla_pack_names.clone() {
+            let path = crate::paths::join(&folder, &name);
+            if !std::path::Path::new(&path).exists() {
+                continue;
+            }
+            let Ok(reader) = PackReader::open(&path, game, whmm_core::pack::DEFAULT_MAX_INDEX_BYTES) else { continue };
+            let id = pack_names.len();
+            pack_names.push(name.clone());
+            for entry in &reader.index().entries {
+                winner_by_path.insert(normalize_vanilla_path(&entry.name), id);
+            }
+        }
+    }
+    let built = if pack_names.is_empty() { None } else { Some(Arc::new(VanillaIndex { pack_names, winner_by_path })) };
+    ctx.caches.vanilla = Some(built.clone());
+    built
+}
+
+/// `normalizeVanillaPackPath`.
+fn normalize_vanilla_path(path: &str) -> String {
+    lower(&path.replace('/', "\\"))
+}
+
+/// `narrowFilesToPacksWithTables`: with two or more vanilla packs in the list, only the vanilla packs that win a file
+/// under one of the table prefixes are read (a pack whose copy of the table is overwritten by a later vanilla pack adds
+/// nothing the game would load).
+pub fn narrow_files_to_packs_with_tables(ctx: &mut FlowContext, files: &[Json], table_names: &[String]) -> Vec<Json> {
+    if files.len() < 2 || table_names.is_empty() {
+        return files.to_vec();
+    }
+    let folder = ctx.env.data_folder.clone();
+    let vanilla_paths: std::collections::HashSet<String> = if folder.is_empty() {
+        Default::default()
+    } else {
+        ctx.env
+            .app_data
+            .all_vanilla_pack_names
+            .iter()
+            .map(|name| crate::paths::join(&folder, name))
+            .filter(|path| std::path::Path::new(path).exists())
+            .map(|path| lower(&path))
+            .collect()
+    };
+    let path_of = |file: &Json| file.get("path").map(Json::to_js_string).unwrap_or_default();
+    let vanilla_count = files.iter().filter(|file| vanilla_paths.contains(&lower(&path_of(file)))).count();
+    if vanilla_count < 2 {
+        return files.to_vec();
+    }
+    let Some(index) = vanilla_index(ctx) else { return files.to_vec() };
+    let mut with_tables: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for table in table_names {
+        let prefix = normalize_vanilla_path(table);
+        for (path, &pack) in &index.winner_by_path {
+            if path.starts_with(&prefix) {
+                with_tables.insert(lower(&index.pack_names[pack]));
+            }
+        }
+    }
+    files
+        .iter()
+        .filter(|file| {
+            let path = lower(&path_of(file));
+            !vanilla_paths.contains(&path) || with_tables.contains(crate::paths::basename(&path))
+        })
+        .cloned()
+        .collect()
+}
+
+impl TableCaches {
+    pub fn clear(&mut self) {
+        *self = TableCaches::default();
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Effective rows
+
+fn normalize_file_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut previous_separator = false;
+    for ch in name.chars() {
+        let separator = ch == '\\' || ch == '/';
+        if separator {
+            if !previous_separator {
+                out.push('\\');
+            }
+        } else {
+            out.push(ch);
+        }
+        previous_separator = separator;
+    }
+    lower(&out)
+}
+
+fn logical_table_name(name: &str) -> String {
+    let normalized = normalize_file_name(name);
+    let mut parts = normalized.split('\\');
+    let (folder, table) = (parts.next(), parts.next());
+    match (folder, table) {
+        (Some("db"), Some(table)) if !table.is_empty() => format!("db\\{table}"),
+        _ => normalized,
+    }
+}
+
+/// What partly read files do to the result of `resolve_effective_table_rows` (`EffectiveRowProvenance`).
+#[derive(Debug, Default)]
+pub struct EffectiveRowProvenance {
+    /// For each returned table, the index of the input entry it came from.
+    pub source_index: Vec<usize>,
+    /// For each INPUT entry: taint of itself and of every partial file that could have beaten it.
+    pub input_taint: Vec<TaintSet>,
+    /// Taint of partial entries that vanished and left nothing of their logical table behind.
+    pub ghost: TaintSet,
+}
+
+struct Prepared<'a> {
+    entry: &'a TableEntry,
+    key_columns: Vec<usize>,
+    logical: String,
+    normalized: String,
+    has_schema_rows: bool,
+}
+
+fn key_of(prepared: &Prepared<'_>, row: &[Cell]) -> Option<String> {
+    if prepared.key_columns.is_empty() {
+        return None;
+    }
+    let table = &prepared.entry.table;
+    let mut pairs = Vec::new();
+    for &column in &prepared.key_columns {
+        let name = table.column_name(column);
+        // `row.find(cell => cell.name === keyField.name)`: the first cell of that name.
+        let cell = (0..row.len()).find(|&index| table.column_name(index) == name).and_then(|index| row.get(index))?;
+        pairs.push(Json::Arr(vec![Json::Str(name.to_string()), Json::Str(table.resolved(cell))]));
+    }
+    Some(Json::Arr(pairs).to_json_string())
+}
+
+/// `resolveEffectiveTableRows`: the rows the game would expose from a set of table entries.
+pub fn resolve_effective_table_rows(entries: &[Arc<TableEntry>], provenance: &mut EffectiveRowProvenance) -> Vec<Arc<TableEntry>> {
+    let prepared: Vec<Prepared<'_>> = entries
+        .iter()
+        .map(|entry| {
+            let table = &entry.table;
+            let key_columns = table
+                .table_schema
+                .as_ref()
+                .map(|schema| schema.parsed.fields.iter().enumerate().filter(|(_, field)| field.is_key).map(|(index, _)| index).collect())
+                .unwrap_or_default();
+            Prepared {
+                entry,
+                key_columns,
+                logical: logical_table_name(&table.name),
+                normalized: normalize_file_name(&table.name),
+                has_schema_rows: table.has_schema_rows(),
+            }
+        })
+        .collect();
+
+    // identity -> (table index, row index, normalized file name)
+    let mut winners: HashMap<String, (usize, usize, String)> = HashMap::new();
+    for (table_index, item) in prepared.iter().enumerate() {
+        if !item.has_schema_rows || item.key_columns.is_empty() {
+            continue;
+        }
+        for (row_index, row) in item.entry.table.rows.as_deref().unwrap_or(&[]).iter().enumerate() {
+            let Some(key) = key_of(item, row) else { continue };
+            let identity = Json::Arr(vec![Json::Str(item.logical.clone()), Json::Str(key)]).to_json_string();
+            let replace = match winners.get(&identity) {
+                None => true,
+                // Lower lexical filename wins; equality keeps the earlier row.
+                Some((_, _, current)) => cmp_utf16(&item.normalized, current) == std::cmp::Ordering::Less,
+            };
+            if replace {
+                winners.insert(identity, (table_index, row_index, item.normalized.clone()));
+            }
+        }
+    }
+
+    // Worked out before any table is dropped for having no rows.
+    let entry_taint: Vec<TaintSet> = prepared
+        .iter()
+        .map(|item| {
+            if item.entry.table.is_partial() {
+                vec![partial_source(&item.entry.table, Some(&item.entry.source_path))]
+            } else {
+                Vec::new()
+            }
+        })
+        .collect();
+    let mut partial_by_logical: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, item) in prepared.iter().enumerate() {
+        if item.entry.table.is_partial() {
+            partial_by_logical.entry(item.logical.as_str()).or_default().push(index);
+        }
+    }
+    provenance.input_taint = prepared
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let Some(peers) = partial_by_logical.get(item.logical.as_str()) else { return Vec::new() };
+            let competes = item.has_schema_rows && !item.key_columns.is_empty();
+            let mut sources: Vec<&[PartialSource]> = vec![&entry_taint[index]];
+            if competes {
+                for &peer_index in peers {
+                    if peer_index == index {
+                        continue;
+                    }
+                    let peer = &prepared[peer_index];
+                    // A partial file with no schema cannot say whether it had keys: assume it did.
+                    let peer_competes = peer.entry.table.table_schema.is_none() || !peer.key_columns.is_empty();
+                    if !peer_competes {
+                        continue;
+                    }
+                    let order = cmp_utf16(&peer.normalized, &item.normalized);
+                    let beats = order == std::cmp::Ordering::Less || (order == std::cmp::Ordering::Equal && peer_index < index);
+                    if beats {
+                        sources.push(&entry_taint[peer_index]);
+                    }
+                }
+            }
+            union_taint(&sources)
+        })
+        .collect();
+    provenance.source_index = Vec::new();
+    provenance.ghost = Vec::new();
+
+    let mut result: Vec<Arc<TableEntry>> = Vec::new();
+    for (table_index, item) in prepared.iter().enumerate() {
+        let table = &item.entry.table;
+        if !item.has_schema_rows {
+            // No schema data means no safe row extraction rule: preserve the entry.
+            result.push(clone_entry(item.entry, table.with_rows(None)));
+            provenance.source_index.push(table_index);
+            continue;
+        }
+        let rows = table.rows.as_deref().unwrap_or(&[]);
+        let retained: Vec<Vec<Cell>> = if item.key_columns.is_empty() {
+            rows.to_vec()
+        } else {
+            rows.iter()
+                .enumerate()
+                .filter(|(row_index, row)| {
+                    let Some(key) = key_of(item, row) else { return true };
+                    let identity = Json::Arr(vec![Json::Str(item.logical.clone()), Json::Str(key)]).to_json_string();
+                    winners.get(&identity).is_some_and(|(winner_table, winner_row, _)| *winner_table == table_index && winner_row == row_index)
+                })
+                .map(|(_, row)| row.clone())
+                .collect()
+        };
+        // A table entry that lost all of its rows is not emitted.
+        if !retained.is_empty() {
+            result.push(clone_entry(item.entry, table.with_rows(Some(retained))));
+            provenance.source_index.push(table_index);
+        }
+    }
+
+    let surviving: std::collections::HashSet<usize> = provenance.source_index.iter().copied().collect();
+    let surviving_logical: std::collections::HashSet<&str> = provenance.source_index.iter().map(|&index| prepared[index].logical.as_str()).collect();
+    let vanished: Vec<&[PartialSource]> = prepared
+        .iter()
+        .enumerate()
+        .filter(|(index, item)| !surviving.contains(index) && item.entry.table.is_partial() && !surviving_logical.contains(item.logical.as_str()))
+        .map(|(index, _)| provenance.input_taint[index].as_slice())
+        .collect();
+    provenance.ghost = union_taint(&vanished);
+    result
+}
+
+fn clone_entry(entry: &TableEntry, table: PackedTable) -> Arc<TableEntry> {
+    Arc::new(TableEntry {
+        name: entry.name.clone(),
+        file_name: entry.file_name.clone(),
+        source_name: entry.source_name.clone(),
+        source_path: entry.source_path.clone(),
+        table: Arc::new(table),
+    })
+}
+
+/// `narrowTableSelectionTaint`: per-entry taint of a Table Selection result; every read is accounted for here.
+pub fn narrow_table_selection_taint(scope: &mut TaintScope, provenance: &EffectiveRowProvenance) {
+    let base = data_whole(scope.current_single_input());
+    let tables: Vec<TaintSet> = provenance.source_index.iter().map(|&index| provenance.input_taint[index].clone()).collect();
+    let ghost = if provenance.ghost.is_empty() { None } else { Some(provenance.ghost.clone()) };
+    scope.set_narrowed_output(crate::taint::ResultTaint::data(DataTaint { base, tables: Some(tables), ghost }), true);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use whmm_core::db::CellValue;
+
+    fn schema() -> Arc<SchemaVersion> {
+        let json = Json::parse(
+            r#"{"version":1,"fields":[{"name":"key","field_type":"StringU8","is_key":true,"is_reference":null},{"name":"value","field_type":"I32","is_key":false,"is_reference":null}]}"#,
+        )
+        .unwrap();
+        let parsed = DbVersion::from_json(&json.to_json_string()).unwrap();
+        Arc::new(SchemaVersion { json, parsed })
+    }
+
+    fn row(key: &str, value: i32) -> Vec<Cell> {
+        vec![
+            Cell { field_index: 0, range: 0..0, value: CellValue::StringU8(key.into()) },
+            Cell { field_index: 1, range: 0..0, value: CellValue::I32(value) },
+        ]
+    }
+
+    fn entry(file: &str, rows: Vec<Vec<Cell>>, partial: bool) -> Arc<TableEntry> {
+        Arc::new(TableEntry {
+            name: "db\\units_tables".into(),
+            file_name: file.into(),
+            source_name: "m.pack".into(),
+            source_path: "M\\m.pack".into(),
+            table: Arc::new(PackedTable {
+                name: file.into(),
+                file_size: 1,
+                start_pos: 0,
+                is_compressed: false,
+                guid: None,
+                version: Some(1),
+                db_preamble: None,
+                read_only: partial,
+                parse_error: partial.then(|| "cut off".to_string()),
+                table_schema: Some(schema()),
+                rows: Some(rows),
+                payload: None,
+            }),
+        })
+    }
+
+    fn keys(entry: &TableEntry) -> Vec<String> {
+        entry.table.rows.as_ref().unwrap().iter().map(|row| entry.table.resolved(&row[0])).collect()
+    }
+
+    #[test]
+    fn the_lower_file_name_wins_a_key_and_ties_keep_the_first_entry() {
+        let entries = vec![
+            entry("db\\units_tables\\zz_mod", vec![row("a", 1), row("b", 2)], false),
+            entry("db\\units_tables\\aa_mod", vec![row("a", 9)], false),
+            entry("DB\\units_tables\\ZZ_MOD", vec![row("b", 3), row("c", 4)], false),
+        ];
+        let mut provenance = EffectiveRowProvenance::default();
+        let out = resolve_effective_table_rows(&entries, &mut provenance);
+        // `a` goes to aa_mod; `b` stays with the first zz_mod (equal normalised names keep the earlier entry).
+        assert_eq!(out.iter().map(|e| keys(e)).collect::<Vec<_>>(), vec![vec!["b"], vec!["a"], vec!["c"]]);
+        assert_eq!(provenance.source_index, vec![0, 1, 2]);
+        // A table that lost every row is not emitted.
+        let lost = vec![entry("db\\units_tables\\aa", vec![row("a", 1)], false), entry("db\\units_tables\\zz", vec![row("a", 2)], false)];
+        let out = resolve_effective_table_rows(&lost, &mut EffectiveRowProvenance::default());
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].file_name, "db\\units_tables\\aa");
+    }
+
+    #[test]
+    fn a_partial_peer_that_could_win_taints_the_complete_table_and_a_vanished_one_becomes_ghost() {
+        let entries = vec![
+            entry("db\\units_tables\\zz", vec![row("a", 1)], false),
+            entry("db\\units_tables\\aa", vec![], true),
+        ];
+        let mut provenance = EffectiveRowProvenance::default();
+        let out = resolve_effective_table_rows(&entries, &mut provenance);
+        assert_eq!(out.len(), 1);
+        // The complete table is tainted by the partial `aa`, which sorts first and could have won its rows.
+        assert_eq!(provenance.input_taint[0].len(), 1);
+        assert_eq!(provenance.input_taint[0][0].file, "db\\units_tables\\aa");
+        // `aa` vanished but its logical table survived: no ghost.
+        assert!(provenance.ghost.is_empty());
+        let only = vec![entry("db\\units_tables\\aa", vec![], true)];
+        let mut alone = EffectiveRowProvenance::default();
+        assert!(resolve_effective_table_rows(&only, &mut alone).is_empty());
+        assert_eq!(alone.ghost.len(), 1);
+    }
+
+    #[test]
+    fn narrowing_the_taint_keeps_the_input_base_and_the_surviving_entries_in_order() {
+        let mut scope = TaintScope::new(crate::taint::InputTaint::single(DataTaint::base(vec![PartialSource {
+            file: "in".into(),
+            pack: None,
+            reason: "r".into(),
+            unverified: None,
+        }])));
+        let provenance = EffectiveRowProvenance {
+            source_index: vec![1],
+            input_taint: vec![vec![], vec![PartialSource { file: "t".into(), pack: Some("p".into()), reason: "x".into(), unverified: None }]],
+            ghost: vec![],
+        };
+        narrow_table_selection_taint(&mut scope, &provenance);
+        let taint = scope.finalize_result_taint();
+        assert_eq!(taint.data.base.len(), 1);
+        assert_eq!(taint.data.tables.as_ref().unwrap().len(), 1);
+        assert_eq!(taint.data.tables.as_ref().unwrap()[0][0].file, "t");
+        assert!(taint.else_data.is_none() && taint.data.ghost.is_none());
+    }
+
+    #[test]
+    fn pack_paths_name_their_table_folder() {
+        assert_eq!(parse_db_path("db\\land_units_tables\\data__"), Some("land_units_tables"));
+        assert_eq!(parse_db_path("unusedtables\\x_tables\\y"), Some("x_tables"));
+        assert_eq!(parse_db_path("db\\x_tables"), None);
+        assert_eq!(parse_db_path("text\\db\\a.loc"), None);
+        assert_eq!(logical_table_name("DB/Land_Units_Tables//Data__"), "db\\land_units_tables");
+    }
+}
