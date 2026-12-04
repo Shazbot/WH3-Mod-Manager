@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import {
   ensureLegacyWorkshopPack,
   isLegacyWorkshopBin,
+  legacyWorkshopNative,
   resolveLegacyPackName,
 } from "../src/utility/legacyWorkshopPack";
 
@@ -43,6 +44,8 @@ describe("ensureLegacyWorkshopPack", () => {
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+  afterEach(() => vi.restoreAllMocks());
+
   it("creates a pack with the same bytes, once for concurrent calls", async () => {
     fs.writeFileSync(path.join(dir, "99_legacy.bin"), "PFH2data");
     const logs: string[] = [];
@@ -63,5 +66,46 @@ describe("ensureLegacyWorkshopPack", () => {
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), "legacy-"));
     expect(await ensureLegacyWorkshopPack(empty, "100", () => {})).toBeUndefined();
     fs.rmSync(empty, { recursive: true, force: true });
+  });
+
+  it("keeps a regular pack that appears after the folder scan", async () => {
+    fs.writeFileSync(path.join(dir, "99_legacy.bin"), "source");
+    const destination = path.join(dir, "x.pack");
+    const materialize = vi.fn(async () => {
+      const stat = fs.lstatSync(destination);
+      return {
+        outcome: stat.isFile() ? "already_exists" : "error",
+        errorCode: null,
+        errorMessage: null,
+      } as const;
+    });
+    vi.spyOn(legacyWorkshopNative, "commands").mockReturnValue({ legacyWorkshopMaterialize: materialize });
+    const result = await ensureLegacyWorkshopPack(dir, "100", () => {}, async () => {
+      fs.writeFileSync(destination, "created concurrently");
+      return { ok: true, json: async () => ({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }) };
+    });
+    expect(result).toBe("x.pack");
+    expect(fs.readFileSync(destination, "utf8")).toBe("created concurrently");
+  });
+
+  it.skipIf(process.platform === "win32")("does not report success for a destination link created after the folder scan", async () => {
+    fs.writeFileSync(path.join(dir, "99_legacy.bin"), "source");
+    const destination = path.join(dir, "x.pack");
+    const target = path.join(dir, "target.pack");
+    fs.writeFileSync(target, "preserve me");
+    const materialize = vi.fn(async () => ({
+      outcome: "error",
+      errorCode: "ELOOP",
+      errorMessage: "destination is a symbolic link or reparse point",
+    }));
+    vi.spyOn(legacyWorkshopNative, "commands").mockReturnValue({ legacyWorkshopMaterialize: materialize });
+    const logs: string[] = [];
+    const result = await ensureLegacyWorkshopPack(dir, "100", (message) => logs.push(message), async () => {
+      fs.symlinkSync(target, destination);
+      return { ok: true, json: async () => ({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }) };
+    });
+    expect(result).toBeUndefined();
+    expect(fs.readFileSync(target, "utf8")).toBe("preserve me");
+    expect(logs.join("\n")).toContain("could not create x.pack from 99_legacy.bin");
   });
 });

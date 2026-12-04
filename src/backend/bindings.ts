@@ -1311,6 +1311,22 @@ export type IconLoad = {
 	packPath: string,
 };
 
+export type LegacyWorkshopMaterializeArgs = {
+	/**  Full Workshop content folder path; UTF-16 preserves Windows path units. */
+	contentFolderUnits: number[],
+	/**  Basename of the existing `<id>_legacy.bin` file. */
+	sourceBasename: string,
+	/**  Safe `.pack` basename returned by the TypeScript HTTP lookup. */
+	destinationBasename: string,
+};
+
+export type LegacyWorkshopMaterializeResult = {
+	/**  `linked`, `copied`, `already_exists`, or `error`. */
+	outcome: string,
+	errorCode: string | null,
+	errorMessage: string | null,
+};
+
 export type LinkRow = {
 	parentKey: string,
 	childKey: string,
@@ -3297,6 +3313,7 @@ export const COMMAND_NAMES = [
   "launch_write_mod_list",
   "launch_write_option_pack",
   "launch_write_steam_appid",
+  "legacy_workshop_materialize",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
   "mod_files_remove_upload_folder",
@@ -3397,6 +3414,7 @@ export interface Commands {
   launchWriteModList(args: WriteModListArgs, requestId?: string): Promise<WriteModListResult>;
   launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
   launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
+  legacyWorkshopMaterialize(args: LegacyWorkshopMaterializeArgs, requestId?: string): Promise<LegacyWorkshopMaterializeResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
@@ -3529,6 +3547,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
   launchWriteSteamAppid: async (args, requestId) =>
     JSON.parse(await transport("launch_write_steam_appid", JSON.stringify(args), requestId)) as WriteSteamAppIdResult,
+  legacyWorkshopMaterialize: async (args, requestId) =>
+    JSON.parse(await transport("legacy_workshop_materialize", JSON.stringify(args), requestId)) as LegacyWorkshopMaterializeResult,
   modFilesRemoveDataEntry: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveHelperFolder: async (args, requestId) =>

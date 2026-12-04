@@ -1,5 +1,16 @@
 import * as fs from "fs";
 import * as nodePath from "path";
+import { createMainCommands } from "../backend/main";
+import type { Commands } from "../backend/client";
+import { getNativeBinding } from "../native/loader";
+import { rethrowNativeError, toUtf16Units } from "./launchIoNative";
+
+export type LegacyWorkshopCommands = Pick<Commands, "legacyWorkshopMaterialize">;
+
+/** Tests can replace the native command while production uses the loaded addon when available. */
+export const legacyWorkshopNative: { commands: () => LegacyWorkshopCommands | undefined } = {
+  commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+};
 
 export const LEGACY_WORKSHOP_BIN_REGEX = /_legacy\.bin$/i;
 
@@ -72,6 +83,33 @@ async function createLegacyPack(
   if (!bin) return undefined;
 
   const packName = await resolveLegacyPackName(workshopId, fetchImpl);
+  const native = legacyWorkshopNative.commands();
+  if (native) {
+    try {
+      const result = await native.legacyWorkshopMaterialize({
+        contentFolderUnits: toUtf16Units(contentSubfolder),
+        sourceBasename: bin,
+        destinationBasename: packName,
+      });
+      if (result.outcome === "linked") log(`Linked legacy workshop file ${bin} as ${packName}`);
+      else if (result.outcome === "copied") log(`Copied legacy workshop file ${bin} as ${packName}`);
+      else if (result.outcome === "already_exists") return packName;
+      else {
+        const code = result.errorCode ? `${result.errorCode}: ` : "";
+        log(`ERROR: could not create ${packName} from ${bin}: ${code}${result.errorMessage ?? "unknown error"}`);
+        return undefined;
+      }
+      return packName;
+    } catch (error) {
+      try {
+        rethrowNativeError(error);
+      } catch (nativeErrorValue) {
+        log(`ERROR: could not create ${packName} from ${bin}: ${nativeErrorValue}`);
+      }
+      return undefined;
+    }
+  }
+
   const binPath = nodePath.join(contentSubfolder, bin);
   const packPath = nodePath.join(contentSubfolder, packName);
   try {

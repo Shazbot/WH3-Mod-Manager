@@ -11,6 +11,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "game_log_read_tail",
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
+  "legacy_workshop_materialize",
 ]);
 
 let backend: NativeBackendHandle | undefined;

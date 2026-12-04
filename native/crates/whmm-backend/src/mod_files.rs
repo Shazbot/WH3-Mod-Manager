@@ -399,14 +399,25 @@ enum Kind {
     },
 }
 
+pub(crate) fn metadata_is_link(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
 fn kind_of(metadata: &fs::Metadata) -> Kind {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const DIRECTORY: u32 = 0x10;
-        const REPARSE_POINT: u32 = 0x400;
         let attributes = metadata.file_attributes();
-        if attributes & REPARSE_POINT != 0 {
+        if metadata_is_link(metadata) {
             Kind::Link { dir: attributes & DIRECTORY != 0 }
         } else if attributes & DIRECTORY != 0 {
             Kind::Dir

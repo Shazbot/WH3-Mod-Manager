@@ -106,7 +106,7 @@ Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and 
 - **S** `subscribeToMods`, `unsubscribeToMod`, `updateMod`, `uploadMod`, `forceModDownload`, `forceDownloadMods`, `forceResubscribeMods`, `repairOutdatedWorkshopMods`, `cancelWorkshopRepairAndResubscribeMods`, `openInSteam`, `createSteamCollection`, `importSteamCollection`
 - **E** `subscribedToMods`, `workshopUpdateCheck`, `importSteamCollectionResponse`
 
-Steam subscription timestamps are read by main while building Workshop mods. When the addon is loaded, main uses the Rust `steam_workshop_read_subscriptions` backend command; Steam path resolution and logging stay in main, and the Node VDF/filesystem reader remains the addon-off path. The file-read command is excluded from generic renderer `backendCommand` access; this adds no renderer IPC channel.
+Steam subscription timestamps are read by main while building Workshop mods. When the addon is loaded, main uses the Rust `steam_workshop_read_subscriptions` backend command; Steam path resolution and logging stay in main, and the Node VDF/filesystem reader remains the addon-off path. Legacy Workshop conversion keeps HTTP name lookup, in-flight dedupe, scanning, and watcher triggers in TypeScript, while Rust handles checked link/copy creation through `legacy_workshop_materialize`. Both file-operation commands are main-only and excluded from generic renderer `backendCommand`; this adds no renderer IPC channel.
 
 ### Game launch, Workshop staging, optimizer, visual asset check
 
