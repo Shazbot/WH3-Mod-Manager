@@ -1767,6 +1767,7 @@ export type PathFilter = {
 export type PlaceResult = {
 	method: string,
 	reason: string | null,
+	bytesCopied: number | null,
 };
 
 export type ProcessOutputKind =
@@ -3465,6 +3466,7 @@ export const COMMAND_NAMES = [
   "visuals_units",
   "workshop_staging_cleanup_root",
   "workshop_staging_copy",
+  "workshop_staging_create_directory",
   "workshop_staging_create_symlink",
   "workshop_staging_folder_info",
   "workshop_staging_inspect",
@@ -3577,6 +3579,7 @@ export interface Commands {
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<null>;
   workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
+  workshopStagingCreateDirectory(args: PathArgs, requestId?: string): Promise<null>;
   workshopStagingCreateSymlink(args: SymlinkArgs, requestId?: string): Promise<null>;
   workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
   workshopStagingInspect(args: MetadataArgs, requestId?: string): Promise<MetadataResult>;
@@ -3789,6 +3792,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as null,
   workshopStagingCopy: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_copy", JSON.stringify(args), requestId)) as CopyResult,
+  workshopStagingCreateDirectory: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_create_directory", JSON.stringify(args), requestId)) as null,
   workshopStagingCreateSymlink: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_create_symlink", JSON.stringify(args), requestId)) as null,
   workshopStagingFolderInfo: async (args, requestId) =>

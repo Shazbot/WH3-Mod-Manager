@@ -11,6 +11,21 @@ import {
 } from "../compressionAnalysis";
 import type { VanillaCompressionExtensionRecord } from "../compressionAnalysis/vanillaGuardrail";
 import {
+  cleanupWorkshopStagingRoot,
+  copyWorkshopStagingFile,
+  createWorkshopStagingDirectory,
+  createWorkshopStagingSymlink,
+  getWorkshopStagingFolderInfo as getNativeWorkshopStagingFolderInfo,
+  getWorkshopStagingReclaimableSize,
+  inspectWorkshopStagingPath,
+  listWorkshopStagingEntries,
+  placeWorkshopStagingCachedPack,
+  readWorkshopStagingText,
+  removeWorkshopStagingEntry,
+  writeWorkshopStagingText,
+  type WorkshopStagingMetadata,
+} from "./workshopStagingNative";
+import {
   type StagingModKind,
   type StagingPhaseKey,
   StagingProgressModel,
@@ -411,7 +426,48 @@ const isManifest = (value: unknown): value is WorkshopStagingManifest => {
 const fingerprintMatches = (first: WorkshopStagingFingerprint, second: WorkshopStagingFingerprint) =>
   first.size === second.size && sameModificationTime(first.mtimeMs, second.mtimeMs);
 
-const fingerprintForStats = (stats: fs.Stats): WorkshopStagingFingerprint => ({
+interface WorkshopStagingStats {
+  size: number;
+  mtimeMs: number;
+  blocks?: number;
+  isFile(): boolean;
+  isDirectory(): boolean;
+  isSymbolicLink(): boolean;
+  linkTarget?: string;
+  native?: boolean;
+}
+
+const statsFromNative = (metadata: WorkshopStagingMetadata): WorkshopStagingStats => ({
+  size: metadata.size ?? 0,
+  mtimeMs: metadata.mtimeMs ?? 0,
+  isFile: () => metadata.isFile,
+  isDirectory: () => metadata.isDirectory,
+  isSymbolicLink: () => metadata.isLink,
+  native: true,
+  ...(metadata.linkTargetUnits ? { linkTarget: String.fromCharCode(...metadata.linkTargetUnits) } : {}),
+});
+
+const inspectStagingPath = async (
+  path: string,
+  followLinks: boolean,
+): Promise<WorkshopStagingStats | undefined> => {
+  const native = await inspectWorkshopStagingPath(path, followLinks);
+  if (native) return native.exists ? statsFromNative(native) : undefined;
+  try {
+    return followLinks ? await fs.promises.stat(path) : await fs.promises.lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+};
+
+const ensureStagingDirectory = async (path: string) => {
+  const native = await createWorkshopStagingDirectory(path);
+  if (native !== undefined) return;
+  await fs.promises.mkdir(path, { recursive: true });
+};
+
+const fingerprintForStats = (stats: WorkshopStagingStats): WorkshopStagingFingerprint => ({
   size: stats.size,
   mtimeMs: stats.mtimeMs,
 });
@@ -427,16 +483,28 @@ const manifestPathFor = (destinationPath: string) =>
 
 const readWorkshopStagingManifest = async (manifestPath: string): Promise<WorkshopStagingManifestRead> => {
   let contents: string;
-  try {
-    contents = await fs.promises.readFile(manifestPath, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { present: false };
-    return {
-      present: true,
-      warning: `Unable to read Workshop staging manifest ${manifestPath}: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    };
+  const nativeRead = await readWorkshopStagingText(manifestPath);
+  if (nativeRead !== undefined) {
+    if (nativeRead.contents === null) {
+      if (nativeRead.errorCode === "ENOENT") return { present: false };
+      return {
+        present: true,
+        warning: `Unable to read Workshop staging manifest ${manifestPath}: ${nativeRead.errorMessage ?? "unknown error"}`,
+      };
+    }
+    contents = nativeRead.contents;
+  } else {
+    try {
+      contents = await fs.promises.readFile(manifestPath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { present: false };
+      return {
+        present: true,
+        warning: `Unable to read Workshop staging manifest ${manifestPath}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      };
+    }
   }
 
   try {
@@ -462,9 +530,12 @@ const writeWorkshopStagingManifestAtomically = async (
   manifestPath: string,
   manifest: WorkshopStagingManifest,
 ): Promise<void> => {
+  const contents = `${JSON.stringify(manifest, null, 2)}\n`;
+  const nativeWrite = await writeWorkshopStagingText(manifestPath, contents);
+  if (nativeWrite !== undefined) return;
   const temporaryPath = `${manifestPath}.${randomUUID()}.tmp`;
   try {
-    await fs.promises.writeFile(temporaryPath, `${JSON.stringify(manifest, null, 2)}\n`, {
+    await fs.promises.writeFile(temporaryPath, contents, {
       encoding: "utf8",
       flag: "wx",
     });
@@ -484,24 +555,22 @@ const writeWorkshopStagingManifestAtomically = async (
   }
 };
 
-const readDestination = async (destinationPath: string): Promise<fs.Stats | undefined> => {
-  try {
-    return await fs.promises.lstat(destinationPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  }
+const readDestination = async (destinationPath: string): Promise<WorkshopStagingStats | undefined> => {
+  return inspectStagingPath(destinationPath, false);
 };
 
 const hasCorrectSymbolicLinkTarget = async (
   destinationPath: string,
   sourcePath: string,
-  stats: fs.Stats,
+  stats: WorkshopStagingStats,
   platform: NodeJS.Platform,
 ) => {
   if (!stats.isSymbolicLink()) return false;
   try {
-    const target = await fs.promises.readlink(destinationPath);
+    const target = stats.native
+      ? stats.linkTarget
+      : await fs.promises.readlink(destinationPath);
+    if (target === undefined) return false;
     return (
       comparablePath(nodePath.resolve(nodePath.dirname(destinationPath), target), platform) ===
       comparablePath(sourcePath, platform)
@@ -513,8 +582,8 @@ const hasCorrectSymbolicLinkTarget = async (
 
 const validateDestinationDirectory = async (destinationPath: string) => {
   try {
-    const stats = await fs.promises.lstat(destinationPath);
-    if (!stats.isDirectory() || stats.isSymbolicLink()) {
+    const stats = await inspectStagingPath(destinationPath, false);
+    if (stats && (!stats.isDirectory() || stats.isSymbolicLink())) {
       throw new WorkshopModStagingError(
         "INVALID_DESTINATION",
         `Workshop staging destination is not a normal directory: ${destinationPath}`,
@@ -533,9 +602,13 @@ const validateDestinationDirectory = async (destinationPath: string) => {
 };
 
 const getReclaimableBytes = async (destinationPath: string): Promise<number> => {
-  let stats: fs.Stats;
+  const nativeSize = await getWorkshopStagingReclaimableSize(destinationPath);
+  if (nativeSize !== undefined) return nativeSize;
+  let stats: WorkshopStagingStats;
   try {
-    stats = await fs.promises.lstat(destinationPath);
+    const inspected = await inspectStagingPath(destinationPath, false);
+    if (!inspected) return 0;
+    stats = inspected;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
     throw error;
@@ -571,9 +644,26 @@ const getFolderFileSize = async (folderPath: string): Promise<number> => {
 /** Reports the logical size and whether the manager-owned staging directory has anything in it. */
 export const getWorkshopModStagingFolderInfo = async (gameFolder: string): Promise<WorkshopStagingFolderInfo> => {
   const destinationPath = nodePath.join(gameFolder, WORKSHOP_MOD_STAGING_FOLDER);
-  let stats: fs.Stats;
   try {
-    stats = await fs.promises.lstat(destinationPath);
+    const nativeInfo = await getNativeWorkshopStagingFolderInfo(destinationPath);
+    if (nativeInfo !== undefined) return nativeInfo;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "CLEANUP_FAILED") {
+      throw new WorkshopModStagingError("CLEANUP_FAILED", error instanceof Error ? error.message : String(error), {
+        destinationPath,
+      });
+    }
+    throw new WorkshopModStagingError(
+      "CLEANUP_FAILED",
+      `Unable to inspect Workshop staging destination ${destinationPath}: ${error instanceof Error ? error.message : String(error)}`,
+      { destinationPath },
+    );
+  }
+  let stats: WorkshopStagingStats;
+  try {
+    const inspected = await inspectStagingPath(destinationPath, false);
+    if (!inspected) return { size: 0, hasContents: false };
+    stats = inspected;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { size: 0, hasContents: false };
     throw new WorkshopModStagingError(
@@ -606,6 +696,8 @@ const isManagedPackOutputName = (name: string): boolean => nodePath.extname(name
  * user files are intentionally left alone.
  */
 const listManagedPackOutputs = async (destinationPath: string): Promise<string[]> => {
+  const nativeNames = await listWorkshopStagingEntries(destinationPath, true);
+  if (nativeNames !== undefined) return nativeNames.map((name) => nodePath.join(destinationPath, name));
   let entries: fs.Dirent[];
   try {
     entries = await fs.promises.readdir(destinationPath, { withFileTypes: true });
@@ -750,8 +842,8 @@ export const buildWorkshopStagingPlan = async ({
     const candidates: WorkshopStagingOptimizerMod[] = [];
     for (const mod of selectedMods) {
       try {
-        const stats = await fs.promises.stat(mod.path);
-        if (stats.isFile()) {
+        const stats = await inspectStagingPath(mod.path, true);
+        if (stats?.isFile()) {
           candidates.push({ name: mod.name, path: mod.path, sourceFingerprint: fingerprintForStats(stats) });
         }
       } catch {
@@ -778,7 +870,12 @@ export const buildWorkshopStagingPlan = async ({
       });
     }
 
-    const sourceStats = await fs.promises.stat(mod.path);
+    const sourceStats = await inspectStagingPath(mod.path, true);
+    if (!sourceStats) {
+      throw new WorkshopModStagingError("STAGING_FAILED", `Workshop mod is not a file: ${mod.path}`, {
+        destinationPath,
+      });
+    }
     if (!sourceStats.isFile()) {
       throw new WorkshopModStagingError("STAGING_FAILED", `Workshop mod is not a file: ${mod.path}`, {
         destinationPath,
@@ -902,6 +999,8 @@ export const buildWorkshopStagingWorkingDirectoryLines = ({
 };
 
 const removeDestination = async (destinationPath: string) => {
+  const native = await removeWorkshopStagingEntry(destinationPath);
+  if (native !== undefined) return;
   await fs.promises.rm(destinationPath, { recursive: true, force: true });
 };
 
@@ -912,6 +1011,15 @@ const copyFileAtomically = async (
   signal?: AbortSignal,
   onBytesCopied?: (bytesCopied: number) => void,
 ) => {
+  const native = await copyWorkshopStagingFile(
+    entry.sourcePath,
+    entry.destinationPath,
+    entry.sourceSize,
+    entry.sourceMtimeMs,
+    signal,
+    onBytesCopied,
+  );
+  if (native !== undefined) return;
   const temporaryPath = nodePath.join(
     nodePath.dirname(entry.destinationPath),
     `.${nodePath.basename(entry.destinationPath)}.${randomUUID()}.tmp`,
@@ -989,6 +1097,17 @@ export const placeCachedPack = async (
   signal?: AbortSignal,
   onBytesCopied?: (bytesCopied: number) => void,
 ): Promise<CachedPackPlacement> => {
+  const native = await placeWorkshopStagingCachedPack(
+    entry.sourcePath,
+    entry.destinationPath,
+    entry.sourceSize,
+    entry.sourceMtimeMs,
+    signal,
+    onBytesCopied,
+  );
+  if (native !== undefined) {
+    return { method: native.method, ...(native.reason ? { reason: native.reason } : {}) };
+  }
   const temporaryPath = nodePath.join(
     nodePath.dirname(entry.destinationPath),
     `.${nodePath.basename(entry.destinationPath)}.${randomUUID()}.tmp`,
@@ -1021,6 +1140,12 @@ export const placeCachedPack = async (
 };
 
 const createSymlinkAtomically = async (entry: WorkshopStagingPlanEntry, signal?: AbortSignal) => {
+  const native = await createWorkshopStagingSymlink(
+    nodePath.resolve(entry.sourcePath),
+    entry.destinationPath,
+    signal,
+  );
+  if (native !== undefined) return;
   const temporaryPath = nodePath.join(
     nodePath.dirname(entry.destinationPath),
     `.${nodePath.basename(entry.destinationPath)}.${randomUUID()}.tmp`,
@@ -1166,7 +1291,8 @@ interface WorkshopStagingExecutionResult {
 
 const ensureRegularDestinationAfterCompressionFailure = async (entry: WorkshopStagingPlanEntry) => {
   try {
-    const stats = await fs.promises.lstat(entry.destinationPath);
+    const stats = await inspectStagingPath(entry.destinationPath, false);
+    if (!stats) throw new Error("the staged destination is missing");
     if (stats.isSymbolicLink() || !stats.isFile()) {
       throw new Error("the destination is no longer a regular file");
     }
@@ -1204,7 +1330,7 @@ const executeWorkshopStagingPlan = async (
   };
 
   if (plan.staleOutputPaths.length > 0) {
-    await fs.promises.mkdir(plan.destinationPath, { recursive: true });
+    await ensureStagingDirectory(plan.destinationPath);
     for (const [index, staleOutputPath] of plan.staleOutputPaths.entries()) {
       throwIfStagingAborted(options.signal, plan.destinationPath);
       reportWorkshopProgress(options.onProgress, {
@@ -1225,7 +1351,7 @@ const executeWorkshopStagingPlan = async (
   }
 
   if (plan.entries.length === 0) return execution;
-  await fs.promises.mkdir(plan.destinationPath, { recursive: true });
+  await ensureStagingDirectory(plan.destinationPath);
   const optimizing = (entry: WorkshopStagingPlanEntry) =>
     !!entry.optimizerPlan && !!options.optimizer && !options.skipOptimizationSignal?.aborted;
   const kindOf = (entry: WorkshopStagingPlanEntry): StagingModKind =>
@@ -1386,7 +1512,12 @@ const executeWorkshopStagingPlan = async (
       }
 
       if (optimizedPackPath) {
-        const optimizedStats = await fs.promises.stat(optimizedPackPath);
+        const optimizedStats = await inspectStagingPath(optimizedPackPath, true);
+        if (!optimizedStats) {
+          const error = new Error(`ENOENT: no such file or directory, stat '${optimizedPackPath}'`);
+          (error as NodeJS.ErrnoException).code = "ENOENT";
+          throw error;
+        }
         emit(
           {
             phase: "copying",
@@ -1514,9 +1645,11 @@ const writePlanManifest = async (
 
   for (const entry of plan.entries) {
     if (entry.action !== "unchanged" && !execution.completedEntries.has(comparableName(entry.name))) continue;
-    let destinationStats: fs.Stats;
+    let destinationStats: WorkshopStagingStats;
     try {
-      destinationStats = await fs.promises.lstat(entry.destinationPath);
+      const inspected = await inspectStagingPath(entry.destinationPath, false);
+      if (!inspected) throw new Error("destination is missing");
+      destinationStats = inspected;
     } catch (error) {
       warnings.push(
         `Unable to record Workshop staging cache for ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
@@ -1568,7 +1701,7 @@ const writePlanManifest = async (
     entries,
   };
   try {
-    await fs.promises.mkdir(plan.destinationPath, { recursive: true });
+    await ensureStagingDirectory(plan.destinationPath);
     await writeWorkshopStagingManifestAtomically(plan.manifestPath, manifest);
   } catch (error) {
     warnings.push(
@@ -1691,7 +1824,8 @@ export const stageWorkshopMods = async (options: StageWorkshopModsOptions): Prom
 export const cleanupWorkshopModStaging = async (gameFolder: string): Promise<boolean> => {
   const destinationPath = nodePath.join(gameFolder, WORKSHOP_MOD_STAGING_FOLDER);
   try {
-    const stats = await fs.promises.lstat(destinationPath);
+    const stats = await inspectStagingPath(destinationPath, false);
+    if (!stats) return false;
     if (stats.isSymbolicLink() || !stats.isDirectory()) {
       throw new WorkshopModStagingError(
         "CLEANUP_FAILED",
@@ -1710,7 +1844,8 @@ export const cleanupWorkshopModStaging = async (gameFolder: string): Promise<boo
   }
 
   try {
-    await fs.promises.rm(destinationPath, { recursive: true, force: true });
+    const native = await cleanupWorkshopStagingRoot(destinationPath);
+    if (native === undefined) await fs.promises.rm(destinationPath, { recursive: true, force: true });
     return true;
   } catch (error) {
     throw new WorkshopModStagingError(

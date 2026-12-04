@@ -454,11 +454,12 @@ pub struct PairArgs {
     pub source_size: f64,
     pub source_mtime_ms: f64,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaceResult {
     pub method: String,
     pub reason: Option<String>,
+    pub bytes_copied: Option<f64>,
 }
 fn link_temp_path(dest: &Path, attempt: u64) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -512,12 +513,13 @@ pub async fn workshop_staging_place_cached(
                 Ok(PlaceResult {
                     method: "hard link".into(),
                     reason: None,
+                    bytes_copied: None,
                 })
             } else {
                 let e = link_error
                     .unwrap_or_else(|| io::Error::other("too many temporary name collisions"));
                 let reason = staging_error_code(&e);
-                copy_atomic(
+                let copied = copy_atomic(
                     &ctx,
                     CopyArgs {
                         source_path_units: args.source_path_units,
@@ -529,6 +531,7 @@ pub async fn workshop_staging_place_cached(
                 Ok(PlaceResult {
                     method: "copy".into(),
                     reason: Some(reason),
+                    bytes_copied: Some(copied.bytes_copied),
                 })
             }
         })
@@ -544,6 +547,16 @@ pub async fn workshop_staging_remove_entry(
         .spawn_cpu(move || {
             crate::mod_files::remove_entry(&path(&args.path_units)?).map_err(|e| io_error(&e))
         })
+        .await?
+}
+
+#[specta::specta]
+pub async fn workshop_staging_create_directory(
+    ctx: CommandContext,
+    args: PathArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || fs::create_dir_all(path(&args.path_units)?).map_err(|e| io_error(&e)))
         .await?
 }
 
@@ -818,6 +831,7 @@ pub fn commands() -> Vec<Command> {
         workshop_staging_copy,
         workshop_staging_place_cached,
         workshop_staging_remove_entry,
+        workshop_staging_create_directory,
         workshop_staging_cleanup_root,
         workshop_staging_folder_info,
         workshop_staging_reclaimable_size,

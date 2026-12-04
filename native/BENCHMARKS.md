@@ -529,3 +529,16 @@ Where the time went in the sequential version (separate untimed runs, 3 processe
 The stall: the build of the 650 mods started all of them in one run of microtasks right after the command returned. A `setImmediate` sampler (diagnostic runs only) saw main-thread gaps of 28 to 35 ms starting at the end of the command, and the fs call timestamps showed 272 and then 249 `access` calls issued in two bursts. `JSON.parse` of the 207 KB reply took 0.7 to 1.0 ms. The `monitorEventLoopDelay` numbers also include idle waiting while the command runs (its 1 ms timer fires in steps of about 15 ms then, seen as gaps of 15 to 16 ms), which is a measurement artifact and not a blocked thread. With only the Rust change the stall stayed at 28 to 31 ms (3 processes). Building the mods in the groups `1abdd15f` used (modding, data, Workshop, each custom folder) brought it to 11 to 23 ms (3 processes), and the formal result above (10.6 and 13.7 ms) matches the reference's. With the setImmediate sampler in diagnostic runs, the longest block was 8.6 to 13.2 ms in the new tree and 8.4 to 9.9 ms in the reference.
 
 Not measured: cold disk, a Workshop folder without a pack, custom folders, Rome 2 timing, other machines, and the time inside Rust beyond the command's wall time. Raw files: one JSON per process under `C:\Users\tilic\AppData\Local\Temp\whmm-c2-part2\bench\` (`raw` for the sequential version and its diagnostics, `raw-p3x` and `raw-p3y` for the two exploratory runs described above, `raw-p3` for the final run); the scripts are `bench-stats.py`, `bench-stats-p3.py`, `diag-stats.py` and the `bench*.ps1` and `bench-loop*.sh` runners next to them. The standalone probe and its output (`probe-output.txt`) are in `probe\`.
+
+## S6-3 Workshop staging
+
+Paired Windows runs compared the release addon with the Node staging path from `0b385851`. The 300 MiB copy fixtures matched in SHA-256, mtime, and normalized manifest contents. The cold source was prepared with unbuffered I/O, and the warm source was read before timing. The 400-mod runs reused all staged outputs.
+
+| Workload | Pairs | Node median | Rust median | Median paired Rust minus Node |
+| --- | ---: | ---: | ---: | ---: |
+| Cold copy | 8 | 1,284 ms | 1,298 ms | +2 ms |
+| Warm copy | 8 | 2,532 ms | 1,752 ms | −522 ms |
+| Unchanged plan | 16 | 86 ms | 141 ms | +50 ms |
+| Unchanged staging with checkpoints | 16 | 20.27 s | 29.82 s | +9.77 s |
+
+Rust took longer in every unchanged pair. The user accepted the regression and approved continuing to S6-4.

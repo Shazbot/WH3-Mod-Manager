@@ -29,6 +29,7 @@ const names = new Set([
   "workshop_staging_copy",
   "workshop_staging_place_cached",
   "workshop_staging_remove_entry",
+  "workshop_staging_create_directory",
   "workshop_staging_cleanup_root",
   "workshop_staging_folder_info",
   "workshop_staging_reclaimable_size",

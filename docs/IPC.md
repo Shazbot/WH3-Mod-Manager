@@ -114,6 +114,8 @@ Steam subscription timestamps are read by main while building Workshop mods. Whe
 - **S** `startGame`, `terminateGame`, `cancelWorkshopModStaging`, `skipWorkshopModOptimization`, `updateWorkshopOptimizerBackground`, `cancelWorkshopOptimizerBackground`, `runWorkshopOptimizerBackgroundNow`, `cancelVisualAssetCheck`§
 - **E** `setIsWH3Running`, `workshopModStagingProgress`, `workshopOptimizerBackgroundStatus`, `workshopOptimizerLastRun`, `workshopOptimizerRunReport`, `visualAssetCheckState`
 
+Workshop staging keeps these channels and its TypeScript orchestration unchanged. When the Rust addon is loaded, main dispatches staging filesystem work through main-only backend commands; those commands are blocked from generic renderer `backendCommand`, so this adds no renderer IPC channel. See `docs/NATIVE.md`, “Workshop staging I/O (S6-3)”.
+
 ### CLI/MCP control pipe
 
 - **S** `appControlReady`¶, `appControlResponse`¶

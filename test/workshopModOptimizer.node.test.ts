@@ -17,14 +17,17 @@ import {
 } from "../src/workshopModOptimizer/hostRunner";
 import { WorkshopModOptimizer } from "../src/workshopModOptimizer/optimizer";
 import { stageWorkshopMods, WORKSHOP_MOD_STAGING_FOLDER } from "../src/utility/workshopModStaging";
+import { workshopStagingNative } from "../src/utility/workshopStagingNative";
 
 const directories: string[] = [];
+const nativeStagingCommands = workshopStagingNative.commands;
 const makeDirectory = () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-optimizer-"));
   directories.push(directory);
   return directory;
 };
 afterEach(() => {
+  workshopStagingNative.commands = nativeStagingCommands;
   for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -463,6 +466,8 @@ describe("Workshop mod optimizer staging", () => {
   });
 
   it("copies instead when linking fails and says why", async () => {
+    // This test injects Node's link failure to exercise the addon-off fallback.
+    workshopStagingNative.commands = () => undefined;
     const calls = newCalls();
     const { make, stage, gameFolder, cache } = setup(["unit_one.pack"], calls);
     await stage(make());

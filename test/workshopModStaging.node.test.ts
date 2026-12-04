@@ -14,8 +14,10 @@ import {
   WORKSHOP_MOD_STAGING_MANIFEST_VERSION,
   WorkshopModStagingError,
 } from "../src/utility/workshopModStaging";
+import { workshopStagingNative } from "../src/utility/workshopStagingNative";
 
 const temporaryDirectories: string[] = [];
+const nativeCommands = workshopStagingNative.commands;
 
 const makeDirectory = () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-workshop-staging-"));
@@ -51,6 +53,7 @@ const makeReadyStagingOptimizer = (packPath: string) => ({
 });
 
 afterEach(() => {
+  workshopStagingNative.commands = nativeCommands;
   for (const directory of temporaryDirectories.splice(0)) {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -244,6 +247,8 @@ describe("Workshop mod staging", () => {
   });
 
   it("reports manifest replacement failure and removes its temporary files", async () => {
+    // This test injects Node's rename failure to exercise the addon-off implementation.
+    workshopStagingNative.commands = () => undefined;
     const gameFolder = makeDirectory();
     const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
     const first = await stageWorkshopMods({
@@ -290,6 +295,8 @@ describe("Workshop mod staging", () => {
   });
 
   it("hard-links an optimizer cache entry into staging when linking succeeds", async () => {
+    // This test injects Node's link operation to exercise the addon-off implementation.
+    workshopStagingNative.commands = () => undefined;
     const gameFolder = makeDirectory();
     const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "source");
     const cachePath = writeSourceMod(makeDirectory(), "optimized.pack", "optimized bytes");
@@ -314,6 +321,8 @@ describe("Workshop mod staging", () => {
   });
 
   it("streams an optimizer cache entry when hard-linking fails and records the error code", async () => {
+    // This test injects Node's link failure to exercise the addon-off implementation.
+    workshopStagingNative.commands = () => undefined;
     const gameFolder = makeDirectory();
     const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "source");
     const sourceMtime = new Date("2024-02-03T04:05:06.000Z");
