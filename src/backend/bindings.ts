@@ -737,6 +737,13 @@ export type ConfigWriteArgs = {
 
 export type ConfigWriteResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
 
+export type CopyArgs = {
+	sourcePathUnits: number[],
+	destinationPathUnits: number[],
+	sourceSize: number | null,
+	sourceMtimeMs: number | null,
+};
+
 /**
  *  One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
  *  appended one. `bytes_base64` is the whole stored entry (for a rebuilt table: preamble, row count, rows).
@@ -746,6 +753,10 @@ export type CopyPackEntry = {
 	bytesBase64: string,
 	/**  Filename hash; needed for an added entry when the source index carries hashes (0x40 byte mask bit). */
 	fileNameHash: number | null,
+};
+
+export type CopyResult = {
+	bytesCopied: number | null,
 };
 
 export type Culture = {
@@ -1203,6 +1214,11 @@ export type FileToFileReference = {
 	packFileName: string,
 };
 
+export type FolderInfo = {
+	size: number | null,
+	hasContents: boolean,
+};
+
 export type GameLogCountErrorsArgs = {
 	/**  UTF-16 code units preserve Windows paths without transcoding through UTF-8. */
 	pathUnits: number[],
@@ -1338,6 +1354,15 @@ export type LinkRow = {
 	visibleInUi: boolean,
 };
 
+export type ListArgs = {
+	pathUnits: number[],
+	managedPacksOnly: boolean,
+};
+
+export type ListResult = {
+	names: string[],
+};
+
 export type LocResult = {
 	packPath: string,
 	packLabel: string,
@@ -1352,6 +1377,22 @@ export type LocResult = {
 export type LocSearchIn = "keys" | "values" | "both";
 
 export type MatchedIn = "key" | "value";
+
+export type MetadataArgs = {
+	pathUnits: number[],
+	/**  `stat` for sources, `lstat` for destinations and managed outputs. */
+	followLinks: boolean,
+};
+
+export type MetadataResult = {
+	exists: boolean,
+	size: number | null,
+	mtimeMs: number | null,
+	isFile: boolean,
+	isDirectory: boolean,
+	isLink: boolean,
+	linkTargetUnits: number[] | null,
+};
 
 /**  `reason` is the exact text the UI shows. */
 export type ModFilesResult = { status: "removed" } | { status: "refused"; reason: string };
@@ -1688,6 +1729,13 @@ export type PackedFileView = {
 	readOnly?: boolean | null,
 };
 
+export type PairArgs = {
+	sourcePathUnits: number[],
+	destinationPathUnits: number[],
+	sourceSize: number | null,
+	sourceMtimeMs: number | null,
+};
+
 export type ParseProcessOutputArgs = {
 	kind: ProcessOutputKind,
 	output: string,
@@ -1697,6 +1745,10 @@ export type ParseProcessOutputArgs = {
 export type ParsedProcessOutput = {
 	pids: (number | null)[],
 	running: boolean,
+};
+
+export type PathArgs = {
+	pathUnits: number[],
 };
 
 /**
@@ -1710,6 +1762,11 @@ export type PathFilter = {
 	excludeBranches?: string[] | null,
 	/**  Exclude paths recognized by the pack viewer's DB/LOC table parser. LOC paths require a folder. */
 	excludeViewerTables?: boolean | null,
+};
+
+export type PlaceResult = {
+	method: string,
+	reason: string | null,
 };
 
 export type ProcessOutputKind =
@@ -1728,6 +1785,16 @@ export type ProjectileData = {
 	numProjectiles?: number | null,
 	explosion?: ExplosionData | null,
 	spawnedVortex?: VortexData | null,
+};
+
+export type ReadTextArgs = {
+	pathUnits: number[],
+};
+
+export type ReadTextResult = {
+	contents: string | null,
+	errorCode: string | null,
+	errorMessage: string | null,
 };
 
 export type RegionSlot = {
@@ -2079,6 +2146,11 @@ export type SubtypeAndSet = {
 	subculture: string,
 	forArmy: string,
 	forNavy: string,
+};
+
+export type SymlinkArgs = {
+	sourcePathUnits: number[],
+	destinationPathUnits: number[],
 };
 
 export type TargetKind = "vanilla" | "pack";
@@ -3204,6 +3276,13 @@ export type WindowsProcessRunning = {
 	running: boolean | null,
 };
 
+/**  Byte progress from a streamed Workshop staging copy. The request id scopes both event delivery and cancellation. */
+export type WorkshopStagingCopyProgress = {
+	requestId: string | null,
+	bytesCopied: number | null,
+	totalBytes: number | null,
+};
+
 export type WorkshopSubscriptionDiagnostic = {
 	path: string,
 	code: string | null,
@@ -3277,6 +3356,11 @@ export type WriteSteamAppIdArgs = {
 
 /**  A refused write is a result, not a rejection: TypeScript turns it into the warning it always showed. */
 export type WriteSteamAppIdResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
+
+export type WriteTextArgs = {
+	pathUnits: number[],
+	contents: string,
+};
 
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
@@ -3379,6 +3463,17 @@ export const COMMAND_NAMES = [
   "vanilla_pack_index_tree_children",
   "vanilla_pack_index_tree_children_all",
   "visuals_units",
+  "workshop_staging_cleanup_root",
+  "workshop_staging_copy",
+  "workshop_staging_create_symlink",
+  "workshop_staging_folder_info",
+  "workshop_staging_inspect",
+  "workshop_staging_list",
+  "workshop_staging_place_cached",
+  "workshop_staging_read_text",
+  "workshop_staging_reclaimable_size",
+  "workshop_staging_remove_entry",
+  "workshop_staging_write_text",
 ] as const;
 
 export interface Commands {
@@ -3480,6 +3575,17 @@ export interface Commands {
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
+  workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<null>;
+  workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
+  workshopStagingCreateSymlink(args: SymlinkArgs, requestId?: string): Promise<null>;
+  workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
+  workshopStagingInspect(args: MetadataArgs, requestId?: string): Promise<MetadataResult>;
+  workshopStagingList(args: ListArgs, requestId?: string): Promise<ListResult>;
+  workshopStagingPlaceCached(args: PairArgs, requestId?: string): Promise<PlaceResult>;
+  workshopStagingReadText(args: ReadTextArgs, requestId?: string): Promise<ReadTextResult>;
+  workshopStagingReclaimableSize(args: PathArgs, requestId?: string): Promise<number | null>;
+  workshopStagingRemoveEntry(args: PathArgs, requestId?: string): Promise<null>;
+  workshopStagingWriteText(args: WriteTextArgs, requestId?: string): Promise<null>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -3679,6 +3785,28 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
   visualsUnits: async (args, requestId) =>
     JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
+  workshopStagingCleanupRoot: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as null,
+  workshopStagingCopy: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_copy", JSON.stringify(args), requestId)) as CopyResult,
+  workshopStagingCreateSymlink: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_create_symlink", JSON.stringify(args), requestId)) as null,
+  workshopStagingFolderInfo: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_folder_info", JSON.stringify(args), requestId)) as FolderInfo,
+  workshopStagingInspect: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_inspect", JSON.stringify(args), requestId)) as MetadataResult,
+  workshopStagingList: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_list", JSON.stringify(args), requestId)) as ListResult,
+  workshopStagingPlaceCached: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_place_cached", JSON.stringify(args), requestId)) as PlaceResult,
+  workshopStagingReadText: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_read_text", JSON.stringify(args), requestId)) as ReadTextResult,
+  workshopStagingReclaimableSize: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_reclaimable_size", JSON.stringify(args), requestId)) as number | null,
+  workshopStagingRemoveEntry: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_remove_entry", JSON.stringify(args), requestId)) as null,
+  workshopStagingWriteText: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_write_text", JSON.stringify(args), requestId)) as null,
 });
 
 export const EVENT_NAMES = [
@@ -3687,6 +3815,7 @@ export const EVENT_NAMES = [
   "dev_tick",
   "global_search_progress",
   "global_search_results",
+  "workshop_staging_copy_progress",
 ] as const;
 
 export interface BackendEvents {
@@ -3695,4 +3824,5 @@ export interface BackendEvents {
   dev_tick: DevTick;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
+  workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }

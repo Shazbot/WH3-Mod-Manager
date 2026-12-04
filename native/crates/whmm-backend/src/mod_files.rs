@@ -500,7 +500,7 @@ fn remove_link(path: &std::path::Path, dir: bool) -> io::Result<()> {
 }
 
 /// `fs.rm(path, { recursive: true, force: true })` that never descends into a reparse point.
-fn remove_entry(path: &std::path::Path) -> io::Result<()> {
+pub(crate) fn remove_entry(path: &std::path::Path) -> io::Result<()> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),

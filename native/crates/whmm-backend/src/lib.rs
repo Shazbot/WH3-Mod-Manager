@@ -25,6 +25,7 @@ mod registry;
 mod search;
 mod skills;
 mod steam_workshop;
+mod workshop_staging;
 mod tech;
 mod unit_viewer;
 mod visuals;

@@ -12,6 +12,17 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
   "legacy_workshop_materialize",
+  "workshop_staging_inspect",
+  "workshop_staging_list",
+  "workshop_staging_read_text",
+  "workshop_staging_write_text",
+  "workshop_staging_copy",
+  "workshop_staging_place_cached",
+  "workshop_staging_remove_entry",
+  "workshop_staging_cleanup_root",
+  "workshop_staging_folder_info",
+  "workshop_staging_reclaimable_size",
+  "workshop_staging_create_symlink",
 ]);
 
 let backend: NativeBackendHandle | undefined;
@@ -26,6 +37,7 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "global_search_progress",
   "global_search_results",
   "db_clone_progress",
+  "workshop_staging_copy_progress",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */
