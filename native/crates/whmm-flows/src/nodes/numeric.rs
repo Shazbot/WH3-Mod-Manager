@@ -64,7 +64,7 @@ fn apply_to_columns(scope: &mut TaintScope, data: &mut ColumnSelectionData, chan
         let mut table = column.source_table.to_adjustable();
         for row in table.rows.iter_mut() {
             for (index, cell) in row.iter_mut().enumerate() {
-                if !selected.contains(table.base.column_name(index)) {
+                if !selected.contains(table.base.cell_name(index, &cell.cell)) {
                     continue;
                 }
                 let resolved = match &cell.adjusted {
@@ -218,7 +218,7 @@ fn key_of_row(table: &crate::changed::AdjTable, row: &[AdjCell], names: &[String
         names
             .iter()
             .map(|name| {
-                let value = row.iter().enumerate().find(|(index, _)| table.column_name(*index) == name).map(|(_, cell)| Json::Str(table.resolved(cell)));
+                let value = row.iter().enumerate().find(|(index, cell)| table.cell_name(*index, cell) == name).map(|(_, cell)| Json::Str(table.resolved(cell)));
                 Json::Arr(vec![Json::Str(name.clone()), value.unwrap_or(Json::Null)])
             })
             .collect(),
@@ -248,11 +248,11 @@ fn merge_changed_rows(scope: &mut TaintScope, existing: &mut ColumnTable, curren
     };
     let replace_selected = |target: &mut Vec<AdjCell>, source: &[AdjCell], target_table: &crate::changed::AdjTable| {
         for (index, cell) in source.iter().enumerate() {
-            if !current_selected.contains(current_table.column_name(index)) {
+            if !current_selected.contains(current_table.cell_name(index, cell)) {
                 continue;
             }
-            let name = current_table.column_name(index);
-            if let Some(at) = (0..target.len()).find(|&at| target_table.column_name(at) == name) {
+            let name = current_table.cell_name(index, cell);
+            if let Some(at) = (0..target.len()).find(|&at| target_table.cell_name(at, &target[at]) == name) {
                 target[at] = cell.clone();
             }
         }
@@ -399,6 +399,7 @@ mod tests {
     use crate::tables::{PackedTable, SchemaVersion, TableEntry};
     use crate::taint::{InputTaint, TaintScope};
     use whmm_core::db::{Cell, CellValue, DbVersion};
+    use crate::tables::RowCell;
 
     fn schema() -> Arc<SchemaVersion> {
         let json = Json::parse(
@@ -414,8 +415,8 @@ mod tests {
             .iter()
             .map(|(key, hp)| {
                 vec![
-                    Cell { field_index: 0, range: 0..0, value: CellValue::StringU8((*key).into()) },
-                    Cell { field_index: 1, range: 0..0, value: CellValue::I32(*hp) },
+                    RowCell::Typed(Cell { field_index: 0, range: 0..0, value: CellValue::StringU8((*key).into()) }),
+                    RowCell::Typed(Cell { field_index: 1, range: 0..0, value: CellValue::I32(*hp) }),
                 ]
             })
             .collect();
@@ -437,6 +438,7 @@ mod tests {
                 parse_error: None,
                 table_schema: Some(schema()),
                 rows: Some(cells),
+                tail: Vec::new(),
                 payload: None,
             }),
         })

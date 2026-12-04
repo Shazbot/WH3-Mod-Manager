@@ -17,7 +17,7 @@ use serde::{Serialize, Serializer};
 use whmm_core::db::cell_view::CellSer;
 
 use crate::data::ColumnSelectionData;
-use crate::tables::{Cell, PackedTable};
+use crate::tables::{PackedTable, RowCell};
 
 /// A cell value TS replaced: the JS number and its text.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,7 +28,7 @@ pub struct Adjusted {
 
 #[derive(Clone, Debug)]
 pub struct AdjCell {
-    pub cell: Cell,
+    pub cell: RowCell,
     pub adjusted: Option<Adjusted>,
 }
 
@@ -60,8 +60,8 @@ impl AdjTable {
         }
     }
 
-    pub fn column_name(&self, index: usize) -> &str {
-        self.base.column_name(index)
+    pub fn cell_name<'a>(&'a self, index: usize, cell: &'a AdjCell) -> &'a str {
+        self.base.cell_name(index, &cell.cell)
     }
 
     /// `tableSchema && schemaFields`.
@@ -76,9 +76,15 @@ impl AdjTable {
         let columns = self.base.columns();
         let mut fields = Vec::new();
         for row in &self.rows {
-            for (column, adj) in columns.iter().zip(row) {
-                let raw = self.base.payload.as_ref().map(|payload| (payload.as_slice(), adj.cell.range.start));
-                let mut cell = serde_json::to_value(CellSer { col: column, value: &adj.cell.value, raw, tsv_export: false })?;
+            for (index, adj) in row.iter().enumerate() {
+                let mut cell = match &adj.cell {
+                    RowCell::Typed(typed) => {
+                        let Some(column) = columns.get(index) else { continue };
+                        let raw = self.base.payload.as_ref().map(|payload| (payload.as_slice(), typed.range.start));
+                        serde_json::to_value(CellSer { col: column, value: &typed.value, raw, tsv_export: false })?
+                    }
+                    RowCell::Synth(synth) => serde_json::to_value(&synth.0)?,
+                };
                 if let Some(adjusted) = &adj.adjusted {
                     cell["resolvedKeyValue"] = serde_json::Value::String(adjusted.resolved.clone());
                     if let Some(first) = cell["fields"].get_mut(0) {

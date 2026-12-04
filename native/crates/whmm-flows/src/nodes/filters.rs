@@ -22,7 +22,7 @@ use crate::nodes::tables::rows_of;
 use crate::nodes::{config_field, get_node_config};
 use crate::paths::join;
 use crate::prepare::split_multiline_option_value;
-use crate::tables::{get_table_files_for_pack_and_tables, Cell, PackedTable, TableEntry};
+use crate::tables::{get_table_files_for_pack_and_tables, PackedTable, RowCell, TableEntry};
 use crate::taint::{data_whole, select_entries, DataTaint, ResultTaint};
 
 fn table_input(call: &NodeCall<'_, FlowData>) -> Option<Arc<TableSelectionData>> {
@@ -113,12 +113,12 @@ fn matches_value(cell: &str, value: &str, mode: &str, cache: &mut RegexCache) ->
     candidates.iter().any(|candidate| if mode == "partial" { lowered.contains(&lower(candidate)) } else { lower(candidate) == lowered })
 }
 
-fn cell_named<'a>(table: &PackedTable, row: &'a [Cell], column: &str) -> Option<&'a Cell> {
-    row.iter().enumerate().find(|(index, _)| table.column_name(*index) == column).map(|(_, cell)| cell)
+fn cell_named<'a>(table: &'a PackedTable, row: &'a [RowCell], column: &str) -> Option<&'a RowCell> {
+    table.find_cell(row, column)
 }
 
 /// `matchesRow`.
-fn matches_row(table: &PackedTable, row: &[Cell], conditions: &[Condition], cache: &mut RegexCache) -> bool {
+fn matches_row(table: &PackedTable, row: &[RowCell], conditions: &[Condition], cache: &mut RegexCache) -> bool {
     let mut results: Vec<(bool, bool)> = Vec::new();
     for condition in conditions {
         let Some(cell) = cell_named(table, row, &condition.column) else { continue };
@@ -140,7 +140,7 @@ fn matches_row(table: &PackedTable, row: &[Cell], conditions: &[Condition], cach
     result
 }
 
-fn with_rows(entry: &Arc<TableEntry>, rows: Vec<Vec<Cell>>) -> Arc<TableEntry> {
+fn with_rows(entry: &Arc<TableEntry>, rows: Vec<Vec<RowCell>>) -> Arc<TableEntry> {
     Arc::new(TableEntry {
         name: entry.name.clone(),
         file_name: entry.file_name.clone(),
@@ -187,7 +187,7 @@ pub fn filter(call: &mut NodeCall<'_, FlowData>) -> NodeResult<FlowData> {
             continue;
         }
         let rows = rows_of(call.scope, &entry.table).to_vec();
-        let (pass, fail): (Vec<Vec<Cell>>, Vec<Vec<Cell>>) =
+        let (pass, fail): (Vec<Vec<RowCell>>, Vec<Vec<RowCell>>) =
             rows.into_iter().partition(|row| matches_row(&entry.table, row, &conditions, &mut cache));
         matched.push(with_rows(entry, pass));
         match_sources.push(vec![index]);
@@ -271,7 +271,7 @@ pub fn multi_filter(call: &mut NodeCall<'_, FlowData>) -> NodeResult<FlowData> {
             continue;
         }
         let rows = rows_of(call.scope, &entry.table).to_vec();
-        let mut by_value: HashMap<&str, Vec<Vec<Cell>>> = HashMap::new();
+        let mut by_value: HashMap<&str, Vec<Vec<RowCell>>> = HashMap::new();
         for row in rows {
             let Some(cell) = cell_named(&entry.table, &row, &selected) else { continue };
             let text = entry.table.resolved(cell);
@@ -321,7 +321,7 @@ pub fn cyrb53(text: &str) -> f64 {
     4_294_967_296.0 * f64::from(2_097_151 & h2) + f64::from(h1 as u32)
 }
 
-fn row_hash(table: &PackedTable, row: &[Cell], columns: &[String]) -> u64 {
+fn row_hash(table: &PackedTable, row: &[RowCell], columns: &[String]) -> u64 {
     let mut concat = String::new();
     for column in columns {
         if let Some(cell) = cell_named(table, row, column) {
@@ -407,7 +407,7 @@ pub fn deduplicate(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) -> 
         match dupes.get(&index) {
             Some(found) if entry.table.has_schema_rows() => {
                 let rows = rows_of(call.scope, &entry.table).to_vec();
-                let kept: Vec<Vec<Cell>> = rows.into_iter().enumerate().filter(|(row_index, _)| !found.contains(row_index)).map(|(_, row)| row).collect();
+                let kept: Vec<Vec<RowCell>> = rows.into_iter().enumerate().filter(|(row_index, _)| !found.contains(row_index)).map(|(_, row)| row).collect();
                 tables.push(with_rows(entry, kept));
             }
             _ => tables.push(Arc::clone(entry)),
@@ -435,17 +435,18 @@ mod tests {
     const CYRB_EMOJI: f64 = 2322351786470054.0;
 
     use crate::tables::SchemaVersion;
+    use crate::tables::Cell;
     use whmm_core::db::{CellValue, DbVersion};
 
-    fn one_row_table(key: &str, hp: i32) -> (Arc<PackedTable>, Vec<Cell>) {
+    fn one_row_table(key: &str, hp: i32) -> (Arc<PackedTable>, Vec<RowCell>) {
         let json = Json::parse(
             r#"{"version":1,"fields":[{"name":"key","field_type":"StringU8","is_key":true,"is_reference":null},{"name":"hp","field_type":"I32","is_key":false,"is_reference":null}]}"#,
         )
         .unwrap();
         let parsed = DbVersion::from_json(&json.to_json_string()).unwrap();
         let row = vec![
-            Cell { field_index: 0, range: 0..0, value: CellValue::StringU8(key.into()) },
-            Cell { field_index: 1, range: 0..0, value: CellValue::I32(hp) },
+            RowCell::Typed(Cell { field_index: 0, range: 0..0, value: CellValue::StringU8(key.into()) }),
+            RowCell::Typed(Cell { field_index: 1, range: 0..0, value: CellValue::I32(hp) }),
         ];
         let table = Arc::new(PackedTable {
             name: "db\\t\\d".into(),
@@ -459,6 +460,7 @@ mod tests {
             parse_error: None,
             table_schema: Some(Arc::new(SchemaVersion { json, parsed })),
             rows: Some(vec![row.clone()]),
+            tail: Vec::new(),
             payload: None,
         });
         (table, row)

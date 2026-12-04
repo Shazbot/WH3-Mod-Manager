@@ -95,7 +95,7 @@ pub fn table_selection_dropdown_node(ctx: &mut FlowContext, call: &mut NodeCall<
 }
 
 /// `getRowsForPackedFile` without a rows cache: records the partial file, then the rows of an amended table.
-pub(crate) fn rows_of<'a>(scope: &mut TaintScope, table: &'a PackedTable) -> &'a [Vec<crate::tables::Cell>] {
+pub(crate) fn rows_of<'a>(scope: &mut TaintScope, table: &'a PackedTable) -> &'a [Vec<crate::tables::RowCell>] {
     if table.is_partial() {
         scope.record_partial_file(partial_source(table, None));
     }
@@ -120,7 +120,7 @@ fn column_selection(
             let mut data = Vec::new();
             for row in rows_of(call.scope, table) {
                 for (index, cell) in row.iter().enumerate() {
-                    let name = table.column_name(index);
+                    let name = table.cell_name(index, cell);
                     if selected_set.contains(name) {
                         data.push((name.to_string(), table.resolved(cell)));
                     }

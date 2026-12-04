@@ -95,6 +95,45 @@ impl std::fmt::Debug for TableCaches {
     }
 }
 
+/// A cell a node built by hand (`{...cell, name}`, an aggregate column, ...): the JS object itself, in property order, so
+/// a spread copy that only changes `name` keeps every other key where TypeScript has it. `name` and `resolvedKeyValue`
+/// are what the readers use; `resolvedKeyValue` may be a number (Group By stores the number).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SynthCell(pub Json);
+
+impl SynthCell {
+    pub fn name(&self) -> &str {
+        self.0.get("name").and_then(Json::as_str).unwrap_or("")
+    }
+
+    /// `cell.resolvedKeyValue` as `String(...)` would give it.
+    pub fn resolved_text(&self) -> String {
+        self.0.get("resolvedKeyValue").map(Json::to_js_string).unwrap_or_default()
+    }
+
+    /// `{...cell, name}`: the same cell under another name, the key keeping its position.
+    pub fn renamed(&self, name: &str) -> SynthCell {
+        let mut json = self.0.clone();
+        if let Json::Obj(object) = &mut json {
+            object.insert("name", Json::Str(name.to_string()));
+        }
+        SynthCell(json)
+    }
+}
+
+/// One cell of a row: a decoded cell (named by the schema column at its position) or a hand-built one (`SynthCell`).
+/// A table's rows are all one kind: a node that builds a new schema makes every cell synthetic.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RowCell {
+    Typed(Cell),
+    Synth(SynthCell),
+}
+
+/// `Cell`s wrapped as a row set.
+pub fn typed_cells(rows: Vec<Vec<Cell>>) -> Vec<Vec<RowCell>> {
+    rows.into_iter().map(|row| row.into_iter().map(RowCell::Typed).collect()).collect()
+}
+
 /// A `PackedFile` of a DB table.
 #[derive(Debug)]
 pub struct PackedTable {
@@ -110,7 +149,10 @@ pub struct PackedTable {
     pub parse_error: Option<String>,
     pub table_schema: Option<Arc<SchemaVersion>>,
     /// `schemaFields` once amended: the complete rows.
-    pub rows: Option<Vec<Vec<Cell>>>,
+    pub rows: Option<Vec<Vec<RowCell>>>,
+    /// Cells `chunkSchemaIntoRows` dropped from the end of a hand-built `schemaFields` (fewer than a schema width):
+    /// they are not a row for any reader but they are still in the serialised array.
+    pub tail: Vec<SynthCell>,
     /// The decompressed payload the cells' ranges point into.
     pub payload: Option<Arc<Vec<u8>>>,
 }
@@ -126,7 +168,7 @@ impl PackedTable {
     }
 
     /// The same table with other rows (`cloneTableDataWithRows`).
-    pub fn with_rows(&self, rows: Option<Vec<Vec<Cell>>>) -> PackedTable {
+    pub fn with_rows(&self, rows: Option<Vec<Vec<RowCell>>>) -> PackedTable {
         PackedTable {
             name: self.name.clone(),
             file_size: self.file_size,
@@ -139,6 +181,7 @@ impl PackedTable {
             parse_error: self.parse_error.clone(),
             table_schema: self.table_schema.clone(),
             rows,
+            tail: Vec::new(),
             payload: self.payload.clone(),
         }
     }
@@ -158,12 +201,62 @@ impl PackedTable {
     }
 
     /// `row[column].resolvedKeyValue` as text.
-    pub fn resolved(&self, cell: &Cell) -> String {
-        let raw = self.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
-        match resolved_key_value(&cell.value, raw) {
-            Resolved::Text(text) => text,
-            Resolved::Units(units) => String::from_utf16_lossy(units),
+    pub fn resolved(&self, cell: &RowCell) -> String {
+        match cell {
+            RowCell::Synth(cell) => cell.resolved_text(),
+            RowCell::Typed(cell) => {
+                let raw = self.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
+                match resolved_key_value(&cell.value, raw) {
+                    Resolved::Text(text) => text,
+                    Resolved::Units(units) => String::from_utf16_lossy(units),
+                }
+            }
         }
+    }
+
+    /// `cell.name` of the cell at `index` in its row: a decoded cell is named by the schema column at its position.
+    pub fn cell_name<'a>(&'a self, index: usize, cell: &'a RowCell) -> &'a str {
+        match cell {
+            RowCell::Synth(cell) => cell.name(),
+            RowCell::Typed(_) => self.column_name(index),
+        }
+    }
+
+    /// `row.find(cell => cell.name === name)`.
+    pub fn find_cell<'a>(&'a self, row: &'a [RowCell], name: &str) -> Option<&'a RowCell> {
+        row.iter().enumerate().find(|(index, cell)| self.cell_name(*index, cell) == name).map(|(_, cell)| cell)
+    }
+
+    /// A table whose `schemaFields` a node built by hand: `cells` flat, as TypeScript keeps them, read back through
+    /// `chunkSchemaIntoRows` (rows of the schema's width; fewer cells than a row at the end are dropped from the rows
+    /// but stay in what is serialised). `self` supplies everything but the schema and the cells.
+    pub fn with_synthetic_cells(&self, schema: Option<Arc<SchemaVersion>>, cells: Vec<SynthCell>) -> PackedTable {
+        let width = schema.as_ref().map_or(0, |schema| schema.parsed.fields.len());
+        let mut rows: Vec<Vec<RowCell>> = Vec::new();
+        let mut tail: Vec<SynthCell> = Vec::new();
+        if width > 0 {
+            let whole = cells.len() / width * width;
+            for (index, cell) in cells.into_iter().enumerate() {
+                if index >= whole {
+                    tail.push(cell);
+                } else if index.is_multiple_of(width) {
+                    rows.push(vec![RowCell::Synth(cell)]);
+                } else {
+                    rows.last_mut().expect("a row was started").push(RowCell::Synth(cell));
+                }
+            }
+        } else {
+            tail = cells;
+        }
+        let mut table = self.with_rows(Some(rows));
+        table.table_schema = schema;
+        table.tail = tail;
+        table
+    }
+
+    /// The row count readers see (`getRowsForPackedFile(...).length`).
+    pub fn row_count(&self) -> usize {
+        self.rows.as_ref().map_or(0, Vec::len)
     }
 
     /// `getColumnIndexForPackedFile`.
@@ -183,12 +276,22 @@ impl Serialize for SchemaFieldsSer<'_> {
         let table = self.0;
         let columns = table.columns();
         let rows = table.rows.as_deref().unwrap_or(&[]);
-        let mut seq = s.serialize_seq(Some(rows.len() * columns.len()))?;
+        let mut seq = s.serialize_seq(None)?;
         for row in rows {
-            for (column, cell) in columns.iter().zip(row) {
-                let raw = table.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
-                seq.serialize_element(&CellSer { col: column, value: &cell.value, raw, tsv_export: false })?;
+            for (index, cell) in row.iter().enumerate() {
+                match cell {
+                    RowCell::Typed(cell) => {
+                        // A typed row pairs cell `i` with schema column `i`; a longer row has nothing to pair with.
+                        let Some(column) = columns.get(index) else { continue };
+                        let raw = table.payload.as_ref().map(|payload| (payload.as_slice(), cell.range.start));
+                        seq.serialize_element(&CellSer { col: column, value: &cell.value, raw, tsv_export: false })?;
+                    }
+                    RowCell::Synth(cell) => seq.serialize_element(&cell.0)?,
+                }
             }
+        }
+        for cell in &table.tail {
+            seq.serialize_element(&cell.0)?;
         }
         seq.end()
     }
@@ -355,6 +458,7 @@ fn blank_table(index: &PackIndexEntry, position: usize) -> PackedTable {
         parse_error: None,
         table_schema: None,
         rows: None,
+        tail: Vec::new(),
         payload: None,
     }
 }
@@ -405,7 +509,7 @@ fn read_table(ctx: &mut FlowContext, index: &PackIndexEntry, position: usize) ->
             if let Some(error) = partial.error {
                 fail(&mut table, error.0);
             }
-            table.rows = Some(partial.table.rows);
+            table.rows = Some(typed_cells(partial.table.rows));
         }
         Err(error) => fail(&mut table, error.0),
     }
@@ -513,7 +617,7 @@ fn fill_from_reader(ctx: &mut FlowContext, reader: &VanillaDbCache, table: &mut 
         table.version = previous;
         return Fill::NotServed;
     };
-    table.rows = Some(rows);
+    table.rows = Some(typed_cells(rows));
     if meta.guid.is_some() {
         table.guid = meta.guid.clone();
     }
@@ -835,7 +939,7 @@ struct Prepared<'a> {
     has_schema_rows: bool,
 }
 
-fn key_of(prepared: &Prepared<'_>, row: &[Cell]) -> Option<String> {
+fn key_of(prepared: &Prepared<'_>, row: &[RowCell]) -> Option<String> {
     if prepared.key_columns.is_empty() {
         return None;
     }
@@ -844,7 +948,7 @@ fn key_of(prepared: &Prepared<'_>, row: &[Cell]) -> Option<String> {
     for &column in &prepared.key_columns {
         let name = table.column_name(column);
         // `row.find(cell => cell.name === keyField.name)`: the first cell of that name.
-        let cell = (0..row.len()).find(|&index| table.column_name(index) == name).and_then(|index| row.get(index))?;
+        let cell = table.find_cell(row, name)?;
         pairs.push(Json::Arr(vec![Json::Str(name.to_string()), Json::Str(table.resolved(cell))]));
     }
     Some(Json::Arr(pairs).to_json_string())
@@ -949,7 +1053,7 @@ pub fn resolve_effective_table_rows(entries: &[Arc<TableEntry>], provenance: &mu
             continue;
         }
         let rows = table.rows.as_deref().unwrap_or(&[]);
-        let retained: Vec<Vec<Cell>> = if item.key_columns.is_empty() {
+        let retained: Vec<Vec<RowCell>> = if item.key_columns.is_empty() {
             rows.to_vec()
         } else {
             rows.iter()
@@ -1014,14 +1118,14 @@ mod tests {
         Arc::new(SchemaVersion { json, parsed })
     }
 
-    fn row(key: &str, value: i32) -> Vec<Cell> {
+    fn row(key: &str, value: i32) -> Vec<RowCell> {
         vec![
-            Cell { field_index: 0, range: 0..0, value: CellValue::StringU8(key.into()) },
-            Cell { field_index: 1, range: 0..0, value: CellValue::I32(value) },
+            RowCell::Typed(Cell { field_index: 0, range: 0..0, value: CellValue::StringU8(key.into()) }),
+            RowCell::Typed(Cell { field_index: 1, range: 0..0, value: CellValue::I32(value) }),
         ]
     }
 
-    fn entry(file: &str, rows: Vec<Vec<Cell>>, partial: bool) -> Arc<TableEntry> {
+    fn entry(file: &str, rows: Vec<Vec<RowCell>>, partial: bool) -> Arc<TableEntry> {
         Arc::new(TableEntry {
             name: "db\\units_tables".into(),
             file_name: file.into(),
@@ -1040,9 +1144,40 @@ mod tests {
                 parse_error: partial.then(|| "cut off".to_string()),
                 table_schema: Some(schema()),
                 rows: Some(rows),
+                tail: Vec::new(),
                 payload: None,
             }),
         })
+    }
+
+    fn synth(name: &str, resolved: Json) -> SynthCell {
+        let mut object = crate::json::JsonObject::new();
+        object.insert("name", Json::Str(name.into()));
+        object.insert("resolvedKeyValue", resolved);
+        SynthCell(Json::Obj(object))
+    }
+
+    /// A hand-built table is read back in rows of the schema's width, a short tail stays in the serialised cells, and
+    /// a cell is named by itself, not by the schema column at its position.
+    #[test]
+    fn synthetic_cells_are_chunked_by_the_schema_width_and_named_by_themselves() {
+        let base = entry("db\\units_tables\\a", Vec::new(), false);
+        let cells = vec![
+            synth("units_key", Json::Str("a".into())),
+            synth("units_value", Json::Num(2.5)),
+            synth("lone", Json::Str("x".into())),
+        ];
+        let table = base.table.with_synthetic_cells(Some(schema()), cells);
+        assert_eq!(table.row_count(), 1, "the second row is short, so it is not a row");
+        let row = &table.rows.as_ref().unwrap()[0];
+        assert_eq!(table.cell_name(1, &row[1]), "units_value", "the cell's own name, not the schema column `value`");
+        assert_eq!(table.resolved(&row[1]), "2.5", "a number reads as JS prints it");
+        assert!(table.find_cell(row, "value").is_none() && table.find_cell(row, "units_key").is_some());
+        let json = serde_json::to_value(&table).unwrap();
+        assert_eq!(json["schemaFields"].as_array().unwrap().len(), 3, "the dropped cells are still serialised");
+        assert_eq!(json["schemaFields"][1]["resolvedKeyValue"], serde_json::json!(2.5));
+        let filtered = table.with_rows(table.rows.clone());
+        assert_eq!(serde_json::to_value(&filtered).unwrap()["schemaFields"].as_array().unwrap().len(), 2, "rebuilt rows drop the tail");
     }
 
     fn keys(entry: &TableEntry) -> Vec<String> {
