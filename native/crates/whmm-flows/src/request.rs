@@ -161,37 +161,6 @@ impl From<Cancelled> for FlowsError {
     }
 }
 
-/// Node types whose output is a Text or a ChangedColumnSelection: a Save Changes fed by one of them (S7-2 step 2) is
-/// not run by the engine yet. Keep equal to `SAVE_STEP_TWO_UPSTREAM` in `src/utility/flowsNative.ts`.
-const SAVE_STEP_TWO_UPSTREAM: &[&str] =
-    &["numericadjustment", "mathmax", "mathceil", "mergechanges", "textsurround", "appendtext", "textjoin", "groupedcolumnstotext"];
-
-/// The name an engine refusal gives to a Save Changes it cannot run yet.
-pub const SAVE_STEP_TWO_NAME: &str = "savechanges (Text or ChangedColumnSelection input)";
-
-/// Whether a Save Changes of the run has a Text or ChangedColumnSelection producer anywhere upstream.
-pub fn save_changes_needs_step_two(run: &RunRequest) -> bool {
-    let type_of = |id: &str| run.nodes.iter().find(|node| node.id == id).map(|node| node.node_type.as_str());
-    for save in run.nodes.iter().filter(|node| node.node_type == "savechanges") {
-        let mut seen: Vec<&str> = vec![save.id.as_str()];
-        let mut queue: Vec<&str> = vec![save.id.as_str()];
-        while let Some(current) = queue.pop() {
-            for connection in run.connections.iter().filter(|connection| connection.target_id == current) {
-                let source = connection.source_id.as_str();
-                if seen.contains(&source) {
-                    continue;
-                }
-                seen.push(source);
-                if type_of(source).is_some_and(|node_type| SAVE_STEP_TWO_UPSTREAM.contains(&node_type)) {
-                    return true;
-                }
-                queue.push(source);
-            }
-        }
-    }
-    false
-}
-
 /// The node types of every run that are not in `covered`, de-duplicated and sorted.
 pub fn uncovered_node_types(runs: &[RunRequest], covered: &[&str]) -> Vec<String> {
     let mut types: Vec<String> = Vec::new();
@@ -233,13 +202,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
     actions: &mut A,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<ExecuteGraphResponse, FlowsError> {
-    let mut uncovered = uncovered_node_types(&request.runs, covered_node_types);
-    for name in actions.refused_by_context(&request.runs) {
-        if !uncovered.contains(&name) {
-            uncovered.push(name);
-        }
-    }
-    uncovered.sort_by(|a, b| cmp_utf16(a, b));
+    let uncovered = uncovered_node_types(&request.runs, covered_node_types);
     if !uncovered.is_empty() {
         return Err(FlowsError::UnsupportedNodeTypes(uncovered));
     }
@@ -346,13 +309,13 @@ mod tests {
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"generaterows","data":{{}}}},{{"id":"c","type":"generaterows","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"dumptotsv","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"referencelookup","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["dumptotsv".into(), "generaterows".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["generaterows".into(), "probe".into(), "referencelookup".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "generaterows"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["dumptotsv".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["referencelookup".into()]));
     }
 
     #[test]

@@ -64,6 +64,11 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "groupby",
     "combinesametables",
     "savechanges",
+    "dumptotsv",
+    "customschema",
+    "customrowsinput",
+    "readtsvfrompack",
+    "editloctext",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -85,16 +90,11 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 }
 
 impl NodeActions<FlowData> for EngineNodes {
-    fn refused_by_context(&self, runs: &[crate::request::RunRequest]) -> Vec<String> {
-        if runs.iter().any(crate::request::save_changes_needs_step_two) {
-            vec![crate::request::SAVE_STEP_TWO_NAME.to_string()]
-        } else {
-            Vec::new()
-        }
-    }
 
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{filters, numeric, sources, tableops, tables, text, writers};
+        use crate::nodes::{custom, filters, numeric, sources, tableops, tables, text, writers};
+        // A node body that throws is caught by `executeNode`: the node fails with the message (and keeps its taint).
+        let throwing = |outcome: Result<NodeResult<FlowData>, String>| outcome.unwrap_or_else(NodeResult::failure);
         Ok(match call.node_type {
             "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
             "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
@@ -118,14 +118,19 @@ impl NodeActions<FlowData> for EngineNodes {
             "mathmax" => numeric::math_max(&mut call),
             "mathceil" => numeric::math_ceil(&mut call),
             "mergechanges" => numeric::merge_changes(&mut call),
-            "indextable" => tableops::index_table(&mut call)?,
-            "lookup" => tableops::lookup(&mut call)?,
-            "flattennested" => tableops::flatten_nested(&mut call)?,
-            "extracttable" => tableops::extract_table(&mut call)?,
-            "aggregatenested" => tableops::aggregate_nested(&mut call)?,
-            "groupby" => tableops::group_by(&mut call)?,
-            "combinesametables" => tableops::combine_same_tables(&mut call)?,
-            "savechanges" => writers::save_changes(ctx, &mut call)?,
+            "indextable" => throwing(tableops::index_table(&mut call)),
+            "lookup" => throwing(tableops::lookup(&mut call)),
+            "flattennested" => throwing(tableops::flatten_nested(&mut call)),
+            "extracttable" => throwing(tableops::extract_table(&mut call)),
+            "aggregatenested" => throwing(tableops::aggregate_nested(&mut call)),
+            "groupby" => throwing(tableops::group_by(&mut call)),
+            "combinesametables" => throwing(tableops::combine_same_tables(&mut call)),
+            "savechanges" => throwing(writers::save_changes(ctx, &mut call)),
+            "dumptotsv" => throwing(writers::dump_to_tsv(ctx, &mut call)),
+            "customschema" => custom::custom_schema(&call),
+            "customrowsinput" => throwing(custom::custom_rows_input(&call)),
+            "readtsvfrompack" => throwing(custom::read_tsv_from_pack(ctx, &call)),
+            "editloctext" => throwing(custom::edit_loc_text(&mut call)),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }

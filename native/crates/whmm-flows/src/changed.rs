@@ -69,6 +69,31 @@ impl AdjTable {
         self.base.table_schema.is_some() && self.base.rows.is_some()
     }
 
+    /// Every cell as the JS object `serializeSchemaFieldToBuffer` reads (adjusted cells carry their number and text).
+    pub fn cells_json(&self) -> Vec<crate::json::Json> {
+        use crate::json::Json;
+        let columns = self.base.columns();
+        let mut out = Vec::new();
+        for row in &self.rows {
+            for (index, adj) in row.iter().enumerate() {
+                let mut cell = match &adj.cell {
+                    RowCell::Typed(_) => self.base.cell_synth(&columns, index, &adj.cell).0,
+                    RowCell::Synth(synth) => synth.0.clone(),
+                };
+                if let (Some(adjusted), Json::Obj(object)) = (&adj.adjusted, &mut cell) {
+                    object.insert("resolvedKeyValue", Json::Str(adjusted.resolved.clone()));
+                    if let Some(Json::Arr(fields)) = object.get_mut("fields") {
+                        if let Some(Json::Obj(first)) = fields.get_mut(0) {
+                            first.insert("val", Json::Num(adjusted.val));
+                        }
+                    }
+                }
+                out.push(cell);
+            }
+        }
+        out
+    }
+
     fn to_value(&self) -> Result<serde_json::Value, serde_json::Error> {
         // The header fields come from the base table without its rows; `schemaFields` is rebuilt from `rows`.
         let header = Arc::new(self.base.with_rows(None));

@@ -23,6 +23,8 @@ use crate::tables::{pack_index, read_pack_tables, PackedTable, RowCell};
 pub enum OutFile {
     /// A table: its rows (and the cells a short tail left over) under `field_count` schema columns.
     Table { name: String, table: Arc<PackedTable>, version: Option<i32>, field_count: usize },
+    /// A table whose cells are already JSON (the adjusted cells of a ChangedColumnSelection).
+    Cells { name: String, cells: Arc<Vec<Json>>, version: Option<i32>, field_count: usize },
     /// Bytes written as they are (a raw LOC, an undecodable table, a contribution file).
     Raw { name: String, bytes: Arc<Vec<u8>> },
 }
@@ -30,7 +32,7 @@ pub enum OutFile {
 impl OutFile {
     pub fn name(&self) -> &str {
         match self {
-            OutFile::Table { name, .. } | OutFile::Raw { name, .. } => name,
+            OutFile::Table { name, .. } | OutFile::Cells { name, .. } | OutFile::Raw { name, .. } => name,
         }
     }
 }
@@ -185,10 +187,8 @@ pub fn serialize_cell(cell: &Json) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// `serializePackFileDataToBuffer` of a table.
-fn serialize_table(name: &str, table: &PackedTable, version: Option<i32>, field_count: usize) -> Result<Vec<u8>, String> {
-    let rows = table.rows.as_deref().unwrap_or(&[]);
-    let cell_count: usize = rows.iter().map(Vec::len).sum::<usize>() + table.tail.len();
+/// The preamble and the row count of `serializePackFileDataToBuffer`.
+fn table_header(name: &str, version: Option<i32>, field_count: usize, cell_count: usize) -> Result<Vec<u8>, String> {
     let mut out: Vec<u8> = Vec::new();
     if name.ends_with(".loc") {
         out.extend_from_slice(&[0xff, 0xfe, 0x4c, 0x4f, 0x43, 0x00]);
@@ -206,6 +206,14 @@ fn serialize_table(name: &str, table: &PackedTable, version: Option<i32>, field_
         cell_count as f64 / field_count as f64
     };
     out.extend_from_slice(&(int_in(row_count, -2147483648.0, 2147483647.0)? as i32).to_le_bytes());
+    Ok(out)
+}
+
+/// `serializePackFileDataToBuffer` of a table.
+fn serialize_table(name: &str, table: &PackedTable, version: Option<i32>, field_count: usize) -> Result<Vec<u8>, String> {
+    let rows = table.rows.as_deref().unwrap_or(&[]);
+    let cell_count: usize = rows.iter().map(Vec::len).sum::<usize>() + table.tail.len();
+    let mut out = table_header(name, version, field_count, cell_count)?;
     let columns = table.columns();
     for row in rows {
         for (index, cell) in row.iter().enumerate() {
@@ -226,6 +234,13 @@ fn serialize_table(name: &str, table: &PackedTable, version: Option<i32>, field_
 pub fn serialize_out_file(file: &OutFile) -> Result<Vec<u8>, String> {
     match file {
         OutFile::Raw { bytes, .. } => Ok((**bytes).clone()),
+        OutFile::Cells { name, cells, version, field_count } => {
+            let mut out = table_header(name, *version, *field_count, cells.len())?;
+            for cell in cells.iter() {
+                out.extend(serialize_cell(cell)?);
+            }
+            Ok(out)
+        }
         OutFile::Table { name, table, version, field_count } => serialize_table(name, table, *version, *field_count),
     }
 }

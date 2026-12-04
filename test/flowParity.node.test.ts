@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { RUST_FLOW_NODE_TYPES, SAVE_STEP_TWO_NAME, saveChangesNeedsStepTwo } from "../src/utility/flowsNative";
+import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
 import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
@@ -57,22 +57,39 @@ vi.mock("electron-is-dev", () => ({
  * (S7-1 step 2 on); each part adds a name here as soon as Rust runs that fixture, which takes it off the skip-list below.
  */
 const RUST_COVERED_FIXTURES: readonly string[] = [
+  "alias-branches-same-table",
+  "alias-later-mod",
+  "alias-same-mod-later-flow",
+  "custom-tables-and-tsv",
+  "edit-loc-extras",
+  "edit-loc-remove-combine",
   "exec-branch-pruning",
   "exec-disabled-nodes",
   "exec-disabled-nodes-live-only",
+  "exec-last-edge-wins",
   "exec-node-configs",
   "exec-queue-order-diamond",
+  "numeric-adjustment",
+  "prepare-flow-options",
+  "save-changed-merge-launch",
+  "save-dump-misc",
   "save-manual-ignores-existing",
   "save-merge-two-mods",
   "save-options-and-defaults",
   "save-partial-covered",
+  "save-partial-refusal",
   "save-synthetic-tables",
+  "save-text-and-changed",
   "save-value-out-of-range",
   "smoke-select-save",
   "sources-base-game",
   "sources-pack-inputs",
+  "tableops-combine",
+  "tableops-errors",
+  "tableops-hazards",
   "tables-columns-groups",
   "tables-filter",
+  "text-nodes",
 ];
 
 const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
@@ -151,16 +168,8 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
         for (const type of types) {
-          // A Save Changes is named only when a Text or ChangedColumnSelection can reach it (S7-2 step 2).
-          const wanted =
-            type === "savechanges"
-              ? fixture.input.runs.some((run) => saveChangesNeedsStepTwo(run))
-              : !RUST_FLOW_NODE_TYPES.has(type);
-          const named =
-            type === "savechanges"
-              ? (error?.message ?? "").includes(SAVE_STEP_TWO_NAME)
-              : new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
-          expect(named, `${name}: ${type}`).toBe(wanted);
+          const named = new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
+          expect(named, `${name}: ${type}`).toBe(!RUST_FLOW_NODE_TYPES.has(type));
         }
         return;
       }
@@ -214,7 +223,25 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
                 skippedNodeIds: comparison.ts.skippedNodeIds,
               }
             : comparison.rust;
-          expect(rust, name).toEqual(comparison.ts);
+          // D-B12: a dump whose path leaves the game folder fails on Rust and writes outside it on TypeScript. That node
+          // and the counts it changes are left out of both sides.
+          const escaped = fixture.input.acceptedDifferences?.includes("D-B12")
+            ? Object.entries(comparison.rust.nodes)
+                .filter(([, node]) => node.error?.includes("is outside the game folder"))
+                .map(([id]) => id)
+            : [];
+          const [rustCompared, tsCompared] =
+            escaped.length === 0
+              ? [rust, comparison.ts]
+              : [comparison.rust, comparison.ts].map((side) => ({
+                  ...side,
+                  nodes: Object.fromEntries(Object.entries(side.nodes).filter(([id]) => !escaped.includes(id))),
+                  executionOrder: side.executionOrder.filter((id) => !escaped.includes(id)),
+                  successCount: 0,
+                  failureCount: 0,
+                  totalExecuted: 0,
+                }));
+          expect(rustCompared, name).toEqual(tsCompared);
           const typeById = new Map(comparison.pruned.nodes.map((graphNode) => [graphNode.id, graphNode.type]));
           for (const id of Object.keys(comparison.ts.nodes)) {
             compared.nodes += 1;

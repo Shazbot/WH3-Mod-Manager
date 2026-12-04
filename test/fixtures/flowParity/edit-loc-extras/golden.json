@@ -1,0 +1,314 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 15,
+        "successCount": 13,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "wide",
+          "narrow",
+          "land",
+          "edit_bad_input",
+          "edit_wide",
+          "edit_narrow",
+          "edit_none",
+          "edit_too_long",
+          "edit_land",
+          "save_wide",
+          "save_narrow",
+          "dump_narrow",
+          "save_none",
+          "save_land"
+        ],
+        "nodes": {
+          "dump_narrow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "edit_bad_input": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "edit_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "edit_narrow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "edit_none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "edit_too_long": {
+            "success": false,
+            "error": "StringU8 value is too long: 70011 bytes",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "edit_wide": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "narrow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_narrow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_wide": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "wide": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/narrow_dump.tsv",
+        "change": "added",
+        "size": 42,
+        "sha256": "732033e6975e8c90ef63745842b12e33e23e1b13382eb05b0cf2a8574bc0312d",
+        "text": "key\ttext\nloc_a\t[1 two 1]\nloc_b\t[unrelated]"
+      },
+      {
+        "path": "game/whmm_flows/land_out.pack",
+        "change": "added",
+        "size": 120,
+        "sha256": "bfc4bcc525d3e2a5b96720d2be593c5a965fd3b637fcea4cd16f2398b0395c85",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\land_out_3nvpbp",
+              "size": 50,
+              "sha256": "196caac497602557c517d5e7b053cd3208b26f3ea224de743e0c8ecc00d82fdc",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/narrow_out.pack",
+        "change": "added",
+        "size": 121,
+        "sha256": "0dc3bed856aad5984d7ab93421c9c7a7b7a9cf82a1cc096692b679c24bd74ebb",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\loc_like_tables\\narrow_out_ab3bm6",
+              "size": 51,
+              "sha256": "459121bc76fd1a5111be7243b1772dcfc95a3ee46196c9703a8464b5450ea43a",
+              "rows": [
+                [
+                  "loc_a",
+                  "[1 two 1]"
+                ],
+                [
+                  "loc_b",
+                  "[unrelated]"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/none_out.pack",
+        "change": "added",
+        "size": 119,
+        "sha256": "11e13aadf7f9a1b44da44e36117c5801bd0c6facd7265014ae5e145ac3c46e07",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\loc_like_tables\\none_out_y9nyvr",
+              "size": 51,
+              "sha256": "66e7f74d92a523876580b51e8b583a041a17a9a60ab74daf58b6dccafd600de5",
+              "rows": [
+                [
+                  "loc_a",
+                  "one two one"
+                ],
+                [
+                  "loc_b",
+                  "unrelated"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/wide_out.pack",
+        "change": "added",
+        "size": 166,
+        "sha256": "9a5c888b6e027e14428df64243c8eff5a77c76d7b6c132eda9b8cad9bfc31c38",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\wide_loc_tables\\wide_out_pk7964",
+              "size": 98,
+              "sha256": "91a9ebbd499e5296fa19c75dd9057c4352bba3dbf2a04b217bd9198ed062da18",
+              "rows": [
+                [
+                  "Ünit_name",
+                  ">Bye Ünit<"
+                ],
+                [
+                  "unit_other",
+                  "other text!"
+                ],
+                [
+                  "İstanbul_x",
+                  ""
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

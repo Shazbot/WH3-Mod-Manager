@@ -8,7 +8,6 @@ import { getNativeBinding, resetNativeBindingForTests } from "../src/native/load
 import { DBNameToDBVersions } from "../src/schema";
 import {
   RUST_FLOW_NODE_TYPES,
-  SAVE_STEP_TWO_NAME,
   TABLE_READING_NODE_TYPES,
   buildManualGraphArgs,
   graphReadsTables,
@@ -131,28 +130,18 @@ describe("executeManualGraphNatively", () => {
     expect(result).not.toHaveProperty("opens");
   });
 
-  it("refuses a Save Changes a Text or ChangedColumnSelection can reach, and runs the others", async () => {
+  it("runs a Save Changes fed by Text and ChangedColumnSelection producers natively", () => {
     const wired = (...types: string[]): ManualGraphRequest => ({
       nodes: types.map((type, index) => ({ id: `n${index}`, type, data: { label: type, type } }) as never),
       connections: types
         .slice(1)
         .map((_, index) => ({ id: `c${index}`, sourceId: `n${index}`, targetId: `n${index + 1}` }) as never),
     });
-    expect(uncoveredNodeTypes(wired("tableselection", "filter", "savechanges"))).toEqual([]);
-    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment", "savechanges"))).toEqual([
-      SAVE_STEP_TWO_NAME,
-    ]);
-    // Through a pass-through node, too.
-    expect(uncoveredNodeTypes(wired("textsurround", "conditionalbranch", "savechanges"))).toEqual([SAVE_STEP_TWO_NAME]);
-    // A numeric node that no Save Changes sits behind is fine.
-    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment"))).toEqual([]);
-    const run = vi.fn();
-    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    expect(
-      await executeManualGraphNatively(wired("tableselection", "numericadjustment", "savechanges")),
-    ).toBeUndefined();
-    expect(run).not.toHaveBeenCalled();
+    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment", "savechanges"))).toEqual(
+      [],
+    );
+    expect(uncoveredNodeTypes(wired("textsurround", "conditionalbranch", "savechanges"))).toEqual([]);
+    expect(canRunFlowNatively(wired("tableselection", "dumptotsv"))).toBe(true);
   });
 
   it("rethrows a native failure and never falls back", async () => {

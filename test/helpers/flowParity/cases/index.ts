@@ -14,6 +14,7 @@ import { textFileCases } from "./textfiles";
 import { valueCases } from "./values";
 import { vanillaCases } from "./vanilla";
 import { writerCases } from "./writers";
+import { writerStepTwoCases } from "./writerssteptwo";
 
 /** Every fixture, built from the case definitions. This is the single source the fixture folder is generated from. */
 export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
@@ -33,6 +34,7 @@ export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
     ...(await vanillaCases()),
     ...(await aliasingCases()),
     ...(await saveChangesCases()),
+    ...(await writerStepTwoCases()),
   ];
   const names = new Set<string>();
   for (const fixture of fixtures) {

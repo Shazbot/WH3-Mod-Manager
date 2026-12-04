@@ -439,6 +439,7 @@ mod tests {
                 table_schema: Some(schema()),
                 rows: Some(cells),
                 tail: Vec::new(),
+            hand_built: false,
                 payload: None,
             }),
         })

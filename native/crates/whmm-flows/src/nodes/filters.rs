@@ -461,6 +461,7 @@ mod tests {
             table_schema: Some(Arc::new(SchemaVersion { json, parsed })),
             rows: Some(vec![row.clone()]),
             tail: Vec::new(),
+            hand_built: false,
             payload: None,
         });
         (table, row)

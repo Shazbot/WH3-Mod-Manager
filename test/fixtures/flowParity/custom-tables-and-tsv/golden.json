@@ -1,0 +1,411 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 27,
+        "successCount": 22,
+        "failureCount": 5,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs_ab",
+          "packs_c",
+          "schema",
+          "schema_three",
+          "schema_empty",
+          "rows_wrong_input",
+          "tsv_data",
+          "tsv_crlf",
+          "tsv_nested",
+          "tsv_fallback",
+          "tsv_suffix_only",
+          "tsv_suffix_skipped",
+          "tsv_empty_file",
+          "tsv_header_only",
+          "tsv_missing",
+          "tsv_no_name",
+          "rows",
+          "rows_default_name",
+          "rows_db_name",
+          "rows_none",
+          "tsv_data_three",
+          "tsv_no_columns",
+          "save_tsv",
+          "save_fallback",
+          "dump_rows",
+          "save_rows",
+          "dump_tsv"
+        ],
+        "nodes": {
+          "dump_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_tsv": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs_ab": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs_c": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_db_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_default_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_wrong_input": {
+            "success": false,
+            "error": "Invalid input: Expected CustomSchema data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_fallback": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_tsv": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_three": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_data": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_data_three": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_empty_file": {
+            "success": false,
+            "error": "TSV file \"empty.tsv\" not found in any enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_fallback": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_header_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_missing": {
+            "success": false,
+            "error": "TSV file \"nope.tsv\" not found in any enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_nested": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_no_columns": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_no_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_suffix_only": {
+            "success": false,
+            "error": "TSV file \"only_suffix.tsv\" not found in any enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_suffix_skipped": {
+            "success": false,
+            "error": "TSV file \"x_data.tsv\" not found in any enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/rows_dump.tsv",
+        "change": "added",
+        "size": 43,
+        "sha256": "3c219ec1444ffb0d37529bb70997381986adb20da35910f1b6eb5cabfbc8ede0",
+        "text": "key\tvalue\na\t5\nb\t\nc\t7\nd\t\ntab here\tline break"
+      },
+      {
+        "path": "game/tsv_dump.tsv",
+        "change": "added",
+        "size": 48,
+        "sha256": "a981dee3a83c99840fb92e1e5188ef529d6f555914b599c93c06fe57addab40d",
+        "text": "key\tvalue\tmore\nfirst\t10\textra\nsecond\t\t\nthird\t30\t"
+      },
+      {
+        "path": "game/whmm_flows/from_fallback.pack",
+        "change": "added",
+        "size": 92,
+        "sha256": "e8ccdfcc0081b29f41c180b7f2c87c3245df8934e777fe827eaf70776318dc8f",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\_tsv_data\\from_fallback_ab3bm6",
+              "size": 25,
+              "sha256": "282583c3946a980e26f6a18a4c30810f0bab49c64dc14c6b5335785eec7fa7b5",
+              "decodeError": "no schema version 0 for _tsv_data"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/from_rows.pack",
+        "change": "added",
+        "size": 95,
+        "sha256": "d2d929e6ba383c51adf497bc5b5f3a61c1a55b7b724119a40d92115cd82bf177",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\custom_units\\from_rows_y9nyvr",
+              "size": 29,
+              "sha256": "ed3008703c3e31826bdbe6e20f13de5981c98d337e75d7d39bcf294aea13cff3",
+              "decodeError": "no schema version 0 for custom_units"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/from_tsv.pack",
+        "change": "added",
+        "size": 80,
+        "sha256": "d323949968ddeaa06ae50ded9031ec6b1a0c2a1276bee64d03d1b208d07f7871",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\_tsv_crlf\\from_tsv_pk7964",
+              "size": 18,
+              "sha256": "c6f0978fe04e03af926ae41ce19cac60bea1b5ebc16718eb41571ae5110f5795",
+              "decodeError": "no schema version 0 for _tsv_crlf"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

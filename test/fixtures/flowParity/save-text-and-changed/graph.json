@@ -1,0 +1,756 @@
+{
+  "description": "Save Changes of a Text (default and given names, the movie type, a second save over the same pack, an empty text) and of a ChangedColumnSelection (B14): the given pack name, the dated default name, a flow execution id in the timestamp form and in another form, a vanilla source (no `!`), a value `Buffer.write*` refuses (the error has no `Failed to save pack file:` prefix), and a selection in which no table has a schema (an empty pack is written).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack",
+      "mystery_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    },
+    "vanillaPackNames": [
+      "base_mod.pack"
+    ]
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack\nmystery_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "main",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "main",
+            "type": "tableselectiondropdown",
+            "selectedTable": "main_units_tables"
+          }
+        },
+        {
+          "id": "mystery",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mystery",
+            "type": "tableselectiondropdown",
+            "selectedTable": "mystery_tables"
+          }
+        },
+        {
+          "id": "hp",
+          "type": "columnselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "hp",
+            "type": "columnselectiondropdown",
+            "selectedColumn": "hit_points"
+          }
+        },
+        {
+          "id": "units",
+          "type": "columnselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "units",
+            "type": "columnselectiondropdown",
+            "selectedColumn": "unit"
+          }
+        },
+        {
+          "id": "mystery_column",
+          "type": "columnselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mystery_column",
+            "type": "columnselectiondropdown",
+            "selectedColumn": "a"
+          }
+        },
+        {
+          "id": "plus",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "plus",
+            "type": "numericadjustment",
+            "textValue": "x + 1"
+          }
+        },
+        {
+          "id": "plus_main",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "plus_main",
+            "type": "numericadjustment",
+            "textValue": "x + 1"
+          }
+        },
+        {
+          "id": "huge",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "huge",
+            "type": "numericadjustment",
+            "textValue": "x * 100000000"
+          }
+        },
+        {
+          "id": "mystery_adjust",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mystery_adjust",
+            "type": "numericadjustment",
+            "textValue": "x + 1"
+          }
+        },
+        {
+          "id": "texts",
+          "type": "groupbycolumns",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "texts",
+            "type": "groupbycolumns",
+            "selectedColumn1": "category",
+            "selectedColumn2": "key",
+            "onlyForMultiple": false
+          }
+        },
+        {
+          "id": "join",
+          "type": "textjoin",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "join",
+            "type": "textjoin",
+            "textValue": ", "
+          }
+        },
+        {
+          "id": "save_changed",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_changed",
+            "type": "savechanges",
+            "packName": "changed_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_changed_main",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_changed_main",
+            "type": "savechanges",
+            "packName": "changed_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_changed_dated",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_changed_dated",
+            "type": "savechanges",
+            "packName": "",
+            "flowExecutionId": "",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_changed_stamp",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_changed_stamp",
+            "type": "savechanges",
+            "packName": "",
+            "flowExecutionId": "2026-12-04_10-05-33",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_changed_other",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_changed_other",
+            "type": "savechanges",
+            "packName": "",
+            "flowExecutionId": "my:flow-id",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_huge",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_huge",
+            "type": "savechanges",
+            "packName": "huge_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_mystery",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_mystery",
+            "type": "savechanges",
+            "packName": "mystery_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_text",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text",
+            "type": "savechanges",
+            "packName": "text_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false,
+            "packedFileName": "notes.txt"
+          }
+        },
+        {
+          "id": "save_text_again",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text_again",
+            "type": "savechanges",
+            "packName": "text_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false,
+            "packedFileName": "other.txt"
+          }
+        },
+        {
+          "id": "save_text_default",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text_default",
+            "type": "savechanges",
+            "packName": "",
+            "flowExecutionId": "",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_text_movie",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text_movie",
+            "type": "savechanges",
+            "packName": "text_movie",
+            "flowExecutionId": "parity",
+            "openInWindows": false,
+            "saveAsMoviePack": true
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "packs:->main:",
+          "sourceId": "packs",
+          "targetId": "main"
+        },
+        {
+          "id": "packs:->mystery:",
+          "sourceId": "packs",
+          "targetId": "mystery"
+        },
+        {
+          "id": "land:->hp:",
+          "sourceId": "land",
+          "targetId": "hp"
+        },
+        {
+          "id": "main:->units:",
+          "sourceId": "main",
+          "targetId": "units"
+        },
+        {
+          "id": "mystery:->mystery_column:",
+          "sourceId": "mystery",
+          "targetId": "mystery_column"
+        },
+        {
+          "id": "hp:->plus:",
+          "sourceId": "hp",
+          "targetId": "plus"
+        },
+        {
+          "id": "units:->plus_main:",
+          "sourceId": "units",
+          "targetId": "plus_main"
+        },
+        {
+          "id": "hp:->huge:",
+          "sourceId": "hp",
+          "targetId": "huge"
+        },
+        {
+          "id": "mystery_column:->mystery_adjust:",
+          "sourceId": "mystery_column",
+          "targetId": "mystery_adjust"
+        },
+        {
+          "id": "land:->texts:",
+          "sourceId": "land",
+          "targetId": "texts"
+        },
+        {
+          "id": "texts:->join:",
+          "sourceId": "texts",
+          "targetId": "join"
+        },
+        {
+          "id": "plus:->save_changed:",
+          "sourceId": "plus",
+          "targetId": "save_changed"
+        },
+        {
+          "id": "plus_main:->save_changed_main:",
+          "sourceId": "plus_main",
+          "targetId": "save_changed_main"
+        },
+        {
+          "id": "plus:->save_changed_dated:",
+          "sourceId": "plus",
+          "targetId": "save_changed_dated"
+        },
+        {
+          "id": "plus:->save_changed_stamp:",
+          "sourceId": "plus",
+          "targetId": "save_changed_stamp"
+        },
+        {
+          "id": "plus:->save_changed_other:",
+          "sourceId": "plus",
+          "targetId": "save_changed_other"
+        },
+        {
+          "id": "huge:->save_huge:",
+          "sourceId": "huge",
+          "targetId": "save_huge"
+        },
+        {
+          "id": "mystery_adjust:->save_mystery:",
+          "sourceId": "mystery_adjust",
+          "targetId": "save_mystery"
+        },
+        {
+          "id": "join:->save_text:",
+          "sourceId": "join",
+          "targetId": "save_text"
+        },
+        {
+          "id": "join:->save_text_again:",
+          "sourceId": "join",
+          "targetId": "save_text_again"
+        },
+        {
+          "id": "join:->save_text_default:",
+          "sourceId": "join",
+          "targetId": "save_text_default"
+        },
+        {
+          "id": "join:->save_text_movie:",
+          "sourceId": "join",
+          "targetId": "save_text_movie"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "packedfiles",
+      "tableselectiondropdown",
+      "columnselectiondropdown",
+      "numericadjustment",
+      "groupbycolumns",
+      "textjoin",
+      "savechanges"
+    ],
+    "rules": [
+      "E1"
+    ],
+    "bugs": [
+      "B14"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

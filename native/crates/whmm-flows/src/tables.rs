@@ -161,6 +161,8 @@ pub struct PackedTable {
     /// Cells `chunkSchemaIntoRows` dropped from the end of a hand-built `schemaFields` (fewer than a schema width):
     /// they are not a row for any reader but they are still in the serialised array.
     pub tail: Vec<SynthCell>,
+    /// A table a node made up (`{name, schemaFields, tableSchema, file_size: 0, start_pos: 0}`): no `is_compressed`.
+    pub hand_built: bool,
     /// The decompressed payload the cells' ranges point into.
     pub payload: Option<Arc<Vec<u8>>>,
 }
@@ -190,6 +192,7 @@ impl PackedTable {
             table_schema: self.table_schema.clone(),
             rows,
             tail: Vec::new(),
+            hand_built: self.hand_built,
             payload: self.payload.clone(),
         }
     }
@@ -233,6 +236,27 @@ impl PackedTable {
     /// `row.find(cell => cell.name === name)`.
     pub fn find_cell<'a>(&'a self, row: &'a [RowCell], name: &str) -> Option<&'a RowCell> {
         row.iter().enumerate().find(|(index, cell)| self.cell_name(*index, cell) == name).map(|(_, cell)| cell)
+    }
+
+    /// `{name, schemaFields, tableSchema, file_size: 0, start_pos: 0}`: a table Custom Rows Input or Read TSV made up.
+    pub fn hand_built(name: String, schema: Option<Arc<SchemaVersion>>, cells: Vec<SynthCell>) -> PackedTable {
+        let blank = PackedTable {
+            name,
+            file_size: 0,
+            start_pos: 0,
+            is_compressed: false,
+            guid: None,
+            version: None,
+            db_preamble: None,
+            read_only: false,
+            parse_error: None,
+            table_schema: None,
+            rows: None,
+            tail: Vec::new(),
+            hand_built: true,
+            payload: None,
+        };
+        blank.with_synthetic_cells(schema, cells)
     }
 
     /// A table whose `schemaFields` a node built by hand: `cells` flat, as TypeScript keeps them, read back through
@@ -358,7 +382,9 @@ impl Serialize for PackedTable {
         map.serialize_entry("name", &self.name)?;
         map.serialize_entry("file_size", &self.file_size)?;
         map.serialize_entry("start_pos", &(self.start_pos as i64))?;
-        map.serialize_entry("is_compressed", &self.is_compressed)?;
+        if !self.hand_built {
+            map.serialize_entry("is_compressed", &self.is_compressed)?;
+        }
         if let Some(guid) = &self.guid {
             map.serialize_entry("guid", guid)?;
         }
@@ -400,10 +426,13 @@ pub struct TableEntry {
 
 impl Serialize for TableEntry {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut map = s.serialize_map(Some(4))?;
+        let mut map = s.serialize_map(None)?;
         map.serialize_entry("name", &self.name)?;
         map.serialize_entry("fileName", &self.file_name)?;
-        map.serialize_entry("sourceFile", &SourceFile { name: &self.source_name, path: &self.source_path })?;
+        // A table a node made up has no source pack (`sourceFile: undefined`).
+        if !(self.source_name.is_empty() && self.source_path.is_empty()) {
+            map.serialize_entry("sourceFile", &SourceFile { name: &self.source_name, path: &self.source_path })?;
+        }
         match &self.adjusted {
             Some(adjusted) => map.serialize_entry("table", &**adjusted)?,
             None => map.serialize_entry("table", &*self.table)?,
@@ -503,6 +532,7 @@ fn blank_table(index: &PackIndexEntry, position: usize) -> PackedTable {
         table_schema: None,
         rows: None,
         tail: Vec::new(),
+        hand_built: false,
         payload: None,
     }
 }
@@ -1203,6 +1233,7 @@ mod tests {
                 table_schema: Some(schema()),
                 rows: Some(rows),
                 tail: Vec::new(),
+                hand_built: false,
                 payload: None,
             }),
         })

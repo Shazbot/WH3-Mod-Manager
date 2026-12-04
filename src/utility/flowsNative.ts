@@ -110,54 +110,12 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "groupby",
   "combinesametables",
   "savechanges",
+  "dumptotsv",
+  "customschema",
+  "customrowsinput",
+  "readtsvfrompack",
+  "editloctext",
 ]);
-
-/**
- * Node types that produce a Text or a ChangedColumnSelection. A Save Changes with one of them upstream is not run by the
- * engine yet (S7-2 step 2). Keep equal to `SAVE_STEP_TWO_UPSTREAM` in `native/crates/whmm-flows/src/request.rs`.
- */
-const SAVE_STEP_TWO_UPSTREAM: ReadonlySet<string> = new Set([
-  "numericadjustment",
-  "mathmax",
-  "mathceil",
-  "mergechanges",
-  "textsurround",
-  "appendtext",
-  "textjoin",
-  "groupedcolumnstotext",
-]);
-
-/** The name the engine gives such a Save Changes in its refusal. */
-export const SAVE_STEP_TWO_NAME = "savechanges (Text or ChangedColumnSelection input)";
-
-interface GraphLike {
-  nodes: ReadonlyArray<{ id?: string; type: string }>;
-  connections?: ReadonlyArray<{ sourceId: string; targetId: string }>;
-}
-
-/** The Save Changes nodes of the graph that have a Text or ChangedColumnSelection producer anywhere upstream. */
-export const saveChangesNeedingStepTwo = (graph: GraphLike): string[] => {
-  const typeOf = new Map(graph.nodes.map((node) => [node.id, node.type]));
-  const needing: string[] = [];
-  for (const save of graph.nodes.filter((node) => node.type === "savechanges")) {
-    const seen = new Set<string | undefined>([save.id]);
-    const queue = [save.id];
-    let found = false;
-    while (queue.length > 0 && !found) {
-      const current = queue.pop();
-      for (const connection of graph.connections ?? []) {
-        if (connection.targetId !== current || seen.has(connection.sourceId)) continue;
-        seen.add(connection.sourceId);
-        if (SAVE_STEP_TWO_UPSTREAM.has(typeOf.get(connection.sourceId) ?? "")) found = true;
-        queue.push(connection.sourceId);
-      }
-    }
-    if (found && save.id !== undefined) needing.push(save.id);
-  }
-  return needing;
-};
-
-export const saveChangesNeedsStepTwo = (graph: GraphLike): boolean => saveChangesNeedingStepTwo(graph).length > 0;
 
 /**
  * The covered node types that read tables from packs, and so need the vanilla caches ensured first (a first build takes
@@ -174,14 +132,12 @@ export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }>
   graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
-export const uncoveredNodeTypes = (graph: GraphLike): string[] => {
-  const types = [...new Set(graph.nodes.map((node) => node.type))].filter((type) => !RUST_FLOW_NODE_TYPES.has(type));
-  if (saveChangesNeedsStepTwo(graph)) types.push(SAVE_STEP_TWO_NAME);
-  return types.sort();
-};
+export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
+  [...new Set(graph.nodes.map((node) => node.type))].filter((type) => !RUST_FLOW_NODE_TYPES.has(type)).sort();
 
 /** False when any node type is not covered: the caller then runs the graph on the TypeScript engine. */
-export const canRunFlowNatively = (graph: GraphLike): boolean => uncoveredNodeTypes(graph).length === 0;
+export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  uncoveredNodeTypes(graph).length === 0;
 
 export interface ManualGraphRequest {
   nodes: SerializedNode[];

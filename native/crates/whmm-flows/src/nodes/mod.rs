@@ -3,6 +3,7 @@
 use crate::json::{Json, JsonObject};
 
 pub mod sources;
+pub mod custom;
 pub mod filters;
 pub mod numeric;
 pub mod tableops;

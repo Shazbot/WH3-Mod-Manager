@@ -126,12 +126,12 @@ fn field_for_cell(cell: &SynthCell, description: &str, ca_order: f64) -> Json {
     literal_field(cell.name(), cell.0.get("type").cloned(), is_key, description, ca_order)
 }
 
-fn schema_of(json: Json) -> Option<Arc<SchemaVersion>> {
+pub(crate) fn schema_of(json: Json) -> Option<Arc<SchemaVersion>> {
     let parsed = DbVersion::from_json(&json.to_json_string()).ok()?;
     Some(Arc::new(SchemaVersion { json, parsed }))
 }
 
-fn schema_with(version: Json, fields: Vec<Json>) -> Option<Arc<SchemaVersion>> {
+pub(crate) fn schema_with(version: Json, fields: Vec<Json>) -> Option<Arc<SchemaVersion>> {
     schema_of(obj([("version", version), ("fields", Json::Arr(fields))]))
 }
 
