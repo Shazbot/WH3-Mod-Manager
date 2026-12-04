@@ -129,6 +129,15 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "The golden keeps today's text. A Rust run must fail or warn at the same place (node success is compared exactly) with a text that starts with the spot's stable prefix, or any non-empty text where the prefix is empty. Spots are listed in each fixture's graph.json `engineText`.",
   },
   {
+    id: "D-POW-ULP",
+    description:
+      "`**` / `Math.pow` with an exponent other than 2 and 0.5 can differ in the last bit: V8 13.6 calls the platform's `std::pow` there (`--use-std-math-pow`, on by default) and Rust's `powf` is another libm build (user decision 2026-12-04, option a). Exponents 2 and 0.5, the NaN and infinity cases are V8's own and agree.",
+    fixtures: [],
+    comparison: "normalize",
+    treatment:
+      "No fixture depends on it (Node: 1483 of 1484 battery cases bit-identical; the miss is `1e21 ** 10`). `formula.rs` pins the battery and its one expected difference.",
+  },
+  {
     id: "D-SLIM",
     description:
       "The manual-run result drops `data`, `elseData`, `multiOutputs` and `activeOutputHandles` per node (the renderer reads only success, error, warnings and the totals).",
