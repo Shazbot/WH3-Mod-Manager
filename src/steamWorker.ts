@@ -1,7 +1,16 @@
-import { fork, type ChildProcess, type ForkOptions } from "child_process";
+import { spawn, fork, type ChildProcess, type ForkOptions } from "child_process";
+import { EventEmitter } from "events";
+import fs from "fs";
+import path from "path";
 
-const intentionallyTerminatedWorkers = new WeakSet<ChildProcess>();
+export interface SteamWorkerChild extends EventEmitter {
+  kill(signal?: NodeJS.Signals | number): boolean;
+}
+
+const intentionallyTerminatedWorkers = new WeakSet<SteamWorkerChild>();
 const STEAM_WORKER_FAILURE_LOG_WINDOW_MS = 60_000;
+const STEAM_WORKER_EXE_NAME = "whmm-steam.exe";
+const STEAM_API_DLL_NAME = "steam_api64.dll";
 
 type SteamWorkerFailureLogger = Pick<Console, "error" | "warn">;
 
@@ -62,7 +71,7 @@ export const isUnexpectedSteamWorkerExit = (
 ) => !intentionallyTerminated && (code !== 0 || signal !== null);
 
 /** Marks a Steam worker as intentionally terminated before sending it a signal. */
-export const terminateSteamWorker = (child: ChildProcess, signal: NodeJS.Signals | number = "SIGTERM") => {
+export const terminateSteamWorker = (child: SteamWorkerChild, signal: NodeJS.Signals | number = "SIGTERM") => {
   intentionallyTerminatedWorkers.add(child);
   try {
     const didSignal = child.kill(signal);
@@ -74,9 +83,88 @@ export const terminateSteamWorker = (child: ChildProcess, signal: NodeJS.Signals
   }
 };
 
-/** Forks a Steam worker while making native Steam initialization failures visible in the main log. */
-export const forkSteamWorker = (modulePath: string, args: string[], options: ForkOptions = {}) => {
-  const child = fork(modulePath, args, options);
+export const resolveSteamWorkerPaths = (mainDirectory = __dirname) => {
+  const steamworksDirectory = path.resolve(mainDirectory, "../steamworks/dist/win64");
+  return {
+    executable: path.join(steamworksDirectory, STEAM_WORKER_EXE_NAME),
+    dll: path.join(steamworksDirectory, STEAM_API_DLL_NAME),
+  };
+};
+
+export const shouldUseSteamSidecar = (
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+  arch: string,
+  executableExists: boolean,
+  dllExists: boolean,
+) => env.WHMM_STEAM_WORKER !== "node" && platform === "win32" && arch === "x64" && executableExists && dllExists;
+
+const reportProtocolFailure = (
+  reporter: ReturnType<typeof createSteamWorkerFailureReporter>,
+  modulePath: string,
+  line: string,
+  error: unknown,
+) => {
+  reporter.report(`protocol:${modulePath}`, `Steam sidecar sent an invalid message (${modulePath}):`, {
+    line: line.slice(0, 512),
+    error,
+  });
+};
+
+/** Converts the sidecar's JSONL stdout into the message events existing main-process callers consume. */
+export const adaptSteamSidecarChild = (
+  process: ChildProcess,
+  modulePath: string,
+  reporter = reportSteamWorkerFailure,
+): SteamWorkerChild => {
+  const adapter = new EventEmitter();
+  let pending: Buffer<ArrayBufferLike> = Buffer.alloc(0);
+  let closeSeen = false;
+
+  const receiveLine = (bytes: Buffer) => {
+    const lineBytes = bytes.at(-1) === 0x0d ? bytes.subarray(0, -1) : bytes;
+    if (lineBytes.length === 0) return;
+    const line = lineBytes.toString("utf8");
+    let message: unknown;
+    try {
+      const envelope: unknown = JSON.parse(line);
+      if (typeof envelope !== "object" || envelope === null || !Object.hasOwn(envelope, "msg")) {
+        throw new Error('expected a JSON object with a "msg" field');
+      }
+      message = (envelope as { msg: unknown }).msg;
+    } catch (error) {
+      reportProtocolFailure(reporter, modulePath, line, error);
+      return;
+    }
+    adapter.emit("message", message);
+  };
+
+  process.stdout?.on("data", (chunk: Buffer | string) => {
+    const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+    pending = pending.length === 0 ? bytes : Buffer.concat([pending, bytes]);
+    let newline = pending.indexOf(0x0a);
+    while (newline >= 0) {
+      receiveLine(pending.subarray(0, newline));
+      pending = pending.subarray(newline + 1);
+      newline = pending.indexOf(0x0a);
+    }
+  });
+
+  process.on("error", (error) => adapter.emit("error", error));
+  process.once("close", (code, signal) => {
+    if (closeSeen) return;
+    closeSeen = true;
+    if (pending.length > 0) receiveLine(pending);
+    pending = Buffer.alloc(0);
+    adapter.emit("exit", code, signal);
+  });
+
+  const childLike = adapter as SteamWorkerChild;
+  childLike.kill = (signal?: NodeJS.Signals | number) => process.kill(signal);
+  return childLike;
+};
+
+const trackSteamWorkerFailure = (child: SteamWorkerChild, modulePath: string) => {
   let reportedStartError = false;
   child.once("error", (error) => {
     reportedStartError = true;
@@ -93,4 +181,26 @@ export const forkSteamWorker = (modulePath: string, args: string[], options: For
     }
   });
   return child;
+};
+
+/** Forks or spawns a Steam worker without changing the existing child message/exit API. */
+export const forkSteamWorker = (modulePath: string, args: string[], options: ForkOptions = {}): SteamWorkerChild => {
+  const paths = resolveSteamWorkerPaths();
+  const useSidecar = shouldUseSteamSidecar(
+    process.env,
+    process.platform,
+    process.arch,
+    fs.existsSync(paths.executable),
+    fs.existsSync(paths.dll),
+  );
+
+  if (!useSidecar) return trackSteamWorkerFailure(fork(modulePath, args, options), modulePath);
+
+  const child = spawn(paths.executable, args, {
+    cwd: options.cwd,
+    env: options.env,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return trackSteamWorkerFailure(adaptSteamSidecarChild(child, paths.executable), paths.executable);
 };

@@ -4,7 +4,7 @@ Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `na
 
 ## Layout
 
-- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-compat`, `crates/whmm-search`, `crates/whmm-features`, `crates/whmm-backend`, `crates/whmm-node`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically (Windows only). Targets: `win32-x64` (msvc) and `linux-x64` (gnu); macOS is not built.
+- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-compat`, `crates/whmm-search`, `crates/whmm-features`, `crates/whmm-backend`, `crates/whmm-node`, `crates/whmm-steam`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically (Windows only). Targets: `win32-x64` (msvc) and `linux-x64` (gnu); macOS is not built.
 - `whmm-core`: pure Rust, `#![forbid(unsafe_code)]`, no napi. Put logic here and unit test it with `cargo test`.
 - `whmm-esf`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the ESF codec, the Mixer faction removal (M9) and campaign save reading/editing (M10).
 - `whmm-compat`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the mod compat check engine (S1b-1), see "Compat check engine (S1b-1)".
@@ -12,6 +12,7 @@ Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `na
 - `whmm-features`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the feature input layer and the feature builders (S3a: the Visuals unit list), see "S3a: feature input layer and visuals units".
 - `whmm-backend`: pure Rust (no napi): the Tauri-shaped command backend (F1), see "Backend commands (F1)".
 - `whmm-node`: cdylib, thin napi adapter only. Panics are caught (`guarded`) and become JS errors.
+- `whmm-steam`: Windows sidecar binary that owns Steamworks SDK calls; its fake adapter supports protocol tests without initializing Steam.
 - `native/whmm-node-pkg/`: `index.cjs` loader, hand-written `index.d.ts`, `platform.cjs` (the file-name rule shared by `index.cjs` and the scripts), and the gitignored `whmm_node.<platform>-<arch>-<abi>.node` (`win32-x64-msvc`, `linux-x64-gnu`). `src/native/loader.ts` repeats the same rule inline; keep them in sync. On an unsupported platform `index.cjs` throws a clear error and the loader reports the addon unavailable.
 - `src/native/`: TS adapter (`loader.ts`, `index.ts`). No electron import, so the CLI/MCP use it too. Never import it from renderer code (`.dependency-cruiser.renderer.cjs` forbids it).
 
@@ -21,6 +22,7 @@ For a checkout on a Windows drive, build from PowerShell or Windows Terminal wit
 
 - `yarn build:native:dev` builds the incremental `fast-dev` profile. `yarn start` uses it when the addon is missing. After editing Rust, stop Electron, rebuild the addon, and restart. For CLI or MCP testing, run `yarn build:tools` after rebuilding the addon to refresh the copies in `dist/`.
 - `yarn build:native` builds the optimized release profile for distribution, benchmarks, and final parity checks. Packaging and CI use this command.
+- `yarn build:steam-worker` builds the Windows x64 Steam sidecar and checks its Steamworks imports against the vendored `steam_api64.dll`; `yarn build:steam-worker:dev` builds its incremental profile for local development. Both skip on other platforms.
 - `node scripts/verify-native.cjs`: checks the current platform's file exists, loads, and `nativeVersion()` matches the crate version. Run by `package`, `make`, `publish`.
 - `yarn check:rust`, `yarn lint:rust`, and `yarn test:rust` run workspace checking, Clippy, and tests from `native/` with the pinned toolchain.
 - `node dist/cli/main.js native status [--format json]` prints the status.
@@ -1133,3 +1135,11 @@ The launch option pack (`<userData>/tempPacks/!!!!out.pack`, behaviour in `docs/
 Rust commands cover metadata inspection (including link targets), directory listing, manifest text read/write, directory creation, checked entry removal, reclaimable-size and folder-info queries, atomic symlink/copy/cache placement, and staging-root cleanup. Copy and cache-copy use the caller's planned source length and mtime, exclusive same-directory `.tmp` files, chunked writes, file sync, timestamp restoration and atomic publish/fallback. Copy commands carry the existing request ID for cancellation and emit `workshop_staging_copy_progress` byte counters; their result includes the final copied byte count so TypeScript can flush the last progress value before completion. Cache placement tries a hard link first and records the existing fallback reason before copying. Destructive root cleanup refuses a reparse point or non-directory root and removes nested links without following them. Folder info excludes hard-linked files from reclaimable staged size, matching Node's link-count policy.
 
 These commands are main-only and excluded from generic renderer `backendCommand`; staging continues to use the existing IPC channels documented in `docs/IPC.md`. `test/workshopModStaging.node.test.ts` and the optimizer staging tests run with the addon on and off; adapter and Rust unit tests cover dispatched errors, copy progress/cancellation, link handling and cleanup.
+
+## Steamworks sidecar (S6-4)
+
+`native/crates/whmm-steam` implements the `sub.js` worker modes against the pinned Steamworks binding. The TypeScript adapter in `src/steamWorker.ts` keeps the existing child `message`, `error`, `exit` and `kill` interface. On Windows x64 it spawns `whmm-steam.exe` when that executable and the adjacent `steam_api64.dll` are present. `WHMM_STEAM_WORKER=node` forces the legacy Node worker; unsupported platforms and missing files also use it. A sidecar spawn failure is reported and does not retry through Node. Stdout carries newline-delimited `{ "msg": ... }` envelopes and is drained before the adapter emits `exit`; stderr remains inherited.
+
+The build copies the release executable to `native/whmm-steam-pkg/whmm-steam.exe` (a gitignored build artifact). Webpack copies it beside the existing vendored SDK DLL at `.webpack/steamworks/dist/win64/whmm-steam.exe`, which preserves the same relative lookup in development and packaged app resources. The build verifier checks every imported Steam API name against exports in the vendored DLL and prints both hashes; SDK hash differences are reported while compatibility is checked by imported/exported symbol names.
+
+The fake protocol tests use synthetic child processes and never initialize Steam. Rust fake goldens compare decoded JSON values, message order, timings and exit behavior; they do not assert raw JSON byte serialization or object key order against Node. A live Steam smoke check remains manual: with a logged-in Steam client, verify `getSubscribedIds` and `checkState` for a known item.

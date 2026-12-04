@@ -117,3 +117,4 @@ native-patches
 # Rust native addon
 native/target/
 native/whmm-node-pkg/*.node
+native/whmm-steam-pkg/*.exe

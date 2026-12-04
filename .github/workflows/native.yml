@@ -9,6 +9,13 @@ on:
       - "native/**"
       - "src/native/**"
       - "scripts/*native*"
+      - "scripts/*steam-worker*"
+      - "scripts/verify-steam-worker.cjs"
+      - "src/steamWorker.ts"
+      - "test/steamWorker.node.test.ts"
+      - "test/steamWorkerProtocol.node.test.ts"
+      - "test/fixtures/steamWorker/child.js"
+      - "webpack.main.config.js"
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
@@ -17,6 +24,13 @@ on:
       - "native/**"
       - "src/native/**"
       - "scripts/*native*"
+      - "scripts/*steam-worker*"
+      - "scripts/verify-steam-worker.cjs"
+      - "src/steamWorker.ts"
+      - "test/steamWorker.node.test.ts"
+      - "test/steamWorkerProtocol.node.test.ts"
+      - "test/fixtures/steamWorker/child.js"
+      - "webpack.main.config.js"
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
@@ -52,19 +66,29 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      - name: Build and verify Steam sidecar (Windows x64)
+        if: runner.os == 'Windows'
+        run: yarn build:steam-worker
+
       - run: yarn build:native
 
       - name: cargo test
         working-directory: native
         run: cargo test --workspace
 
+      - name: cargo test Steam worker fake protocol
+        working-directory: native
+        run: cargo test -p whmm-steam --features test-fake
+
       - run: node scripts/verify-native.cjs
 
       # Suites that need no game data. Fidelity tests skip without WHMM_FIDELITY, which is not set here.
       - name: vitest (native suites)
         run: >
-          node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader native
+          node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader bundle
           test/native/nativeSmoke.node.test.ts
+          test/steamWorker.node.test.ts
+          test/steamWorkerProtocol.node.test.ts
           test/esfCampaignSaveNative.node.test.ts
           test/esfNative.node.test.ts
           test/mixerStartpos.node.test.ts

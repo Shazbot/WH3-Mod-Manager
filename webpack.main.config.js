@@ -100,6 +100,11 @@ module.exports = {
       patterns: [
         { from: "./temp/sub.js", to: "sub.js" },
         { from: "./temp/steamWorkerMode.js", to: "steamWorkerMode.js" },
+        {
+          from: "./native/whmm-steam-pkg/whmm-steam.exe",
+          to: "../steamworks/dist/win64/whmm-steam.exe",
+          noErrorOnMissing: true,
+        },
         { from: "./locales/**/*" },
         { from: "./steamworks/**/*", to: "../" },
         { from: "./schema/**/*", to: "../schema/[name][ext]" },

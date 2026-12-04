@@ -108,6 +108,8 @@ Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and 
 
 Steam subscription timestamps are read by main while building Workshop mods. When the addon is loaded, main uses the Rust `steam_workshop_read_subscriptions` backend command; Steam path resolution and logging stay in main, and the Node VDF/filesystem reader remains the addon-off path. Legacy Workshop conversion keeps HTTP name lookup, in-flight dedupe, scanning, and watcher triggers in TypeScript, while Rust handles checked link/copy creation through `legacy_workshop_materialize`. Both file-operation commands are main-only and excluded from generic renderer `backendCommand`; this adds no renderer IPC channel.
 
+Background Steam calls keep the existing main-process child events and renderer messages. On Windows x64, `src/steamWorker.ts` uses the `whmm-steam.exe` sidecar when its executable and adjacent `steam_api64.dll` are available; its JSONL stdout is adapted to the existing `message` event. Set `WHMM_STEAM_WORKER=node` to force the legacy Node worker. Missing artifacts and unsupported platforms use that worker too; a failed sidecar spawn is reported without retrying the operation in Node. Workshop HTTP operations remain in TypeScript.
+
 ### Game launch, Workshop staging, optimizer, visual asset check
 
 - **I** `getWorkshopModStagingInfo`, `clearWorkshopModStaging`, `getWorkshopOptimizerCacheInfo`, `getWorkshopOptimizerBackgroundStatus`, `clearWorkshopOptimizerCache`, `getWorkshopOptimizerRunReport`, `openWorkshopOptimizerReport`, `startVisualAssetCheck`§, `getVisualAssetCheckState`§, `openVisualAssetCheckReport`§, `showVisualAssetCheckReportInFolder`§, `saveVisualAssetCheckReport`§
