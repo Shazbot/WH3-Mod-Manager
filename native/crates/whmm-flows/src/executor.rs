@@ -32,6 +32,12 @@ pub struct NodeCall<'a, P> {
 /// The node bodies. `Err` is a throw that no node body catches itself (the executor turns it into a failed result
 /// without a taint record, as the `catch` of the TypeScript loop does); node failures are `Ok(NodeResult::failure(..))`.
 pub trait NodeActions<P: FlowPayload> {
+    /// Names of nodes the engine cannot run in the graph they are in, although their type is covered (a Save Changes
+    /// that a Text or ChangedColumnSelection reaches). Reported with the uncovered node types.
+    fn refused_by_context(&self, _runs: &[crate::request::RunRequest]) -> Vec<String> {
+        Vec::new()
+    }
+
     fn execute(&mut self, ctx: &mut FlowContext, call: NodeCall<'_, P>) -> Result<NodeResult<P>, String>;
 
     /// `readNativePatchFlowTableSchema(tableName, sourceConfig, sourceText, ctx)`: the declared schema one output

@@ -22,6 +22,8 @@ export interface RunFlowEngineOptions {
   determinism?: FlowDeterminism;
   /** The command functions the Rust engine is reached through; tests can inject their own. */
   rustCommands?: RustFlowCommands;
+  /** Receives the files a Rust run asked the adapter to open (`opens` of each run), paths normalized. */
+  captureOpens?: (opens: unknown[]) => void;
 }
 
 /**
@@ -171,7 +173,14 @@ export const runFlowEngine = async (
       };
       const response: RustExecuteGraphResponse = await commands.flows_execute_graph(request);
       if ((response as { engine?: string }).engine !== "rust") throw new RustEngineMarkerError();
-      runs = response.runs.map((run) => normalizer.normalizeJson(run));
+      // `opens` (the files a manual save asks the adapter to open) is not part of the observation: the TypeScript opens
+      // them itself. `flowsNative.node.test.ts` checks it.
+      options.captureOpens?.(
+        normalizer.normalizeJson(response.runs.flatMap((run) => (run as { opens?: unknown[] }).opens ?? [])),
+      );
+      runs = response.runs.map(({ opens: _opens, ...run }: (typeof response.runs)[number] & { opens?: unknown }) =>
+        normalizer.normalizeJson(run),
+      );
     }
 
     const after = await snapshotFolder(roots.root);

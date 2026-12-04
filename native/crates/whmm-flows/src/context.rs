@@ -52,6 +52,15 @@ pub struct FlowEnvironment {
     pub vanilla_pack_index_path: Option<String>,
 }
 
+/// A saved file a manual run opens: in the viewer (`openModInViewer`), with the shell (`shell.openPath`), or both.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenRequest {
+    pub path: String,
+    pub in_viewer: bool,
+    pub in_windows: bool,
+}
+
 /// `globalCounterTracking`: the numbers a counter column has used, per source column. It spans every flow of a launch
 /// and is cleared by `resetCounters` (audit E1). The shape is finalised with the counter producers (S7-2).
 #[derive(Clone, Debug, Default)]
@@ -83,6 +92,10 @@ pub struct FlowContext {
     pub counters: CounterState,
     /// The table read caches of this context.
     pub caches: crate::tables::TableCaches,
+    /// `outputPackByPath`: what Save Changes has put (or loaded) into each output pack in this context.
+    pub output_packs: HashMap<String, Vec<crate::output::OutFile>>,
+    /// Saved files the adapter opens after the run (`openSavedFileForManualRun`), in the order they were saved.
+    pub opens: Vec<OpenRequest>,
     /// Set when a block of the vanilla DB cache failed its checksum: the reason. The adapter then runs TS's discard.
     pub vanilla_db_cache_corrupt: Option<String>,
 }
@@ -99,6 +112,8 @@ impl FlowContext {
             determinism,
             counters: CounterState::default(),
             caches: crate::tables::TableCaches::default(),
+            output_packs: HashMap::new(),
+            opens: Vec::new(),
             vanilla_db_cache_corrupt: None,
         }
     }
@@ -111,5 +126,6 @@ impl FlowContext {
         self.flow_source_pack_path = None;
         self.flow_source_pack_name = None;
         self.caches.clear();
+        self.output_packs.clear();
     }
 }

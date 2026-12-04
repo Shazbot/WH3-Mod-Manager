@@ -4,7 +4,7 @@ import { resetCounterTracking } from "../../../src/nodeExecutor";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
-import { flowsNative, RUST_FLOW_NODE_TYPES } from "../../../src/utility/flowsNative";
+import { flowsNative, RUST_FLOW_NODE_TYPES, saveChangesNeedingStepTwo } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, sha256Hex } from "./normalize";
@@ -46,6 +46,8 @@ export interface PrunedGraph extends LiveGraph {
 /** Keeps the nodes Rust covers that no uncovered node feeds (directly or through other nodes). */
 export const pruneToCovered = (graph: LiveGraph, covered: ReadonlySet<string> = RUST_FLOW_NODE_TYPES): PrunedGraph => {
   const dropped = new Set(graph.nodes.filter((node) => !covered.has(node.type)).map((node) => node.id));
+  // A Save Changes the engine does not run yet (a Text or ChangedColumnSelection reaches it: S7-2 step 2).
+  if (covered === RUST_FLOW_NODE_TYPES) for (const id of saveChangesNeedingStepTwo(graph)) dropped.add(id);
   let changed = true;
   while (changed) {
     changed = false;

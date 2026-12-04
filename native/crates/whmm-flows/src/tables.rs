@@ -58,6 +58,14 @@ pub struct PackIndexEntry {
     entry_of: Vec<usize>,
 }
 
+impl PackIndexEntry {
+    /// The decompressed bytes of the entry called `name` (`readPackedFileBuffersFromIndex`).
+    pub fn payload_of(&self, name: &str) -> Result<Vec<u8>, String> {
+        let position = self.files.iter().position(|file| file.name == name).ok_or_else(|| "raw payload is unavailable".to_string())?;
+        self.reader.read_payload(self.entry_of[position], whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES).map_err(|error| error.0)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct IndexedFile {
     pub name: String,
@@ -442,7 +450,7 @@ fn schema_versions(ctx: &mut FlowContext, table: &str) -> Option<SchemaVersions>
     versions
 }
 
-fn pack_index(ctx: &mut FlowContext, pack_path: &str) -> Result<Arc<PackIndexEntry>, String> {
+pub fn pack_index(ctx: &mut FlowContext, pack_path: &str) -> Result<Arc<PackIndexEntry>, String> {
     if let Some(found) = ctx.caches.pack_indexes.get(pack_path) {
         return found.clone();
     }
@@ -760,6 +768,23 @@ pub fn get_table_files_for_pack_and_tables(
     pack_path: &str,
     table_names: &[String],
 ) -> Result<MatchingTables, String> {
+    let (index, matching) = read_pack_tables(ctx, pack_path, table_names)?;
+    for table in matching.iter().flatten().filter(|table| table.is_partial()) {
+        scope.record_partial_file(partial_source(table, Some(&index.path)));
+    }
+    Ok((index.name.clone(), index.path.clone(), matching))
+}
+
+/// A pack's directory and the matching tables per requested name.
+pub type PackTables = (Arc<PackIndexEntry>, Vec<Vec<Arc<PackedTable>>>);
+
+/// `getPacksTableData` plus the context's table cache for one pack, without recording partial files on a node (what
+/// Save Changes does when it reads an earlier output pack back).
+pub fn read_pack_tables(
+    ctx: &mut FlowContext,
+    pack_path: &str,
+    table_names: &[String],
+) -> Result<PackTables, String> {
     let index = pack_index(ctx, pack_path)?;
     let missing: Vec<String> =
         table_names.iter().filter(|name| !ctx.caches.table_files.contains_key(&format!("{}|{}", index.path, name))).cloned().collect();
@@ -802,10 +827,7 @@ pub fn get_table_files_for_pack_and_tables(
     }
     let matching: Vec<Vec<Arc<PackedTable>>> =
         table_names.iter().map(|name| ctx.caches.table_files.get(&format!("{}|{}", index.path, name)).cloned().unwrap_or_default()).collect();
-    for table in matching.iter().flatten().filter(|table| table.is_partial()) {
-        scope.record_partial_file(partial_source(table, Some(&index.path)));
-    }
-    Ok((index.name.clone(), index.path.clone(), matching))
+    Ok((index, matching))
 }
 
 /// `partialSourceOf`.

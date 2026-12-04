@@ -15,7 +15,7 @@ import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { pruneToCovered, runRustLive, runTsLive, type LiveObservation, type PrunedGraph } from "./liveData";
 import { runLaunchSection } from "./launchDriver";
 import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
-import type { FlowParityObservation } from "./types";
+import type { FlowOutputFile, FlowParityObservation } from "./types";
 
 /**
  * Real-corpus goldens (S7-0 step 3). Opt-in (`WHMM_FLOW_CORPUS=1`), read only: the installed mods and the real game's
@@ -278,6 +278,10 @@ export interface CorpusLiveFlow {
   pruned: PrunedGraph;
   ts: LiveObservation;
   rust: LiveObservation;
+  /** What the flow wrote under its engine's own temp game folder (digests and decoded rows, `<GAME>`-relative). */
+  files: { ts: FlowOutputFile[]; rust: FlowOutputFile[] };
+  /** Every node type of the flow is covered: the flow ran end to end on both engines. */
+  fullyCovered: boolean;
 }
 
 /**
@@ -290,8 +294,11 @@ export const compareCorpusFlowsLive = async (
   options: { cache: boolean } = { cache: true },
 ): Promise<CorpusLiveFlow[]> => {
   const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-live-"));
+  // Two temp game folders: a flow that saves must not find the other engine's output pack.
   const gamePath = path.join(root, "game");
+  const rustGamePath = path.join(root, "game-rust");
   await mkdir(gamePath, { recursive: true });
+  await mkdir(rustGamePath, { recursive: true });
   const folders = appData.gamesToGameFolderPaths.wh3;
   const previous = {
     currentGame: appData.currentGame,
@@ -317,17 +324,20 @@ export const compareCorpusFlowsLive = async (
     await getVanillaPackIndex();
     // TS ensures (builds) the vanilla DB cache and pack index in the temp userData; Rust reads those same files.
     const caches = options.cache ? await flowsNative.ensureVanillaCaches() : {};
-    const normalizer = createPathNormalizer({ gamePath, root }, [
+    const labels = [
       [DATA_FOLDER, "<DATA>"],
       [WORKSHOP_ROOT, "<WORKSHOP>"],
       [GAME_ROOT, "<REALGAME>"],
-    ]);
+    ] as const;
+    const normalizer = createPathNormalizer({ gamePath, root }, labels);
+    const rustNormalizer = createPathNormalizer({ gamePath: rustGamePath, root }, labels);
     const roots = {
       gamePath,
       dataFolder: DATA_FOLDER,
       modsFolder: "",
       modPath: (name: string) => corpusCase.mods.find((mod) => mod.name === name)?.path ?? name,
     };
+    const rustRoots = { ...roots, gamePath: rustGamePath };
     const environment = {
       modPacks: corpusCase.mods.map((mod) => mod.name),
       vanillaPackNames: vanillaNames,
@@ -346,17 +356,45 @@ export const compareCorpusFlowsLive = async (
           flowSourcePackName: mod.name,
         });
         // The TS `prepareFlow` of the corpus reads the real schema; the pruned graph holds no schema-aware node.
+        const tsBefore = await snapshotFolder(gamePath);
         const ts = await runTsLive(pruned, "launch", normalizer.normalizeText, roots);
+        const tsAfter = await snapshotFolder(gamePath);
+        const rustBefore = await snapshotFolder(rustGamePath);
         const rust = await runRustLive(
           pruned,
           "launch",
           environment,
-          roots,
+          rustRoots,
           DEFAULT_DETERMINISM,
-          normalizer.normalizeText,
+          rustNormalizer.normalizeText,
           caches,
         );
-        results.push({ mod: mod.name, flow: entry.name, pruned, ts, rust });
+        const rustAfter = await snapshotFolder(rustGamePath);
+        const files = {
+          ts: await describeOutputFiles(
+            { ...roots, root: gamePath, dispose: async () => {} },
+            tsBefore,
+            tsAfter,
+            normalizer,
+            true,
+          ),
+          rust: await describeOutputFiles(
+            { ...rustRoots, root: rustGamePath, dispose: async () => {} },
+            rustBefore,
+            rustAfter,
+            rustNormalizer,
+            true,
+          ),
+        };
+        results.push({
+          mod: mod.name,
+          flow: entry.name,
+          pruned,
+          ts,
+          rust,
+          files,
+          fullyCovered: pruned.dropped.length === 0,
+        });
       }
     }
     return results;

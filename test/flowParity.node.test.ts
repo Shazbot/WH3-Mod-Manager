@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
+import { RUST_FLOW_NODE_TYPES, SAVE_STEP_TWO_NAME, saveChangesNeedsStepTwo } from "../src/utility/flowsNative";
 import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
@@ -56,7 +56,24 @@ vi.mock("electron-is-dev", () => ({
  * Fixtures the Rust engine already covers completely (every node type of the fixture). Empty until the nodes land
  * (S7-1 step 2 on); each part adds a name here as soon as Rust runs that fixture, which takes it off the skip-list below.
  */
-const RUST_COVERED_FIXTURES: readonly string[] = ["sources-base-game", "sources-pack-inputs"];
+const RUST_COVERED_FIXTURES: readonly string[] = [
+  "exec-branch-pruning",
+  "exec-disabled-nodes",
+  "exec-disabled-nodes-live-only",
+  "exec-node-configs",
+  "exec-queue-order-diamond",
+  "save-manual-ignores-existing",
+  "save-merge-two-mods",
+  "save-options-and-defaults",
+  "save-partial-covered",
+  "save-synthetic-tables",
+  "save-value-out-of-range",
+  "smoke-select-save",
+  "sources-base-game",
+  "sources-pack-inputs",
+  "tables-columns-groups",
+  "tables-filter",
+];
 
 const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
 
@@ -134,8 +151,16 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
         for (const type of types) {
-          const named = new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
-          expect(named, `${name}: ${type}`).toBe(!RUST_FLOW_NODE_TYPES.has(type));
+          // A Save Changes is named only when a Text or ChangedColumnSelection can reach it (S7-2 step 2).
+          const wanted =
+            type === "savechanges"
+              ? fixture.input.runs.some((run) => saveChangesNeedsStepTwo(run))
+              : !RUST_FLOW_NODE_TYPES.has(type);
+          const named =
+            type === "savechanges"
+              ? (error?.message ?? "").includes(SAVE_STEP_TWO_NAME)
+              : new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
+          expect(named, `${name}: ${type}`).toBe(wanted);
         }
         return;
       }
@@ -143,6 +168,16 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
       const expected = relaxEngineText(golden!.rustObservation ?? golden!.observation, fixture.input.engineText);
       expect(findMismatch(observation, expected)).toBeUndefined();
     });
+  });
+
+  it.skipIf(!isAddonOn())("a manual Rust run returns the saved files it would open", async () => {
+    const { fixture } = readFixtureFromDisk("save-options-and-defaults");
+    let opens: unknown[] = [];
+    await runFlowEngine("rust", fixture, { captureOpens: (found) => (opens = found) });
+    // Only the save that asks to open its file; a launch never opens (the unit test in whmm-flows).
+    expect(opens).toEqual([
+      { path: expect.stringMatching(/^<GAME>\\whmm_flows\\opened_out\.pack$/), inViewer: true, inWindows: true },
+    ]);
   });
 
   it("is deterministic: running a fixture twice gives the same observation", async () => {

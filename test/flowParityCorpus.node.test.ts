@@ -120,7 +120,17 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)"
         }
         expect(mismatch, `${flow.mod} ${flow.flow}`).toBeUndefined();
         expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+        // What the flows saved: the same files, byte for byte (the packs' sizes and digests) and the same decoded rows.
+        expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
       }
+      const fullyCovered = flows.filter((flow) => flow.fullyCovered).map((flow) => `${flow.mod} ${flow.flow}`);
+      process.stderr.write(`FULLY COVERED ${corpusCase.name}: ${JSON.stringify(fullyCovered)}\n`);
+      const saves = flows.flatMap((flow) =>
+        flow.pruned.nodes.filter((node) => node.type === "savechanges").map(() => flow.flow),
+      );
+      process.stderr.write(
+        `SAVES ${corpusCase.name}: ${saves.length} Save Changes node(s) ran in ${new Set(saves).size} flow(s), ${flows.reduce((total, flow) => total + flow.files.rust.length, 0)} output file(s) compared\n`,
+      );
     },
     1_800_000,
   );
@@ -138,6 +148,7 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data with the rea
       for (const flow of flows) {
         expect(findMismatch(flow.rust, flow.ts), `${flow.mod} ${flow.flow}`).toBeUndefined();
         expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+        expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
       }
     },
     1_800_000,

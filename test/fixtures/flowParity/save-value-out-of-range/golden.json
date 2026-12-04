@@ -1,0 +1,165 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 9,
+        "successCount": 7,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "categories",
+          "group_below",
+          "filter_infantry",
+          "save_categories",
+          "save_below",
+          "group_infantry",
+          "save_infantry"
+        ],
+        "nodes": {
+          "categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "filter_infantry": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "group_below": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_infantry": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_below": {
+            "success": false,
+            "error": "Failed to save pack file: The value of \"value\" is out of range. It must be >= -2147483648 and <= 2147483647. Received 4294967294",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_infantry": {
+            "success": false,
+            "error": "Failed to save pack file: The value of \"value\" is out of range. It must be >= -2147483648 and <= 2147483647. Received 4294967294",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/range_ok.pack",
+        "change": "added",
+        "size": 142,
+        "sha256": "f2e233172640cb0de4441b1d149fecd04206a3d1964b278eaa855584838e90d7",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\unit_categories_tables\\range_ok_pk7964",
+              "size": 67,
+              "sha256": "1d0513891860a8194c1122cd5716fbc4384aaa49e6ed432d0e33d539b6dd73eb",
+              "rows": [
+                [
+                  "infantry",
+                  "Infantry"
+                ],
+                [
+                  "cavalry",
+                  "Cavalry"
+                ],
+                [
+                  "ranged",
+                  "Ranged"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -8,6 +8,7 @@ pub mod numeric;
 pub mod tableops;
 pub mod tables;
 pub mod text;
+pub mod writers;
 
 /// `getNodeConfig`: the config as it is when the request carries one (even `null`), else the text parsed as JSON
 /// (`None` for empty or unparsable text).

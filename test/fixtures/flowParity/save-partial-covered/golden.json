@@ -1,0 +1,284 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 10,
+        "successCount": 7,
+        "failureCount": 3,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "categories",
+          "main",
+          "land",
+          "keeps_nothing",
+          "save_categories",
+          "save_main",
+          "group",
+          "save_nothing",
+          "save_group"
+        ],
+        "nodes": {
+          "categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ],
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "group": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\land_units_tables\\zz_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\land_units_tables\\zz_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            }
+          },
+          "keeps_nothing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ],
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ]
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ],
+                  [
+                    {
+                      "file": "db\\unit_categories_tables\\aa_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  [
+                    {
+                      "file": "db\\land_units_tables\\zz_partial",
+                      "pack": "<TMP>\\mods\\partial_mod.pack",
+                      "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_categories": {
+            "success": false,
+            "error": "Cannot save from Save Changes: it is derived from partial table 'db\\unit_categories_tables\\aa_partial' from <TMP>\\mods\\partial_mod.pack: Truncated StringU8 length at 51: need 2 bytes, have 0",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_categories_tables\\aa_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_categories_tables\\aa_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          },
+          "save_group": {
+            "success": false,
+            "error": "Cannot save from Save Changes: it is derived from partial table 'db\\land_units_tables\\zz_partial' from <TMP>\\mods\\partial_mod.pack: Truncated StringU8 length at 51: need 2 bytes, have 0",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\land_units_tables\\zz_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\land_units_tables\\zz_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          },
+          "save_main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_nothing": {
+            "success": false,
+            "error": "Cannot save from Save Changes: it is derived from partial table 'db\\unit_categories_tables\\aa_partial' from <TMP>\\mods\\partial_mod.pack: Truncated StringU8 length at 51: need 2 bytes, have 0",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_categories_tables\\aa_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_categories_tables\\aa_partial",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 51: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/clean_main.pack",
+        "change": "added",
+        "size": 208,
+        "sha256": "9743c1cc2e1b448c40aad8f08eb14f59267d6cfc1c2948e316612bab3b4d5bd0",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\clean_main_pk7964",
+              "size": 136,
+              "sha256": "e01b32c802dc96650980fa1b492aeb2351c74b266264128fe418e004486bd1d5",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a",
+                  "melee_infantry",
+                  500,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b",
+                  "cavalry",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "ranged_infantry",
+                  700,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

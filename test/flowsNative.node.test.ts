@@ -8,6 +8,7 @@ import { getNativeBinding, resetNativeBindingForTests } from "../src/native/load
 import { DBNameToDBVersions } from "../src/schema";
 import {
   RUST_FLOW_NODE_TYPES,
+  SAVE_STEP_TWO_NAME,
   TABLE_READING_NODE_TYPES,
   buildManualGraphArgs,
   graphReadsTables,
@@ -115,6 +116,43 @@ describe("executeManualGraphNatively", () => {
     expect(run).toHaveBeenCalledTimes(1);
     const calls = run.mock.calls as unknown as Array<[unknown, string]>;
     expect(calls[0][1]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("opens the files a manual save asked for, in the main process, and keeps them out of the result", async () => {
+    const open = vi.spyOn(flowsNative, "openSavedFile").mockResolvedValue(undefined);
+    const opens = [
+      { path: "C:\\game\\whmm_flows\\a.pack", inViewer: true, inWindows: false },
+      { path: "C:\\game\\whmm_flows\\b.pack", inViewer: false, inWindows: true },
+    ];
+    const run = vi.fn(async () => ({ engine: "rust", runs: [slimRun({ opens })] }));
+    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
+    const result = await executeManualGraphNatively(graph());
+    expect(open.mock.calls.map((call) => call[0])).toEqual(opens);
+    expect(result).not.toHaveProperty("opens");
+  });
+
+  it("refuses a Save Changes a Text or ChangedColumnSelection can reach, and runs the others", async () => {
+    const wired = (...types: string[]): ManualGraphRequest => ({
+      nodes: types.map((type, index) => ({ id: `n${index}`, type, data: { label: type, type } }) as never),
+      connections: types
+        .slice(1)
+        .map((_, index) => ({ id: `c${index}`, sourceId: `n${index}`, targetId: `n${index + 1}` }) as never),
+    });
+    expect(uncoveredNodeTypes(wired("tableselection", "filter", "savechanges"))).toEqual([]);
+    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment", "savechanges"))).toEqual([
+      SAVE_STEP_TWO_NAME,
+    ]);
+    // Through a pass-through node, too.
+    expect(uncoveredNodeTypes(wired("textsurround", "conditionalbranch", "savechanges"))).toEqual([SAVE_STEP_TWO_NAME]);
+    // A numeric node that no Save Changes sits behind is fine.
+    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment"))).toEqual([]);
+    const run = vi.fn();
+    vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(
+      await executeManualGraphNatively(wired("tableselection", "numericadjustment", "savechanges")),
+    ).toBeUndefined();
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("rethrows a native failure and never falls back", async () => {

@@ -13,6 +13,7 @@ pub mod js_coerce;
 pub mod json;
 pub mod model;
 pub mod nodes;
+pub mod output;
 pub mod paths;
 pub mod prepare;
 pub mod request;
@@ -62,6 +63,7 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "aggregatenested",
     "groupby",
     "combinesametables",
+    "savechanges",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -83,8 +85,16 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 }
 
 impl NodeActions<FlowData> for EngineNodes {
+    fn refused_by_context(&self, runs: &[crate::request::RunRequest]) -> Vec<String> {
+        if runs.iter().any(crate::request::save_changes_needs_step_two) {
+            vec![crate::request::SAVE_STEP_TWO_NAME.to_string()]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{filters, numeric, sources, tableops, tables, text};
+        use crate::nodes::{filters, numeric, sources, tableops, tables, text, writers};
         Ok(match call.node_type {
             "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
             "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
@@ -115,6 +125,7 @@ impl NodeActions<FlowData> for EngineNodes {
             "aggregatenested" => tableops::aggregate_nested(&mut call)?,
             "groupby" => tableops::group_by(&mut call)?,
             "combinesametables" => tableops::combine_same_tables(&mut call)?,
+            "savechanges" => writers::save_changes(ctx, &mut call)?,
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }
