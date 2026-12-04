@@ -1263,6 +1263,8 @@ export type FlowsExecuteGraphArgs = {
 	 *  flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
 	 */
 	runs: unknown[],
+	/**  `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now". */
+	utcOffsetMinutes?: number | null,
 	/**  Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too. */
 	includeNodeData?: boolean | null,
 };

@@ -156,6 +156,7 @@ export const runFlowEngine = async (
         },
         schemas: input.environment.schemas,
         deterministic: determinism,
+        utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
         runs: input.runs.map((run, runIndex) => ({
           nodes: structuredClone(run.nodes),
           connections: structuredClone(run.connections),

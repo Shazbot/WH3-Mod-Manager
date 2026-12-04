@@ -51,12 +51,20 @@ impl Rng {
 pub struct Clock {
     pub now_ms: i64,
     pub time_zone: String,
+    /// `-new Date(now).getTimezoneOffset()`: local time minus UTC, in minutes, at the run's "now". A run only ever
+    /// formats its own "now", so one fixed offset is exact (there is no time zone database).
+    pub utc_offset_minutes: i32,
 }
 
 impl Clock {
     pub fn system() -> Self {
         let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-        Self { now_ms, time_zone: "UTC".into() }
+        Self { now_ms, time_zone: "UTC".into(), utc_offset_minutes: 0 }
+    }
+
+    /// `new Date()` in local time: `(year, month, day, hour, minute, second, millisecond)`.
+    pub fn local_fields(&self) -> (i64, i64, i64, i64, i64, i64, i64) {
+        civil_from_ms(self.now_ms + i64::from(self.utc_offset_minutes) * 60_000)
     }
 
     /// `new Date().toISOString()`.
@@ -134,14 +142,14 @@ pub struct Determinism {
 }
 
 impl Determinism {
-    pub fn from_spec(spec: Option<&DeterminismSpec>) -> Result<Self, String> {
+    pub fn from_spec(spec: Option<&DeterminismSpec>, utc_offset_minutes: i32) -> Result<Self, String> {
         match spec {
             Some(spec) => {
                 let now_ms = parse_iso_ms(&spec.now_iso).ok_or_else(|| format!("deterministic.nowIso is not an ISO date: {}", spec.now_iso))?;
-                Ok(Self { clock: Clock { now_ms, time_zone: spec.time_zone.clone() }, rng: Rng::new(spec.random_seed) })
+                Ok(Self { clock: Clock { now_ms, time_zone: spec.time_zone.clone(), utc_offset_minutes }, rng: Rng::new(spec.random_seed) })
             }
             None => {
-                let clock = Clock::system();
+                let clock = Clock { utc_offset_minutes, ..Clock::system() };
                 let seed = (clock.now_ms as f64) + f64::from(std::process::id());
                 Ok(Self { rng: Rng::new(seed), clock })
             }
@@ -177,16 +185,25 @@ mod tests {
     fn iso_round_trip() {
         let ms = parse_iso_ms("2026-12-04T10:05:33.000Z").unwrap();
         assert_eq!(ms, 1_796_378_733_000);
-        assert_eq!(Clock { now_ms: ms, time_zone: "UTC".into() }.iso_string(), "2026-12-04T10:05:33.000Z");
+        assert_eq!(Clock { now_ms: ms, time_zone: "UTC".into(), utc_offset_minutes: 0 }.iso_string(), "2026-12-04T10:05:33.000Z");
         assert_eq!(parse_iso_ms("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(parse_iso_ms("2024-02-29T23:59:59.123Z"), Some(1_709_251_199_123));
-        assert_eq!(Clock { now_ms: 1_709_251_199_123, time_zone: "UTC".into() }.iso_string(), "2024-02-29T23:59:59.123Z");
+        assert_eq!(Clock { now_ms: 1_709_251_199_123, time_zone: "UTC".into(), utc_offset_minutes: 0 }.iso_string(), "2024-02-29T23:59:59.123Z");
         assert_eq!(parse_iso_ms("nope"), None);
     }
 
     #[test]
+    fn local_fields_apply_the_fixed_offset() {
+        let ms = parse_iso_ms("2026-12-04T23:30:00.000Z").unwrap();
+        let clock = Clock { now_ms: ms, time_zone: "Europe/Berlin".into(), utc_offset_minutes: 60 };
+        assert_eq!(clock.local_fields(), (2026, 12, 5, 0, 30, 0, 0));
+        let west = Clock { utc_offset_minutes: -330, ..clock };
+        assert_eq!(west.local_fields(), (2026, 12, 4, 18, 0, 0, 0));
+    }
+
+    #[test]
     fn without_a_spec_the_clock_is_real() {
-        let determinism = Determinism::from_spec(None).unwrap();
+        let determinism = Determinism::from_spec(None, 0).unwrap();
         assert!(determinism.clock.now_ms > 1_700_000_000_000);
     }
 

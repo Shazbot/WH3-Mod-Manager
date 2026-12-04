@@ -139,7 +139,7 @@ fn context() -> FlowContext {
         },
         schemas: Json::Null,
     });
-    FlowContext::new(env, Determinism::from_spec(None).unwrap())
+    FlowContext::new(env, Determinism::from_spec(None, 0).unwrap())
 }
 
 fn run_with(

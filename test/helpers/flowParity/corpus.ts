@@ -9,7 +9,9 @@ import { getDefaultTableVersions } from "../../../src/packsDataLoader";
 import { getSchemaForGame } from "../../../src/schema";
 import { getVanillaDbCacheReader } from "../../../src/vanillaDbCache/store";
 import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
+import { readPackIndex, readPayload } from "../../../src/packCore";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
+import { pruneToCovered, runRustLive, runTsLive, type LiveObservation, type PrunedGraph } from "./liveData";
 import { runLaunchSection } from "./launchDriver";
 import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
 import type { FlowParityObservation } from "./types";
@@ -259,6 +261,95 @@ export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityO
     return { runs: [], launch, files };
   } finally {
     restoreDeterminism?.();
+    appData.currentGame = previous.currentGame;
+    folders.gamePath = previous.gamePath;
+    folders.dataFolder = previous.dataFolder;
+    appData.enabledMods = previous.enabledMods;
+    appData.allMods = previous.allMods;
+    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    await rm(root, { recursive: true, force: true });
+  }
+};
+
+export interface CorpusLiveFlow {
+  mod: string;
+  flow: string;
+  pruned: PrunedGraph;
+  ts: LiveObservation;
+  rust: LiveObservation;
+}
+
+/**
+ * Live node-data comparison on the real corpus (S7-1 step 2): every `whmmflows\\` flow of every mod of the case is
+ * prepared the way a launch prepares it (default option values), pruned to the covered node types, and run on the TS
+ * engine and on the Rust command in the same read-only environment (real mods and vanilla packs, temp game folder).
+ */
+export const compareCorpusFlowsLive = async (corpusCase: CorpusCase): Promise<CorpusLiveFlow[]> => {
+  const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-live-"));
+  const gamePath = path.join(root, "game");
+  await mkdir(gamePath, { recursive: true });
+  const folders = appData.gamesToGameFolderPaths.wh3;
+  const previous = {
+    currentGame: appData.currentGame,
+    gamePath: folders.gamePath,
+    dataFolder: folders.dataFolder,
+    enabledMods: appData.enabledMods,
+    allMods: appData.allMods,
+    allVanillaPackNames: appData.allVanillaPackNames,
+  };
+  const vanillaNames = readVanillaPackNames();
+  appData.currentGame = "wh3";
+  folders.gamePath = gamePath;
+  folders.dataFolder = DATA_FOLDER;
+  appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
+  appData.allMods = appData.enabledMods;
+  appData.allVanillaPackNames = new Set(vanillaNames);
+  const restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
+  try {
+    const normalizer = createPathNormalizer({ gamePath, root }, [
+      [DATA_FOLDER, "<DATA>"],
+      [WORKSHOP_ROOT, "<WORKSHOP>"],
+      [GAME_ROOT, "<REALGAME>"],
+    ]);
+    const roots = {
+      gamePath,
+      dataFolder: DATA_FOLDER,
+      modsFolder: "",
+      modPath: (name: string) => corpusCase.mods.find((mod) => mod.name === name)?.path ?? name,
+    };
+    const environment = {
+      modPacks: corpusCase.mods.map((mod) => mod.name),
+      vanillaPackNames: vanillaNames,
+      schemas: {},
+    };
+    const results: CorpusLiveFlow[] = [];
+    for (const mod of corpusCase.mods) {
+      const pack = readPackIndex(mod.path, { game: "wh3" });
+      for (const entry of pack.entries.filter((candidate) => candidate.name.toLowerCase().startsWith("whmmflows\\"))) {
+        const flow = JSON.parse((await readPayload(pack, entry)).toString("utf8"));
+        const pruned = pruneToCovered({
+          nodes: flow.nodes,
+          connections: flow.connections,
+          prepare: { packName: mod.name, options: flow.options ?? [] },
+          flowFileName: entry.name,
+          flowSourcePackName: mod.name,
+        });
+        // The TS `prepareFlow` of the corpus reads the real schema; the pruned graph holds no schema-aware node.
+        const ts = await runTsLive(pruned, "launch", normalizer.normalizeText, roots);
+        const rust = await runRustLive(
+          pruned,
+          "launch",
+          environment,
+          roots,
+          DEFAULT_DETERMINISM,
+          normalizer.normalizeText,
+        );
+        results.push({ mod: mod.name, flow: entry.name, pruned, ts, rust });
+      }
+    }
+    return results;
+  } finally {
+    restoreDeterminism();
     appData.currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;

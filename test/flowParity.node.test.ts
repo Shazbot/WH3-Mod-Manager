@@ -3,6 +3,8 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
+import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
+import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
 import { PINNED_NONDETERMINISM } from "./helpers/flowParity/determinism";
@@ -110,7 +112,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
       const { fixture, golden } = readFixtureFromDisk(name);
       if (RUST_NOT_YET.has(name)) {
         // Launch fixtures need the launch command (S7-6); the others are refused by the engine with the node types
-        // it does not cover (none are covered yet, so every type of the graph is listed).
+        // it does not cover (the message names the uncovered types of the graph and not the covered ones).
         if (fixture.input.launch) {
           await expect(runFlowEngine("rust", fixture)).rejects.toThrow(RUST_FLOW_ENGINE_UNAVAILABLE);
           return;
@@ -121,7 +123,10 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         );
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
-        for (const type of types) expect(error?.message).toContain(type);
+        for (const type of types) {
+          if (RUST_FLOW_NODE_TYPES.has(type)) expect(error?.message).not.toContain(type);
+          else expect(error?.message).toContain(type);
+        }
         return;
       }
       const observation = await runFlowEngine("rust", fixture);
@@ -137,6 +142,75 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
     }
   });
 });
+
+describe.skipIf(isWritingGoldens() || !isAddonOn())(
+  "flow parity: live node data (pruned to the covered node types)",
+  () => {
+    const compared = { nodes: 0, types: new Set<string>() };
+
+    it.each(fixtureNames.filter((name) => !readFixtureFromDisk(name).fixture.input.launch))(
+      "%s: TS and Rust agree on every covered node",
+      async (name) => {
+        const { fixture } = readFixtureFromDisk(name);
+        for (const comparison of await compareNodeDataLive(fixture)) {
+          expect(comparison.rust, name).toEqual(comparison.ts);
+          const typeById = new Map(comparison.pruned.nodes.map((graphNode) => [graphNode.id, graphNode.type]));
+          for (const id of Object.keys(comparison.ts.nodes)) {
+            compared.nodes += 1;
+            compared.types.add(typeById.get(id) as string);
+          }
+        }
+      },
+      60_000,
+    );
+
+    it("compared nodes of the covered source types", () => {
+      expect(compared.nodes).toBeGreaterThan(0);
+      for (const type of ["packedfiles", "packfilesdropdown", "removepacksource", "allenabledmods"]) {
+        expect([...compared.types], type).toContain(type);
+      }
+    });
+
+    it("prunes the uncovered nodes and everything downstream, and records them", () => {
+      const node = (id: string, type: string) => ({ id, type, data: { label: id, type } }) as never;
+      const edge = (sourceId: string, targetId: string) =>
+        ({ id: `${sourceId}-${targetId}`, sourceId, targetId }) as never;
+      const pruned = pruneToCovered(
+        {
+          nodes: [
+            node("a", "packedfiles"),
+            node("t", "tableselection"),
+            node("after", "removepacksource"),
+            node("b", "packedfiles"),
+          ],
+          connections: [edge("a", "t"), edge("t", "after"), edge("b", "after")],
+        },
+        new Set(["packedfiles", "removepacksource"]),
+      );
+      expect(pruned.nodes.map((graphNode) => graphNode.id)).toEqual(["a", "b"]);
+      expect(pruned.connections).toEqual([]);
+      expect(pruned.dropped).toEqual(["t", "after"]);
+    });
+
+    it("normalizes the TS values that are not JSON", () => {
+      const value = normalizeValue({
+        map: new Map([["k", 1]]),
+        set: new Set([1]),
+        bytes: Buffer.from("ab"),
+        big: 5n,
+        nan: Number.NaN,
+        gone: undefined,
+      });
+      expect(value).toEqual({
+        map: { $map: [["k", 1]] },
+        set: { $set: [1] },
+        bytes: { $bytes: 2, $sha256: "fb8e20fc2e4c3f248c60c39bd652f3c1347298bb977b8b4d5903b85055620603" },
+        big: { $bigint: "5" },
+        nan: null,
+      });
+    });
+  },
+);
 
 describe("flow parity harness contract", () => {
   const sample = (): FlowParityFixture => ({

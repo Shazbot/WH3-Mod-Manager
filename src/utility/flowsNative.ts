@@ -21,7 +21,13 @@ export const flowsNative: { commands: () => FlowsCommands | undefined } = {
  * The node types the Rust engine runs. Keep equal to `COVERED_NODE_TYPES` in `native/crates/whmm-flows/src/lib.rs`
  * (`test/flowsNative.node.test.ts` compares it with `flows_covered_node_types`).
  */
-export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([]);
+export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
+  "packedfiles",
+  "packfilesdropdown",
+  "removepacksource",
+  "allenabledmods",
+  "conditionalbranch",
+]);
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
 export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
@@ -67,6 +73,7 @@ export const buildManualGraphArgs = (request: ManualGraphRequest): FlowsExecuteG
       moddersPrefix: appData.moddersPrefix,
     },
     schemas: DBNameToDBVersions[game] ?? {},
+    utcOffsetMinutes: -new Date().getTimezoneOffset(),
     runs: [
       {
         nodes: request.nodes,

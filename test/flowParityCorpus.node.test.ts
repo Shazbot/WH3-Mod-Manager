@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   CORPUS_CASES,
   CORPUS_GOLDEN_ROOT,
+  compareCorpusFlowsLive,
   DATA_FOLDER,
   findChangedInput,
   listWatchedFolders,
@@ -82,6 +83,20 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
       expect(observation).toEqual(golden!.observation);
     }, 1_800_000);
   });
+});
+
+describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)", () => {
+  it.each(CORPUS_CASES)(
+    "$name: TS and Rust agree on every covered node of every flow",
+    async (corpusCase) => {
+      const listingsBefore = listWatchedFolders(corpusCase);
+      const flows = await compareCorpusFlowsLive(corpusCase);
+      expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
+      expect(flows.length, "the case has flows").toBeGreaterThan(0);
+      for (const flow of flows) expect(flow.rust, `${flow.mod} ${flow.flow}`).toEqual(flow.ts);
+    },
+    1_800_000,
+  );
 });
 
 describe.skipIf(enabled)("flow parity: real corpus (opt-in)", () => {

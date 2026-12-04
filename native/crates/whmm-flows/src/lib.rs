@@ -9,6 +9,8 @@ pub mod executor;
 pub mod js_coerce;
 pub mod json;
 pub mod model;
+pub mod nodes;
+pub mod paths;
 pub mod prepare;
 pub mod request;
 pub mod taint;
@@ -24,15 +26,23 @@ use crate::model::NodeResult;
 /// The node types this engine runs. A graph with any other type is refused (`UNSUPPORTED_NODE_TYPES`) and the caller
 /// runs it on the TypeScript engine. Keep `RUST_FLOW_NODE_TYPES` in `src/utility/flowsNative.ts` equal to this list
 /// (a test compares them through `flows_covered_node_types`).
-pub const COVERED_NODE_TYPES: &[&str] = &[];
+pub const COVERED_NODE_TYPES: &[&str] = &["packedfiles", "packfilesdropdown", "removepacksource", "allenabledmods", "conditionalbranch"];
 
-/// The real node actions. No node is ported yet (S7-1 step 1): the request gate keeps every node type away from here.
+/// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
 #[derive(Debug, Default)]
 pub struct EngineNodes;
 
 impl NodeActions<Json> for EngineNodes {
-    fn execute(&mut self, _ctx: &mut FlowContext, call: NodeCall<'_, Json>) -> Result<NodeResult<Json>, String> {
-        Err(format!("Node type '{}' is not implemented by the Rust flow engine", call.node_type))
+    fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, Json>) -> Result<NodeResult<Json>, String> {
+        use crate::nodes::sources;
+        Ok(match call.node_type {
+            "packedfiles" => sources::packed_files(ctx, call.text_value),
+            "packfilesdropdown" => sources::pack_files_dropdown(ctx, call.text_value, call.config),
+            "removepacksource" => sources::remove_pack_source(call.text_value, call.config, call.input),
+            "allenabledmods" => sources::all_enabled_mods(ctx, call.text_value, call.config),
+            "conditionalbranch" => sources::conditional_branch(&mut call),
+            other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
+        })
     }
 
     fn read_schema_output(

@@ -69,6 +69,10 @@ pub struct ExecuteGraphRequest {
     #[serde(default)]
     pub deterministic: Option<DeterminismSpec>,
     pub runs: Vec<RunRequest>,
+    /// `-new Date(now).getTimezoneOffset()` of the run's "now" (the adapter computes it for real runs, the harness from
+    /// its pinned clock and zone). Local-time formatting uses this fixed offset.
+    #[serde(default)]
+    pub utc_offset_minutes: f64,
     /// Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too.
     #[serde(default)]
     pub include_node_data: bool,
@@ -187,7 +191,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
     if !uncovered.is_empty() {
         return Err(FlowsError::UnsupportedNodeTypes(uncovered));
     }
-    let determinism = Determinism::from_spec(request.deterministic.as_ref()).map_err(FlowsError::Invalid)?;
+    let determinism = Determinism::from_spec(request.deterministic.as_ref(), request.utc_offset_minutes as i32).map_err(FlowsError::Invalid)?;
     let env = Arc::new(FlowEnvironment {
         kind: request.context,
         game_path: request.game_path,
@@ -282,13 +286,13 @@ mod tests {
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"filter","data":{{}}}},{{"id":"c","type":"filter","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"allenabledmods","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"deduplicate","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["allenabledmods".into(), "filter".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deduplicate".into(), "filter".into(), "probe".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "filter"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["allenabledmods".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deduplicate".into()]));
     }
 
     #[test]

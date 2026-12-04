@@ -74,6 +74,10 @@ pub struct FlowsExecuteGraphArgs {
     /// flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
     #[specta(type = Vec<Unknown>)]
     pub runs: Vec<RunRequest>,
+    /// `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now".
+    #[serde(default)]
+    #[specta(optional)]
+    pub utc_offset_minutes: Option<f64>,
     /// Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too.
     #[serde(default)]
     #[specta(optional)]
@@ -105,6 +109,7 @@ impl FlowsExecuteGraphArgs {
                 time_zone: spec.time_zone,
             }),
             runs: self.runs,
+            utc_offset_minutes: self.utc_offset_minutes.unwrap_or(0.0),
             include_node_data: self.include_node_data.unwrap_or(false),
         }
     }
@@ -194,11 +199,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"filter","data":{{}}}},{{"id":"b","type":"packedfiles","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"filter","data":{{}}}},{{"id":"b","type":"deduplicate","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("filter, packedfiles"), "{}", error.message);
+        assert!(error.message.ends_with("deduplicate, filter"), "{}", error.message);
     }
 
     #[tokio::test]
