@@ -321,6 +321,9 @@ export interface FlowOutputPack {
     rows?: unknown[][];
     /** Other entries up to 2 KiB: the text, so a golden diff is readable. */
     text?: string;
+    /** Real-corpus goldens only (no mod data stored): the number of decoded rows and a SHA-256 of their values. */
+    rowCount?: number;
+    rowsSha256?: string;
     decodeError?: string;
   }>;
   error?: string;

@@ -16,12 +16,13 @@ export const sha256Hex = (data: Uint8Array | string): string => createHash("sha2
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Replaces the temp folders with `<GAME>` and `<TMP>`, whatever the slash style or letter case. */
-export const createPathNormalizer = (roots: Pick<FlowParityRoots, "gamePath" | "root">) => {
+export const createPathNormalizer = (
+  roots: Pick<FlowParityRoots, "gamePath" | "root">,
+  /** More folders to label, most specific first (the real-corpus run labels the real game and Workshop folders). */
+  extraLabels: ReadonlyArray<readonly [string, string]> = [],
+) => {
   const replacements: Array<[RegExp, string]> = [];
-  for (const [folder, label] of [
-    [roots.gamePath, "<GAME>"],
-    [roots.root, "<TMP>"],
-  ] as const) {
+  for (const [folder, label] of [[roots.gamePath, "<GAME>"], [roots.root, "<TMP>"], ...extraLabels] as const) {
     for (const variant of [folder, folder.replace(/\\/g, "/"), folder.replace(/\\/g, "\\\\")]) {
       replacements.push([new RegExp(escapeRegExp(variant), "gi"), label]);
     }
@@ -65,7 +66,7 @@ const cellValue = (
   return cell.fields.length === 0 ? null : render(field.val);
 };
 
-const describePack = async (packPath: string): Promise<FlowOutputPack> => {
+const describePack = async (packPath: string, digestOnly = false): Promise<FlowOutputPack> => {
   let pack;
   try {
     pack = readPackIndex(packPath, { game: "wh3" });
@@ -92,13 +93,18 @@ const describePack = async (packPath: string): Promise<FlowOutputPack> => {
         if (!schema) throw new Error(`no schema version ${preamble.version ?? 0} for ${tableName}`);
         table = parseDbTable(payload, schema);
       }
-      if (!table && payload.length <= 2048) described.text = payload.toString("utf8");
+      if (!table && !digestOnly && payload.length <= 2048) described.text = payload.toString("utf8");
       if (table) {
-        described.rows = table.rows
-          .slice(0, MAX_ROWS_PER_TABLE)
-          .map((row) =>
-            row.cells.map((cell) => cellValue(cell as any, table.schema.fields[cell.fieldIndex].field_type)),
-          );
+        const rows = (digestOnly ? table.rows : table.rows.slice(0, MAX_ROWS_PER_TABLE)).map((row) =>
+          row.cells.map((cell) => cellValue(cell as any, table.schema.fields[cell.fieldIndex].field_type)),
+        );
+        if (digestOnly) {
+          // Real mod data never goes into a golden: only how many rows and a digest of their decoded values.
+          described.rowCount = rows.length;
+          described.rowsSha256 = sha256Hex(JSON.stringify(rows));
+        } else {
+          described.rows = rows;
+        }
       }
     } catch (error) {
       described.decodeError = error instanceof Error ? error.message : String(error);
@@ -114,6 +120,7 @@ export const describeOutputFiles = async (
   before: Map<string, { size: number; sha256: string }>,
   after: Map<string, { size: number; sha256: string }>,
   normalizer: PathNormalizer,
+  digestOnly = false,
 ): Promise<FlowOutputFile[]> => {
   const files: FlowOutputFile[] = [];
   for (const relative of [...new Set([...before.keys(), ...after.keys()])].sort()) {
@@ -132,8 +139,8 @@ export const describeOutputFiles = async (
     };
     const full = path.join(roots.root, ...relative.split("/"));
     if (/\.pack(\.withheld\d*)?$/i.test(relative)) {
-      file.pack = normalizer.normalizeJson(await describePack(full));
-    } else if ((await stat(full)).size <= MAX_TEXT_BYTES) {
+      file.pack = normalizer.normalizeJson(await describePack(full, digestOnly));
+    } else if (!digestOnly && (await stat(full)).size <= MAX_TEXT_BYTES) {
       file.text = normalizer.normalizeText((await readFile(full)).toString("utf8"));
     }
     files.push(file);

@@ -1,0 +1,93 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import {
+  CORPUS_CASES,
+  CORPUS_GOLDEN_ROOT,
+  DATA_FOLDER,
+  findChangedInput,
+  listWatchedFolders,
+  readCorpusInputs,
+  runCorpusCase,
+  type CorpusInputs,
+} from "./helpers/flowParity/corpus";
+import { getNativeBinding, getNativeMode } from "../src/native/loader";
+import { isWritingGoldens } from "./helpers/flowParity/fixtures";
+import type { FlowParityObservation } from "./helpers/flowParity/types";
+
+const userData = vi.hoisted(() => {
+  // A temp userData folder: the vanilla caches and the default table version cache are written here, never to %APPDATA%.
+  const fs = require("node:fs") as typeof import("node:fs");
+  const os = require("node:os") as typeof import("node:os");
+  const nodePath = require("node:path") as typeof import("node:path");
+  return fs.mkdtempSync(nodePath.join(os.tmpdir(), "whmm-flowcorpus-userdata-"));
+});
+
+vi.mock("electron", () => ({
+  app: { getPath: () => userData, getVersion: () => "0.0.0-flow-corpus", isPackaged: false },
+  shell: {
+    openExternal: vi.fn(async () => undefined),
+    openPath: vi.fn(async () => ""),
+    showItemInFolder: vi.fn(),
+  },
+}));
+vi.mock("electron-is-dev", () => ({ default: false }));
+// The global test setup stubs this module; the corpus needs the real default table versions.
+vi.mock("../src/packsDataLoader", async () => await vi.importActual("../src/packsDataLoader"));
+
+interface CorpusGolden {
+  description: string;
+  inputs: CorpusInputs;
+  observation: FlowParityObservation;
+}
+
+// The real vanilla packs are compressed and the TS fallback has no codecs (the npm LZ4 and zstd packages are gone), so the
+// real corpus needs the native addon: with WHMM_NATIVE=off it is skipped, not failed.
+const addonOn = getNativeMode() !== "off" && getNativeBinding() !== undefined;
+const requested = process.env.WHMM_FLOW_CORPUS === "1";
+const enabled = requested && addonOn;
+
+afterAll(() => rmSync(userData, { recursive: true, force: true }));
+
+describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
+  it("has the real game folder", () => {
+    expect(existsSync(DATA_FOLDER), `${DATA_FOLDER} not found: set WHMM_FLOW_CORPUS_GAME`).toBe(true);
+  });
+
+  describe.each(CORPUS_CASES)("$name", (corpusCase) => {
+    it("TS engine reproduces the golden, and the real folders stay untouched", async (context) => {
+      const goldenFile = path.join(CORPUS_GOLDEN_ROOT, `${corpusCase.name}.json`);
+      const inputs = await readCorpusInputs(corpusCase);
+      let golden: CorpusGolden | undefined;
+      if (!isWritingGoldens()) {
+        if (!existsSync(goldenFile))
+          return context.skip(`${corpusCase.name}: no golden yet (run with WHMM_WRITE_FLOW_GOLDENS=1)`);
+        golden = JSON.parse(readFileSync(goldenFile, "utf8")) as CorpusGolden;
+        const changed = findChangedInput(golden.inputs, inputs);
+        if (changed)
+          return context.skip(`${corpusCase.name}: ${changed}; regenerate on purpose with WHMM_WRITE_FLOW_GOLDENS=1`);
+      }
+
+      const listingsBefore = listWatchedFolders(corpusCase);
+      const observation = await runCorpusCase(corpusCase);
+      const listingsAfter = listWatchedFolders(corpusCase);
+      expect(listingsAfter, "a real folder changed during a read-only run").toEqual(listingsBefore);
+
+      if (isWritingGoldens()) {
+        mkdirSync(CORPUS_GOLDEN_ROOT, { recursive: true });
+        const written: CorpusGolden = { description: corpusCase.description, inputs, observation };
+        writeFileSync(goldenFile, `${JSON.stringify(written, null, 2)}\n`);
+        return;
+      }
+      expect(observation).toEqual(golden!.observation);
+    }, 1_800_000);
+  });
+});
+
+describe.skipIf(enabled)("flow parity: real corpus (opt-in)", () => {
+  it.skipIf(!requested || addonOn)(
+    "skipped: the real corpus needs the native addon (WHMM_NATIVE is off or the addon is missing)",
+    () => {},
+  );
+  it.skip("skipped: set WHMM_FLOW_CORPUS=1 to run the real-corpus goldens (read only; needs the installed mods and game)", () => {});
+});

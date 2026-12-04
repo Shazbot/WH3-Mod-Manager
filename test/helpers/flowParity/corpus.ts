@@ -1,0 +1,270 @@
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import appData from "../../../src/appData";
+import { getDefaultTableVersions } from "../../../src/packsDataLoader";
+import { getSchemaForGame } from "../../../src/schema";
+import { getVanillaDbCacheReader } from "../../../src/vanillaDbCache/store";
+import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
+import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
+import { runLaunchSection } from "./launchDriver";
+import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
+import type { FlowParityObservation } from "./types";
+
+/**
+ * Real-corpus goldens (S7-0 step 3). Opt-in (`WHMM_FLOW_CORPUS=1`), read only: the installed mods and the real game's
+ * vanilla packs are read in place; every output goes to a temp game folder; the vanilla caches and the default table
+ * version cache go to a temp userData folder (the test mocks `electron.app.getPath`).
+ */
+export const GAME_ROOT =
+  process.env.WHMM_FLOW_CORPUS_GAME ?? "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III";
+export const WORKSHOP_ROOT =
+  process.env.WHMM_FLOW_CORPUS_WORKSHOP ?? "K:\\SteamLibrary\\steamapps\\workshop\\content\\1142710";
+export const APPDATA_FOLDER = path.join(process.env.APPDATA ?? "", "wh3mm");
+export const DATA_FOLDER = path.join(GAME_ROOT, "data");
+
+export const CORPUS_GOLDEN_ROOT =
+  process.env.WHMM_FLOW_CORPUS_GOLDEN_DIR ?? path.resolve(__dirname, "../../fixtures/flowParityCorpus");
+
+interface CorpusMod {
+  name: string;
+  /** Absolute path of the pack, read in place. */
+  path: string;
+}
+
+const workshopMod = (id: string, name: string): CorpusMod => ({ name, path: path.join(WORKSHOP_ROOT, id, name) });
+
+/** The packs of audit section 6 that carry flows (the data-folder copies of the Workshop packs are the same files). */
+export const CORPUS_MODS = {
+  garrison: workshopMod("3249979615", "bjg_basic_custom_garrison.pack"),
+  unitMultiplierSemHp: workshopMod("3630614272", "pj_unitmultiplier_sem_hp.pack"),
+  unitMultiplier: workshopMod("3624585761", "pj_unitmultiplier.pack"),
+  autoSkillDump: workshopMod("3635962584", "pj_auto_skill_dump.pack"),
+  coreLib: workshopMod("3617792711", "bjg_core_lib.pack"),
+  variantSelector: workshopMod("3629192206", "pj_automatic_variant_selector.pack"),
+  vpUiPanel: { name: "bjg_vp_ui_panel.pack", path: path.join(DATA_FOLDER, "bjg_vp_ui_panel.pack") },
+} as const satisfies Record<string, CorpusMod>;
+
+/** Third-party unit mods (read only, digests only in the golden): they give the garrison generator rows to work on. */
+const UNIT_MODS = {
+  sigmarsHeirs: workshopMod("3179981583", "!!!Sigmars_Heirs_LITE.pack"),
+  dogsOfWar: workshopMod("3400152543", "@xou_dogs_of_war.pack"),
+} as const satisfies Record<string, CorpusMod>;
+
+export interface CorpusCase {
+  name: string;
+  description: string;
+  /** Enabled mods in load order. */
+  mods: CorpusMod[];
+}
+
+export const CORPUS_CASES: CorpusCase[] = [
+  ...Object.values(CORPUS_MODS).map((mod) => ({
+    name: `corpus-${mod.name.replace(/\.pack$/, "")}`,
+    description: `${mod.name} alone, enabled with the vanilla packs of the real game.`,
+    mods: [mod as CorpusMod],
+  })),
+  {
+    name: "corpus-garrison-with-unit-mods",
+    description:
+      "The garrison generator with two third-party unit mods enabled before it (it generates rows for units the vanilla game does not have; alone it fails with No input tables found).",
+    mods: [UNIT_MODS.sigmarsHeirs, UNIT_MODS.dogsOfWar, CORPUS_MODS.garrison],
+  },
+  {
+    name: "corpus-all-seven-launch",
+    description:
+      "All seven corpus packs enabled together, in the order of audit section 6 (one launch: counters and outputs shared).",
+    mods: Object.values(CORPUS_MODS) as CorpusMod[],
+  },
+];
+
+const sha256File = (file: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const hash = createHash("sha256");
+    createReadStream(file)
+      .on("data", (chunk) => hash.update(chunk))
+      .on("end", () => resolve(hash.digest("hex")))
+      .on("error", reject);
+  });
+
+/** The vanilla pack names, the way the app's mod scan reads them from manifest.txt (first token that ends in .pack). */
+export const readVanillaPackNames = (): string[] => {
+  const names: string[] = [];
+  for (const line of readFileSync(path.join(DATA_FOLDER, "manifest.txt"), "utf8").split("\n")) {
+    const found = line.match(/([^\s]+)/);
+    if (found && found[1].endsWith(".pack")) names.push(found[1]);
+  }
+  return names;
+};
+
+const VANILLA_HASH_LIMIT_BYTES = 32_000_000;
+
+export interface InputPackRecord {
+  name: string;
+  size: number;
+  mtimeMs: number;
+  sha256?: string;
+}
+
+export interface CorpusInputs {
+  mods: InputPackRecord[];
+  vanillaPackCount: number;
+  /** Every vanilla pack in manifest order that exists. SHA-256 only up to 32 MB each (the packs total 99 GB). */
+  vanilla: InputPackRecord[];
+}
+
+const record = async (name: string, file: string, hash: boolean): Promise<InputPackRecord> => {
+  const stat = statSync(file);
+  return { name, size: stat.size, mtimeMs: stat.mtimeMs, ...(hash ? { sha256: await sha256File(file) } : {}) };
+};
+
+export const readCorpusInputs = async (corpusCase: CorpusCase): Promise<CorpusInputs> => {
+  const mods: InputPackRecord[] = [];
+  for (const mod of corpusCase.mods) mods.push(await record(mod.name, mod.path, true));
+  const vanilla: InputPackRecord[] = [];
+  for (const name of readVanillaPackNames()) {
+    const file = path.join(DATA_FOLDER, name);
+    if (!existsSync(file)) continue;
+    vanilla.push(await record(name, file, statSync(file).size <= VANILLA_HASH_LIMIT_BYTES));
+  }
+  return { mods, vanillaPackCount: vanilla.length, vanilla };
+};
+
+/** The first input that differs from the recorded one (a Steam update, a changed mod), or undefined. */
+export const findChangedInput = (recorded: CorpusInputs, current: CorpusInputs): string | undefined => {
+  const compare = (kind: string, before: InputPackRecord[], now: InputPackRecord[]) => {
+    const byName = new Map(now.map((entry) => [entry.name, entry]));
+    for (const entry of before) {
+      const other = byName.get(entry.name);
+      if (!other) return `${kind} pack ${entry.name} is missing`;
+      if (other.size !== entry.size) return `${kind} pack ${entry.name} changed size (${entry.size} -> ${other.size})`;
+      if (other.mtimeMs !== entry.mtimeMs) return `${kind} pack ${entry.name} changed its modified time`;
+      if (entry.sha256 && other.sha256 !== entry.sha256) return `${kind} pack ${entry.name} changed content`;
+    }
+    return before.length === now.length
+      ? undefined
+      : `the ${kind} pack list changed (${before.length} -> ${now.length})`;
+  };
+  return compare("mod", recorded.mods, current.mods) ?? compare("vanilla", recorded.vanilla, current.vanilla);
+};
+
+export interface FolderListing {
+  folder: string;
+  entries: Array<{ path: string; size: number; mtimeMs: number }>;
+}
+
+/** Names, sizes and mtimes under `folder` down to `depth` levels; missing folders list as empty. */
+export const listFolder = (folder: string, depth = 1): FolderListing => {
+  const entries: FolderListing["entries"] = [];
+  const walk = (current: string, level: number) => {
+    let names: string[];
+    try {
+      names = readdirSync(current).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const full = path.join(current, name);
+      let stat;
+      try {
+        stat = statSync(full);
+      } catch {
+        continue;
+      }
+      entries.push({ path: path.relative(folder, full).replace(/\\/g, "/"), size: stat.size, mtimeMs: stat.mtimeMs });
+      if (stat.isDirectory() && level < depth) walk(full, level + 1);
+    }
+  };
+  walk(folder, 1);
+  return { folder, entries };
+};
+
+/** The real folders the run must leave untouched: game data, game whmm_flows, each pack's Workshop folder, `%APPDATA%\wh3mm`. */
+export const listWatchedFolders = (corpusCase: CorpusCase): FolderListing[] => [
+  listFolder(DATA_FOLDER, 1),
+  listFolder(path.join(GAME_ROOT, "whmm_flows"), 1),
+  ...[...new Set(corpusCase.mods.map((mod) => path.dirname(mod.path)))]
+    .filter((folder) => folder.toLowerCase().startsWith(WORKSHOP_ROOT.toLowerCase()))
+    .map((folder) => listFolder(folder, 1)),
+  listFolder(APPDATA_FOLDER, 3),
+];
+
+/** Runs one case read only and returns its digest-only observation. `userData` must be a temp folder. */
+export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityObservation> => {
+  const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-"));
+  const gamePath = path.join(root, "game");
+  await mkdir(gamePath, { recursive: true });
+  const folders = appData.gamesToGameFolderPaths.wh3;
+  const previous = {
+    currentGame: appData.currentGame,
+    gamePath: folders.gamePath,
+    dataFolder: folders.dataFolder,
+    enabledMods: appData.enabledMods,
+    allMods: appData.allMods,
+    allVanillaPackNames: appData.allVanillaPackNames,
+  };
+  appData.currentGame = "wh3";
+  folders.gamePath = gamePath;
+  folders.dataFolder = DATA_FOLDER;
+  appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
+  appData.allMods = appData.enabledMods;
+  appData.allVanillaPackNames = new Set(readVanillaPackNames());
+  let restoreDeterminism: (() => void) | undefined;
+  try {
+    // Everything the flows lazily load is warmed up first (the clock is pinned only for the flows): the real schema, the
+    // default table versions, the vanilla pack index and the vanilla DB cache, all cached under the temp userData.
+    await getSchemaForGame("wh3");
+    await getDefaultTableVersions();
+    await getVanillaPackIndex();
+    await getVanillaDbCacheReader();
+
+    restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
+    const normalizer = createPathNormalizer({ gamePath, root }, [
+      [DATA_FOLDER, "<DATA>"],
+      [WORKSHOP_ROOT, "<WORKSHOP>"],
+      [GAME_ROOT, "<REALGAME>"],
+    ]);
+    const before = await snapshotFolder(root);
+    const launch = await runLaunchSection(
+      {},
+      corpusCase.mods,
+      {
+        root,
+        gamePath,
+        dataFolder: DATA_FOLDER,
+        modsFolder: "",
+        modPath: (name: string) => name,
+        dispose: async () => {},
+      },
+      normalizer,
+    );
+    const after = await snapshotFolder(root);
+    const files = await describeOutputFiles(
+      {
+        root,
+        gamePath,
+        dataFolder: DATA_FOLDER,
+        modsFolder: "",
+        modPath: (name: string) => name,
+        dispose: async () => {},
+      },
+      before,
+      after,
+      normalizer,
+      true,
+    );
+    return { runs: [], launch, files };
+  } finally {
+    restoreDeterminism?.();
+    appData.currentGame = previous.currentGame;
+    folders.gamePath = previous.gamePath;
+    folders.dataFolder = previous.dataFolder;
+    appData.enabledMods = previous.enabledMods;
+    appData.allMods = previous.allMods;
+    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    await rm(root, { recursive: true, force: true });
+  }
+};

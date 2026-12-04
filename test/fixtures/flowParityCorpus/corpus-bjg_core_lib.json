@@ -1,0 +1,1583 @@
+{
+  "description": "bjg_core_lib.pack alone, enabled with the vanilla packs of the real game.",
+  "inputs": {
+    "mods": [
+      {
+        "name": "bjg_core_lib.pack",
+        "size": 873465,
+        "mtimeMs": 1791912705735.7966,
+        "sha256": "b54d46d1c4ff9c94a1579cf11d390a64d5cbbb5534455fdd079422c10ecd910a"
+      }
+    ],
+    "vanillaPackCount": 271,
+    "vanilla": [
+      {
+        "name": "anim.pack",
+        "size": 1169341810,
+        "mtimeMs": 1793714821067.6282
+      },
+      {
+        "name": "anim_3.pack",
+        "size": 78529124,
+        "mtimeMs": 1793714821069.3582
+      },
+      {
+        "name": "anim2.pack",
+        "size": 752112894,
+        "mtimeMs": 1793714821068.358
+      },
+      {
+        "name": "audio_base.pack",
+        "size": 5721400728,
+        "mtimeMs": 1793714821069.3582
+      },
+      {
+        "name": "audio_base_m.pack",
+        "size": 3299404114,
+        "mtimeMs": 1790263967568.105
+      },
+      {
+        "name": "audio_base_bnk.pack",
+        "size": 50613436,
+        "mtimeMs": 1793714821071.3582
+      },
+      {
+        "name": "audio_cn.pack",
+        "size": 203226096,
+        "mtimeMs": 1790263967568.105
+      },
+      {
+        "name": "audio_cn_bnk.pack",
+        "size": 31110570,
+        "mtimeMs": 1793714821071.3582,
+        "sha256": "b34b8c54ef697eb0b7ceeb468328197dd14cadbd92c9fcaa21dbe698365a23b4"
+      },
+      {
+        "name": "audio_en.pack",
+        "size": 4913283265,
+        "mtimeMs": 1793714821073.3567
+      },
+      {
+        "name": "audio_en_bnk.pack",
+        "size": 31113138,
+        "mtimeMs": 1793714821074.3582,
+        "sha256": "8c7f42b681a148de824709c7a444ea44bb203d323762efdbc149938a3c86fef9"
+      },
+      {
+        "name": "audio_fr.pack",
+        "size": 236441146,
+        "mtimeMs": 1790263967569.105
+      },
+      {
+        "name": "audio_fr_bnk.pack",
+        "size": 31115082,
+        "mtimeMs": 1793714821075.3574,
+        "sha256": "5a4795ca293f0dd7dd0b804f2568a98ca5db4e4c95f5b952513cbc477edc0f1d"
+      },
+      {
+        "name": "audio_ge.pack",
+        "size": 249493143,
+        "mtimeMs": 1790263967569.105
+      },
+      {
+        "name": "audio_ge_bnk.pack",
+        "size": 31109898,
+        "mtimeMs": 1793714821076.3574,
+        "sha256": "b3f2900a1e803d6b3d95856faf32db55c33006c913e8a33fff54fee5f8858869"
+      },
+      {
+        "name": "audio_it.pack",
+        "size": 269926213,
+        "mtimeMs": 1790263967569.105
+      },
+      {
+        "name": "audio_it_bnk.pack",
+        "size": 31110546,
+        "mtimeMs": 1793714821076.3574,
+        "sha256": "7c1bca2cbaac7d1a64ee30b4c1915f0f7b307b62fa1db4b137c9ecb5560b7866"
+      },
+      {
+        "name": "audio_pl.pack",
+        "size": 248363017,
+        "mtimeMs": 1790263967570.1055
+      },
+      {
+        "name": "audio_pl_bnk.pack",
+        "size": 31109898,
+        "mtimeMs": 1793714821077.358,
+        "sha256": "81b6f2c68b35b8868b3838ba353f90522d5905a63d2c3ed7bcd8f890db4cbc61"
+      },
+      {
+        "name": "audio_ru.pack",
+        "size": 260482050,
+        "mtimeMs": 1790263967570.1055
+      },
+      {
+        "name": "audio_ru_bnk.pack",
+        "size": 31110546,
+        "mtimeMs": 1793714821077.358,
+        "sha256": "baa93489ac9028c1b3a6651a487b5c19d2682a557d028f93d4553234bba0917e"
+      },
+      {
+        "name": "audio_sp.pack",
+        "size": 274520201,
+        "mtimeMs": 1790263967571.1057
+      },
+      {
+        "name": "audio_sp_bnk.pack",
+        "size": 31115132,
+        "mtimeMs": 1793714821078.3577,
+        "sha256": "0f722530af7a108754aed1605897350ed2067347ce36279415ca234a02b7c0ba"
+      },
+      {
+        "name": "boot.pack",
+        "size": 42859,
+        "mtimeMs": 1793715060050.1323,
+        "sha256": "3c00294e57c4def63f164df87fb08a6f7b5e168ad486d5add83e89047a643ddf"
+      },
+      {
+        "name": "commontextures.pack",
+        "size": 112712764,
+        "mtimeMs": 1790263967572.105
+      },
+      {
+        "name": "data.pack",
+        "size": 429548964,
+        "mtimeMs": 1793714821079.358
+      },
+      {
+        "name": "data_3.pack",
+        "size": 3751,
+        "mtimeMs": 1790258772620.0457,
+        "sha256": "3da8c2e827664422550db7b7cd08175ed6990236a69724b2cb7eba3bd1767995"
+      },
+      {
+        "name": "data_bl.pack",
+        "size": 939113,
+        "mtimeMs": 1790263967628.2026,
+        "sha256": "fd715207cdb4edbc46db39ca395d20e30b6f7dd7b7f1fe6023415488817f19b4"
+      },
+      {
+        "name": "data_maps.pack",
+        "size": 458047833,
+        "mtimeMs": 1791552965192.9778
+      },
+      {
+        "name": "data_script.pack",
+        "size": 13905648,
+        "mtimeMs": 1793714821080.3572,
+        "sha256": "ef4a4fb8f50a8dbf52f47fc326815e15cdf8911c17e73b8b12250347e13a3565"
+      },
+      {
+        "name": "db.pack",
+        "size": 8680190,
+        "mtimeMs": 1793714821080.3572,
+        "sha256": "73fe248f0983720d20638d5dfe6ba20e5207229a1a4d67c9b86a3bfe1b7d7626"
+      },
+      {
+        "name": "local_br.pack",
+        "size": 34563539,
+        "mtimeMs": 1793714821080.3572
+      },
+      {
+        "name": "local_cn.pack",
+        "size": 30945738,
+        "mtimeMs": 1793714821081.357,
+        "sha256": "2f7afb999d22bba26897b5b4a490b18f4bd9500db279b7cd8e999520bc75546e"
+      },
+      {
+        "name": "local_cz.pack",
+        "size": 32269552,
+        "mtimeMs": 1793714821081.357
+      },
+      {
+        "name": "local_en.pack",
+        "size": 33440607,
+        "mtimeMs": 1793714821082.3577
+      },
+      {
+        "name": "local_fr.pack",
+        "size": 34524825,
+        "mtimeMs": 1793714821082.3577
+      },
+      {
+        "name": "local_ge.pack",
+        "size": 33837714,
+        "mtimeMs": 1793714821082.3577
+      },
+      {
+        "name": "local_it.pack",
+        "size": 34417531,
+        "mtimeMs": 1793714821083.4766
+      },
+      {
+        "name": "local_kr.pack",
+        "size": 27585036,
+        "mtimeMs": 1793714821083.4766,
+        "sha256": "23138cad75e37ad3e919115ee95ce07d6f1700ed93290956db3d5adea97d14ff"
+      },
+      {
+        "name": "local_pl.pack",
+        "size": 34075358,
+        "mtimeMs": 1793714821110.1162
+      },
+      {
+        "name": "local_ru.pack",
+        "size": 36338339,
+        "mtimeMs": 1793714821111.116
+      },
+      {
+        "name": "local_sp.pack",
+        "size": 35405856,
+        "mtimeMs": 1793714821111.116
+      },
+      {
+        "name": "local_tr.pack",
+        "size": 27526466,
+        "mtimeMs": 1793714821115.1152,
+        "sha256": "8b2e9c114199956b704e2957e9dee70f70369e37352ce1edb38f81144b813a6c"
+      },
+      {
+        "name": "local_zh.pack",
+        "size": 31422600,
+        "mtimeMs": 1793714821116.1165,
+        "sha256": "053f27548dd3539b61bc9e3b57eecf6905e70bc9bc84f1138c4a1af2ec8262c8"
+      },
+      {
+        "name": "models.pack",
+        "size": 2009031,
+        "mtimeMs": 1790263967576.1045,
+        "sha256": "a9c84c955b1eb8c42566176a393c9db2407e3f75c749ede25cdc4883df28724f"
+      },
+      {
+        "name": "models_dds.pack",
+        "size": 70377951,
+        "mtimeMs": 1790263967580.105
+      },
+      {
+        "name": "models_other.pack",
+        "size": 459804035,
+        "mtimeMs": 1793714821117.0652
+      },
+      {
+        "name": "models2.pack",
+        "size": 1077545203,
+        "mtimeMs": 1790263967577.1052
+      },
+      {
+        "name": "models2_dds.pack",
+        "size": 722198108,
+        "mtimeMs": 1790263967578.1047
+      },
+      {
+        "name": "models2a_dds.pack",
+        "size": 903381548,
+        "mtimeMs": 1790263967577.1052
+      },
+      {
+        "name": "models2b_dds.pack",
+        "size": 896098564,
+        "mtimeMs": 1790263967577.1052
+      },
+      {
+        "name": "models2c_dds.pack",
+        "size": 800170326,
+        "mtimeMs": 1790263967577.1052
+      },
+      {
+        "name": "models2d_dds.pack",
+        "size": 839684551,
+        "mtimeMs": 1790263967577.1052
+      },
+      {
+        "name": "models2e_dds.pack",
+        "size": 580892593,
+        "mtimeMs": 1790263967578.1047
+      },
+      {
+        "name": "models3.pack",
+        "size": 1390654572,
+        "mtimeMs": 1790263967578.1047
+      },
+      {
+        "name": "models3_dds.pack",
+        "size": 756868281,
+        "mtimeMs": 1790263967580.105
+      },
+      {
+        "name": "models3a_dds.pack",
+        "size": 819696029,
+        "mtimeMs": 1790263967578.1047
+      },
+      {
+        "name": "models3b_dds.pack",
+        "size": 802501332,
+        "mtimeMs": 1790263967578.1047
+      },
+      {
+        "name": "models3c_dds.pack",
+        "size": 554814123,
+        "mtimeMs": 1790263967579.1042
+      },
+      {
+        "name": "models3d_dds.pack",
+        "size": 727208451,
+        "mtimeMs": 1790263967579.1042
+      },
+      {
+        "name": "models3e_dds.pack",
+        "size": 665113429,
+        "mtimeMs": 1790263967579.1042
+      },
+      {
+        "name": "models3f_dds.pack",
+        "size": 652112509,
+        "mtimeMs": 1790263967579.1042
+      },
+      {
+        "name": "models4.pack",
+        "size": 212951157,
+        "mtimeMs": 1790263967580.105
+      },
+      {
+        "name": "models4_dds.pack",
+        "size": 760772785,
+        "mtimeMs": 1790263967580.105
+      },
+      {
+        "name": "models5.pack",
+        "size": 54099,
+        "mtimeMs": 1790258839414.5496,
+        "sha256": "607d72a188eed898e0aa8d4f0a39e7eb05fddba702224c24431c831bb298df9b"
+      },
+      {
+        "name": "models5_dds.pack",
+        "size": 372999021,
+        "mtimeMs": 1790258364026.2046
+      },
+      {
+        "name": "movies.pack",
+        "size": 955795086,
+        "mtimeMs": 1790263967581.1047
+      },
+      {
+        "name": "movies_champions.pack",
+        "size": 374821068,
+        "mtimeMs": 1790263967581.1047
+      },
+      {
+        "name": "movies_chd.pack",
+        "size": 650854512,
+        "mtimeMs": 1790263967581.1047
+      },
+      {
+        "name": "movies_cth.pack",
+        "size": 345207447,
+        "mtimeMs": 1790263967581.1047
+      },
+      {
+        "name": "movies_dae.pack",
+        "size": 181894883,
+        "mtimeMs": 1790263967582.105
+      },
+      {
+        "name": "movies_dwf.pack",
+        "size": 68119062,
+        "mtimeMs": 1790263967582.105
+      },
+      {
+        "name": "movies_emp.pack",
+        "size": 82091668,
+        "mtimeMs": 1790263967582.105
+      },
+      {
+        "name": "movies_end.pack",
+        "size": 540036284,
+        "mtimeMs": 1790258364034.2039
+      },
+      {
+        "name": "movies_ev.pack",
+        "size": 740601151,
+        "mtimeMs": 1790263967582.105
+      },
+      {
+        "name": "movies_front.pack",
+        "size": 652356268,
+        "mtimeMs": 1790263967582.105
+      },
+      {
+        "name": "movies_grn.pack",
+        "size": 37465733,
+        "mtimeMs": 1790263967583.1052
+      },
+      {
+        "name": "movies_kho.pack",
+        "size": 210271490,
+        "mtimeMs": 1790263967583.1052
+      },
+      {
+        "name": "movies_ksl.pack",
+        "size": 684384623,
+        "mtimeMs": 1790263967583.1052
+      },
+      {
+        "name": "movies_nur.pack",
+        "size": 261354701,
+        "mtimeMs": 1790263967583.1052
+      },
+      {
+        "name": "movies_ogr.pack",
+        "size": 295146962,
+        "mtimeMs": 1790263967583.1052
+      },
+      {
+        "name": "movies_prologue.pack",
+        "size": 425837543,
+        "mtimeMs": 1790263967584.1045
+      },
+      {
+        "name": "movies_sla.pack",
+        "size": 221528932,
+        "mtimeMs": 1790263967584.1045
+      },
+      {
+        "name": "movies_spell.pack",
+        "size": 347466139,
+        "mtimeMs": 1790263967584.1045
+      },
+      {
+        "name": "movies_tze.pack",
+        "size": 243248217,
+        "mtimeMs": 1790263967584.1045
+      },
+      {
+        "name": "movies_wh3.pack",
+        "size": 948652095,
+        "mtimeMs": 1790263967585.105
+      },
+      {
+        "name": "shaders.pack",
+        "size": 127886058,
+        "mtimeMs": 1793714821127.0676
+      },
+      {
+        "name": "shaders_bl.pack",
+        "size": 54795000,
+        "mtimeMs": 1793714821144.9275
+      },
+      {
+        "name": "skyboxes.pack",
+        "size": 1730317492,
+        "mtimeMs": 1790263967585.105
+      },
+      {
+        "name": "tcamp.pack",
+        "size": 725816556,
+        "mtimeMs": 1790263967585.105
+      },
+      {
+        "name": "terrain.pack",
+        "size": 840183723,
+        "mtimeMs": 1790263967585.105
+      },
+      {
+        "name": "terrain_camp.pack",
+        "size": 964481006,
+        "mtimeMs": 1793714821128.0664
+      },
+      {
+        "name": "terrain_camp_models.pack",
+        "size": 14012139,
+        "mtimeMs": 1793714821128.0664,
+        "sha256": "2dc7bf162e4bef09df1e5b6cfaf95448c039a305c4bdc8c6bc508565c130b5bc"
+      },
+      {
+        "name": "terrain_textures1.pack",
+        "size": 445088093,
+        "mtimeMs": 1790263967588.105
+      },
+      {
+        "name": "terrain_textures2.pack",
+        "size": 488505504,
+        "mtimeMs": 1790263967589.1047
+      },
+      {
+        "name": "terrain_textures3.pack",
+        "size": 714220480,
+        "mtimeMs": 1790263967589.1047
+      },
+      {
+        "name": "terrain_textures4.pack",
+        "size": 614530031,
+        "mtimeMs": 1790263967589.1047
+      },
+      {
+        "name": "terrain_textures5.pack",
+        "size": 817246041,
+        "mtimeMs": 1790263967589.1047
+      },
+      {
+        "name": "terrain_textures6.pack",
+        "size": 135866406,
+        "mtimeMs": 1790258364057.425
+      },
+      {
+        "name": "terrain11.pack",
+        "size": 370770997,
+        "mtimeMs": 1790263967586.1055
+      },
+      {
+        "name": "terrain13.pack",
+        "size": 44658330,
+        "mtimeMs": 1790263967586.1055
+      },
+      {
+        "name": "terrain2.pack",
+        "size": 3824236,
+        "mtimeMs": 1790263967586.1055,
+        "sha256": "50787800d1f99a42ea1c1290b93dfd92ddd3abff93d6a3c7b1666723c4494f6b"
+      },
+      {
+        "name": "terrain3.pack",
+        "size": 460734879,
+        "mtimeMs": 1790263967586.1055
+      },
+      {
+        "name": "terrain4.pack",
+        "size": 347146537,
+        "mtimeMs": 1790263967587.1062
+      },
+      {
+        "name": "terrain5.pack",
+        "size": 264728011,
+        "mtimeMs": 1790263967587.1062
+      },
+      {
+        "name": "terrain6.pack",
+        "size": 483795484,
+        "mtimeMs": 1790263967587.1062
+      },
+      {
+        "name": "terrain7.pack",
+        "size": 343645114,
+        "mtimeMs": 1790263967587.1062
+      },
+      {
+        "name": "terrain8.pack",
+        "size": 442134929,
+        "mtimeMs": 1790263967587.1062
+      },
+      {
+        "name": "terrain9.pack",
+        "size": 368710973,
+        "mtimeMs": 1790263967588.105
+      },
+      {
+        "name": "terrainb.pack",
+        "size": 133683969,
+        "mtimeMs": 1790263967588.105
+      },
+      {
+        "name": "tile001.pack",
+        "size": 499029270,
+        "mtimeMs": 1790263967590.1064
+      },
+      {
+        "name": "tile002.pack",
+        "size": 170275062,
+        "mtimeMs": 1790263967590.1064
+      },
+      {
+        "name": "tile003.pack",
+        "size": 167950391,
+        "mtimeMs": 1790263967590.1064
+      },
+      {
+        "name": "tile004.pack",
+        "size": 171961883,
+        "mtimeMs": 1790263967591.108
+      },
+      {
+        "name": "tile005.pack",
+        "size": 151396657,
+        "mtimeMs": 1790263967591.108
+      },
+      {
+        "name": "tile006.pack",
+        "size": 25505038,
+        "mtimeMs": 1790263967591.108,
+        "sha256": "6780d6e9053e0c699d09f9c46a7397bfa9dc527d672215aec701393eb2fcf92c"
+      },
+      {
+        "name": "tile007.pack",
+        "size": 157411264,
+        "mtimeMs": 1790263967591.108
+      },
+      {
+        "name": "tile008.pack",
+        "size": 180533685,
+        "mtimeMs": 1790263967592.109
+      },
+      {
+        "name": "tile009.pack",
+        "size": 474156035,
+        "mtimeMs": 1790263967592.109
+      },
+      {
+        "name": "tile010.pack",
+        "size": 203119958,
+        "mtimeMs": 1790263967592.109
+      },
+      {
+        "name": "tile011.pack",
+        "size": 26046602,
+        "mtimeMs": 1790263967592.109,
+        "sha256": "9e27a4ac1e4dc6844f600fddd54d24258006a5f85d5518ffd1ec04ab5f91a44d"
+      },
+      {
+        "name": "tile012.pack",
+        "size": 156697742,
+        "mtimeMs": 1790263967593.1091
+      },
+      {
+        "name": "tile013.pack",
+        "size": 149504419,
+        "mtimeMs": 1790263967593.1091
+      },
+      {
+        "name": "tile014.pack",
+        "size": 28662893,
+        "mtimeMs": 1790263967593.1091,
+        "sha256": "ffd8f254369f4989319642a1a399b2877f2f6d7c24c64fad5941adc0abf77431"
+      },
+      {
+        "name": "tile015.pack",
+        "size": 114528295,
+        "mtimeMs": 1790263967593.1091
+      },
+      {
+        "name": "tile016.pack",
+        "size": 163231242,
+        "mtimeMs": 1790263967594.1045
+      },
+      {
+        "name": "tile017.pack",
+        "size": 24373479,
+        "mtimeMs": 1790263967594.1045,
+        "sha256": "4eab538bcf6bc6f819064cbc3bf00203693641b4da45ea90074bd60d75a6aa4b"
+      },
+      {
+        "name": "tile018.pack",
+        "size": 98784881,
+        "mtimeMs": 1790263967594.1045
+      },
+      {
+        "name": "tile019.pack",
+        "size": 173491848,
+        "mtimeMs": 1790263967594.1045
+      },
+      {
+        "name": "tile020.pack",
+        "size": 169410582,
+        "mtimeMs": 1790263967594.1045
+      },
+      {
+        "name": "tile021.pack",
+        "size": 195405255,
+        "mtimeMs": 1790263967595.105
+      },
+      {
+        "name": "tile022.pack",
+        "size": 43409813,
+        "mtimeMs": 1790263967595.105
+      },
+      {
+        "name": "tile023.pack",
+        "size": 188074000,
+        "mtimeMs": 1790263967595.105
+      },
+      {
+        "name": "tile024.pack",
+        "size": 137841151,
+        "mtimeMs": 1790263967596.1062
+      },
+      {
+        "name": "tile025.pack",
+        "size": 168636814,
+        "mtimeMs": 1790263967596.1062
+      },
+      {
+        "name": "tile026.pack",
+        "size": 158053821,
+        "mtimeMs": 1790263967596.1062
+      },
+      {
+        "name": "tile027.pack",
+        "size": 149281736,
+        "mtimeMs": 1790263967596.1062
+      },
+      {
+        "name": "tile028.pack",
+        "size": 171148764,
+        "mtimeMs": 1790263967597.1045
+      },
+      {
+        "name": "tile029.pack",
+        "size": 150985984,
+        "mtimeMs": 1790263967597.1045
+      },
+      {
+        "name": "tile030.pack",
+        "size": 199066647,
+        "mtimeMs": 1790263967597.1045
+      },
+      {
+        "name": "tile031.pack",
+        "size": 162973048,
+        "mtimeMs": 1790263967597.1045
+      },
+      {
+        "name": "tile032.pack",
+        "size": 144519175,
+        "mtimeMs": 1790263967598.1052
+      },
+      {
+        "name": "tile033.pack",
+        "size": 132620218,
+        "mtimeMs": 1790263967598.1052
+      },
+      {
+        "name": "tile034.pack",
+        "size": 151312907,
+        "mtimeMs": 1790263967598.1052
+      },
+      {
+        "name": "tile035.pack",
+        "size": 159112581,
+        "mtimeMs": 1790263967598.1052
+      },
+      {
+        "name": "tile036.pack",
+        "size": 200850941,
+        "mtimeMs": 1790263967599.1067
+      },
+      {
+        "name": "tile037.pack",
+        "size": 154962905,
+        "mtimeMs": 1790263967599.1067
+      },
+      {
+        "name": "tile038.pack",
+        "size": 194694331,
+        "mtimeMs": 1790263967599.1067
+      },
+      {
+        "name": "tile039.pack",
+        "size": 167629723,
+        "mtimeMs": 1790263967599.1067
+      },
+      {
+        "name": "tile040.pack",
+        "size": 168689264,
+        "mtimeMs": 1790263967599.1067
+      },
+      {
+        "name": "tile041.pack",
+        "size": 137965549,
+        "mtimeMs": 1790263967600.105
+      },
+      {
+        "name": "tile042.pack",
+        "size": 180245594,
+        "mtimeMs": 1790263967600.105
+      },
+      {
+        "name": "tile043.pack",
+        "size": 30964092,
+        "mtimeMs": 1790263967600.105,
+        "sha256": "6780933aa80c0b840426d797b341e430a424a08aae246103dfdbe97aff004ef7"
+      },
+      {
+        "name": "tile044.pack",
+        "size": 199104846,
+        "mtimeMs": 1790263967600.105
+      },
+      {
+        "name": "tile045.pack",
+        "size": 529350207,
+        "mtimeMs": 1790263967600.105
+      },
+      {
+        "name": "tile046.pack",
+        "size": 50319334,
+        "mtimeMs": 1790263967600.105
+      },
+      {
+        "name": "tile047.pack",
+        "size": 220362363,
+        "mtimeMs": 1790263967601.105
+      },
+      {
+        "name": "tile048.pack",
+        "size": 95801355,
+        "mtimeMs": 1790263967601.105
+      },
+      {
+        "name": "tile049.pack",
+        "size": 45696598,
+        "mtimeMs": 1790263967601.105
+      },
+      {
+        "name": "tile050.pack",
+        "size": 83267281,
+        "mtimeMs": 1790263967602.105
+      },
+      {
+        "name": "tile051.pack",
+        "size": 93394386,
+        "mtimeMs": 1790263967602.105
+      },
+      {
+        "name": "tile052.pack",
+        "size": 152786122,
+        "mtimeMs": 1790263967602.105
+      },
+      {
+        "name": "tile053.pack",
+        "size": 138439826,
+        "mtimeMs": 1790263967603.1045
+      },
+      {
+        "name": "tile054.pack",
+        "size": 517056167,
+        "mtimeMs": 1790263967603.1045
+      },
+      {
+        "name": "tile055.pack",
+        "size": 551290038,
+        "mtimeMs": 1790263967603.1045
+      },
+      {
+        "name": "tile056.pack",
+        "size": 635311755,
+        "mtimeMs": 1790263967603.1045
+      },
+      {
+        "name": "tile057.pack",
+        "size": 208997238,
+        "mtimeMs": 1790263967604.107
+      },
+      {
+        "name": "tile058.pack",
+        "size": 265697338,
+        "mtimeMs": 1790263967604.107
+      },
+      {
+        "name": "tile060.pack",
+        "size": 257276960,
+        "mtimeMs": 1790263967604.107
+      },
+      {
+        "name": "tile061.pack",
+        "size": 77510622,
+        "mtimeMs": 1790263967604.107
+      },
+      {
+        "name": "tile062.pack",
+        "size": 207264754,
+        "mtimeMs": 1790263967604.107
+      },
+      {
+        "name": "tile063.pack",
+        "size": 161553006,
+        "mtimeMs": 1790263967605.107
+      },
+      {
+        "name": "tile064.pack",
+        "size": 188265182,
+        "mtimeMs": 1790263967605.107
+      },
+      {
+        "name": "tile065.pack",
+        "size": 43611292,
+        "mtimeMs": 1790263967605.107
+      },
+      {
+        "name": "tile066.pack",
+        "size": 221947791,
+        "mtimeMs": 1790263967605.107
+      },
+      {
+        "name": "tile067.pack",
+        "size": 279173422,
+        "mtimeMs": 1790263967606.1072
+      },
+      {
+        "name": "tile068.pack",
+        "size": 91512149,
+        "mtimeMs": 1790263967606.1072
+      },
+      {
+        "name": "tile069.pack",
+        "size": 78519127,
+        "mtimeMs": 1790263967606.1072
+      },
+      {
+        "name": "tile070.pack",
+        "size": 38260992,
+        "mtimeMs": 1790263967607.1077
+      },
+      {
+        "name": "tile071.pack",
+        "size": 758170787,
+        "mtimeMs": 1790263967607.1077
+      },
+      {
+        "name": "tile072.pack",
+        "size": 205689887,
+        "mtimeMs": 1790263967607.1077
+      },
+      {
+        "name": "tile073.pack",
+        "size": 23725234,
+        "mtimeMs": 1790263967607.1077,
+        "sha256": "a0ca9e68c8b5709c0e99fd8847cca3dcb0382afad4fa774f2fb35bf7c46a47a1"
+      },
+      {
+        "name": "tile074.pack",
+        "size": 339653263,
+        "mtimeMs": 1790263967608.106
+      },
+      {
+        "name": "tile075.pack",
+        "size": 175380230,
+        "mtimeMs": 1790263967608.106
+      },
+      {
+        "name": "tile076.pack",
+        "size": 541813442,
+        "mtimeMs": 1790263967608.106
+      },
+      {
+        "name": "tile077.pack",
+        "size": 46961807,
+        "mtimeMs": 1790263967608.106
+      },
+      {
+        "name": "tile078.pack",
+        "size": 104401053,
+        "mtimeMs": 1790263967608.106
+      },
+      {
+        "name": "tile079.pack",
+        "size": 192757313,
+        "mtimeMs": 1790263967609.106
+      },
+      {
+        "name": "tile080.pack",
+        "size": 313572536,
+        "mtimeMs": 1790263967609.106
+      },
+      {
+        "name": "tile081.pack",
+        "size": 157964760,
+        "mtimeMs": 1790263967609.106
+      },
+      {
+        "name": "tile082.pack",
+        "size": 232330397,
+        "mtimeMs": 1790263967609.106
+      },
+      {
+        "name": "tile083.pack",
+        "size": 223652831,
+        "mtimeMs": 1790263967609.106
+      },
+      {
+        "name": "tile084.pack",
+        "size": 153254176,
+        "mtimeMs": 1790263967610.1055
+      },
+      {
+        "name": "tile085.pack",
+        "size": 421319223,
+        "mtimeMs": 1790263967610.1055
+      },
+      {
+        "name": "tile086.pack",
+        "size": 362263908,
+        "mtimeMs": 1790263967610.1055
+      },
+      {
+        "name": "tile087.pack",
+        "size": 252608376,
+        "mtimeMs": 1790263967610.1055
+      },
+      {
+        "name": "tile088.pack",
+        "size": 205725350,
+        "mtimeMs": 1790263967610.1055
+      },
+      {
+        "name": "tile089.pack",
+        "size": 317277025,
+        "mtimeMs": 1790263967611.105
+      },
+      {
+        "name": "tile090.pack",
+        "size": 209116261,
+        "mtimeMs": 1790263967611.105
+      },
+      {
+        "name": "tile091.pack",
+        "size": 480085702,
+        "mtimeMs": 1790263967611.105
+      },
+      {
+        "name": "tile092.pack",
+        "size": 197052318,
+        "mtimeMs": 1790263967612.1052
+      },
+      {
+        "name": "tile093.pack",
+        "size": 197717266,
+        "mtimeMs": 1790263967612.1052
+      },
+      {
+        "name": "tile094.pack",
+        "size": 538389923,
+        "mtimeMs": 1790263967612.1052
+      },
+      {
+        "name": "tile095.pack",
+        "size": 132551981,
+        "mtimeMs": 1790263967612.1052
+      },
+      {
+        "name": "tile096.pack",
+        "size": 404183074,
+        "mtimeMs": 1790263967612.1052
+      },
+      {
+        "name": "tile097.pack",
+        "size": 149006324,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile098.pack",
+        "size": 127219934,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile099.pack",
+        "size": 342007267,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile100.pack",
+        "size": 439803951,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile101.pack",
+        "size": 397208935,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile102.pack",
+        "size": 272867224,
+        "mtimeMs": 1790263967613.1062
+      },
+      {
+        "name": "tile103.pack",
+        "size": 133495901,
+        "mtimeMs": 1790263967614.105
+      },
+      {
+        "name": "tile104.pack",
+        "size": 336525149,
+        "mtimeMs": 1790263967614.105
+      },
+      {
+        "name": "tile105.pack",
+        "size": 287831641,
+        "mtimeMs": 1790263967614.105
+      },
+      {
+        "name": "tile106.pack",
+        "size": 96307819,
+        "mtimeMs": 1790263967614.105
+      },
+      {
+        "name": "tile107.pack",
+        "size": 51297043,
+        "mtimeMs": 1790263967614.105
+      },
+      {
+        "name": "tile108.pack",
+        "size": 621010240,
+        "mtimeMs": 1790263967615.1042
+      },
+      {
+        "name": "tile109.pack",
+        "size": 44596266,
+        "mtimeMs": 1790263967615.1042
+      },
+      {
+        "name": "tile110.pack",
+        "size": 315556324,
+        "mtimeMs": 1790263967615.1042
+      },
+      {
+        "name": "tile111.pack",
+        "size": 342572080,
+        "mtimeMs": 1790263967615.1042
+      },
+      {
+        "name": "tile112.pack",
+        "size": 237320735,
+        "mtimeMs": 1790263967615.1042
+      },
+      {
+        "name": "tile113.pack",
+        "size": 159344592,
+        "mtimeMs": 1790263967616.105
+      },
+      {
+        "name": "tile114.pack",
+        "size": 208252213,
+        "mtimeMs": 1790263967616.105
+      },
+      {
+        "name": "tile115.pack",
+        "size": 211464658,
+        "mtimeMs": 1790263967616.105
+      },
+      {
+        "name": "tile116.pack",
+        "size": 200867607,
+        "mtimeMs": 1790263967616.105
+      },
+      {
+        "name": "tile117.pack",
+        "size": 289265602,
+        "mtimeMs": 1790263967617.1926
+      },
+      {
+        "name": "tile118.pack",
+        "size": 63305831,
+        "mtimeMs": 1790263967617.1926
+      },
+      {
+        "name": "tile119.pack",
+        "size": 41190159,
+        "mtimeMs": 1790263967617.1926
+      },
+      {
+        "name": "tile120.pack",
+        "size": 784917408,
+        "mtimeMs": 1793714821129.067
+      },
+      {
+        "name": "tile121.pack",
+        "size": 302950688,
+        "mtimeMs": 1790258364109.426
+      },
+      {
+        "name": "tile122.pack",
+        "size": 169073519,
+        "mtimeMs": 1790258364118.4265
+      },
+      {
+        "name": "tile123.pack",
+        "size": 226500819,
+        "mtimeMs": 1790258364119.4287
+      },
+      {
+        "name": "tiles_campaign.pack",
+        "size": 40085614,
+        "mtimeMs": 1790263967617.1926
+      },
+      {
+        "name": "ui.pack",
+        "size": 983849901,
+        "mtimeMs": 1793714821129.067
+      },
+      {
+        "name": "ui_3.pack",
+        "size": 72442,
+        "mtimeMs": 1790264743329.5896,
+        "sha256": "d64b10be8c138bc21e6627e0bd5e6d5bb153f13d56b025d85fc26ff90c3c15fd"
+      },
+      {
+        "name": "ui2.pack",
+        "size": 858988133,
+        "mtimeMs": 1793714821130.0664
+      },
+      {
+        "name": "ui2_bl.pack",
+        "size": 299785,
+        "mtimeMs": 1790263967629.2026,
+        "sha256": "0735dd52a4036b1d021acba9952e6cd55d95d66436393bdf9b8a040113575e80"
+      },
+      {
+        "name": "ui3.pack",
+        "size": 107845119,
+        "mtimeMs": 1793714821130.0664
+      },
+      {
+        "name": "variants.pack",
+        "size": 1041112963,
+        "mtimeMs": 1793714821131.0671
+      },
+      {
+        "name": "variants_bl.pack",
+        "size": 1723,
+        "mtimeMs": 1790264803659.371,
+        "sha256": "10c72537033bc84b13fcb176cda13e30aed3aa352c8287125a054c587e1295ea"
+      },
+      {
+        "name": "variants_dds.pack",
+        "size": 773498111,
+        "mtimeMs": 1793714821132.0671
+      },
+      {
+        "name": "variants_dds10.pack",
+        "size": 627425227,
+        "mtimeMs": 1790263967623.2026
+      },
+      {
+        "name": "variants_dds11.pack",
+        "size": 596937771,
+        "mtimeMs": 1793714821133.0674
+      },
+      {
+        "name": "variants_dds12.pack",
+        "size": 770403519,
+        "mtimeMs": 1790263967624.2034
+      },
+      {
+        "name": "variants_dds12_bl.pack",
+        "size": 343390,
+        "mtimeMs": 1790263967630.203,
+        "sha256": "016caf6a604617da96a99a738376093c56b5f73cc3bac31dd57914219a07e20b"
+      },
+      {
+        "name": "variants_dds13.pack",
+        "size": 406046578,
+        "mtimeMs": 1790263967624.2034
+      },
+      {
+        "name": "variants_dds14.pack",
+        "size": 117353964,
+        "mtimeMs": 1790263967624.2034
+      },
+      {
+        "name": "variants_dds15.pack",
+        "size": 785471735,
+        "mtimeMs": 1793714821133.0674
+      },
+      {
+        "name": "variants_dds2.pack",
+        "size": 466672592,
+        "mtimeMs": 1793714821133.0674
+      },
+      {
+        "name": "variants_dds3.pack",
+        "size": 1071748429,
+        "mtimeMs": 1793714821133.9268
+      },
+      {
+        "name": "variants_dds4.pack",
+        "size": 1151934154,
+        "mtimeMs": 1793714821133.9268
+      },
+      {
+        "name": "variants_dds5.pack",
+        "size": 840756695,
+        "mtimeMs": 1790263967625.2026
+      },
+      {
+        "name": "variants_dds6.pack",
+        "size": 760719686,
+        "mtimeMs": 1793714821133.9268
+      },
+      {
+        "name": "variants_dds7.pack",
+        "size": 797148496,
+        "mtimeMs": 1793714821134.9263
+      },
+      {
+        "name": "variants_dds8.pack",
+        "size": 605983029,
+        "mtimeMs": 1793714821134.9263
+      },
+      {
+        "name": "variants_dds9.pack",
+        "size": 360409616,
+        "mtimeMs": 1790263967626.2031
+      },
+      {
+        "name": "variants2.pack",
+        "size": 673331584,
+        "mtimeMs": 1793714821131.0671
+      },
+      {
+        "name": "variants2_bl.pack",
+        "size": 2018345,
+        "mtimeMs": 1790263967629.2026,
+        "sha256": "842678966d2421581faa9c936dab27deafef9dc0ed25d4d076c668566efd6bb8"
+      },
+      {
+        "name": "variants3.pack",
+        "size": 1114521580,
+        "mtimeMs": 1793714821132.0671
+      },
+      {
+        "name": "variants3_bl.pack",
+        "size": 939404,
+        "mtimeMs": 1790263967629.2026,
+        "sha256": "11ede38fe9114518e4d17842da3939f86e94795fed2c086e672bcc923c4d8d64"
+      },
+      {
+        "name": "variants4.pack",
+        "size": 895046427,
+        "mtimeMs": 1793714821132.0671
+      },
+      {
+        "name": "variants4_bl.pack",
+        "size": 942493,
+        "mtimeMs": 1790263967629.2026,
+        "sha256": "961af186cfae59219c3ca0d5f2675c61516cfc87cbef7a71c407367963d2347a"
+      },
+      {
+        "name": "variants5.pack",
+        "size": 52568722,
+        "mtimeMs": 1790263967623.2026
+      },
+      {
+        "name": "vegetation.pack",
+        "size": 641239854,
+        "mtimeMs": 1790263967626.2031
+      },
+      {
+        "name": "vfx.pack",
+        "size": 559018914,
+        "mtimeMs": 1790263967627.204
+      },
+      {
+        "name": "vfx_desc.pack",
+        "size": 692517979,
+        "mtimeMs": 1793714821134.9263
+      },
+      {
+        "name": "vfx_desc_bl.pack",
+        "size": 454249,
+        "mtimeMs": 1790263967630.203,
+        "sha256": "083ed579e806b8d23c372dddebf278aa9d3102dbb13eaa2c05ca29bfd0e87822"
+      },
+      {
+        "name": "vfx_models.pack",
+        "size": 45018376,
+        "mtimeMs": 1790263967627.204
+      },
+      {
+        "name": "vfx_models_dds.pack",
+        "size": 72015385,
+        "mtimeMs": 1790263967627.204
+      },
+      {
+        "name": "warmachines.pack",
+        "size": 643816763,
+        "mtimeMs": 1793714821136.9268
+      },
+      {
+        "name": "warmachines_dds.pack",
+        "size": 880100836,
+        "mtimeMs": 1790263967628.2026
+      },
+      {
+        "name": "warmachines_dds2.pack",
+        "size": 527645844,
+        "mtimeMs": 1793714821137.927
+      }
+    ]
+  },
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "bjg_core_lib.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "bjg_core_lib.pack",
+          "pathUsed": "<WORKSHOP>\\3617792711\\bjg_core_lib.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_unit_sets.pack",
+            "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_basic.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\bjg_recruit_effect_ids",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_unit_sets.pack",
+                  "replacedPackPaths": []
+                },
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_basic.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_unit_sets.pack",
+          "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_basic.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [],
+        "notices": []
+      },
+      "cache": {
+        "action": "stored",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [
+            {
+              "path": "<WORKSHOP>\\3617792711\\bjg_core_lib.pack",
+              "name": "bjg_core_lib.pack"
+            }
+          ],
+          "replacedPackPaths": [],
+          "hasRuntimeNativePatchContributions": false,
+          "createdFlowPackFiles": [
+            {
+              "fileName": "bjg_recruit_effect_ids_modded_unit_sets.pack",
+              "size": 106,
+              "mtimeMs": "<mtime>"
+            },
+            {
+              "fileName": "bjg_recruit_effect_ids_modded_basic.pack",
+              "size": 102,
+              "mtimeMs": "<mtime>"
+            }
+          ]
+        },
+        "checks": [
+          {
+            "case": "as stored",
+            "result": {
+              "reusable": true,
+              "packPaths": [
+                "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_unit_sets.pack",
+                "<GAME>\\whmm_flows\\bjg_recruit_effect_ids_modded_basic.pack"
+              ]
+            }
+          },
+          {
+            "case": "size changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "bjg_recruit_effect_ids_modded_unit_sets.pack"
+              ]
+            }
+          },
+          {
+            "case": "mtime changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "bjg_recruit_effect_ids_modded_unit_sets.pack"
+              ]
+            }
+          },
+          {
+            "case": "output missing",
+            "result": {
+              "reusable": false,
+              "reason": "missing",
+              "fileNames": [
+                "gone.pack"
+              ]
+            }
+          },
+          {
+            "case": "path in file name",
+            "result": {
+              "reusable": false,
+              "reason": "an output stamp is malformed",
+              "fileNames": [
+                "..\\x.pack"
+              ]
+            }
+          },
+          {
+            "case": "no stamps",
+            "result": {
+              "reusable": false,
+              "reason": "the entry has no output stamps",
+              "fileNames": []
+            }
+          },
+          {
+            "case": "stamping an output that vanished",
+            "result": {
+              "stored": false,
+              "entryKept": false
+            }
+          },
+          {
+            "case": "stamps are repeatable",
+            "result": true
+          }
+        ]
+      },
+      "modList": "mod \"bjg_core_lib.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"bjg_recruit_effect_ids_modded_unit_sets.pack\";\nmod \"bjg_recruit_effect_ids_modded_basic.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/bjg_recruit_effect_ids_modded_basic.pack",
+        "change": "added",
+        "size": 102,
+        "sha256": "abfcd1fa116a42bbbc024be8da8659e92bb726d85b01565361bb331f6fee7fe5",
+        "pack": {
+          "entries": [
+            {
+              "name": "script/campaign/mod/bjg_recruit_effect_ids_modded_basic.lua",
+              "size": 9,
+              "sha256": "7df8f0cd9e1cd0b204a760783671c0ccca4a3258dc7c51f59e9e2295c6c25315"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/bjg_recruit_effect_ids_modded_unit_sets.pack",
+        "change": "added",
+        "size": 106,
+        "sha256": "4c64a7e57c88419a4527719605bfe95ddc28dab15bc2b96b95429f7ae4b7f065",
+        "pack": {
+          "entries": [
+            {
+              "name": "script/campaign/mod/bjg_recruit_effect_ids_modded_unit_sets.lua",
+              "size": 9,
+              "sha256": "7df8f0cd9e1cd0b204a760783671c0ccca4a3258dc7c51f59e9e2295c6c25315"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
