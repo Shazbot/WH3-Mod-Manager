@@ -126,6 +126,10 @@ export const generateCases = async () => {
     }),
     await buildFixture({
       name: "generate-rows-schema",
+      engineText: [
+        { path: "runs/0/nodes/range_no_input/error", prefix: "", source: "V8 TypeError from a TS crash on null input" },
+        { path: "runs/0/nodes/big/error", prefix: "The number ", source: "V8 BigInt RangeError" },
+      ],
       description:
         "Generate Rows (Schema) writing a custom-schema table from counter_range alone (no input rows), a custom-schema output without schema data (error), an I64 column fed a non-integer (B7: BigInt RangeError), a missing output schema (error), and no input at all (error).",
       packs: twoMods,

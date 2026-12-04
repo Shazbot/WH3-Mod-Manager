@@ -1,0 +1,292 @@
+{
+  "description": "Launch section: two mods' flows write the same output pack (the second merges what the first left on disk: audit B15, byte parity required) and both use a counter column, which is reset once per launch and carries across the mods. Records per-mod outcomes and created packs, the stamped cache entry and the stamp checks, and the mod list lines (flow packs after a whmm_flows working directory line; mods without flows stay).",
+  "context": "launch",
+  "environment": {
+    "modPacks": [
+      "a_mod.pack",
+      "b_mod.pack",
+      "plain_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    },
+    "enabledMods": [
+      "a_mod.pack",
+      "plain_mod.pack",
+      "b_mod.pack"
+    ]
+  },
+  "runs": [],
+  "coverage": {
+    "nodes": [],
+    "rules": [
+      "L4",
+      "L5",
+      "L7",
+      "L8",
+      "L9",
+      "B15"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ],
+  "launch": {}
+}

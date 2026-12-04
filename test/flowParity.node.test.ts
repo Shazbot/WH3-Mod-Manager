@@ -13,6 +13,7 @@ import {
   fixtureFiles,
   hashFixtureFolder,
   isWritingGoldens,
+  relaxEngineText,
   listFixtureNames,
   manifestOf,
   readFixtureFromDisk,
@@ -29,6 +30,11 @@ import {
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
+}));
+vi.mock("../src/vanillaPackIndex/store", async () => ({
+  ...(await vi.importActual<typeof import("../src/vanillaPackIndex/store")>("../src/vanillaPackIndex/store")),
+  getVanillaPackIndex: async () =>
+    (await import("./helpers/flowParity/vanillaIndexMock")).getVanillaPackIndexFromFixture(),
 }));
 vi.mock("electron-is-dev", () => ({
   default: false,
@@ -107,7 +113,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         return;
       }
       const observation = await runFlowEngine("rust", fixture);
-      const expected = golden!.rustObservation ?? golden!.observation;
+      const expected = relaxEngineText(golden!.rustObservation ?? golden!.observation, fixture.input.engineText);
       expect(findMismatch(observation, expected)).toBeUndefined();
     });
   });
@@ -136,6 +142,7 @@ describe("flow parity harness contract", () => {
   it("fails a Rust run whose response does not carry engine: rust", async () => {
     const withoutMarker = {
       flows_execute_graph: async () => ({ runs: [] }),
+      flows_run_launch: async () => ({ launch: {} }),
     } as unknown as RustFlowCommands;
     await expect(runFlowEngine("rust", sample(), { rustCommands: withoutMarker })).rejects.toBeInstanceOf(
       RustEngineMarkerError,
@@ -149,6 +156,7 @@ describe("flow parity harness contract", () => {
         seen = request;
         return { engine: "rust", runs: [] };
       },
+      flows_run_launch: async () => ({ engine: "rust", launch: { modsWithFlows: [], perMod: [] } }),
     };
     await runFlowEngine("rust", sample(), { rustCommands: commands });
     expect(seen?.context).toBe("manual");
@@ -164,6 +172,25 @@ describe("flow parity harness contract", () => {
     expect(findMismatch({ a: 1 }, { a: 1, e: "<any>" })).toBe("$.e");
     expect(findMismatch({ a: 1, b: [1, 2] }, { a: 1, b: [1] })).toBe("$.b");
     expect(findMismatch({ a: 2 }, { a: 1 })).toBe("$.a");
+  });
+
+  it("matches engine-worded texts by prefix and non-emptiness (D-ENGINE-TEXT)", () => {
+    const observation = {
+      runs: [{ nodes: { a: { success: false, error: "Invalid regular expression: /[/" } } }],
+      files: [],
+    } as any;
+    const relaxed = relaxEngineText(observation, [
+      { path: "runs/0/nodes/a/error", prefix: "Invalid regular", source: "test" },
+    ]);
+    const actual = (error: string) => ({ runs: [{ nodes: { a: { success: false, error } } }], files: [] });
+    expect(findMismatch(actual("Invalid regular expression: other wording"), relaxed)).toBeUndefined();
+    expect(findMismatch(actual("Something else"), relaxed)).toBeDefined();
+    const anyText = relaxEngineText(observation, [{ path: "runs/0/nodes/a/error", prefix: "", source: "test" }]);
+    expect(findMismatch(actual("whatever"), anyText)).toBeUndefined();
+    expect(findMismatch(actual(""), anyText)).toBeDefined();
+    expect(() =>
+      relaxEngineText(observation, [{ path: "runs/0/nodes/a/success", prefix: "", source: "test" }]),
+    ).toThrow();
   });
 
   it("lists every pinned random or time spot", () => {
@@ -234,6 +261,25 @@ describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
     );
     const actual = Object.fromEntries([...byId].map(([id, names]) => [id, names.sort()]));
     expect(actual).toEqual(registered);
+  });
+
+  it("points every engine text spot at a text in the golden that starts with its prefix", () => {
+    let spots = 0;
+    for (const name of fixtureNames) {
+      const { fixture, golden } = readFixtureFromDisk(name);
+      if (!fixture.input.engineText) continue;
+      spots += fixture.input.engineText.length;
+      expect(() => relaxEngineText(golden!.observation, fixture.input.engineText), name).not.toThrow();
+    }
+    expect(spots).toBe(7);
+  });
+
+  it("covers the launch section decisions L1 and L4 to L9 of the audit (L2 and L3, the signature and the hit decision, live in the startGame closure)", () => {
+    const declared = new Set<string>();
+    for (const name of fixtureNames) {
+      for (const rule of readFixtureFromDisk(name).fixture.input.coverage.rules ?? []) declared.add(rule);
+    }
+    expect(["L1", "L4", "L5", "L6", "L7", "L8", "L9"].filter((rule) => !declared.has(rule))).toEqual([]);
   });
 
   it("gives every expect-different fixture a Rust expectation in its golden", () => {

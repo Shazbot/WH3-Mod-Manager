@@ -131,7 +131,7 @@ export const describeOutputFiles = async (
       sha256: now.sha256,
     };
     const full = path.join(roots.root, ...relative.split("/"));
-    if (/\.pack$/i.test(relative)) {
+    if (/\.pack(\.withheld\d*)?$/i.test(relative)) {
       file.pack = normalizer.normalizeJson(await describePack(full));
     } else if ((await stat(full)).size <= MAX_TEXT_BYTES) {
       file.text = normalizer.normalizeText((await readFile(full)).toString("utf8"));

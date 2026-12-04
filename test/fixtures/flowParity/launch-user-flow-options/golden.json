@@ -1,0 +1,191 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "opt_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "opt_mod.pack",
+          "pathUsed": "<TMP>\\mods\\opt_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\chosen_by_player.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\named_by_option",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\chosen_by_player.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\chosen_by_player.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [],
+        "notices": []
+      },
+      "cache": {
+        "action": "stored",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [
+            {
+              "path": "<TMP>\\mods\\opt_mod.pack",
+              "name": "opt_mod.pack"
+            }
+          ],
+          "replacedPackPaths": [],
+          "hasRuntimeNativePatchContributions": false,
+          "createdFlowPackFiles": [
+            {
+              "fileName": "chosen_by_player.pack",
+              "size": 236,
+              "mtimeMs": "<mtime>"
+            }
+          ]
+        },
+        "checks": [
+          {
+            "case": "as stored",
+            "result": {
+              "reusable": true,
+              "packPaths": [
+                "<GAME>\\whmm_flows\\chosen_by_player.pack"
+              ]
+            }
+          },
+          {
+            "case": "size changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "chosen_by_player.pack"
+              ]
+            }
+          },
+          {
+            "case": "mtime changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "chosen_by_player.pack"
+              ]
+            }
+          },
+          {
+            "case": "output missing",
+            "result": {
+              "reusable": false,
+              "reason": "missing",
+              "fileNames": [
+                "gone.pack"
+              ]
+            }
+          },
+          {
+            "case": "path in file name",
+            "result": {
+              "reusable": false,
+              "reason": "an output stamp is malformed",
+              "fileNames": [
+                "..\\x.pack"
+              ]
+            }
+          },
+          {
+            "case": "no stamps",
+            "result": {
+              "reusable": false,
+              "reason": "the entry has no output stamps",
+              "fileNames": []
+            }
+          },
+          {
+            "case": "stamping an output that vanished",
+            "result": {
+              "stored": false,
+              "entryKept": false
+            }
+          },
+          {
+            "case": "stamps are repeatable",
+            "result": true
+          }
+        ]
+      },
+      "modList": "mod \"opt_mod.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"chosen_by_player.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/chosen_by_player.pack",
+        "change": "added",
+        "size": 236,
+        "sha256": "c8e1fb9b8fd64e98308e7231c7db14a060e7ad9ee2d8c700e340a18ccc3828a8",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\chosen_by_player_pk7964",
+              "size": 158,
+              "sha256": "fbe9252e880460b0aaddf84a4297a43a8ab13219cfc020727ed3f6e6cc4398e8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

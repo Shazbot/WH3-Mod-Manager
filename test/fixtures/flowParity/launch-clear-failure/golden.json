@@ -1,0 +1,204 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "clear_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "clear_mod.pack",
+          "pathUsed": "<TMP>\\mods\\clear_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\clear_out.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\clear_flow",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\clear_out.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "clearError": "EBUSY: resource busy or locked, unlink '<GAME>\\whmm_flows\\locked.pack'",
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\clear_out.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [],
+        "notices": []
+      },
+      "cache": {
+        "action": "stored",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [
+            {
+              "path": "<TMP>\\mods\\clear_mod.pack",
+              "name": "clear_mod.pack"
+            }
+          ],
+          "replacedPackPaths": [],
+          "hasRuntimeNativePatchContributions": false,
+          "createdFlowPackFiles": [
+            {
+              "fileName": "clear_out.pack",
+              "size": 237,
+              "mtimeMs": "<mtime>"
+            }
+          ]
+        },
+        "checks": [
+          {
+            "case": "as stored",
+            "result": {
+              "reusable": true,
+              "packPaths": [
+                "<GAME>\\whmm_flows\\clear_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "size changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "clear_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "mtime changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "clear_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "output missing",
+            "result": {
+              "reusable": false,
+              "reason": "missing",
+              "fileNames": [
+                "gone.pack"
+              ]
+            }
+          },
+          {
+            "case": "path in file name",
+            "result": {
+              "reusable": false,
+              "reason": "an output stamp is malformed",
+              "fileNames": [
+                "..\\x.pack"
+              ]
+            }
+          },
+          {
+            "case": "no stamps",
+            "result": {
+              "reusable": false,
+              "reason": "the entry has no output stamps",
+              "fileNames": []
+            }
+          },
+          {
+            "case": "stamping an output that vanished",
+            "result": {
+              "stored": false,
+              "entryKept": false
+            }
+          },
+          {
+            "case": "stamps are repeatable",
+            "result": true
+          }
+        ]
+      },
+      "modList": "mod \"clear_mod.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"clear_out.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/clear_out.pack",
+        "change": "added",
+        "size": 237,
+        "sha256": "29c75b5ef49d066d312f42d904268a2118c9213d5c4d489d4848530689dd60cc",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\clear_out_pk7964",
+              "size": 166,
+              "sha256": "48994d9620e5a05c62385745212f5adf337563d59c5a48b96b66abbd043f5748",
+              "rows": [
+                [
+                  "c_wh_inf_a",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10000
+                ],
+                [
+                  "c_wh_cav_b",
+                  "cavalry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10001
+                ],
+                [
+                  "c_wh_rng_c",
+                  "ranged",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10002
+                ],
+                [
+                  "c_wh_inf_d",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10003
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "clear_mod.pack"
+      ],
+      "clearError": "<any>",
+      "launchError": "<any>",
+      "perMod": []
+    },
+    "files": []
+  }
+}

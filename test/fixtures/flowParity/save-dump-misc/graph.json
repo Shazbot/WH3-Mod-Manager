@@ -513,7 +513,15 @@
   },
   "acceptedDifferences": [
     "D-B12",
+    "D-ENGINE-TEXT",
     "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/dump_nested/error",
+      "prefix": "ENOENT: no such file or directory, open ",
+      "source": "Node fs error"
+    }
   ],
   "rustExpected": {
     "differences": [

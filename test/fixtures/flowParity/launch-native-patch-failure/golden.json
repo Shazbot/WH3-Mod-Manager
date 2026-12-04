@@ -1,0 +1,26 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "np_mod.pack",
+        "later_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "np_mod.pack",
+          "pathUsed": "<TMP>\\mods\\np_mod.pack",
+          "hadErrors": true,
+          "createdPackPaths": [],
+          "replacedPackPaths": [],
+          "nativePatchFlowError": "np_mod.pack :: whmmflows\\np_flow :: node patch: Native Patch templates must be under whmm_patch_templates/ and end in .wh3patchtemplate.json",
+          "notices": [],
+          "outcomes": []
+        }
+      ],
+      "launchError": "Native Patch flow failed: np_mod.pack :: whmmflows\\np_flow :: node patch: Native Patch templates must be under whmm_patch_templates/ and end in .wh3patchtemplate.json"
+    },
+    "files": []
+  }
+}

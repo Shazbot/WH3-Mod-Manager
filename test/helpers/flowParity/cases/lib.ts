@@ -12,6 +12,8 @@ import type {
   FlowParityRun,
   FlowRunContext,
   RustExpectation,
+  EngineTextSpot,
+  FlowLaunchSpec,
 } from "../types";
 
 /** One column of a synthetic table. */
@@ -204,6 +206,8 @@ export interface FixtureSpec {
   /** Extra binary files by fixture-relative path. */
   extraFiles?: Record<string, Buffer>;
   rustExpected?: RustExpectation;
+  engineText?: EngineTextSpot[];
+  launch?: FlowLaunchSpec;
 }
 
 /**
@@ -212,6 +216,7 @@ export interface FixtureSpec {
  */
 const withImplicitDifferences = (spec: FixtureSpec): string[] => {
   const ids = new Set(spec.acceptedDifferences ?? []);
+  if (spec.engineText?.length) ids.add("D-ENGINE-TEXT");
   ids.add("D-SLIM");
   if (spec.runs.some((flow) => flow.nodes.some((graphNode) => graphNode.type === "savechanges"))) ids.add("D-ATOMIC");
   return [...ids].sort();
@@ -242,6 +247,8 @@ export const buildFixture = async (spec: FixtureSpec): Promise<FlowParityFixture
     runs: spec.runs,
     coverage: { nodes: spec.nodes, rules: spec.rules, bugs: spec.bugs },
     acceptedDifferences: withImplicitDifferences(spec),
+    ...(spec.engineText ? { engineText: spec.engineText } : {}),
+    ...(spec.launch ? { launch: spec.launch } : {}),
     ...(spec.rustExpected ? { rustExpected: spec.rustExpected } : {}),
   };
   if (input.environment.dataPacks === undefined) delete input.environment.dataPacks;
@@ -256,3 +263,16 @@ export const saveNode = (id: string, packName: string, extra: Record<string, unk
 /** Dump to TSV into `<GAME>\\<filename>.tsv`; a plain-text view of any table output. */
 export const dumpNode = (id: string, filename: string, extra: Record<string, unknown> = {}) =>
   node(id, "dumptotsv", { filename, openInWindows: false, openInViewer: false, ...extra });
+
+/** A packed flow file (`whmmflows\\<name>`), the way the editor writes it. */
+export const flowEntry = (
+  name: string,
+  nodes: SerializedNode[],
+  connections: SerializedConnection[],
+  options: unknown[] = [],
+  extra: Record<string, unknown> = {},
+): PackEntry =>
+  textEntry(
+    `whmmflows\\${name}`,
+    JSON.stringify({ version: "1.0.0", timestamp: 0, nodes, connections, options, ...extra }),
+  );

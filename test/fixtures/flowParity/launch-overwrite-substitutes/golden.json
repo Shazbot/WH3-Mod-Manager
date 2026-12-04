@@ -1,0 +1,251 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "ow_mod.pack",
+        "plain_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "ow_mod.pack",
+          "pathUsed": "<GAME>\\whmm_overwrites\\ow_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\from_copy.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\ow_flow",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\from_copy.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mod": "plain_mod.pack",
+          "pathUsed": "<TMP>\\mods\\plain_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\from_plain.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\plain_flow",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\from_plain.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\from_copy.pack",
+          "<GAME>\\whmm_flows\\from_plain.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [],
+        "notices": []
+      },
+      "cache": {
+        "action": "stored",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [
+            {
+              "path": "<TMP>\\mods\\ow_mod.pack",
+              "name": "ow_mod.pack"
+            },
+            {
+              "path": "<TMP>\\mods\\plain_mod.pack",
+              "name": "plain_mod.pack"
+            }
+          ],
+          "replacedPackPaths": [],
+          "hasRuntimeNativePatchContributions": false,
+          "createdFlowPackFiles": [
+            {
+              "fileName": "from_copy.pack",
+              "size": 127,
+              "mtimeMs": "<mtime>"
+            },
+            {
+              "fileName": "from_plain.pack",
+              "size": 254,
+              "mtimeMs": "<mtime>"
+            }
+          ]
+        },
+        "checks": [
+          {
+            "case": "as stored",
+            "result": {
+              "reusable": true,
+              "packPaths": [
+                "<GAME>\\whmm_flows\\from_copy.pack",
+                "<GAME>\\whmm_flows\\from_plain.pack"
+              ]
+            }
+          },
+          {
+            "case": "size changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "from_copy.pack"
+              ]
+            }
+          },
+          {
+            "case": "mtime changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "from_copy.pack"
+              ]
+            }
+          },
+          {
+            "case": "output missing",
+            "result": {
+              "reusable": false,
+              "reason": "missing",
+              "fileNames": [
+                "gone.pack"
+              ]
+            }
+          },
+          {
+            "case": "path in file name",
+            "result": {
+              "reusable": false,
+              "reason": "an output stamp is malformed",
+              "fileNames": [
+                "..\\x.pack"
+              ]
+            }
+          },
+          {
+            "case": "no stamps",
+            "result": {
+              "reusable": false,
+              "reason": "the entry has no output stamps",
+              "fileNames": []
+            }
+          },
+          {
+            "case": "stamping an output that vanished",
+            "result": {
+              "stored": false,
+              "entryKept": false
+            }
+          },
+          {
+            "case": "stamps are repeatable",
+            "result": true
+          }
+        ]
+      },
+      "modList": "mod \"ow_mod.pack\";\nmod \"plain_mod.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"from_copy.pack\";\nmod \"from_plain.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/from_copy.pack",
+        "change": "added",
+        "size": 127,
+        "sha256": "10323b5c2741b0ef44c25505792ad1b30d2a0d00bfb9b72456e5cee8343b30d5",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\from_copy_pk7964",
+              "size": 56,
+              "sha256": "91b3a0dfbde2ee9927ef07dd90debd5b466716d2a8203e2d6d769731ca98fc31",
+              "rows": [
+                [
+                  "copy_wh_copy_a",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10000
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/from_plain.pack",
+        "change": "added",
+        "size": 254,
+        "sha256": "f1df14132847884220f621744dc78b752cc26296692b864102e8e5c365a19ef6",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\from_plain_ab3bm6",
+              "size": 182,
+              "sha256": "82d422a8489f04a11d3c5c5a639e6a9b92b629bed0e5cfecb6aab0366983aab1",
+              "rows": [
+                [
+                  "plain_wh_inf_a",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10001
+                ],
+                [
+                  "plain_wh_cav_b",
+                  "cavalry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10002
+                ],
+                [
+                  "plain_wh_rng_c",
+                  "ranged",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10003
+                ],
+                [
+                  "plain_wh_inf_d",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10004
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

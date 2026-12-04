@@ -1,0 +1,21 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [],
+      "perMod": [],
+      "cache": {
+        "action": "no-flow-mods",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [],
+          "createdFlowPackFiles": []
+        }
+      },
+      "modList": "mod \"one.pack\";\nmod \"two.pack\";"
+    },
+    "files": []
+  }
+}

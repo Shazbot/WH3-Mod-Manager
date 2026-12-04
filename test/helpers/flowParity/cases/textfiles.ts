@@ -86,6 +86,13 @@ export const textFileCases = async () => {
   return [
     await buildFixture({
       name: "text-files-xml-selectors",
+      engineText: [
+        {
+          path: "runs/0/nodes/edit/warnings/0",
+          prefix: "sel\\s18.xml invalid selector 'button[': ",
+          source: "css-select / css-what parse error",
+        },
+      ],
       description:
         "Edit Text File, xml mode: tag, id, class, attribute, descendant, child, :first-child, :not, :nth-child, :has, adjacent sibling, comma list, :root, :contains, a no-match required rule, an invalid selector, and replace/delete/insert/setAttribute operations (cheerio today; Rust will use scraper/selectors). One document copy per rule.",
       packs: { "text_mod.pack": selectorEntries() },
@@ -178,6 +185,18 @@ export const textFileCases = async () => {
     }),
     await buildFixture({
       name: "text-files-lua-and-text",
+      engineText: [
+        {
+          path: "runs/0/nodes/text/warnings/0",
+          prefix: "text\\notes.txt invalid regular expression '[': ",
+          source: "V8 RegExp SyntaxError",
+        },
+        {
+          path: "runs/0/nodes/text/warnings/1",
+          prefix: "text\\other\\notes.txt invalid regular expression '[': ",
+          source: "V8 RegExp SyntaxError",
+        },
+      ],
       description:
         "Edit Text File: Lua function selectors (plain, local, nested in if, missing), literal text insert before/after/between anchors, regexReplace with $1, $<name>, $&, $$ expansion and an invalid regex, skipIfContains and skipConditions guards, target matching by path and regex, required and optional rules that match nothing (a manual run hides the optional one today: D-B2), chaining a second node on the previous output, and a no-rule node.",
       packs: {

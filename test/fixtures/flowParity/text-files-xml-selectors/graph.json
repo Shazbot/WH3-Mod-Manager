@@ -602,6 +602,14 @@
   },
   "acceptedDifferences": [
     "D-ATOMIC",
+    "D-ENGINE-TEXT",
     "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/edit/warnings/0",
+      "prefix": "sel\\s18.xml invalid selector 'button[': ",
+      "source": "css-select / css-what parse error"
+    }
   ]
 }

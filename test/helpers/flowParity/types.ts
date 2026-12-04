@@ -47,6 +47,60 @@ export interface FlowPrepareOptions {
   optionValues?: Record<string, unknown>;
 }
 
+export interface FlowLaunchSpec {
+  /** `UserFlowOptions`: pack name -> flow file name -> values. */
+  userFlowOptions?: Record<string, Record<string, unknown>>;
+  /** Mod name -> game-relative path of its overwrite copy (a seeded file). The flows of that mod run from the copy. */
+  overwrites?: Record<string, string>;
+  /**
+   * Entries of `whmm_flows` whose removal fails while it is cleared. The removal is an injected function in the
+   * driver (a real locked file cannot be made portably), the same shape as `fsExtra.removeSync` in `startGame`.
+   */
+  unremovable?: string[];
+  /** Output file names whose set-aside rename fails (`setAsideWithheldOutputs` takes injected ops). */
+  setAsideFails?: string[];
+}
+
+/** What a launch section decided, in the order `startGame` decides it. Paths use `<GAME>` and `<TMP>`. */
+export interface FlowLaunchObservation {
+  /** Mods (load order) whose pack has a `whmmflows\\` file. */
+  modsWithFlows: string[];
+  /** The launch stops here: the text the user sees (`reportGameLaunchError`). */
+  launchError?: string;
+  /** Clearing whmm_flows failed (today only logged; D-CLEAR). */
+  clearError?: string;
+  perMod: Array<{
+    mod: string;
+    pathUsed: string;
+    hadErrors: boolean;
+    createdPackPaths: string[];
+    replacedPackPaths: string[];
+    nativePatchFlowError?: string;
+    notices: string[];
+    outcomes: Array<{
+      flowFileName: string;
+      status: string;
+      saves: Array<{ outputPath: string; replacedPackPaths: string[] }>;
+    }>;
+  }>;
+  finalize?: {
+    createdFlowPacks: string[];
+    replacedPackPaths: string[];
+    withheldOutputPaths: string[];
+    error?: string;
+    notices: string[];
+  };
+  cache?: {
+    /** "no-flow-mods", "stored", "removed" (could not stamp) or "skipped" (a flow failed). */
+    action: string;
+    entry?: unknown;
+    /** `checkCachedFlowOutputs` against the written outputs, then against altered stamps. */
+    checks?: Array<{ case: string; result: unknown }>;
+  };
+  /** The mod list text after flow replacements, with the flow pack lines. */
+  modList?: string;
+}
+
 export interface FlowParityEnvironment {
   /** Names of the files under the fixture's `packs/` folder, copied to `<TMP>\mods\`. */
   modPacks: string[];
@@ -82,9 +136,20 @@ export interface FlowParityInput {
   context: FlowRunContext;
   environment: FlowParityEnvironment;
   runs: FlowParityRun[];
+  /**
+   * Launch-section fixture (Step 2): the `runs` are empty and the flows are the `whmmflows\\` entries of the mod packs.
+   * The harness drives the launch section the way `startGame` does, in `enabledMods` order.
+   */
+  launch?: FlowLaunchSpec;
   coverage: FlowParityCoverage;
   /** Ids from `acceptedDifferences.ts` that affect this fixture. */
   acceptedDifferences?: string[];
+  /**
+   * Error or warning texts that come from the JS engine (D-ENGINE-TEXT). The golden keeps today's text; a Rust run
+   * only has to fail or warn at the same place with a text that starts with `prefix` (any non-empty text when `prefix`
+   * is empty).
+   */
+  engineText?: EngineTextSpot[];
   /**
    * Where Rust is expected to differ from today's TS golden (differences of kind `expect-different`). The expected Rust
    * observation is built when the goldens are written (`WHMM_WRITE_FLOW_GOLDENS=1`) and stored in `golden.json` as
@@ -101,6 +166,15 @@ export interface RustExpectation {
   equivalentFixture?: string;
   /** Edits applied to the starting observation. Paths are `/` separated keys into the observation. */
   edits?: ObservationEdit[];
+}
+
+export interface EngineTextSpot {
+  /** `/` separated path into the observation, ending at the error string or a warnings index. */
+  path: string;
+  /** The stable start of the text. Empty: no stable part, any non-empty text matches. */
+  prefix: string;
+  /** Where the wording comes from. */
+  source: string;
 }
 
 /** `"<any>"` as a value in an expected observation matches any value at that place (texts Rust has not fixed yet). */
@@ -197,9 +271,22 @@ export interface RustExecuteGraphResponse {
   runs: FlowRunResult[];
 }
 
+/** Launch-section request: the same facts as `RustExecuteGraphRequest`, minus `runs`, plus the launch spec. */
+export interface RustRunLaunchRequest extends Omit<RustExecuteGraphRequest, "runs"> {
+  launch: FlowLaunchSpec;
+  /** Mods in load order. */
+  mods: Array<{ name: string; path: string }>;
+}
+
+export interface RustRunLaunchResponse {
+  engine: "rust";
+  launch: FlowLaunchObservation;
+}
+
 /** The injectable command function, like `launchIoNative.ts`'s `.commands`. */
 export interface RustFlowCommands {
   flows_execute_graph: (request: RustExecuteGraphRequest) => Promise<RustExecuteGraphResponse>;
+  flows_run_launch: (request: RustRunLaunchRequest) => Promise<RustRunLaunchResponse>;
 }
 
 export const RUST_FLOW_ENGINE_UNAVAILABLE = "rust flow engine not available yet (S7-1)";
@@ -207,6 +294,8 @@ export const RUST_FLOW_ENGINE_UNAVAILABLE = "rust flow engine not available yet 
 /** The normalized output of one fixture under one engine; this is what `golden.json` stores. */
 export interface FlowParityObservation {
   runs: FlowRunResult[];
+  /** Launch fixtures only. */
+  launch?: FlowLaunchObservation;
   files: FlowOutputFile[];
 }
 

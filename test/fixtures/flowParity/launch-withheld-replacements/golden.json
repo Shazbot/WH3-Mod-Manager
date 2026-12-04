@@ -1,0 +1,256 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "rep_mod.pack",
+        "fail_mod.pack",
+        "share_mod.pack",
+        "plain_flow_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "rep_mod.pack",
+          "pathUsed": "<TMP>\\mods\\rep_mod.pack",
+          "hadErrors": true,
+          "createdPackPaths": [],
+          "replacedPackPaths": [],
+          "notices": [
+            "rep_mod.pack :: whmmflows\\replace_and_refuse: save refused: Cannot save from Save Changes: it is derived from partial table 'db\\unit_categories_tables\\aa_partial' from <TMP>\\mods\\partial_src.pack: Truncated StringU8 length at 51: need 2 bytes, have 0"
+          ],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\replace_and_refuse",
+              "status": "refused",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\rep_mod.pack",
+                  "replacedPackPaths": [
+                    "<TMP>\\mods\\rep_mod.pack"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mod": "fail_mod.pack",
+          "pathUsed": "<TMP>\\mods\\fail_mod.pack",
+          "hadErrors": true,
+          "createdPackPaths": [],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\replace_and_fail",
+              "status": "failed",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\fail_mod.pack",
+                  "replacedPackPaths": [
+                    "<TMP>\\mods\\fail_mod.pack"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mod": "share_mod.pack",
+          "pathUsed": "<TMP>\\mods\\share_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\fail_mod.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\share_output",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\fail_mod.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mod": "plain_flow_mod.pack",
+          "pathUsed": "<TMP>\\mods\\plain_flow_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\plain_out.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\plain",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\plain_out.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\plain_out.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [
+          "<GAME>\\whmm_flows\\rep_mod.pack",
+          "<GAME>\\whmm_flows\\fail_mod.pack"
+        ],
+        "notices": [
+          "rep_mod.pack :: whmmflows\\replace_and_refuse: save refused: Cannot save from Save Changes: it is derived from partial table 'db\\unit_categories_tables\\aa_partial' from <TMP>\\mods\\partial_src.pack: Truncated StringU8 length at 51: need 2 bytes, have 0",
+          "rep_mod.pack :: whmmflows\\replace_and_refuse: the replacement rep_mod.pack for rep_mod.pack was withheld because a save in this flow was refused for partial data. The original pack is loaded instead.",
+          "fail_mod.pack :: whmmflows\\replace_and_fail: the replacement fail_mod.pack for fail_mod.pack was withheld because this flow failed. The original pack is loaded instead.",
+          "share_mod.pack :: whmmflows\\share_output: the output fail_mod.pack was withheld because it shares its file with a withheld replacement."
+        ]
+      },
+      "cache": {
+        "action": "skipped"
+      },
+      "modList": "mod \"rep_mod.pack\";\nmod \"partial_src.pack\";\nmod \"fail_mod.pack\";\nmod \"share_mod.pack\";\nmod \"plain_flow_mod.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"plain_out.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/fail_mod.pack.withheld",
+        "change": "added",
+        "size": 228,
+        "sha256": "90feeeea1dd1e7e631e29bcbd0d3fe415741923a44382af081e64929690123e8",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\fail_mod_pk7964",
+              "size": 158,
+              "sha256": "fbe9252e880460b0aaddf84a4297a43a8ab13219cfc020727ed3f6e6cc4398e8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/plain_out.pack",
+        "change": "added",
+        "size": 229,
+        "sha256": "ea7fc13855f5abf0923c0a7b9ca4e8caaf72f37aaa369fd74ecd8c7620150e0f",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\plain_out_ab3bm6",
+              "size": 158,
+              "sha256": "fbe9252e880460b0aaddf84a4297a43a8ab13219cfc020727ed3f6e6cc4398e8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/rep_mod.pack.withheld",
+        "change": "added",
+        "size": 1319,
+        "sha256": "5a8ba8718f7372c341be3fbcfe8edd30713d227b6f973c5ed08bdcd7beb43e0c",
+        "pack": {
+          "entries": [
+            {
+              "name": "notes_renamed.txt",
+              "size": 16,
+              "sha256": "8f5335eea13de359f30b9b05bbefa982cb6b86500b7e2c10a91c2dd386a0049b",
+              "text": "notes of rep_mod"
+            },
+            {
+              "name": "whmmflows\\replace_and_refuse",
+              "size": 1218,
+              "sha256": "ba0755c4b8688bebe96807337785f2aa2a55b6c2a9b7dcc9ff6d32de806ae390",
+              "text": "{\"version\":\"1.0.0\",\"timestamp\":0,\"nodes\":[{\"id\":\"packs\",\"type\":\"packedfiles\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"packs\",\"type\":\"packedfiles\",\"textValue\":\"rep_mod.pack\\npartial_src.pack\"}},{\"id\":\"ops\",\"type\":\"packfileoperations\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"ops\",\"type\":\"packfileoperations\",\"fileOperations\":[{\"id\":\"r1\",\"operation\":\"rename\",\"targetMatch\":\"name\",\"target\":\"notes.txt\",\"destination\":\"notes_renamed.txt\"}]}},{\"id\":\"categories\",\"type\":\"tableselectiondropdown\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"categories\",\"type\":\"tableselectiondropdown\",\"selectedTable\":\"unit_categories_tables\"}},{\"id\":\"save_replace\",\"type\":\"savechanges\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"save_replace\",\"type\":\"savechanges\",\"packName\":\"\"}},{\"id\":\"save_refused\",\"type\":\"savechanges\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"save_refused\",\"type\":\"savechanges\",\"packName\":\"refused_out\"}}],\"connections\":[{\"id\":\"packs:->ops:\",\"sourceId\":\"packs\",\"targetId\":\"ops\"},{\"id\":\"packs:->categories:\",\"sourceId\":\"packs\",\"targetId\":\"categories\"},{\"id\":\"ops:->save_replace:\",\"sourceId\":\"ops\",\"targetId\":\"save_replace\"},{\"id\":\"categories:->save_refused:\",\"sourceId\":\"categories\",\"targetId\":\"save_refused\"}],\"options\":[]}"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

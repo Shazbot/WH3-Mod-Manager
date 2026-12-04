@@ -151,6 +151,13 @@ export const writerCases = async () => {
     }),
     await buildFixture({
       name: "save-dump-misc",
+      engineText: [
+        {
+          path: "runs/0/nodes/dump_nested/error",
+          prefix: "ENOENT: no such file or directory, open ",
+          source: "Node fs error",
+        },
+      ],
       description:
         "Dump to TSV: default file names (UTC clock), values with tabs, newlines and CR, a ChangedColumnSelection dump, an empty selection. Escaping the game folder (`..\\`) writes outside it today (accepted difference D-B12: Rust fails the node).",
       packs: {

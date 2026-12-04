@@ -81,6 +81,13 @@ export const valueCases = async () => [
   }),
   await buildFixture({
     name: "numeric-adjustment",
+    engineText: [
+      {
+        path: "runs/0/nodes/bad_formula/error",
+        prefix: "Invalid formula: Formula evaluation failed: ",
+        source: "V8 SyntaxError from new Function",
+      },
+    ],
     description:
       "Column Textbox/Dropdown into Numeric Adjustment with several formulas (JS evaluateFormula quirks: negative ** , division giving long decimals, int column + 0.5, // comment, legacy octal, exponent output), an empty and an invalid formula, Math Max, Math Ceil, Merge Changes, and Save Changes of a ChangedColumnSelection with a name, with a flow id only and with neither (date based name).",
     packs: twoMods,

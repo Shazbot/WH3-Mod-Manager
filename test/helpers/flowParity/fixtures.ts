@@ -8,6 +8,7 @@ import {
   type FlowEngineName,
   type FlowParityFixture,
   type FlowParityInput,
+  type EngineTextSpot,
   type FlowParityObservation,
   type ObservationEdit,
 } from "./types";
@@ -156,9 +157,37 @@ export const buildRustObservation = (
   return copy;
 };
 
+/** Matcher string for an engine text spot: starts with `prefix`, and is non-empty. */
+export const engineTextMatcher = (prefix: string): string => `<text-prefix:${prefix}>`;
+
+/** Replaces the engine-worded texts of an expected observation by matchers (D-ENGINE-TEXT). */
+export const relaxEngineText = (
+  observation: FlowParityObservation,
+  spots: readonly EngineTextSpot[] | undefined,
+): FlowParityObservation => {
+  const copy = structuredClone(observation) as any;
+  for (const spot of spots ?? []) {
+    const keys = spot.path.split("/");
+    let target = copy;
+    for (const key of keys.slice(0, -1)) target = target?.[key];
+    const last = keys[keys.length - 1];
+    if (target === undefined || typeof target[last] !== "string") {
+      throw new Error(`engineText spot ${spot.path} does not point at a text`);
+    }
+    if (!target[last].startsWith(spot.prefix))
+      throw new Error(`engineText spot ${spot.path} does not start with its prefix`);
+    target[last] = engineTextMatcher(spot.prefix);
+  }
+  return copy;
+};
+
 /** Deep equality where an expected `"<any>"` accepts any value that is present. Returns the first mismatch path. */
 export const findMismatch = (actual: unknown, expected: unknown, at = "$"): string | undefined => {
   if (expected === ANY_VALUE) return actual === undefined ? at : undefined;
+  if (typeof expected === "string" && expected.startsWith("<text-prefix:") && expected.endsWith(">")) {
+    const prefix = expected.slice("<text-prefix:".length, -1);
+    return typeof actual === "string" && actual.length > 0 && actual.startsWith(prefix) ? undefined : at;
+  }
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual) || actual.length !== expected.length) return at;
     for (let index = 0; index < expected.length; index++) {

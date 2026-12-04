@@ -3,11 +3,13 @@ import { smokeCases } from "./smoke";
 import { executorCases } from "./executor";
 import { generateCases } from "./generate";
 import { packOpCases } from "./packops";
+import { launchCases } from "./launch";
 import { sourceCases } from "./sources";
 import { specialCases } from "./special";
 import { tableCases } from "./tables";
 import { textFileCases } from "./textfiles";
 import { valueCases } from "./values";
+import { vanillaCases } from "./vanilla";
 import { writerCases } from "./writers";
 
 /** Every fixture, built from the case definitions. This is the single source the fixture folder is generated from. */
@@ -23,6 +25,8 @@ export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
     ...(await textFileCases()),
     ...(await packOpCases()),
     ...(await specialCases()),
+    ...(await launchCases()),
+    ...(await vanillaCases()),
   ];
   const names = new Set<string>();
   for (const fixture of fixtures) {

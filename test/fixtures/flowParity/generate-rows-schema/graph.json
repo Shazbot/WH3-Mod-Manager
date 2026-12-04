@@ -929,6 +929,19 @@
   },
   "acceptedDifferences": [
     "D-ATOMIC",
+    "D-ENGINE-TEXT",
     "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/range_no_input/error",
+      "prefix": "",
+      "source": "V8 TypeError from a TS crash on null input"
+    },
+    {
+      "path": "runs/0/nodes/big/error",
+      "prefix": "The number ",
+      "source": "V8 BigInt RangeError"
+    }
   ]
 }

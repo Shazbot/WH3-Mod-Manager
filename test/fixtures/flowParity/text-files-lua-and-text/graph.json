@@ -623,7 +623,20 @@
   "acceptedDifferences": [
     "D-ATOMIC",
     "D-B2",
+    "D-ENGINE-TEXT",
     "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/text/warnings/0",
+      "prefix": "text\\notes.txt invalid regular expression '[': ",
+      "source": "V8 RegExp SyntaxError"
+    },
+    {
+      "path": "runs/0/nodes/text/warnings/1",
+      "prefix": "text\\other\\notes.txt invalid regular expression '[': ",
+      "source": "V8 RegExp SyntaxError"
+    }
   ],
   "rustExpected": {
     "differences": [

@@ -1,3 +1,4 @@
+import { runLaunchSection } from "./launchDriver";
 import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
@@ -30,6 +31,9 @@ export const defaultRustFlowCommands: RustFlowCommands = {
   flows_execute_graph: async () => {
     throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);
   },
+  flows_run_launch: async () => {
+    throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);
+  },
 };
 
 /** Thrown when a Rust response does not carry `engine: "rust"`: the flow ran somewhere else (silent routing). */
@@ -58,8 +62,37 @@ export const runFlowEngine = async (
     const isManual = input.context === "manual";
     const flowSourcePackPath = (name?: string) => (name ? roots.modPath(name) : undefined);
 
-    let runs: FlowParityObservation["runs"];
-    if (engine === "ts") {
+    let runs: FlowParityObservation["runs"] = [];
+    let launch: FlowParityObservation["launch"];
+    if (input.launch) {
+      const mods = (
+        input.environment.enabledMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])]
+      ).map((name) => ({ name, path: roots.modPath(name) }));
+      if (engine === "ts") {
+        launch = await runLaunchSection(input.launch, mods, roots, normalizer);
+      } else {
+        const commands = options.rustCommands ?? defaultRustFlowCommands;
+        const response = await commands.flows_run_launch({
+          context: "launch",
+          gamePath: roots.gamePath,
+          dataFolder: roots.dataFolder,
+          modsFolder: roots.modsFolder,
+          appData: {
+            currentGame: "wh3",
+            enabledMods: mods,
+            allMods: mods,
+            allVanillaPackNames: input.environment.vanillaPackNames ?? [],
+            moddersPrefix: input.environment.moddersPrefix ?? "",
+          },
+          schemas: input.environment.schemas,
+          deterministic: determinism,
+          launch: input.launch,
+          mods,
+        });
+        if ((response as { engine?: string }).engine !== "rust") throw new RustEngineMarkerError();
+        launch = normalizer.normalizeJson(response.launch);
+      }
+    } else if (engine === "ts") {
       runs = [];
       let executionContext = createFlowExecutionContext();
       if (isManual) executionContext.isManualRun = true;
@@ -137,7 +170,7 @@ export const runFlowEngine = async (
 
     const after = await snapshotFolder(roots.root);
     const files = await describeOutputFiles(roots, before, after, normalizer);
-    return { runs, files };
+    return { runs, ...(launch ? { launch } : {}), files };
   } finally {
     restoreDeterminism();
     await roots.dispose();

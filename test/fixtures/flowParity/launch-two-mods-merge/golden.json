@@ -1,0 +1,271 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [],
+    "launch": {
+      "modsWithFlows": [
+        "a_mod.pack",
+        "b_mod.pack"
+      ],
+      "perMod": [
+        {
+          "mod": "a_mod.pack",
+          "pathUsed": "<TMP>\\mods\\a_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\shared_out.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\a_flow",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\shared_out.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "mod": "b_mod.pack",
+          "pathUsed": "<TMP>\\mods\\b_mod.pack",
+          "hadErrors": false,
+          "createdPackPaths": [
+            "<GAME>\\whmm_flows\\shared_out.pack"
+          ],
+          "replacedPackPaths": [],
+          "notices": [],
+          "outcomes": [
+            {
+              "flowFileName": "whmmflows\\b_flow",
+              "status": "ok",
+              "saves": [
+                {
+                  "outputPath": "<GAME>\\whmm_flows\\shared_out.pack",
+                  "replacedPackPaths": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "finalize": {
+        "createdFlowPacks": [
+          "<GAME>\\whmm_flows\\shared_out.pack",
+          "<GAME>\\whmm_flows\\shared_out.pack"
+        ],
+        "replacedPackPaths": [],
+        "withheldOutputPaths": [],
+        "notices": []
+      },
+      "cache": {
+        "action": "stored",
+        "entry": {
+          "signatureHash": "<signature>",
+          "createdAt": 1796378733000,
+          "modsWithFlows": [
+            {
+              "path": "<TMP>\\mods\\a_mod.pack",
+              "name": "a_mod.pack"
+            },
+            {
+              "path": "<TMP>\\mods\\b_mod.pack",
+              "name": "b_mod.pack"
+            }
+          ],
+          "replacedPackPaths": [],
+          "hasRuntimeNativePatchContributions": false,
+          "createdFlowPackFiles": [
+            {
+              "fileName": "shared_out.pack",
+              "size": 491,
+              "mtimeMs": "<mtime>"
+            }
+          ]
+        },
+        "checks": [
+          {
+            "case": "as stored",
+            "result": {
+              "reusable": true,
+              "packPaths": [
+                "<GAME>\\whmm_flows\\shared_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "size changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "shared_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "mtime changed",
+            "result": {
+              "reusable": false,
+              "reason": "changed since they were cached",
+              "fileNames": [
+                "shared_out.pack"
+              ]
+            }
+          },
+          {
+            "case": "output missing",
+            "result": {
+              "reusable": false,
+              "reason": "missing",
+              "fileNames": [
+                "gone.pack"
+              ]
+            }
+          },
+          {
+            "case": "path in file name",
+            "result": {
+              "reusable": false,
+              "reason": "an output stamp is malformed",
+              "fileNames": [
+                "..\\x.pack"
+              ]
+            }
+          },
+          {
+            "case": "no stamps",
+            "result": {
+              "reusable": false,
+              "reason": "the entry has no output stamps",
+              "fileNames": []
+            }
+          },
+          {
+            "case": "stamping an output that vanished",
+            "result": {
+              "stored": false,
+              "entryKept": false
+            }
+          },
+          {
+            "case": "stamps are repeatable",
+            "result": true
+          }
+        ]
+      },
+      "modList": "mod \"a_mod.pack\";\nmod \"plain_mod.pack\";\nmod \"b_mod.pack\";\nadd_working_directory \"<GAME>\\whmm_flows\";\nmod \"shared_out.pack\";\nmod \"shared_out.pack\";"
+    },
+    "files": [
+      {
+        "path": "game/whmm_flows/shared_out.pack",
+        "change": "added",
+        "size": 491,
+        "sha256": "17206d4946b2821f904ced952c131841e58b999796d964ca42f450d09493912a",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\shared_out_ab3bm6",
+              "size": 209,
+              "sha256": "03dd89df3f9141d86778af8a5c11cb53b00258ef144d8df71b2786cd0e188ea3",
+              "rows": [
+                [
+                  "b_wh_cav_b",
+                  "cavalry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10004
+                ],
+                [
+                  "b_wh_new_e",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10005
+                ],
+                [
+                  "b_wh_Ünit_f",
+                  "ranged",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10006
+                ],
+                [
+                  "b_wh_neg_g",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10007
+                ],
+                [
+                  "b_wh_$&_dollar",
+                  "ranged",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10008
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\shared_out_pk7964",
+              "size": 166,
+              "sha256": "f14a114ddc70cac8da294465b56dc0c8b43fae736e2d772dbedd4dc2d410707c",
+              "rows": [
+                [
+                  "a_wh_inf_a",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10000
+                ],
+                [
+                  "a_wh_cav_b",
+                  "cavalry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10001
+                ],
+                [
+                  "a_wh_rng_c",
+                  "ranged",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10002
+                ],
+                [
+                  "a_wh_inf_d",
+                  "infantry",
+                  0,
+                  0,
+                  0,
+                  0,
+                  10003
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -894,6 +894,14 @@
   },
   "acceptedDifferences": [
     "D-ATOMIC",
+    "D-ENGINE-TEXT",
     "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/bad_formula/error",
+      "prefix": "Invalid formula: Formula evaluation failed: ",
+      "source": "V8 SyntaxError from new Function"
+    }
   ]
 }

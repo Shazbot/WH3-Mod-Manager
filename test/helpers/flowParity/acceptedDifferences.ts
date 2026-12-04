@@ -36,6 +36,13 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "generate-add-columns-counter",
       "generate-rows-counters",
       "generate-rows-schema",
+      "launch-clear-failure",
+      "launch-failed-flow",
+      "launch-overwrite-substitutes",
+      "launch-two-mods-merge",
+      "launch-user-flow-options",
+      "launch-withheld-replacements",
+      "launch-withheld-setaside-failure",
       "native-patch-flow",
       "numeric-adjustment",
       "onnx-standalone",
@@ -53,6 +60,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",
+      "vanilla-index-narrowing-and-targets",
     ],
     comparison: "normalize",
     treatment:
@@ -62,7 +70,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
     id: "D-CLEAR",
     description:
       "A failure to clear `whmm_flows` stops the launch with a launch error. Today it is only logged and the launch continues.",
-    fixtures: [],
+    fixtures: ["launch-clear-failure"],
     comparison: "expect-different",
     treatment:
       "Launch-path fixture (step 2): TS golden records the log-only behaviour; Rust is expected to return a launch error.",
@@ -103,6 +111,21 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "Fixtures with a non-UTF-8 file and with nested XML matches; TS rewrites lossily / corrupts, Rust is expected to skip / fail.",
   },
   {
+    id: "D-ENGINE-TEXT",
+    description:
+      "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust.",
+    fixtures: [
+      "generate-rows-schema",
+      "numeric-adjustment",
+      "save-dump-misc",
+      "text-files-lua-and-text",
+      "text-files-xml-selectors",
+    ],
+    comparison: "normalize",
+    treatment:
+      "The golden keeps today's text. A Rust run must fail or warn at the same place (node success is compared exactly) with a text that starts with the spot's stable prefix, or any non-empty text where the prefix is empty. Spots are listed in each fixture's graph.json `engineText`.",
+  },
+  {
     id: "D-SLIM",
     description:
       "The manual-run result drops `data`, `elseData`, `multiOutputs` and `activeOutputHandles` per node (the renderer reads only success, error, warnings and the totals).",
@@ -121,6 +144,15 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "generate-add-columns-counter",
       "generate-rows-counters",
       "generate-rows-schema",
+      "launch-clear-failure",
+      "launch-failed-flow",
+      "launch-native-patch-failure",
+      "launch-no-flow-mods",
+      "launch-overwrite-substitutes",
+      "launch-two-mods-merge",
+      "launch-user-flow-options",
+      "launch-withheld-replacements",
+      "launch-withheld-setaside-failure",
       "native-patch-flow",
       "numeric-adjustment",
       "onnx-standalone",
@@ -141,6 +173,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",
+      "vanilla-index-narrowing-and-targets",
     ],
     comparison: "normalize",
     treatment:
