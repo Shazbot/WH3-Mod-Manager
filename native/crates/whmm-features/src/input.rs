@@ -9,7 +9,7 @@
 //!   (the duplicate and falsy-value rules of that trie included).
 use std::collections::HashMap;
 
-use whmm_core::db::{parse_loc_rows, parse_table_lenient, CellValue, DbVersion, FieldType, Schema};
+use whmm_core::db::{parse_loc_rows, parse_table_lenient, DbVersion, FieldType, Schema};
 use whmm_core::js::{cmp_utf16, to_fixed};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::vanilla_db_cache::reader::{VanillaDbCache, TypedColumn};
@@ -128,29 +128,9 @@ impl PackTables {
     }
 }
 
-/// `resolveKeyValue` of one parsed cell: integers `toFixed(0)`, floats `toFixed(3)`, strings as they are, everything
-/// else its own text. A present but empty optional string falls through `fields[2] || fields[1] || fields[0]` to the
-/// length cell, `"0"` (the vanilla typed route says `"0"` too).
-pub fn cell_text(cell: &CellValue) -> String {
-    match cell {
-        CellValue::I16(v) => to_fixed(f64::from(*v), 0),
-        CellValue::I32(v) => to_fixed(f64::from(*v), 0),
-        CellValue::I64(v) => to_fixed(*v as f64, 0),
-        CellValue::F32(v) => to_fixed(f64::from(*v), 3),
-        CellValue::F64(v) => to_fixed(*v, 3),
-        CellValue::StringU8(s) => s.clone(),
-        CellValue::OptionalStringU8(None) => String::new(),
-        CellValue::OptionalStringU8(Some(s)) => {
-            if s.is_empty() {
-                "0".to_string()
-            } else {
-                s.clone()
-            }
-        }
-        CellValue::StringU16(units) => String::from_utf16_lossy(units),
-        CellValue::Boolean(v) => v.to_string(),
-    }
-}
+pub use whmm_core::db::cell_view::cell_text;
+#[cfg(test)]
+use whmm_core::db::CellValue;
 
 fn wants<'a>(spec_list: &'a [TableSpec], file_name: &str) -> Option<&'a TableSpec> {
     let rest = file_name.strip_prefix("db\\")?;

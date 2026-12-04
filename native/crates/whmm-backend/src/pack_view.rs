@@ -9,8 +9,8 @@ use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
-use whmm_core::db::{CellValue, DbVersion, FieldType, ParsedTable};
-use whmm_features::input::cell_text;
+use whmm_core::db::{CellValue, DbVersion, ParsedTable};
+pub(crate) use whmm_core::db::cell_view::{resolved_key_value, CellSer, Column, JsText, Resolved};
 use crate::error::CommandError;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -369,12 +369,6 @@ impl TableData {
     }
 }
 
-/// A column of the table as shown: the schema field (`name`, `field_type`, `is_key`).
-pub(crate) struct Column {
-    pub name: String,
-    pub ty: FieldType,
-    pub is_key: bool,
-}
 
 pub(crate) enum Rows {
     Empty,
@@ -392,35 +386,6 @@ pub(crate) struct CellsView {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Serialisation
-
-/// `Serialize` for a JS string that may hold lone surrogates: those become `\udXXX` escapes like `JSON.stringify`.
-pub(crate) struct JsText<'a>(pub &'a [u16]);
-
-impl Serialize for JsText<'_> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        match String::from_utf16(self.0) {
-            Ok(text) => s.serialize_str(&text),
-            Err(_) => {
-                let mut out = String::with_capacity(self.0.len() + 2);
-                out.push('"');
-                for unit in char::decode_utf16(self.0.iter().copied()) {
-                    match unit {
-                        Ok(c) => {
-                            let quoted = serde_json::to_string(&c.to_string()).expect("char");
-                            out.push_str(&quoted[1..quoted.len() - 1]);
-                        }
-                        Err(e) => out.push_str(&format!("\\u{:04x}", e.unpaired_surrogate())),
-                    }
-                }
-                out.push('"');
-                match RawValue::from_string(out) {
-                    Ok(raw) => raw.serialize(s),
-                    Err(e) => Err(serde::ser::Error::custom(e)),
-                }
-            }
-        }
-    }
-}
 
 /// Owned JS UTF-16 text for command results that may contain unpaired surrogates.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -482,138 +447,6 @@ fn js_text_reads_unpaired_surrogates_and_standard_escapes() {
     let decoded: JsTextOwned = serde_json::from_str(original).unwrap();
     assert_eq!(decoded.0, [0x00e9, 0xd800, 10, 92, 0xdc00, 0xd83d, 0xde80]);
     assert!(serde_json::from_str::<JsTextOwned>("null").is_err());
-}
-
-struct TypedVal<'a> {
-    ty: &'static str,
-    val: Val<'a>,
-}
-
-enum Val<'a> {
-    Int(i64),
-    Float(f64),
-    Text(&'a str),
-    Units(&'a [u16]),
-}
-
-impl Serialize for TypedVal<'_> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut map = s.serialize_map(Some(2))?;
-        map.serialize_entry("type", self.ty)?;
-        match &self.val {
-            Val::Int(v) => map.serialize_entry("val", v)?,
-            Val::Float(v) => map.serialize_entry("val", v)?,
-            Val::Text(v) => map.serialize_entry("val", v)?,
-            Val::Units(v) => map.serialize_entry("val", &JsText(v))?,
-        }
-        map.end()
-    }
-}
-
-/// The `Field[]` of one cell, as `parseTypeBuffer` (GUI mode) or `buildStringCellFields` / `buildNumericCellFields`
-/// make it. `raw` is the source buffer and the cell's start in it, when there is one: it holds the string length and
-/// the optional flag exactly as stored.
-struct FieldsSer<'a> {
-    value: &'a CellValue,
-    raw: Option<(&'a [u8], usize)>,
-    tsv_export: bool,
-}
-
-fn float_val<'a>(value: f64, tsv_export: bool) -> Val<'a> {
-    if tsv_export && !value.is_finite() {
-        Val::Text(if value.is_nan() { "NaN".into() } else if value.is_sign_negative() { "-Infinity".into() } else { "Infinity".into() })
-    } else {
-        Val::Float(value)
-    }
-}
-
-impl FieldsSer<'_> {
-    fn u8_length(&self, at: usize, text: &str) -> i64 {
-        match self.raw {
-            Some((buf, _)) => i64::from(u16::from_le_bytes([buf[at], buf[at + 1]])),
-            None => text.len() as i64,
-        }
-    }
-}
-
-impl Serialize for FieldsSer<'_> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let one = |s: S, ty: &'static str, val: Val| -> Result<S::Ok, S::Error> {
-            let mut seq = s.serialize_seq(Some(1))?;
-            seq.serialize_element(&TypedVal { ty, val })?;
-            seq.end()
-        };
-        match self.value {
-            CellValue::Boolean(v) => one(s, "UInt8", Val::Int(i64::from(*v))),
-            CellValue::I16(v) => one(s, "I16", Val::Int(i64::from(*v))),
-            CellValue::I32(v) => one(s, "I32", Val::Int(i64::from(*v))),
-            CellValue::I64(v) => one(s, "I64", Val::Int(*v)),
-            CellValue::F32(v) => one(s, "F32", float_val(f64::from(*v), self.tsv_export)),
-            CellValue::F64(v) => one(s, "F64", float_val(*v, self.tsv_export)),
-            CellValue::StringU16(units) => one(s, "String", Val::Units(units)),
-            CellValue::StringU8(text) => {
-                let length = self.u8_length(self.raw.map_or(0, |(_, at)| at), text);
-                let mut seq = s.serialize_seq(Some(2))?;
-                seq.serialize_element(&TypedVal { ty: "Int16", val: Val::Int(length) })?;
-                seq.serialize_element(&TypedVal { ty: "String", val: Val::Text(text) })?;
-                seq.end()
-            }
-            CellValue::OptionalStringU8(None) => {
-                let flag = self.raw.map_or(0, |(buf, at)| i64::from(buf[at]));
-                one(s, "Int8", Val::Int(flag))
-            }
-            CellValue::OptionalStringU8(Some(text)) => {
-                let length = self.u8_length(self.raw.map_or(0, |(_, at)| at + 1), text);
-                let mut seq = s.serialize_seq(Some(3))?;
-                seq.serialize_element(&TypedVal { ty: "Int8", val: Val::Int(1) })?;
-                seq.serialize_element(&TypedVal { ty: "Int16", val: Val::Int(length) })?;
-                seq.serialize_element(&TypedVal { ty: "String", val: Val::Text(text) })?;
-                seq.end()
-            }
-        }
-    }
-}
-
-/// `resolveKeyValue` of a cell.
-pub(crate) enum Resolved<'a> {
-    Text(String),
-    Units(&'a [u16]),
-}
-
-pub(crate) fn resolved_key_value<'a>(value: &'a CellValue, raw: Option<(&[u8], usize)>) -> Resolved<'a> {
-    match value {
-        CellValue::StringU16(units) => Resolved::Units(units),
-        // A flag above 1 (kept raw by the GUI parse) resolves to the flag itself.
-        CellValue::OptionalStringU8(None) => match raw {
-            Some((buf, at)) if buf[at] > 1 => Resolved::Text(buf[at].to_string()),
-            _ => Resolved::Text(String::new()),
-        },
-        other => Resolved::Text(cell_text(other)),
-    }
-}
-
-struct CellSer<'a> {
-    col: &'a Column,
-    value: &'a CellValue,
-    raw: Option<(&'a [u8], usize)>,
-    tsv_export: bool,
-}
-
-impl Serialize for CellSer<'_> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut map = s.serialize_map(Some(if self.col.is_key { 5 } else { 4 }))?;
-        map.serialize_entry("name", &self.col.name)?;
-        match resolved_key_value(self.value, self.raw) {
-            Resolved::Text(text) => map.serialize_entry("resolvedKeyValue", &text)?,
-            Resolved::Units(units) => map.serialize_entry("resolvedKeyValue", &JsText(units))?,
-        }
-        map.serialize_entry("type", self.col.ty.name())?;
-        map.serialize_entry("fields", &FieldsSer { value: self.value, raw: self.raw, tsv_export: self.tsv_export })?;
-        if self.col.is_key {
-            map.serialize_entry("isKey", &true)?;
-        }
-        map.end()
-    }
 }
 
 impl CellsView {

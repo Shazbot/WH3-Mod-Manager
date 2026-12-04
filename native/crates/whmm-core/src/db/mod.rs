@@ -2,6 +2,7 @@
 //! `loadPackedTable` version selection (`src/automation/tables.ts`) and `src/schema.ts`.
 //!
 //! Every error message equals the TypeScript one. No production caller uses this yet.
+pub mod cell_view;
 mod codec;
 mod json;
 mod lenient;
