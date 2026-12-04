@@ -1,0 +1,279 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 8,
+        "successCount": 7,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "main",
+          "nothing",
+          "clone",
+          "no_plan",
+          "empty_input",
+          "save_clone",
+          "dump_clone"
+        ],
+        "nodes": {
+          "clone": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_clone": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty_input": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "no_plan": {
+            "success": false,
+            "error": "No clone plan configured: pick which referenced tables to clone",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "nothing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_clone": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/deep_clone.tsv",
+        "change": "added",
+        "size": 820,
+        "sha256": "266761819e79d8b5de423efd9a39ac20126ef1be2c309c791514adb77304964a",
+        "text": "unit\tland_unit\tcaste\trecruitment_cost\ttier\nzz_u_inf_a_plain\tzz_u_inf_a_plain\tcloned\t500\t1\nzz_u_inf_a_heavy\tzz_u_inf_a_heavy\tcloned\t500\t1\nzz_u_cav_b_plain\tzz_u_cav_b_plain\tcloned\t900\t2\nzz_u_cav_b_heavy\tzz_u_cav_b_heavy\tcloned\t900\t2\nzz_u_rng_c_plain\tzz_u_rng_c_plain\tcloned\t700\t1\nzz_u_rng_c_heavy\tzz_u_rng_c_heavy\tcloned\t700\t1\nzz_u_inf_a_plain\tinfantry\t100\t20\t5.500\t0\t500\nzz_u_inf_a_heavy\tinfantry\t999\t20\t5.500\t0\t500\nzz_u_cav_b_plain\tcavalry\t200\t35\t9.250\t0\t900\nzz_u_cav_b_heavy\tcavalry\t999\t35\t9.250\t0\t900\nzz_u_rng_c_plain\tranged\t60\t50\t6.700\t1\t700\nzz_u_rng_c_heavy\tranged\t999\t50\t6.700\t1\t700\n1524782188\tzz_u_inf_a_plain\tfirst item\n614903270\tzz_u_inf_a_plain\tsecond item\n2044195324\tzz_u_inf_a_heavy\tfirst item\n218527425\tzz_u_inf_a_heavy\tsecond item\n812637724\tzz_u_cav_b_plain\tother unit\n1404678326\tzz_u_cav_b_heavy\tother unit"
+      },
+      {
+        "path": "game/whmm_flows/deep_clone_out.pack",
+        "change": "added",
+        "size": 1000,
+        "sha256": "04e016b25324317d9fde02eb525582b7aaadb75f749d3dfb64f34e7f05ca7c11",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\faction_set_items_tables\\deep_clone_out_k6p90a",
+              "size": 219,
+              "sha256": "c07eba57aa34eaa3c381519a48f4c7c6e3a159cea8908fb1ffe2ee8f5483264d",
+              "rows": [
+                [
+                  1524782188,
+                  "zz_u_inf_a_plain",
+                  "first item"
+                ],
+                [
+                  614903270,
+                  "zz_u_inf_a_plain",
+                  "second item"
+                ],
+                [
+                  2044195324,
+                  "zz_u_inf_a_heavy",
+                  "first item"
+                ],
+                [
+                  218527425,
+                  "zz_u_inf_a_heavy",
+                  "second item"
+                ],
+                [
+                  812637724,
+                  "zz_u_cav_b_plain",
+                  "other unit"
+                ],
+                [
+                  1404678326,
+                  "zz_u_cav_b_heavy",
+                  "other unit"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\deep_clone_out_b306p6",
+              "size": 277,
+              "sha256": "0d2fa66a61f91b1267ec23fa7d11d0a6f7a4b890cb9ee48b0ca0d2370425cef6",
+              "rows": [
+                [
+                  "zz_u_inf_a_plain",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "zz_u_inf_a_heavy",
+                  "infantry",
+                  999,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "zz_u_cav_b_plain",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "zz_u_cav_b_heavy",
+                  "cavalry",
+                  999,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "zz_u_rng_c_plain",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "zz_u_rng_c_heavy",
+                  "ranged",
+                  999,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\deep_clone_out_bb6avl",
+              "size": 325,
+              "sha256": "0f2149652ae436da6cfd698b06dc9940d02a9a51000097f7864109e97976e4cf",
+              "rows": [
+                [
+                  "zz_u_inf_a_plain",
+                  "zz_u_inf_a_plain",
+                  "cloned",
+                  500,
+                  1
+                ],
+                [
+                  "zz_u_inf_a_heavy",
+                  "zz_u_inf_a_heavy",
+                  "cloned",
+                  500,
+                  1
+                ],
+                [
+                  "zz_u_cav_b_plain",
+                  "zz_u_cav_b_plain",
+                  "cloned",
+                  900,
+                  2
+                ],
+                [
+                  "zz_u_cav_b_heavy",
+                  "zz_u_cav_b_heavy",
+                  "cloned",
+                  900,
+                  2
+                ],
+                [
+                  "zz_u_rng_c_plain",
+                  "zz_u_rng_c_plain",
+                  "cloned",
+                  700,
+                  1
+                ],
+                [
+                  "zz_u_rng_c_heavy",
+                  "zz_u_rng_c_heavy",
+                  "cloned",
+                  700,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

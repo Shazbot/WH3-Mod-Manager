@@ -1,0 +1,708 @@
+{
+  "description": "Conditional Branch (checkbox true/false and radio choices): the pruned branch and everything only it feeds are skipped (E12), a join fed by both branches survives, an else handle and multi-output handles prune too, and a branch node that fails (no option, radio without choices) blocks its children without marking them skipped.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "check",
+          "type": "conditionalbranch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "check",
+            "type": "conditionalbranch",
+            "selectedFlowOptionId": "opt_a",
+            "flowOptionChecked": true,
+            "flowOptionKind": "checkbox",
+            "flowOptionChoiceId": ""
+          }
+        },
+        {
+          "id": "true_child",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "true_child",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "false_child",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "false_child",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "false_grandchild",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "false_grandchild",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "join_both",
+          "type": "combinesametables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "join_both",
+            "type": "combinesametables"
+          }
+        },
+        {
+          "id": "radio",
+          "type": "conditionalbranch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "radio",
+            "type": "conditionalbranch",
+            "selectedFlowOptionId": "opt_radio",
+            "flowOptionKind": "radio",
+            "flowOptionChoiceId": "b"
+          }
+        },
+        {
+          "id": "choice_a",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "choice_a",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "choice_b",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "choice_b",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "no_option",
+          "type": "conditionalbranch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_option",
+            "type": "conditionalbranch",
+            "selectedFlowOptionId": "",
+            "flowOptionKind": "checkbox"
+          }
+        },
+        {
+          "id": "after_no_option",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "after_no_option",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "no_choices",
+          "type": "conditionalbranch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_choices",
+            "type": "conditionalbranch",
+            "selectedFlowOptionId": "opt_empty",
+            "flowOptionKind": "radio",
+            "flowOptionChoiceId": ""
+          }
+        },
+        {
+          "id": "filtered",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "filtered",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "category",
+                "value": "infantry",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "else_only",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "else_only",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "save_true",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_true",
+            "type": "savechanges",
+            "packName": "branch_true",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_false",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_false",
+            "type": "savechanges",
+            "packName": "branch_false",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_both",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_both",
+            "type": "savechanges",
+            "packName": "branch_both",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_a",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_a",
+            "type": "savechanges",
+            "packName": "branch_a",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_b",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_b",
+            "type": "savechanges",
+            "packName": "branch_b",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_else",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_else",
+            "type": "savechanges",
+            "packName": "branch_else",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "land:->check:",
+          "sourceId": "land",
+          "targetId": "check"
+        },
+        {
+          "id": "check:output-true->true_child:",
+          "sourceId": "check",
+          "targetId": "true_child",
+          "sourceHandle": "output-true"
+        },
+        {
+          "id": "check:output-false->false_child:",
+          "sourceId": "check",
+          "targetId": "false_child",
+          "sourceHandle": "output-false"
+        },
+        {
+          "id": "false_child:->false_grandchild:",
+          "sourceId": "false_child",
+          "targetId": "false_grandchild"
+        },
+        {
+          "id": "true_child:->join_both:",
+          "sourceId": "true_child",
+          "targetId": "join_both"
+        },
+        {
+          "id": "false_grandchild:->join_both:",
+          "sourceId": "false_grandchild",
+          "targetId": "join_both"
+        },
+        {
+          "id": "land:->radio:",
+          "sourceId": "land",
+          "targetId": "radio"
+        },
+        {
+          "id": "radio:output-choice-a->choice_a:",
+          "sourceId": "radio",
+          "targetId": "choice_a",
+          "sourceHandle": "output-choice-a"
+        },
+        {
+          "id": "radio:output-choice-b->choice_b:",
+          "sourceId": "radio",
+          "targetId": "choice_b",
+          "sourceHandle": "output-choice-b"
+        },
+        {
+          "id": "land:->no_option:",
+          "sourceId": "land",
+          "targetId": "no_option"
+        },
+        {
+          "id": "no_option:output-true->after_no_option:",
+          "sourceId": "no_option",
+          "targetId": "after_no_option",
+          "sourceHandle": "output-true"
+        },
+        {
+          "id": "land:->no_choices:",
+          "sourceId": "land",
+          "targetId": "no_choices"
+        },
+        {
+          "id": "land:->filtered:",
+          "sourceId": "land",
+          "targetId": "filtered"
+        },
+        {
+          "id": "filtered:else->else_only:",
+          "sourceId": "filtered",
+          "targetId": "else_only",
+          "sourceHandle": "else"
+        },
+        {
+          "id": "true_child:->save_true:",
+          "sourceId": "true_child",
+          "targetId": "save_true"
+        },
+        {
+          "id": "false_grandchild:->save_false:",
+          "sourceId": "false_grandchild",
+          "targetId": "save_false"
+        },
+        {
+          "id": "join_both:->save_both:",
+          "sourceId": "join_both",
+          "targetId": "save_both"
+        },
+        {
+          "id": "choice_a:->save_a:",
+          "sourceId": "choice_a",
+          "targetId": "save_a"
+        },
+        {
+          "id": "choice_b:->save_b:",
+          "sourceId": "choice_b",
+          "targetId": "save_b"
+        },
+        {
+          "id": "else_only:->save_else:",
+          "sourceId": "else_only",
+          "targetId": "save_else"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "conditionalbranch",
+      "removetables",
+      "combinesametables",
+      "filter",
+      "tableselectiondropdown",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E11",
+      "E12",
+      "E15"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

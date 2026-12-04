@@ -1,0 +1,109 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 3,
+        "successCount": 3,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "select",
+          "save"
+        ],
+        "nodes": {
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "select": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/smoke_out.pack",
+        "change": "added",
+        "size": 229,
+        "sha256": "4438e7b0d5bace6b41f65697c23aa64de84578a0c40eac37d6da4a4cbdecd2d0",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\smoke_out_pk7964",
+              "size": 158,
+              "sha256": "fbe9252e880460b0aaddf84a4297a43a8ab13219cfc020727ed3f6e6cc4398e8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

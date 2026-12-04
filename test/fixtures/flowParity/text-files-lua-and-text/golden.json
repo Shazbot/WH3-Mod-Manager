@@ -1,0 +1,378 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 9,
+        "successCount": 9,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "lua",
+          "text",
+          "no_rules",
+          "chained",
+          "save_lua",
+          "save_text",
+          "save_no_rules",
+          "save_chained"
+        ],
+        "nodes": {
+          "chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lua": {
+            "success": true,
+            "warnings": [
+              "Rule targeting 'boot.lua' with selector 'function inside_if' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_lua": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "text": {
+            "success": true,
+            "warnings": [
+              "text\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "text\\other\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "Rule targeting 'missing.txt' with selector 'x' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/text_chained.pack",
+        "change": "added",
+        "size": 232,
+        "sha256": "dbd775b84edc1401433003a512dd392aac2f634bf525c9e385807876b90388a2",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\boot.lua",
+              "size": 183,
+              "sha256": "dde47e2587c53181e9212eef3dcdd07395ad4427b43f1955167905bf0b8e85ea",
+              "text": "-- removed twice\n\n-- before helper\nlocal function helper() return 1 end\nif true then\n  function inside_if() end\nend\nout(\"hello\")\nout(\"after\")\n-- ANCHOR_START\nbetween()\n\n-- ANCHOR_END\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_lua.pack",
+        "change": "added",
+        "size": 226,
+        "sha256": "6ece6a3838db75c93f359cbf954f9956ff06a9a2f42cc8f171c7bbd674b8e185",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\boot.lua",
+              "size": 177,
+              "sha256": "f4d632f83228bfd28b75a8914021820d1526cb8b2e00e167c7c16b66b76ede16",
+              "text": "-- removed\n\n-- before helper\nlocal function helper() return 1 end\nif true then\n  function inside_if() end\nend\nout(\"hello\")\nout(\"after\")\n-- ANCHOR_START\nbetween()\n\n-- ANCHOR_END\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_text.pack",
+        "change": "added",
+        "size": 175,
+        "sha256": "3915e90c8246e5fb784434a6a9cbc36b17bd5ddb0223ffaeff905901a01ee92d",
+        "pack": {
+          "entries": [
+            {
+              "name": "text\\notes.txt",
+              "size": 78,
+              "sha256": "78961b99dac22d02d177f70e7483c52b7603777af5c149ac4d089fd6bdbf3565",
+              "text": "12-foo 34-bar model=<abc_def>$&\nline two 56-foo\ncost price $5! and $& literal\n"
+            },
+            {
+              "name": "text\\other\\notes.txt",
+              "size": 23,
+              "sha256": "8b7db44eb59de21f287224f1e92d018e21d6e5c20e8d35a99bbf57ac78ae3fff",
+              "text": "regex_target elsewhere\n"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 9,
+        "successCount": 9,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "lua",
+          "text",
+          "no_rules",
+          "chained",
+          "save_lua",
+          "save_text",
+          "save_no_rules",
+          "save_chained"
+        ],
+        "nodes": {
+          "chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lua": {
+            "success": true,
+            "warnings": [
+              "Rule targeting 'boot.lua' with selector 'function inside_if' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_lua": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "text": {
+            "success": true,
+            "warnings": [
+              "text\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "text\\other\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "Rule targeting 'missing.txt' with selector 'x' matched nothing",
+              "Rule targeting 'notes.txt' with selector 'no such text' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/text_chained.pack",
+        "change": "added",
+        "size": 232,
+        "sha256": "dbd775b84edc1401433003a512dd392aac2f634bf525c9e385807876b90388a2",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\boot.lua",
+              "size": 183,
+              "sha256": "dde47e2587c53181e9212eef3dcdd07395ad4427b43f1955167905bf0b8e85ea",
+              "text": "-- removed twice\n\n-- before helper\nlocal function helper() return 1 end\nif true then\n  function inside_if() end\nend\nout(\"hello\")\nout(\"after\")\n-- ANCHOR_START\nbetween()\n\n-- ANCHOR_END\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_lua.pack",
+        "change": "added",
+        "size": 226,
+        "sha256": "6ece6a3838db75c93f359cbf954f9956ff06a9a2f42cc8f171c7bbd674b8e185",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\boot.lua",
+              "size": 177,
+              "sha256": "f4d632f83228bfd28b75a8914021820d1526cb8b2e00e167c7c16b66b76ede16",
+              "text": "-- removed\n\n-- before helper\nlocal function helper() return 1 end\nif true then\n  function inside_if() end\nend\nout(\"hello\")\nout(\"after\")\n-- ANCHOR_START\nbetween()\n\n-- ANCHOR_END\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_text.pack",
+        "change": "added",
+        "size": 175,
+        "sha256": "3915e90c8246e5fb784434a6a9cbc36b17bd5ddb0223ffaeff905901a01ee92d",
+        "pack": {
+          "entries": [
+            {
+              "name": "text\\notes.txt",
+              "size": 78,
+              "sha256": "78961b99dac22d02d177f70e7483c52b7603777af5c149ac4d089fd6bdbf3565",
+              "text": "12-foo 34-bar model=<abc_def>$&\nline two 56-foo\ncost price $5! and $& literal\n"
+            },
+            {
+              "name": "text\\other\\notes.txt",
+              "size": 23,
+              "sha256": "8b7db44eb59de21f287224f1e92d018e21d6e5c20e8d35a99bbf57ac78ae3fff",
+              "text": "regex_target elsewhere\n"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,246 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+import { getNativeBinding, getNativeMode } from "../src/native/loader";
+import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
+import { buildAllFixtures } from "./helpers/flowParity/cases";
+import { PINNED_NONDETERMINISM } from "./helpers/flowParity/determinism";
+import { RustEngineMarkerError, runFlowEngine } from "./helpers/flowParity/engine";
+import {
+  buildRustObservation,
+  findMismatch,
+  fixtureFiles,
+  hashFixtureFolder,
+  isWritingGoldens,
+  listFixtureNames,
+  manifestOf,
+  readFixtureFromDisk,
+  readManifest,
+  writeFixtureFolder,
+  type FlowGolden,
+} from "./helpers/flowParity/fixtures";
+import {
+  RUST_FLOW_ENGINE_UNAVAILABLE,
+  type FlowParityFixture,
+  type FlowParityObservation,
+  type RustFlowCommands,
+} from "./helpers/flowParity/types";
+
+vi.mock("../src/native/zstd", () => ({
+  decompress: vi.fn(async (input: Uint8Array) => input),
+}));
+vi.mock("electron-is-dev", () => ({
+  default: false,
+}));
+
+/**
+ * Fixtures the Rust engine already covers completely (every node type of the fixture). Empty until S7-1; S7-1 to S7-6
+ * add a name here as soon as Rust runs that fixture, which takes it off the skip-list below.
+ */
+const RUST_COVERED_FIXTURES: readonly string[] = [];
+
+const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
+
+const fixtureNames = listFixtureNames();
+
+/**
+ * The single skip-list: fixtures whose Rust run is still expected to fail with "rust flow engine not available yet
+ * (S7-1)". Everything not in `RUST_COVERED_FIXTURES` is on it, so adding a fixture to the covered list shrinks it.
+ * A covered fixture must pass with the Rust engine, and a response without `engine: "rust"` fails it (no silent
+ * routing to the TS executor).
+ */
+const RUST_NOT_YET: ReadonlySet<string> = new Set(fixtureNames.filter((name) => !RUST_COVERED_FIXTURES.includes(name)));
+
+describe.skipIf(!isWritingGoldens())("flow parity: writing goldens (WHMM_WRITE_FLOW_GOLDENS=1)", () => {
+  it("regenerates every fixture file, golden and the manifest", async () => {
+    const fixtures = await buildAllFixtures();
+    const observations = new Map<string, FlowParityObservation>();
+    for (const fixture of fixtures) observations.set(fixture.name, await runFlowEngine("ts", fixture));
+    const files: Record<string, Buffer> = {};
+    for (const fixture of fixtures) {
+      const golden: FlowGolden = { engine: "ts", observation: observations.get(fixture.name)! };
+      const rustObservation = buildRustObservation(fixture, observations);
+      if (rustObservation) golden.rustObservation = rustObservation;
+      Object.assign(files, fixtureFiles(fixture, golden));
+    }
+    writeFixtureFolder(files);
+    expect(Object.keys(files).length).toBeGreaterThan(fixtures.length);
+  }, 300_000);
+});
+
+describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
+  it("has fixtures committed (run with WHMM_WRITE_FLOW_GOLDENS=1 to create them)", () => {
+    expect(fixtureNames.length).toBeGreaterThan(0);
+  });
+
+  it("matches the manifest: every file's SHA-256, no file missing and none extra", () => {
+    const manifest = readManifest();
+    expect(manifest, "test/fixtures/flowParity/manifest.json is missing").toBeDefined();
+    expect(hashFixtureFolder()).toEqual(manifest);
+  });
+
+  it("is what the case definitions generate (graph.json and input packs)", async () => {
+    const disk = hashFixtureFolder();
+    const built = await buildAllFixtures();
+    expect(built.map((fixture) => fixture.name).sort()).toEqual(fixtureNames);
+    for (const fixture of built) {
+      const expected = manifestOf(fixtureFiles(fixture));
+      for (const [relative, hash] of Object.entries(expected)) {
+        expect(disk[relative], `${relative} differs from its case definition; regenerate on purpose`).toBe(hash);
+      }
+    }
+  });
+
+  describe.each(fixtureNames)("%s", (name) => {
+    it("TS engine reproduces the golden", async () => {
+      const { fixture, golden } = readFixtureFromDisk(name);
+      expect(golden, `${name}/golden.json is missing`).toBeDefined();
+      const observation = await runFlowEngine("ts", fixture);
+      expect(observation).toEqual(golden!.observation);
+    });
+
+    it.skipIf(!isAddonOn())("Rust engine (addon on)", async () => {
+      const { fixture, golden } = readFixtureFromDisk(name);
+      if (RUST_NOT_YET.has(name)) {
+        await expect(runFlowEngine("rust", fixture)).rejects.toThrow(RUST_FLOW_ENGINE_UNAVAILABLE);
+        return;
+      }
+      const observation = await runFlowEngine("rust", fixture);
+      const expected = golden!.rustObservation ?? golden!.observation;
+      expect(findMismatch(observation, expected)).toBeUndefined();
+    });
+  });
+
+  it("is deterministic: running a fixture twice gives the same observation", async () => {
+    for (const name of ["generate-rows-counters", "numeric-adjustment", "deep-clone", "save-dump-misc"]) {
+      const { fixture } = readFixtureFromDisk(name);
+      expect(await runFlowEngine("ts", fixture), name).toEqual(await runFlowEngine("ts", fixture));
+    }
+  });
+});
+
+describe("flow parity harness contract", () => {
+  const sample = (): FlowParityFixture => ({
+    name: "contract",
+    input: {
+      description: "contract",
+      context: "manual",
+      environment: { modPacks: [], schemas: {} },
+      runs: [{ nodes: [], connections: [] }],
+      coverage: { nodes: [] },
+    },
+    files: {},
+  });
+
+  it("fails a Rust run whose response does not carry engine: rust", async () => {
+    const withoutMarker = {
+      flows_execute_graph: async () => ({ runs: [] }),
+    } as unknown as RustFlowCommands;
+    await expect(runFlowEngine("rust", sample(), { rustCommands: withoutMarker })).rejects.toBeInstanceOf(
+      RustEngineMarkerError,
+    );
+  });
+
+  it("hands the Rust command the whole environment and the pinned determinism", async () => {
+    let seen: Parameters<RustFlowCommands["flows_execute_graph"]>[0] | undefined;
+    const commands: RustFlowCommands = {
+      flows_execute_graph: async (request) => {
+        seen = request;
+        return { engine: "rust", runs: [] };
+      },
+    };
+    await runFlowEngine("rust", sample(), { rustCommands: commands });
+    expect(seen?.context).toBe("manual");
+    expect(seen?.deterministic).toEqual({ nowIso: "2026-12-04T10:05:33.000Z", randomSeed: 0x5eed, timeZone: "UTC" });
+    expect(seen?.appData.currentGame).toBe("wh3");
+    expect(seen?.runs).toHaveLength(1);
+    expect(seen?.runs[0].freshContext).toBe(true);
+  });
+
+  it("matches expected values, with <any> accepting any present value", () => {
+    expect(findMismatch({ a: 1, b: ["x", { c: 2 }] }, { a: 1, b: ["x", { c: 2 }] })).toBeUndefined();
+    expect(findMismatch({ a: 1, e: "text" }, { a: 1, e: "<any>" })).toBeUndefined();
+    expect(findMismatch({ a: 1 }, { a: 1, e: "<any>" })).toBe("$.e");
+    expect(findMismatch({ a: 1, b: [1, 2] }, { a: 1, b: [1] })).toBe("$.b");
+    expect(findMismatch({ a: 2 }, { a: 1 })).toBe("$.a");
+  });
+
+  it("lists every pinned random or time spot", () => {
+    expect(PINNED_NONDETERMINISM.length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
+  const executorSource = readFileSync(path.resolve(__dirname, "../src/nodeExecutor.ts"), "utf8");
+  const nodeTypesInSwitch = (): string[] => {
+    const start = executorSource.indexOf("const executeNodeActionInScope = async");
+    const end = executorSource.indexOf("default:", start);
+    const body = executorSource.slice(start, end);
+    return [...new Set([...body.matchAll(/case "([a-z]+)":/g)].map((match) => match[1]))].sort();
+  };
+
+  it("finds the 47 node types in the executeNodeActionInScope switch", () => {
+    expect(nodeTypesInSwitch()).toHaveLength(47);
+  });
+
+  it("has a fixture that runs every node type (a result exists for at least one node of each type)", () => {
+    const executedTypes = new Set<string>();
+    for (const name of fixtureNames) {
+      const { fixture, golden } = readFixtureFromDisk(name);
+      golden!.observation.runs.forEach((runResult, runIndex) => {
+        const typeById = new Map(fixture.input.runs[runIndex].nodes.map((graphNode) => [graphNode.id, graphNode.type]));
+        for (const id of Object.keys(runResult.nodes)) executedTypes.add(typeById.get(id) as string);
+      });
+    }
+    expect(nodeTypesInSwitch().filter((type) => !executedTypes.has(type))).toEqual([]);
+  });
+
+  it("declares coverage only for node types its graphs contain", () => {
+    for (const name of fixtureNames) {
+      const { fixture } = readFixtureFromDisk(name);
+      const used = new Set<string>(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
+      expect(
+        fixture.input.coverage.nodes.filter((type) => !used.has(type)),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("covers every executor rule E1 to E17 of the audit", () => {
+    const declared = new Set<string>();
+    for (const name of fixtureNames) {
+      for (const rule of readFixtureFromDisk(name).fixture.input.coverage.rules ?? []) declared.add(rule);
+    }
+    const expected = Array.from({ length: 17 }, (_unused, index) => `E${index + 1}`);
+    expect(expected.filter((rule) => !declared.has(rule))).toEqual([]);
+  });
+
+  it("registers every accepted difference with the fixtures that list it, and every fixture id exists", () => {
+    const byId = new Map<string, string[]>(acceptedDifferences.map((difference) => [difference.id, []]));
+    for (const name of fixtureNames) {
+      const { fixture } = readFixtureFromDisk(name);
+      const ids = new Set([
+        ...(fixture.input.acceptedDifferences ?? []),
+        ...(fixture.input.rustExpected?.differences ?? []),
+      ]);
+      for (const id of ids) {
+        expect(byId.has(id), `${name} lists unknown difference ${id}`).toBe(true);
+        byId.get(id)!.push(name);
+      }
+    }
+    const registered = Object.fromEntries(
+      acceptedDifferences.map((difference) => [difference.id, difference.fixtures]),
+    );
+    const actual = Object.fromEntries([...byId].map(([id, names]) => [id, names.sort()]));
+    expect(actual).toEqual(registered);
+  });
+
+  it("gives every expect-different fixture a Rust expectation in its golden", () => {
+    for (const name of fixtureNames) {
+      const { fixture, golden } = readFixtureFromDisk(name);
+      if (fixture.input.rustExpected) expect(golden!.rustObservation, name).toBeDefined();
+      else expect(golden!.rustObservation, name).toBeUndefined();
+    }
+  });
+});

@@ -1,0 +1,299 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 18,
+        "successCount": 16,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "tsv_packs",
+          "schema",
+          "tsv_schema",
+          "land",
+          "counter",
+          "counter_empty",
+          "bad_rows",
+          "rows",
+          "tsv",
+          "tsv_missing",
+          "addcol",
+          "dump_counter",
+          "save_counter",
+          "dump_rows",
+          "save_rows",
+          "dump_tsv",
+          "dump_addcol"
+        ],
+        "nodes": {
+          "addcol": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_rows": {
+            "success": false,
+            "error": "Invalid input: Expected CustomSchema data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "counter_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_addcol": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_counter": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_tsv": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_counter": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_missing": {
+            "success": false,
+            "error": "TSV file \"absent.tsv\" not found in any enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tsv_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/addcol.tsv",
+        "change": "added",
+        "size": 403,
+        "sha256": "34431a2752f844ffb6a5fd460c05b87769e50bd3fd3a5e126badeb1f331c8648",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\tcategory_tag\tkey_clean\nwh_new_inf_a\tinfantry\t105\t20\t5.500\t0\t500\ttag:infantry\twh_new_inf-a\nwh_new_inf_d\tinfantry\t125\t25\t0.100\t0\t600\ttag:infantry\twh_new_inf-d\nwh_new_cav_b\tcavalry\t250\t40\t9.250\t0\t950\ttag:cavalry\twh_new_cav-b\nwh_new_new_e\tinfantry\t85\t10\t4.000\t0\t300\ttag:infantry\twh_new_new-e\nwh_new_neg_g\tinfantry\t0\t-3\t-2.500\t0\t0\ttag:infantry\twh_new_neg-g"
+      },
+      {
+        "path": "game/counter.tsv",
+        "change": "added",
+        "size": 43,
+        "sha256": "5e3a532727e77fe4d2b5f390e38f60c62bb58891ff651cc17c0c40064a4e9939",
+        "text": "used_cost\n500\n900\n700\n600\n950\n300\n450\n0\n350"
+      },
+      {
+        "path": "game/rows.tsv",
+        "change": "added",
+        "size": 38,
+        "sha256": "96098c7fe6100fc24d7fabf080c62076dc590cb5f1ea6395a97d108b648895b7",
+        "text": "effect_key\tvalue\nbonus_a\t10\nbonus_b\t-3"
+      },
+      {
+        "path": "game/tsv.tsv",
+        "change": "added",
+        "size": 35,
+        "sha256": "cf782553f78cbaa199291ec7e5858295da8ac2b8fa3d7c3b38f0e7869d707424",
+        "text": "key\tvalue\nalpha\t1\r\nbeta\t2\r\ngamma\t3\r"
+      },
+      {
+        "path": "game/whmm_flows/counter_out.pack",
+        "change": "added",
+        "size": 123,
+        "sha256": "cdf77a25b206bd3117d21db7391df23ba35f13d793eb06f05fad1ca4ceb77866",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\_counter_land_units_tables\\counter_out_pk7964",
+              "size": 41,
+              "sha256": "b7f66df9248d7e9e164f9799afd2ab5fd703cc7d4bbd99aafc1b98da18401835",
+              "decodeError": "no schema version 0 for _counter_land_units_tables"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/custom_rows.pack",
+        "change": "added",
+        "size": 93,
+        "sha256": "dbbf1b9a4fc0ec40a42be3e2097b6bad2f7794239cd0dcac73c45994537ccbb1",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\contet_effects\\custom_rows_ab3bm6",
+              "size": 23,
+              "sha256": "8311d6433ca1a8688a843199c31931022f2ef3c9e92f61a05c66544f55cdc3a8",
+              "decodeError": "no schema version 0 for contet_effects"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,539 @@
+{
+  "description": "Edit Text File on a file that is not valid UTF-8 (decoded lossily and rewritten with U+FFFD today; Rust skips it with a warning: D-B21) and nested XML matches that overlap (corrupt output today; Rust reports an error: D-B21). A BOM and CRLF file edited by text rules keeps both.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "lossy",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lossy",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "lossy",
+                "targetMatch": "name",
+                "target": "latin1.txt",
+                "mode": "text",
+                "selector": "au lait",
+                "operation": "replace",
+                "value": "noir"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "overlap",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "overlap",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "overlap",
+                "targetMatch": "name",
+                "target": "overlap.xml",
+                "mode": "xml",
+                "selector": "a",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "bom",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bom",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "bom",
+                "targetMatch": "name",
+                "target": "bom_crlf.txt",
+                "mode": "text",
+                "selector": "two",
+                "operation": "replace",
+                "value": "three"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "save_lossy",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_lossy",
+            "type": "savechanges",
+            "packName": "lossy_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_overlap",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_overlap",
+            "type": "savechanges",
+            "packName": "overlap_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bom",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bom",
+            "type": "savechanges",
+            "packName": "bom_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->lossy:",
+          "sourceId": "packs",
+          "targetId": "lossy"
+        },
+        {
+          "id": "packs:->overlap:",
+          "sourceId": "packs",
+          "targetId": "overlap"
+        },
+        {
+          "id": "packs:->bom:",
+          "sourceId": "packs",
+          "targetId": "bom"
+        },
+        {
+          "id": "lossy:->save_lossy:",
+          "sourceId": "lossy",
+          "targetId": "save_lossy"
+        },
+        {
+          "id": "overlap:->save_overlap:",
+          "sourceId": "overlap",
+          "targetId": "save_overlap"
+        },
+        {
+          "id": "bom:->save_bom:",
+          "sourceId": "bom",
+          "targetId": "save_bom"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ],
+    "bugs": [
+      "B21"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-B21",
+    "D-SLIM"
+  ],
+  "rustExpected": {
+    "differences": [
+      "D-B21"
+    ],
+    "note": "The non-UTF-8 file is skipped with a warning, so its output pack is empty of it; nested XML matches fail the node instead of corrupting the file.",
+    "edits": [
+      {
+        "op": "set",
+        "path": "runs/0/nodes/lossy/warnings",
+        "value": [
+          "<any>"
+        ]
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/lossy/taint",
+        "value": "<any>"
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/save_lossy/taint",
+        "value": "<any>"
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/overlap",
+        "value": {
+          "success": false,
+          "error": "<any>",
+          "taint": "<any>"
+        }
+      },
+      {
+        "op": "delete",
+        "path": "runs/0/nodes/save_overlap"
+      },
+      {
+        "op": "set",
+        "path": "runs/0/success",
+        "value": false
+      },
+      {
+        "op": "set",
+        "path": "runs/0/totalExecuted",
+        "value": 6
+      },
+      {
+        "op": "set",
+        "path": "runs/0/successCount",
+        "value": 5
+      },
+      {
+        "op": "set",
+        "path": "runs/0/failureCount",
+        "value": 1
+      },
+      {
+        "op": "set",
+        "path": "runs/0/executionOrder",
+        "value": [
+          "packs",
+          "lossy",
+          "overlap",
+          "bom",
+          "save_lossy",
+          "save_bom"
+        ]
+      },
+      {
+        "op": "deleteWhere",
+        "path": "files",
+        "where": {
+          "path": "game/whmm_flows/lossy_out.pack"
+        }
+      },
+      {
+        "op": "deleteWhere",
+        "path": "files",
+        "where": {
+          "path": "game/whmm_flows/overlap_out.pack"
+        }
+      }
+    ]
+  }
+}

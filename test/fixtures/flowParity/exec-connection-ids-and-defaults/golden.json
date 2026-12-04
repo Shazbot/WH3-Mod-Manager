@@ -1,0 +1,197 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 10,
+        "successCount": 9,
+        "failureCount": 1,
+        "skippedNodeIds": [
+          "when_true"
+        ],
+        "executionOrder": [
+          "packs",
+          "all",
+          "main",
+          "ref",
+          "branch",
+          "groups",
+          "when_false",
+          "text",
+          "save_false",
+          "save_text"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "branch": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "groups": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_false": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "when_false": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/defaults_false.pack",
+        "change": "added",
+        "size": 212,
+        "sha256": "086dfac5b5fd455883b366ba8856201f19df551e45b9f78726bee576c4ff1339",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\defaults_false_pk7964",
+              "size": 136,
+              "sha256": "e01b32c802dc96650980fa1b492aeb2351c74b266264128fe418e004486bd1d5",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a",
+                  "melee_infantry",
+                  500,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b",
+                  "cavalry",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "ranged_infantry",
+                  700,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/defaults_text.pack",
+        "change": "added",
+        "size": 123,
+        "sha256": "98dfc5f033f3fae777fd5fb3d5c445631cfe1bb045ebc36f6f3a346629da5a77",
+        "pack": {
+          "entries": [
+            {
+              "name": "output_041226_100533.txt",
+              "size": 65,
+              "sha256": "d584e0769fd27102de6693bd3b0eab8b8d6ce4f5d4b0a2c4d2869f743a5c9006",
+              "text": "melee_infantry: u_inf_a\ncavalry: u_cav_b\nranged_infantry: u_rng_c"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

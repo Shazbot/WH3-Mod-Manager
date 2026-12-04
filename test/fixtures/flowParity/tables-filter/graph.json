@@ -1,0 +1,870 @@
+{
+  "description": "Filter: full, partial and regex matching, NOT, AND/OR folded left to right, multi-line values, case-insensitive non-ASCII keys, an invalid regex, a missing column, the else handle, and an inactive filter row. Multi-Filter with two splits and a no-match split.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "by_category",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "by_category",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "category",
+                "value": "infantry",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "left_fold",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "left_fold",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "category",
+                "value": "infantry",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              },
+              {
+                "column": "cost",
+                "value": "900",
+                "operator": "OR",
+                "not": false,
+                "matchMode": "full"
+              },
+              {
+                "column": "key",
+                "value": "inf_a",
+                "operator": "AND",
+                "not": true,
+                "matchMode": "partial"
+              }
+            ]
+          }
+        },
+        {
+          "id": "partial_unicode",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "partial_unicode",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "key",
+                "value": "üNIT",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "partial"
+              }
+            ]
+          }
+        },
+        {
+          "id": "regex",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "regex",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "key",
+                "value": "^wh_(cav|rng)_",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "regex"
+              }
+            ]
+          }
+        },
+        {
+          "id": "bad_regex",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bad_regex",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "key",
+                "value": "(unclosed",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "regex"
+              }
+            ]
+          }
+        },
+        {
+          "id": "multi_value",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "multi_value",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "category",
+                "value": "cavalry\nranged",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "missing_column",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "missing_column",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "no_such_column",
+                "value": "x",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              },
+              {
+                "column": "cost",
+                "value": "300",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "inactive",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "inactive",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "category",
+                "value": "  ",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "else_cols",
+          "type": "columnselection",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "else_cols",
+            "type": "columnselection",
+            "textValue": "cost"
+          }
+        },
+        {
+          "id": "multi",
+          "type": "multifilter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "multi",
+            "type": "multifilter",
+            "selectedColumn": "category",
+            "splitValues": [
+              {
+                "id": "split_inf",
+                "value": "infantry",
+                "enabled": true
+              },
+              {
+                "id": "split_cav",
+                "value": "cavalry",
+                "enabled": true
+              },
+              {
+                "id": "split_none",
+                "value": "siege",
+                "enabled": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "inf_cols",
+          "type": "columnselection",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "inf_cols",
+            "type": "columnselection",
+            "textValue": "hit_points"
+          }
+        },
+        {
+          "id": "cav_cols",
+          "type": "columnselection",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "cav_cols",
+            "type": "columnselection",
+            "textValue": "hit_points"
+          }
+        },
+        {
+          "id": "save_by_category",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_by_category",
+            "type": "savechanges",
+            "packName": "f_by_category",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_left_fold",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_left_fold",
+            "type": "savechanges",
+            "packName": "f_left_fold",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_partial_unicode",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_partial_unicode",
+            "type": "savechanges",
+            "packName": "f_partial_unicode",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_regex",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_regex",
+            "type": "savechanges",
+            "packName": "f_regex",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bad_regex",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bad_regex",
+            "type": "savechanges",
+            "packName": "f_bad_regex",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_multi_value",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_multi_value",
+            "type": "savechanges",
+            "packName": "f_multi_value",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_missing_column",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_missing_column",
+            "type": "savechanges",
+            "packName": "f_missing_column",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_inactive",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_inactive",
+            "type": "savechanges",
+            "packName": "f_inactive",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_else",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_else",
+            "type": "savechanges",
+            "packName": "f_else",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_split_inf",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_split_inf",
+            "type": "savechanges",
+            "packName": "f_split_inf",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_split_cav",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_split_cav",
+            "type": "savechanges",
+            "packName": "f_split_cav",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "land:->by_category:",
+          "sourceId": "land",
+          "targetId": "by_category"
+        },
+        {
+          "id": "land:->left_fold:",
+          "sourceId": "land",
+          "targetId": "left_fold"
+        },
+        {
+          "id": "land:->partial_unicode:",
+          "sourceId": "land",
+          "targetId": "partial_unicode"
+        },
+        {
+          "id": "land:->regex:",
+          "sourceId": "land",
+          "targetId": "regex"
+        },
+        {
+          "id": "land:->bad_regex:",
+          "sourceId": "land",
+          "targetId": "bad_regex"
+        },
+        {
+          "id": "land:->multi_value:",
+          "sourceId": "land",
+          "targetId": "multi_value"
+        },
+        {
+          "id": "land:->missing_column:",
+          "sourceId": "land",
+          "targetId": "missing_column"
+        },
+        {
+          "id": "land:->inactive:",
+          "sourceId": "land",
+          "targetId": "inactive"
+        },
+        {
+          "id": "by_category:else->else_cols:",
+          "sourceId": "by_category",
+          "targetId": "else_cols",
+          "sourceHandle": "else"
+        },
+        {
+          "id": "land:->multi:",
+          "sourceId": "land",
+          "targetId": "multi"
+        },
+        {
+          "id": "multi:split_inf->inf_cols:",
+          "sourceId": "multi",
+          "targetId": "inf_cols",
+          "sourceHandle": "split_inf"
+        },
+        {
+          "id": "multi:split_cav->cav_cols:",
+          "sourceId": "multi",
+          "targetId": "cav_cols",
+          "sourceHandle": "split_cav"
+        },
+        {
+          "id": "by_category:->save_by_category:",
+          "sourceId": "by_category",
+          "targetId": "save_by_category"
+        },
+        {
+          "id": "left_fold:->save_left_fold:",
+          "sourceId": "left_fold",
+          "targetId": "save_left_fold"
+        },
+        {
+          "id": "partial_unicode:->save_partial_unicode:",
+          "sourceId": "partial_unicode",
+          "targetId": "save_partial_unicode"
+        },
+        {
+          "id": "regex:->save_regex:",
+          "sourceId": "regex",
+          "targetId": "save_regex"
+        },
+        {
+          "id": "bad_regex:->save_bad_regex:",
+          "sourceId": "bad_regex",
+          "targetId": "save_bad_regex"
+        },
+        {
+          "id": "multi_value:->save_multi_value:",
+          "sourceId": "multi_value",
+          "targetId": "save_multi_value"
+        },
+        {
+          "id": "missing_column:->save_missing_column:",
+          "sourceId": "missing_column",
+          "targetId": "save_missing_column"
+        },
+        {
+          "id": "inactive:->save_inactive:",
+          "sourceId": "inactive",
+          "targetId": "save_inactive"
+        },
+        {
+          "id": "by_category:else->save_else:",
+          "sourceId": "by_category",
+          "targetId": "save_else",
+          "sourceHandle": "else"
+        },
+        {
+          "id": "multi:split_inf->save_split_inf:",
+          "sourceId": "multi",
+          "targetId": "save_split_inf",
+          "sourceHandle": "split_inf"
+        },
+        {
+          "id": "multi:split_cav->save_split_cav:",
+          "sourceId": "multi",
+          "targetId": "save_split_cav",
+          "sourceHandle": "split_cav"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "filter",
+      "multifilter",
+      "columnselection",
+      "tableselectiondropdown",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10",
+      "E11"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

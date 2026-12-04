@@ -1,0 +1,211 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 13,
+        "successCount": 11,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "schema",
+          "schema_from_template",
+          "schema_duplicate",
+          "rows",
+          "rows_empty",
+          "patch_bad_path",
+          "patch_from_template",
+          "rows_duplicate",
+          "patch",
+          "patch_empty",
+          "save_patch_template",
+          "patch_duplicate",
+          "save_patch"
+        ],
+        "nodes": {
+          "patch": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_bad_path": {
+            "success": false,
+            "error": "Native Patch templates must be under whmm_patch_templates/ and end in .wh3patchtemplate.json",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_duplicate": {
+            "success": false,
+            "error": "Native Patch input socket 'input-table:mappings' has more than one incoming connection",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "<unverified input>",
+                    "reason": "the provenance of this data is unknown",
+                    "unverified": true
+                  }
+                ]
+              }
+            }
+          },
+          "patch_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_from_template": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_duplicate": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_patch": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_patch_template": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_duplicate": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_from_template": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/native_patch_out.pack",
+        "change": "added",
+        "size": 3343,
+        "sha256": "533f4b5e7b970555a91aa67908ebd6572fb22e01ad0dc22fb911558647851537",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/b46670c774accab5ec985b3f709703156d0901c1e97352d7bb6f5f01b9b62541.wh3patchcontrib.json",
+              "size": 3196,
+              "sha256": "97dc9ece7286e187aca38657da39389d244f5159769015b0ca131dcd9ffbec4f"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/native_patch_template_out.pack",
+        "change": "added",
+        "size": 3320,
+        "sha256": "98fb1d14fb4e429d55b4699084f7b1b443cbd981923769a03a41d227df98c5d2",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/4b263c3754db9cb82ae0454243dcba9926d7c332e229637ed5d6c5b463153238.wh3patchcontrib.json",
+              "size": 3173,
+              "sha256": "25d64add2845f2c2a4eb15caffcdd5bbe121702bbe60ea7c741f759e28c2a477"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

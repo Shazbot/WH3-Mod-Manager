@@ -1,0 +1,873 @@
+{
+  "description": "Edit XML File: set attributes (new, existing, escaped value), edit attributes (substring replace, regex with $<name> and $2, formula), replace element, hierarchy included or ignored, chaining on a previous output, BOM and CRLF, and the errors (no match, several matches, bad input, missing file, no path).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "xml_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "xml_mod.pack"
+          }
+        },
+        {
+          "id": "set_attributes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "set_attributes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "close",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e1",
+                "name": "dock_offset",
+                "newValue": "5,6"
+              },
+              {
+                "id": "e2",
+                "name": "added",
+                "newValue": "say \"hi\" & <go>\n"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "edit_attributes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "edit_attributes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "close",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "a1",
+                "name": "label",
+                "operation": "replace",
+                "match": "Close",
+                "newValue": "Shut"
+              },
+              {
+                "id": "a2",
+                "name": "code",
+                "operation": "regexReplace",
+                "match": "(?<prefix>foo)-(\\d+)",
+                "newValue": "$<prefix>-$2-$2"
+              },
+              {
+                "id": "a3",
+                "name": "count",
+                "operation": "formula",
+                "newValue": "x * 2 + 1"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "replace_element",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "replace_element",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "open",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<LayoutEngine kind=\"x\">replacement</LayoutEngine>"
+          }
+        },
+        {
+          "id": "hierarchy_included",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "hierarchy_included",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": false,
+            "locatorSteps": [
+              {
+                "id": "step_hierarchy",
+                "elementName": "hierarchy",
+                "attributes": []
+              },
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "h1",
+                "name": "x",
+                "newValue": "2"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "bom_crlf",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bom_crlf",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/bom_crlf.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "name": "name",
+                    "value": "a",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "b1",
+                "name": "name",
+                "newValue": "b"
+              },
+              {
+                "id": "b2",
+                "name": "extra",
+                "newValue": "1"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "chained",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "chained",
+            "type": "editxmlfile",
+            "targetMode": "input",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "open",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "c1",
+                "name": "second_pass",
+                "newValue": "yes"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "no_match",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_match",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_missing",
+                "elementName": "missing",
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "n1",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "several",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "several",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/many.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_item",
+                "elementName": "item",
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "s1",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "missing_file",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "missing_file",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "ui/layout/absent.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "close",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "no_path",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_path",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "filePath": "",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "close",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "input_without_table",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "input_without_table",
+            "type": "editxmlfile",
+            "targetMode": "input",
+            "filePath": "ui/layout/hud.xml",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "step_button",
+                "elementName": "button",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "close",
+                    "id": "a0"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [],
+            "replacementXml": ""
+          }
+        },
+        {
+          "id": "save_set",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set",
+            "type": "savechanges",
+            "packName": "xml_set",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_edit",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_edit",
+            "type": "savechanges",
+            "packName": "xml_edit",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_replace",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_replace",
+            "type": "savechanges",
+            "packName": "xml_replace",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_hierarchy",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_hierarchy",
+            "type": "savechanges",
+            "packName": "xml_hierarchy",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bom",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bom",
+            "type": "savechanges",
+            "packName": "xml_bom",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_chained",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_chained",
+            "type": "savechanges",
+            "packName": "xml_chained",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->set_attributes:",
+          "sourceId": "packs",
+          "targetId": "set_attributes"
+        },
+        {
+          "id": "packs:->edit_attributes:",
+          "sourceId": "packs",
+          "targetId": "edit_attributes"
+        },
+        {
+          "id": "packs:->replace_element:",
+          "sourceId": "packs",
+          "targetId": "replace_element"
+        },
+        {
+          "id": "packs:->hierarchy_included:",
+          "sourceId": "packs",
+          "targetId": "hierarchy_included"
+        },
+        {
+          "id": "packs:->bom_crlf:",
+          "sourceId": "packs",
+          "targetId": "bom_crlf"
+        },
+        {
+          "id": "set_attributes:->chained:",
+          "sourceId": "set_attributes",
+          "targetId": "chained"
+        },
+        {
+          "id": "packs:->no_match:",
+          "sourceId": "packs",
+          "targetId": "no_match"
+        },
+        {
+          "id": "packs:->several:",
+          "sourceId": "packs",
+          "targetId": "several"
+        },
+        {
+          "id": "packs:->missing_file:",
+          "sourceId": "packs",
+          "targetId": "missing_file"
+        },
+        {
+          "id": "packs:->no_path:",
+          "sourceId": "packs",
+          "targetId": "no_path"
+        },
+        {
+          "id": "packs:->input_without_table:",
+          "sourceId": "packs",
+          "targetId": "input_without_table"
+        },
+        {
+          "id": "set_attributes:->save_set:",
+          "sourceId": "set_attributes",
+          "targetId": "save_set"
+        },
+        {
+          "id": "edit_attributes:->save_edit:",
+          "sourceId": "edit_attributes",
+          "targetId": "save_edit"
+        },
+        {
+          "id": "replace_element:->save_replace:",
+          "sourceId": "replace_element",
+          "targetId": "save_replace"
+        },
+        {
+          "id": "hierarchy_included:->save_hierarchy:",
+          "sourceId": "hierarchy_included",
+          "targetId": "save_hierarchy"
+        },
+        {
+          "id": "bom_crlf:->save_bom:",
+          "sourceId": "bom_crlf",
+          "targetId": "save_bom"
+        },
+        {
+          "id": "chained:->save_chained:",
+          "sourceId": "chained",
+          "targetId": "save_chained"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "editxmlfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

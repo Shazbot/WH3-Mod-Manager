@@ -1,0 +1,274 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "other_packs",
+          "packs",
+          "other_land",
+          "land",
+          "deep_a",
+          "left",
+          "right",
+          "deep_b",
+          "join",
+          "save"
+        ],
+        "nodes": {
+          "deep_a": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "deep_b": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "join": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "left": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "other_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "other_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "right": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/diamond_out.pack",
+        "change": "added",
+        "size": 562,
+        "sha256": "061929f586d7ab2fa57d4f559bb9419c7e51684a39387c9a6a27eeffe8436aaf",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\diamond_out_pk7964",
+              "size": 489,
+              "sha256": "82f420b12fb1835684ca23d78e014af8877f85c3a730c9e8bd6e2e6c3f5a8a35",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ],
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

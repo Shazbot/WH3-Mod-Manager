@@ -1,0 +1,450 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 9,
+        "successCount": 8,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "data_packs",
+          "ops",
+          "data_ops",
+          "chained_ops",
+          "save_ops",
+          "save_data_route",
+          "save_data_flow",
+          "save_chained"
+        ],
+        "nodes": {
+          "chained_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "data_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "data_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops": {
+            "success": true,
+            "warnings": [
+              "Left 'ui\\icons\\unit_renamed.png' as it was",
+              "Rule targeting 'nothing_like_this.txt' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_data_flow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_data_route": {
+            "success": false,
+            "error": "Cannot write the replacement to <GAME>\\data\\data_mod.pack because that would overwrite its source pack. Run the flow when starting the game or move the original pack out of data first.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/data_mod.pack",
+        "change": "added",
+        "size": 83,
+        "sha256": "dcbcc62b0978abc305484a4f8200b511b6b8630aa4beb74bd82cd80698f75c61",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\other.lua",
+              "size": 5,
+              "sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+              "text": "other"
+            },
+            {
+              "name": "script\\renamed.lua",
+              "size": 4,
+              "sha256": "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7",
+              "text": "data"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/ops_mod.pack",
+        "change": "added",
+        "size": 340,
+        "sha256": "780f9c40b6f74acfcf51ceb78c5bedb796c180135a3185660d183ccb9f5a0fa2",
+        "pack": {
+          "entries": [
+            {
+              "name": "backup\\alpha.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "regex\\alpha_copy.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "regex\\beta_copy.lua",
+              "size": 4,
+              "sha256": "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753",
+              "text": "beta"
+            },
+            {
+              "name": "script\\campaign\\mod\\alpha.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "script\\moved\\beta.lua",
+              "size": 4,
+              "sha256": "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753",
+              "text": "beta"
+            },
+            {
+              "name": "ui\\icons\\unit_renamed.png",
+              "size": 4,
+              "sha256": "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a",
+              "text": "\u0001\u0002\u0003\u0004"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 9,
+        "successCount": 8,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "data_packs",
+          "ops",
+          "data_ops",
+          "chained_ops",
+          "save_ops",
+          "save_data_route",
+          "save_data_flow",
+          "save_chained"
+        ],
+        "nodes": {
+          "chained_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "data_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "data_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops": {
+            "success": true,
+            "warnings": [
+              "Left 'ui\\icons\\unit_renamed.png' as it was",
+              "Rule targeting 'nothing_like_this.txt' matched nothing",
+              "Rule targeting 'nothing_either.txt' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_data_flow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_data_route": {
+            "success": false,
+            "error": "Cannot write the replacement to <GAME>\\data\\data_mod.pack because that would overwrite its source pack. Run the flow when starting the game or move the original pack out of data first.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/data_mod.pack",
+        "change": "added",
+        "size": 83,
+        "sha256": "dcbcc62b0978abc305484a4f8200b511b6b8630aa4beb74bd82cd80698f75c61",
+        "pack": {
+          "entries": [
+            {
+              "name": "script\\other.lua",
+              "size": 5,
+              "sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+              "text": "other"
+            },
+            {
+              "name": "script\\renamed.lua",
+              "size": 4,
+              "sha256": "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7",
+              "text": "data"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/ops_mod.pack",
+        "change": "added",
+        "size": 340,
+        "sha256": "780f9c40b6f74acfcf51ceb78c5bedb796c180135a3185660d183ccb9f5a0fa2",
+        "pack": {
+          "entries": [
+            {
+              "name": "backup\\alpha.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "regex\\alpha_copy.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "regex\\beta_copy.lua",
+              "size": 4,
+              "sha256": "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753",
+              "text": "beta"
+            },
+            {
+              "name": "script\\campaign\\mod\\alpha.lua",
+              "size": 5,
+              "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8",
+              "text": "alpha"
+            },
+            {
+              "name": "script\\moved\\beta.lua",
+              "size": 4,
+              "sha256": "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753",
+              "text": "beta"
+            },
+            {
+              "name": "ui\\icons\\unit_renamed.png",
+              "size": 4,
+              "sha256": "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a",
+              "text": "\u0001\u0002\u0003\u0004"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 7,
+        "successCount": 7,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "dropdown",
+          "filter",
+          "serialized",
+          "remove",
+          "save_serialized",
+          "save"
+        ],
+        "nodes": {
+          "dropdown": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "filter": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "remove": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_serialized": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "serialized": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/configs_object.pack",
+        "change": "added",
+        "size": 298,
+        "sha256": "583a80ed8396ce1a897745229f5b72fe92303318cef4ec3828715536760c64e6",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\configs_object_ab3bm6",
+              "size": 87,
+              "sha256": "c11db6f61c7b371b77c4d022885dc329af318a78da06643cc0784bb8bad68396",
+              "rows": [
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\configs_object_pk7964",
+              "size": 87,
+              "sha256": "44f228aaa6b218aec5fe5402809d5b6a53ef26c9ae8e3fcf4a6bf058a974c968",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

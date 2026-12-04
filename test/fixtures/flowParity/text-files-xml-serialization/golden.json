@@ -1,0 +1,198 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 9,
+        "successCount": 9,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "edit",
+          "fmt_prettyXml",
+          "fmt_compactXml",
+          "fmt_autoIndent",
+          "save",
+          "save_prettyXml",
+          "save_compactXml",
+          "save_autoIndent"
+        ],
+        "nodes": {
+          "edit": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "fmt_autoIndent": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "fmt_compactXml": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "fmt_prettyXml": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_autoIndent": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_compactXml": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_prettyXml": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/xml_serialization.pack",
+        "change": "added",
+        "size": 878,
+        "sha256": "39294114caa7f8e7ff8451bfb1a3f39b202b7d3bdf4337974ff4161a8d632860",
+        "pack": {
+          "entries": [
+            {
+              "name": "ser\\attribute_order.xml",
+              "size": 31,
+              "sha256": "0f923e02ea1608040adb0c39c55cde4a829709c360144929351c6e007b473c2a",
+              "text": "<root z=\"1\" a=\"changed\" m=\"3\"/>"
+            },
+            {
+              "name": "ser\\bom_crlf.xml",
+              "size": 41,
+              "sha256": "3d613a3dbac5146150b7ad15845879901dc3ac6a50ac95763aca794efda7f477",
+              "text": "﻿<root mark=\"1\">\r\n  <a>1</a>\r\n</root>\r\n"
+            },
+            {
+              "name": "ser\\camel_case.xml",
+              "size": 49,
+              "sha256": "b467cd6cf8a68f8696ed03bd269411ad3b5e4db53134449ff74bbd77366c5c8d",
+              "text": "<Root CamelAttr=\"1\" mark=\"1\"><CamelChild/></Root>"
+            },
+            {
+              "name": "ser\\cdata.xml",
+              "size": 53,
+              "sha256": "31383f3bdb26b9a75aa825ac5a5308fe1f44995ca64306320a3d302bfd8e6cd9",
+              "text": "<root mark=\"1\"><![CDATA[ <raw> & stuff ]]><x/></root>"
+            },
+            {
+              "name": "ser\\comments.xml",
+              "size": 101,
+              "sha256": "9da0240f120bfefe8720724592a5c44dff7530ca8a0b2a2f1ddc6505cc8f9feb",
+              "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- top --><root mark=\"1\"><!-- inner --><?pi data?><x/></root>"
+            },
+            {
+              "name": "ser\\entities.xml",
+              "size": 121,
+              "sha256": "d7df878a4054dbf05f83622724caba09573ec0149eab60ec97ed938ab25a6163",
+              "text": "<root a=\"1 &amp; 2 &lt; 3 &gt; &quot; &#xe9; &#xe9; &apos;\" mark=\"1\">text &amp; &lt;tag&gt; &#xa9; &#xe9; &#x4e2d;</root>"
+            },
+            {
+              "name": "ser\\namespaced.xml",
+              "size": 65,
+              "sha256": "10c4ea5edf7bcb51d4b200e02757c6a3568cd91aa32764b03bc178b6d0444165",
+              "text": "<ns:root xmlns:ns=\"urn:x\" ns:a=\"1\" mark=\"1\"><ns:child/></ns:root>"
+            },
+            {
+              "name": "ser\\quotes.xml",
+              "size": 59,
+              "sha256": "e0d22ceadcfe6cbfb59387a2bcb8ef2a31de9c998bfe5cf4a2f95e8e058bbb69",
+              "text": "<root a=\"single\" b=\"double\" c=\"it&quot;s\" mark=\"1\">x</root>"
+            },
+            {
+              "name": "ser\\selfclosing.xml",
+              "size": 49,
+              "sha256": "c7ecacc2748ccdd5f7a0166060026a83baeb0d910cdfe1bc92b5e62a95937f6c",
+              "text": "<root mark=\"1\"><a/><b/><c x=\"1\"/><d x=\"\"/></root>"
+            },
+            {
+              "name": "ser\\whitespace.xml",
+              "size": 50,
+              "sha256": "3e629ac615af0048f75a5990e206a8f34a1722cf97c72c92cfa747bf22a765ae",
+              "text": "<root mark=\"1\">\n   <a>  spaced  </a>\n\t<b/>\n</root>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

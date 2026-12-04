@@ -1,0 +1,328 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 20,
+        "successCount": 17,
+        "failureCount": 3,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "no_input_surround",
+          "land",
+          "groups",
+          "bad_join",
+          "bad_pattern",
+          "keys_quoted",
+          "pattern_default",
+          "join_keys",
+          "join_default",
+          "values_tagged",
+          "save_pattern_default",
+          "surround_text",
+          "save_join",
+          "append_keys",
+          "append_text",
+          "append_values",
+          "save_wrapped",
+          "pattern",
+          "save_pattern"
+        ],
+        "nodes": {
+          "append_keys": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "append_text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "append_values": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_join": {
+            "success": false,
+            "error": "Invalid input: Expected Text Lines or GroupedText",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_pattern": {
+            "success": false,
+            "error": "Invalid input: Expected GroupedText",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "groups": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "join_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "join_keys": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "keys_quoted": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "no_input_surround": {
+            "success": false,
+            "error": "Invalid input: No input data provided",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "pattern": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "pattern_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_join": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_pattern": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_pattern_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_wrapped": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "surround_text": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "values_tagged": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/text_default.pack",
+        "change": "added",
+        "size": 155,
+        "sha256": "0d265c2bcc9fd617deebe0b7d3ea77db432b48cb129b5985f73af4b091894fab",
+        "pack": {
+          "entries": [
+            {
+              "name": "default.txt",
+              "size": 110,
+              "sha256": "89a9538b86fea5f30e8bd9f157134c507d52efce86cfdcb467f0cb3577332ba6",
+              "text": "infantry: wh_inf_a, wh_inf_d, wh_new_e, wh_neg_g\nranged: wh_rng_c, wh_Ünit_f, wh_{1}_dollar\ncavalry: wh_cav_b"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_pattern.pack",
+        "change": "added",
+        "size": 205,
+        "sha256": "793d8f247c6089ea4d54218f0a43ce72c929f447b3a185691730aabd4773ca60",
+        "pack": {
+          "entries": [
+            {
+              "name": "keys.txt",
+              "size": 163,
+              "sha256": "fe4c7105793668a83ddec8a96b5602ab980e4c30f4dcd74422f13538e09c6671",
+              "text": "['infantry']\t => (<wh_inf_a>), (<wh_inf_d>), (<wh_new_e>), (<wh_neg_g>)\n['ranged']\t => (<wh_rng_c>), (<wh_Ünit_f>), (<wh_{1}_dollar>)\n['cavalry']\t => (<wh_cav_b>)"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/text_wrapped.pack",
+        "change": "added",
+        "size": 64,
+        "sha256": "7432bcba5b37c6e3cde0e12eb7e26eda3bdd5c5076abe415ee8dc5fd9abac09a",
+        "pack": {
+          "entries": [
+            {
+              "name": "wrapped.txt",
+              "size": 19,
+              "sha256": "ab650e71c468d8a36b81e620cb2eac34f9434639586b0175ab649471a21f53b8",
+              "text": "head\nundefined\ntail"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/textflow_041226_100533.pack",
+        "change": "added",
+        "size": 81,
+        "sha256": "47eb8f12a292998fd4d973e409eefbc776d4299d6912af433820d32052bc1141",
+        "pack": {
+          "entries": [
+            {
+              "name": "output_041226_100533.txt",
+              "size": 23,
+              "sha256": "55c5c72025ad0db1d7d3e1ce3452b108136e3d9ff925cc9ab6373013f4ee3bca",
+              "text": "infantry\nranged\ncavalry"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

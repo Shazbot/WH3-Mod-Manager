@@ -1,0 +1,535 @@
+{
+  "description": "A launch prepares the raw flow with prepareFlow before running it: {{option}} placeholders in text fields and nested filter values, player values over defaults, `$&` and `$$` in an option value are expanded by String.replace (audit B1: a TS bug, replicated), useCurrentPack for the pack dropdown and Remove Pack Source, and the automatic flow execution id. The prepared graph is part of the observation.",
+  "context": "launch",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "current",
+          "type": "packfilesdropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "current",
+            "type": "packfilesdropdown",
+            "selectedPack": "",
+            "useCurrentPack": true,
+            "includeBaseGame": false
+          }
+        },
+        {
+          "id": "typed",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed",
+            "type": "packedfiles",
+            "textValue": "{{modname}}"
+          }
+        },
+        {
+          "id": "drop_current",
+          "type": "removepacksource",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "drop_current",
+            "type": "removepacksource",
+            "selectedPack": "",
+            "useCurrentPack": true
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "filtered",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "filtered",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "key",
+                "value": "{{needle}}",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "partial"
+              }
+            ]
+          }
+        },
+        {
+          "id": "text_surround",
+          "type": "textsurround",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "text_surround",
+            "type": "textsurround",
+            "textValue": "{{wrap}}"
+          }
+        },
+        {
+          "id": "groups",
+          "type": "groupbycolumns",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "groups",
+            "type": "groupbycolumns",
+            "selectedColumn1": "category",
+            "selectedColumn2": "key"
+          }
+        },
+        {
+          "id": "as_text",
+          "type": "groupedcolumnstotext",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "as_text",
+            "type": "groupedcolumnstotext",
+            "pattern": "{0}={1}",
+            "joinSeparator": "\\n"
+          }
+        },
+        {
+          "id": "save",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save",
+            "type": "savechanges",
+            "packName": "{{outname}}",
+            "packedFileName": "",
+            "flowExecutionId": ""
+          }
+        },
+        {
+          "id": "save_text",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text",
+            "type": "savechanges",
+            "packName": "{{textname}}",
+            "packedFileName": "{{textfile}}",
+            "flowExecutionId": ""
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "current:->land:",
+          "sourceId": "current",
+          "targetId": "land"
+        },
+        {
+          "id": "typed:->drop_current:",
+          "sourceId": "typed",
+          "targetId": "drop_current"
+        },
+        {
+          "id": "land:->filtered:",
+          "sourceId": "land",
+          "targetId": "filtered"
+        },
+        {
+          "id": "filtered:->save:",
+          "sourceId": "filtered",
+          "targetId": "save"
+        },
+        {
+          "id": "land:->groups:",
+          "sourceId": "land",
+          "targetId": "groups"
+        },
+        {
+          "id": "groups:->text_surround:",
+          "sourceId": "groups",
+          "targetId": "text_surround"
+        },
+        {
+          "id": "text_surround:->as_text:",
+          "sourceId": "text_surround",
+          "targetId": "as_text"
+        },
+        {
+          "id": "as_text:->save_text:",
+          "sourceId": "as_text",
+          "targetId": "save_text"
+        }
+      ],
+      "flowFileName": "whmmflows\\prepare_flow",
+      "flowSourcePackName": "override_mod.pack",
+      "prepare": {
+        "packName": "override_mod.pack",
+        "options": [
+          {
+            "id": "modname",
+            "name": "Mod",
+            "type": "textbox",
+            "value": "base_mod.pack"
+          },
+          {
+            "id": "needle",
+            "name": "Needle",
+            "type": "textbox",
+            "value": "default_needle"
+          },
+          {
+            "id": "wrap",
+            "name": "Wrap",
+            "type": "textbox",
+            "value": "<|>"
+          },
+          {
+            "id": "outname",
+            "name": "Out name",
+            "type": "textbox",
+            "value": "prepared_default"
+          },
+          {
+            "id": "textname",
+            "name": "Text pack",
+            "type": "textbox",
+            "value": "prepared_text"
+          },
+          {
+            "id": "textfile",
+            "name": "Text file",
+            "type": "textbox",
+            "value": "prepared.txt"
+          }
+        ],
+        "optionValues": {
+          "needle": "inf$&_$$",
+          "outname": "out_$&_$1",
+          "wrap": "[[|]]"
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "packfilesdropdown",
+      "packedfiles",
+      "removepacksource",
+      "tableselectiondropdown",
+      "filter",
+      "textsurround",
+      "groupbycolumns",
+      "groupedcolumnstotext",
+      "savechanges"
+    ],
+    "rules": [
+      "E8"
+    ],
+    "bugs": [
+      "B1"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

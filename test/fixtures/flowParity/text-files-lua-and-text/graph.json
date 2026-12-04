@@ -1,0 +1,646 @@
+{
+  "description": "Edit Text File: Lua function selectors (plain, local, nested in if, missing), literal text insert before/after/between anchors, regexReplace with $1, $<name>, $&, $$ expansion and an invalid regex, skipIfContains and skipConditions guards, target matching by path and regex, required and optional rules that match nothing (a manual run hides the optional one today: D-B2), chaining a second node on the previous output, and a no-rule node.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "lua",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lua",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "l1",
+                "targetMatch": "name",
+                "target": "boot.lua",
+                "mode": "lua",
+                "selector": "function my_mod.setup",
+                "operation": "replace",
+                "value": "-- removed\n"
+              },
+              {
+                "id": "l2",
+                "targetMatch": "name",
+                "target": "boot.lua",
+                "mode": "lua",
+                "selector": "function helper",
+                "operation": "insertBefore",
+                "value": "-- before helper\n"
+              },
+              {
+                "id": "l3",
+                "targetMatch": "name",
+                "target": "boot.lua",
+                "mode": "lua",
+                "selector": "function inside_if",
+                "operation": "delete",
+                "required": true
+              },
+              {
+                "id": "l4",
+                "targetMatch": "name",
+                "target": "boot.lua",
+                "mode": "text",
+                "selector": "out(\"hello\")",
+                "operation": "insertAfter",
+                "value": "\nout(\"after\")"
+              },
+              {
+                "id": "l5",
+                "targetMatch": "name",
+                "target": "boot.lua",
+                "mode": "text",
+                "selector": "-- ANCHOR_START",
+                "operation": "insertBetween",
+                "selectorEnd": "-- ANCHOR_END",
+                "value": "\nbetween()\n"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "text",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "text",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "t1",
+                "targetMatch": "path",
+                "target": "text\\notes.txt",
+                "mode": "text",
+                "selector": "([a-z]+)_(\\d+)",
+                "operation": "regexReplace",
+                "value": "$2-$1"
+              },
+              {
+                "id": "t2",
+                "targetMatch": "path",
+                "target": "text\\notes.txt",
+                "mode": "text",
+                "selector": "model=(?<model>[a-z_]+)",
+                "operation": "regexReplace",
+                "value": "model=<$<model>>$$&"
+              },
+              {
+                "id": "t3",
+                "targetMatch": "name",
+                "target": "notes.txt",
+                "mode": "text",
+                "selector": "price \\$5",
+                "operation": "regexReplace",
+                "value": "cost $&!"
+              },
+              {
+                "id": "t4",
+                "targetMatch": "name",
+                "target": "notes.txt",
+                "mode": "text",
+                "selector": "[",
+                "operation": "regexReplace",
+                "value": "x"
+              },
+              {
+                "id": "t5",
+                "targetMatch": "regex",
+                "target": "^text\\\\other\\\\",
+                "mode": "text",
+                "selector": "foo_99",
+                "operation": "replace",
+                "value": "regex_target"
+              },
+              {
+                "id": "t6",
+                "targetMatch": "name",
+                "target": "guarded.txt",
+                "mode": "text",
+                "selector": "plain",
+                "operation": "insertAfter",
+                "value": " MARKER",
+                "skipIfContains": "MARKER"
+              },
+              {
+                "id": "t7",
+                "targetMatch": "name",
+                "target": "guarded.txt",
+                "mode": "text",
+                "selector": "line",
+                "operation": "insertBefore",
+                "value": ">> ",
+                "skipConditions": [
+                  {
+                    "id": "c1",
+                    "value": "nothing_here"
+                  },
+                  {
+                    "id": "c2",
+                    "value": "plain",
+                    "operator": "and"
+                  },
+                  {
+                    "id": "c3",
+                    "value": "MARKER",
+                    "operator": "or"
+                  }
+                ]
+              },
+              {
+                "id": "t8",
+                "targetMatch": "name",
+                "target": "missing.txt",
+                "mode": "text",
+                "selector": "x",
+                "operation": "replace",
+                "value": "y",
+                "required": true
+              },
+              {
+                "id": "t9",
+                "targetMatch": "name",
+                "target": "notes.txt",
+                "mode": "text",
+                "selector": "no such text",
+                "operation": "replace",
+                "value": "y"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "chained",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "chained",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "c1",
+                "targetMatch": "input",
+                "target": "",
+                "mode": "text",
+                "selector": "-- removed",
+                "operation": "replace",
+                "value": "-- removed twice"
+              },
+              {
+                "id": "c2",
+                "targetMatch": "name",
+                "target": "guarded.txt",
+                "mode": "text",
+                "selector": ">> ",
+                "operation": "delete"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "no_rules",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_rules",
+            "type": "edittextfile",
+            "textFileRules": []
+          }
+        },
+        {
+          "id": "save_lua",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_lua",
+            "type": "savechanges",
+            "packName": "text_lua",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_text",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_text",
+            "type": "savechanges",
+            "packName": "text_text",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_chained",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_chained",
+            "type": "savechanges",
+            "packName": "text_chained",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_no_rules",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_no_rules",
+            "type": "savechanges",
+            "packName": "text_no_rules",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->lua:",
+          "sourceId": "packs",
+          "targetId": "lua"
+        },
+        {
+          "id": "packs:->text:",
+          "sourceId": "packs",
+          "targetId": "text"
+        },
+        {
+          "id": "lua:->chained:",
+          "sourceId": "lua",
+          "targetId": "chained"
+        },
+        {
+          "id": "packs:->no_rules:",
+          "sourceId": "packs",
+          "targetId": "no_rules"
+        },
+        {
+          "id": "lua:->save_lua:",
+          "sourceId": "lua",
+          "targetId": "save_lua"
+        },
+        {
+          "id": "text:->save_text:",
+          "sourceId": "text",
+          "targetId": "save_text"
+        },
+        {
+          "id": "chained:->save_chained:",
+          "sourceId": "chained",
+          "targetId": "save_chained"
+        },
+        {
+          "id": "no_rules:->save_no_rules:",
+          "sourceId": "no_rules",
+          "targetId": "save_no_rules"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ],
+    "bugs": [
+      "B1",
+      "B2"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-B2",
+    "D-SLIM"
+  ],
+  "rustExpected": {
+    "differences": [
+      "D-B2"
+    ],
+    "note": "A manual run reports the optional rules that matched nothing as well (TS hides them because an execution context exists).",
+    "edits": [
+      {
+        "op": "set",
+        "path": "runs/0/nodes/text/warnings",
+        "value": [
+          "text\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+          "text\\other\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+          "Rule targeting 'missing.txt' with selector 'x' matched nothing",
+          "Rule targeting 'notes.txt' with selector 'no such text' matched nothing"
+        ]
+      }
+    ]
+  }
+}

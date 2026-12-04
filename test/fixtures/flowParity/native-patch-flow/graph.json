@@ -1,0 +1,643 @@
+{
+  "description": "Native Patch node (launch context, template in the flow's own pack): table rows from Custom Rows Input with a Custom Schema node, the same rows with the schema taken from the template through a schema connection (E3/E9: the schema edge is not a dependency), a terminal patch node, two edges into one table socket (error), a template outside whmm_patch_templates (error), an unknown binding (error) and empty rows (empty selection).",
+  "context": "launch",
+  "environment": {
+    "modPacks": [
+      "patch_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "schema_from_template",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema_from_template",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch_from_template",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_from_template",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "rows_duplicate",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_duplicate",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "schema_duplicate",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema_duplicate",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "patch_duplicate",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_duplicate",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "rows_empty",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_empty",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch_empty",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_empty",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "patch_bad_path",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_bad_path",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_patch",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_patch",
+            "type": "savechanges",
+            "packName": "native_patch_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_patch_template",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_patch_template",
+            "type": "savechanges",
+            "packName": "native_patch_template_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "schema:output->rows:input",
+          "sourceId": "schema",
+          "targetId": "rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows:output->patch:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "patch",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch:->save_patch:",
+          "sourceId": "patch",
+          "targetId": "save_patch"
+        },
+        {
+          "id": "patch_from_template:output-schema:mappings->schema_from_template:input-schema",
+          "sourceId": "patch_from_template",
+          "targetId": "schema_from_template",
+          "sourceHandle": "output-schema:mappings",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "schema_from_template:output->patch_from_template:input-table:mappings",
+          "sourceId": "schema_from_template",
+          "targetId": "patch_from_template",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch_from_template:->save_patch_template:",
+          "sourceId": "patch_from_template",
+          "targetId": "save_patch_template"
+        },
+        {
+          "id": "schema_duplicate:output->rows_duplicate:input",
+          "sourceId": "schema_duplicate",
+          "targetId": "rows_duplicate",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_duplicate:output->patch_duplicate:input-table:mappings",
+          "sourceId": "rows_duplicate",
+          "targetId": "patch_duplicate",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_duplicate:output->patch_duplicate:input-table:mappings",
+          "sourceId": "rows_duplicate",
+          "targetId": "patch_duplicate",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "schema:output->rows_empty:input",
+          "sourceId": "schema",
+          "targetId": "rows_empty",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_empty:output->patch_empty:input-table:mappings",
+          "sourceId": "rows_empty",
+          "targetId": "patch_empty",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "schema:output->patch_bad_path:input-table:mappings",
+          "sourceId": "schema",
+          "targetId": "patch_bad_path",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        }
+      ],
+      "flowFileName": "whmmflows\\native_patch",
+      "flowSourcePackName": "patch_mod.pack",
+      "nodeConfigs": {
+        "schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "schema_duplicate": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows": {
+          "tableName": "mapping_rows",
+          "customRows": [
+            {
+              "flag": "alpha",
+              "unit_set": "set_a"
+            },
+            {
+              "flag": "alpha",
+              "unit_set": "set_b"
+            }
+          ]
+        },
+        "schema_from_template": {
+          "tableName": "mapping_rows_2",
+          "customRows": [
+            {
+              "flag": "beta",
+              "unit_set": "set_c"
+            }
+          ]
+        },
+        "rows_duplicate": {
+          "tableName": "mapping_rows_3",
+          "customRows": [
+            {
+              "flag": "gamma",
+              "unit_set": "set_d"
+            }
+          ]
+        },
+        "rows_empty": {
+          "tableName": "mapping_rows_4",
+          "customRows": []
+        },
+        "patch": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/data-only.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_from_template": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/data-only.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_duplicate": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/data-only.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_empty": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/data-only.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_bad_path": {
+          "selectedPackName": "",
+          "templatePath": "elsewhere/x.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "nativepatch",
+      "customschema",
+      "customrowsinput",
+      "savechanges"
+    ],
+    "rules": [
+      "E3",
+      "E9",
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

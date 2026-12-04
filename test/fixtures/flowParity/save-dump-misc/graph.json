@@ -1,0 +1,558 @@
+{
+  "description": "Dump to TSV: default file names (UTC clock), values with tabs, newlines and CR, a ChangedColumnSelection dump, an empty selection. Escaping the game folder (`..\\`) writes outside it today (accepted difference D-B12: Rust fails the node).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "loc_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "loc_mod.pack"
+          }
+        },
+        {
+          "id": "loc",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "loc",
+            "type": "tableselectiondropdown",
+            "selectedTable": "loc_like_tables"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "empty",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "empty",
+            "type": "tableselectiondropdown",
+            "selectedTable": "nothing_tables"
+          }
+        },
+        {
+          "id": "cols",
+          "type": "columnselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "cols",
+            "type": "columnselectiondropdown",
+            "selectedColumn": "hit_points"
+          }
+        },
+        {
+          "id": "adjust",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "adjust",
+            "type": "numericadjustment",
+            "textValue": "x * 2"
+          }
+        },
+        {
+          "id": "dump_default",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_default",
+            "type": "dumptotsv",
+            "filename": "",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_named",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_named",
+            "type": "dumptotsv",
+            "filename": "loc_values.tsv",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_changed_default",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_changed_default",
+            "type": "dumptotsv",
+            "filename": "",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_empty",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_empty",
+            "type": "dumptotsv",
+            "filename": "empty_dump",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_nested",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_nested",
+            "type": "dumptotsv",
+            "filename": "sub\\folder\\nested",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_escape",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_escape",
+            "type": "dumptotsv",
+            "filename": "..\\escaped_dump",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->loc:",
+          "sourceId": "packs",
+          "targetId": "loc"
+        },
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "packs:->empty:",
+          "sourceId": "packs",
+          "targetId": "empty"
+        },
+        {
+          "id": "land:->cols:",
+          "sourceId": "land",
+          "targetId": "cols"
+        },
+        {
+          "id": "cols:->adjust:",
+          "sourceId": "cols",
+          "targetId": "adjust"
+        },
+        {
+          "id": "land:->dump_default:",
+          "sourceId": "land",
+          "targetId": "dump_default"
+        },
+        {
+          "id": "loc:->dump_named:",
+          "sourceId": "loc",
+          "targetId": "dump_named"
+        },
+        {
+          "id": "adjust:->dump_changed_default:",
+          "sourceId": "adjust",
+          "targetId": "dump_changed_default"
+        },
+        {
+          "id": "empty:->dump_empty:",
+          "sourceId": "empty",
+          "targetId": "dump_empty"
+        },
+        {
+          "id": "loc:->dump_nested:",
+          "sourceId": "loc",
+          "targetId": "dump_nested"
+        },
+        {
+          "id": "loc:->dump_escape:",
+          "sourceId": "loc",
+          "targetId": "dump_escape"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "dumptotsv",
+      "packedfiles",
+      "tableselectiondropdown",
+      "columnselectiondropdown",
+      "numericadjustment"
+    ],
+    "rules": [
+      "E5"
+    ],
+    "bugs": [
+      "B12"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-B12",
+    "D-SLIM"
+  ],
+  "rustExpected": {
+    "differences": [
+      "D-B12"
+    ],
+    "note": "Dump to TSV rejects an output path that escapes the game folder: the node fails with an error (text not fixed yet) and nothing is written outside <GAME>.",
+    "edits": [
+      {
+        "op": "set",
+        "path": "runs/0/nodes/dump_escape/success",
+        "value": false
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/dump_escape/error",
+        "value": "<any>"
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/dump_escape/taint",
+        "value": "<any>"
+      },
+      {
+        "op": "set",
+        "path": "runs/0/successCount",
+        "value": 10
+      },
+      {
+        "op": "set",
+        "path": "runs/0/failureCount",
+        "value": 2
+      },
+      {
+        "op": "deleteWhere",
+        "path": "files",
+        "where": {
+          "path": "escaped_dump.tsv"
+        }
+      }
+    ]
+  }
+}

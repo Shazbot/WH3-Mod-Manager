@@ -1,0 +1,178 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 5,
+        "successCount": 3,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "mystery",
+          "fails",
+          "land",
+          "save_land"
+        ],
+        "nodes": {
+          "fails": {
+            "success": false,
+            "error": "No table selected. Please select a table from the dropdown.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "mystery": {
+            "success": false,
+            "error": "Unsupported node type: no_such_node_type",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      },
+      {
+        "success": false,
+        "totalExecuted": 0,
+        "successCount": 0,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [],
+        "nodes": {},
+        "error": "No starting nodes found in the graph"
+      },
+      {
+        "success": false,
+        "totalExecuted": 0,
+        "successCount": 0,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [],
+        "nodes": {},
+        "error": "No starting nodes found in the graph"
+      },
+      {
+        "success": true,
+        "totalExecuted": 1,
+        "successCount": 1,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs"
+        ],
+        "nodes": {
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/failures_land.pack",
+        "change": "added",
+        "size": 233,
+        "sha256": "eb649c7cf9a1104bfe0c3963914d620e942d71b81f2d072b2fed76c63ad6ee6d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\failures_land_pk7964",
+              "size": 158,
+              "sha256": "fbe9252e880460b0aaddf84a4297a43a8ab13219cfc020727ed3f6e6cc4398e8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

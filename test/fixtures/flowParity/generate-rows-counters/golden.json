@@ -1,0 +1,674 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 7,
+        "successCount": 7,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "gen",
+          "save_land",
+          "save_cat",
+          "dump_land",
+          "dump_cat"
+        ],
+        "nodes": {
+          "dump_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "gen": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      },
+      {
+        "success": true,
+        "totalExecuted": 7,
+        "successCount": 7,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "gen",
+          "save_land",
+          "save_cat",
+          "dump_land",
+          "dump_cat"
+        ],
+        "nodes": {
+          "dump_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "gen": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      },
+      {
+        "success": true,
+        "totalExecuted": 7,
+        "successCount": 7,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "gen",
+          "save_land",
+          "save_cat",
+          "dump_land",
+          "dump_cat"
+        ],
+        "nodes": {
+          "dump_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "gen": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_cat": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/gen_cat_0.tsv",
+        "change": "added",
+        "size": 193,
+        "sha256": "154a19e67496c2f9d83b0a0f6d2827a958cba9f8067c1a43761b7021e4afebb9",
+        "text": "key\tlabel\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_ranged\tranged units"
+      },
+      {
+        "path": "game/gen_cat_1.tsv",
+        "change": "added",
+        "size": 193,
+        "sha256": "154a19e67496c2f9d83b0a0f6d2827a958cba9f8067c1a43761b7021e4afebb9",
+        "text": "key\tlabel\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_ranged\tranged units"
+      },
+      {
+        "path": "game/gen_cat_2.tsv",
+        "change": "added",
+        "size": 193,
+        "sha256": "154a19e67496c2f9d83b0a0f6d2827a958cba9f8067c1a43761b7021e4afebb9",
+        "text": "key\tlabel\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_infantry\tinfantry units\ncat_ranged\tranged units\ncat_infantry\tinfantry units\ncat_ranged\tranged units"
+      },
+      {
+        "path": "game/gen_land_0.tsv",
+        "change": "added",
+        "size": 353,
+        "sha256": "bd20f33b19a7fd302c2862b54062090549cccc7d3c52e7298e421c5dfabf7c04",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\ngen_wh_inf_a\tinfantry\t150\t20.5\t5.5\t0\t10000\ngen_wh_rng_c\tranged\t90\t50.5\t6.7\t1\t10001\ngen_wh_inf_d\tinfantry\t180\t25.5\t0.1\t0\t10002\ngen_wh_new_e\tinfantry\t120\t10.5\t4\t0\t10003\ngen_wh_Ünit_f\tranged\t135\t15.5\t7.125\t1\t10004\ngen_wh_neg_g\tinfantry\t-7.5\t-2.5\t-2.5\t0\t10005\ngen_wh_$&_dollar\tranged\t105\t12.5\t3.3\t1\t10006"
+      },
+      {
+        "path": "game/gen_land_1.tsv",
+        "change": "added",
+        "size": 353,
+        "sha256": "ebf372841abc18460fa55bafbb02c25e2e558f4f001bfe00188e50ee59be0ccc",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\ngen_wh_inf_a\tinfantry\t150\t20.5\t5.5\t0\t10007\ngen_wh_rng_c\tranged\t90\t50.5\t6.7\t1\t10008\ngen_wh_inf_d\tinfantry\t180\t25.5\t0.1\t0\t10009\ngen_wh_new_e\tinfantry\t120\t10.5\t4\t0\t10010\ngen_wh_Ünit_f\tranged\t135\t15.5\t7.125\t1\t10011\ngen_wh_neg_g\tinfantry\t-7.5\t-2.5\t-2.5\t0\t10012\ngen_wh_$&_dollar\tranged\t105\t12.5\t3.3\t1\t10013"
+      },
+      {
+        "path": "game/gen_land_2.tsv",
+        "change": "added",
+        "size": 353,
+        "sha256": "bd20f33b19a7fd302c2862b54062090549cccc7d3c52e7298e421c5dfabf7c04",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\ngen_wh_inf_a\tinfantry\t150\t20.5\t5.5\t0\t10000\ngen_wh_rng_c\tranged\t90\t50.5\t6.7\t1\t10001\ngen_wh_inf_d\tinfantry\t180\t25.5\t0.1\t0\t10002\ngen_wh_new_e\tinfantry\t120\t10.5\t4\t0\t10003\ngen_wh_Ünit_f\tranged\t135\t15.5\t7.125\t1\t10004\ngen_wh_neg_g\tinfantry\t-7.5\t-2.5\t-2.5\t0\t10005\ngen_wh_$&_dollar\tranged\t105\t12.5\t3.3\t1\t10006"
+      },
+      {
+        "path": "game/whmm_flows/gen_cat.pack",
+        "change": "added",
+        "size": 799,
+        "sha256": "90664fc69b537d17123fa695c44b6f2d0dbd6b53be175e72e2d66df0133a445c",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\unit_categories_tables\\gen_cat_3nvpbp",
+              "size": 211,
+              "sha256": "cfad1e9e37793e73692953aceb5f8fcaaa1327c25ddab0b8465a63dd0119c565",
+              "rows": [
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_categories_tables\\gen_cat_ab3bm6",
+              "size": 211,
+              "sha256": "cfad1e9e37793e73692953aceb5f8fcaaa1327c25ddab0b8465a63dd0119c565",
+              "rows": [
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_categories_tables\\gen_cat_njpw2t",
+              "size": 211,
+              "sha256": "cfad1e9e37793e73692953aceb5f8fcaaa1327c25ddab0b8465a63dd0119c565",
+              "rows": [
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ],
+                [
+                  "cat_infantry",
+                  "infantry units"
+                ],
+                [
+                  "cat_ranged",
+                  "ranged units"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/gen_land.pack",
+        "change": "added",
+        "size": 1054,
+        "sha256": "2d0697e27901a666a8fec9aa8f139ffd078cb689012721ad87d8adcadad97f99",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\gen_land_dmfa38",
+              "size": 300,
+              "sha256": "25bcd93d1706ab03d73e9363524c07d97a6e1f7e030f54cf18c4563bc12bab2e",
+              "rows": [
+                [
+                  "gen_wh_inf_a",
+                  "infantry",
+                  150,
+                  20,
+                  5.5,
+                  0,
+                  10000
+                ],
+                [
+                  "gen_wh_rng_c",
+                  "ranged",
+                  90,
+                  50,
+                  6.699999809265137,
+                  0,
+                  10001
+                ],
+                [
+                  "gen_wh_inf_d",
+                  "infantry",
+                  180,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  10002
+                ],
+                [
+                  "gen_wh_new_e",
+                  "infantry",
+                  120,
+                  10,
+                  4,
+                  0,
+                  10003
+                ],
+                [
+                  "gen_wh_Ünit_f",
+                  "ranged",
+                  135,
+                  15,
+                  7.125,
+                  0,
+                  10004
+                ],
+                [
+                  "gen_wh_neg_g",
+                  "infantry",
+                  -7,
+                  -2,
+                  -2.5,
+                  0,
+                  10005
+                ],
+                [
+                  "gen_wh_$&_dollar",
+                  "ranged",
+                  105,
+                  12,
+                  3.299999952316284,
+                  0,
+                  10006
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\gen_land_pk7964",
+              "size": 300,
+              "sha256": "25bcd93d1706ab03d73e9363524c07d97a6e1f7e030f54cf18c4563bc12bab2e",
+              "rows": [
+                [
+                  "gen_wh_inf_a",
+                  "infantry",
+                  150,
+                  20,
+                  5.5,
+                  0,
+                  10000
+                ],
+                [
+                  "gen_wh_rng_c",
+                  "ranged",
+                  90,
+                  50,
+                  6.699999809265137,
+                  0,
+                  10001
+                ],
+                [
+                  "gen_wh_inf_d",
+                  "infantry",
+                  180,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  10002
+                ],
+                [
+                  "gen_wh_new_e",
+                  "infantry",
+                  120,
+                  10,
+                  4,
+                  0,
+                  10003
+                ],
+                [
+                  "gen_wh_Ünit_f",
+                  "ranged",
+                  135,
+                  15,
+                  7.125,
+                  0,
+                  10004
+                ],
+                [
+                  "gen_wh_neg_g",
+                  "infantry",
+                  -7,
+                  -2,
+                  -2.5,
+                  0,
+                  10005
+                ],
+                [
+                  "gen_wh_$&_dollar",
+                  "ranged",
+                  105,
+                  12,
+                  3.299999952316284,
+                  0,
+                  10006
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\gen_land_y9nyvr",
+              "size": 300,
+              "sha256": "81d0506482cf71e447b22913253bdcdc1c44dc433080ee4edc0cf996ce3ba3dc",
+              "rows": [
+                [
+                  "gen_wh_inf_a",
+                  "infantry",
+                  150,
+                  20,
+                  5.5,
+                  0,
+                  10007
+                ],
+                [
+                  "gen_wh_rng_c",
+                  "ranged",
+                  90,
+                  50,
+                  6.699999809265137,
+                  0,
+                  10008
+                ],
+                [
+                  "gen_wh_inf_d",
+                  "infantry",
+                  180,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  10009
+                ],
+                [
+                  "gen_wh_new_e",
+                  "infantry",
+                  120,
+                  10,
+                  4,
+                  0,
+                  10010
+                ],
+                [
+                  "gen_wh_Ünit_f",
+                  "ranged",
+                  135,
+                  15,
+                  7.125,
+                  0,
+                  10011
+                ],
+                [
+                  "gen_wh_neg_g",
+                  "infantry",
+                  -7,
+                  -2,
+                  -2.5,
+                  0,
+                  10012
+                ],
+                [
+                  "gen_wh_$&_dollar",
+                  "ranged",
+                  105,
+                  12,
+                  3.299999952316284,
+                  0,
+                  10013
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 13,
+        "successCount": 8,
+        "failureCount": 5,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "range_no_input",
+          "lonely",
+          "land",
+          "nothing",
+          "big",
+          "colon_handle",
+          "missing_table",
+          "no_schema",
+          "range",
+          "dump_colon",
+          "save_range",
+          "dump_range"
+        ],
+        "nodes": {
+          "big": {
+            "success": false,
+            "error": "The number 100.5 cannot be converted to a BigInt because it is not an integer",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "colon_handle": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_colon": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_range": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "lonely": {
+            "success": false,
+            "error": "No input tables found",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "missing_table": {
+            "success": false,
+            "error": "Table schema \"not_a_table\" not found",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_schema": {
+            "success": false,
+            "error": "Custom schema selected but no schema data connected. Please connect a Custom Schema node.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "nothing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_no_input": {
+            "success": false,
+            "error": "Cannot read properties of null (reading 'sourceFiles')",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_range": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/gen_range.tsv",
+        "change": "added",
+        "size": 36,
+        "sha256": "e6068b9939c15399590d6387830db9617cd67ba9afaced4dc84497d7b0aa721c",
+        "text": "id\tname\n5\trow_\n7\trow_\n9\trow_\n11\trow_"
+      },
+      {
+        "path": "game/whmm_flows/gen_range.pack",
+        "change": "added",
+        "size": 123,
+        "sha256": "9b3ffa7e98a08586419b88af524a0d1dc97eaa5796b5b1a29912c12b779f0e34",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\custom_range_out\\gen_range_pk7964",
+              "size": 53,
+              "sha256": "8bf353f7a3d151c5437a8991d7f260f1ec0d1bc585813b44736110743c2f7d1c",
+              "decodeError": "no schema version 1 for custom_range_out"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

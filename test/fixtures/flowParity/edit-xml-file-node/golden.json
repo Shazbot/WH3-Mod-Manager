@@ -1,0 +1,337 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 18,
+        "successCount": 13,
+        "failureCount": 5,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "set_attributes",
+          "edit_attributes",
+          "replace_element",
+          "hierarchy_included",
+          "bom_crlf",
+          "no_match",
+          "several",
+          "missing_file",
+          "no_path",
+          "input_without_table",
+          "chained",
+          "save_set",
+          "save_edit",
+          "save_replace",
+          "save_hierarchy",
+          "save_bom",
+          "save_chained"
+        ],
+        "nodes": {
+          "bom_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "edit_attributes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "hierarchy_included": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "input_without_table": {
+            "success": false,
+            "error": "Previous output requires a TableSelection input",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "missing_file": {
+            "success": false,
+            "error": "No loaded pack contains XML file 'ui/layout/absent.xml'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_match": {
+            "success": false,
+            "error": "XML locator step 1 matched no elements",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_path": {
+            "success": false,
+            "error": "XML file path is required",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "replace_element": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chained": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_edit": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_hierarchy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_replace": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "set_attributes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "several": {
+            "success": false,
+            "error": "XML locator final step matched 2 elements; expected exactly one",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/xml_bom.pack",
+        "change": "added",
+        "size": 152,
+        "sha256": "7d93fa96debe97d3133593ed0dc41670f4e9e0ada6c8359f2a0625cb925cef1c",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\bom_crlf.xml",
+              "size": 96,
+              "sha256": "388a49816f5fd4761a80f020812d56f5c276954652196bd93d8cb084ed201eb6",
+              "text": "﻿<root>\r\n  <components><item name='b'\r\n    keep=\"yes\"\r\n    extra='1'/></components>\r\n</root>\r\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_chained.pack",
+        "change": "added",
+        "size": 372,
+        "sha256": "3d6089c48b0fdc97794a2cfd62804a1e28db0208b2d28c126c09a064aab2c546",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\hud.xml",
+              "size": 321,
+              "sha256": "161e7ccb76003403bccf645c39e063a5a12ecb3f054e174bd86cd5e828bdf20b",
+              "text": "<root>\n  <hierarchy><button id=\"close\" x=\"1\"/></hierarchy>\n  <components>\n    <group>\n      <button id=\"close\" dock_offset=\"5,6\" label=\"Close &amp; exit\" count=\"4\" code=\"foo-123\" added=\"say &quot;hi&quot; &amp; &lt;go>&#xA;\"/>\n      <button id=\"open\" label='Open' second_pass=\"yes\"/>\n    </group>\n  </components>\n</root>\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_edit.pack",
+        "change": "added",
+        "size": 311,
+        "sha256": "846b9dacf905862a658d13dcebb41942eaa1e68e2dd014acf5a3576c1fae1a8c",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\hud.xml",
+              "size": 260,
+              "sha256": "c87d6c54292d42d9e2d953c60a465827fd56196e1ad6294344dfe8faf88dd5bd",
+              "text": "<root>\n  <hierarchy><button id=\"close\" x=\"1\"/></hierarchy>\n  <components>\n    <group>\n      <button id=\"close\" dock_offset=\"0,0\" label=\"Shut &amp; exit\" count=\"9\" code=\"foo-123-123\"/>\n      <button id=\"open\" label='Open'/>\n    </group>\n  </components>\n</root>\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_hierarchy.pack",
+        "change": "added",
+        "size": 308,
+        "sha256": "e42159fa34aca00cbadf47ed8d73ab0ece4b26f7de2e129ed5ec65c66674aa31",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\hud.xml",
+              "size": 257,
+              "sha256": "ad34470515a4c5410f963faa821be442d99e910c112ad7964631db97dd5e0f4e",
+              "text": "<root>\n  <hierarchy><button id=\"close\" x=\"2\"/></hierarchy>\n  <components>\n    <group>\n      <button id=\"close\" dock_offset=\"0,0\" label=\"Close &amp; exit\" count=\"4\" code=\"foo-123\"/>\n      <button id=\"open\" label='Open'/>\n    </group>\n  </components>\n</root>\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_replace.pack",
+        "change": "added",
+        "size": 325,
+        "sha256": "9e7698d5666efb09e364566454320ece8a75a23a15a51baa0f08b35f31ff8029",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\hud.xml",
+              "size": 274,
+              "sha256": "028c04adabb480e33608c4759bf97277a171dbe32b677c2698f2e5d10b5f2933",
+              "text": "<root>\n  <hierarchy><button id=\"close\" x=\"1\"/></hierarchy>\n  <components>\n    <group>\n      <button id=\"close\" dock_offset=\"0,0\" label=\"Close &amp; exit\" count=\"4\" code=\"foo-123\"/>\n      <LayoutEngine kind=\"x\">replacement</LayoutEngine>\n    </group>\n  </components>\n</root>\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_set.pack",
+        "change": "added",
+        "size": 354,
+        "sha256": "5f41800e827ba8b084dfd00a16a51e2fd2d25c60f6158888d3ad8bd961516b16",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\hud.xml",
+              "size": 303,
+              "sha256": "93de0ac270b06938c7e8c81c9d17ca7a5cdcd6ec8ac4f276183917aeba72e9b8",
+              "text": "<root>\n  <hierarchy><button id=\"close\" x=\"1\"/></hierarchy>\n  <components>\n    <group>\n      <button id=\"close\" dock_offset=\"5,6\" label=\"Close &amp; exit\" count=\"4\" code=\"foo-123\" added=\"say &quot;hi&quot; &amp; &lt;go>&#xA;\"/>\n      <button id=\"open\" label='Open'/>\n    </group>\n  </components>\n</root>\n"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+import type { FlowParityFixture } from "../types";
+import { smokeCases } from "./smoke";
+import { executorCases } from "./executor";
+import { generateCases } from "./generate";
+import { packOpCases } from "./packops";
+import { sourceCases } from "./sources";
+import { specialCases } from "./special";
+import { tableCases } from "./tables";
+import { textFileCases } from "./textfiles";
+import { valueCases } from "./values";
+import { writerCases } from "./writers";
+
+/** Every fixture, built from the case definitions. This is the single source the fixture folder is generated from. */
+export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
+  const fixtures = [
+    ...(await smokeCases()),
+    ...(await sourceCases()),
+    ...(await tableCases()),
+    ...(await valueCases()),
+    ...(await generateCases()),
+    ...(await writerCases()),
+    ...(await executorCases()),
+    ...(await textFileCases()),
+    ...(await packOpCases()),
+    ...(await specialCases()),
+  ];
+  const names = new Set<string>();
+  for (const fixture of fixtures) {
+    if (names.has(fixture.name)) throw new Error(`Duplicate flow parity fixture ${fixture.name}`);
+    names.add(fixture.name);
+  }
+  return fixtures;
+};

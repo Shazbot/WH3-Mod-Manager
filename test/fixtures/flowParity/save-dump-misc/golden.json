@@ -1,0 +1,366 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 12,
+        "successCount": 11,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "loc",
+          "land",
+          "empty",
+          "dump_named",
+          "dump_nested",
+          "dump_escape",
+          "cols",
+          "dump_default",
+          "dump_empty",
+          "adjust",
+          "dump_changed_default"
+        ],
+        "nodes": {
+          "adjust": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "cols": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_changed_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_escape": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_named": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_nested": {
+            "success": false,
+            "error": "ENOENT: no such file or directory, open '<GAME>\\sub\\folder\\nested.tsv'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "escaped_dump.tsv",
+        "change": "added",
+        "size": 79,
+        "sha256": "7a070388f787f4ef2108fd28874f5320d618836b248d61fdc242819ce740a986",
+        "text": "key\ttext\nloc_greeting\tHello world, Hello\nloc_tab\ta b c\r d\nLOC_upper\thello HELLO"
+      },
+      {
+        "path": "game/changed_columns_dump_2026-12-04T10-05-33.tsv",
+        "change": "added",
+        "size": 88,
+        "sha256": "432f4fae3af12942d40c0f4ad9958b9ec844280e988dc2cf38c6a14ffc8d9853",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t200\t20\t5.500\t0\t500"
+      },
+      {
+        "path": "game/loc_values.tsv",
+        "change": "added",
+        "size": 79,
+        "sha256": "7a070388f787f4ef2108fd28874f5320d618836b248d61fdc242819ce740a986",
+        "text": "key\ttext\nloc_greeting\tHello world, Hello\nloc_tab\ta b c\r d\nLOC_upper\thello HELLO"
+      },
+      {
+        "path": "game/table_dump_2026-12-04T10-05-33.tsv",
+        "change": "added",
+        "size": 88,
+        "sha256": "424f2bb95b70b5ed4f824cebd4f0fdaf500bd5b4a7256d8dc7c48675d446179d",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t100\t20\t5.500\t0\t500"
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 12,
+        "successCount": 10,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "loc",
+          "land",
+          "empty",
+          "dump_named",
+          "dump_nested",
+          "dump_escape",
+          "cols",
+          "dump_default",
+          "dump_empty",
+          "adjust",
+          "dump_changed_default"
+        ],
+        "nodes": {
+          "adjust": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "cols": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_changed_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_escape": {
+            "success": false,
+            "taint": "<any>",
+            "error": "<any>"
+          },
+          "dump_named": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_nested": {
+            "success": false,
+            "error": "ENOENT: no such file or directory, open '<GAME>\\sub\\folder\\nested.tsv'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/changed_columns_dump_2026-12-04T10-05-33.tsv",
+        "change": "added",
+        "size": 88,
+        "sha256": "432f4fae3af12942d40c0f4ad9958b9ec844280e988dc2cf38c6a14ffc8d9853",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t200\t20\t5.500\t0\t500"
+      },
+      {
+        "path": "game/loc_values.tsv",
+        "change": "added",
+        "size": 79,
+        "sha256": "7a070388f787f4ef2108fd28874f5320d618836b248d61fdc242819ce740a986",
+        "text": "key\ttext\nloc_greeting\tHello world, Hello\nloc_tab\ta b c\r d\nLOC_upper\thello HELLO"
+      },
+      {
+        "path": "game/table_dump_2026-12-04T10-05-33.tsv",
+        "change": "added",
+        "size": 88,
+        "sha256": "424f2bb95b70b5ed4f824cebd4f0fdaf500bd5b4a7256d8dc7c48675d446179d",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t100\t20\t5.500\t0\t500"
+      }
+    ]
+  }
+}

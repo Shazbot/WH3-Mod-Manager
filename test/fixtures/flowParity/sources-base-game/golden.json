@@ -1,0 +1,65 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 4,
+        "successCount": 4,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "dropdown",
+          "all",
+          "land",
+          "categories"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "dropdown": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": []
+  }
+}

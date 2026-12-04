@@ -1,0 +1,390 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 12,
+        "successCount": 9,
+        "failureCount": 3,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "tables",
+          "land",
+          "bad_cols",
+          "empty_dropdown",
+          "cols",
+          "save_tables",
+          "col",
+          "groups",
+          "multiples",
+          "bad_group",
+          "save_land"
+        ],
+        "nodes": {
+          "bad_cols": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_group": {
+            "success": false,
+            "error": "Both column1 and column2 must be selected. Received: column1=\"category\", column2=\"\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "col": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "cols": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty_dropdown": {
+            "success": false,
+            "error": "No table selected. Please select a table from the dropdown.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "groups": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "multiples": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_tables": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "tables": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  [],
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/land_out.pack",
+        "change": "added",
+        "size": 433,
+        "sha256": "b5be03324f3fa97ed7f9e4e2c3994529c0f93af0a518ea66c822d1a9d9c39f94",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\land_out_3nvpbp",
+              "size": 122,
+              "sha256": "922e5dceac96260c61e63e1f5c93432e1e6671874e34cae615782726b344985b",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\land_out_dmfa38",
+              "size": 199,
+              "sha256": "cade792f6fe1d5724c25fac761d356a1be066101aa94bc9d6ca56eab33bced87",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/tables_out.pack",
+        "change": "added",
+        "size": 617,
+        "sha256": "d33300a7587befb9996402323bae0fd501853055f166e1bb3d602d0dfb7c2c70",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\tables_out_pk7964",
+              "size": 122,
+              "sha256": "922e5dceac96260c61e63e1f5c93432e1e6671874e34cae615782726b344985b",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\tables_out_y9nyvr",
+              "size": 199,
+              "sha256": "cade792f6fe1d5724c25fac761d356a1be066101aa94bc9d6ca56eab33bced87",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\tables_out_ab3bm6",
+              "size": 136,
+              "sha256": "e01b32c802dc96650980fa1b492aeb2351c74b266264128fe418e004486bd1d5",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a",
+                  "melee_infantry",
+                  500,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b",
+                  "cavalry",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "ranged_infantry",
+                  700,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 3,
+        "successCount": 3,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "edit",
+          "save"
+        ],
+        "nodes": {
+          "edit": {
+            "success": true,
+            "warnings": [
+              "sel\\s18.xml invalid selector 'button[': Expected name, found ",
+              "Rule targeting 's17.xml' with selector 'nothing_here' matched nothing",
+              "Rule targeting 's18.xml' with selector 'button[' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/xml_selectors.pack",
+        "change": "added",
+        "size": 5320,
+        "sha256": "ae12d36a7fab91c10514b282220c68ab3379787d2145da4050e3efe629e1e76d",
+        "pack": {
+          "entries": [
+            {
+              "name": "sel\\s00.xml",
+              "size": 237,
+              "sha256": "b0d8775fdd6f3993404410de65d66efb1bfd02733419ee6ad72bc413c41aae2f",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s01.xml",
+              "size": 219,
+              "sha256": "e628611868e6465f40f0af80e6e4faa0117f12fab444a779fd779381464f3855",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\" mark=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s02.xml",
+              "size": 228,
+              "sha256": "b68829e770351217ea2097553c88f8c9177163951bce841901bd3229a6b8aeb8",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s03.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s04.xml",
+              "size": 219,
+              "sha256": "e628611868e6465f40f0af80e6e4faa0117f12fab444a779fd779381464f3855",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\" mark=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s05.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s06.xml",
+              "size": 228,
+              "sha256": "b68829e770351217ea2097553c88f8c9177163951bce841901bd3229a6b8aeb8",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s07.xml",
+              "size": 228,
+              "sha256": "b68829e770351217ea2097553c88f8c9177163951bce841901bd3229a6b8aeb8",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s08.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s09.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s10.xml",
+              "size": 219,
+              "sha256": "bda1360b2014c122c6b0246c84828ed7ed373c38f4ae05cd9d0d288f05d0bed7",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\" mark=\"1\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s11.xml",
+              "size": 219,
+              "sha256": "72452151155d0944ebb0552babbfe05eb9134832415454c06e89881352db6ffc",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label mark=\"1\">Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s12.xml",
+              "size": 246,
+              "sha256": "a0528778d1bfac3fc125dc27446120c1011f9b0472bdd1b357f49ffeaa03df91",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label mark=\"1\">Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s13.xml",
+              "size": 219,
+              "sha256": "e628611868e6465f40f0af80e6e4faa0117f12fab444a779fd779381464f3855",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\" mark=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s14.xml",
+              "size": 219,
+              "sha256": "d0148aee1d578bdca08160e78f66dc3b3e979850b6b8a4e0ba4f73a63c494f89",
+              "text": "<ui id=\"root\" mark=\"1\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s15.xml",
+              "size": 219,
+              "sha256": "bda1360b2014c122c6b0246c84828ed7ed373c38f4ae05cd9d0d288f05d0bed7",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\" mark=\"1\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s16.xml",
+              "size": 219,
+              "sha256": "72452151155d0944ebb0552babbfe05eb9134832415454c06e89881352db6ffc",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label mark=\"1\">Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s19.xml",
+              "size": 216,
+              "sha256": "4f4922e7658ccfe5a25629f366967d4d2175ad5145119e5be24791d40d23caea",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>replaced &amp; new</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s20.xml",
+              "size": 183,
+              "sha256": "8f89154ab2349452c5c86bd2157f3271aaae377101de1cc44b74b0ecd370fe0a",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s21.xml",
+              "size": 225,
+              "sha256": "1a5de17d84b89589c833199ea2e07dc8b85e3569839836ae7c188e102a1fa9de",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><!-- before --><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s22.xml",
+              "size": 218,
+              "sha256": "8e0a234beaa353c3d3c55f7f0c0d18575c294e21a0fe7ab2a62d7ac3293c72a1",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label><after/></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "sel\\s23.xml",
+              "size": 281,
+              "sha256": "914bd94b9f5b27234917bd6b5d2b0e6a047bfa65e0dc1c2b0054013bb8326cc0",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\" mark=\"a &quot;quoted&quot; &amp; &lt;odd&gt; &apos;value&apos; &#xe9;\"><button class=\"ok extra\"/></panel></ui>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

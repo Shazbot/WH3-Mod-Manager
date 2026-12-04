@@ -1,0 +1,644 @@
+{
+  "description": "Edit Text File setAttribute re-serializes the element: self-closing tags, entities, attribute quoting, CDATA, comments and processing instructions, BOM and CRLF, whitespace, namespaces, attribute order, case. Plus the three formatters (prettyXml, compactXml, autoIndent) on one messy document and one invalid document.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "edit",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "edit",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "selfclosing",
+                "targetMatch": "name",
+                "target": "selfclosing.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "entities",
+                "targetMatch": "name",
+                "target": "entities.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "quotes",
+                "targetMatch": "name",
+                "target": "quotes.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "cdata",
+                "targetMatch": "name",
+                "target": "cdata.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "comments",
+                "targetMatch": "name",
+                "target": "comments.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "bom_crlf",
+                "targetMatch": "name",
+                "target": "bom_crlf.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "whitespace",
+                "targetMatch": "name",
+                "target": "whitespace.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "namespaced",
+                "targetMatch": "name",
+                "target": "namespaced.xml",
+                "mode": "xml",
+                "selector": "ns\\:root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              },
+              {
+                "id": "attribute_order",
+                "targetMatch": "name",
+                "target": "attribute_order.xml",
+                "mode": "xml",
+                "selector": "root",
+                "operation": "setAttribute",
+                "attributeName": "a",
+                "value": "changed"
+              },
+              {
+                "id": "camel_case",
+                "targetMatch": "name",
+                "target": "camel_case.xml",
+                "mode": "xml",
+                "selector": "Root",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1"
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "fmt_prettyXml",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "fmt_prettyXml",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "fmt_messy.xml",
+                "targetMatch": "name",
+                "target": "messy.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_crlf.xml",
+                "targetMatch": "name",
+                "target": "crlf.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_invalid.xml",
+                "targetMatch": "name",
+                "target": "invalid.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              }
+            ],
+            "textFileFormatter": "prettyXml"
+          }
+        },
+        {
+          "id": "save_prettyXml",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_prettyXml",
+            "type": "savechanges",
+            "packName": "fmt_prettyXml",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "fmt_compactXml",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "fmt_compactXml",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "fmt_messy.xml",
+                "targetMatch": "name",
+                "target": "messy.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_crlf.xml",
+                "targetMatch": "name",
+                "target": "crlf.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_invalid.xml",
+                "targetMatch": "name",
+                "target": "invalid.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              }
+            ],
+            "textFileFormatter": "compactXml"
+          }
+        },
+        {
+          "id": "save_compactXml",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_compactXml",
+            "type": "savechanges",
+            "packName": "fmt_compactXml",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "fmt_autoIndent",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "fmt_autoIndent",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "fmt_messy.xml",
+                "targetMatch": "name",
+                "target": "messy.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_crlf.xml",
+                "targetMatch": "name",
+                "target": "crlf.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              },
+              {
+                "id": "fmt_invalid.xml",
+                "targetMatch": "name",
+                "target": "invalid.xml",
+                "mode": "text",
+                "selector": "<root>",
+                "operation": "replace",
+                "value": "<root>"
+              }
+            ],
+            "textFileFormatter": "autoIndent"
+          }
+        },
+        {
+          "id": "save_autoIndent",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_autoIndent",
+            "type": "savechanges",
+            "packName": "fmt_autoIndent",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save",
+            "type": "savechanges",
+            "packName": "xml_serialization",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->edit:",
+          "sourceId": "packs",
+          "targetId": "edit"
+        },
+        {
+          "id": "edit:->save:",
+          "sourceId": "edit",
+          "targetId": "save"
+        },
+        {
+          "id": "packs:->fmt_prettyXml:",
+          "sourceId": "packs",
+          "targetId": "fmt_prettyXml"
+        },
+        {
+          "id": "fmt_prettyXml:->save_prettyXml:",
+          "sourceId": "fmt_prettyXml",
+          "targetId": "save_prettyXml"
+        },
+        {
+          "id": "packs:->fmt_compactXml:",
+          "sourceId": "packs",
+          "targetId": "fmt_compactXml"
+        },
+        {
+          "id": "fmt_compactXml:->save_compactXml:",
+          "sourceId": "fmt_compactXml",
+          "targetId": "save_compactXml"
+        },
+        {
+          "id": "packs:->fmt_autoIndent:",
+          "sourceId": "packs",
+          "targetId": "fmt_autoIndent"
+        },
+        {
+          "id": "fmt_autoIndent:->save_autoIndent:",
+          "sourceId": "fmt_autoIndent",
+          "targetId": "save_autoIndent"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

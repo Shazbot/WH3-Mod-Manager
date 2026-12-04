@@ -1,0 +1,145 @@
+import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
+import { prepareFlow } from "../../../src/launchFlows";
+import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
+import { resetCounterTracking } from "../../../src/nodeExecutor";
+import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
+import { createFlowRoots } from "./env";
+import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
+import {
+  RUST_FLOW_ENGINE_UNAVAILABLE,
+  type FlowDeterminism,
+  type FlowEngineName,
+  type FlowParityFixture,
+  type FlowParityObservation,
+  type RustExecuteGraphRequest,
+  type RustExecuteGraphResponse,
+  type RustFlowCommands,
+} from "./types";
+
+export interface RunFlowEngineOptions {
+  determinism?: FlowDeterminism;
+  /**
+   * The command function the Rust engine is reached through (the pattern `launchIoNative.ts` uses). S7-1 replaces
+   * `defaultRustFlowCommands` with the real addon binding; tests can inject their own.
+   */
+  rustCommands?: RustFlowCommands;
+}
+
+/** Until S7-1 lands, `flows_execute_graph` throws, and the parity test expects exactly this error. */
+export const defaultRustFlowCommands: RustFlowCommands = {
+  flows_execute_graph: async () => {
+    throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);
+  },
+};
+
+/** Thrown when a Rust response does not carry `engine: "rust"`: the flow ran somewhere else (silent routing). */
+export class RustEngineMarkerError extends Error {
+  constructor() {
+    super('Rust flow command did not report engine: "rust" (the flow was routed to another engine)');
+  }
+}
+
+/**
+ * Runs one fixture through one engine in a fresh temp game folder and returns the normalized observation.
+ * `"ts"` calls today's `executeNodeGraph` directly. `"rust"` goes through `options.rustCommands`.
+ */
+export const runFlowEngine = async (
+  engine: FlowEngineName,
+  fixture: FlowParityFixture,
+  options: RunFlowEngineOptions = {},
+): Promise<FlowParityObservation> => {
+  const determinism = options.determinism ?? DEFAULT_DETERMINISM;
+  const { input } = fixture;
+  const roots = await createFlowRoots(input.environment, fixture.files);
+  const restoreDeterminism = installDeterminism(determinism);
+  try {
+    const normalizer = createPathNormalizer(roots);
+    const before = await snapshotFolder(roots.root);
+    const isManual = input.context === "manual";
+    const flowSourcePackPath = (name?: string) => (name ? roots.modPath(name) : undefined);
+
+    let runs: FlowParityObservation["runs"];
+    if (engine === "ts") {
+      runs = [];
+      let executionContext = createFlowExecutionContext();
+      if (isManual) executionContext.isManualRun = true;
+      // A launch resets the counters once, before the first pack; the runs after that keep them (`resetCounters: false`).
+      if (!isManual) resetCounterTracking();
+      for (const [runIndex, run] of input.runs.entries()) {
+        if (runIndex > 0 && run.freshContext) {
+          executionContext = createFlowExecutionContext();
+          if (isManual) executionContext.isManualRun = true;
+        }
+        executionContext.flowFileName = run.flowFileName ?? (isManual ? "manual-flow" : "flow");
+        executionContext.flowSourcePackName = run.flowSourcePackName;
+        executionContext.flowSourcePackPath = flowSourcePackPath(run.flowSourcePackName);
+        let nodes = structuredClone(run.nodes);
+        let connections = structuredClone(run.connections);
+        let nodeConfigs = run.nodeConfigs ? structuredClone(run.nodeConfigs) : undefined;
+        if (run.prepare) {
+          const prepared = prepareFlow(
+            executionContext.flowFileName,
+            { nodes, connections, options: run.prepare.options } as any,
+            run.prepare.packName,
+            { optionValues: run.prepare.optionValues } as any,
+            false,
+          );
+          ({ nodes, connections, nodeConfigs } = prepared as any);
+        }
+        const result = await executeNodeGraph({
+          nodes,
+          connections,
+          nodeConfigs,
+          executionContext,
+          resetCounters: run.resetCounters ?? isManual,
+        });
+        const normalized = normalizeTsRunResult(result, normalizer);
+        if (run.prepare) normalized.prepared = normalizer.normalizeJson({ nodes, connections, nodeConfigs });
+        runs.push(normalized);
+      }
+    } else {
+      const commands = options.rustCommands ?? defaultRustFlowCommands;
+      const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
+      const request: RustExecuteGraphRequest = {
+        context: input.context,
+        gamePath: roots.gamePath,
+        dataFolder: roots.dataFolder,
+        modsFolder: roots.modsFolder,
+        appData: {
+          currentGame: "wh3",
+          enabledMods: modsOf(
+            input.environment.enabledMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])],
+          ),
+          allMods: modsOf(
+            input.environment.allMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])],
+          ),
+          allVanillaPackNames: input.environment.vanillaPackNames ?? [],
+          moddersPrefix: input.environment.moddersPrefix ?? "",
+        },
+        schemas: input.environment.schemas,
+        deterministic: determinism,
+        runs: input.runs.map((run, runIndex) => ({
+          nodes: structuredClone(run.nodes),
+          connections: structuredClone(run.connections),
+          nodeConfigs: run.nodeConfigs ? structuredClone(run.nodeConfigs) : undefined,
+          resetCounters: run.resetCounters ?? isManual,
+          freshContext: runIndex === 0 || run.freshContext === true,
+          ...(run.prepare ? { prepare: structuredClone(run.prepare) } : {}),
+          flowFileName: run.flowFileName ?? (isManual ? "manual-flow" : "flow"),
+          flowSourcePackPath: flowSourcePackPath(run.flowSourcePackName),
+          flowSourcePackName: run.flowSourcePackName,
+        })),
+      };
+      const response: RustExecuteGraphResponse = await commands.flows_execute_graph(request);
+      if ((response as { engine?: string }).engine !== "rust") throw new RustEngineMarkerError();
+      runs = response.runs.map((run) => normalizer.normalizeJson(run));
+    }
+
+    const after = await snapshotFolder(roots.root);
+    const files = await describeOutputFiles(roots, before, after, normalizer);
+    return { runs, files };
+  } finally {
+    restoreDeterminism();
+    await roots.dispose();
+  }
+};

@@ -1,0 +1,149 @@
+/**
+ * Accepted differences between today's TS flow engine and the Rust engine (user decisions, 2026-12-04).
+ *
+ * `normalize`: the comparison hides the difference, so TS and Rust results compare equal.
+ * `expect-different`: Rust is expected to produce another result; every affected fixture records today's TS output as
+ * its golden plus the expected Rust outcome in `graph.json` (`rustExpected`), which the Rust comparison applies to the
+ * golden first.
+ */
+export interface AcceptedDifference {
+  id: string;
+  description: string;
+  /** Fixtures whose `graph.json` lists this id (checked by the parity test). */
+  fixtures: string[];
+  comparison: "normalize" | "expect-different";
+  /** How the comparison treats it, in words. */
+  treatment: string;
+}
+
+export const acceptedDifferences: AcceptedDifference[] = [
+  {
+    id: "D-ATOMIC",
+    description:
+      "Output packs and the flow cache file are written atomically (temp file and rename), not by `open(path, 'w')` in place.",
+    fixtures: [
+      "deep-clone",
+      "edit-loc-remove-combine",
+      "edit-xml-file-node",
+      "exec-branch-pruning",
+      "exec-connection-ids-and-defaults",
+      "exec-disabled-nodes",
+      "exec-disabled-nodes-live-only",
+      "exec-failures-and-graph-errors",
+      "exec-last-edge-wins",
+      "exec-node-configs",
+      "exec-queue-order-diamond",
+      "generate-add-columns-counter",
+      "generate-rows-counters",
+      "generate-rows-schema",
+      "native-patch-flow",
+      "numeric-adjustment",
+      "onnx-standalone",
+      "pack-file-operations",
+      "prepare-flow-options",
+      "save-manual-ignores-existing",
+      "save-merge-two-mods",
+      "save-partial-refusal",
+      "smoke-select-save",
+      "tables-columns-groups",
+      "tables-filter",
+      "tables-lookups",
+      "text-files-lossy-and-overlap",
+      "text-files-lua-and-text",
+      "text-files-xml-selectors",
+      "text-files-xml-serialization",
+      "text-nodes",
+    ],
+    comparison: "normalize",
+    treatment:
+      "Only the final bytes and the decoded tables are compared (size, SHA-256, rows). How the file got there is not observable.",
+  },
+  {
+    id: "D-CLEAR",
+    description:
+      "A failure to clear `whmm_flows` stops the launch with a launch error. Today it is only logged and the launch continues.",
+    fixtures: [],
+    comparison: "expect-different",
+    treatment:
+      "Launch-path fixture (step 2): TS golden records the log-only behaviour; Rust is expected to return a launch error.",
+  },
+  {
+    id: "D-B2",
+    description:
+      "Manual runs show the non-required 'matched nothing' warnings. Today `isUnattendedRun = executionContext !== undefined` (nodeExecutor ~9305 and ~9748) hides them in manual graph runs.",
+    fixtures: ["pack-file-operations", "text-files-lua-and-text"],
+    comparison: "expect-different",
+    treatment: "Fixture runs a manual graph with a non-required rule that matches nothing; Rust adds the warning.",
+  },
+  {
+    id: "D-B3",
+    description:
+      "A node downstream of a disabled node still runs when another live input reaches it, as FLOWS.md says. Today it never runs.",
+    fixtures: ["exec-disabled-nodes"],
+    comparison: "expect-different",
+    treatment:
+      "Fixture feeds a join from a disabled node and a live node; TS never runs the join, Rust is expected to.",
+  },
+  {
+    id: "D-B12",
+    description:
+      "Dump to TSV rejects output paths that escape the game folder (`..\\` or absolute paths) with an error.",
+    fixtures: ["save-dump-misc"],
+    comparison: "expect-different",
+    treatment:
+      "Fixture dumps to `..\\escaped.tsv`; TS writes outside the game folder, Rust is expected to fail the node.",
+  },
+  {
+    id: "D-B21",
+    description:
+      "Edit Text File skips files that are not valid UTF-8, with a warning, instead of rewriting them lossily. Overlapping XML matches are an error.",
+    fixtures: ["text-files-lossy-and-overlap"],
+    comparison: "expect-different",
+    treatment:
+      "Fixtures with a non-UTF-8 file and with nested XML matches; TS rewrites lossily / corrupts, Rust is expected to skip / fail.",
+  },
+  {
+    id: "D-SLIM",
+    description:
+      "The manual-run result drops `data`, `elseData`, `multiOutputs` and `activeOutputHandles` per node (the renderer reads only success, error, warnings and the totals).",
+    fixtures: [
+      "deep-clone",
+      "edit-loc-remove-combine",
+      "edit-xml-file-node",
+      "exec-branch-pruning",
+      "exec-connection-ids-and-defaults",
+      "exec-disabled-nodes",
+      "exec-disabled-nodes-live-only",
+      "exec-failures-and-graph-errors",
+      "exec-last-edge-wins",
+      "exec-node-configs",
+      "exec-queue-order-diamond",
+      "generate-add-columns-counter",
+      "generate-rows-counters",
+      "generate-rows-schema",
+      "native-patch-flow",
+      "numeric-adjustment",
+      "onnx-standalone",
+      "pack-file-operations",
+      "prepare-flow-options",
+      "save-dump-misc",
+      "save-manual-ignores-existing",
+      "save-merge-two-mods",
+      "save-partial-refusal",
+      "smoke-select-save",
+      "sources-base-game",
+      "sources-pack-inputs",
+      "tables-columns-groups",
+      "tables-filter",
+      "tables-lookups",
+      "text-files-lossy-and-overlap",
+      "text-files-lua-and-text",
+      "text-files-xml-selectors",
+      "text-files-xml-serialization",
+      "text-nodes",
+    ],
+    comparison: "normalize",
+    treatment:
+      "Compared: per-node success/error/warnings, totals, skippedNodeIds, execution order. Node data is never part of a golden.",
+  },
+];

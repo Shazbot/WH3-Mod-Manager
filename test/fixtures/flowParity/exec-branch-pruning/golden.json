@@ -1,0 +1,563 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 15,
+        "successCount": 13,
+        "failureCount": 2,
+        "skippedNodeIds": [
+          "choice_a",
+          "false_child",
+          "false_grandchild",
+          "save_a",
+          "save_false"
+        ],
+        "executionOrder": [
+          "packs",
+          "land",
+          "check",
+          "radio",
+          "no_option",
+          "no_choices",
+          "filtered",
+          "true_child",
+          "choice_b",
+          "else_only",
+          "join_both",
+          "save_true",
+          "save_b",
+          "save_else",
+          "save_both"
+        ],
+        "nodes": {
+          "check": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "choice_b": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "else_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "filtered": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "join_both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "no_choices": {
+            "success": false,
+            "error": "The radio option 'opt_empty' has no choices, so no branch can run",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_option": {
+            "success": false,
+            "error": "No flow option selected: pick the option that decides the branch",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "radio": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "save_b": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_else": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_true": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "true_child": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/branch_b.pack",
+        "change": "added",
+        "size": 433,
+        "sha256": "5cb9471062b041316c8827b8a80ab557a1245cbc994d915d1180192c73550f82",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\branch_b_3nvpbp",
+              "size": 199,
+              "sha256": "cade792f6fe1d5724c25fac761d356a1be066101aa94bc9d6ca56eab33bced87",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\branch_b_y9nyvr",
+              "size": 122,
+              "sha256": "922e5dceac96260c61e63e1f5c93432e1e6671874e34cae615782726b344985b",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/branch_both.pack",
+        "change": "added",
+        "size": 381,
+        "sha256": "a2f63d8bec2d8823ded76e674d2fdd5dc7672b25069574029262def5c7670f70",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\branch_both_bb6avl",
+              "size": 308,
+              "sha256": "70174b2a15dc89dedde8b0bd54d048560f0a3e8a29abb9e6052cde4da79df47f",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/branch_else.pack",
+        "change": "added",
+        "size": 291,
+        "sha256": "cd83174a8de6ddc0c67c052a59a9869cfa0472b5d449cd4ace9034373fdc138d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\branch_else_dmfa38",
+              "size": 48,
+              "sha256": "cd1dee53806250b0e0edd09c53f436b5c80eb39b8762662858abfada6dccfba3",
+              "rows": [
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\branch_else_njpw2t",
+              "size": 125,
+              "sha256": "80b2b12783f7d7cd841ed827364c568438b46e5ff1c70f079445755fe79f163c",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/branch_true.pack",
+        "change": "added",
+        "size": 439,
+        "sha256": "2af992fdadcb8bd61bc1af1ec373e79af71f616cd55dbac7b7159ef0d740475e",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\branch_true_ab3bm6",
+              "size": 199,
+              "sha256": "cade792f6fe1d5724c25fac761d356a1be066101aa94bc9d6ca56eab33bced87",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ],
+                [
+                  "wh_new_e",
+                  "infantry",
+                  80,
+                  10,
+                  4,
+                  0,
+                  300
+                ],
+                [
+                  "wh_Ünit_f",
+                  "ranged",
+                  90,
+                  15,
+                  7.125,
+                  1,
+                  450
+                ],
+                [
+                  "wh_neg_g",
+                  "infantry",
+                  -5,
+                  -3,
+                  -2.5,
+                  0,
+                  0
+                ],
+                [
+                  "wh_$&_dollar",
+                  "ranged",
+                  70,
+                  12,
+                  3.299999952316284,
+                  1,
+                  350
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\branch_true_pk7964",
+              "size": 122,
+              "sha256": "922e5dceac96260c61e63e1f5c93432e1e6671874e34cae615782726b344985b",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

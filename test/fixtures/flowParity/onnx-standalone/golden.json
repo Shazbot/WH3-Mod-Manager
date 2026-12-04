@@ -1,0 +1,141 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 5,
+        "successCount": 4,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "predict",
+          "missing_model",
+          "save_predict",
+          "dump_predict"
+        ],
+        "nodes": {
+          "dump_predict": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "missing_model": {
+            "success": false,
+            "error": "Source pack is missing standalone model 'onnx_models/not_there.onnx'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "predict": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_predict": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/onnx_predict.tsv",
+        "change": "added",
+        "size": 192,
+        "sha256": "2bd3815e35ad3009f52dbcd0c312c148dfef1f396dd42ee42ac1d9fd88112849",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t30\t20\t5.500\t0\t500\nwh_cav_b\tcavalry\t45\t35\t9.250\t0\t900\nwh_rng_c\tranged\t60\t50\t6.700\t1\t700\nwh_inf_d\tinfantry\t35\t25\t0.100\t0\t600"
+      },
+      {
+        "path": "game/whmm_flows/onnx_out.pack",
+        "change": "added",
+        "size": 228,
+        "sha256": "a6da5d2f12a152e93d3ec5ea7203bc92b64f59940ca69f57ae7d958290217628",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\onnx_out_pk7964",
+              "size": 158,
+              "sha256": "a04c6cb6e6064c0340deb3b6d52e50459f8a30c93f2731b7cadce0eef7270cf6",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  35,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

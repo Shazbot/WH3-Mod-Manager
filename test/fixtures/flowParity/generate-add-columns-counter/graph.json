@@ -1,0 +1,802 @@
+{
+  "description": "Get Counter Column, Add Or Transform Columns (prefix, add, rename_substring with $ in the replacement, regex_replace, a condition, overwrite, filters), Custom Schema + Custom Rows Input, and Read TSV From Pack (CRLF file, suffix name match).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack",
+      "tsv_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "tsv_packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tsv_packs",
+            "type": "packedfiles",
+            "textValue": "tsv_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "counter",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter",
+            "type": "getcountercolumn",
+            "selectedTable": "land_units_tables",
+            "selectedColumn": "cost",
+            "newColumnName": "used_cost"
+          }
+        },
+        {
+          "id": "counter_empty",
+          "type": "getcountercolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "counter_empty",
+            "type": "getcountercolumn",
+            "selectedTable": "",
+            "selectedColumn": ""
+          }
+        },
+        {
+          "id": "addcol",
+          "type": "addnewcolumn",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "addcol",
+            "type": "addnewcolumn",
+            "transformations": [
+              {
+                "sourceColumn": "key",
+                "outputColumnName": "key",
+                "transformationType": "rename_substring",
+                "findSubstring": "wh_",
+                "replaceValue": "$&new_",
+                "overwriteSource": true
+              },
+              {
+                "sourceColumn": "category",
+                "outputColumnName": "category_tag",
+                "transformationType": "prefix",
+                "prefix": "tag:"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "outputColumnName": "hit_points",
+                "transformationType": "add",
+                "numericValue": 5,
+                "overwriteSource": true,
+                "conditionColumn": "category",
+                "conditionOperator": "equals",
+                "conditionValue": "infantry"
+              },
+              {
+                "sourceColumn": "key",
+                "outputColumnName": "key_clean",
+                "transformationType": "regex_replace",
+                "regexPattern": "_(\\w)$",
+                "regexReplacement": "-$1"
+              },
+              {
+                "sourceColumn": "category",
+                "outputColumnName": "drop_ranged",
+                "transformationType": "filterequal",
+                "filterValue": "ranged"
+              }
+            ],
+            "DBNameToDBVersions": {
+              "land_units_tables": [
+                {
+                  "version": 1,
+                  "fields": [
+                    {
+                      "name": "key",
+                      "field_type": "StringU8",
+                      "is_key": true,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 0,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "category",
+                      "field_type": "StringU8",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": [
+                        "unit_categories_tables",
+                        "key"
+                      ],
+                      "description": "",
+                      "ca_order": 1,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "hit_points",
+                      "field_type": "I32",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 2,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "damage",
+                      "field_type": "I32",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 3,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "speed",
+                      "field_type": "F32",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 4,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "is_ranged",
+                      "field_type": "Boolean",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 5,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    },
+                    {
+                      "name": "cost",
+                      "field_type": "I32",
+                      "is_key": false,
+                      "default_value": "",
+                      "is_filename": false,
+                      "is_reference": null,
+                      "description": "",
+                      "ca_order": 6,
+                      "is_bitwise": 0,
+                      "enum_values": {}
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema",
+            "type": "customschema",
+            "schemaColumns": [
+              {
+                "id": "c1",
+                "name": "effect_key",
+                "type": "StringU8"
+              },
+              {
+                "id": "c2",
+                "name": "value",
+                "type": "I32"
+              }
+            ]
+          }
+        },
+        {
+          "id": "rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows",
+            "type": "customrowsinput",
+            "tableName": "contet_effects",
+            "customRows": [
+              {
+                "effect_key": "bonus_a",
+                "value": "10"
+              },
+              {
+                "effect_key": "bonus_b",
+                "value": "-3"
+              }
+            ]
+          }
+        },
+        {
+          "id": "tsv_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tsv_schema",
+            "type": "customschema",
+            "schemaColumns": [
+              {
+                "id": "t1",
+                "name": "key",
+                "type": "StringU8"
+              },
+              {
+                "id": "t2",
+                "name": "value",
+                "type": "StringU8"
+              }
+            ]
+          }
+        },
+        {
+          "id": "tsv",
+          "type": "readtsvfrompack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tsv",
+            "type": "readtsvfrompack",
+            "tsvFileName": "text/import.tsv"
+          }
+        },
+        {
+          "id": "tsv_missing",
+          "type": "readtsvfrompack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tsv_missing",
+            "type": "readtsvfrompack",
+            "tsvFileName": "absent.tsv"
+          }
+        },
+        {
+          "id": "bad_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bad_rows",
+            "type": "customrowsinput",
+            "tableName": "x",
+            "customRows": []
+          }
+        },
+        {
+          "id": "dump_counter",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_counter",
+            "type": "dumptotsv",
+            "filename": "counter",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_addcol",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_addcol",
+            "type": "dumptotsv",
+            "filename": "addcol",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_rows",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_rows",
+            "type": "dumptotsv",
+            "filename": "rows",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_tsv",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_tsv",
+            "type": "dumptotsv",
+            "filename": "tsv",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "save_rows",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_rows",
+            "type": "savechanges",
+            "packName": "custom_rows",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_counter",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_counter",
+            "type": "savechanges",
+            "packName": "counter_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "packs:->counter:",
+          "sourceId": "packs",
+          "targetId": "counter"
+        },
+        {
+          "id": "packs:->counter_empty:",
+          "sourceId": "packs",
+          "targetId": "counter_empty"
+        },
+        {
+          "id": "land:->addcol:",
+          "sourceId": "land",
+          "targetId": "addcol"
+        },
+        {
+          "id": "schema:->rows:",
+          "sourceId": "schema",
+          "targetId": "rows"
+        },
+        {
+          "id": "tsv_schema:->tsv:input-schema",
+          "sourceId": "tsv_schema",
+          "targetId": "tsv",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "tsv_packs:->tsv:input-packs",
+          "sourceId": "tsv_packs",
+          "targetId": "tsv",
+          "targetHandle": "input-packs"
+        },
+        {
+          "id": "tsv_schema:->tsv_missing:input-schema",
+          "sourceId": "tsv_schema",
+          "targetId": "tsv_missing",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "tsv_packs:->tsv_missing:input-packs",
+          "sourceId": "tsv_packs",
+          "targetId": "tsv_missing",
+          "targetHandle": "input-packs"
+        },
+        {
+          "id": "packs:->bad_rows:",
+          "sourceId": "packs",
+          "targetId": "bad_rows"
+        },
+        {
+          "id": "counter:->dump_counter:",
+          "sourceId": "counter",
+          "targetId": "dump_counter"
+        },
+        {
+          "id": "addcol:->dump_addcol:",
+          "sourceId": "addcol",
+          "targetId": "dump_addcol"
+        },
+        {
+          "id": "rows:->dump_rows:",
+          "sourceId": "rows",
+          "targetId": "dump_rows"
+        },
+        {
+          "id": "tsv:->dump_tsv:",
+          "sourceId": "tsv",
+          "targetId": "dump_tsv"
+        },
+        {
+          "id": "rows:->save_rows:",
+          "sourceId": "rows",
+          "targetId": "save_rows"
+        },
+        {
+          "id": "counter:->save_counter:",
+          "sourceId": "counter",
+          "targetId": "save_counter"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "getcountercolumn",
+      "addnewcolumn",
+      "customschema",
+      "customrowsinput",
+      "readtsvfrompack",
+      "dumptotsv",
+      "savechanges",
+      "tableselectiondropdown",
+      "packedfiles"
+    ],
+    "rules": [
+      "E10"
+    ],
+    "bugs": [
+      "B1",
+      "B11"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}
