@@ -4443,6 +4443,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           connectionCount: graphExecutionRequest.connections.length,
           nodeTypes: graphExecutionRequest.nodes.map((n) => ({ id: n.id, type: n.type })),
         });
+        // The Rust engine runs the graph when every node type is covered; otherwise (and with the addon off) the
+        // TypeScript executor below does. A native error is thrown, never retried on TypeScript.
+        const { executeManualGraphNatively } = await import("./utility/flowsNative");
+        const nativeResult = await executeManualGraphNatively(graphExecutionRequest);
+        if (nativeResult) return nativeResult;
         // Import graph execution function
         const { executeNodeGraph } = await import("./nodeGraphExecutor");
         const executionContext = createFlowExecutionContext();

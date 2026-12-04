@@ -1091,6 +1091,7 @@ dependencies = [
  "whmm-compat",
  "whmm-core",
  "whmm-features",
+ "whmm-flows",
  "whmm-search",
  "winreg",
 ]
@@ -1143,6 +1144,15 @@ dependencies = [
  "specta",
  "whmm-core",
  "whmm-esf",
+]
+
+[[package]]
+name = "whmm-flows"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "whmm-core",
 ]
 
 [[package]]

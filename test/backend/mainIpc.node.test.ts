@@ -34,6 +34,8 @@ const names = new Set([
   "workshop_staging_folder_info",
   "workshop_staging_reclaimable_size",
   "workshop_staging_create_symlink",
+  "flows_execute_graph",
+  "flows_covered_node_types",
 ]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;
@@ -69,6 +71,13 @@ describe("backendCommand validation", () => {
 
   it("keeps Workshop staging filesystem commands main-only", async () => {
     for (const name of [...names].filter((candidate) => candidate.startsWith("workshop_staging_"))) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the flow engine commands main-only", async () => {
+    for (const name of [...names].filter((candidate) => candidate.startsWith("flows_"))) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();

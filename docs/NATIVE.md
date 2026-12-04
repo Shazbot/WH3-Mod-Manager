@@ -4,12 +4,13 @@ Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `na
 
 ## Layout
 
-- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-compat`, `crates/whmm-search`, `crates/whmm-features`, `crates/whmm-backend`, `crates/whmm-node`, `crates/whmm-steam`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically (Windows only). Targets: `win32-x64` (msvc) and `linux-x64` (gnu); macOS is not built.
+- `native/Cargo.toml`: workspace (`crates/whmm-core`, `crates/whmm-esf`, `crates/whmm-compat`, `crates/whmm-search`, `crates/whmm-features`, `crates/whmm-flows`, `crates/whmm-backend`, `crates/whmm-node`, `crates/whmm-steam`). `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically (Windows only). Targets: `win32-x64` (msvc) and `linux-x64` (gnu); macOS is not built.
 - `whmm-core`: pure Rust, `#![forbid(unsafe_code)]`, no napi. Put logic here and unit test it with `cargo test`.
 - `whmm-esf`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the ESF codec, the Mixer faction removal (M9) and campaign save reading/editing (M10).
 - `whmm-compat`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the mod compat check engine (S1b-1), see "Compat check engine (S1b-1)".
 - `whmm-search`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the global search engine (S2a), see "Global search engine (S2a)".
 - `whmm-features`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the feature input layer and the feature builders (S3a: the Visuals unit list), see "S3a: feature input layer and visuals units".
+- `whmm-flows`: pure Rust (`#![forbid(unsafe_code)]`, no napi): the flow engine (S7), see "S7-1: flows core (`whmm-flows`)".
 - `whmm-backend`: pure Rust (no napi): the Tauri-shaped command backend (F1), see "Backend commands (F1)".
 - `whmm-node`: cdylib, thin napi adapter only. Panics are caught (`guarded`) and become JS errors.
 - `whmm-steam`: Windows sidecar binary that owns Steamworks SDK calls; its fake adapter supports protocol tests without initializing Steam.
@@ -1143,6 +1144,31 @@ These commands are main-only and excluded from generic renderer `backendCommand`
 The build copies the release executable to `native/whmm-steam-pkg/whmm-steam.exe` (a gitignored build artifact). Webpack copies it beside the existing vendored SDK DLL at `.webpack/steamworks/dist/win64/whmm-steam.exe`, which preserves the same relative lookup in development and packaged app resources. The build verifier checks every imported Steam API name against exports in the vendored DLL and prints both hashes; SDK hash differences are reported while compatibility is checked by imported/exported symbol names.
 
 The fake protocol tests use synthetic child processes and never initialize Steam. Rust fake goldens compare decoded JSON values, message order, timings and exit behavior; they do not assert raw JSON byte serialization or object key order against Node. A live Steam smoke check remains manual: with a logged-in Steam client, verify `getSubscribedIds` and `checkState` for a known item.
+
+## S7-1: flows core (`whmm-flows`)
+
+The Rust flow engine, built for parity with the TypeScript flow code (`nodeGraphExecutor.ts`, `launchFlows.ts`, `partialFlowTaint.ts`), which stays frozen as the reference and the `WHMM_NATIVE=off` path. Step 1 of S7-1 is the core without any node: the engine refuses every graph that holds a node type it does not cover yet, so nothing user-visible changes until the nodes land.
+
+**Crate `native/crates/whmm-flows`** (depends on `whmm-core`, `serde`, `serde_json` only):
+
+- `json.rs`: `Json`, a JS-faithful JSON value. Objects keep insertion order and enumerate array-index keys first, as JS does (`serde_json::Value` would sort keys: the workspace never enables `preserve_order`); every number is an `f64` (`Json::to_json_string` prints with `Number#toString`). Node data, configs, option values and schemas are `Json`.
+- `model.rs`: `SerializedNode` / `SerializedConnection` keep the whole JSON object (the prepared graph is returned as it is), `NodeResult`, `InputData`, and the `FlowPayload` trait the executor needs of a node payload (type tag, multi-output handle, truthiness, `TableSelection` parts). The executor runs on `Json` payloads today; a typed table payload only has to implement the trait.
+- `executor.rs`: `execute_graph`, generic over `NodeActions`: the rules E1 to E17 of the S7-A audit (FIFO queue seeded with the starting nodes, a node queued once per satisfied edge, dead edges and branch pruning, schema connections as declarations, last-edge-wins inputs, per-type input building, `else` and multi-output handles, failures and graph-level errors). Cancellation is polled between nodes.
+- `taint.rs`: the `partialFlowTaint` model (`TaintScope` replaces the AsyncLocalStorage store; `ResultTaint`, `InputTaint`, `select_entries`, `concat_entries`, `finalize_result_taint`, the sink checks, counter taint). A result without a record counts as unverified.
+- `context.rs`, `determinism.rs`: the per-mod `FlowContext` (flow identity, manual flag), the request's `FlowEnvironment` (appData slice, schemas), the counter state (`globalCounterTracking`, reset by `resetCounters`) and the injected randomness and time: one mulberry32 stream and one pinned instant per request, shared by every run and kept across fresh contexts (they were process globals in TypeScript). Without `deterministic` the clock is real and the stream is clock-seeded.
+- `config.rs`, `prepare.rs`: `prepareNodeConfig`, `serializeNodeConfigForExecution` and `prepareFlow` (placeholder substitution including nested rules and transformations, conditional branches, `useCurrentPack`, `flowExecutionId`, Native Patch scalar bindings, ONNX strengths, schema defaults), tested against the `prepare-flow-options` S7-0 fixture. Audit B1 is replicated: `$&`, `` $` ``, `$'` and `$$` in an option value are expanded as `String.replace` does (`js_coerce.rs`).
+- `request.rs`: `ExecuteGraphRequest` / `ExecuteGraphResponse`, the contract of `test/helpers/flowParity/types.ts`. Every run's node types are checked first against `COVERED_NODE_TYPES` (empty in step 1); a graph with others fails with `UnsupportedNodeTypes` before anything runs.
+
+**Accepted differences already in the engine.** D-B3: the edges leaving a disabled node count as pruned from the start, so a join fed by a disabled node and a live node runs once the live one is done (`docs/FLOWS.md`); nothing is skipped because of it. D-SLIM: the response has no node data (`data`, `elseData`, `multiOutputs`, `activeOutputHandles`) unless the test-only `includeNodeData` is set. The practically unreachable `retainedExecutionResults` of the TypeScript executor is not ported.
+
+**Commands** (`whmm-backend/src/flows.rs`, main-only: they are in `MAIN_ONLY_COMMANDS`, so the renderer's `backendCommand` rejects them):
+
+- `flows_execute_graph(args, requestId?)` runs `args.runs` in order and returns `{ engine: "rust", runs }`, one slim `FlowRunResult` per run (success, totals, sorted `skippedNodeIds`, `executionOrder`, per-node `success`/`error`/`warnings`/`taint`/`partialSaveRefusal`, and `prepared` when the run carried `prepare`). It rejects with `UNSUPPORTED_NODE_TYPES` (the message ends with the sorted type names), `INVALID_ARGS` or `CANCELLED` (the request id was cancelled between two nodes). The work runs on the backend's rayon pool.
+- `flows_covered_node_types({})` returns `{ nodeTypes }`.
+
+**TypeScript adapter `src/utility/flowsNative.ts`** (the `launchIoNative.ts` pattern): `flowsNative.commands()` is the Rust commands when the addon is loaded (tests replace it); a native error is rethrown and never retried on TypeScript; `RUST_FLOW_NODE_TYPES` is the covered set (a test compares it with `flows_covered_node_types`); `canRunFlowNatively(graph)` is false when any node type is not covered. Only the manual `executeNodeGraph` IPC handler uses it: `executeManualGraphNatively` returns the slim result, or `undefined` when TypeScript must run (addon off or unavailable; uncovered node types, with the main log line `Flow <name> runs on the TS engine: uncovered node types <list>`). `executeNode` and the launch path stay TypeScript until S7-6.
+
+**Tests.** Rust: `executor_tests.rs` (E1 to E17 with stub nodes, D-B3, cancellation), `request.rs` (the gate, shared clock/stream/counters across fresh contexts, the `prepare-flow-options` fixture), `taint.rs`, `json.rs`, `js_coerce.rs` (`Number()` coercion edge cases, replacement patterns), `determinism.rs` (the mulberry32 stream against Node), `flows.rs` (the commands). Vitest: `test/flowsNative.node.test.ts` (routing, the log line, addon off, native errors, the request built from `appData`, the IPC call site pinned by source text) and `test/flowParity.node.test.ts` (the default Rust engine of the harness is the real command: every fixture is refused with `UNSUPPORTED_NODE_TYPES`, launch fixtures still `RUST_FLOW_ENGINE_UNAVAILABLE`, until their nodes are covered).
 
 ## Pre-Tauri follow-ups after S6
 

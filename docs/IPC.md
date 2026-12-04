@@ -220,6 +220,7 @@ The Ancillaries model lives in the Rust backend (`ancillaries_*` commands, `docs
 ### Flows (node graph)
 
 - **I** `executeNode`, `executeNodeGraph`, `saveNodeFlow`, `listNativePatchFlowTemplates`, `inspectOnnxFlowPack`, `getFlowFilesFromPack`, `getFlowPackCatalog`, `selectFlowPackFile`, `selectFlowPackSavePath`, `saveFlowToPack`
+  - `executeNodeGraph` (the editor's manual run) runs on the Rust flow engine (`flows_execute_graph`, main-only, see `docs/NATIVE.md` S7-1) when the addon is loaded and every node type of the graph is covered; otherwise, and with `WHMM_NATIVE=off`, on the TypeScript executor, and the main log says `Flow <name> runs on the TS engine: uncovered node types <list>`. A native error is returned as the failed result, never retried on TypeScript. The Rust result carries no per-node `data` (the renderer reads only `success`, `error`, `warnings` and the totals). `executeNode` and the launch run stay TypeScript until S7-6.
 
 See `docs/FLOWS.md`.
 

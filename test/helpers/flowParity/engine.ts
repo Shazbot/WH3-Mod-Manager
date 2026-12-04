@@ -3,6 +3,7 @@ import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
+import { flowsNative } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
@@ -19,17 +20,21 @@ import {
 
 export interface RunFlowEngineOptions {
   determinism?: FlowDeterminism;
-  /**
-   * The command function the Rust engine is reached through (the pattern `launchIoNative.ts` uses). S7-1 replaces
-   * `defaultRustFlowCommands` with the real addon binding; tests can inject their own.
-   */
+  /** The command functions the Rust engine is reached through; tests can inject their own. */
   rustCommands?: RustFlowCommands;
 }
 
-/** Until S7-1 lands, `flows_execute_graph` throws, and the parity test expects exactly this error. */
+/**
+ * The Rust engine as the app reaches it: the real `flows_execute_graph` command through the adapter
+ * (`src/utility/flowsNative.ts`, the pattern `launchIoNative.ts` uses). It rejects with `UNSUPPORTED_NODE_TYPES` while a
+ * graph holds a node type Rust does not cover yet. The launch command lands with S7-6 and still throws
+ * `RUST_FLOW_ENGINE_UNAVAILABLE`.
+ */
 export const defaultRustFlowCommands: RustFlowCommands = {
-  flows_execute_graph: async () => {
-    throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);
+  flows_execute_graph: async (request) => {
+    const commands = flowsNative.commands();
+    if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
+    return (await commands.flowsExecuteGraph(request)) as unknown as RustExecuteGraphResponse;
   },
   flows_run_launch: async () => {
     throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);

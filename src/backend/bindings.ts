@@ -1214,6 +1214,66 @@ export type FileToFileReference = {
 	packFileName: string,
 };
 
+export type FlowAppDataArgs = {
+	currentGame: string,
+	enabledMods: FlowModRefArgs[],
+	allMods: FlowModRefArgs[],
+	allVanillaPackNames: string[],
+	moddersPrefix: string,
+};
+
+/**  The pinned clock and random stream (tests). Without it a run uses the real clock and a clock-seeded stream. */
+export type FlowDeterminismArgs = {
+	/**  `Date.now()` and `new Date()` during the run, UTC (`2026-12-04T10:05:33.000Z`). */
+	nowIso: string,
+	/**  mulberry32 seed. */
+	randomSeed: number | null,
+	/**  The process timezone. */
+	timeZone: string,
+};
+
+export type FlowModRefArgs = {
+	name: string,
+	path: string,
+};
+
+export type FlowRunContext =
+/**  The editor's Run. */
+"manual" |
+/**  A game launch. */
+"launch";
+
+export type FlowsCoveredNodeTypes = {
+	nodeTypes: string[],
+};
+
+export type FlowsCoveredNodeTypesArgs = Record<string, never>;
+
+export type FlowsExecuteGraphArgs = {
+	context: FlowRunContext,
+	gamePath: string,
+	dataFolder: string,
+	modsFolder: string,
+	appData: FlowAppDataArgs,
+	/**  `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions. */
+	schemas?: unknown,
+	deterministic?: FlowDeterminismArgs | null,
+	/**
+	 *  One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,
+	 *  flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
+	 */
+	runs: unknown[],
+	/**  Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too. */
+	includeNodeData?: boolean | null,
+};
+
+export type FlowsExecuteGraphResult = {
+	/**  Always `"rust"`: the parity harness fails a run whose response lacks it (no silent routing). */
+	engine: string,
+	/**  One `FlowRunResult` per run (`test/helpers/flowParity/types.ts`). */
+	runs: unknown[],
+};
+
 export type FolderInfo = {
 	size: number | null,
 	hasContents: boolean,
@@ -3386,6 +3446,8 @@ export const COMMAND_NAMES = [
   "esf_map",
   "esf_map_build",
   "esf_map_slot_templates",
+  "flows_covered_node_types",
+  "flows_execute_graph",
   "game_log_count_errors",
   "game_log_read_tail",
   "global_search",
@@ -3499,6 +3561,8 @@ export interface Commands {
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
+  flowsCoveredNodeTypes(args: FlowsCoveredNodeTypesArgs, requestId?: string): Promise<FlowsCoveredNodeTypes>;
+  flowsExecuteGraph(args: FlowsExecuteGraphArgs, requestId?: string): Promise<FlowsExecuteGraphResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
@@ -3632,6 +3696,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("esf_map_build", JSON.stringify(args), requestId)) as EsfMapBuildResult,
   esfMapSlotTemplates: async (args, requestId) =>
     JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
+  flowsCoveredNodeTypes: async (args, requestId) =>
+    JSON.parse(await transport("flows_covered_node_types", JSON.stringify(args), requestId)) as FlowsCoveredNodeTypes,
+  flowsExecuteGraph: async (args, requestId) =>
+    JSON.parse(await transport("flows_execute_graph", JSON.stringify(args), requestId)) as FlowsExecuteGraphResult,
   gameLogCountErrors: async (args, requestId) =>
     JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
   gameLogReadTail: async (args, requestId) =>

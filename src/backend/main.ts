@@ -24,6 +24,8 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "workshop_staging_folder_info",
   "workshop_staging_reclaimable_size",
   "workshop_staging_create_symlink",
+  "flows_execute_graph",
+  "flows_covered_node_types",
 ]);
 
 let backend: NativeBackendHandle | undefined;

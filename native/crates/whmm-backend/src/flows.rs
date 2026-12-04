@@ -1,0 +1,222 @@
+//! Flow commands (S7): `flows_execute_graph` runs a node graph on the Rust flow engine (`whmm-flows`) and
+//! `flows_covered_node_types` lists the node types that engine runs. Both are main-only (`src/backend/main.ts`).
+//!
+//! The graph, node data, schemas and configs are free-form JSON (`unknown` in the bindings); the typed adapter is
+//! `src/utility/flowsNative.ts`. A graph with a node type the engine does not cover is refused with
+//! `UNSUPPORTED_NODE_TYPES` before anything runs, and the caller runs it on the TypeScript engine.
+use serde::{Deserialize, Serialize};
+use specta_typescript::Unknown;
+use whmm_flows::context::{AppData, ModRef, RunKind};
+use whmm_flows::determinism::DeterminismSpec;
+use whmm_flows::json::Json;
+use whmm_flows::request::{execute_request, ExecuteGraphRequest, FlowsError, RunRequest, RunResult, UNSUPPORTED_NODE_TYPES};
+use whmm_flows::{EngineNodes, COVERED_NODE_TYPES};
+
+use crate::backend::CommandContext;
+use crate::collect_commands;
+use crate::error::CommandError;
+use crate::registry::Command;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum FlowRunContext {
+    /// The editor's Run.
+    Manual,
+    /// A game launch.
+    Launch,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowModRefArgs {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowAppDataArgs {
+    pub current_game: String,
+    pub enabled_mods: Vec<FlowModRefArgs>,
+    pub all_mods: Vec<FlowModRefArgs>,
+    pub all_vanilla_pack_names: Vec<String>,
+    pub modders_prefix: String,
+}
+
+/// The pinned clock and random stream (tests). Without it a run uses the real clock and a clock-seeded stream.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowDeterminismArgs {
+    /// `Date.now()` and `new Date()` during the run, UTC (`2026-12-04T10:05:33.000Z`).
+    pub now_iso: String,
+    /// mulberry32 seed.
+    pub random_seed: f64,
+    /// The process timezone.
+    pub time_zone: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsExecuteGraphArgs {
+    pub context: FlowRunContext,
+    pub game_path: String,
+    pub data_folder: String,
+    pub mods_folder: String,
+    pub app_data: FlowAppDataArgs,
+    /// `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions.
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub schemas: Json,
+    #[serde(default)]
+    #[specta(optional)]
+    pub deterministic: Option<FlowDeterminismArgs>,
+    /// One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,
+    /// flowFileName?, flowSourcePackPath?, flowSourcePackName? }` (`RunRequest` in `whmm-flows`).
+    #[specta(type = Vec<Unknown>)]
+    pub runs: Vec<RunRequest>,
+    /// Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too.
+    #[serde(default)]
+    #[specta(optional)]
+    pub include_node_data: Option<bool>,
+}
+
+impl FlowsExecuteGraphArgs {
+    fn into_request(self) -> ExecuteGraphRequest {
+        let mods = |list: Vec<FlowModRefArgs>| list.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
+        ExecuteGraphRequest {
+            context: match self.context {
+                FlowRunContext::Manual => RunKind::Manual,
+                FlowRunContext::Launch => RunKind::Launch,
+            },
+            game_path: self.game_path,
+            data_folder: self.data_folder,
+            mods_folder: self.mods_folder,
+            app_data: AppData {
+                current_game: self.app_data.current_game,
+                enabled_mods: mods(self.app_data.enabled_mods),
+                all_mods: mods(self.app_data.all_mods),
+                all_vanilla_pack_names: self.app_data.all_vanilla_pack_names,
+                modders_prefix: self.app_data.modders_prefix,
+            },
+            schemas: self.schemas,
+            deterministic: self.deterministic.map(|spec| DeterminismSpec {
+                now_iso: spec.now_iso,
+                random_seed: spec.random_seed,
+                time_zone: spec.time_zone,
+            }),
+            runs: self.runs,
+            include_node_data: self.include_node_data.unwrap_or(false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsExecuteGraphResult {
+    /// Always `"rust"`: the parity harness fails a run whose response lacks it (no silent routing).
+    pub engine: String,
+    /// One `FlowRunResult` per run (`test/helpers/flowParity/types.ts`).
+    #[specta(type = Vec<Unknown>)]
+    pub runs: Vec<RunResult>,
+}
+
+/// Runs the graphs of the request on the Rust flow engine. Rejects with `UNSUPPORTED_NODE_TYPES` (the message lists the
+/// types) when a node type is not covered, `CANCELLED` when the request id was cancelled between two nodes.
+#[specta::specta]
+pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArgs) -> Result<FlowsExecuteGraphResult, CommandError> {
+    let request = args.into_request();
+    let cancel = ctx.clone();
+    let outcome = ctx
+        .backend()
+        .spawn_cpu(move || execute_request(request, COVERED_NODE_TYPES, &mut EngineNodes, &|| cancel.is_cancelled()))
+        .await?;
+    match outcome {
+        Ok(response) => Ok(FlowsExecuteGraphResult { engine: response.engine.to_string(), runs: response.runs }),
+        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(CommandError::new(
+            UNSUPPORTED_NODE_TYPES,
+            format!("The Rust flow engine does not run these node types: {}", types.join(", ")),
+        )),
+        Err(FlowsError::Invalid(message)) => Err(CommandError::invalid_args(message)),
+        Err(FlowsError::Cancelled) => Err(CommandError::cancelled()),
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsCoveredNodeTypesArgs {}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsCoveredNodeTypes {
+    pub node_types: Vec<String>,
+}
+
+/// The node types `flows_execute_graph` runs (`RUST_FLOW_NODE_TYPES` in `flowsNative.ts` must equal this list).
+#[specta::specta]
+pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredNodeTypesArgs) -> Result<FlowsCoveredNodeTypes, CommandError> {
+    Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })
+}
+
+pub fn commands() -> Vec<Command> {
+    collect_commands![flows_execute_graph, flows_covered_node_types]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::{Backend, NullSink};
+
+    fn backend() -> Backend {
+        Backend::new("test", Arc::new(NullSink))
+    }
+
+    const BASE: &str = r#""context":"manual","gamePath":"G","dataFolder":"G/data","modsFolder":"M",
+        "appData":{"currentGame":"wh3","enabledMods":[{"name":"a.pack","path":"M/a.pack"}],"allMods":[],"allVanillaPackNames":[],"moddersPrefix":""}"#;
+
+    #[test]
+    fn commands_are_registered() {
+        let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types"]);
+    }
+
+    #[tokio::test]
+    async fn an_empty_graph_runs_on_rust_and_reports_the_missing_start() {
+        let args = format!(r#"{{{BASE},"schemas":{{}},"runs":[{{"nodes":[],"connections":[]}}]}}"#);
+        let json = backend().call("flows_execute_graph", &args, Some("req-1")).await.unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["engine"], "rust");
+        assert_eq!(value["runs"][0]["success"], false);
+        assert_eq!(value["runs"][0]["error"], "No starting nodes found in the graph");
+    }
+
+    #[tokio::test]
+    async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
+        let args = format!(
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"filter","data":{{}}}},{{"id":"b","type":"packedfiles","data":{{}}}}],"connections":[]}}]}}"#
+        );
+        let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
+        assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
+        assert!(error.message.ends_with("filter, packedfiles"), "{}", error.message);
+    }
+
+    #[tokio::test]
+    async fn bad_arguments_and_a_bad_instant_are_invalid_args() {
+        let error = backend().call("flows_execute_graph", r#"{"context":"nope"}"#, None).await.unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS");
+        let args = format!(
+            r#"{{{BASE},"deterministic":{{"nowIso":"yesterday","randomSeed":1,"timeZone":"UTC"}},"runs":[{{"nodes":[],"connections":[]}}]}}"#
+        );
+        let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS");
+    }
+
+    #[tokio::test]
+    async fn the_covered_list_is_the_engines() {
+        let json = backend().call("flows_covered_node_types", "{}", None).await.unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let expected: Vec<&str> = COVERED_NODE_TYPES.to_vec();
+        assert_eq!(value["nodeTypes"], serde_json::json!(expected));
+    }
+}

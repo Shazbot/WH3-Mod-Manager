@@ -1,0 +1,104 @@
+//! The execution context of a flow run: one per mod in a launch (as in TypeScript), one per manual run. It holds the
+//! facts the request hands over (no Electron or appData reads happen inside Rust), the injected clock and random
+//! stream, and the counter state. Read caches (packs, tables, the vanilla caches) join it with the nodes that use them.
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use serde::Deserialize;
+
+use crate::determinism::Determinism;
+use crate::json::Json;
+use crate::taint::CounterTaint;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunKind {
+    /// The editor's Run (`isManualRun`).
+    Manual,
+    /// A game launch.
+    Launch,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct ModRef {
+    pub name: String,
+    pub path: String,
+}
+
+/// The slice of `appData` the flows read.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppData {
+    pub current_game: String,
+    pub enabled_mods: Vec<ModRef>,
+    pub all_mods: Vec<ModRef>,
+    pub all_vanilla_pack_names: Vec<String>,
+    pub modders_prefix: String,
+}
+
+/// Request-level facts shared by every run of a request. Read only.
+#[derive(Clone, Debug)]
+pub struct FlowEnvironment {
+    pub kind: RunKind,
+    pub game_path: String,
+    pub data_folder: String,
+    pub mods_folder: String,
+    pub app_data: AppData,
+    /// `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions.
+    pub schemas: Json,
+}
+
+/// `globalCounterTracking`: the numbers a counter column has used, per source column. It spans every flow of a launch
+/// and is cleared by `resetCounters` (audit E1). The shape is finalised with the counter producers (S7-2).
+#[derive(Clone, Debug, Default)]
+pub struct CounterState {
+    pub used: HashMap<String, HashSet<i64>>,
+    pub taint: CounterTaint,
+}
+
+impl CounterState {
+    /// `resetCounterTracking`: the used numbers and their taint.
+    pub fn reset(&mut self) {
+        self.used.clear();
+        self.taint.reset();
+    }
+}
+
+/// The determinism and the counters outlive a context (they were process globals in TypeScript), so a fresh context
+/// (`start_new_context`) keeps both and drops what belongs to one mod's run: the flow identity now, the read caches and
+/// the in-memory output packs when the nodes that fill them land.
+#[derive(Debug)]
+pub struct FlowContext {
+    pub env: Arc<FlowEnvironment>,
+    /// Editor runs also use caches; only explicitly manual runs may open saved output files.
+    pub is_manual_run: bool,
+    pub flow_file_name: Option<String>,
+    pub flow_source_pack_path: Option<String>,
+    pub flow_source_pack_name: Option<String>,
+    pub determinism: Determinism,
+    pub counters: CounterState,
+}
+
+impl FlowContext {
+    pub fn new(env: Arc<FlowEnvironment>, determinism: Determinism) -> Self {
+        let is_manual_run = env.kind == RunKind::Manual;
+        Self {
+            env,
+            is_manual_run,
+            flow_file_name: None,
+            flow_source_pack_path: None,
+            flow_source_pack_name: None,
+            determinism,
+            counters: CounterState::default(),
+        }
+    }
+}
+
+impl FlowContext {
+    /// A new `FlowExecutionContext` for the next mod of a launch (the run's `freshContext`).
+    pub fn start_new_context(&mut self) {
+        self.flow_file_name = None;
+        self.flow_source_pack_path = None;
+        self.flow_source_pack_name = None;
+    }
+}
