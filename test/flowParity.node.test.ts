@@ -134,8 +134,8 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
         for (const type of types) {
-          if (RUST_FLOW_NODE_TYPES.has(type)) expect(error?.message).not.toContain(type);
-          else expect(error?.message).toContain(type);
+          const named = new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
+          expect(named, `${name}: ${type}`).toBe(!RUST_FLOW_NODE_TYPES.has(type));
         }
         return;
       }
@@ -163,7 +163,23 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
       async (name) => {
         const { fixture } = readFixtureFromDisk(name);
         for (const comparison of await compareNodeDataLive(fixture)) {
-          expect(comparison.rust, name).toEqual(comparison.ts);
+          // D-B3: the TypeScript engine never runs a join that has a disabled input next to a live one, the Rust engine
+          // does (E7). The nodes the TypeScript skipped are not compared; every node it ran still is.
+          const rust = fixture.input.acceptedDifferences?.includes("D-B3")
+            ? {
+                ...comparison.rust,
+                nodes: Object.fromEntries(
+                  Object.entries(comparison.rust.nodes).filter(([id]) => id in comparison.ts.nodes),
+                ),
+                executionOrder: comparison.rust.executionOrder.filter((id) =>
+                  comparison.ts.executionOrder.includes(id),
+                ),
+                totalExecuted: comparison.ts.totalExecuted,
+                successCount: comparison.ts.successCount,
+                skippedNodeIds: comparison.ts.skippedNodeIds,
+              }
+            : comparison.rust;
+          expect(rust, name).toEqual(comparison.ts);
           const typeById = new Map(comparison.pruned.nodes.map((graphNode) => [graphNode.id, graphNode.type]));
           for (const id of Object.keys(comparison.ts.nodes)) {
             compared.nodes += 1;
@@ -199,6 +215,13 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
         "mathmax",
         "mathceil",
         "mergechanges",
+        "indextable",
+        "lookup",
+        "flattennested",
+        "extracttable",
+        "aggregatenested",
+        "groupby",
+        "combinesametables",
       ]) {
         expect([...compared.types], type).toContain(type);
       }

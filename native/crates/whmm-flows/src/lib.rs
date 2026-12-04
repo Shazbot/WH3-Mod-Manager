@@ -18,6 +18,7 @@ pub mod prepare;
 pub mod request;
 pub mod tables;
 pub mod taint;
+pub mod type_to_buffer;
 
 #[cfg(test)]
 mod executor_tests;
@@ -54,6 +55,13 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "mathmax",
     "mathceil",
     "mergechanges",
+    "indextable",
+    "lookup",
+    "flattennested",
+    "extracttable",
+    "aggregatenested",
+    "groupby",
+    "combinesametables",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -76,7 +84,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 
 impl NodeActions<FlowData> for EngineNodes {
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{filters, numeric, sources, tables, text};
+        use crate::nodes::{filters, numeric, sources, tableops, tables, text};
         Ok(match call.node_type {
             "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
             "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
@@ -100,6 +108,13 @@ impl NodeActions<FlowData> for EngineNodes {
             "mathmax" => numeric::math_max(&mut call),
             "mathceil" => numeric::math_ceil(&mut call),
             "mergechanges" => numeric::merge_changes(&mut call),
+            "indextable" => tableops::index_table(&mut call)?,
+            "lookup" => tableops::lookup(&mut call)?,
+            "flattennested" => tableops::flatten_nested(&mut call)?,
+            "extracttable" => tableops::extract_table(&mut call)?,
+            "aggregatenested" => tableops::aggregate_nested(&mut call)?,
+            "groupby" => tableops::group_by(&mut call)?,
+            "combinesametables" => tableops::combine_same_tables(&mut call)?,
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }

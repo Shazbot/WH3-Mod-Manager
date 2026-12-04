@@ -73,6 +73,13 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "mathmax",
   "mathceil",
   "mergechanges",
+  "indextable",
+  "lookup",
+  "flattennested",
+  "extracttable",
+  "aggregatenested",
+  "groupby",
+  "combinesametables",
 ]);
 
 /**

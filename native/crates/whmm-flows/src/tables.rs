@@ -234,8 +234,8 @@ impl PackedTable {
         let width = schema.as_ref().map_or(0, |schema| schema.parsed.fields.len());
         let mut rows: Vec<Vec<RowCell>> = Vec::new();
         let mut tail: Vec<SynthCell> = Vec::new();
-        if width > 0 {
-            let whole = cells.len() / width * width;
+        if let Some(row_count) = cells.len().checked_div(width) {
+            let whole = row_count * width;
             for (index, cell) in cells.into_iter().enumerate() {
                 if index >= whole {
                     tail.push(cell);
@@ -252,6 +252,42 @@ impl PackedTable {
         table.table_schema = schema;
         table.tail = tail;
         table
+    }
+
+    /// `row.findIndex(cell => cell.name === name)`.
+    pub fn find_cell_index(&self, row: &[RowCell], name: &str) -> Option<usize> {
+        row.iter().enumerate().find(|(index, cell)| self.cell_name(*index, cell) == name).map(|(index, _)| index)
+    }
+
+    /// `String(cell.resolvedKeyValue || "")`: what a join, an index or a group key is built from.
+    pub fn key_text(&self, cell: &RowCell) -> String {
+        match cell {
+            RowCell::Synth(cell) => match cell.0.get("resolvedKeyValue") {
+                Some(value) if value.is_truthy() => value.to_js_string(),
+                _ => String::new(),
+            },
+            RowCell::Typed(_) => self.resolved(cell),
+        }
+    }
+
+    /// The cell as the object TypeScript holds (for `{...cell, name}` copies): a decoded cell is written the way the
+    /// pack viewer shows it, a hand-built one is itself.
+    pub fn cell_synth(&self, columns: &[Column], index: usize, cell: &RowCell) -> SynthCell {
+        match cell {
+            RowCell::Synth(cell) => cell.clone(),
+            RowCell::Typed(typed) => {
+                let Some(column) = columns.get(index) else { return SynthCell(Json::Null) };
+                let raw = self.payload.as_ref().map(|payload| (payload.as_slice(), typed.range.start));
+                let text = serde_json::to_string(&CellSer { col: column, value: &typed.value, raw, tsv_export: false }).unwrap_or_default();
+                SynthCell(Json::parse(&text).unwrap_or(Json::Null))
+            }
+        }
+    }
+
+    /// Every cell of a row as a hand-built one.
+    pub fn synth_row(&self, row: &[RowCell]) -> Vec<SynthCell> {
+        let columns = self.columns();
+        row.iter().enumerate().map(|(index, cell)| self.cell_synth(&columns, index, cell)).collect()
     }
 
     /// The row count readers see (`getRowsForPackedFile(...).length`).

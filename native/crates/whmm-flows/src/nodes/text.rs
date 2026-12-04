@@ -252,7 +252,7 @@ pub fn grouped_columns_to_text(call: &NodeCall<'_, FlowData>) -> NodeResult<Flow
 }
 
 /// `toBareTableName`: `name.replace(/^db\\/, "").replace(/\\.*$/, "")`.
-fn bare_table_name(name: &str) -> String {
+pub(crate) fn bare_table_name(name: &str) -> String {
     let rest = name.strip_prefix("db\\").unwrap_or(name);
     // `.` does not match a line terminator: the tail only goes to the first one.
     match rest.find('\\') {

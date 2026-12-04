@@ -303,14 +303,14 @@ mod tests {
     #[test]
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
-            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"lookup","data":{{}}}},{{"id":"c","type":"lookup","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"indextable","data":{{}}}}],"connections":[]}}]"#
+            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"generaterows","data":{{}}}},{{"id":"c","type":"generaterows","data":{{}}}}],"connections":[]}},
+            {{"nodes":[{{"id":"d","type":"dumptotsv","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["indextable".into(), "lookup".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["dumptotsv".into(), "generaterows".into(), "probe".into()]));
         // A type the caller declares covered is let through.
-        let error = execute_request(request(&runs, ""), &["probe", "lookup"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["indextable".into()]));
+        let error = execute_request(request(&runs, ""), &["probe", "generaterows"], &mut Probe::default(), &|| false).unwrap_err();
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["dumptotsv".into()]));
     }
 
     #[test]

@@ -8,7 +8,7 @@ use serde::{Serialize, Serializer};
 use crate::changed::{ChangedData, SourceTable};
 use crate::json::Json;
 use crate::model::{FlowPayload, TableSelectionParts};
-use crate::tables::TableEntry;
+use crate::tables::{PackedTable, RowCell, TableEntry};
 
 /// `DBColumnSelectionTableValues`.
 #[derive(Clone, Debug)]
@@ -39,8 +39,71 @@ pub struct TableSelectionData {
     pub source_files: Vec<Json>,
 }
 
+/// A row an Index Table / Lookup node keeps, with the table it came from (a decoded cell is named and read through
+/// its own table).
+#[derive(Debug)]
+pub struct JoinRow {
+    pub table: Arc<PackedTable>,
+    pub cells: Vec<RowCell>,
+}
+
+impl Serialize for JoinRow {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let cells = self.table.synth_row(&self.cells);
+        s.collect_seq(cells.iter().map(|cell| &cell.0))
+    }
+}
+
+/// `IndexedTableData`. `indexMap` is a JS `Map`: it is written as `{"$map": [[key, rows], ...]}` in insertion order
+/// (what the parity harness turns a `Map` into; `JSON.stringify` of the TypeScript payload gives `{}`).
+#[derive(Debug)]
+pub struct IndexedData {
+    pub index_columns: Vec<String>,
+    pub index_map: Vec<(String, Vec<Arc<JoinRow>>)>,
+    pub source_table: Arc<TableEntry>,
+    pub table_name: String,
+}
+
+struct MapSer<'a>(&'a [(String, Vec<Arc<JoinRow>>)]);
+
+impl Serialize for MapSer<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut map = s.serialize_map(Some(1))?;
+        map.serialize_entry("$map", &self.0.iter().map(|(key, rows)| (key, rows.iter().map(|row| &**row).collect::<Vec<_>>())).collect::<Vec<_>>())?;
+        map.end()
+    }
+}
+
+/// `NestedRow`.
+#[derive(Debug)]
+pub struct NestedRow {
+    pub source_row: Arc<JoinRow>,
+    pub lookup_matches: Vec<Arc<JoinRow>>,
+}
+
+impl Serialize for NestedRow {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut map = s.serialize_map(Some(2))?;
+        map.serialize_entry("sourceRow", &*self.source_row)?;
+        map.serialize_entry("lookupMatches", &self.lookup_matches.iter().map(|row| &**row).collect::<Vec<_>>())?;
+        map.end()
+    }
+}
+
+/// `NestedTableSelection`.
+#[derive(Debug)]
+pub struct NestedData {
+    pub rows: Vec<NestedRow>,
+    pub source_table: Arc<TableEntry>,
+    pub lookup_table: Arc<TableEntry>,
+}
+
 #[derive(Clone, Debug)]
 pub enum FlowData {
+    /// `IndexedTable`.
+    Indexed(Arc<IndexedData>),
+    /// `NestedTableSelection`.
+    Nested(Arc<NestedData>),
     Json(Json),
     Tables(Arc<TableSelectionData>),
     /// One table entry (an element of a table list).
@@ -141,6 +204,23 @@ impl Serialize for FlowData {
                 map.end()
             }
             FlowData::Columns(data) => ColumnSelectionSer(data).serialize(s),
+            FlowData::Indexed(data) => {
+                let mut map = s.serialize_map(Some(5))?;
+                map.serialize_entry("type", "IndexedTable")?;
+                map.serialize_entry("indexColumns", &data.index_columns)?;
+                map.serialize_entry("indexMap", &MapSer(&data.index_map))?;
+                map.serialize_entry("sourceTable", &*data.source_table)?;
+                map.serialize_entry("tableName", &data.table_name)?;
+                map.end()
+            }
+            FlowData::Nested(data) => {
+                let mut map = s.serialize_map(Some(4))?;
+                map.serialize_entry("type", "NestedTableSelection")?;
+                map.serialize_entry("rows", &data.rows)?;
+                map.serialize_entry("sourceTable", &*data.source_table)?;
+                map.serialize_entry("lookupTable", &*data.lookup_table)?;
+                map.end()
+            }
         }
     }
 }
@@ -152,6 +232,8 @@ impl FlowPayload for FlowData {
             FlowData::Tables(_) => Some("TableSelection"),
             FlowData::Columns(_) => Some("ColumnSelection"),
             FlowData::Changed(_) => Some("ChangedColumnSelection"),
+            FlowData::Indexed(_) => Some("IndexedTable"),
+            FlowData::Nested(_) => Some("NestedTableSelection"),
             FlowData::Table(_) | FlowData::Multi(_) => None,
         }
     }

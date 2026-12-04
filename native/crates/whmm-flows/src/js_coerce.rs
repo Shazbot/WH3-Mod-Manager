@@ -200,6 +200,7 @@ pub fn replace_literal_with_pattern(text: &str, literal: &str, template: &str) -
 }
 
 #[cfg(test)]
+#[allow(clippy::approx_constant)]
 mod tests {
     use super::*;
 

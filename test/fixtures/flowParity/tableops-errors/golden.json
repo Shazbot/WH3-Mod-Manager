@@ -1,0 +1,256 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 18,
+        "successCount": 4,
+        "failureCount": 14,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "none",
+          "idx_wrong_input",
+          "extract_wrong",
+          "group_wrong",
+          "combine_wrong",
+          "lookup_wrong_source",
+          "lookup_wrong_index",
+          "flatten_wrong",
+          "aggregate_wrong",
+          "group_no_columns",
+          "group_no_aggregations",
+          "dump_group",
+          "idx_none_selected",
+          "lookup_empty_source",
+          "lookup_empty_index",
+          "extract_empty"
+        ],
+        "nodes": {
+          "aggregate_wrong": {
+            "success": false,
+            "error": "Invalid input: Expected NestedTableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "combine_wrong": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_group": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "extract_empty": {
+            "success": false,
+            "error": "No tables in input data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "extract_wrong": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "flatten_wrong": {
+            "success": false,
+            "error": "Invalid input: Expected NestedTableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_no_aggregations": {
+            "success": false,
+            "error": "No aggregations specified",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_no_columns": {
+            "success": false,
+            "error": "No group by columns specified",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_wrong": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_none_selected": {
+            "success": false,
+            "error": "No tables in input data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_wrong_input": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "lookup_empty_index": {
+            "success": false,
+            "error": "No tables in index data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lookup_empty_source": {
+            "success": false,
+            "error": "No tables in source data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lookup_wrong_index": {
+            "success": false,
+            "error": "Invalid index input: Expected IndexedTable or TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lookup_wrong_source": {
+            "success": false,
+            "error": "Invalid source input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/dump_group.tsv",
+        "change": "added",
+        "size": 340,
+        "sha256": "2d6cbb7e4b092b4a94037ec3b377331297a6f477d8e1441713340704a445f75b",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t100\t20\t5.500\t0\t500\nwh_rng_c\tranged\t60\t50\t6.700\t1\t700\nwh_inf_d\tinfantry\t120\t25\t0.100\t0\t600\nwh_cav_b\tcavalry\t250\t40\t9.250\t0\t950\nwh_new_e\tinfantry\t80\t10\t4.000\t0\t300\nwh_Ünit_f\tranged\t90\t15\t7.125\t1\t450\nwh_neg_g\tinfantry\t-5\t-3\t-2.500\t0\t0\nwh_$&_dollar\tranged\t70\t12\t3.300\t1\t350"
+      }
+    ]
+  }
+}

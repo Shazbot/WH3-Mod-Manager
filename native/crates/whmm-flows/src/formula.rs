@@ -312,6 +312,7 @@ pub fn evaluate_formula(formula: &str, x: f64) -> Result<f64, String> {
 }
 
 #[cfg(test)]
+#[allow(clippy::approx_constant)]
 mod tests {
     use super::*;
 

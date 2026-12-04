@@ -1,0 +1,545 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 40,
+        "successCount": 38,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "land",
+          "main",
+          "categories",
+          "idx_key",
+          "idx_pair",
+          "idx_missing",
+          "idx_none",
+          "lk_weird",
+          "group_a",
+          "group_missing",
+          "nested",
+          "nested_short",
+          "lk_left_idx",
+          "lk_cross_idx",
+          "lk_pair",
+          "lk_inner_missing",
+          "group_chain",
+          "idx_group",
+          "dump_group_a",
+          "agg_min",
+          "agg_max",
+          "agg_count",
+          "agg_avg",
+          "agg_unknown_operator",
+          "agg_median",
+          "agg_text_not_equals",
+          "agg_bad",
+          "flat_short",
+          "dump_lk_left_idx",
+          "dump_lk_cross_idx",
+          "lk_group",
+          "flat_min",
+          "flat_avg",
+          "extract_main",
+          "extract_none",
+          "extract_plain",
+          "dump_flat_short",
+          "dump_lk_group",
+          "dump_flat_avg"
+        ],
+        "nodes": {
+          "agg_avg": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_bad": {
+            "success": false,
+            "error": "No aggregate column specified",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_count": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_max": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_median": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_min": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_text_not_equals": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "agg_unknown_operator": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "dump_flat_avg": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_flat_short": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_group_a": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_lk_cross_idx": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_lk_group": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_lk_left_idx": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "extract_main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "extract_none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "extract_plain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "flat_avg": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "flat_min": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "flat_short": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_a": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_chain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "group_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_group": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_key": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_none": {
+            "success": false,
+            "error": "No index columns specified",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "idx_pair": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "lk_cross_idx": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lk_group": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lk_inner_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lk_left_idx": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lk_pair": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lk_weird": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "nested": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "nested_short": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/dump_flat_avg.tsv",
+        "change": "added",
+        "size": 165,
+        "sha256": "305b251402fe61b6b7215661ea5f107981c4a35ba43a404ae6716776ea6fe610",
+        "text": "unit_categories_tables_key\tunit_categories_tables_label\tunit_categories_tables_speed_avg\ninfantry\tInfantry\t1.775\ncavalry\tCavalry\t9.25\nranged\tRanged\t5.708333333333333"
+      },
+      {
+        "path": "game/dump_flat_short.tsv",
+        "change": "added",
+        "size": 250,
+        "sha256": "b736a51c8f6cff938e1c6ad9a0e51dcd53f7c291c5a27704b5173df8b797daff",
+        "text": "main_units_tables_unit\tmain_units_tables_land_unit\tmain_units_tables_caste\tmain_units_tables_recruitment_cost\tmain_units_tables_tier\nu_inf_a\twh_inf_a\tmelee_infantry\t500\t1\nu_cav_b\twh_cav_b\tcavalry\t900\t2\ncavalry\tCavalry\tu_rng_c\twh_rng_c\tranged_infantry"
+      },
+      {
+        "path": "game/dump_group_a.tsv",
+        "change": "added",
+        "size": 244,
+        "sha256": "9bec06f68725202df1ff32fd45c51bad26b6f28d00c514dd7207d4c5ca0c01a5",
+        "text": "category\tmax_key\tmin_key\tsum_key\tavg_hp\tfirst_hp\tlast_speed\tlast_absent\tn\tbogus_hp\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t"
+      },
+      {
+        "path": "game/dump_lk_cross_idx.tsv",
+        "change": "added",
+        "size": 1484,
+        "sha256": "81db09af2471ee069887e24372c8a0b34c5d4ac07b5281b2e946a26bc05da352",
+        "text": "unit_categories_tables_key\tunit_categories_tables_label\tland_units_tables_key\tland_units_tables_category\tland_units_tables_hit_points\tland_units_tables_damage\tland_units_tables_speed\tland_units_tables_is_ranged\tland_units_tables_cost\ninfantry\tInfantry\twh_inf_a\tinfantry\t100\t20\t5.500\t0\t500\ninfantry\tInfantry\twh_rng_c\tranged\t60\t50\t6.700\t1\t700\ninfantry\tInfantry\twh_inf_d\tinfantry\t120\t25\t0.100\t0\t600\ninfantry\tInfantry\twh_cav_b\tcavalry\t250\t40\t9.250\t0\t950\ninfantry\tInfantry\twh_new_e\tinfantry\t80\t10\t4.000\t0\t300\ninfantry\tInfantry\twh_Ünit_f\tranged\t90\t15\t7.125\t1\t450\ninfantry\tInfantry\twh_neg_g\tinfantry\t-5\t-3\t-2.500\t0\t0\ninfantry\tInfantry\twh_$&_dollar\tranged\t70\t12\t3.300\t1\t350\ncavalry\tCavalry\twh_inf_a\tinfantry\t100\t20\t5.500\t0\t500\ncavalry\tCavalry\twh_rng_c\tranged\t60\t50\t6.700\t1\t700\ncavalry\tCavalry\twh_inf_d\tinfantry\t120\t25\t0.100\t0\t600\ncavalry\tCavalry\twh_cav_b\tcavalry\t250\t40\t9.250\t0\t950\ncavalry\tCavalry\twh_new_e\tinfantry\t80\t10\t4.000\t0\t300\ncavalry\tCavalry\twh_Ünit_f\tranged\t90\t15\t7.125\t1\t450\ncavalry\tCavalry\twh_neg_g\tinfantry\t-5\t-3\t-2.500\t0\t0\ncavalry\tCavalry\twh_$&_dollar\tranged\t70\t12\t3.300\t1\t350\nranged\tRanged\twh_inf_a\tinfantry\t100\t20\t5.500\t0\t500\nranged\tRanged\twh_rng_c\tranged\t60\t50\t6.700\t1\t700\nranged\tRanged\twh_inf_d\tinfantry\t120\t25\t0.100\t0\t600\nranged\tRanged\twh_cav_b\tcavalry\t250\t40\t9.250\t0\t950\nranged\tRanged\twh_new_e\tinfantry\t80\t10\t4.000\t0\t300\nranged\tRanged\twh_Ünit_f\tranged\t90\t15\t7.125\t1\t450\nranged\tRanged\twh_neg_g\tinfantry\t-5\t-3\t-2.500\t0\t0\nranged\tRanged\twh_$&_dollar\tranged\t70\t12\t3.300\t1\t350"
+      },
+      {
+        "path": "game/dump_lk_group.tsv",
+        "change": "added",
+        "size": 2145,
+        "sha256": "55f5cbc35d08be6ffbcce888f4b44227dfafc02cbd99536dbc57aa942f3baaee",
+        "text": "land_units_tables_category\tland_units_tables_max_key\tland_units_tables_min_key\tland_units_tables_sum_key\tland_units_tables_avg_hp\tland_units_tables_first_hp\tland_units_tables_last_speed\tland_units_tables_last_absent\tland_units_tables_n\tland_units_tables_bogus_hp\tland_units_tables_category\tland_units_tables_max_key\tland_units_tables_min_key\tland_units_tables_sum_key\tland_units_tables_avg_hp\tland_units_tables_first_hp\tland_units_tables_last_speed\tland_units_tables_last_absent\tland_units_tables_n\tland_units_tables_bogus_hp\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\tinfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\tranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\tcavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\tinfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\ninfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\tranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\tinfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\tranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\tcavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\tinfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\nranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\tranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\tinfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\tranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\tcavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\tinfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\ncavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\tranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\tinfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\tranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\tcavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\tinfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\ninfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\tranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\tinfantry\t\tn/a\t7\t110\t100\t0.100\t\t2\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\tranged\t\tn/a\t7\t60\t60\t6.700\t\t1\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\tcavalry\t\tn/a\t7\t250\t250\t9.250\t\t1\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\tinfantry\t\tn/a\t7\t37.5\t80\t-2.500\t\t2\t\nranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t\tranged\t\tn/a\t7\t80\t90\t3.300\t\t2\t"
+      },
+      {
+        "path": "game/dump_lk_left_idx.tsv",
+        "change": "added",
+        "size": 525,
+        "sha256": "1eb7f6a580e533b468c6b1a8ba642a4ba8a747351a8c8e386b1f1cbad33187ed",
+        "text": "main_units_tables_unit\tmain_units_tables_land_unit\tmain_units_tables_caste\tmain_units_tables_recruitment_cost\tmain_units_tables_tier\tland_units_tables_key\tland_units_tables_category\tland_units_tables_hit_points\tland_units_tables_damage\tland_units_tables_speed\tland_units_tables_is_ranged\tland_units_tables_cost\nu_inf_a\twh_inf_a\tmelee_infantry\t500\t1\twh_inf_a\tinfantry\t100\t20\t5.500\t0\t500\nu_cav_b\twh_cav_b\tcavalry\t900\t2\twh_cav_b\tcavalry\t250\t40\t9.250\t0\t950\nu_rng_c\twh_rng_c\tranged_infantry\t700\t1\twh_rng_c\tranged\t60\t50\t6.700\t1\t700"
+      }
+    ]
+  }
+}

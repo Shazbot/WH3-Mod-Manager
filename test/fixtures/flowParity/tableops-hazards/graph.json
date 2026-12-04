@@ -1,0 +1,1204 @@
+{
+  "description": "Index Table (two columns, a missing column), Lookup against an Indexed Table (cross, left, inner with no match) and with an unknown join type, Group By with a missing group column, default values, a number-valued first/last and an unknown operation, Group By / Index Table / Lookup over a Group By result (the number 0 is a falsy key), Aggregate Nested in every type and operator, Flatten Nested and Extract Table over rows of different shapes.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "main",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "main",
+            "type": "tableselectiondropdown",
+            "selectedTable": "main_units_tables"
+          }
+        },
+        {
+          "id": "categories",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "categories",
+            "type": "tableselectiondropdown",
+            "selectedTable": "unit_categories_tables"
+          }
+        },
+        {
+          "id": "idx_key",
+          "type": "indextable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "idx_key",
+            "type": "indextable",
+            "indexColumns": [
+              "key"
+            ]
+          }
+        },
+        {
+          "id": "idx_pair",
+          "type": "indextable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "idx_pair",
+            "type": "indextable",
+            "indexColumns": [
+              "category",
+              "key"
+            ]
+          }
+        },
+        {
+          "id": "idx_missing",
+          "type": "indextable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "idx_missing",
+            "type": "indextable",
+            "indexColumns": [
+              "category",
+              "nope"
+            ]
+          }
+        },
+        {
+          "id": "idx_none",
+          "type": "indextable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "idx_none",
+            "type": "indextable",
+            "indexColumns": []
+          }
+        },
+        {
+          "id": "lk_cross_idx",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_cross_idx",
+            "type": "lookup",
+            "lookupColumn": "",
+            "joinType": "cross"
+          }
+        },
+        {
+          "id": "lk_left_idx",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_left_idx",
+            "type": "lookup",
+            "lookupColumn": "land_unit",
+            "joinType": "left"
+          }
+        },
+        {
+          "id": "lk_inner_missing",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_inner_missing",
+            "type": "lookup",
+            "lookupColumn": "land_unit",
+            "joinType": "inner"
+          }
+        },
+        {
+          "id": "lk_weird",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_weird",
+            "type": "lookup",
+            "lookupColumn": "key",
+            "joinType": "weird",
+            "indexJoinColumn": "key"
+          }
+        },
+        {
+          "id": "lk_pair",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_pair",
+            "type": "lookup",
+            "lookupColumn": "category",
+            "joinType": "nested",
+            "indexColumns": [
+              "category"
+            ]
+          }
+        },
+        {
+          "id": "group_a",
+          "type": "groupby",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "group_a",
+            "type": "groupby",
+            "groupByColumns": [
+              "category"
+            ],
+            "aggregations": [
+              {
+                "sourceColumn": "key",
+                "operation": "max",
+                "outputName": "max_key"
+              },
+              {
+                "sourceColumn": "key",
+                "operation": "min",
+                "outputName": "min_key",
+                "defaultValue": "n/a"
+              },
+              {
+                "sourceColumn": "key",
+                "operation": "sum",
+                "outputName": "sum_key",
+                "defaultValue": "7"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "operation": "avg",
+                "outputName": "avg_hp"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "operation": "first",
+                "outputName": "first_hp"
+              },
+              {
+                "sourceColumn": "speed",
+                "operation": "last",
+                "outputName": "last_speed"
+              },
+              {
+                "sourceColumn": "absent_column",
+                "operation": "last",
+                "outputName": "last_absent"
+              },
+              {
+                "sourceColumn": "key",
+                "operation": "count",
+                "outputName": "n"
+              },
+              {
+                "sourceColumn": "hit_points",
+                "operation": "bogus",
+                "outputName": "bogus_hp"
+              }
+            ]
+          }
+        },
+        {
+          "id": "group_missing",
+          "type": "groupby",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "group_missing",
+            "type": "groupby",
+            "groupByColumns": [
+              "category",
+              "absent"
+            ],
+            "aggregations": [
+              {
+                "sourceColumn": "key",
+                "operation": "count",
+                "outputName": "n"
+              }
+            ]
+          }
+        },
+        {
+          "id": "group_chain",
+          "type": "groupby",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "group_chain",
+            "type": "groupby",
+            "groupByColumns": [
+              "max_key"
+            ],
+            "aggregations": [
+              {
+                "sourceColumn": "min_key",
+                "operation": "first",
+                "outputName": "first_min"
+              },
+              {
+                "sourceColumn": "max_key",
+                "operation": "last",
+                "outputName": "last_max"
+              },
+              {
+                "sourceColumn": "avg_hp",
+                "operation": "sum",
+                "outputName": "total_avg"
+              },
+              {
+                "sourceColumn": "n",
+                "operation": "count",
+                "outputName": "rows"
+              }
+            ]
+          }
+        },
+        {
+          "id": "idx_group",
+          "type": "indextable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "idx_group",
+            "type": "indextable",
+            "indexColumns": [
+              "max_key"
+            ]
+          }
+        },
+        {
+          "id": "lk_group",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lk_group",
+            "type": "lookup",
+            "lookupColumn": "max_key",
+            "joinType": "inner"
+          }
+        },
+        {
+          "id": "nested",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "nested",
+            "type": "lookup",
+            "lookupColumn": "key",
+            "joinType": "nested",
+            "indexJoinColumn": "category"
+          }
+        },
+        {
+          "id": "agg_min",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_min",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "min"
+          }
+        },
+        {
+          "id": "agg_max",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_max",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "max",
+            "filterColumn": "cost",
+            "filterOperator": "lessThan",
+            "filterValue": "800"
+          }
+        },
+        {
+          "id": "agg_count",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_count",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "count",
+            "filterColumn": "category",
+            "filterOperator": "equals",
+            "filterValue": "infantry"
+          }
+        },
+        {
+          "id": "agg_avg",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_avg",
+            "type": "aggregatenested",
+            "aggregateColumn": "speed",
+            "aggregateType": "avg"
+          }
+        },
+        {
+          "id": "agg_unknown_operator",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_unknown_operator",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "sum",
+            "filterColumn": "hit_points",
+            "filterOperator": "bogus",
+            "filterValue": "1"
+          }
+        },
+        {
+          "id": "agg_median",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_median",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "median"
+          }
+        },
+        {
+          "id": "agg_text_not_equals",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_text_not_equals",
+            "type": "aggregatenested",
+            "aggregateColumn": "hit_points",
+            "aggregateType": "count",
+            "filterColumn": "category",
+            "filterOperator": "notEquals",
+            "filterValue": "infantry"
+          }
+        },
+        {
+          "id": "agg_bad",
+          "type": "aggregatenested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "agg_bad",
+            "type": "aggregatenested",
+            "aggregateType": "max"
+          }
+        },
+        {
+          "id": "flat_min",
+          "type": "flattennested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "flat_min",
+            "type": "flattennested"
+          }
+        },
+        {
+          "id": "flat_avg",
+          "type": "flattennested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "flat_avg",
+            "type": "flattennested"
+          }
+        },
+        {
+          "id": "nested_short",
+          "type": "lookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "nested_short",
+            "type": "lookup",
+            "lookupColumn": "caste",
+            "joinType": "nested",
+            "indexJoinColumn": "key"
+          }
+        },
+        {
+          "id": "flat_short",
+          "type": "flattennested",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "flat_short",
+            "type": "flattennested"
+          }
+        },
+        {
+          "id": "extract_main",
+          "type": "extracttable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "extract_main",
+            "type": "extracttable",
+            "tablePrefix": "main_units_tables_"
+          }
+        },
+        {
+          "id": "extract_none",
+          "type": "extracttable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "extract_none",
+            "type": "extracttable",
+            "tablePrefix": "nothing_"
+          }
+        },
+        {
+          "id": "extract_plain",
+          "type": "extracttable",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "extract_plain",
+            "type": "extracttable",
+            "tablePrefix": "main"
+          }
+        },
+        {
+          "id": "dump_group_a",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_group_a",
+            "type": "dumptotsv",
+            "filename": "dump_group_a",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_lk_cross_idx",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_lk_cross_idx",
+            "type": "dumptotsv",
+            "filename": "dump_lk_cross_idx",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_lk_left_idx",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_lk_left_idx",
+            "type": "dumptotsv",
+            "filename": "dump_lk_left_idx",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_flat_short",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_flat_short",
+            "type": "dumptotsv",
+            "filename": "dump_flat_short",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_flat_avg",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_flat_avg",
+            "type": "dumptotsv",
+            "filename": "dump_flat_avg",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_lk_group",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_lk_group",
+            "type": "dumptotsv",
+            "filename": "dump_lk_group",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "packs:->main:",
+          "sourceId": "packs",
+          "targetId": "main"
+        },
+        {
+          "id": "packs:->categories:",
+          "sourceId": "packs",
+          "targetId": "categories"
+        },
+        {
+          "id": "land:->idx_key:",
+          "sourceId": "land",
+          "targetId": "idx_key"
+        },
+        {
+          "id": "land:->idx_pair:",
+          "sourceId": "land",
+          "targetId": "idx_pair"
+        },
+        {
+          "id": "land:->idx_missing:",
+          "sourceId": "land",
+          "targetId": "idx_missing"
+        },
+        {
+          "id": "land:->idx_none:",
+          "sourceId": "land",
+          "targetId": "idx_none"
+        },
+        {
+          "id": "categories:->lk_cross_idx:input-source",
+          "sourceId": "categories",
+          "targetId": "lk_cross_idx",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "idx_pair:->lk_cross_idx:input-index",
+          "sourceId": "idx_pair",
+          "targetId": "lk_cross_idx",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "main:->lk_left_idx:input-source",
+          "sourceId": "main",
+          "targetId": "lk_left_idx",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "idx_key:->lk_left_idx:input-index",
+          "sourceId": "idx_key",
+          "targetId": "lk_left_idx",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "main:->lk_inner_missing:input-source",
+          "sourceId": "main",
+          "targetId": "lk_inner_missing",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "idx_missing:->lk_inner_missing:input-index",
+          "sourceId": "idx_missing",
+          "targetId": "lk_inner_missing",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "land:->lk_weird:input-source",
+          "sourceId": "land",
+          "targetId": "lk_weird",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "land:->lk_weird:input-index",
+          "sourceId": "land",
+          "targetId": "lk_weird",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "categories:->lk_pair:input-source",
+          "sourceId": "categories",
+          "targetId": "lk_pair",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "idx_pair:->lk_pair:input-index",
+          "sourceId": "idx_pair",
+          "targetId": "lk_pair",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "land:->group_a:",
+          "sourceId": "land",
+          "targetId": "group_a"
+        },
+        {
+          "id": "land:->group_missing:",
+          "sourceId": "land",
+          "targetId": "group_missing"
+        },
+        {
+          "id": "group_a:->group_chain:",
+          "sourceId": "group_a",
+          "targetId": "group_chain"
+        },
+        {
+          "id": "group_a:->idx_group:",
+          "sourceId": "group_a",
+          "targetId": "idx_group"
+        },
+        {
+          "id": "group_a:->lk_group:input-source",
+          "sourceId": "group_a",
+          "targetId": "lk_group",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "idx_group:->lk_group:input-index",
+          "sourceId": "idx_group",
+          "targetId": "lk_group",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "categories:->nested:input-source",
+          "sourceId": "categories",
+          "targetId": "nested",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "land:->nested:input-index",
+          "sourceId": "land",
+          "targetId": "nested",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "nested:->agg_min:",
+          "sourceId": "nested",
+          "targetId": "agg_min"
+        },
+        {
+          "id": "nested:->agg_max:",
+          "sourceId": "nested",
+          "targetId": "agg_max"
+        },
+        {
+          "id": "nested:->agg_count:",
+          "sourceId": "nested",
+          "targetId": "agg_count"
+        },
+        {
+          "id": "nested:->agg_avg:",
+          "sourceId": "nested",
+          "targetId": "agg_avg"
+        },
+        {
+          "id": "nested:->agg_unknown_operator:",
+          "sourceId": "nested",
+          "targetId": "agg_unknown_operator"
+        },
+        {
+          "id": "nested:->agg_median:",
+          "sourceId": "nested",
+          "targetId": "agg_median"
+        },
+        {
+          "id": "nested:->agg_text_not_equals:",
+          "sourceId": "nested",
+          "targetId": "agg_text_not_equals"
+        },
+        {
+          "id": "nested:->agg_bad:",
+          "sourceId": "nested",
+          "targetId": "agg_bad"
+        },
+        {
+          "id": "agg_min:->flat_min:",
+          "sourceId": "agg_min",
+          "targetId": "flat_min"
+        },
+        {
+          "id": "agg_avg:->flat_avg:",
+          "sourceId": "agg_avg",
+          "targetId": "flat_avg"
+        },
+        {
+          "id": "main:->nested_short:input-source",
+          "sourceId": "main",
+          "targetId": "nested_short",
+          "targetHandle": "input-source"
+        },
+        {
+          "id": "categories:->nested_short:input-index",
+          "sourceId": "categories",
+          "targetId": "nested_short",
+          "targetHandle": "input-index"
+        },
+        {
+          "id": "nested_short:->flat_short:",
+          "sourceId": "nested_short",
+          "targetId": "flat_short"
+        },
+        {
+          "id": "flat_short:->extract_main:",
+          "sourceId": "flat_short",
+          "targetId": "extract_main"
+        },
+        {
+          "id": "flat_short:->extract_none:",
+          "sourceId": "flat_short",
+          "targetId": "extract_none"
+        },
+        {
+          "id": "flat_short:->extract_plain:",
+          "sourceId": "flat_short",
+          "targetId": "extract_plain"
+        },
+        {
+          "id": "group_a:->dump_group_a:",
+          "sourceId": "group_a",
+          "targetId": "dump_group_a"
+        },
+        {
+          "id": "lk_cross_idx:->dump_lk_cross_idx:",
+          "sourceId": "lk_cross_idx",
+          "targetId": "dump_lk_cross_idx"
+        },
+        {
+          "id": "lk_left_idx:->dump_lk_left_idx:",
+          "sourceId": "lk_left_idx",
+          "targetId": "dump_lk_left_idx"
+        },
+        {
+          "id": "flat_short:->dump_flat_short:",
+          "sourceId": "flat_short",
+          "targetId": "dump_flat_short"
+        },
+        {
+          "id": "flat_avg:->dump_flat_avg:",
+          "sourceId": "flat_avg",
+          "targetId": "dump_flat_avg"
+        },
+        {
+          "id": "lk_group:->dump_lk_group:",
+          "sourceId": "lk_group",
+          "targetId": "dump_lk_group"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "tableselectiondropdown",
+      "packedfiles",
+      "indextable",
+      "lookup",
+      "groupby",
+      "aggregatenested",
+      "flattennested",
+      "extracttable",
+      "dumptotsv"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-SLIM"
+  ]
+}

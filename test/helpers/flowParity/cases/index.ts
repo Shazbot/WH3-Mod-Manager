@@ -8,6 +8,7 @@ import { launchCases } from "./launch";
 import { sourceCases } from "./sources";
 import { specialCases } from "./special";
 import { tableCases } from "./tables";
+import { tableOpsCases } from "./tableops";
 import { textFileCases } from "./textfiles";
 import { valueCases } from "./values";
 import { vanillaCases } from "./vanilla";
@@ -19,6 +20,7 @@ export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
     ...(await smokeCases()),
     ...(await sourceCases()),
     ...(await tableCases()),
+    ...(await tableOpsCases()),
     ...(await valueCases()),
     ...(await generateCases()),
     ...(await writerCases()),

@@ -5,6 +5,7 @@ use crate::json::{Json, JsonObject};
 pub mod sources;
 pub mod filters;
 pub mod numeric;
+pub mod tableops;
 pub mod tables;
 pub mod text;
 
