@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::context::FlowContext;
+use crate::changed::SourceTable;
 use crate::data::{ColumnSelectionData, ColumnTable, FlowData, TableSelectionData};
 use crate::executor::NodeCall;
 use crate::js_coerce::js_trim;
@@ -52,6 +53,7 @@ fn select_tables(
                     source_name: source_name.clone(),
                     source_path: source_path.clone(),
                     table: Arc::clone(table),
+                    adjusted: None,
                 }));
             }
         }
@@ -93,7 +95,7 @@ pub fn table_selection_dropdown_node(ctx: &mut FlowContext, call: &mut NodeCall<
 }
 
 /// `getRowsForPackedFile` without a rows cache: records the partial file, then the rows of an amended table.
-fn rows_of<'a>(scope: &mut TaintScope, table: &'a PackedTable) -> &'a [Vec<crate::tables::Cell>] {
+pub(crate) fn rows_of<'a>(scope: &mut TaintScope, table: &'a PackedTable) -> &'a [Vec<crate::tables::Cell>] {
     if table.is_partial() {
         scope.record_partial_file(partial_source(table, None));
     }
@@ -129,7 +131,7 @@ fn column_selection(
                 file_name: entry.file_name.clone(),
                 source_name: entry.source_name.clone(),
                 source_path: entry.source_path.clone(),
-                source_table: Arc::clone(table),
+                source_table: SourceTable::Plain(Arc::clone(table)),
                 selected_columns: selected_columns.clone(),
                 data,
             });

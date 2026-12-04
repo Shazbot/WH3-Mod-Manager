@@ -153,7 +153,7 @@ fn resolve_radio_choice_id(option: &Json, user_value: Option<&Json>) -> String {
 }
 
 /// `splitMultilineOptionValue`.
-fn split_multiline_option_value(value: &str) -> Vec<Json> {
+pub(crate) fn split_multiline_option_value(value: &str) -> Vec<Json> {
     value
         .split('\n')
         .map(|line| js_trim(line.strip_suffix('\r').unwrap_or(line)))

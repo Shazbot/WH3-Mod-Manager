@@ -11,6 +11,12 @@
 //! (`payload`) so a writer can copy a partial or undecodable table's bytes (S7-2); rows are cells with their byte
 //! ranges into it.
 //!
+//! **For S7-2 (Save Changes):** a cell rewritten by Numeric Adjustment, Math Max/Ceil or Merge Changes keeps TypeScript's JS
+//! number and its text (`changed.rs`, `Adjusted { resolved, val }`), not a typed `CellValue`. The save must encode `val`
+//! as TS `typeToBuffer` does with a JS number in a cell of that column's type (audit B7/B8: `DataView` truncation and
+//! `ToInt32` wrap for the integer types, the big-endian `ColourRGB`, `Number(v)` for booleans, the `BigInt` `RangeError`
+//! for a non-integer in an `I64`).
+//!
 //! **Not ported (no observable difference):** `narrowFilesToPacksWithTables` (a pack without the table only adds
 //! nothing) and the vanilla DB cache fill (a cache hit and a pack read give the same rows; the cache shape differs in
 //! file-level fields only).
@@ -137,7 +143,7 @@ impl PackedTable {
         }
     }
 
-    fn columns(&self) -> Vec<Column> {
+    pub(crate) fn columns(&self) -> Vec<Column> {
         self.table_schema
             .as_ref()
             .map(|schema| {
@@ -240,6 +246,9 @@ pub struct TableEntry {
     pub source_name: String,
     pub source_path: String,
     pub table: Arc<PackedTable>,
+    /// An adjusted copy of `table` that shares its identity in TypeScript (`structuredClone` keeps a table reached
+    /// from a column and from `sourceTables` as one object, so adjusting the column shows in `sourceTables` too).
+    pub adjusted: Option<Arc<crate::changed::AdjTable>>,
 }
 
 impl Serialize for TableEntry {
@@ -248,7 +257,10 @@ impl Serialize for TableEntry {
         map.serialize_entry("name", &self.name)?;
         map.serialize_entry("fileName", &self.file_name)?;
         map.serialize_entry("sourceFile", &SourceFile { name: &self.source_name, path: &self.source_path })?;
-        map.serialize_entry("table", &*self.table)?;
+        match &self.adjusted {
+            Some(adjusted) => map.serialize_entry("table", &**adjusted)?,
+            None => map.serialize_entry("table", &*self.table)?,
+        }
         map.end()
     }
 }
@@ -976,6 +988,7 @@ fn clone_entry(entry: &TableEntry, table: PackedTable) -> Arc<TableEntry> {
         source_name: entry.source_name.clone(),
         source_path: entry.source_path.clone(),
         table: Arc::new(table),
+        adjusted: None,
     })
 }
 
@@ -1014,6 +1027,7 @@ mod tests {
             file_name: file.into(),
             source_name: "m.pack".into(),
             source_path: "M\\m.pack".into(),
+            adjusted: None,
             table: Arc::new(PackedTable {
                 name: file.into(),
                 file_size: 1,

@@ -192,6 +192,13 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
         "textjoin",
         "groupedcolumnstotext",
         "removetables",
+        "filter",
+        "multifilter",
+        "deduplicate",
+        "numericadjustment",
+        "mathmax",
+        "mathceil",
+        "mergechanges",
       ]) {
         expect([...compared.types], type).toContain(type);
       }

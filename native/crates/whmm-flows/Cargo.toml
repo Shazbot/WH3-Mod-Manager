@@ -10,3 +10,5 @@ whmm-core = { path = "../whmm-core" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip as in whmm-core; never preserve_order (flows use `Json`, which keeps insertion order itself).
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# The JS-compatible regex engine of the global search (audit: `new RegExp(candidate, "i")` in the filter node).
+regress = { version = "=0.12.0", features = ["utf16"] }

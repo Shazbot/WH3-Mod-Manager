@@ -2,11 +2,13 @@
 //! `src/nodeExecutor.ts` (S7). Pure Rust, no napi; `whmm-backend` exposes it as the `flows_*` commands.
 #![forbid(unsafe_code)]
 
+pub mod changed;
 pub mod config;
 pub mod context;
 pub mod data;
 pub mod determinism;
 pub mod executor;
+pub mod formula;
 pub mod js_coerce;
 pub mod json;
 pub mod model;
@@ -45,6 +47,13 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "textjoin",
     "groupedcolumnstotext",
     "removetables",
+    "filter",
+    "multifilter",
+    "deduplicate",
+    "numericadjustment",
+    "mathmax",
+    "mathceil",
+    "mergechanges",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -67,7 +76,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 
 impl NodeActions<FlowData> for EngineNodes {
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{sources, tables, text};
+        use crate::nodes::{filters, numeric, sources, tables, text};
         Ok(match call.node_type {
             "packedfiles" => lift(sources::packed_files(ctx, call.text_value)),
             "packfilesdropdown" => lift(sources::pack_files_dropdown(ctx, call.text_value, call.config)),
@@ -84,6 +93,13 @@ impl NodeActions<FlowData> for EngineNodes {
             "textjoin" => text::text_join(&call),
             "groupedcolumnstotext" => text::grouped_columns_to_text(&call),
             "removetables" => text::remove_tables(&mut call),
+            "filter" => filters::filter(&mut call),
+            "multifilter" => filters::multi_filter(&mut call),
+            "deduplicate" => filters::deduplicate(ctx, &mut call),
+            "numericadjustment" => numeric::numeric_adjustment(&mut call),
+            "mathmax" => numeric::math_max(&mut call),
+            "mathceil" => numeric::math_ceil(&mut call),
+            "mergechanges" => numeric::merge_changes(&mut call),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),
         })
     }

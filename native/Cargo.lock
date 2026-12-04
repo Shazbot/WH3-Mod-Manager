@@ -1150,6 +1150,7 @@ dependencies = [
 name = "whmm-flows"
 version = "0.1.0"
 dependencies = [
+ "regress",
  "serde",
  "serde_json",
  "whmm-core",

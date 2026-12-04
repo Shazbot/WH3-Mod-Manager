@@ -66,6 +66,13 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "textjoin",
   "groupedcolumnstotext",
   "removetables",
+  "filter",
+  "multifilter",
+  "deduplicate",
+  "numericadjustment",
+  "mathmax",
+  "mathceil",
+  "mergechanges",
 ]);
 
 /**
@@ -73,7 +80,11 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
  * seconds, so a graph without one of them never triggers it). Keep in step with the nodes that call
  * `get_table_files_for_pack_and_tables` in `whmm-flows`.
  */
-export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set(["tableselection", "tableselectiondropdown"]);
+export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
+  "tableselection",
+  "tableselectiondropdown",
+  "deduplicate",
+]);
 
 export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));

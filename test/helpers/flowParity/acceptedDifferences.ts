@@ -22,6 +22,9 @@ export const acceptedDifferences: AcceptedDifference[] = [
     description:
       "Output packs and the flow cache file are written atomically (temp file and rename), not by `open(path, 'w')` in place.",
     fixtures: [
+      "alias-branches-same-table",
+      "alias-later-mod",
+      "alias-same-mod-later-flow",
       "deep-clone",
       "edit-loc-remove-combine",
       "edit-xml-file-node",
@@ -130,6 +133,9 @@ export const acceptedDifferences: AcceptedDifference[] = [
     description:
       "The manual-run result drops `data`, `elseData`, `multiOutputs` and `activeOutputHandles` per node (the renderer reads only success, error, warnings and the totals).",
     fixtures: [
+      "alias-branches-same-table",
+      "alias-later-mod",
+      "alias-same-mod-later-flow",
       "deep-clone",
       "edit-loc-remove-combine",
       "edit-xml-file-node",

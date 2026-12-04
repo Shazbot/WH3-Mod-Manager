@@ -264,6 +264,22 @@ export const runRustLive = async (
   };
 };
 
+/**
+ * Accepted difference D-ENGINE-TEXT: the wording after the stable prefix of a formula error comes from the JS engine
+ * (V8's SyntaxError text), which Rust cannot reproduce. Both engines are compared on the prefix only.
+ */
+const ENGINE_TEXT_PREFIX = /^((?:Invalid formula: )?Formula evaluation failed: ).*$/s;
+
+const relaxEngineText = (observation: LiveObservation): LiveObservation => ({
+  ...observation,
+  nodes: Object.fromEntries(
+    Object.entries(observation.nodes).map(([id, node]) => [
+      id,
+      node.error === undefined ? node : { ...node, error: node.error.replace(ENGINE_TEXT_PREFIX, "$1") },
+    ]),
+  ),
+});
+
 export interface LiveComparison {
   pruned: PrunedGraph;
   ts: LiveObservation;
@@ -297,7 +313,7 @@ export const compareGraphLive = async (
     } finally {
       await rustRoots.dispose();
     }
-    return { pruned, ts, rust };
+    return { pruned, ts: relaxEngineText(ts), rust: relaxEngineText(rust) };
   } finally {
     restore();
   }

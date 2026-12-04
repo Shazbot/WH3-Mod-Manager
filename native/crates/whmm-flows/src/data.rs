@@ -5,25 +5,26 @@ use std::sync::Arc;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
+use crate::changed::{ChangedData, SourceTable};
 use crate::json::Json;
 use crate::model::{FlowPayload, TableSelectionParts};
-use crate::tables::{PackedTable, TableEntry};
+use crate::tables::TableEntry;
 
 /// `DBColumnSelectionTableValues`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ColumnTable {
     pub table_name: String,
     pub file_name: String,
     pub source_name: String,
     pub source_path: String,
-    pub source_table: Arc<PackedTable>,
+    pub source_table: SourceTable,
     pub selected_columns: Vec<String>,
     /// `{col, data}` cells.
     pub data: Vec<(String, String)>,
 }
 
 /// `DBColumnSelectionNodeData`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ColumnSelectionData {
     pub columns: Vec<ColumnTable>,
     pub source_tables: Vec<Arc<TableEntry>>,
@@ -45,6 +46,10 @@ pub enum FlowData {
     /// One table entry (an element of a table list).
     Table(Arc<TableEntry>),
     Columns(Arc<ColumnSelectionData>),
+    /// A multi-output node's `data`: handle id to payload, in JS property order (`multifilter`).
+    Multi(Arc<Vec<(String, FlowData)>>),
+    /// `ChangedColumnSelection`.
+    Changed(Arc<ChangedData>),
 }
 
 impl From<Json> for FlowData {
@@ -74,6 +79,22 @@ struct CellData<'a> {
     data: &'a str,
 }
 
+/// `{type:"ColumnSelection", columns, sourceTables, selectedColumnCount}`.
+pub(crate) struct ColumnSelectionSer<'a>(pub &'a ColumnSelectionData);
+
+impl Serialize for ColumnSelectionSer<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let data = self.0;
+        let mut map = s.serialize_map(Some(4))?;
+        map.serialize_entry("type", "ColumnSelection")?;
+        let columns: Vec<ColumnTableSer<'_>> = data.columns.iter().map(ColumnTableSer).collect();
+        map.serialize_entry("columns", &columns)?;
+        map.serialize_entry("sourceTables", &data.source_tables.iter().map(|entry| &**entry).collect::<Vec<_>>())?;
+        map.serialize_entry("selectedColumnCount", &data.selected_column_count)?;
+        map.end()
+    }
+}
+
 struct ColumnTableSer<'a>(&'a ColumnTable);
 
 impl Serialize for ColumnTableSer<'_> {
@@ -83,7 +104,7 @@ impl Serialize for ColumnTableSer<'_> {
         map.serialize_entry("tableName", &column.table_name)?;
         map.serialize_entry("fileName", &column.file_name)?;
         map.serialize_entry("sourcePack", &SourceFile { name: &column.source_name, path: &column.source_path })?;
-        map.serialize_entry("sourceTable", &*column.source_table)?;
+        map.serialize_entry("sourceTable", &column.source_table)?;
         map.serialize_entry("selectedColumns", &column.selected_columns)?;
         let cells: Vec<CellData<'_>> = column.data.iter().map(|(col, data)| CellData { col, data }).collect();
         map.serialize_entry("data", &cells)?;
@@ -104,18 +125,22 @@ impl Serialize for FlowData {
                 map.serialize_entry("tableCount", &data.tables.len())?;
                 map.end()
             }
-            FlowData::Columns(data) => {
+            FlowData::Changed(data) => {
                 let mut map = s.serialize_map(Some(4))?;
-                map.serialize_entry("type", "ColumnSelection")?;
-                let mut columns = Vec::new();
-                for column in &data.columns {
-                    columns.push(ColumnTableSer(column));
-                }
-                map.serialize_entry("columns", &columns)?;
-                map.serialize_entry("sourceTables", &data.source_tables.iter().map(|entry| &**entry).collect::<Vec<_>>())?;
-                map.serialize_entry("selectedColumnCount", &data.selected_column_count)?;
+                map.serialize_entry("type", "ChangedColumnSelection")?;
+                map.serialize_entry("adjustedInputData", &ColumnSelectionSer(&data.adjusted))?;
+                map.serialize_entry("appliedFormula", &data.applied_formula)?;
+                map.serialize_entry("originalData", &ColumnSelectionSer(&data.original))?;
                 map.end()
             }
+            FlowData::Multi(entries) => {
+                let mut map = s.serialize_map(Some(entries.len()))?;
+                for (key, value) in entries.iter() {
+                    map.serialize_entry(key, value)?;
+                }
+                map.end()
+            }
+            FlowData::Columns(data) => ColumnSelectionSer(data).serialize(s),
         }
     }
 }
@@ -126,12 +151,17 @@ impl FlowPayload for FlowData {
             FlowData::Json(json) => json.type_tag(),
             FlowData::Tables(_) => Some("TableSelection"),
             FlowData::Columns(_) => Some("ColumnSelection"),
-            FlowData::Table(_) => None,
+            FlowData::Changed(_) => Some("ChangedColumnSelection"),
+            FlowData::Table(_) | FlowData::Multi(_) => None,
         }
     }
 
     fn handle_output(&self, handle: &str) -> Option<Option<Self>> {
-        self.as_json().and_then(|json| json.handle_output(handle)).map(|found| found.map(FlowData::Json))
+        match self {
+            FlowData::Json(json) => json.handle_output(handle).map(|found| found.map(FlowData::Json)),
+            FlowData::Multi(entries) => Some(entries.iter().find(|(key, _)| key == handle).map(|(_, value)| value.clone())),
+            _ => None,
+        }
     }
 
     fn is_truthy(&self) -> bool {

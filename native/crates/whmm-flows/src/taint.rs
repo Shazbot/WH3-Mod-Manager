@@ -50,11 +50,21 @@ impl DataTaint {
 pub struct ResultTaint {
     pub data: DataTaint,
     /// Multi-output nodes (Generate Rows, Multi-Filter): taint of `data[handle]`.
-    #[serde(rename = "byHandle", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "byHandle", skip_serializing_if = "Option::is_none", serialize_with = "serialize_by_handle")]
     pub by_handle: Option<Vec<(String, DataTaint)>>,
     /// Taint of `elseData`.
     #[serde(rename = "else", skip_serializing_if = "Option::is_none")]
     pub else_data: Option<DataTaint>,
+}
+
+fn serialize_by_handle<S: serde::Serializer>(value: &Option<Vec<(String, DataTaint)>>, serializer: S) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let entries = value.as_deref().unwrap_or(&[]);
+    let mut map = serializer.serialize_map(Some(entries.len()))?;
+    for (key, taint) in entries {
+        map.serialize_entry(key, taint)?;
+    }
+    map.end()
 }
 
 impl ResultTaint {

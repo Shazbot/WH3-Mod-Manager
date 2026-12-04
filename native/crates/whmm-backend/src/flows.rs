@@ -222,11 +222,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"filter","data":{{}}}},{{"id":"b","type":"deduplicate","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"lookup","data":{{}}}},{{"id":"b","type":"indextable","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("deduplicate, filter"), "{}", error.message);
+        assert!(error.message.ends_with("indextable, lookup"), "{}", error.message);
     }
 
     #[tokio::test]

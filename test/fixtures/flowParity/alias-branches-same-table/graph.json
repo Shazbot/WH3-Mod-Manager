@@ -1,0 +1,588 @@
+{
+  "description": "Two branches read the same table. One adjusts it twice, merges and applies Math Max; the other branch (delayed by Remove Tables nodes, so it runs after the merge) saves the table untouched, and a second Table Dropdown of the same table (delayed by Remove Pack Source nodes) saves it too.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack",
+      "override_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\noverride_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "cols",
+          "type": "columnselection",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "cols",
+            "type": "columnselection",
+            "textValue": "hit_points\ncost"
+          }
+        },
+        {
+          "id": "double",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "double",
+            "type": "numericadjustment",
+            "textValue": "x * 2"
+          }
+        },
+        {
+          "id": "plus",
+          "type": "numericadjustment",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "plus",
+            "type": "numericadjustment",
+            "textValue": "x + 1"
+          }
+        },
+        {
+          "id": "merge",
+          "type": "mergechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "merge",
+            "type": "mergechanges"
+          }
+        },
+        {
+          "id": "max",
+          "type": "mathmax",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "max",
+            "type": "mathmax",
+            "textValue": "150"
+          }
+        },
+        {
+          "id": "save_merge",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_merge",
+            "type": "savechanges",
+            "packName": "alias_merge",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_max",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_max",
+            "type": "savechanges",
+            "packName": "alias_max",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "rt1",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rt1",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "rt2",
+          "type": "removetables",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rt2",
+            "type": "removetables",
+            "tablesToRemove": []
+          }
+        },
+        {
+          "id": "save_land",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_land",
+            "type": "savechanges",
+            "packName": "alias_land",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "rps1",
+          "type": "removepacksource",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rps1",
+            "type": "removepacksource",
+            "selectedPack": "nothing.pack"
+          }
+        },
+        {
+          "id": "rps2",
+          "type": "removepacksource",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rps2",
+            "type": "removepacksource",
+            "selectedPack": "nothing.pack"
+          }
+        },
+        {
+          "id": "land2",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land2",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "save_land2",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_land2",
+            "type": "savechanges",
+            "packName": "alias_land2",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "land:->cols:",
+          "sourceId": "land",
+          "targetId": "cols"
+        },
+        {
+          "id": "cols:->double:",
+          "sourceId": "cols",
+          "targetId": "double"
+        },
+        {
+          "id": "cols:->plus:",
+          "sourceId": "cols",
+          "targetId": "plus"
+        },
+        {
+          "id": "double:->merge:",
+          "sourceId": "double",
+          "targetId": "merge"
+        },
+        {
+          "id": "plus:->merge:",
+          "sourceId": "plus",
+          "targetId": "merge"
+        },
+        {
+          "id": "merge:->max:",
+          "sourceId": "merge",
+          "targetId": "max"
+        },
+        {
+          "id": "merge:->save_merge:",
+          "sourceId": "merge",
+          "targetId": "save_merge"
+        },
+        {
+          "id": "max:->save_max:",
+          "sourceId": "max",
+          "targetId": "save_max"
+        },
+        {
+          "id": "land:->rt1:",
+          "sourceId": "land",
+          "targetId": "rt1"
+        },
+        {
+          "id": "rt1:->rt2:",
+          "sourceId": "rt1",
+          "targetId": "rt2"
+        },
+        {
+          "id": "rt2:->save_land:",
+          "sourceId": "rt2",
+          "targetId": "save_land"
+        },
+        {
+          "id": "packs:->rps1:",
+          "sourceId": "packs",
+          "targetId": "rps1"
+        },
+        {
+          "id": "rps1:->rps2:",
+          "sourceId": "rps1",
+          "targetId": "rps2"
+        },
+        {
+          "id": "rps2:->land2:",
+          "sourceId": "rps2",
+          "targetId": "land2"
+        },
+        {
+          "id": "land2:->save_land2:",
+          "sourceId": "land2",
+          "targetId": "save_land2"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "tableselectiondropdown",
+      "columnselection",
+      "numericadjustment",
+      "mergechanges",
+      "mathmax",
+      "removetables",
+      "removepacksource",
+      "savechanges"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}
