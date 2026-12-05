@@ -1596,6 +1596,33 @@ export type ModScanResult = {
 	records: ModScanRecord[],
 };
 
+/**  A `PackedFile` of the planner's index. The numbers are `f64` because a hand-made index can hold what JavaScript holds. */
+export type NativePatchEntryArgs = {
+	name: string,
+	file_size: number | null,
+	start_pos: number | null,
+	is_compressed: boolean,
+};
+
+export type NativePatchesDecodeEntryArgs = {
+	packPath: string,
+	entry: NativePatchEntryArgs,
+	/**  Default 512 MiB. */
+	maxDecodedBytes?: number | null,
+	expectedDecodedBytes?: number | null,
+	/**  Test only: the read of the stored bytes comes back this many bytes short (the TS harness stubs `readSync`). */
+	simulateShortReadBy?: number | null,
+};
+
+export type NativePatchesDecodeEntryResult = {
+	/**  Always `rust`: the parity harness refuses a result that does not carry it. */
+	engine: string,
+	ok: boolean,
+	length?: number | null,
+	sha256?: string | null,
+	error?: string | null,
+};
+
 export type NativeStatus = {
 	version: string,
 	platform: string,
@@ -3554,6 +3581,7 @@ export const COMMAND_NAMES = [
   "mod_files_remove_user_pack",
   "mod_files_remove_workshop_folder",
   "mod_scan",
+  "native_patches_decode_entry",
   "native_status",
   "pack_close",
   "pack_create_empty",
@@ -3673,6 +3701,7 @@ export interface Commands {
   modFilesRemoveUserPack(args: RemoveUserPackArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
+  nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
@@ -3837,6 +3866,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_remove_workshop_folder", JSON.stringify(args), requestId)) as ModFilesResult,
   modScan: async (args, requestId) =>
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
+  nativePatchesDecodeEntry: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>

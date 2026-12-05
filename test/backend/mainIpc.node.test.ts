@@ -39,6 +39,7 @@ const names = new Set([
   "flows_inspect_onnx_pack",
   "flows_run_launch",
   "flows_invalidate_launch_cache",
+  "native_patches_decode_entry",
 ]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;
@@ -81,6 +82,13 @@ describe("backendCommand validation", () => {
 
   it("keeps the flow engine commands main-only", async () => {
     for (const name of [...names].filter((candidate) => candidate.startsWith("flows_"))) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the native patch commands main-only", async () => {
+    for (const name of [...names].filter((candidate) => candidate.startsWith("native_patches_"))) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();

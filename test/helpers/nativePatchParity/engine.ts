@@ -12,6 +12,7 @@ import {
 import type { NativePatchFlowRuntimeContribution } from "../../../src/nativePatches/flowTemplate";
 import type { PackedFile } from "../../../src/packFileTypes";
 import { readPack } from "../../../src/packFileSerializer";
+import { requireNativePatchesCommands } from "../../../src/utility/nativePatchesNative";
 import { buildPackFolder, disposeRoot, handLayout, type BuiltPack } from "./build";
 import { resolveBytes, sha256Hex } from "./bytes";
 import { blockBytesSummary, createPathNormalizer } from "./normalize";
@@ -42,8 +43,20 @@ export const defaultRustNativePatchCommands: RustNativePatchCommands = {
   native_patches_plan: async () => {
     throw new Error("rust native patch planner not available yet (S8-1)");
   },
-  native_patches_decode: async () => {
-    throw new Error("rust native patch decoder not available yet (S8-1)");
+  // `native_patches_decode_entry` through the adapter; the path normalization happens in `runNativePatchDecode`.
+  native_patches_decode: async (request) => {
+    const entry = request.entry as DecodeInput["entry"];
+    const result = await requireNativePatchesCommands().nativePatchesDecodeEntry({
+      packPath: request.packPath as string,
+      entry,
+      maxDecodedBytes: request.maxDecodedBytes as number | undefined,
+      expectedDecodedBytes: request.expectedDecodedBytes as number | undefined,
+      simulateShortReadBy: request.shortRead ? 1 : undefined,
+    });
+    const observation: DecodeObservation = result.ok
+      ? { engine: "rust", outcome: "ok", ok: { length: result.length!, sha256: result.sha256! } }
+      : { engine: "rust", outcome: "error", error: { class: "Error", message: result.error! } };
+    return { engine: result.engine, observation };
   },
 };
 
@@ -318,9 +331,17 @@ export const runNativePatchDecode = async (
         entry: input.entry,
         maxDecodedBytes: input.maxDecodedBytes,
         expectedDecodedBytes: input.expectedDecodedBytes,
+        shortRead: input.shortRead,
       });
       if (response.engine !== "rust") throw new RustEngineMarkerError();
-      return { ...(response.observation as DecodeObservation), engine: "rust" };
+      const observation = response.observation as DecodeObservation;
+      return {
+        ...observation,
+        engine: "rust",
+        error: observation.error
+          ? { ...observation.error, message: normalize.text(observation.error.message) }
+          : undefined,
+      };
     }
     void built;
     const pack: NativePatchPack = {

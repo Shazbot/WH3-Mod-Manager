@@ -11,6 +11,7 @@ whmm-compat = { path = "../whmm-compat" }
 whmm-search = { path = "../whmm-search" }
 whmm-features = { path = "../whmm-features" }
 whmm-flows = { path = "../whmm-flows" }
+whmm-native-patches = { path = "../whmm-native-patches" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip as in whmm-core; never preserve_order.
 serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }

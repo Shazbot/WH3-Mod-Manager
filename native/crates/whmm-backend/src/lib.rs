@@ -18,6 +18,7 @@ pub mod events;
 pub mod log_bridge;
 mod launch_io;
 mod launch_packs;
+mod native_patches;
 pub mod mod_files;
 pub mod mod_scan;
 mod pack_view;

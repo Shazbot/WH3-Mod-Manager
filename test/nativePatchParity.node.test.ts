@@ -75,11 +75,11 @@ const run = (input: ParityInput, engine: "ts" | "rust") =>
  * fixture that silently ran on TS (or on nothing) cannot pass either way.
  */
 const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = [];
-const RUST_COVERED_DECODER_FIXTURES: readonly string[] = [];
+const fixtureNames = listFixtureNames();
+/** S8-1 step 2: every decoder fixture runs on Rust. */
+const RUST_COVERED_DECODER_FIXTURES: readonly string[] = fixtureNames;
 const RUST_COVERED_HELPER_FIXTURES: readonly string[] = [];
 const RUST_COVERED_TEMPLATE_FIXTURES: readonly string[] = [];
-
-const fixtureNames = listFixtureNames();
 
 describe.skipIf(!isWritingGoldens())("native patch parity: writing goldens (WHMM_WRITE_NATIVE_PATCH_GOLDENS=1)", () => {
   it("regenerates every fixture file, golden and the manifest", async () => {

@@ -1200,6 +1200,7 @@ dependencies = [
  "whmm-core",
  "whmm-features",
  "whmm-flows",
+ "whmm-native-patches",
  "whmm-search",
  "winreg",
 ]
@@ -1271,10 +1272,12 @@ dependencies = [
 name = "whmm-native-patches"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "regress",
  "serde",
  "serde_json",
  "whmm-core",
+ "zstd",
 ]
 
 [[package]]

@@ -52,6 +52,8 @@ pub type SchemaVersions = Arc<Vec<Arc<SchemaVersion>>>;
 pub struct PackIndexEntry {
     pub name: String,
     pub path: String,
+    /// The file the pack was opened from (`path` after the launch's pack substitution).
+    pub read_path: String,
     pub file_len: u64,
     pub files: Vec<IndexedFile>,
     reader: PackReader,
@@ -543,7 +545,7 @@ pub fn pack_index(ctx: &mut FlowContext, pack_path: &str) -> Result<Arc<PackInde
             })
             .collect();
         let name = pack_path.rsplit(['\\', '/']).next().unwrap_or(pack_path).to_string();
-        Ok(Arc::new(PackIndexEntry { name, path: pack_path.to_string(), file_len: index.file_size, files, entry_of: order, reader }))
+        Ok(Arc::new(PackIndexEntry { name, path: pack_path.to_string(), read_path: read_path.to_string(), file_len: index.file_size, files, entry_of: order, reader }))
     })();
     ctx.caches.pack_indexes.insert(pack_path.to_string(), built.clone());
     built

@@ -9,6 +9,7 @@
 //!
 //! Known difference: a payload that fails to decompress reports this engine's text, not Node's.
 pub(crate) use whmm_native_patches::{hashing, jsonparse};
+use whmm_native_patches::decode::{read_native_patch_pack_entry_with, PackedFile, ReadHooks};
 use whmm_native_patches::template;
 
 use std::sync::Arc;
@@ -33,7 +34,6 @@ type Res<T> = Result<T, String>;
 /// `MAX_NATIVE_PATCH_FLOW_CONTRIBUTION_BYTES`: the largest contribution entry Save Changes keeps from an earlier output.
 pub(crate) const MAX_CONTRIBUTION_BYTES: usize = template::MAX_CONTRIBUTION_BYTES;
 const MAX_TEMPLATE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_TOTAL_PAYLOAD_BYTES: usize = 512 * 1024 * 1024;
 
 struct Loaded {
     config: JsonObject,
@@ -95,27 +95,12 @@ fn resolve_template_pack(ctx: &FlowContext, config: &JsonObject) -> Res<String> 
     }
 }
 
-/// `readNativePatchPackEntry`: one indexed entry with the bounded-read checks.
+/// `readNativePatchPackEntry` (whmm-native-patches `decode`): one indexed entry of an open pack, read by name from the
+/// pack's own file with the bounded-read checks and the payload decoder of the planner.
 pub(crate) fn read_entry(pack: &PackIndexEntry, name: &str, max_decoded: usize, expected: Option<usize>) -> Res<Vec<u8>> {
     let file = pack.files.iter().find(|file| file.name == name).ok_or_else(|| format!("invalid index range for {name} in {}", pack.path))?;
-    let max_stored = (MAX_TOTAL_PAYLOAD_BYTES + 1024 * 1024).min(max_decoded + 1024 * 1024);
-    if file.file_size as usize > max_stored {
-        return Err(format!("stored payload {name} exceeds the bounded read limit ({} bytes)", file.file_size));
-    }
-    if file.start_pos + u64::from(file.file_size) > pack.file_len {
-        return Err(format!("index range for {name} extends beyond {}", pack.path));
-    }
-    if !file.is_compressed && file.file_size as usize > max_decoded {
-        return Err(format!("uncompressed payload {name} exceeds the {max_decoded}-byte limit"));
-    }
-    let bytes = pack.payload_of(name).map_err(|error| format!("failed to decode packed payload {}:{name} within {max_decoded} bytes: {error}", pack.path))?;
-    if file.is_compressed && bytes.len() > max_decoded {
-        return Err(format!("failed to decode packed payload {}:{name} within {max_decoded} bytes: decoded size exceeds {max_decoded}", pack.path));
-    }
-    if let Some(expected) = expected.filter(|expected| *expected != bytes.len()) {
-        return Err(format!("payload {name} has {} decoded bytes, expected {expected}", bytes.len()));
-    }
-    Ok(bytes)
+    let entry = PackedFile { name: name.to_string(), file_size: f64::from(file.file_size), start_pos: file.start_pos as f64, is_compressed: file.is_compressed };
+    read_native_patch_pack_entry_with(&pack.path, &entry, max_decoded as f64, expected.map(|expected| expected as f64), ReadHooks { open_path: Some(&pack.read_path), ..ReadHooks::default() })
 }
 
 fn is_template_path(path: &str) -> bool {
