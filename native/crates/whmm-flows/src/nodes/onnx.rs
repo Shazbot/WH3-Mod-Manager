@@ -65,7 +65,7 @@ fn assert_tensor_metadata(metadata: Option<&ValueMeta>, label: &str, type_name: 
     }
     let width = match &metadata.shape[1] {
         Dim::Fixed(width) => Some(*width),
-        Dim::Symbolic => None,
+        Dim::Symbolic(_) => None,
     };
     if let (Some(width), Some(expected)) = (width, expected_width) {
         if width != expected {
@@ -184,7 +184,7 @@ pub fn inspect_standalone_bytes(dll_path: &str, bytes: &[u8]) -> Res<StandaloneM
         }
         let width = match &metadata.shape[1] {
             Dim::Fixed(width) => *width,
-            Dim::Symbolic => 1,
+            Dim::Symbolic(_) => 1,
         };
         if width < 1 {
             errors.push(format!("Input '{}' has invalid width {width}", metadata.name));
@@ -433,7 +433,7 @@ fn normalized_pack_name(value: &str) -> String {
     lower(value.replace('\\', "/").rsplit('/').next().unwrap_or(""))
 }
 
-fn pack_file_key(value: &str) -> String {
+pub(super) fn pack_file_key(value: &str) -> String {
     let mut text = value.replace('/', "\\");
     while text.contains("\\\\") {
         text = text.replace("\\\\", "\\");

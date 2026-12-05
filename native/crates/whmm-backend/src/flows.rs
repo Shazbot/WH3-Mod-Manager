@@ -244,8 +244,71 @@ pub async fn flows_onnx_probe(_ctx: CommandContext, args: FlowsOnnxProbeArgs) ->
     Ok(FlowsOnnxProbeResult { output_bits: result.output_bits.iter().map(|bits| f64::from(*bits)).collect(), output_shape: result.output_shape.iter().map(|dimension| *dimension as f64).collect() })
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsInspectOnnxPackArgs {
+    pub pack_path: String,
+    pub game: String,
+    pub mode: String,
+    pub root_table_name: String,
+    #[specta(optional)]
+    pub models_directory: Option<String>,
+    #[specta(optional)]
+    pub models_manifest_path: Option<String>,
+    #[specta(optional)]
+    pub preprocessor_manifest_path: Option<String>,
+    #[specta(optional)]
+    pub preprocessor_model_path: Option<String>,
+    #[specta(optional)]
+    pub standalone_model_path: Option<String>,
+    #[specta(optional)]
+    pub runtime_path: Option<String>,
+    #[specta(type = Unknown)]
+    pub schemas: Json,
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub default_table_versions: Json,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(transparent)]
+pub struct FlowsInspectOnnxPackResult(#[specta(type = Unknown)] pub serde_json::Value);
+
+/// Reads ONNX metadata and derives the flow editor's binding options without executing the model.
+#[specta::specta]
+pub async fn flows_inspect_onnx_pack(ctx: CommandContext, args: FlowsInspectOnnxPackArgs) -> Result<FlowsInspectOnnxPackResult, CommandError> {
+    use whmm_flows::nodes::onnx_flow::{BundlePaths, Schema};
+    use whmm_flows::nodes::onnx_inspect::{inspect_pack, InspectMode};
+
+    let result = ctx.backend().spawn_cpu(move || {
+        fn nonempty(value: Option<String>, fallback: &str) -> String {
+            value.filter(|text| !text.is_empty()).unwrap_or_else(|| fallback.to_string())
+        }
+
+        let schema = Schema::build(&args.schemas, &args.default_table_versions);
+        let root = nonempty(Some(args.root_table_name), "main_units_tables");
+        let paths;
+        let mode = if args.mode == "standalone" {
+            InspectMode::Standalone {
+                model_path: args.standalone_model_path.as_deref().unwrap_or(""),
+                runtime_path: args.runtime_path.as_deref(),
+            }
+        } else {
+            paths = BundlePaths {
+                models_directory: nonempty(args.models_directory, "onnx_models"),
+                models_manifest_path: nonempty(args.models_manifest_path, "onnx_models/models.json"),
+                preprocessor_manifest_path: nonempty(args.preprocessor_manifest_path, "onnx_models/preprocessor.json"),
+                preprocessor_model_path: nonempty(args.preprocessor_model_path, "onnx_models/preprocessor.onnx"),
+            };
+            InspectMode::Bundle(&paths)
+        };
+        inspect_pack(&args.pack_path, &args.game, &schema, &root, mode)
+    }).await?;
+    result.map(FlowsInspectOnnxPackResult).map_err(|message| CommandError::new("ONNX_INSPECTION", message))
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe]
+    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack]
 }
 
 #[cfg(test)]
@@ -265,7 +328,7 @@ mod tests {
     #[test]
     fn commands_are_registered() {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
-        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe"]);
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack"]);
     }
 
     #[tokio::test]

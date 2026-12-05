@@ -11,6 +11,7 @@ pub mod luafn;
 pub mod nativepatch;
 pub mod onnx;
 pub mod onnx_flow;
+pub mod onnx_inspect;
 pub mod onnx_rows;
 pub mod numeric;
 pub mod packops;

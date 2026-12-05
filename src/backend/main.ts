@@ -27,6 +27,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "flows_execute_graph",
   "flows_covered_node_types",
   "flows_onnx_probe",
+  "flows_inspect_onnx_pack",
 ]);
 
 let backend: NativeBackendHandle | undefined;

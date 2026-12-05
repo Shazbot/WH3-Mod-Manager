@@ -52,7 +52,7 @@ pub fn create_session(environment: &Environment, model: &[u8], intra_op_threads:
 #[derive(Clone, Debug, PartialEq)]
 pub enum Dim {
     Fixed(i64),
-    Symbolic,
+    Symbolic(String),
 }
 
 /// `session.inputMetadata[i]` / `outputMetadata[i]`.
@@ -87,11 +87,13 @@ fn element_name(ty: TensorElementType) -> &'static str {
 
 fn meta_of(outlet: &Outlet) -> ValueMeta {
     match outlet.dtype() {
-        ValueType::Tensor { ty, shape, .. } => ValueMeta {
+        ValueType::Tensor { ty, shape, dimension_symbols } => ValueMeta {
             name: outlet.name().to_string(),
             is_tensor: true,
             type_name: element_name(*ty).to_string(),
-            shape: shape.iter().map(|dim| if *dim >= 0 { Dim::Fixed(*dim) } else { Dim::Symbolic }).collect(),
+            shape: shape.iter().zip(dimension_symbols.iter()).map(|(dim, symbol)| {
+                if *dim >= 0 { Dim::Fixed(*dim) } else { Dim::Symbolic(symbol.clone()) }
+            }).collect(),
         },
         _ => ValueMeta { name: outlet.name().to_string(), is_tensor: false, type_name: String::new(), shape: Vec::new() },
     }

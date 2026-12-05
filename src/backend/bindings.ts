@@ -1298,6 +1298,23 @@ export type FlowsExecuteGraphResult = {
 	vanillaDbCacheCorruptReason?: string | null,
 };
 
+export type FlowsInspectOnnxPackArgs = {
+	packPath: string,
+	game: string,
+	mode: string,
+	rootTableName: string,
+	modelsDirectory?: string | null,
+	modelsManifestPath?: string | null,
+	preprocessorManifestPath?: string | null,
+	preprocessorModelPath?: string | null,
+	standaloneModelPath?: string | null,
+	runtimePath?: string | null,
+	schemas: unknown,
+	defaultTableVersions?: unknown,
+};
+
+export type FlowsInspectOnnxPackResult = unknown;
+
 export type FlowsOnnxProbeArgs = {
 	/**  The absolute path of the `onnxruntime.dll` `onnxruntime-node` ships. */
 	runtimePath: string,
@@ -3488,6 +3505,7 @@ export const COMMAND_NAMES = [
   "esf_map_slot_templates",
   "flows_covered_node_types",
   "flows_execute_graph",
+  "flows_inspect_onnx_pack",
   "flows_onnx_probe",
   "game_log_count_errors",
   "game_log_read_tail",
@@ -3604,6 +3622,7 @@ export interface Commands {
   esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
   flowsCoveredNodeTypes(args: FlowsCoveredNodeTypesArgs, requestId?: string): Promise<FlowsCoveredNodeTypes>;
   flowsExecuteGraph(args: FlowsExecuteGraphArgs, requestId?: string): Promise<FlowsExecuteGraphResult>;
+  flowsInspectOnnxPack(args: FlowsInspectOnnxPackArgs, requestId?: string): Promise<FlowsInspectOnnxPackResult>;
   flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
@@ -3742,6 +3761,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("flows_covered_node_types", JSON.stringify(args), requestId)) as FlowsCoveredNodeTypes,
   flowsExecuteGraph: async (args, requestId) =>
     JSON.parse(await transport("flows_execute_graph", JSON.stringify(args), requestId)) as FlowsExecuteGraphResult,
+  flowsInspectOnnxPack: async (args, requestId) =>
+    JSON.parse(await transport("flows_inspect_onnx_pack", JSON.stringify(args), requestId)) as FlowsInspectOnnxPackResult,
   flowsOnnxProbe: async (args, requestId) =>
     JSON.parse(await transport("flows_onnx_probe", JSON.stringify(args), requestId)) as FlowsOnnxProbeResult,
   gameLogCountErrors: async (args, requestId) =>

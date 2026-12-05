@@ -10,7 +10,8 @@ use crate::json::Json;
 
 type Res<T> = Result<T, String>;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct JoinStep {
     pub table_name: String,
     pub column: String,
@@ -173,7 +174,7 @@ pub fn validate_bundle_paths(paths: &BundlePaths) -> Res<()> {
 // ---------------------------------------------------------------------------------------------------------------
 // Manifests
 
-fn parse_table_and_column(name: &str) -> Option<(String, String)> {
+pub(super) fn parse_table_and_column(name: &str) -> Option<(String, String)> {
     let separator = name.find("__")?;
     let units = name.encode_utf16().count();
     let separator_units = name[..separator].encode_utf16().count();
@@ -338,7 +339,7 @@ impl Schema {
         graph
     }
 
-    fn key_of(&self, table: &str) -> Option<&String> {
+    pub(super) fn key_of(&self, table: &str) -> Option<&String> {
         self.names.get(&normalize_schema_table_name(table))
     }
 

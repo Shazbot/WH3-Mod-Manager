@@ -19,14 +19,16 @@ const lengthDelimited = (number: number, body: number[]): number[] => [
 ];
 const intField = (number: number, value: number): number[] => [...field(number, 0), ...varint(value)];
 
-const valueInfo = (name: string, width: number): number[] => {
+const valueInfo = (name: string, width: number, batch: number | string): number[] => {
   const dimension = (size: number) => lengthDelimited(1, intField(1, size));
-  const shape = [...dimension(1), ...dimension(width)];
+  const batchDimension =
+    typeof batch === "string" ? lengthDelimited(1, lengthDelimited(2, text(batch))) : dimension(batch);
+  const shape = [...batchDimension, ...dimension(width)];
   const tensor = [...intField(1, 1), ...lengthDelimited(2, shape)];
   return [...lengthDelimited(1, text(name)), ...lengthDelimited(2, lengthDelimited(1, tensor))];
 };
 
-export const tinySigmoidModel = (width = 4): Uint8Array => {
+export const tinySigmoidModel = (width = 4, batch: number | string = 1): Uint8Array => {
   const node = [
     ...lengthDelimited(1, text("x")),
     ...lengthDelimited(2, text("y")),
@@ -35,8 +37,8 @@ export const tinySigmoidModel = (width = 4): Uint8Array => {
   const graph = [
     ...lengthDelimited(1, node),
     ...lengthDelimited(2, text("tiny")),
-    ...lengthDelimited(11, valueInfo("x", width)),
-    ...lengthDelimited(12, valueInfo("y", width)),
+    ...lengthDelimited(11, valueInfo("x", width, batch)),
+    ...lengthDelimited(12, valueInfo("y", width, batch)),
   ];
   const model = [...intField(1, 8), ...lengthDelimited(7, graph), ...lengthDelimited(8, intField(2, 13))];
   return Uint8Array.from(model);

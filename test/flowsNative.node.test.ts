@@ -30,6 +30,7 @@ const graph = (...types: string[]): ManualGraphRequest => ({
 
 const fakeCommands = (flowsExecuteGraph: FlowsCommands["flowsExecuteGraph"]): FlowsCommands => ({
   flowsExecuteGraph,
+  flowsInspectOnnxPack: async () => ({ success: true }),
   flowsCoveredNodeTypes: async () => ({ nodeTypes: [...RUST_FLOW_NODE_TYPES] }),
 });
 

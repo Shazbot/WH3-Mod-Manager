@@ -5216,6 +5216,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       try {
         const packPath = request.packPath;
         if (!packPath) throw new Error("Choose an ONNX source pack");
+        const { inspectOnnxPackNatively } = await import("./utility/flowsNative");
+        const nativeInspection = await inspectOnnxPackNatively(request);
+        if (nativeInspection !== undefined) return nativeInspection;
         const rootTableName = request.rootTableName || "main_units_tables";
         const schema = selectOnnxSchemaVersions(
           await getSchemaForGame(appData.currentGame),

@@ -14,10 +14,11 @@ import {
   gameToTablesWithNumericIds,
   getDBFieldsReferencedByForGame,
   getReferencesForGame,
+  getSchemaForGame,
 } from "../schema";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
-export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes">;
+export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes" | "flowsInspectOnnxPack">;
 
 /** The cache files the Rust engine reads, as TS ensured them (`undefined`: none, Rust reads the packs). */
 export interface DeepCloneReferences {
@@ -342,3 +343,28 @@ export const executeManualGraphNatively = async (
   for (const open of run.opens ?? []) await flowsNative.openSavedFile(open);
   return toManualGraphResult(run);
 };
+
+type OnnxInspector = NonNullable<Window["api"]>["inspectOnnxFlowPack"];
+
+export async function inspectOnnxPackNatively(request: Parameters<OnnxInspector>[0]) {
+  const commands = flowsNative.commands();
+  if (!commands) return undefined;
+  const game = appData.currentGame;
+  const schemas = await getSchemaForGame(game);
+  const defaultTableVersions = await flowsNative.defaultTableVersions();
+  const result = (await commands.flowsInspectOnnxPack({
+    ...request,
+    game,
+    schemas,
+    defaultTableVersions,
+    runtimePath: request.mode === "standalone" ? flowsNative.onnxRuntimePath() : undefined,
+  })) as Awaited<ReturnType<OnnxInspector>>;
+  // Use the same Node ICU collation as the TypeScript inspector, including non-ASCII labels.
+  const byLabel = (first: { label: string }, second: { label: string }) => first.label.localeCompare(second.label);
+  result.bindingCandidates?.columns.sort(byLabel);
+  result.bindingCandidates?.references.sort(byLabel);
+  for (const input of result.inputs ?? []) {
+    if (input.defaultBinding?.reason === "Set this input explicitly") input.options?.sort(byLabel);
+  }
+  return result;
+}
