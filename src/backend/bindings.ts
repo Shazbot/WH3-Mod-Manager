@@ -1349,12 +1349,15 @@ export type FlowsRunLaunchArgs = {
 	mods: FlowModRefArgs[],
 	launch?: unknown,
 	testFailures?: unknown,
+	nativePatchContributionsAsHandle?: boolean,
 };
 
 export type FlowsRunLaunchResult = {
 	engine: string,
 	launch: unknown,
 	nativePatchContributions: unknown[],
+	nativePatchContributionsHandle?: string | null,
+	nativePatchContributionMetadata?: NativePatchContributionMetadata[] | null,
 };
 
 export type FolderInfo = {
@@ -1672,12 +1675,26 @@ export type ModScanResult = {
 	records: ModScanRecord[],
 };
 
+export type NativePatchContributionMetadata = {
+	sourcePackPath: string,
+	sourceModName: string,
+	fileName: string,
+	byteLength: number,
+};
+
 /**  A `PackedFile` of the planner's index. The numbers are `f64` because a hand-made index can hold what JavaScript holds. */
 export type NativePatchEntryArgs = {
 	name: string,
 	file_size: number | null,
 	start_pos: number | null,
 	is_compressed: boolean,
+};
+
+/**  A helper start attempt (`onAttempt`): the command and arguments about to be spawned. */
+export type NativePatchesAttempt = {
+	requestId: string | null,
+	command: string,
+	args: string[],
 };
 
 export type NativePatchesDecodeEntryArgs = {
@@ -1697,6 +1714,15 @@ export type NativePatchesDecodeEntryResult = {
 	length?: number | null,
 	sha256?: string | null,
 	error?: string | null,
+};
+
+export type NativePatchesDiscardArgs = {
+	handle: string,
+};
+
+export type NativePatchesDiscardResult = {
+	/**  False when the handle was already gone (discarding is idempotent). */
+	discarded: boolean,
 };
 
 export type NativePatchesInspectPlanArgs = {
@@ -1719,6 +1745,48 @@ export type NativePatchesInspectPlanResult = {
 	packsRead: string[],
 	/**  How often the effective content packs were computed. */
 	effectiveContentCalls: number | null,
+};
+
+export type NativePatchesLaunchArgs = {
+	/**  From `native_patches_prepare`; consumed (dropped) by this call whatever the outcome. */
+	planHandle: string,
+	appDataPath: string,
+	/**  `process.platform`. */
+	platform: string,
+	steamId: string,
+	gameArguments: string[],
+	gameWorkingDirectory: string,
+	/**  The bundled `WH3NativePatchHelper.exe`. */
+	helperResourcePath: string,
+};
+
+export type NativePatchesLaunchResult = {
+	/**  `started`, `unpatched` or `failed`. */
+	kind: string,
+	message?: string | null,
+	cancellationAcknowledged?: boolean | null,
+	packages: InspectIdentity[],
+};
+
+export type NativePatchesPrepareArgs = {
+	runId: string,
+	targetPath: string,
+	/**  The enabled packs in launch order. */
+	packs: PreparePackArgs[],
+	/**  The effective content packs in the order they are indexed (computed lazily). */
+	effective: PreparePackArgs[],
+	/**  The `nativePatchContributionsHandle` of `flows_run_launch`; consumed (dropped) by this call, also on failure. */
+	contributionsHandle?: string | null,
+};
+
+export type NativePatchesPrepareResult = {
+	/**
+	 *  `null` when no package is left (launch without patches) or the plan failed. Pass it to `native_patches_launch` or
+	 *  `native_patches_discard`; it lives in backend memory until one of them takes it.
+	 */
+	planHandle: string | null,
+	packages: PreparedPackageInfo[],
+	error?: InspectError | null,
 };
 
 export type NativePatchesProtocolRunArgs = {
@@ -1759,6 +1827,17 @@ export type NativePatchesProtocolRunResult = {
 	engine: string,
 	/**  The observation of the step (JSON text; paths are the real ones, the harness labels them). */
 	resultJson: string,
+};
+
+/**  One skipped-package notice, as `native_patches_skipped` carries it. */
+export type NativePatchesSkipped = {
+	requestId: string | null,
+	packageId: string,
+	packageName?: string | null,
+	sourcePackPath?: string | null,
+	sourceModName?: string | null,
+	policy: string,
+	message: string,
 };
 
 export type NativeStatus = {
@@ -2076,6 +2155,22 @@ export type PlaceResult = {
 	method: string,
 	reason: string | null,
 	bytesCopied: number | null,
+};
+
+/**  A pack of `native_patches_prepare`: the same fields as the diagnostic planner input minus the hand-made index. */
+export type PreparePackArgs = {
+	path: string,
+	priority: number | null,
+	displayName?: string | null,
+	/**  The original mod paths this pack stands for (D-NP-SOURCE-PATH). */
+	sourcePaths?: string[] | null,
+};
+
+export type PreparedPackageInfo = {
+	id: string,
+	version: string,
+	sourcePackPath: string,
+	manifestPath: string,
 };
 
 export type ProcessOutputKind =
@@ -3761,7 +3856,10 @@ export const COMMAND_NAMES = [
   "mod_files_remove_workshop_folder",
   "mod_scan",
   "native_patches_decode_entry",
+  "native_patches_discard",
   "native_patches_inspect_plan",
+  "native_patches_launch",
+  "native_patches_prepare",
   "native_patches_protocol_run",
   "native_status",
   "pack_close",
@@ -3883,7 +3981,10 @@ export interface Commands {
   modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
+  nativePatchesDiscard(args: NativePatchesDiscardArgs, requestId?: string): Promise<NativePatchesDiscardResult>;
   nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
+  nativePatchesLaunch(args: NativePatchesLaunchArgs, requestId?: string): Promise<NativePatchesLaunchResult>;
+  nativePatchesPrepare(args: NativePatchesPrepareArgs, requestId?: string): Promise<NativePatchesPrepareResult>;
   nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
@@ -4051,8 +4152,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
   nativePatchesDecodeEntry: async (args, requestId) =>
     JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
+  nativePatchesDiscard: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_discard", JSON.stringify(args), requestId)) as NativePatchesDiscardResult,
   nativePatchesInspectPlan: async (args, requestId) =>
     JSON.parse(await transport("native_patches_inspect_plan", JSON.stringify(args), requestId)) as NativePatchesInspectPlanResult,
+  nativePatchesLaunch: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_launch", JSON.stringify(args), requestId)) as NativePatchesLaunchResult,
+  nativePatchesPrepare: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_prepare", JSON.stringify(args), requestId)) as NativePatchesPrepareResult,
   nativePatchesProtocolRun: async (args, requestId) =>
     JSON.parse(await transport("native_patches_protocol_run", JSON.stringify(args), requestId)) as NativePatchesProtocolRunResult,
   nativeStatus: async (args, requestId) =>
@@ -4206,6 +4313,8 @@ export const EVENT_NAMES = [
   "flows_launch_progress",
   "global_search_progress",
   "global_search_results",
+  "native_patches_attempt",
+  "native_patches_skipped",
   "workshop_staging_copy_progress",
 ] as const;
 
@@ -4216,5 +4325,7 @@ export interface BackendEvents {
   flows_launch_progress: FlowsLaunchProgress;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
+  native_patches_attempt: NativePatchesAttempt;
+  native_patches_skipped: NativePatchesSkipped;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }

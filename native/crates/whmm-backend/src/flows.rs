@@ -320,6 +320,9 @@ pub struct FlowsRunLaunchArgs {
     #[serde(default)]
     #[specta(type = Unknown)]
     pub test_failures: whmm_flows::launch::LaunchTestFailures,
+    #[serde(default)]
+    #[specta(optional)]
+    pub native_patch_contributions_as_handle: bool,
 }
 
 #[derive(Serialize, specta::Type)]
@@ -330,6 +333,21 @@ pub struct FlowsRunLaunchResult {
     pub launch: whmm_flows::launch::LaunchResult,
     #[specta(type = Vec<Unknown>)]
     pub native_patch_contributions: Vec<whmm_flows::launch::NativePatchContribution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub native_patch_contributions_handle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub native_patch_contribution_metadata: Option<Vec<NativePatchContributionMetadata>>,
+}
+
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchContributionMetadata {
+    pub source_pack_path: String,
+    pub source_mod_name: String,
+    pub file_name: String,
+    pub byte_length: u32,
 }
 
 #[derive(Serialize, specta::Type)]
@@ -355,6 +373,7 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
     })?;
     let mods: Vec<_> = args.mods.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
     let task_ctx = ctx.clone();
+    let as_handle = args.native_patch_contributions_as_handle;
     let outcome = ctx.backend().spawn_cpu(move || {
         whmm_flows::launch::run_launch(
             flow_ctx, &mods, args.launch, &args.test_failures,
@@ -368,7 +387,36 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
         )
     }).await?;
     match outcome {
-        Ok((launch, native_patch_contributions)) => Ok(FlowsRunLaunchResult { engine: "rust".to_owned(), launch, native_patch_contributions }),
+        Ok((launch, mut native_patch_contributions)) => {
+            let mut handle = None;
+            let metadata = as_handle.then(|| {
+                let metadata = native_patch_contributions.iter().map(|item| NativePatchContributionMetadata {
+                    source_pack_path: item.source_pack_path.clone(),
+                    source_mod_name: item.source_mod_name.clone(),
+                    file_name: item.file_name.clone(),
+                    byte_length: item.bytes.len() as u32,
+                }).collect();
+                if !native_patch_contributions.is_empty() {
+                    let contributions = std::mem::take(&mut native_patch_contributions).into_iter().map(|item| {
+                        whmm_native_patches::flow_merge::RuntimeContribution {
+                            source_pack_path: item.source_pack_path,
+                            source_mod_name: item.source_mod_name,
+                            file_name: item.file_name,
+                            bytes: item.bytes,
+                        }
+                    }).collect();
+                    handle = Some(crate::native_patch_handles::store_contributions(contributions));
+                }
+                metadata
+            });
+            Ok(FlowsRunLaunchResult {
+                engine: "rust".to_owned(),
+                launch,
+                native_patch_contributions,
+                native_patch_contributions_handle: handle,
+                native_patch_contribution_metadata: metadata,
+            })
+        }
         Err(FlowsError::Cancelled) => Err(CommandError::cancelled()),
         Err(FlowsError::Invalid(message)) => Err(CommandError::invalid_args(message)),
         Err(FlowsError::UnsupportedNodeTypes(types)) => Err(unsupported_node_types(&types)),

@@ -5,9 +5,10 @@ import { randomUUID } from "node:crypto";
 import appData from "../appData";
 import { createMainCommands, subscribeBackendEvents } from "../backend/main";
 import type { Commands } from "../backend/client";
-import type { FlowsExecuteGraphArgs, FlowsLaunchProgress } from "../backend/bindings";
+import type { FlowsExecuteGraphArgs, FlowsLaunchProgress, NativePatchContributionMetadata } from "../backend/bindings";
 import type { NativePatchFlowRuntimeContribution } from "../nativePatches/flowTemplate";
 import { getNativeBinding } from "../native/loader";
+import { discardNativePatchHandle } from "./nativePatchesNative";
 import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
 import {
@@ -317,6 +318,7 @@ export interface RunLaunchFlowsRequest {
   userFlowOptions: StartGameOptions["userFlowOptions"];
   packDataOverwrites: StartGameOptions["packDataOverwrites"];
   packPathSubstitutes: ReadonlyMap<string, string>;
+  nativePatchContributionsAsHandle?: boolean;
   onProgress: (progress: FlowsLaunchProgress) => void;
 }
 
@@ -335,6 +337,8 @@ export interface LaunchFlowsResult {
   notices: string[];
   launchError?: string;
   nativePatchContributions: NativePatchFlowRuntimeContribution[];
+  nativePatchContributionsHandle?: string;
+  nativePatchContributionMetadata?: NativePatchContributionMetadata[];
 }
 
 export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<LaunchFlowsResult | undefined> {
@@ -403,6 +407,7 @@ export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<La
           deepCloneReferences,
         },
         mods,
+        nativePatchContributionsAsHandle: request.nativePatchContributionsAsHandle,
         launch: {
           userFlowOptions: request.userFlowOptions ?? {},
           packPathSubstitutes: Object.fromEntries(request.packPathSubstitutes),
@@ -423,27 +428,41 @@ export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<La
   } finally {
     unsubscribe();
   }
-  const launch = response.launch as NativeLaunchResult;
-  const message =
-    launch.cache?.action === "hit" && launch.modsWithFlows.length > 0
-      ? "Using cached flow output..."
-      : launch.perMod.length > 0
-        ? "Processing flows..."
-        : undefined;
-  if (message) onProgress({ requestId, modName: null, message, completed: 0, total: launch.modsWithFlows.length });
-  if (launch.cache?.error) console.warn("Failed to save flow execution cache:", launch.cache.error);
-  if (launch.vanillaDbCacheCorruptReason) await flowsNative.discardCorruptCache(launch.vanillaDbCacheCorruptReason);
+  const contributionsHandle = response.nativePatchContributionsHandle ?? undefined;
+  try {
+    const launch = response.launch as NativeLaunchResult;
+    const message =
+      launch.cache?.action === "hit" && launch.modsWithFlows.length > 0
+        ? "Using cached flow output..."
+        : launch.perMod.length > 0
+          ? "Processing flows..."
+          : undefined;
+    if (message) onProgress({ requestId, modName: null, message, completed: 0, total: launch.modsWithFlows.length });
+    if (launch.cache?.error) console.warn("Failed to save flow execution cache:", launch.cache.error);
+    if (launch.vanillaDbCacheCorruptReason) await flowsNative.discardCorruptCache(launch.vanillaDbCacheCorruptReason);
 
-  const nativePatchContributions = response.nativePatchContributions as Array<
-    Omit<NativePatchFlowRuntimeContribution, "bytes"> & { bytes: number[] }
-  >;
-  return {
-    createdFlowPacks: launch.finalize?.createdFlowPacks ?? [],
-    replacedPackPaths: launch.finalize?.replacedPackPaths ?? [],
-    notices: launch.finalize?.notices ?? [],
-    launchError: launch.launchError,
-    nativePatchContributions: nativePatchContributions.map((item) => ({ ...item, bytes: Buffer.from(item.bytes) })),
-  };
+    const nativePatchContributions = response.nativePatchContributions as Array<
+      Omit<NativePatchFlowRuntimeContribution, "bytes"> & { bytes: number[] }
+    >;
+    return {
+      createdFlowPacks: launch.finalize?.createdFlowPacks ?? [],
+      replacedPackPaths: launch.finalize?.replacedPackPaths ?? [],
+      notices: launch.finalize?.notices ?? [],
+      launchError: launch.launchError,
+      nativePatchContributions: nativePatchContributions.map((item) => ({ ...item, bytes: Buffer.from(item.bytes) })),
+      ...(request.nativePatchContributionsAsHandle && {
+        nativePatchContributionsHandle: contributionsHandle,
+        nativePatchContributionMetadata: response.nativePatchContributionMetadata ?? undefined,
+      }),
+    };
+  } catch (error) {
+    if (contributionsHandle) {
+      await discardNativePatchHandle(contributionsHandle).catch((discardError) => {
+        console.warn("Could not discard terminal native patch contributions:", discardError);
+      });
+    }
+    throw error;
+  }
 }
 
 /** Drops one game's launch cache entry through the addon. False when the addon is off: the caller's TypeScript cache handles it. */

@@ -62,10 +62,10 @@ pub struct LaunchResult {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePatchContribution {
-    source_pack_path: String,
-    source_mod_name: String,
-    file_name: String,
-    bytes: Vec<u8>,
+    pub source_pack_path: String,
+    pub source_mod_name: String,
+    pub file_name: String,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Default, Serialize)]

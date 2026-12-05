@@ -65,5 +65,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::search::GlobalSearchProgressEvent>(),
         info::<crate::search::GlobalSearchResultsEvent>(),
         info::<crate::db_clone::DbCloneProgress>(),
+        info::<crate::native_patches::NativePatchesSkipped>(),
+        info::<crate::native_patches::NativePatchesAttempt>(),
     ]
 }

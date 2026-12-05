@@ -11,7 +11,8 @@ use whmm_native_patches::failure::{NativePatchIdentity, PlanError, SkippedNotice
 use whmm_native_patches::flow_merge::{EnabledPack, RuntimeContribution};
 use whmm_native_patches::hashing::{base64_decode_lenient, sha256_hex};
 use whmm_native_patches::index::{index_native_patch_pack, path_identity, NativePatchPack};
-use whmm_native_patches::plan::{build_native_patch_launch_plan, manifest_json_string, PlanContext, PlanInput};
+use whmm_native_patches::helper::LaunchOutcome;
+use whmm_native_patches::plan::{build_native_patch_launch_plan, manifest_json_string, NativePatchLaunchPlan, PlanContext, PlanInput};
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
@@ -270,28 +271,32 @@ impl Indexer {
     }
 }
 
-fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanResult {
-    let context = PlanContext::new();
-    let notices: RefCell<Vec<InspectNotice>> = RefCell::new(Vec::new());
-    let effective_calls = RefCell::new(0u32);
-    let finish = |plan: Option<InspectPlan>, error: Option<InspectError>, notices: Vec<InspectNotice>, effective_calls: u32, context: &PlanContext| NativePatchesInspectPlanResult {
-        engine: "rust".into(),
-        plan,
-        notices,
-        error,
-        packs_read: context.packs_read(),
-        effective_content_calls: f64::from(effective_calls),
-    };
-    let pack_error = |message: String| InspectError { message, kind: "pack".into(), package_ids: Vec::new(), packages: Vec::new() };
+/// What one planner run reports, whoever asked for it.
+struct CoreOutcome {
+    result: Result<Option<NativePatchLaunchPlan>, PlanError>,
+    effective_calls: u32,
+    packs_read: Vec<String>,
+}
 
+/// The planner as `startGame` runs it: index the enabled packs (memoised), then `buildNativePatchLaunchPlan`.
+fn plan_core(
+    run_id: &str,
+    target_path: &str,
+    packs: &[InspectPackArgs],
+    effective_packs: &[InspectPackArgs],
+    runtime_contributions: Vec<RuntimeContribution>,
+    on_skipped: &mut dyn FnMut(SkippedNotice),
+) -> CoreOutcome {
+    let context = PlanContext::new();
+    let effective_calls = RefCell::new(0u32);
     let indexer = RefCell::new(Indexer::default());
     // The enabled packs are indexed first, in launch order; a repeated pack is one pack.
     let mut enabled_positions: Vec<usize> = Vec::new();
     let mut source_paths: Vec<Vec<String>> = Vec::new();
-    for pack in &args.packs {
+    for pack in packs {
         let position = match indexer.borrow_mut().index(pack) {
             Ok(position) => position,
-            Err(message) => return finish(None, Some(pack_error(message)), Vec::new(), 0, &context),
+            Err(message) => return CoreOutcome { result: Err(PlanError::Pack(message)), effective_calls: 0, packs_read: context.packs_read() },
         };
         let slot = match enabled_positions.iter().position(|existing| *existing == position) {
             Some(slot) => slot,
@@ -307,6 +312,41 @@ fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanR
         let indexer = indexer.borrow();
         enabled_positions.iter().zip(source_paths).map(|(position, source_paths)| EnabledPack { pack: Arc::new(indexer.packs[*position].1.clone()), source_paths }).collect()
     };
+    let input = PlanInput { run_id: run_id.to_string(), target_path: target_path.to_string(), enabled_packs, runtime_contributions };
+    let mut effective = || -> Result<Vec<NativePatchPack>, String> {
+        *effective_calls.borrow_mut() += 1;
+        let mut positions = Vec::new();
+        for item in effective_packs {
+            positions.push(indexer.borrow_mut().index(item)?);
+        }
+        let indexer = indexer.borrow();
+        Ok(positions.into_iter().map(|position| indexer.packs[position].1.clone()).collect())
+    };
+    let result = build_native_patch_launch_plan(&input, &mut effective, on_skipped, &context);
+    let calls = *effective_calls.borrow();
+    CoreOutcome { result, effective_calls: calls, packs_read: context.packs_read() }
+}
+
+fn notice_view(notice: SkippedNotice) -> InspectNotice {
+    InspectNotice {
+        package_id: notice.identity.package_id,
+        package_name: notice.identity.package_name,
+        source_pack_path: notice.identity.source_pack_path,
+        source_mod_name: notice.identity.source_mod_name,
+        policy: notice.policy,
+        message: notice.message,
+    }
+}
+
+fn error_view(error: PlanError) -> InspectError {
+    match error {
+        PlanError::Package(error) => InspectError { message: error.message, kind: "package".into(), package_ids: error.package_ids, packages: error.packages.iter().map(identity_view).collect() },
+        PlanError::Plain(message) => InspectError { message, kind: "plain".into(), package_ids: Vec::new(), packages: Vec::new() },
+        PlanError::Pack(message) => InspectError { message, kind: "pack".into(), package_ids: Vec::new(), packages: Vec::new() },
+    }
+}
+
+fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanResult {
     let runtime_contributions: Vec<RuntimeContribution> = args
         .runtime_contributions
         .iter()
@@ -317,31 +357,18 @@ fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanR
             bytes: base64_decode_lenient(&item.bytes_base64),
         })
         .collect();
-    let input = PlanInput { run_id: args.run_id.clone(), target_path: args.target_path.clone(), enabled_packs, runtime_contributions };
-    let mut effective = || -> Result<Vec<NativePatchPack>, String> {
-        *effective_calls.borrow_mut() += 1;
-        let mut positions = Vec::new();
-        for item in &args.effective {
-            positions.push(indexer.borrow_mut().index(item)?);
-        }
-        let indexer = indexer.borrow();
-        Ok(positions.into_iter().map(|position| indexer.packs[position].1.clone()).collect())
+    let mut notices: Vec<InspectNotice> = Vec::new();
+    let outcome = plan_core(&args.run_id, &args.target_path, &args.packs, &args.effective, runtime_contributions, &mut |notice| notices.push(notice_view(notice)));
+    let finish = |plan: Option<InspectPlan>, error: Option<InspectError>| NativePatchesInspectPlanResult {
+        engine: "rust".into(),
+        plan,
+        notices,
+        error,
+        packs_read: outcome.packs_read.clone(),
+        effective_content_calls: f64::from(outcome.effective_calls),
     };
-    let mut on_skipped = |notice: SkippedNotice| {
-        notices.borrow_mut().push(InspectNotice {
-            package_id: notice.identity.package_id,
-            package_name: notice.identity.package_name,
-            source_pack_path: notice.identity.source_pack_path,
-            source_mod_name: notice.identity.source_mod_name,
-            policy: notice.policy,
-            message: notice.message,
-        });
-    };
-    let outcome = build_native_patch_launch_plan(&input, &mut effective, &mut on_skipped, &context);
-    let calls = *effective_calls.borrow();
-    let notices = notices.into_inner();
-    match outcome {
-        Ok(None) => finish(None, None, notices, calls, &context),
+    match outcome.result {
+        Ok(None) => finish(None, None),
         Ok(Some(plan)) => {
             let packages = plan
                 .packages
@@ -371,16 +398,9 @@ fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanR
                 })
                 .collect();
             let view = InspectPlan { protocol: f64::from(plan.protocol), run_id: plan.run_id.clone(), target_path: plan.target_path.clone(), target_sha256: plan.target_sha256.clone(), packages };
-            finish(Some(view), None, notices, calls, &context)
+            finish(Some(view), None)
         }
-        Err(error) => {
-            let view = match error {
-                PlanError::Package(error) => InspectError { message: error.message, kind: "package".into(), package_ids: error.package_ids, packages: error.packages.iter().map(identity_view).collect() },
-                PlanError::Plain(message) => InspectError { message, kind: "plain".into(), package_ids: Vec::new(), packages: Vec::new() },
-                PlanError::Pack(message) => pack_error(message),
-            };
-            finish(None, Some(view), notices, calls, &context)
-        }
+        Err(error) => finish(None, Some(error_view(error))),
     }
 }
 
@@ -390,6 +410,264 @@ pub async fn native_patches_inspect_plan(ctx: CommandContext, args: NativePatche
     ctx.backend().spawn_cpu(move || inspect_plan(args)).await
 }
 
+// ---- The launch path (S8-2 step 2): prepare, launch, discard ----
+
+/// A pack of `native_patches_prepare`: the same fields as the diagnostic planner input minus the hand-made index.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparePackArgs {
+    pub path: String,
+    pub priority: f64,
+    #[serde(default)]
+    #[specta(optional)]
+    pub display_name: Option<String>,
+    /// The original mod paths this pack stands for (D-NP-SOURCE-PATH).
+    #[serde(default)]
+    #[specta(optional)]
+    pub source_paths: Option<Vec<String>>,
+}
+
+impl From<PreparePackArgs> for InspectPackArgs {
+    fn from(pack: PreparePackArgs) -> Self {
+        InspectPackArgs { path: pack.path, priority: pack.priority, display_name: pack.display_name, source_paths: pack.source_paths, entries: None }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesPrepareArgs {
+    pub run_id: String,
+    pub target_path: String,
+    /// The enabled packs in launch order.
+    pub packs: Vec<PreparePackArgs>,
+    /// The effective content packs in the order they are indexed (computed lazily).
+    pub effective: Vec<PreparePackArgs>,
+    /// The `nativePatchContributionsHandle` of `flows_run_launch`; consumed (dropped) by this call, also on failure.
+    #[serde(default)]
+    #[specta(optional)]
+    pub contributions_handle: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparedPackageInfo {
+    pub id: String,
+    pub version: String,
+    pub source_pack_path: String,
+    pub manifest_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesPrepareResult {
+    /// `null` when no package is left (launch without patches) or the plan failed. Pass it to `native_patches_launch` or
+    /// `native_patches_discard`; it lives in backend memory until one of them takes it.
+    pub plan_handle: Option<String>,
+    pub packages: Vec<PreparedPackageInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub error: Option<InspectError>,
+}
+
+/// One skipped-package notice, as `native_patches_skipped` carries it.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesSkipped {
+    pub request_id: Option<String>,
+    pub package_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub package_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub source_pack_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub source_mod_name: Option<String>,
+    pub policy: String,
+    pub message: String,
+}
+
+impl crate::events::BackendEvent for NativePatchesSkipped {
+    const NAME: &'static str = "native_patches_skipped";
+}
+
+/// A helper start attempt (`onAttempt`): the command and arguments about to be spawned.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesAttempt {
+    pub request_id: Option<String>,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
+impl crate::events::BackendEvent for NativePatchesAttempt {
+    const NAME: &'static str = "native_patches_attempt";
+}
+
+fn skipped_event(request_id: Option<&str>, notice: SkippedNotice) -> NativePatchesSkipped {
+    NativePatchesSkipped {
+        request_id: request_id.map(str::to_owned),
+        package_id: notice.identity.package_id,
+        package_name: notice.identity.package_name,
+        source_pack_path: notice.identity.source_pack_path,
+        source_mod_name: notice.identity.source_mod_name,
+        policy: notice.policy,
+        message: notice.message,
+    }
+}
+
+/// `buildNativePatchLaunchPlan` for a launch: indexes the packs, merges the terminal contributions kept behind
+/// `contributionsHandle`, and keeps the plan (payload bytes included) in backend memory behind `planHandle`.
+/// `native_patches_skipped` events are emitted in order before this resolves. The contributions handle is consumed.
+#[specta::specta]
+pub async fn native_patches_prepare(ctx: CommandContext, args: NativePatchesPrepareArgs) -> Result<NativePatchesPrepareResult, CommandError> {
+    let contributions = match &args.contributions_handle {
+        Some(handle) => crate::native_patch_handles::take_contributions(handle).map_err(CommandError::invalid_args)?,
+        None => Vec::new(),
+    };
+    let task_ctx = ctx.clone();
+    let result = ctx.backend()
+        .spawn_cpu(move || {
+            let packs: Vec<InspectPackArgs> = args.packs.into_iter().map(Into::into).collect();
+            let effective: Vec<InspectPackArgs> = args.effective.into_iter().map(Into::into).collect();
+            plan_core(&args.run_id, &args.target_path, &packs, &effective, contributions, &mut |notice| {
+                task_ctx.emit(&skipped_event(task_ctx.request_id(), notice));
+            }).result
+        })
+        .await?;
+    Ok(match result {
+        Ok(None) => NativePatchesPrepareResult { plan_handle: None, packages: Vec::new(), error: None },
+        Ok(Some(plan)) => {
+            let packages = plan.packages.iter().map(|package| {
+                let identity = package.manifest.get("package");
+                PreparedPackageInfo {
+                    id: identity.and_then(|item| item.get("id")).and_then(|item| item.as_str()).unwrap_or_default().to_owned(),
+                    version: identity.and_then(|item| item.get("version")).and_then(|item| item.as_str()).unwrap_or_default().to_owned(),
+                    source_pack_path: package.source_pack_path.clone(),
+                    manifest_path: package.manifest_path.clone(),
+                }
+            }).collect();
+            let handle = crate::native_patch_handles::store_plan(Arc::new(plan));
+            NativePatchesPrepareResult { plan_handle: Some(handle), packages, error: None }
+        }
+        Err(error) => NativePatchesPrepareResult { plan_handle: None, packages: Vec::new(), error: Some(error_view(error)) },
+    })
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesLaunchArgs {
+    /// From `native_patches_prepare`; consumed (dropped) by this call whatever the outcome.
+    pub plan_handle: String,
+    pub app_data_path: String,
+    /// `process.platform`.
+    pub platform: String,
+    pub steam_id: String,
+    pub game_arguments: Vec<String>,
+    pub game_working_directory: String,
+    /// The bundled `WH3NativePatchHelper.exe`.
+    pub helper_resource_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesLaunchResult {
+    /// `started`, `unpatched` or `failed`.
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub cancellation_acknowledged: Option<bool>,
+    pub packages: Vec<InspectIdentity>,
+}
+
+/// `launchNativePatchPlan`: starts the helper for the prepared plan, retrying with smaller package sets. Runs on its own
+/// thread (it waits up to minutes). Events during the call: `native_patches_skipped` and `native_patches_attempt`.
+/// The plan handle is dropped when the call ends, whatever the outcome.
+#[specta::specta]
+pub async fn native_patches_launch(ctx: CommandContext, args: NativePatchesLaunchArgs) -> Result<NativePatchesLaunchResult, CommandError> {
+    let plan = crate::native_patch_handles::take_plan(&args.plan_handle).map_err(CommandError::invalid_args)?;
+    let task_ctx = ctx.clone();
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("native-patch-launch".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_launch(&task_ctx, &plan, &args)));
+            let _ = sender.send(result);
+        })
+        .map_err(|error| CommandError::internal(error.to_string()))?;
+    match receiver.await {
+        Ok(Ok(result)) => Ok(result),
+        Ok(Err(_)) => Err(CommandError::internal("native patch launch panicked")),
+        Err(_) => Err(CommandError::internal("native patch launch was dropped")),
+    }
+}
+
+fn launch_result_view(outcome: LaunchOutcome) -> NativePatchesLaunchResult {
+    match outcome {
+        LaunchOutcome::Started => NativePatchesLaunchResult { kind: "started".into(), message: None, cancellation_acknowledged: None, packages: Vec::new() },
+        LaunchOutcome::Unpatched => NativePatchesLaunchResult { kind: "unpatched".into(), message: None, cancellation_acknowledged: None, packages: Vec::new() },
+        LaunchOutcome::Failed { message, cancellation_acknowledged, packages } => NativePatchesLaunchResult {
+            kind: "failed".into(),
+            message: Some(message),
+            cancellation_acknowledged: Some(cancellation_acknowledged),
+            packages: packages.iter().map(identity_view).collect(),
+        },
+    }
+}
+
+/// The launch on the real machine (also used by tests with their own host through `launch_with_host`).
+fn run_launch(ctx: &CommandContext, plan: &NativePatchLaunchPlan, args: &NativePatchesLaunchArgs) -> NativePatchesLaunchResult {
+    launch_with_host(ctx, &whmm_native_patches::helper::SystemHost::new(), plan, args)
+}
+
+pub(crate) fn launch_with_host(ctx: &CommandContext, host: &dyn whmm_native_patches::helper::LaunchHost, plan: &NativePatchLaunchPlan, args: &NativePatchesLaunchArgs) -> NativePatchesLaunchResult {
+    use whmm_native_patches::helper::{launch_plan, LaunchPlanInput, Platform, Timings};
+    let game_arguments: Vec<Vec<u16>> = args.game_arguments.iter().map(|item| item.encode_utf16().collect()).collect();
+    let platform = Platform::parse(&args.platform);
+    let app_data = std::path::PathBuf::from(&args.app_data_path);
+    let helper = std::path::PathBuf::from(&args.helper_resource_path);
+    let input = LaunchPlanInput {
+        plan,
+        app_data_path: &app_data,
+        platform: &platform,
+        steam_id: &args.steam_id,
+        game_arguments: &game_arguments,
+        game_working_directory: &args.game_working_directory,
+        helper_resource_path: &helper,
+        timings: Timings::default(),
+    };
+    let outcome = launch_plan(
+        host,
+        &input,
+        &mut |notice| ctx.emit(&skipped_event(ctx.request_id(), notice)),
+        &mut |invocation| ctx.emit(&NativePatchesAttempt { request_id: ctx.request_id().map(str::to_owned), command: invocation.command.clone(), args: invocation.args.clone() }),
+    );
+    launch_result_view(outcome)
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesDiscardArgs {
+    pub handle: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NativePatchesDiscardResult {
+    /// False when the handle was already gone (discarding is idempotent).
+    pub discarded: bool,
+}
+
+/// Drops a plan or contributions handle; for the TypeScript failure paths between flows, prepare and launch.
+#[specta::specta]
+pub async fn native_patches_discard(_ctx: CommandContext, args: NativePatchesDiscardArgs) -> Result<NativePatchesDiscardResult, CommandError> {
+    Ok(NativePatchesDiscardResult { discarded: crate::native_patch_handles::discard(&args.handle) })
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![native_patches_decode_entry, native_patches_inspect_plan]
+    collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_prepare, native_patches_launch, native_patches_discard]
 }

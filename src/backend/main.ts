@@ -33,6 +33,9 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "native_patches_decode_entry",
   "native_patches_inspect_plan",
   "native_patches_protocol_run",
+  "native_patches_prepare",
+  "native_patches_launch",
+  "native_patches_discard",
 ]);
 
 let backend: NativeBackendHandle | undefined;
@@ -49,6 +52,8 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "db_clone_progress",
   "workshop_staging_copy_progress",
   "flows_launch_progress",
+  "native_patches_skipped",
+  "native_patches_attempt",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

@@ -287,6 +287,14 @@ steps refuse to run without a fake helper. The scaled test clock stands still wh
 a fake helper starts (the harness flake fix: a loaded machine can take longer to
 start a Node child than a scaled release window lasts).
 
+The main-process adapter in `src/utility/nativePatchesNative.ts` can prepare and
+launch a plan through Rust. With the opt-in flag on `flows_run_launch`, the flow
+command keeps terminal contribution bytes in memory and returns metadata and a
+handle. `native_patches_prepare` consumes that handle and returns a plan handle
+when there are patches to apply. `native_patches_launch` consumes the plan handle
+before starting the helper. Main can call `native_patches_discard` to release
+either handle if a launch stops between commands.
+
 ## Limits and validation
 
 Limits are 8 MiB per manifest/template, 64 MiB across discovered manifests,
