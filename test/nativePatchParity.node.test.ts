@@ -25,7 +25,12 @@ import {
 } from "./helpers/nativePatchParity/fixtures";
 import { rustExpectedFor } from "./helpers/nativePatchParity/rustExpected";
 import { relaxDecode, relaxHelper, relaxPlanner } from "./helpers/nativePatchParity/normalize";
-import type { DecodeInput, ParityInput, PlannerObservation } from "./helpers/nativePatchParity/types";
+import type {
+  DecodeInput,
+  HelperObservation,
+  ParityInput,
+  PlannerObservation,
+} from "./helpers/nativePatchParity/types";
 
 // The seams of the helper protocol harness: child_process.spawn/execFileSync and the PATH finder stay pass-through
 // unless a protocol scenario installs a hook (see helpers/nativePatchParity/protocolHooks.ts).
@@ -80,7 +85,8 @@ const fixtureNames = listFixtureNames();
 const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = fixtureNames;
 /** S8-1 step 2: every decoder fixture runs on Rust. */
 const RUST_COVERED_DECODER_FIXTURES: readonly string[] = fixtureNames;
-const RUST_COVERED_HELPER_FIXTURES: readonly string[] = [];
+/** S8-2 step 1: every helper protocol fixture runs on Rust. */
+const RUST_COVERED_HELPER_FIXTURES: readonly string[] = fixtureNames;
 const RUST_COVERED_TEMPLATE_FIXTURES: readonly string[] = [];
 
 describe.skipIf(!isWritingGoldens())("native patch parity: writing goldens (WHMM_WRITE_NATIVE_PATCH_GOLDENS=1)", () => {
@@ -140,51 +146,89 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
       60_000,
     );
 
-    it.skipIf(!isAddonOn())("Rust engine (addon on)", async () => {
-      const covered =
-        input.kind === "planner"
-          ? RUST_COVERED_PLANNER_FIXTURES
-          : input.kind === "decoder"
-            ? RUST_COVERED_DECODER_FIXTURES
-            : input.kind === "templates-ipc"
-              ? RUST_COVERED_TEMPLATE_FIXTURES
-              : RUST_COVERED_HELPER_FIXTURES;
-      if (!covered.includes(name)) {
-        const message =
+    it.skipIf(!isAddonOn())(
+      "Rust engine (addon on)",
+      async () => {
+        const covered =
           input.kind === "planner"
-            ? "rust native patch planner not available yet (S8-1)"
+            ? RUST_COVERED_PLANNER_FIXTURES
             : input.kind === "decoder"
-              ? "rust native patch decoder not available yet (S8-1)"
+              ? RUST_COVERED_DECODER_FIXTURES
               : input.kind === "templates-ipc"
-                ? "rust native patch template listing not available yet (S8-3)"
-                : "rust native patch helper protocol not available yet (S8-2)";
-        await expect(run(input, "rust")).rejects.toThrow(message);
-        return;
-      }
-      const observation = await run(input, "rust");
-      expect(observation.engine).toBe("rust");
-      const rustExpected = golden!.rustExpected as { difference?: string; expect?: unknown } | undefined;
-      if (input.kind === "planner" && rustExpected?.difference === "D-NP-INDEX-ERROR") {
-        // D-NP-INDEX-ERROR: a plain pack error at the index stage, no package identities; the text is set in S8-3.
-        const planner = observation as PlannerObservation;
-        const ts = golden!.observation as PlannerObservation;
-        expect(planner.outcome).toBe("error");
-        expect(planner.error?.class).toBe("Error");
-        expect(planner.error?.stage).toBe("index");
-        expect(planner.error?.packageIds).toBeUndefined();
-        expect(planner.error?.packages).toBeUndefined();
-        expect(planner.error?.message.length).toBeGreaterThan(0);
-        expect(planner.skipped).toEqual(ts.skipped);
-        expect(planner.packsRead).toEqual(ts.packsRead);
-        expect(planner.effectiveContentCalls).toEqual(ts.effectiveContentCalls);
-        return;
-      }
-      const expected = (
-        input.kind === "planner" && rustExpected?.expect ? rustExpected.expect : (rustExpected ?? golden!.observation)
-      ) as typeof observation;
-      const relax = input.kind === "planner" ? relaxPlanner : input.kind === "decoder" ? relaxDecode : relaxHelper;
-      expect(relax({ ...observation, engine: "ts" } as never)).toEqual(relax({ ...expected, engine: "ts" } as never));
-    });
+                ? RUST_COVERED_TEMPLATE_FIXTURES
+                : RUST_COVERED_HELPER_FIXTURES;
+        if (!covered.includes(name)) {
+          const message =
+            input.kind === "planner"
+              ? "rust native patch planner not available yet (S8-1)"
+              : input.kind === "decoder"
+                ? "rust native patch decoder not available yet (S8-1)"
+                : input.kind === "templates-ipc"
+                  ? "rust native patch template listing not available yet (S8-3)"
+                  : "rust native patch helper protocol not available yet (S8-2)";
+          await expect(run(input, "rust")).rejects.toThrow(message);
+          return;
+        }
+        const observation = await run(input, "rust");
+        expect(observation.engine).toBe("rust");
+        const rustExpected = golden!.rustExpected as { difference?: string; expect?: unknown } | undefined;
+        if (input.kind === "planner" && rustExpected?.difference === "D-NP-INDEX-ERROR") {
+          // D-NP-INDEX-ERROR: a plain pack error at the index stage, no package identities; the text is set in S8-3.
+          const planner = observation as PlannerObservation;
+          const ts = golden!.observation as PlannerObservation;
+          expect(planner.outcome).toBe("error");
+          expect(planner.error?.class).toBe("Error");
+          expect(planner.error?.stage).toBe("index");
+          expect(planner.error?.packageIds).toBeUndefined();
+          expect(planner.error?.packages).toBeUndefined();
+          expect(planner.error?.message.length).toBeGreaterThan(0);
+          expect(planner.skipped).toEqual(ts.skipped);
+          expect(planner.packsRead).toEqual(ts.packsRead);
+          expect(planner.effectiveContentCalls).toEqual(ts.effectiveContentCalls);
+          return;
+        }
+        if (input.kind === "helper-plan-files" && input.corruptBlock) {
+          // D-NP-ORPHAN: the run folder this call created is removed when writing its files fails; the error is TS's.
+          const rustResult = (observation as HelperObservation).result as Record<string, unknown>;
+          const tsResult = (golden!.observation as HelperObservation).result as Record<string, unknown>;
+          expect(rustResult).toEqual({ error: tsResult.error, modes: {}, runFolderExists: false });
+          return;
+        }
+        if (input.kind === "helper-lifecycle" && rustExpected?.difference) {
+          // The accepted differences of the helper protocol (S8-0 registry): the golden keeps TS, Rust is checked against
+          // what the registry says it does instead.
+          const rustResult = (observation as HelperObservation).result as Record<string, any>;
+          const tsResult = (golden!.observation as HelperObservation).result as Record<string, any>;
+          const outcome = rustResult.result;
+          if (rustExpected.difference === "D-NP-ORPHAN") {
+            // The folder created before the failure is removed; everything else is as in TS.
+            expect(relaxHelper({ engine: "ts", result: rustResult })).toEqual(
+              relaxHelper({ engine: "ts", result: { ...tsResult, runFolders: {} } }),
+            );
+          } else if (rustExpected.difference === "D-NP-CANCEL-RELEASED") {
+            // `released` while waiting for the cancellation acknowledgement is a start.
+            expect(outcome.started).toBe(true);
+            expect(outcome.status).toMatchObject({ protocol: 1, state: "released" });
+            expect({ ...rustResult, result: undefined }).toEqual({ ...tsResult, result: undefined });
+          } else {
+            // D-NP-LINUX-EXIT: failed with the cancellation acknowledged, after the grace and not the activation timeout.
+            expect(outcome.cancellationAcknowledged).toBe(true);
+            expect(outcome.started === true || outcome.kind === "started" || outcome.kind === "unpatched").toBe(false);
+            expect(outcome.message).toMatch(
+              /^Native patch helper exited before reporting any state \(helper exited with code \d+\)\.$/,
+            );
+            expect(rustResult.spawns).toEqual(tsResult.spawns);
+          }
+          return;
+        }
+        const expected = (
+          input.kind === "planner" && rustExpected?.expect ? rustExpected.expect : (rustExpected ?? golden!.observation)
+        ) as typeof observation;
+        const relax = input.kind === "planner" ? relaxPlanner : input.kind === "decoder" ? relaxDecode : relaxHelper;
+        expect(relax({ ...observation, engine: "ts" } as never)).toEqual(relax({ ...expected, engine: "ts" } as never));
+      },
+      60_000,
+    );
   });
 
   it("pins the startGame indexing code the TS harness replicates (ipcMainListeners.ts)", () => {

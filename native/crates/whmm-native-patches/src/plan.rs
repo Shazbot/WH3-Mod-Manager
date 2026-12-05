@@ -188,14 +188,16 @@ pub fn build_native_patch_launch_plan(
     Ok(None)
 }
 
-/// `JSON.stringify(manifest)`: the `undefined` marker of a format-1 manifest's `signatures` key is dropped.
-pub fn manifest_json_string(manifest: &Json) -> String {
-    fn clean(value: &Json) -> Json {
-        match value {
-            Json::Obj(object) => Json::Obj(object.iter().filter(|(_, item)| !matches!(item, Json::Str(text) if text == crate::template::UNDEFINED)).map(|(key, item)| (key.clone(), clean(item))).collect()),
-            Json::Arr(items) => Json::Arr(items.iter().map(clean).collect()),
-            other => other.clone(),
-        }
+/// A manifest value as `JSON.stringify` sees it: the `undefined` marker of a format-1 manifest's `signatures` key is dropped.
+pub fn clean_undefined(value: &Json) -> Json {
+    match value {
+        Json::Obj(object) => Json::Obj(object.iter().filter(|(_, item)| !matches!(item, Json::Str(text) if text == crate::template::UNDEFINED)).map(|(key, item)| (key.clone(), clean_undefined(item))).collect()),
+        Json::Arr(items) => Json::Arr(items.iter().map(clean_undefined).collect()),
+        other => other.clone(),
     }
-    clean(manifest).to_json_string()
+}
+
+/// `JSON.stringify(manifest)`.
+pub fn manifest_json_string(manifest: &Json) -> String {
+    clean_undefined(manifest).to_json_string()
 }

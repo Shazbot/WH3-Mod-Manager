@@ -44,9 +44,10 @@ export const acceptedDifferences: AcceptedDifference[] = [
     id: "D-NP-ORPHAN",
     description:
       "A failure while writing the run files removes the run folder it created (TS leaves it). Step 2 fixtures.",
-    fixtures: [],
+    fixtures: ["helper-plan-files-block-size-changed", "helper-lifecycle-plan-write-files-fails-midway"],
     comparison: "expect-different",
-    treatment: "TS golden: the folder stays. Expected Rust: the folder is removed.",
+    treatment:
+      "TS golden: the folder stays. Expected Rust: the folder this call created is removed (only that exact folder; an existing run folder, EEXIST, is left alone). The lifecycle fixture records `rustExpected`; the plan-files fixture is checked by the parity test (error as TS, no folder).",
   },
   {
     id: "D-NP-LINUX-EXIT",

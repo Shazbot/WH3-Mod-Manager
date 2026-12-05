@@ -5,7 +5,10 @@ import { createMainCommands } from "../backend/main";
 import type { Commands } from "../backend/client";
 import { getNativeBinding } from "../native/loader";
 
-export type NativePatchesCommands = Pick<Commands, "nativePatchesDecodeEntry" | "nativePatchesInspectPlan">;
+export type NativePatchesCommands = Pick<
+  Commands,
+  "nativePatchesDecodeEntry" | "nativePatchesInspectPlan" | "nativePatchesProtocolRun"
+>;
 
 export const nativePatchesNative: { commands: () => NativePatchesCommands | undefined } = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),

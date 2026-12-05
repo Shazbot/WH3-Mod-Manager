@@ -14,6 +14,9 @@ describe("nativePatchesNative adapter", () => {
       nativePatchesInspectPlan: async () => {
         throw new Error("not used");
       },
+      nativePatchesProtocolRun: async () => {
+        throw new Error("not used");
+      },
     });
     try {
       const result = await requireNativePatchesCommands().nativePatchesDecodeEntry({

@@ -1721,6 +1721,46 @@ export type NativePatchesInspectPlanResult = {
 	effectiveContentCalls: number | null,
 };
 
+export type NativePatchesProtocolRunArgs = {
+	step: string,
+	appDataPath?: string | null,
+	platform?: string | null,
+	plan?: ProtocolPlan | null,
+	/**  The game arguments as UTF-16 code units (JSON cannot carry a lone surrogate in a string). */
+	gameArgumentUnits?: number[][] | null,
+	gameWorkingDirectory?: string | null,
+	helperResourcePath?: string | null,
+	steamId?: string | null,
+	/**  `resolveInvocation`: the run folder whose five protocol files the invocation names. */
+	runDirectory?: string | null,
+	messageCases?: ProtocolMessageCase[] | null,
+	/**  `launchHelper`: `windows`, `protontricks` or `flatpak-protontricks`. */
+	testLauncher?: string | null,
+	/**  `launchHelper`: the activation window in virtual milliseconds. */
+	testTimeoutMs?: number | null,
+	/**  The fake helper: this program is run in place of every spawn, with `testHelperArgs`, then one JSON argument. */
+	testHelperProgram?: string | null,
+	testHelperArgs?: string[] | null,
+	/**  One JSON array of scripted steps per spawned helper (the last one repeats). */
+	testAttempts?: string[] | null,
+	/**  A folder the fake helper writes a `ready-<n>` file in when it runs; the scaled clock stands still until then. */
+	testReadyDir?: string | null,
+	testFinder?: ProtocolFinderEntry[] | null,
+	/**  `ok` or `throws`. */
+	testFlatpakProbe?: string | null,
+	/**  Virtual time runs this many times faster than real time (default 1). */
+	testTimeScale?: number | null,
+	testRunIds?: string[] | null,
+	testSpawnThrows?: boolean | null,
+};
+
+export type NativePatchesProtocolRunResult = {
+	/**  Always `rust`: the parity harness refuses a result that does not carry it. */
+	engine: string,
+	/**  The observation of the step (JSON text; paths are the real ones, the harness labels them). */
+	resultJson: string,
+};
+
 export type NativeStatus = {
 	version: string,
 	platform: string,
@@ -2054,6 +2094,47 @@ export type ProjectileData = {
 	numProjectiles?: number | null,
 	explosion?: ExplosionData | null,
 	spawnedVortex?: VortexData | null,
+};
+
+export type ProtocolBlock = {
+	id: string,
+	size: number | null,
+	alignment: number | null,
+	protection: string,
+	bytesBase64: string,
+};
+
+export type ProtocolFinderEntry = {
+	command: string,
+	path?: string | null,
+};
+
+export type ProtocolMessageCase = {
+	/**  `skipped`, `stopped` or `unknown`. */
+	outcome: string,
+	packages: ProtocolPackageIdentity[],
+};
+
+export type ProtocolPackage = {
+	/**  `JSON.stringify(manifest)` of the prepared package. */
+	manifestJson: string,
+	sourcePackPath: string,
+	sourceModName?: string | null,
+	blocks: ProtocolBlock[],
+};
+
+export type ProtocolPackageIdentity = {
+	packageId: string,
+	packageName?: string | null,
+	sourcePackPath?: string | null,
+	sourceModName?: string | null,
+};
+
+export type ProtocolPlan = {
+	runId: string,
+	targetPath: string,
+	targetSha256?: string | null,
+	packages: ProtocolPackage[],
 };
 
 export type ReadTextArgs = {
@@ -3681,6 +3762,7 @@ export const COMMAND_NAMES = [
   "mod_scan",
   "native_patches_decode_entry",
   "native_patches_inspect_plan",
+  "native_patches_protocol_run",
   "native_status",
   "pack_close",
   "pack_create_empty",
@@ -3802,6 +3884,7 @@ export interface Commands {
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
   nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
+  nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
@@ -3970,6 +4053,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
   nativePatchesInspectPlan: async (args, requestId) =>
     JSON.parse(await transport("native_patches_inspect_plan", JSON.stringify(args), requestId)) as NativePatchesInspectPlanResult,
+  nativePatchesProtocolRun: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_protocol_run", JSON.stringify(args), requestId)) as NativePatchesProtocolRunResult,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>

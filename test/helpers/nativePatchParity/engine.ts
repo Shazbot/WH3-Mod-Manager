@@ -119,6 +119,11 @@ export const defaultRustNativePatchCommands: RustNativePatchCommands = {
     };
     return { engine: result.engine, observation };
   },
+  // One step of the helper protocol through `native_patches_protocol_run`; `runNativePatchHelperProtocol` builds the observation.
+  native_patches_helper_protocol: async (request) => {
+    const result = await requireNativePatchesCommands().nativePatchesProtocolRun(request as never);
+    return { engine: result.engine, result: JSON.parse(result.resultJson) as Record<string, unknown> };
+  },
   // `native_patches_decode_entry` through the adapter; the path normalization happens in `runNativePatchDecode`.
   native_patches_decode: async (request) => {
     const entry = request.entry as DecodeInput["entry"];

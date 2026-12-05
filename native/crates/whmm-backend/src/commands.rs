@@ -98,5 +98,6 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::workshop_staging::commands());
     commands.extend(crate::flows::commands());
     commands.extend(crate::native_patches::commands());
+    commands.extend(crate::native_patches_protocol::commands());
     commands
 }

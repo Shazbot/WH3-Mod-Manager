@@ -60,6 +60,7 @@ const write = (step) => {
   fs.writeFileSync(cfg.paths.status + ".tmp", JSON.stringify(body));
   fs.renameSync(cfg.paths.status + ".tmp", cfg.paths.status);
 };
+if (cfg.ready) fs.writeFileSync(cfg.ready, "1");
 (async () => {
   const safety = setTimeout(() => process.exit(9), 20000);
   for (const step of cfg.steps) {
@@ -97,7 +98,8 @@ interface SpawnRecord {
 const createFakeSpawn = (
   attempts: HelperStep[][],
   records: SpawnRecord[],
-  fixedPaths?: NativePatchLaunchFiles & { runId: string },
+  fixedPaths: (NativePatchLaunchFiles & { runId: string }) | undefined,
+  gate: StartGate,
 ) => {
   return (command: string, args: readonly string[], options: SpawnOptions): ChildProcess => {
     const index = records.length;
@@ -132,21 +134,35 @@ const createFakeSpawn = (
       };
     }
     const real = protocolHooks.realSpawn!;
-    const child = real(process.execPath, ["-e", SCRIPT, JSON.stringify({ runId, paths, steps })], {
+    const ready = gate.readyPath(index);
+    const child = real(process.execPath, ["-e", SCRIPT, JSON.stringify({ runId, paths, steps, ready })], {
       ...options,
       cwd: options.cwd ?? undefined,
     });
     if (child.pid) spawnedPids.push(child.pid);
+    gate.waitReady(ready);
     return child;
   };
 };
 
-const installStubs = (timeScale: number) => {
+/**
+ * The flake fix (S8-2). The scaled windows (15 s release, 12 s cancel acknowledgement) last well under a second of real
+ * time, and a Node child needs far longer than that to start when the machine is loaded (parallel test files). So the
+ * virtual clock stands still from the spawn of a fake helper until the script reports (a ready file outside the run
+ * folders): what a fixture pins is the order and the virtual length of the waits, not how fast a process starts.
+ */
+interface StartGate {
+  readyPath: (index: number) => string;
+  waitReady: (path: string) => void;
+}
+
+const installStubs = (timeScale: number, readyDirectory: string) => {
   const restore: Array<() => void> = [];
   const originalNow = Date.now.bind(Date);
   const realSetTimeout = globalThis.setTimeout;
   const t0 = originalNow();
-  const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => t0 + (originalNow() - t0) * timeScale);
+  let pausedMs = 0;
+  const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => t0 + (originalNow() - t0 - pausedMs) * timeScale);
   restore.push(() => nowSpy.mockRestore());
   const timeoutSpy = vi
     .spyOn(globalThis, "setTimeout")
@@ -165,7 +181,16 @@ const installStubs = (timeScale: number) => {
     (nodeCrypto as { randomUUID: unknown }).randomUUID = originalUuid;
     syncBuiltinESMExports();
   });
-  return () => restore.reverse().forEach((fn) => fn());
+  const gate: StartGate = {
+    readyPath: (index) => path.join(readyDirectory, `ready-${index}`),
+    waitReady: (ready) => {
+      const startedAt = originalNow();
+      const pause = new Int32Array(new SharedArrayBuffer(4));
+      while (!fs.existsSync(ready) && originalNow() - startedAt < 15_000) Atomics.wait(pause, 0, 0, 2);
+      pausedMs += originalNow() - startedAt;
+    },
+  };
+  return { gate, restore: () => restore.reverse().forEach((fn) => fn()) };
 };
 
 /** Every file under `directory`: size, and text for the small protocol files. */
@@ -237,6 +262,29 @@ const corrupt = (plan: NativePatchLaunchPlan, target?: { package: number; block:
   block.bytesBase64 = Buffer.concat([Buffer.from(block.bytesBase64, "base64"), Buffer.from([1])]).toString("base64");
 };
 
+/** One step on the Rust engine: `native_patches_protocol_run` through the adapter, the marker checked. */
+type RustCall = (request: Record<string, unknown>) => Promise<any>;
+
+const units = (value: string) => Array.from({ length: value.length }, (_, index) => value.charCodeAt(index));
+
+const toProtocolPlan = (plan: NativePatchLaunchPlan) => ({
+  runId: plan.runId,
+  targetPath: plan.targetPath,
+  targetSha256: plan.targetSha256,
+  packages: plan.packages.map((item) => ({
+    manifestJson: JSON.stringify(item.manifest),
+    sourcePackPath: item.sourcePackPath,
+    sourceModName: item.sourceModName,
+    blocks: item.blocks.map((block) => ({
+      id: block.id,
+      size: block.size,
+      alignment: block.alignment,
+      protection: block.protection,
+      bytesBase64: block.bytesBase64,
+    })),
+  })),
+});
+
 const errorOf = (error: unknown) => ({
   class: error instanceof Error ? error.constructor.name : "non-error",
   message: error instanceof Error ? error.message : String(error),
@@ -250,7 +298,7 @@ const octal = (target: string) => {
   }
 };
 
-const runPlanFiles = async (input: HelperPlanFilesInput) => {
+const runPlanFiles = async (input: HelperPlanFilesInput, rust?: RustCall) => {
   const { plan, variants } = await buildPlan(input.planner);
   const root = createTempRoot();
   try {
@@ -267,14 +315,28 @@ const runPlanFiles = async (input: HelperPlanFilesInput) => {
     if (input.preexistingRunFolder) fs.mkdirSync(runFolder, { recursive: true });
     let files: NativePatchLaunchFiles | undefined;
     let error: ReturnType<typeof errorOf> | undefined;
+    const gameWorkingDirectory = input.gameWorkingDirectory === "<GAME>" ? game : input.gameWorkingDirectory;
     try {
-      files = writeNativePatchLaunchFiles({
-        plan,
-        appDataPath: appData,
-        platform: input.platform,
-        gameArguments: input.gameArguments,
-        gameWorkingDirectory: input.gameWorkingDirectory === "<GAME>" ? game : input.gameWorkingDirectory,
-      });
+      if (rust) {
+        const response = await rust({
+          step: "writeFiles",
+          plan: toProtocolPlan(plan),
+          appDataPath: appData,
+          platform: input.platform,
+          gameArgumentUnits: input.gameArguments.map(units),
+          gameWorkingDirectory,
+        });
+        if (response.error) error = names.deep(response.error as ReturnType<typeof errorOf>);
+        else files = response.files as NativePatchLaunchFiles;
+      } else {
+        files = writeNativePatchLaunchFiles({
+          plan,
+          appDataPath: appData,
+          platform: input.platform,
+          gameArguments: input.gameArguments,
+          gameWorkingDirectory,
+        });
+      }
     } catch (thrown) {
       error = names.deep(errorOf(thrown));
     }
@@ -324,7 +386,7 @@ const runPlanFiles = async (input: HelperPlanFilesInput) => {
   }
 };
 
-const runInvocation = async (input: HelperInvocationInput) => {
+const runInvocation = async (input: HelperInvocationInput, rust?: RustCall) => {
   const root = createTempRoot();
   const finderCalls: string[] = [];
   const probeCalls: unknown[] = [];
@@ -356,6 +418,23 @@ const runInvocation = async (input: HelperInvocationInput) => {
     };
     const names = labelPaths([[root.variants, "<TMP>"]]);
     let result: unknown;
+    if (rust) {
+      const response = await rust({
+        step: "resolveInvocation",
+        appDataPath: appData,
+        helperResourcePath: source,
+        runDirectory,
+        platform: input.platform,
+        steamId: input.steamId,
+        testFinder: Object.entries(input.finder).map(([command, found]) => ({ command, path: found ?? undefined })),
+        testFlatpakProbe: input.flatpakProbe,
+      });
+      for (const command of response.finderCalls as string[]) finderCalls.push(command);
+      for (const call of response.probeCalls as Array<{ file: string; args: string[] }>) {
+        probeCalls.push({ file: call.file, args: call.args, options: { stdio: "ignore", timeout: 3000 } });
+      }
+      return { result: names.deep(response.result), finderCalls, probeCalls };
+    }
     try {
       const invocation = resolveNativePatchLaunchInvocation({
         appDataPath: appData,
@@ -376,7 +455,7 @@ const runInvocation = async (input: HelperInvocationInput) => {
   }
 };
 
-const runEnsure = async (input: HelperEnsureInput) => {
+const runEnsure = async (input: HelperEnsureInput, rust?: RustCall) => {
   const root = createTempRoot();
   try {
     const appData = path.join(root.root, "app");
@@ -408,16 +487,23 @@ const runEnsure = async (input: HelperEnsureInput) => {
     const names = labelPaths([[root.variants, "<TMP>"]]);
     let result: Record<string, unknown>;
     try {
-      const invocation = resolveNativePatchLaunchInvocation({
-        appDataPath: appData,
-        helperResourcePath: source,
-        planFiles,
-        platform: "win32",
-        steamId: "1142710",
-      });
+      let helperPath: string;
+      if (rust) {
+        const response = await rust({ step: "ensureHelper", appDataPath: appData, helperResourcePath: source });
+        if (response.error) throw new Error(response.error.message as string);
+        helperPath = response.helperPath as string;
+      } else {
+        helperPath = resolveNativePatchLaunchInvocation({
+          appDataPath: appData,
+          helperResourcePath: source,
+          planFiles,
+          platform: "win32",
+          steamId: "1142710",
+        }).helperPath;
+      }
       const isFile = fs.existsSync(target) && fs.statSync(target).isFile();
       result = {
-        helperPath: names.text(invocation.helperPath),
+        helperPath: names.text(helperPath),
         copySha256: isFile ? sha256Hex(fs.readFileSync(target)) : undefined,
         mtimeUnchanged:
           input.existing === "none" ? undefined : isFile && fs.statSync(target).mtimeMs === oldTime.getTime(),
@@ -431,7 +517,7 @@ const runEnsure = async (input: HelperEnsureInput) => {
   }
 };
 
-const runLifecycle = async (input: HelperLifecycleInput) => {
+const runLifecycle = async (input: HelperLifecycleInput, rust?: RustCall) => {
   const { plan, variants } = await buildPlan(input.planner);
   corrupt(plan, input.corruptBlock);
   const root = createTempRoot();
@@ -453,22 +539,52 @@ const runLifecycle = async (input: HelperLifecycleInput) => {
     fs.mkdirSync(path.dirname(source), { recursive: true });
     fs.writeFileSync(source, "fake helper bytes");
   }
-  const restoreStubs = installStubs(input.timeScale);
+  const readyDirectory = path.join(root.root, "ready");
+  fs.mkdirSync(readyDirectory, { recursive: true });
+  const stubs = rust ? undefined : installStubs(input.timeScale, readyDirectory);
   const originalRm = fs.rmSync;
-  fs.rmSync = ((target: fs.PathLike, options?: fs.RmOptions) => {
-    const folder = String(target);
-    if (path.dirname(folder).toLowerCase() === runsRoot.toLowerCase() && fs.existsSync(folder)) {
-      snapshots[path.basename(folder)] = { removed: true, files: snapshotFolder(folder) };
-    }
-    return originalRm(target, options);
-  }) as typeof fs.rmSync;
-  syncBuiltinESMExports();
-  protocolHooks.findExecutable = (command) =>
-    command === "protontricks-launch" ? "/fake/bin/protontricks-launch" : undefined;
+  if (!rust) {
+    fs.rmSync = ((target: fs.PathLike, options?: fs.RmOptions) => {
+      const folder = String(target);
+      if (path.dirname(folder).toLowerCase() === runsRoot.toLowerCase() && fs.existsSync(folder)) {
+        snapshots[path.basename(folder)] = { removed: true, files: snapshotFolder(folder) };
+      }
+      return originalRm(target, options);
+    }) as typeof fs.rmSync;
+    syncBuiltinESMExports();
+    protocolHooks.findExecutable = (command) =>
+      command === "protontricks-launch" ? "/fake/bin/protontricks-launch" : undefined;
+  }
   let result: unknown;
   try {
-    if (input.driver === "plan") {
-      protocolHooks.spawn = createFakeSpawn(input.attempts, records);
+    if (rust) {
+      const response = await rust({
+        step: input.driver === "plan" ? "launchPlan" : "launchHelper",
+        plan: toProtocolPlan(plan),
+        appDataPath: appData,
+        platform: input.driver === "plan" ? input.platform : "win32",
+        steamId: "1142710",
+        gameArgumentUnits: input.driver === "plan" ? [units("launch.txt")] : [],
+        gameWorkingDirectory: game,
+        helperResourcePath: source,
+        testLauncher: input.launcher ?? "windows",
+        testTimeoutMs: input.timeoutMs,
+        testSpawnThrows: input.spawnThrows,
+        testHelperProgram: process.execPath,
+        testHelperArgs: ["-e", SCRIPT],
+        testAttempts: input.attempts.map((steps) => JSON.stringify(steps)),
+        testReadyDir: readyDirectory,
+        testFinder: [{ command: "protontricks-launch", path: "/fake/bin/protontricks-launch" }],
+        testTimeScale: input.timeScale,
+        testRunIds: Array.from({ length: 64 }, (_, index) => `attempt-${String(index + 1).padStart(4, "0")}`),
+      });
+      result = response.result;
+      records.push(...(response.spawns as SpawnRecord[]));
+      attemptsSeen.length = response.attemptCallbacks as number;
+      skipped.push(...(response.skipped as unknown[]));
+      Object.assign(snapshots, response.removed as typeof snapshots);
+    } else if (input.driver === "plan") {
+      protocolHooks.spawn = createFakeSpawn(input.attempts, records, undefined, stubs!.gate);
       const outcome = await launchNativePatchPlan({
         plan,
         appDataPath: appData,
@@ -489,7 +605,7 @@ const runLifecycle = async (input: HelperLifecycleInput) => {
         gameArguments: [],
         gameWorkingDirectory: game,
       });
-      const fake = createFakeSpawn(input.attempts, records, { ...files, runId: plan.runId });
+      const fake = createFakeSpawn(input.attempts, records, { ...files, runId: plan.runId }, stubs!.gate);
       const invocation: NativePatchLaunchInvocation = {
         command: "fake-helper",
         args: ["--fake"],
@@ -516,7 +632,7 @@ const runLifecycle = async (input: HelperLifecycleInput) => {
     protocolHooks.findExecutable = undefined;
     fs.rmSync = originalRm;
     syncBuiltinESMExports();
-    restoreStubs();
+    stubs?.restore();
     for (const pid of spawnedPids.splice(0)) {
       try {
         process.kill(pid);
@@ -546,40 +662,66 @@ const runLifecycle = async (input: HelperLifecycleInput) => {
 const skipNoticeText = (notice: MessagesInput["skipNotices"][number]) =>
   `Native patch '${notice.packageId}' from '${notice.sourceModName || notice.sourcePackPath || "unknown mod"}' was skipped: ${notice.message}`;
 
-const runMessages = async (input: MessagesInput) => ({
-  userMessages: input.userMessages.map((item) => nativePatchUserMessage(item.packages, item.outcome)),
-  skipNotices: input.skipNotices.map((notice) => ({
-    text: skipNoticeText(notice),
-    // reportNativePatchSkip: warn shows a toast with the user message and logs; silent only logs.
-    userMessage: notice.policy === "warn" ? nativePatchUserMessage([notice], "skipped") : null,
-    channel: notice.policy === "warn" ? "reportGameLaunchError" : "console.log",
-  })),
-});
+const runMessages = async (input: MessagesInput, rust?: RustCall) => {
+  // The user message text is `nativePatchUserMessage`; the skip line itself is the caller's own template string.
+  const warnNotices = input.skipNotices.filter((notice) => notice.policy === "warn");
+  let userMessages: string[];
+  let warnMessages: string[];
+  if (rust) {
+    const response = await rust({
+      step: "messages",
+      messageCases: [
+        ...input.userMessages,
+        ...warnNotices.map((notice) => ({ outcome: "skipped", packages: [notice] })),
+      ],
+    });
+    const all = response.messages as string[];
+    userMessages = all.slice(0, input.userMessages.length);
+    warnMessages = all.slice(input.userMessages.length);
+  } else {
+    userMessages = input.userMessages.map((item) => nativePatchUserMessage(item.packages, item.outcome));
+    warnMessages = warnNotices.map((notice) => nativePatchUserMessage([notice], "skipped"));
+  }
+  let warnIndex = 0;
+  return {
+    userMessages,
+    skipNotices: input.skipNotices.map((notice) => ({
+      text: skipNoticeText(notice),
+      // reportNativePatchSkip: warn shows a toast with the user message and logs; silent only logs.
+      userMessage: notice.policy === "warn" ? warnMessages[warnIndex++] : null,
+      channel: notice.policy === "warn" ? "reportGameLaunchError" : "console.log",
+    })),
+  };
+};
 
-/** Runs a step 2 fixture through one engine. `"ts"` drives today's `launch.ts` with the scripted fake helper. */
+/**
+ * Runs a step 2 fixture through one engine. `"ts"` drives today's `launch.ts` with the scripted fake helper; `"rust"` makes
+ * the same preparations (plan, temp folders) and runs each protocol step through `native_patches_protocol_run`.
+ */
 export const runNativePatchHelperProtocol = async (
   engine: EngineName,
   input: HelperInput,
   options: Pick<RunOptions, "rustCommands"> = {},
 ): Promise<HelperObservation> => {
-  if (engine === "rust") {
-    const commands = options.rustCommands ?? defaultRustNativePatchCommands;
-    const call =
-      commands.native_patches_helper_protocol ??
-      (async () => {
-        throw new Error("rust native patch helper protocol not available yet (S8-2)");
-      });
-    const response = await call({ scenario: input });
-    if (response.engine !== "rust") throw new RustEngineMarkerError();
-    return { engine: "rust", result: response.result };
-  }
+  const call =
+    engine === "rust"
+      ? (options.rustCommands ?? defaultRustNativePatchCommands).native_patches_helper_protocol
+      : undefined;
+  if (engine === "rust" && !call) throw new Error("rust native patch helper protocol not available yet (S8-2)");
+  const rust: RustCall | undefined = call
+    ? async (request) => {
+        const response = await call(request);
+        if (response.engine !== "rust") throw new RustEngineMarkerError();
+        return response.result;
+      }
+    : undefined;
   let result: unknown;
-  if (input.kind === "helper-plan-files") result = await runPlanFiles(input);
-  else if (input.kind === "helper-invocation") result = await runInvocation(input);
-  else if (input.kind === "helper-ensure") result = await runEnsure(input);
-  else if (input.kind === "helper-lifecycle") result = await runLifecycle(input);
-  else result = await runMessages(input);
-  return { engine: "ts", result: JSON.parse(JSON.stringify(result)) };
+  if (input.kind === "helper-plan-files") result = await runPlanFiles(input, rust);
+  else if (input.kind === "helper-invocation") result = await runInvocation(input, rust);
+  else if (input.kind === "helper-ensure") result = await runEnsure(input, rust);
+  else if (input.kind === "helper-lifecycle") result = await runLifecycle(input, rust);
+  else result = await runMessages(input, rust);
+  return { engine, result: JSON.parse(JSON.stringify(result)) };
 };
 
 export { resolveBytes };

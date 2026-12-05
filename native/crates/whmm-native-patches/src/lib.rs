@@ -9,6 +9,7 @@ pub mod assets;
 pub mod compose;
 pub mod contribution;
 pub mod flow_merge;
+pub mod helper;
 pub mod hashing;
 pub mod index;
 pub(crate) mod jsx;

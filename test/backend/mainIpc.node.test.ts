@@ -41,6 +41,7 @@ const names = new Set([
   "flows_invalidate_launch_cache",
   "native_patches_decode_entry",
   "native_patches_inspect_plan",
+  "native_patches_protocol_run",
 ]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;

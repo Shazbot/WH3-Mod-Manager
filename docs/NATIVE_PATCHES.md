@@ -262,6 +262,31 @@ The usual launch path is used when no native patches are discovered. Scalar and
 table parameter values are validated and materialized before activation; native
 patch parameters do not expose live in-game controls.
 
+### Helper protocol in Rust (S8-2)
+
+`whmm-native-patches/src/helper/` ports `src/nativePatches/launch.ts`: the run folder
+and `plan.json` (`files.rs`), the helper copy in app data and the launcher argv
+(`invocation.rs`), the status, signal and decision files (`status.rs`), the helper
+state machine and the retry loop (`launch.rs`), and the clock, process and PATH
+seams (`host.rs`, `LaunchHost`). Three accepted differences from the TypeScript:
+
+- D-NP-ORPHAN: a failed write of the run files removes the run folder that call
+  created (an existing folder is left alone).
+- D-NP-LINUX-EXIT: a non-Windows launcher that exits before any status of this run
+  (`protocol` 1 and the run id) fails the attempt after `LINUX_LAUNCHER_EXIT_GRACE_MS`
+  (10 s), or at the activation timeout when that is shorter, with
+  `cancellationAcknowledged: true` and `Native patch helper exited before reporting
+  any state (<exit text>).` Once any status of this run was seen, exits stay ignored.
+- D-NP-CANCEL-RELEASED: `released` seen while waiting for a cancellation
+  acknowledgement is a start.
+
+`native_patches_protocol_run` (main-only, diagnostic) runs one protocol step for the
+S8-0 parity fixtures; every field only tests use starts with `test` (fake helper
+program, injected PATH answers and Flatpak probe, time scale, run ids). Its launch
+steps refuse to run without a fake helper. The scaled test clock stands still while
+a fake helper starts (the harness flake fix: a loaded machine can take longer to
+start a Node child than a scaled release window lasts).
+
 ## Limits and validation
 
 Limits are 8 MiB per manifest/template, 64 MiB across discovered manifests,
