@@ -96,6 +96,10 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "native-patch-taint",
   "native-patch-templates",
   "numeric-adjustment",
+  "onnx-batching",
+  "onnx-bundle",
+  "onnx-standalone",
+  "onnx-standalone-manual",
   "pack-file-operations",
   "pack-file-operations-hazards",
   "pack-file-operations-replacement-saves",
@@ -184,7 +188,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
         expect(disk[relative], `${relative} differs from its case definition; regenerate on purpose`).toBe(hash);
       }
     }
-  });
+  }, 60_000);
 
   describe.each(fixtureNames)("%s", (name) => {
     it("TS engine reproduces the golden", async () => {

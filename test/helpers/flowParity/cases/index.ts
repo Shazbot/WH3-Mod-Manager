@@ -3,6 +3,7 @@ import { aliasingCases } from "./aliasing";
 import { deepCloneCases } from "./deepclone";
 import { mergeAliasCases } from "./mergealias";
 import { xmlEdgeCases, xmlTargetCases } from "./xmledges";
+import { onnxCases } from "./onnx";
 import { nativePatchHazardCases, nativePatchTaintCases } from "./nativepatch";
 import { packOpHazardCases } from "./packopshazards";
 import { referenceCases } from "./reference";
@@ -51,6 +52,7 @@ export const buildAllFixtures = async (): Promise<FlowParityFixture[]> => {
     ...(await xmlEdgeCases()),
     ...(await xmlTargetCases()),
     ...(await packOpHazardCases()),
+    ...(await onnxCases()),
   ];
   const names = new Set<string>();
   for (const fixture of fixtures) {

@@ -97,6 +97,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_pack_index_path: Option<String>,
+    /// The absolute path of the ONNX Runtime library `onnxruntime-node` ships, for a graph with an ONNX node.
+    #[serde(default)]
+    #[specta(optional)]
+    pub onnx_runtime_path: Option<String>,
     /// `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now".
     #[serde(default)]
     #[specta(optional)]
@@ -143,6 +147,7 @@ impl FlowsExecuteGraphArgs {
             utc_offset_minutes: self.utc_offset_minutes.unwrap_or(0.0),
             vanilla_db_cache_path: self.vanilla_db_cache_path,
             vanilla_pack_index_path: self.vanilla_pack_index_path,
+            onnx_runtime_path: self.onnx_runtime_path,
             include_node_data: self.include_node_data.unwrap_or(false),
             node_data_ids: self.node_data_ids,
         }
@@ -276,11 +281,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"unknownnode","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"anothernode","data":{{}}}},{{"id":"b","type":"unknownnode","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("onnx, unknownnode"), "{}", error.message);
+        assert!(error.message.ends_with("anothernode, unknownnode"), "{}", error.message);
     }
 
     #[tokio::test]

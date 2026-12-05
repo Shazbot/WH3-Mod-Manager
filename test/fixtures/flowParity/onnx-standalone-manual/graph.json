@@ -1,0 +1,1221 @@
+{
+  "description": "ONNX Prediction, standalone mode, in a manual run (the S7-0 onnx-standalone fixture is a launch run): y = x + 10 over a column, delta and add modes with strength, a float column, N-input models, a string input, linked rows cloned under new keys, a root table with no rows, and every refusal of the node (model path, input bindings, output binding, output name).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "onnx_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "onnx_mod.pack"
+          }
+        },
+        {
+          "id": "sa_replace",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_replace",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "standaloneOutputName": "y"
+          }
+        },
+        {
+          "id": "sa_default_output",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_default_output",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx"
+          }
+        },
+        {
+          "id": "sa_delta",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_delta",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "mode": "delta",
+                "strength": 0.5
+              }
+            },
+            "strength": 3
+          }
+        },
+        {
+          "id": "sa_add_global_strength",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_add_global_strength",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "mode": "add",
+                "roundPrediction": true
+              }
+            },
+            "strength": 7
+          }
+        },
+        {
+          "id": "sa_float",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_float",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__speed.onnx"
+          }
+        },
+        {
+          "id": "sa_two_features",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_two_features",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__cost.onnx",
+            "standaloneInputBindings": {
+              "x": [
+                {
+                  "kind": "column",
+                  "tableName": "land_units_tables",
+                  "column": "damage",
+                  "path": []
+                },
+                {
+                  "kind": "column",
+                  "tableName": "land_units_tables",
+                  "column": "hit_points",
+                  "path": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sa_string_constant",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_string_constant",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__category.onnx",
+            "standaloneInputBindings": {
+              "s": [
+                {
+                  "kind": "constant",
+                  "value": "2.5"
+                }
+              ]
+            },
+            "outputBindings": {
+              "standalone": {
+                "column": "cost"
+              }
+            }
+          }
+        },
+        {
+          "id": "sa_linked",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_linked",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "path": [
+                  {
+                    "tableName": "main_units_tables",
+                    "column": "land_unit",
+                    "targetTable": "land_units_tables",
+                    "targetColumn": "key"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "sa_linked_noreuse",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_linked_noreuse",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": false,
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "path": [
+                  {
+                    "tableName": "main_units_tables",
+                    "column": "land_unit",
+                    "targetTable": "land_units_tables",
+                    "targetColumn": "key"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "sa_no_rows",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_no_rows",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "keyless_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx"
+          }
+        },
+        {
+          "id": "sa_err_missing",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_missing",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/not_there.onnx"
+          }
+        },
+        {
+          "id": "sa_err_empty_path",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_empty_path",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "  "
+          }
+        },
+        {
+          "id": "sa_err_absolute",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_absolute",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "C:/models/a.onnx"
+          }
+        },
+        {
+          "id": "sa_err_rooted",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_rooted",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "/models/a.onnx"
+          }
+        },
+        {
+          "id": "sa_err_unsafe",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_unsafe",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/../x.onnx"
+          }
+        },
+        {
+          "id": "sa_err_garbage",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_garbage",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/not_a_model.onnx"
+          }
+        },
+        {
+          "id": "sa_err_two_outputs",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_two_outputs",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/two_outputs.onnx",
+            "standaloneOutputName": "nope"
+          }
+        },
+        {
+          "id": "sa_err_int_input",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_int_input",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/int_input.onnx"
+          }
+        },
+        {
+          "id": "sa_err_unresolved",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_unresolved",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__cost.onnx"
+          }
+        },
+        {
+          "id": "sa_err_type_mismatch",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_type_mismatch",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "standaloneInputBindings": {
+              "land_units__damage": [
+                {
+                  "kind": "column",
+                  "tableName": "land_units_tables",
+                  "column": "category",
+                  "path": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sa_err_missing_column",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_missing_column",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "standaloneInputBindings": {
+              "land_units__damage": [
+                {
+                  "kind": "column",
+                  "tableName": "land_units_tables",
+                  "column": "nothing",
+                  "path": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sa_err_stale_path",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_stale_path",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "standaloneInputBindings": {
+              "land_units__damage": [
+                {
+                  "kind": "column",
+                  "tableName": "land_units_tables",
+                  "column": "damage",
+                  "path": [
+                    {
+                      "tableName": "x_tables",
+                      "column": "a",
+                      "targetTable": "land_units_tables",
+                      "targetColumn": "key"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sa_err_constant",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_constant",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "standaloneInputBindings": {
+              "land_units__damage": [
+                {
+                  "kind": "constant",
+                  "value": "abc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "sa_err_no_column",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_no_column",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "column": ""
+              }
+            }
+          }
+        },
+        {
+          "id": "sa_err_output_path",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_output_path",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx"
+          }
+        },
+        {
+          "id": "sa_err_output_text",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_output_text",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "outputBindings": {
+              "standalone": {
+                "column": "category"
+              }
+            }
+          }
+        },
+        {
+          "id": "sa_err_boolean",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_boolean",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__is_ranged.onnx"
+          }
+        },
+        {
+          "id": "sa_err_strength",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_strength",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx",
+            "strength": "x"
+          }
+        },
+        {
+          "id": "sa_err_pack",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sa_err_pack",
+            "type": "onnx",
+            "mode": "standalone",
+            "selectedPackName": "missing.pack",
+            "rootTableName": "land_units_tables",
+            "standaloneModelPath": "onnx_models/land_units__hit_points.onnx"
+          }
+        },
+        {
+          "id": "save_replace",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_replace",
+            "type": "savechanges",
+            "packName": "sa_replace",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_delta",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_delta",
+            "type": "savechanges",
+            "packName": "sa_delta",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_float",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_float",
+            "type": "savechanges",
+            "packName": "sa_float",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_linked",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_linked",
+            "type": "savechanges",
+            "packName": "sa_linked",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_linked_noreuse",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_linked_noreuse",
+            "type": "savechanges",
+            "packName": "sa_linked_noreuse",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_two",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_two",
+            "type": "savechanges",
+            "packName": "sa_two",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_string",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_string",
+            "type": "savechanges",
+            "packName": "sa_string",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "dump_default",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_default",
+            "type": "dumptotsv",
+            "filename": "sa_default",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        },
+        {
+          "id": "dump_add",
+          "type": "dumptotsv",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dump_add",
+            "type": "dumptotsv",
+            "filename": "sa_add",
+            "openInWindows": false,
+            "openInViewer": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->sa_replace:",
+          "sourceId": "packs",
+          "targetId": "sa_replace"
+        },
+        {
+          "id": "packs:->sa_default_output:",
+          "sourceId": "packs",
+          "targetId": "sa_default_output"
+        },
+        {
+          "id": "packs:->sa_delta:",
+          "sourceId": "packs",
+          "targetId": "sa_delta"
+        },
+        {
+          "id": "packs:->sa_add_global_strength:",
+          "sourceId": "packs",
+          "targetId": "sa_add_global_strength"
+        },
+        {
+          "id": "packs:->sa_float:",
+          "sourceId": "packs",
+          "targetId": "sa_float"
+        },
+        {
+          "id": "packs:->sa_two_features:",
+          "sourceId": "packs",
+          "targetId": "sa_two_features"
+        },
+        {
+          "id": "packs:->sa_string_constant:",
+          "sourceId": "packs",
+          "targetId": "sa_string_constant"
+        },
+        {
+          "id": "packs:->sa_linked:",
+          "sourceId": "packs",
+          "targetId": "sa_linked"
+        },
+        {
+          "id": "packs:->sa_linked_noreuse:",
+          "sourceId": "packs",
+          "targetId": "sa_linked_noreuse"
+        },
+        {
+          "id": "packs:->sa_no_rows:",
+          "sourceId": "packs",
+          "targetId": "sa_no_rows"
+        },
+        {
+          "id": "packs:->sa_err_missing:",
+          "sourceId": "packs",
+          "targetId": "sa_err_missing"
+        },
+        {
+          "id": "packs:->sa_err_empty_path:",
+          "sourceId": "packs",
+          "targetId": "sa_err_empty_path"
+        },
+        {
+          "id": "packs:->sa_err_absolute:",
+          "sourceId": "packs",
+          "targetId": "sa_err_absolute"
+        },
+        {
+          "id": "packs:->sa_err_rooted:",
+          "sourceId": "packs",
+          "targetId": "sa_err_rooted"
+        },
+        {
+          "id": "packs:->sa_err_unsafe:",
+          "sourceId": "packs",
+          "targetId": "sa_err_unsafe"
+        },
+        {
+          "id": "packs:->sa_err_garbage:",
+          "sourceId": "packs",
+          "targetId": "sa_err_garbage"
+        },
+        {
+          "id": "packs:->sa_err_two_outputs:",
+          "sourceId": "packs",
+          "targetId": "sa_err_two_outputs"
+        },
+        {
+          "id": "packs:->sa_err_int_input:",
+          "sourceId": "packs",
+          "targetId": "sa_err_int_input"
+        },
+        {
+          "id": "packs:->sa_err_unresolved:",
+          "sourceId": "packs",
+          "targetId": "sa_err_unresolved"
+        },
+        {
+          "id": "packs:->sa_err_type_mismatch:",
+          "sourceId": "packs",
+          "targetId": "sa_err_type_mismatch"
+        },
+        {
+          "id": "packs:->sa_err_missing_column:",
+          "sourceId": "packs",
+          "targetId": "sa_err_missing_column"
+        },
+        {
+          "id": "packs:->sa_err_stale_path:",
+          "sourceId": "packs",
+          "targetId": "sa_err_stale_path"
+        },
+        {
+          "id": "packs:->sa_err_constant:",
+          "sourceId": "packs",
+          "targetId": "sa_err_constant"
+        },
+        {
+          "id": "packs:->sa_err_no_column:",
+          "sourceId": "packs",
+          "targetId": "sa_err_no_column"
+        },
+        {
+          "id": "packs:->sa_err_output_path:",
+          "sourceId": "packs",
+          "targetId": "sa_err_output_path"
+        },
+        {
+          "id": "packs:->sa_err_output_text:",
+          "sourceId": "packs",
+          "targetId": "sa_err_output_text"
+        },
+        {
+          "id": "packs:->sa_err_boolean:",
+          "sourceId": "packs",
+          "targetId": "sa_err_boolean"
+        },
+        {
+          "id": "packs:->sa_err_strength:",
+          "sourceId": "packs",
+          "targetId": "sa_err_strength"
+        },
+        {
+          "id": "packs:->sa_err_pack:",
+          "sourceId": "packs",
+          "targetId": "sa_err_pack"
+        },
+        {
+          "id": "sa_replace:->save_replace:",
+          "sourceId": "sa_replace",
+          "targetId": "save_replace"
+        },
+        {
+          "id": "sa_delta:->save_delta:",
+          "sourceId": "sa_delta",
+          "targetId": "save_delta"
+        },
+        {
+          "id": "sa_float:->save_float:",
+          "sourceId": "sa_float",
+          "targetId": "save_float"
+        },
+        {
+          "id": "sa_linked:->save_linked:",
+          "sourceId": "sa_linked",
+          "targetId": "save_linked"
+        },
+        {
+          "id": "sa_linked_noreuse:->save_linked_noreuse:",
+          "sourceId": "sa_linked_noreuse",
+          "targetId": "save_linked_noreuse"
+        },
+        {
+          "id": "sa_two_features:->save_two:",
+          "sourceId": "sa_two_features",
+          "targetId": "save_two"
+        },
+        {
+          "id": "sa_string_constant:->save_string:",
+          "sourceId": "sa_string_constant",
+          "targetId": "save_string"
+        },
+        {
+          "id": "sa_default_output:->dump_default:",
+          "sourceId": "sa_default_output",
+          "targetId": "dump_default"
+        },
+        {
+          "id": "sa_add_global_strength:->dump_add:",
+          "sourceId": "sa_add_global_strength",
+          "targetId": "dump_add"
+        }
+      ],
+      "flowFileName": "whmmflows\\onnx",
+      "flowSourcePackName": "onnx_mod.pack"
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "onnx",
+      "packedfiles",
+      "savechanges",
+      "dumptotsv"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

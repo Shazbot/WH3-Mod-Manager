@@ -170,7 +170,12 @@ export const runFlowEngine = async (
         ),
         ...(defaultTableVersions ? { defaultTableVersions } : {}),
         ...(deepCloneReferences ? { deepCloneReferences } : {}),
-        ...(input.runs.some((run) => run.nodes.some((graphNode) => graphNode.type === "nativepatch"))
+        ...(input.runs.some((run) => run.nodes.some((graphNode) => graphNode.type === "onnx"))
+          ? { onnxRuntimePath: flowsNative.onnxRuntimePath() }
+          : {}),
+        ...(input.runs.some((run) =>
+          run.nodes.some((graphNode) => graphNode.type === "nativepatch" || graphNode.type === "onnx"),
+        )
           ? { nativePatchPacks: nativePatchPacks() }
           : {}),
         deterministic: determinism,

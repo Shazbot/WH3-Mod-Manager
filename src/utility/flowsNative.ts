@@ -39,6 +39,8 @@ export interface VanillaCaches {
   defaultTableVersions?: Record<string, number>;
   /** Deep Clone's reference data (`getReferencesForGame` and friends), for a graph with a Deep Clone node. */
   deepCloneReferences?: DeepCloneReferences;
+  /** The ONNX Runtime library of `onnxruntime-node`, for a graph with an ONNX node. */
+  onnxRuntimePath?: string;
 }
 
 /**
@@ -164,6 +166,7 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "nativepatch",
   "editxmlfile",
   "edittextfile",
+  "onnx",
 ]);
 
 /**
@@ -180,6 +183,7 @@ export const VANILLA_CACHE_NODE_TYPES: ReadonlySet<string> = new Set([
   "deepclone",
   "editxmlfile",
   "edittextfile",
+  "onnx",
 ]);
 
 export const graphNeedsVanillaCaches = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
@@ -192,7 +196,10 @@ export const graphPatches = (graph: { nodes: ReadonlyArray<{ type: string }> }):
 export const graphClones = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => node.type === "deepclone");
 
-export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generaterows", "generaterowsschema"]);
+export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generaterows", "generaterowsschema", "onnx"]);
+
+export const graphUsesOnnx = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => node.type === "onnx");
 
 export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => SCHEMA_VERSION_NODE_TYPES.has(node.type));
@@ -249,12 +256,13 @@ export const buildManualGraphArgs = (
     },
     schemas: DBNameToDBVersions[game] ?? {},
     modLoadOrder: modLoadOrderPaths(appData.enabledMods),
-    ...(graphPatches(request) ? { nativePatchPacks: nativePatchPacks() } : {}),
+    ...(graphPatches(request) || graphUsesOnnx(request) ? { nativePatchPacks: nativePatchPacks() } : {}),
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
     ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
     ...(caches.deepCloneReferences ? { deepCloneReferences: caches.deepCloneReferences } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
+    ...(caches.onnxRuntimePath ? { onnxRuntimePath: caches.onnxRuntimePath } : {}),
     runs: [
       {
         nodes: request.nodes,
@@ -312,7 +320,18 @@ export const executeManualGraphNatively = async (
     console.log(`Flow ${flowName} runs on the TS engine: uncovered node types ${uncovered.join(", ")}`);
     return undefined;
   }
+  let onnxRuntimePath: string | undefined;
+  if (graphUsesOnnx(request)) {
+    onnxRuntimePath = flowsNative.onnxRuntimePath();
+    if (!onnxRuntimePath) {
+      console.log(
+        `Flow ${request.flowExecution?.flowFileName ?? "manual-flow"} runs on the TS engine: no ONNX Runtime library`,
+      );
+      return undefined;
+    }
+  }
   const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches() : {};
+  if (onnxRuntimePath) caches.onnxRuntimePath = onnxRuntimePath;
   if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
   if (graphClones(request)) caches.deepCloneReferences = await flowsNative.deepCloneReferences();
   const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());

@@ -8,8 +8,8 @@
 //! partial file (`clearWholeSink`), because a terminal contribution skips Save Changes.
 //!
 //! Known difference: a payload that fails to decompress reports this engine's text, not Node's.
-mod hashing;
-mod jsonparse;
+pub(crate) mod hashing;
+pub(crate) mod jsonparse;
 mod manifest;
 mod schema;
 mod semver;

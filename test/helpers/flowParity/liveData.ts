@@ -243,7 +243,10 @@ export const runRustLive = async (
       nodeDataIds,
       ...(defaultTableVersions ? { defaultTableVersions } : {}),
       ...(deepCloneReferences ? { deepCloneReferences } : {}),
-      ...(graph.nodes.some((graphNode) => graphNode.type === "nativepatch")
+      ...(graph.nodes.some((graphNode) => graphNode.type === "onnx")
+        ? { onnxRuntimePath: flowsNative.onnxRuntimePath() }
+        : {}),
+      ...(graph.nodes.some((graphNode) => graphNode.type === "nativepatch" || graphNode.type === "onnx")
         ? { nativePatchPacks: nativePatchPacks() }
         : {}),
       ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),

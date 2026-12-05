@@ -202,6 +202,7 @@ describe("the vanilla caches", () => {
       "deepclone",
       "edittextfile",
       "editxmlfile",
+      "onnx",
       "referencelookup",
       "reversereferencelookup",
       "tableselection",

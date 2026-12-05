@@ -1,0 +1,1002 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 39,
+        "successCount": 20,
+        "failureCount": 19,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "sa_replace",
+          "sa_default_output",
+          "sa_delta",
+          "sa_add_global_strength",
+          "sa_float",
+          "sa_two_features",
+          "sa_string_constant",
+          "sa_linked",
+          "sa_linked_noreuse",
+          "sa_no_rows",
+          "sa_err_missing",
+          "sa_err_empty_path",
+          "sa_err_absolute",
+          "sa_err_rooted",
+          "sa_err_unsafe",
+          "sa_err_garbage",
+          "sa_err_two_outputs",
+          "sa_err_int_input",
+          "sa_err_unresolved",
+          "sa_err_type_mismatch",
+          "sa_err_missing_column",
+          "sa_err_stale_path",
+          "sa_err_constant",
+          "sa_err_no_column",
+          "sa_err_output_path",
+          "sa_err_output_text",
+          "sa_err_boolean",
+          "sa_err_strength",
+          "sa_err_pack",
+          "save_replace",
+          "dump_default",
+          "save_delta",
+          "dump_add",
+          "save_float",
+          "save_two",
+          "save_string",
+          "save_linked",
+          "save_linked_noreuse"
+        ],
+        "nodes": {
+          "dump_add": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dump_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "sa_add_global_strength": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_default_output": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_delta": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_absolute": {
+            "success": false,
+            "error": "Standalone model path must be relative to the source pack",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_boolean": {
+            "success": false,
+            "error": "Boolean output 20 is out of range",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_constant": {
+            "success": false,
+            "error": "Constant 'abc' is not a finite number",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_empty_path": {
+            "success": false,
+            "error": "Choose a relative packed-file path for the standalone ONNX model",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_garbage": {
+            "success": false,
+            "error": "Failed to load model because protobuf parsing failed.",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_int_input": {
+            "success": false,
+            "error": "Input 'i' must be a rank-2 float32 or string tensor",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_missing": {
+            "success": false,
+            "error": "Source pack is missing standalone model 'onnx_models/not_there.onnx'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_missing_column": {
+            "success": false,
+            "error": "Standalone input 'land_units__damage' maps to missing column 'land_units_tables.nothing'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_no_column": {
+            "success": false,
+            "error": "Set a destination column for the standalone model output",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_output_path": {
+            "success": false,
+            "error": "Standalone output needs a valid forward schema reference path to 'land_units_tables'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_output_text": {
+            "success": false,
+            "error": "Standalone output targets missing or non-numeric column 'land_units_tables.category'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_pack": {
+            "success": false,
+            "error": "Selected ONNX source pack 'missing.pack' is not available",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_rooted": {
+            "success": false,
+            "error": "Standalone model path must be relative to the source pack",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_stale_path": {
+            "success": false,
+            "error": "Standalone input 'land_units__damage' has an invalid or stale schema reference path",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_strength": {
+            "success": false,
+            "error": "ONNX add strength must be a finite number",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_two_outputs": {
+            "success": false,
+            "error": "Choose an output tensor from the standalone ONNX model",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_type_mismatch": {
+            "success": false,
+            "error": "Standalone input 'land_units__damage' type does not match 'land_units_tables.category'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_unresolved": {
+            "success": false,
+            "error": "Assign all standalone model inputs:\nx: Assign feature 1 of 'x'",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_err_unsafe": {
+            "success": false,
+            "error": "Standalone model path must be a safe relative packed-file path",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_float": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_linked": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_linked_noreuse": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_no_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": []
+              }
+            }
+          },
+          "sa_replace": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_string_constant": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "sa_two_features": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_delta": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_float": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_linked": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_linked_noreuse": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_replace": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_string": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_two": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/sa_add.tsv",
+        "change": "added",
+        "size": 196,
+        "sha256": "7e44348cc22a8df3ca0432172d9febb83f9ff707e8c33b9c860202b383ed3987",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t130\t20\t5.500\t0\t500\nwh_cav_b\tcavalry\t245\t35\t9.250\t0\t900\nwh_rng_c\tranged\t120\t50\t6.700\t1\t700\nwh_inf_d\tinfantry\t155\t25\t0.100\t0\t600"
+      },
+      {
+        "path": "game/sa_default.tsv",
+        "change": "added",
+        "size": 192,
+        "sha256": "2bd3815e35ad3009f52dbcd0c312c148dfef1f396dd42ee42ac1d9fd88112849",
+        "text": "key\tcategory\thit_points\tdamage\tspeed\tis_ranged\tcost\nwh_inf_a\tinfantry\t30\t20\t5.500\t0\t500\nwh_cav_b\tcavalry\t45\t35\t9.250\t0\t900\nwh_rng_c\tranged\t60\t50\t6.700\t1\t700\nwh_inf_d\tinfantry\t35\t25\t0.100\t0\t600"
+      },
+      {
+        "path": "game/whmm_flows/sa_delta.pack",
+        "change": "added",
+        "size": 228,
+        "sha256": "3108b7eb44fc95a67de54454d531c05f60f0d6d01f3265071af70052c1b1dec9",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_delta_ab3bm6",
+              "size": 158,
+              "sha256": "d7e7f20359ff7fe5903e36a61f463685fa39b0f6e9259eaf2cbdaee58ee077f8",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  115,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  223,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  90,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  138,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_float.pack",
+        "change": "added",
+        "size": 228,
+        "sha256": "fd482382934c9a6f2e3ffcde029b77bef63b635394ede29bbdd597d3e93672e0",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_float_y9nyvr",
+              "size": 158,
+              "sha256": "87e5d833129b8fa41d9643612116f6109279f8ee43ab714a0cf2be07ac9f8732",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  20.100000381469727,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  35.099998474121094,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  50.099998474121094,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  25.100000381469727,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_linked.pack",
+        "change": "added",
+        "size": 622,
+        "sha256": "7d1c57ee52579418d9595066ee921b343f5326d9fc978c859ac7498dfafcfb49",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_linked_bb6avl",
+              "size": 223,
+              "sha256": "d94b3bea384b7cf3791a86b5151650bc9de45d89d3f84bb801f110512201c8e9",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_e422631f70",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_0906d3dcf5",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_3430e35a76",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_cav_b_whmm_63c74b6723",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\sa_linked_njpw2t",
+              "size": 285,
+              "sha256": "939a473d2cc747b7f75f8893ab513f34c710d59211e7c31bf5edbe97369f1192",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_e422631f70",
+                  "1.5",
+                  500,
+                  1
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_0906d3dcf5",
+                  "2",
+                  520,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_3430e35a76",
+                  "0.5",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  1
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  1
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  2
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_63c74b6723",
+                  "1",
+                  950,
+                  2
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_linked_noreuse.pack",
+        "change": "added",
+        "size": 638,
+        "sha256": "49030927dcde9e7f454724c845a1382efd41b44340e6ad64a61efd82b4537362",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_linked_noreuse_k6p90a",
+              "size": 223,
+              "sha256": "5bb75bd95c50b7543ceedefdc838ab0a8997cc5527ad0584e460491de2a64681",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_4d2f5f2f3c",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_3813e5f8a2",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_07fea25029",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_cav_b_whmm_aa67cbd864",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\sa_linked_noreuse_b306p6",
+              "size": 285,
+              "sha256": "360b5aaace0cc1ed6271b60c6ad824df3644d28b24ce5a009258fe955b2e7c4a",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_4d2f5f2f3c",
+                  "1.5",
+                  500,
+                  1
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_3813e5f8a2",
+                  "2",
+                  520,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_07fea25029",
+                  "0.5",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  1
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  1
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  2
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_aa67cbd864",
+                  "1",
+                  950,
+                  2
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_replace.pack",
+        "change": "added",
+        "size": 230,
+        "sha256": "3a430b58b35f66618720d0f6277c2f95e1752b37979ec8c4480cdf1d700ddecf",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_replace_pk7964",
+              "size": 158,
+              "sha256": "a04c6cb6e6064c0340deb3b6d52e50459f8a30c93f2731b7cadce0eef7270cf6",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  30,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  45,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  35,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  600
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_string.pack",
+        "change": "added",
+        "size": 229,
+        "sha256": "fd23ed6d18d7ed00c601bba7f1b703f2117579d5f76f5cbe0efdb52d3529ab79",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_string_dmfa38",
+              "size": 158,
+              "sha256": "02f3f1870f737f640695fbdc9092ca6c4978f0da1c00440dfc48d8b3e22e333c",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  3
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  3
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  3
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/sa_two.pack",
+        "change": "added",
+        "size": 226,
+        "sha256": "736da6ce770189ecaf9d9feb0f0f4f420ed39db4d9197495aadb4eb4805a3f66",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\sa_two_3nvpbp",
+              "size": 158,
+              "sha256": "e784bc8bb0fd7cb248537dfbfd594d36b3be90459b378383fa6881beb69bfa4b",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  90
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  170
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  130
+                ],
+                [
+                  "wh_inf_d",
+                  "infantry",
+                  120,
+                  25,
+                  0.10000000149011612,
+                  0,
+                  110
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

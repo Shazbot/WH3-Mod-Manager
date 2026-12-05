@@ -81,6 +81,7 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "nativepatch",
     "editxmlfile",
     "edittextfile",
+    "onnx",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -105,7 +106,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 impl NodeActions<FlowData> for EngineNodes {
 
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{textedit, xmledit, custom, deepclone, filters, generate, nativepatch, numeric, packops, reference, sources, tableops, tables, text, writers};
+        use crate::nodes::{onnx, textedit, xmledit, custom, deepclone, filters, generate, nativepatch, numeric, packops, reference, sources, tableops, tables, text, writers};
         // A node body that throws is caught by `executeNode`: the node fails with the message (and keeps its taint).
         let throwing = |outcome: Result<NodeResult<FlowData>, String>| outcome.unwrap_or_else(NodeResult::failure);
         Ok(match call.node_type {
@@ -150,6 +151,7 @@ impl NodeActions<FlowData> for EngineNodes {
             "reversereferencelookup" => reference::reverse_reference_lookup(ctx, &mut call),
             "editxmlfile" => throwing(xmledit::edit_xml_file(ctx, &mut call)),
             "edittextfile" => throwing(textedit::edit_text_file(ctx, &mut call)),
+            "onnx" => throwing(onnx::onnx(ctx, &mut call)),
             "nativepatch" => throwing(nativepatch::native_patch(ctx, &mut call)),
             "deepclone" => throwing(deepclone::deep_clone(ctx, &mut call)),
             "packfileoperations" => throwing(packops::pack_file_operations(ctx, &mut call)),

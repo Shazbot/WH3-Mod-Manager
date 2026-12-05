@@ -1,0 +1,515 @@
+{
+  "description": "ONNX Prediction over 1100 rows: three batches of the default size (512, 512, 76), a model with a fixed batch dimension that divides the rows, one that does not, a preprocessor with a fixed batch dimension that conflicts with the model's, and a constant-only bundle.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "onnx_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "onnx_mod.pack"
+          }
+        },
+        {
+          "id": "bt_dynamic",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bt_dynamic",
+            "type": "onnx",
+            "mode": "bundle",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": true
+          }
+        },
+        {
+          "id": "bt_fixed",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bt_fixed",
+            "type": "onnx",
+            "mode": "bundle",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": true,
+            "modelsManifestPath": "onnx_models/models_fixed.json"
+          }
+        },
+        {
+          "id": "bt_uneven",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bt_uneven",
+            "type": "onnx",
+            "mode": "bundle",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": true,
+            "modelsManifestPath": "onnx_models/models_uneven.json"
+          }
+        },
+        {
+          "id": "bt_conflict",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bt_conflict",
+            "type": "onnx",
+            "mode": "bundle",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": true,
+            "modelsManifestPath": "onnx_models/models_conflict.json",
+            "preprocessorModelPath": "onnx_models/preprocessor_fixed3.onnx"
+          }
+        },
+        {
+          "id": "bt_constant",
+          "type": "onnx",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bt_constant",
+            "type": "onnx",
+            "mode": "bundle",
+            "selectedPackName": "",
+            "rootTableName": "main_units_tables",
+            "reuseExistingKeys": true,
+            "modelsManifestPath": "onnx_models/models_const.json"
+          }
+        },
+        {
+          "id": "save_bt_dynamic",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bt_dynamic",
+            "type": "savechanges",
+            "packName": "out_bt_dynamic",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bt_fixed",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bt_fixed",
+            "type": "savechanges",
+            "packName": "out_bt_fixed",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bt_uneven",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bt_uneven",
+            "type": "savechanges",
+            "packName": "out_bt_uneven",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bt_conflict",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bt_conflict",
+            "type": "savechanges",
+            "packName": "out_bt_conflict",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bt_constant",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bt_constant",
+            "type": "savechanges",
+            "packName": "out_bt_constant",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->bt_dynamic:",
+          "sourceId": "packs",
+          "targetId": "bt_dynamic"
+        },
+        {
+          "id": "packs:->bt_fixed:",
+          "sourceId": "packs",
+          "targetId": "bt_fixed"
+        },
+        {
+          "id": "packs:->bt_uneven:",
+          "sourceId": "packs",
+          "targetId": "bt_uneven"
+        },
+        {
+          "id": "packs:->bt_conflict:",
+          "sourceId": "packs",
+          "targetId": "bt_conflict"
+        },
+        {
+          "id": "packs:->bt_constant:",
+          "sourceId": "packs",
+          "targetId": "bt_constant"
+        },
+        {
+          "id": "bt_dynamic:->save_bt_dynamic:",
+          "sourceId": "bt_dynamic",
+          "targetId": "save_bt_dynamic"
+        },
+        {
+          "id": "bt_fixed:->save_bt_fixed:",
+          "sourceId": "bt_fixed",
+          "targetId": "save_bt_fixed"
+        },
+        {
+          "id": "bt_uneven:->save_bt_uneven:",
+          "sourceId": "bt_uneven",
+          "targetId": "save_bt_uneven"
+        },
+        {
+          "id": "bt_conflict:->save_bt_conflict:",
+          "sourceId": "bt_conflict",
+          "targetId": "save_bt_conflict"
+        },
+        {
+          "id": "bt_constant:->save_bt_constant:",
+          "sourceId": "bt_constant",
+          "targetId": "save_bt_constant"
+        }
+      ],
+      "flowFileName": "whmmflows\\onnx",
+      "flowSourcePackName": "onnx_mod.pack"
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "onnx",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

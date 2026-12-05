@@ -1,0 +1,1039 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 16,
+        "successCount": 15,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "b_default",
+          "b_noreuse",
+          "b_strength",
+          "b_overrides",
+          "b_hp_only",
+          "b_selected_pack",
+          "b_explicit_bindings",
+          "b_present_bindings",
+          "save_b_default",
+          "save_b_noreuse",
+          "save_b_strength",
+          "save_b_overrides",
+          "save_b_hp_only",
+          "save_b_selected_pack",
+          "save_b_explicit_bindings"
+        ],
+        "nodes": {
+          "b_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_explicit_bindings": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_hp_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_noreuse": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_overrides": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_present_bindings": {
+            "success": false,
+            "error": "Non-zero status code returned while running Cast node. Name:'cast_0' Status Message: invalid stod argument",
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_selected_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "b_strength": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_default": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_explicit_bindings": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_hp_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_noreuse": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_overrides": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_selected_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_b_strength": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/out_b_default.pack",
+        "change": "added",
+        "size": 665,
+        "sha256": "e414299ccd140abd090c1d989c8ee7c10e1157099cf80277e67e0f39294a89d7",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_default_ab3bm6",
+              "size": 258,
+              "sha256": "64c0962d1e880c5c3497c7af6a6c9e34fe3af14b0def9121648f824e1d178b9f",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_44327bcf60",
+                  "infantry",
+                  146,
+                  20,
+                  5.650000095367432,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_b342258911",
+                  "infantry",
+                  146,
+                  20,
+                  5.71999979019165,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_ed9b46c0d4",
+                  "cavalry",
+                  279,
+                  35,
+                  9.699999809265137,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  169,
+                  50,
+                  13.5,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_f32470e582",
+                  "cavalry",
+                  280,
+                  35,
+                  9.800000190734863,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_default_pk7964",
+              "size": 285,
+              "sha256": "b8b2d040fcbb9e59b4a303cebac57e7f06475ca31d9f4adcdcc369096dc1dff2",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_44327bcf60",
+                  "1.5",
+                  500,
+                  3
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_b342258911",
+                  "2",
+                  520,
+                  3
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_ed9b46c0d4",
+                  "0.5",
+                  900,
+                  3
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  3
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  3
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  3
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_f32470e582",
+                  "1",
+                  950,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_explicit_bindings.pack",
+        "change": "added",
+        "size": 685,
+        "sha256": "9f35a6b0a3b81a6180a552d0e2fd3f6fbf03e201cf4f8c8133250b5a4d603138",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_explicit_bindings_eulzkd",
+              "size": 258,
+              "sha256": "5cd1a9d41120433a46c90925dd9e98c81aa57bcc27150547fb9fbc00f6edc543",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_c7f2417e5a",
+                  "infantry",
+                  108,
+                  20,
+                  0.949999988079071,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_8d89025148",
+                  "infantry",
+                  108,
+                  20,
+                  0.9700000286102295,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_d085c60e41",
+                  "cavalry",
+                  212,
+                  35,
+                  1.3500001430511475,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  70,
+                  50,
+                  1.1500000953674316,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_891d63aba7",
+                  "cavalry",
+                  213,
+                  35,
+                  1.4000000953674316,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_explicit_bindings_o7frfa",
+              "size": 285,
+              "sha256": "e14059aa2071e84e4b37969411acabbe5b45b5802773b387d01c359cca4a6e21",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_c7f2417e5a",
+                  "1.5",
+                  500,
+                  3
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_8d89025148",
+                  "2",
+                  520,
+                  3
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_d085c60e41",
+                  "0.5",
+                  900,
+                  3
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  3
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  3
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  3
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_891d63aba7",
+                  "1",
+                  950,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_hp_only.pack",
+        "change": "added",
+        "size": 665,
+        "sha256": "a96aa2089ed43c3760dc119fe93584ec1b0ef2df667e8eb083bcce7e2fa5a40a",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_hp_only_d8f22w",
+              "size": 258,
+              "sha256": "4c3a31c853c59a28fce2707157ec526eb874224520b22caa01b11c435751a6b7",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_90fc8cec55",
+                  "infantry",
+                  146,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_0463441a7e",
+                  "infantry",
+                  146,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_bc7de4b2f2",
+                  "cavalry",
+                  279,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  169,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_ab2dbdb9bd",
+                  "cavalry",
+                  280,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_hp_only_k6p90a",
+              "size": 285,
+              "sha256": "67080eb87029953be8eb77e346fc5f4dfeddcb7aeef4a99b7174690938a8d240",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_90fc8cec55",
+                  "1.5",
+                  500,
+                  1
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_0463441a7e",
+                  "2",
+                  520,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_bc7de4b2f2",
+                  "0.5",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  1
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  1
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  2
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_ab2dbdb9bd",
+                  "1",
+                  950,
+                  2
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_noreuse.pack",
+        "change": "added",
+        "size": 697,
+        "sha256": "9ff7a2f3bc0d0aa29280962c137e6d0550c94afabfdff899de481ac987b3292d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_noreuse_3nvpbp",
+              "size": 274,
+              "sha256": "274e6a23bb4ade93b064b5acf9db5fe29fbc6c980a9e5dda7f0b4294e88f96a7",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_143201b784",
+                  "infantry",
+                  146,
+                  20,
+                  5.650000095367432,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_9e83cf6ebf",
+                  "infantry",
+                  146,
+                  20,
+                  5.71999979019165,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_f2e736f6f7",
+                  "cavalry",
+                  279,
+                  35,
+                  9.699999809265137,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c_whmm_5f476bba92",
+                  "ranged",
+                  169,
+                  50,
+                  13.5,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_f7da1ebc0f",
+                  "cavalry",
+                  280,
+                  35,
+                  9.800000190734863,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_noreuse_y9nyvr",
+              "size": 301,
+              "sha256": "cb3664b6800ee87ec7d840606d8a90382e1290911076c52e94ad254b57d3409d",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_143201b784",
+                  "1.5",
+                  500,
+                  3
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_9e83cf6ebf",
+                  "2",
+                  520,
+                  3
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_f2e736f6f7",
+                  "0.5",
+                  900,
+                  3
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c_whmm_5f476bba92",
+                  "3",
+                  700,
+                  3
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  3
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  3
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_f7da1ebc0f",
+                  "1",
+                  950,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_overrides.pack",
+        "change": "added",
+        "size": 669,
+        "sha256": "877026a175b4ea6167367cf8cd431b72a27a8ec3ecd156ae5e95d01f60b2100e",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_overrides_b306p6",
+              "size": 258,
+              "sha256": "fde5f69f4bcc074f551baf1cd6e19b424ffde727b9843ec78079c6ebca7bc635",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_e6bfbab332",
+                  "infantry",
+                  192,
+                  20,
+                  11.149999618530273,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_80da0f0ff2",
+                  "infantry",
+                  192,
+                  20,
+                  11.219999313354492,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_006d858593",
+                  "cavalry",
+                  359,
+                  35,
+                  18.950000762939453,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  277,
+                  50,
+                  20.200000762939453,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_d7ea718167",
+                  "cavalry",
+                  360,
+                  35,
+                  19.049999237060547,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_overrides_bb6avl",
+              "size": 285,
+              "sha256": "9c613517959f516e9e8dfb6fb406b2b2fdddf57f933143e1b5a8e4c32adc28dc",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_e6bfbab332",
+                  "1.5",
+                  500,
+                  6
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_80da0f0ff2",
+                  "2",
+                  520,
+                  6
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_006d858593",
+                  "0.5",
+                  900,
+                  7
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  6
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  6
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  7
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_d7ea718167",
+                  "1",
+                  950,
+                  7
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_selected_pack.pack",
+        "change": "added",
+        "size": 677,
+        "sha256": "a74a475047c653daa539838cae2f5ed91731afb64d00a7e9e12416c6d32a7e95",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_selected_pack_fy1eii",
+              "size": 258,
+              "sha256": "53c9775d6dd1204598f84eb4cda92cc402bd3a54974a2bea744eb188d18e9f93",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_ca61516efb",
+                  "infantry",
+                  146,
+                  20,
+                  5.650000095367432,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_2085355b06",
+                  "infantry",
+                  146,
+                  20,
+                  5.71999979019165,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_91c49ae18f",
+                  "cavalry",
+                  279,
+                  35,
+                  9.699999809265137,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  169,
+                  50,
+                  13.5,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_af15feabd5",
+                  "cavalry",
+                  280,
+                  35,
+                  9.800000190734863,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_selected_pack_zvni98",
+              "size": 285,
+              "sha256": "111bc19d6df009e0b22a073bd14831ccaf31e06a539126122c73b12fa7b371d7",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_ca61516efb",
+                  "1.5",
+                  500,
+                  3
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_2085355b06",
+                  "2",
+                  520,
+                  3
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_91c49ae18f",
+                  "0.5",
+                  900,
+                  3
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  3
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  3
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  3
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_af15feabd5",
+                  "1",
+                  950,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/out_b_strength.pack",
+        "change": "added",
+        "size": 667,
+        "sha256": "9b2e0deb2d53d02485c6a9207951884a78712fac6e59949936824b6613500dd3",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\out_b_strength_njpw2t",
+              "size": 258,
+              "sha256": "66082a7e27b57b688db027d153df518b46d91c0af6b818200228a6ed0176afcd",
+              "rows": [
+                [
+                  "wh_inf_a_whmm_fea05221b0",
+                  "infantry",
+                  111,
+                  20,
+                  5.650000095367432,
+                  0,
+                  500
+                ],
+                [
+                  "wh_inf_a_whmm_b63e98cae4",
+                  "infantry",
+                  112,
+                  20,
+                  5.71999979019165,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b_whmm_25cfdd33ca",
+                  "cavalry",
+                  220,
+                  35,
+                  9.699999809265137,
+                  0,
+                  900
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  87,
+                  50,
+                  13.5,
+                  1,
+                  700
+                ],
+                [
+                  "wh_cav_b_whmm_a350908b91",
+                  "cavalry",
+                  220,
+                  35,
+                  9.800000190734863,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\out_b_strength_dmfa38",
+              "size": 285,
+              "sha256": "b18e9252b5aee53d4b906957b0d30f723f97de8f517ac2c5ceb6fe595bd6d1d9",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a_whmm_fea05221b0",
+                  "1.5",
+                  500,
+                  3
+                ],
+                [
+                  "u_inf_a2",
+                  "wh_inf_a_whmm_b63e98cae4",
+                  "2",
+                  520,
+                  3
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b_whmm_25cfdd33ca",
+                  "0.5",
+                  900,
+                  3
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "3",
+                  700,
+                  3
+                ],
+                [
+                  "u_none",
+                  "",
+                  "",
+                  300,
+                  3
+                ],
+                [
+                  "u_ghost",
+                  "wh_missing",
+                  "4",
+                  100,
+                  3
+                ],
+                [
+                  "u_cav_b2",
+                  "wh_cav_b_whmm_a350908b91",
+                  "1",
+                  950,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

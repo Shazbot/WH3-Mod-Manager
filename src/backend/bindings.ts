@@ -1275,6 +1275,8 @@ export type FlowsExecuteGraphArgs = {
 	vanillaDbCachePath?: string | null,
 	/**  The app's cached vanilla pack index file (`getVanillaPackIndex`); absent: built from the vanilla pack folders. */
 	vanillaPackIndexPath?: string | null,
+	/**  The absolute path of the ONNX Runtime library `onnxruntime-node` ships, for a graph with an ONNX node. */
+	onnxRuntimePath?: string | null,
 	/**  `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now". */
 	utcOffsetMinutes?: number | null,
 	/**  Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too. */

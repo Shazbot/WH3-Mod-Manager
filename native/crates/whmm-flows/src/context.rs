@@ -61,6 +61,8 @@ pub struct FlowEnvironment {
     pub deep_clone_references: Json,
     /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
     pub vanilla_pack_index_path: Option<String>,
+    /// The absolute path of the ONNX Runtime library `onnxruntime-node` ships (the ONNX node loads it; set for a graph with an ONNX node).
+    pub onnx_runtime_path: Option<String>,
 }
 
 /// A saved file a manual run opens: in the viewer (`openModInViewer`), with the shell (`shell.openPath`), or both.

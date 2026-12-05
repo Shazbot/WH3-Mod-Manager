@@ -29,7 +29,7 @@ fn table_selection(input: &InputData<FlowData>) -> Option<&Arc<TableSelectionDat
 }
 
 /// The shared body of both table inputs: every loaded pack's matching tables, resolved to effective rows.
-fn select_tables(
+pub(crate) fn select_tables(
     ctx: &mut FlowContext,
     scope: &mut TaintScope,
     files: &Json,
@@ -68,7 +68,7 @@ fn select_tables(
     }))))
 }
 
-fn db_name(name: &str) -> String {
+pub(crate) fn db_name(name: &str) -> String {
     if name.starts_with("db\\") {
         name.to_string()
     } else {

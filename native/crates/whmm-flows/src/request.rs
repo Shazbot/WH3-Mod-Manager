@@ -88,6 +88,9 @@ pub struct ExecuteGraphRequest {
     /// The app's cached vanilla pack index file; `None`: the index is built from the vanilla pack directories.
     #[serde(default)]
     pub vanilla_pack_index_path: Option<String>,
+    /// See `FlowEnvironment::onnx_runtime_path`.
+    #[serde(default)]
+    pub onnx_runtime_path: Option<String>,
     /// `-new Date(now).getTimezoneOffset()` of the run's "now" (the adapter computes it for real runs, the harness from
     /// its pinned clock and zone). Local-time formatting uses this fixed offset.
     #[serde(default)]
@@ -241,6 +244,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         deep_clone_references: request.deep_clone_references,
         vanilla_db_cache_path: request.vanilla_db_cache_path,
         vanilla_pack_index_path: request.vanilla_pack_index_path,
+        onnx_runtime_path: request.onnx_runtime_path,
     });
     let mut ctx = FlowContext::new(Arc::clone(&env), determinism);
     let mut runs = Vec::with_capacity(request.runs.len());
@@ -337,13 +341,13 @@ mod tests {
     #[test]
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
-            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"onnx","data":{{}}}},{{"id":"c","type":"onnx","data":{{}}}}],"connections":[]}},
+            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"anothernode","data":{{}}}},{{"id":"c","type":"anothernode","data":{{}}}}],"connections":[]}},
             {{"nodes":[{{"id":"d","type":"unknownnode","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["onnx".into(), "probe".into(), "unknownnode".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["anothernode".into(), "probe".into(), "unknownnode".into()]));
         // A type the caller declares covered is let through.
-        let error = execute_request(request(&runs, ""), &["probe", "onnx"], &mut Probe::default(), &|| false).unwrap_err();
+        let error = execute_request(request(&runs, ""), &["probe", "anothernode"], &mut Probe::default(), &|| false).unwrap_err();
         assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["unknownnode".into()]));
     }
 
