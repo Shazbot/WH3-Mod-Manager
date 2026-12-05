@@ -265,7 +265,7 @@ fn substitute_edit_xml(data: &mut JsonObject, replace: &dyn Fn(&str) -> String) 
 }
 
 /// The flow as stored in the pack: what `prepareFlow` reads of `SerializedNodeGraph`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize)]
 pub struct FlowData {
     pub nodes: Vec<SerializedNode>,
     pub connections: Vec<SerializedConnection>,

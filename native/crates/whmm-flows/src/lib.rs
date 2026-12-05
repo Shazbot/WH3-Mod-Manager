@@ -12,6 +12,7 @@ pub mod executor;
 pub mod formula;
 pub mod js_coerce;
 pub mod json;
+pub mod launch;
 pub mod model;
 pub mod nodes;
 pub mod output;

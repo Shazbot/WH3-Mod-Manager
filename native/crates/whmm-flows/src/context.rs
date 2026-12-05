@@ -124,6 +124,7 @@ pub struct FlowContext {
     pub flow_source_pack_name: Option<String>,
     pub determinism: Determinism,
     pub counters: CounterState,
+    pub pack_path_substitutes: HashMap<String, String>,
     /// The table read caches of this context.
     pub caches: crate::tables::TableCaches,
     /// `outputPackByPath`: what Save Changes has put (or loaded) into each output pack in this context.
@@ -145,6 +146,7 @@ impl FlowContext {
             flow_source_pack_name: None,
             determinism,
             counters: CounterState::default(),
+            pack_path_substitutes: HashMap::new(),
             caches: crate::tables::TableCaches::default(),
             output_packs: HashMap::new(),
             opens: Vec::new(),

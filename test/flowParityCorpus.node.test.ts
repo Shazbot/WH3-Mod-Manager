@@ -1,3 +1,4 @@
+import { withoutLaunchCache } from "./helpers/flowParity/types";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -95,6 +96,27 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
       }
       expect(observation).toEqual(golden!.observation);
     }, 1_800_000);
+    it.skipIf(isWritingGoldens())(
+      "Rust launch matches the cache-free baseline and leaves real folders untouched",
+      async () => {
+        const goldenFile = path.join(CORPUS_GOLDEN_ROOT, `${corpusCase.name}.json`);
+        const golden = existsSync(goldenFile)
+          ? (JSON.parse(readFileSync(goldenFile, "utf8")) as CorpusGolden)
+          : undefined;
+        const mismatch = golden
+          ? findChangedInput(golden.inputs, await readCorpusInputs(corpusCase))
+          : "no checked-in golden";
+        const before = listWatchedFolders(corpusCase);
+        if (mismatch)
+          process.stderr.write(`${corpusCase.name}: comparing to TypeScript live (${mismatch})
+`);
+        const expected = golden && !mismatch ? golden.observation : await runCorpusCase(corpusCase);
+        const observation = await runCorpusCase(corpusCase, "rust");
+        expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(before);
+        expect(observation).toEqual(withoutLaunchCache(expected));
+      },
+      1_800_000,
+    );
   });
 });
 

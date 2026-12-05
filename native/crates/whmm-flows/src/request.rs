@@ -218,9 +218,32 @@ fn report<P: FlowPayload>(result: &NodeResult<P>, include_node_data: bool) -> No
     }
 }
 
+impl ExecuteGraphRequest {
+    pub fn into_context(self) -> Result<FlowContext, FlowsError> {
+        let determinism = Determinism::from_spec(self.deterministic.as_ref(), self.utc_offset_minutes as i32).map_err(FlowsError::Invalid)?;
+        let mod_load_order = self.mod_load_order.unwrap_or_else(|| self.app_data.enabled_mods.iter().map(|item| item.path.clone()).collect());
+        let env = Arc::new(FlowEnvironment {
+            kind: self.context,
+            game_path: self.game_path,
+            data_folder: self.data_folder,
+            mods_folder: self.mods_folder,
+            app_data: self.app_data,
+            schemas: self.schemas,
+            default_table_versions: self.default_table_versions,
+            mod_load_order,
+            native_patch_packs: self.native_patch_packs,
+            deep_clone_references: self.deep_clone_references,
+            vanilla_db_cache_path: self.vanilla_db_cache_path,
+            vanilla_pack_index_path: self.vanilla_pack_index_path,
+            onnx_runtime_path: self.onnx_runtime_path,
+        });
+        Ok(FlowContext::new(env, determinism))
+    }
+}
+
 /// Runs every run of the request in order on one clock, random stream and counter state, one context per `freshContext`.
 pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
-    request: ExecuteGraphRequest,
+    mut request: ExecuteGraphRequest,
     covered_node_types: &[&str],
     actions: &mut A,
     cancelled: &dyn Fn() -> bool,
@@ -229,26 +252,13 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
     if !uncovered.is_empty() {
         return Err(FlowsError::UnsupportedNodeTypes(uncovered));
     }
-    let determinism = Determinism::from_spec(request.deterministic.as_ref(), request.utc_offset_minutes as i32).map_err(FlowsError::Invalid)?;
-    let mod_load_order = request.mod_load_order.unwrap_or_else(|| request.app_data.enabled_mods.iter().map(|item| item.path.clone()).collect());
-    let env = Arc::new(FlowEnvironment {
-        kind: request.context,
-        game_path: request.game_path,
-        data_folder: request.data_folder,
-        mods_folder: request.mods_folder,
-        app_data: request.app_data,
-        schemas: request.schemas,
-        default_table_versions: request.default_table_versions,
-        mod_load_order,
-        native_patch_packs: request.native_patch_packs,
-        deep_clone_references: request.deep_clone_references,
-        vanilla_db_cache_path: request.vanilla_db_cache_path,
-        vanilla_pack_index_path: request.vanilla_pack_index_path,
-        onnx_runtime_path: request.onnx_runtime_path,
-    });
-    let mut ctx = FlowContext::new(Arc::clone(&env), determinism);
-    let mut runs = Vec::with_capacity(request.runs.len());
-    for (index, run) in request.runs.into_iter().enumerate() {
+    let include_node_data = request.include_node_data;
+    let node_data_ids = request.node_data_ids.take();
+    let requests = std::mem::take(&mut request.runs);
+    let mut ctx = request.into_context()?;
+    let env = Arc::clone(&ctx.env);
+    let mut runs = Vec::with_capacity(requests.len());
+    for (index, run) in requests.into_iter().enumerate() {
         if index > 0 && run.fresh_context {
             ctx.start_new_context();
         }
@@ -287,7 +297,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
             nodes: result
                 .results
                 .iter()
-                .map(|(id, node)| (id.clone(), report(node, request.include_node_data && request.node_data_ids.as_ref().is_none_or(|ids| ids.contains(id)))))
+                .map(|(id, node)| (id.clone(), report(node, include_node_data && node_data_ids.as_ref().is_none_or(|ids| ids.contains(id)))))
                 .collect(),
             prepared,
             opens: std::mem::take(&mut ctx.opens),

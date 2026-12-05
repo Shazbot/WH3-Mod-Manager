@@ -28,6 +28,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "flows_covered_node_types",
   "flows_onnx_probe",
   "flows_inspect_onnx_pack",
+  "flows_run_launch",
 ]);
 
 let backend: NativeBackendHandle | undefined;
@@ -43,6 +44,7 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "global_search_results",
   "db_clone_progress",
   "workshop_staging_copy_progress",
+  "flows_launch_progress",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

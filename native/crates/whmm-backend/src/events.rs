@@ -59,6 +59,7 @@ fn info<E: BackendEvent>() -> EventInfo {
 pub fn all_events() -> Vec<EventInfo> {
     vec![
         info::<DevTick>(),
+        info::<crate::flows::FlowsLaunchProgress>(),
         info::<WorkshopStagingCopyProgress>(),
         info::<crate::compat::CompatProgress>(),
         info::<crate::search::GlobalSearchProgressEvent>(),

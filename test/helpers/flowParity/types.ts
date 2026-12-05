@@ -264,6 +264,7 @@ export interface RustExecuteGraphRequest {
   /** The vanilla DB cache file and the cached vanilla pack index file TS ensured (absent: Rust reads the packs). */
   vanillaDbCachePath?: string;
   vanillaPackIndexPath?: string;
+  onnxRuntimePath?: string;
   runs: Array<{
     nodes: SerializedNode[];
     connections: SerializedConnection[];
@@ -306,7 +307,12 @@ export interface RustFlowCommands {
   flows_run_launch: (request: RustRunLaunchRequest) => Promise<RustRunLaunchResponse>;
 }
 
-export const RUST_FLOW_ENGINE_UNAVAILABLE = "rust flow engine not available yet (S7-1)";
+/** S7-6 step 1 verifies the launch decisions and output files before adding the cache. */
+export const withoutLaunchCache = (observation: FlowParityObservation): FlowParityObservation => {
+  if (!observation.launch) return observation;
+  const { cache: _cache, ...launch } = observation.launch;
+  return { ...observation, launch };
+};
 
 /** The normalized output of one fixture under one engine; this is what `golden.json` stores. */
 export interface FlowParityObservation {

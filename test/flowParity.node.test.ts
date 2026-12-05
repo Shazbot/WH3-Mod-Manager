@@ -1,3 +1,4 @@
+import { subscribeBackendEvents } from "../src/backend/main";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ import {
   type FlowGolden,
 } from "./helpers/flowParity/fixtures";
 import {
-  RUST_FLOW_ENGINE_UNAVAILABLE,
+  withoutLaunchCache,
   type FlowParityFixture,
   type FlowParityObservation,
   type RustFlowCommands,
@@ -143,8 +144,8 @@ const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== unde
 const fixtureNames = listFixtureNames();
 
 /**
- * The single skip-list: fixtures whose Rust run is still expected to be refused (`UNSUPPORTED_NODE_TYPES`; launch
- * fixtures: "rust flow engine not available yet"). Everything not in `RUST_COVERED_FIXTURES` is on it, so adding a fixture to the covered list shrinks it.
+ * The skip-list tracks graph fixtures still expected to be refused with `UNSUPPORTED_NODE_TYPES`.
+ * Launch fixtures exercise the separate cache-free launch command.
  * A covered fixture must pass with the Rust engine, and a response without `engine: "rust"` fails it (no silent
  * routing to the TS executor).
  */
@@ -200,13 +201,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
 
     it.skipIf(!isAddonOn())("Rust engine (addon on)", async () => {
       const { fixture, golden } = readFixtureFromDisk(name);
-      if (RUST_NOT_YET.has(name)) {
-        // Launch fixtures need the launch command (S7-6); the others are refused by the engine with the node types
-        // it does not cover (the message names the uncovered types of the graph and not the covered ones).
-        if (fixture.input.launch) {
-          await expect(runFlowEngine("rust", fixture)).rejects.toThrow(RUST_FLOW_ENGINE_UNAVAILABLE);
-          return;
-        }
+      if (RUST_NOT_YET.has(name) && !fixture.input.launch) {
         const error = await runFlowEngine("rust", fixture).then(
           () => undefined,
           (thrown: unknown) => thrown as { code?: string; message: string },
@@ -221,8 +216,35 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
       }
       const observation = await runFlowEngine("rust", fixture);
       const expected = relaxEngineText(golden!.rustObservation ?? golden!.observation, fixture.input.engineText);
-      expect(findMismatch(observation, expected)).toBeUndefined();
+      expect(findMismatch(observation, withoutLaunchCache(expected))).toBeUndefined();
     });
+  });
+
+  it.skipIf(!isAddonOn())("Rust launch emits processing and mod progress", async () => {
+    const { fixture } = readFixtureFromDisk("launch-two-mods-merge");
+    const events: unknown[] = [];
+    const unsubscribe = subscribeBackendEvents((name, payload) => {
+      if (name === "flows_launch_progress") events.push(JSON.parse(payload));
+    });
+    try {
+      const observation = await runFlowEngine("rust", fixture);
+      const mods = observation.launch!.modsWithFlows;
+      await vi.waitFor(() =>
+        expect(events).toEqual([
+          { requestId: null, modName: null, message: "Processing flows...", completed: 0, total: mods.length },
+          ...mods.map((name, index) => ({
+            requestId: null,
+            modName: name,
+            message: null,
+            completed: index,
+            total: mods.length,
+          })),
+          { requestId: null, modName: null, message: null, completed: mods.length, total: mods.length },
+        ]),
+      );
+    } finally {
+      unsubscribe();
+    }
   });
 
   it.skipIf(!isAddonOn())("a manual Rust run returns the saved files it would open", async () => {

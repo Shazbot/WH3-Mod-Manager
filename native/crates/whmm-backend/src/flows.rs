@@ -307,8 +307,74 @@ pub async fn flows_inspect_onnx_pack(ctx: CommandContext, args: FlowsInspectOnnx
     result.map(FlowsInspectOnnxPackResult).map_err(|message| CommandError::new("ONNX_INSPECTION", message))
 }
 
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsRunLaunchArgs {
+    pub environment: FlowsExecuteGraphArgs,
+    pub mods: Vec<FlowModRefArgs>,
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub launch: whmm_flows::launch::LaunchOptions,
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub test_failures: whmm_flows::launch::LaunchTestFailures,
+}
+
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsRunLaunchResult {
+    pub engine: String,
+    #[specta(type = Unknown)]
+    pub launch: whmm_flows::launch::LaunchResult,
+    #[specta(type = Vec<Unknown>)]
+    pub native_patch_contributions: Vec<whmm_flows::launch::NativePatchContribution>,
+}
+
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsLaunchProgress {
+    pub request_id: Option<String>,
+    pub mod_name: Option<String>,
+    pub message: Option<String>,
+    pub completed: u32,
+    pub total: u32,
+}
+
+impl crate::events::BackendEvent for FlowsLaunchProgress {
+    const NAME: &'static str = "flows_launch_progress";
+}
+
+/// Runs the flow section of a launch without consulting or updating its cache.
+#[specta::specta]
+pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
+    let flow_ctx = args.environment.into_request().into_context().map_err(|error| match error {
+        FlowsError::Invalid(message) => CommandError::invalid_args(message),
+        _ => CommandError::internal("Could not build the flow launch context"),
+    })?;
+    let mods: Vec<_> = args.mods.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
+    let task_ctx = ctx.clone();
+    let outcome = ctx.backend().spawn_cpu(move || {
+        whmm_flows::launch::run_launch(
+            flow_ctx, &mods, args.launch, &args.test_failures,
+            &|| task_ctx.is_cancelled(),
+            |name, completed, total| task_ctx.emit(&FlowsLaunchProgress {
+                request_id: task_ctx.request_id().map(str::to_owned),
+                mod_name: name.map(str::to_owned),
+                message: (name.is_none() && completed == 0).then(|| "Processing flows...".to_owned()),
+                completed: completed as u32, total: total as u32,
+            }),
+        )
+    }).await?;
+    match outcome {
+        Ok((launch, native_patch_contributions)) => Ok(FlowsRunLaunchResult { engine: "rust".to_owned(), launch, native_patch_contributions }),
+        Err(FlowsError::Cancelled) => Err(CommandError::cancelled()),
+        Err(FlowsError::Invalid(message)) => Err(CommandError::invalid_args(message)),
+        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(CommandError::new(UNSUPPORTED_NODE_TYPES, types.join(", "))),
+    }
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack]
+    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack, flows_run_launch]
 }
 
 #[cfg(test)]
@@ -328,7 +394,7 @@ mod tests {
     #[test]
     fn commands_are_registered() {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
-        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack"]);
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack", "flows_run_launch"]);
     }
 
     #[tokio::test]

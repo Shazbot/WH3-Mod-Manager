@@ -529,7 +529,8 @@ pub fn pack_index(ctx: &mut FlowContext, pack_path: &str) -> Result<Arc<PackInde
     }
     let built = (|| {
         let game = PackGame::from_id(&ctx.env.app_data.current_game).ok_or_else(|| "Unknown game".to_string())?;
-        let reader = PackReader::open(pack_path, game, whmm_core::pack::DEFAULT_MAX_INDEX_BYTES).map_err(|e| e.0)?;
+        let read_path = ctx.pack_path_substitutes.get(pack_path).map_or(pack_path, String::as_str);
+        let reader = PackReader::open(read_path, game, whmm_core::pack::DEFAULT_MAX_INDEX_BYTES).map_err(|e| e.0)?;
         let index = reader.index();
         let mut order: Vec<usize> = (0..index.entries.len()).collect();
         // `buildCompactPackIndex`: sorted by name, JS order, stable.

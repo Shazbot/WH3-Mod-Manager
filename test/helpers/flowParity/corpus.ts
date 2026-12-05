@@ -1,3 +1,4 @@
+import { defaultRustFlowCommands, RustEngineMarkerError } from "./engine";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -7,10 +8,9 @@ import path from "node:path";
 import appData from "../../../src/appData";
 import { getDefaultTableVersions } from "../../../src/packsDataLoader";
 import { DBNameToDBVersions, getSchemaForGame } from "../../../src/schema";
-import { getVanillaDbCacheReader } from "../../../src/vanillaDbCache/store";
 import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
 import { readPackIndex, readPayload } from "../../../src/packCore";
-import { flowsNative } from "../../../src/utility/flowsNative";
+import { flowsNative, modLoadOrderPaths } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { findMismatch } from "./fixtures";
 import {
@@ -217,7 +217,10 @@ export const listWatchedFolders = (corpusCase: CorpusCase): FolderListing[] => [
 ];
 
 /** Runs one case read only and returns its digest-only observation. `userData` must be a temp folder. */
-export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityObservation> => {
+export const runCorpusCase = async (
+  corpusCase: CorpusCase,
+  engine: "ts" | "rust" = "ts",
+): Promise<FlowParityObservation> => {
   const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-"));
   const gamePath = path.join(root, "game");
   await mkdir(gamePath, { recursive: true });
@@ -240,10 +243,9 @@ export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityO
   try {
     // Everything the flows lazily load is warmed up first (the clock is pinned only for the flows): the real schema, the
     // default table versions, the vanilla pack index and the vanilla DB cache, all cached under the temp userData.
-    await getSchemaForGame("wh3");
-    await getDefaultTableVersions();
-    await getVanillaPackIndex();
-    await getVanillaDbCacheReader();
+    const schemas = await getSchemaForGame("wh3");
+    const defaultTableVersions = await getDefaultTableVersions();
+    const caches = await flowsNative.ensureVanillaCaches();
 
     restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
     const normalizer = createPathNormalizer({ gamePath, root }, [
@@ -252,19 +254,46 @@ export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityO
       [GAME_ROOT, "<REALGAME>"],
     ]);
     const before = await snapshotFolder(root);
-    const launch = await runLaunchSection(
-      {},
-      corpusCase.mods,
-      {
-        root,
+    const roots = {
+      root,
+      gamePath,
+      dataFolder: DATA_FOLDER,
+      modsFolder: "",
+      modPath: (name: string) => name,
+      dispose: async () => {},
+    };
+    let launch;
+    if (engine === "rust") {
+      const response = await defaultRustFlowCommands.flows_run_launch({
+        context: "launch",
         gamePath,
         dataFolder: DATA_FOLDER,
         modsFolder: "",
-        modPath: (name: string) => name,
-        dispose: async () => {},
-      },
-      normalizer,
-    );
+        appData: {
+          currentGame: "wh3",
+          enabledMods: corpusCase.mods,
+          allMods: corpusCase.mods,
+          allVanillaPackNames: [...appData.allVanillaPackNames],
+          moddersPrefix: appData.moddersPrefix ?? "",
+        },
+        schemas,
+        modLoadOrder: modLoadOrderPaths(corpusCase.mods),
+        defaultTableVersions,
+        vanillaDbCachePath: caches.dbCachePath,
+        vanillaPackIndexPath: caches.packIndexPath,
+        deepCloneReferences: await flowsNative.deepCloneReferences(),
+        onnxRuntimePath: flowsNative.onnxRuntimePath(),
+        nativePatchPacks: corpusCase.mods,
+        deterministic: DEFAULT_DETERMINISM,
+        utcOffsetMinutes: -new Date(DEFAULT_DETERMINISM.nowIso).getTimezoneOffset(),
+        launch: {},
+        mods: corpusCase.mods,
+      });
+      if (response.engine !== "rust") throw new RustEngineMarkerError();
+      launch = normalizer.normalizeJson(response.launch);
+    } else {
+      launch = await runLaunchSection({}, corpusCase.mods, roots, normalizer);
+    }
     const after = await snapshotFolder(root);
     const files = await describeOutputFiles(
       {

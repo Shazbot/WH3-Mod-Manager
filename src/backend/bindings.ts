@@ -1315,6 +1315,14 @@ export type FlowsInspectOnnxPackArgs = {
 
 export type FlowsInspectOnnxPackResult = unknown;
 
+export type FlowsLaunchProgress = {
+	requestId: string | null,
+	modName: string | null,
+	message: string | null,
+	completed: number,
+	total: number,
+};
+
 export type FlowsOnnxProbeArgs = {
 	/**  The absolute path of the `onnxruntime.dll` `onnxruntime-node` ships. */
 	runtimePath: string,
@@ -1329,6 +1337,19 @@ export type FlowsOnnxProbeResult = {
 	/**  The output as raw `f32` bits. */
 	outputBits: (number | null)[],
 	outputShape: (number | null)[],
+};
+
+export type FlowsRunLaunchArgs = {
+	environment: FlowsExecuteGraphArgs,
+	mods: FlowModRefArgs[],
+	launch?: unknown,
+	testFailures?: unknown,
+};
+
+export type FlowsRunLaunchResult = {
+	engine: string,
+	launch: unknown,
+	nativePatchContributions: unknown[],
 };
 
 export type FolderInfo = {
@@ -3507,6 +3528,7 @@ export const COMMAND_NAMES = [
   "flows_execute_graph",
   "flows_inspect_onnx_pack",
   "flows_onnx_probe",
+  "flows_run_launch",
   "game_log_count_errors",
   "game_log_read_tail",
   "global_search",
@@ -3624,6 +3646,7 @@ export interface Commands {
   flowsExecuteGraph(args: FlowsExecuteGraphArgs, requestId?: string): Promise<FlowsExecuteGraphResult>;
   flowsInspectOnnxPack(args: FlowsInspectOnnxPackArgs, requestId?: string): Promise<FlowsInspectOnnxPackResult>;
   flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
+  flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
@@ -3765,6 +3788,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("flows_inspect_onnx_pack", JSON.stringify(args), requestId)) as FlowsInspectOnnxPackResult,
   flowsOnnxProbe: async (args, requestId) =>
     JSON.parse(await transport("flows_onnx_probe", JSON.stringify(args), requestId)) as FlowsOnnxProbeResult,
+  flowsRunLaunch: async (args, requestId) =>
+    JSON.parse(await transport("flows_run_launch", JSON.stringify(args), requestId)) as FlowsRunLaunchResult,
   gameLogCountErrors: async (args, requestId) =>
     JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
   gameLogReadTail: async (args, requestId) =>
@@ -3951,6 +3976,7 @@ export const EVENT_NAMES = [
   "compat_progress",
   "db_clone_progress",
   "dev_tick",
+  "flows_launch_progress",
   "global_search_progress",
   "global_search_results",
   "workshop_staging_copy_progress",
@@ -3960,6 +3986,7 @@ export interface BackendEvents {
   compat_progress: CompatProgress;
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;
+  flows_launch_progress: FlowsLaunchProgress;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;

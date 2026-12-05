@@ -1,3 +1,6 @@
+import path from "node:path";
+import { createMainCommands } from "../../../src/backend/main";
+import { getNativeBinding } from "../../../src/native/loader";
 import { runLaunchSection } from "./launchDriver";
 import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
@@ -8,7 +11,6 @@ import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
 import {
-  RUST_FLOW_ENGINE_UNAVAILABLE,
   type FlowDeterminism,
   type FlowEngineName,
   type FlowParityFixture,
@@ -16,6 +18,7 @@ import {
   type RustExecuteGraphRequest,
   type RustExecuteGraphResponse,
   type RustFlowCommands,
+  type RustRunLaunchResponse,
 } from "./types";
 
 export interface RunFlowEngineOptions {
@@ -29,8 +32,7 @@ export interface RunFlowEngineOptions {
 /**
  * The Rust engine as the app reaches it: the real `flows_execute_graph` command through the adapter
  * (`src/utility/flowsNative.ts`, the pattern `launchIoNative.ts` uses). It rejects with `UNSUPPORTED_NODE_TYPES` while a
- * graph holds a node type Rust does not cover yet. The launch command lands with S7-6 and still throws
- * `RUST_FLOW_ENGINE_UNAVAILABLE`.
+ * graph holds a node type Rust does not cover yet. Launch fixtures call the cache-free command.
  */
 export const defaultRustFlowCommands: RustFlowCommands = {
   flows_execute_graph: async (request) => {
@@ -38,8 +40,19 @@ export const defaultRustFlowCommands: RustFlowCommands = {
     if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
     return (await commands.flowsExecuteGraph(request)) as unknown as RustExecuteGraphResponse;
   },
-  flows_run_launch: async () => {
-    throw new Error(RUST_FLOW_ENGINE_UNAVAILABLE);
+  flows_run_launch: async ({ launch, mods, ...environment }) => {
+    if (!getNativeBinding()) throw new Error("The Rust flow engine needs the WHMM native addon");
+    const packPathSubstitutes = Object.fromEntries(
+      mods.flatMap((mod) =>
+        launch.overwrites?.[mod.name] ? [[mod.path, path.join(environment.gamePath, launch.overwrites[mod.name])]] : [],
+      ),
+    );
+    return (await createMainCommands().flowsRunLaunch({
+      environment: { ...environment, runs: [] },
+      mods,
+      launch: { userFlowOptions: launch.userFlowOptions ?? {}, packPathSubstitutes },
+      testFailures: { unremovable: launch.unremovable ?? [], setAsideFails: launch.setAsideFails ?? [] },
+    })) as RustRunLaunchResponse;
   },
 };
 
@@ -87,12 +100,19 @@ export const runFlowEngine = async (
           appData: {
             currentGame: "wh3",
             enabledMods: mods,
-            allMods: mods,
+            allMods: (
+              input.environment.allMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])]
+            ).map((name) => ({ name, path: roots.modPath(name) })),
             allVanillaPackNames: input.environment.vanillaPackNames ?? [],
             moddersPrefix: input.environment.moddersPrefix ?? "",
           },
           schemas: input.environment.schemas,
+          modLoadOrder: modLoadOrderPaths(mods),
+          defaultTableVersions: await flowsNative.defaultTableVersions(),
+          onnxRuntimePath: flowsNative.onnxRuntimePath(),
+          nativePatchPacks: nativePatchPacks(),
           deterministic: determinism,
+          utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
           launch: input.launch,
           mods,
         });
