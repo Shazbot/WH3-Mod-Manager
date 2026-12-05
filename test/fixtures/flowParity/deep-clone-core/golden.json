@@ -1,0 +1,1008 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 41,
+        "successCount": 36,
+        "failureCount": 5,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "units",
+          "wrong_input",
+          "root",
+          "nothing",
+          "closure",
+          "caste",
+          "variants",
+          "self_original",
+          "original_template",
+          "prefix_once",
+          "prefix_added",
+          "no_prefix_set",
+          "collision",
+          "follow",
+          "follow_variants",
+          "follow_unchecked",
+          "follow_deep",
+          "overrides",
+          "override_templates",
+          "dollar_names",
+          "range",
+          "range_steps",
+          "range_default_start",
+          "range_empty_start",
+          "range_cannot_count",
+          "range_times_list",
+          "range_runaway",
+          "variant_limit",
+          "template_without_variant",
+          "node_template",
+          "db_prefixed_root",
+          "numeric_ids",
+          "no_tree",
+          "empty_tree",
+          "no_config_fields",
+          "empty_input",
+          "save_closure",
+          "save_variants",
+          "save_follow",
+          "save_numeric"
+        ],
+        "nodes": {
+          "caste": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "closure": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "collision": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "db_prefixed_root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "dollar_names": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty_input": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "empty_tree": {
+            "success": false,
+            "error": "No clone plan configured: pick which referenced tables to clone",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "follow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "follow_deep": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "follow_unchecked": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "follow_variants": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_config_fields": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_prefix_set": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_tree": {
+            "success": false,
+            "error": "No clone plan configured: pick which referenced tables to clone",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "node_template": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "nothing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "numeric_ids": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "original_template": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "override_templates": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "overrides": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "prefix_added": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "prefix_once": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_cannot_count": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_default_start": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_empty_start": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_runaway": {
+            "success": false,
+            "error": "Deep clone failed: Deep clone would produce 2001 variants, above the limit of 2000. Reduce the number of variant axes or values.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_steps": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "range_times_list": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_closure": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_follow": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_numeric": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_variants": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "self_original": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "template_without_variant": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "variant_limit": {
+            "success": false,
+            "error": "Deep clone failed: Deep clone would produce 2500 variants, above the limit of 2000. Reduce the number of variant axes or values.",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "variants": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "wrong_input": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/dc_closure.pack",
+        "change": "added",
+        "size": 391,
+        "sha256": "3bf82c45d7b7d3fdf3ee4c7b1dde716605585d6799f078b61860b58e253c7260",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\dc_closure_zvni98",
+              "size": 42,
+              "sha256": "c532eb3b82fe074fc89835d06eaadee94b206ef788358f4f5120c5b54c46921c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "0",
+                  "my_new_unit"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_closure_d8f22w",
+              "size": 59,
+              "sha256": "7ea3d7e3fcb5c8e7c7590f628ad7bf898d3566626d0a259116b0b80bccceb4c9",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "my_new_unit",
+                  "melee_infantry",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_closure_fy1eii",
+              "size": 34,
+              "sha256": "d6d9708b02cecc2f161df9a85d95e6b459deacf8d4056a2cb6bcad80c6bf9369",
+              "rows": [
+                [
+                  "my_new_unit",
+                  12,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_closure_o7frfa",
+              "size": 39,
+              "sha256": "e3d94d519ffdf73d68e2a5571c138a039506b68a1a28db4783738f4b7451b4ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "empire_core"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/dc_follow.pack",
+        "change": "added",
+        "size": 704,
+        "sha256": "49ce25cf4384c73cce51af3e39832c6f2825700cda3604e5f4cf040cffa6043c",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\building_units_allowed_tables\\dc_follow_1vpj0g",
+              "size": 47,
+              "sha256": "bb5920b578e6e5bbf61dc6c8c6e0296bf2dd071cddf868751cbc4cdad57bc602",
+              "rows": [
+                [
+                  "23265",
+                  "my_new_unit",
+                  "emp_barracks"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\dc_follow_6q20xd",
+              "size": 42,
+              "sha256": "c532eb3b82fe074fc89835d06eaadee94b206ef788358f4f5120c5b54c46921c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "0",
+                  "my_new_unit"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_to_abilities_tables\\dc_follow_ahxhk7",
+              "size": 40,
+              "sha256": "0ee63602d5a87975540c7891613461f5affaf80870988decb6104fd4f34e26ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "wall_defence"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_follow_rw8t5k",
+              "size": 59,
+              "sha256": "7ea3d7e3fcb5c8e7c7590f628ad7bf898d3566626d0a259116b0b80bccceb4c9",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "my_new_unit",
+                  "melee_infantry",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_permissions_tables\\dc_follow_bsppon",
+              "size": 70,
+              "sha256": "eadb71b9400a5e0cbc7e5723f5294eb9c192e07be53fc0501f82375df2f8827c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "emp_empire"
+                ],
+                [
+                  "my_new_unit",
+                  "emp_secessionists"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_follow_8iinq4",
+              "size": 34,
+              "sha256": "d6d9708b02cecc2f161df9a85d95e6b459deacf8d4056a2cb6bcad80c6bf9369",
+              "rows": [
+                [
+                  "my_new_unit",
+                  12,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_follow_ce6k73",
+              "size": 39,
+              "sha256": "e3d94d519ffdf73d68e2a5571c138a039506b68a1a28db4783738f4b7451b4ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "empire_core"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/dc_numeric.pack",
+        "change": "added",
+        "size": 1751,
+        "sha256": "cddfc0371bd29343803e7f6a56d0f3cbb07dd0a094982e6583eadb0c08b65e24",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\building_units_allowed_tables\\dc_numeric_0h79xe",
+              "size": 181,
+              "sha256": "99afa3ca1fdf237533d3b60c9d907e9f77ef5544744ca95658a67707a3cbbe1d",
+              "rows": [
+                [
+                  "12399",
+                  "ids_shielded_elite",
+                  "emp_barracks"
+                ],
+                [
+                  "21433",
+                  "ids_shielded_green",
+                  "emp_barracks"
+                ],
+                [
+                  "10294",
+                  "ids_unshielded_elite",
+                  "emp_barracks"
+                ],
+                [
+                  "10088",
+                  "ids_unshielded_green",
+                  "emp_barracks"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\dc_numeric_d6jurt",
+              "size": 193,
+              "sha256": "86d570a4e930ed5500ab30123af0dbb711255c1113a93ddb90f580ea20b8b233",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  "1",
+                  "ids_shielded_elite"
+                ],
+                [
+                  "ids_shielded_green",
+                  "1",
+                  "ids_shielded_green"
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "0",
+                  "ids_unshielded_elite"
+                ],
+                [
+                  "ids_unshielded_green",
+                  "0",
+                  "ids_unshielded_green"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_to_abilities_tables\\dc_numeric_q0qxky",
+              "size": 153,
+              "sha256": "438e0f24d07e6535484f83bf80e05f8502d7402bc05582aa95c40f4779f880e1",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  "wall_defence"
+                ],
+                [
+                  "ids_shielded_green",
+                  "wall_defence"
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "wall_defence"
+                ],
+                [
+                  "ids_unshielded_green",
+                  "wall_defence"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_numeric_23hwn4",
+              "size": 261,
+              "sha256": "879c6b0419b0990bf05ec9522e48dcac6d613946bae6684a3e7324376af3eb6a",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  "ids_shielded_elite",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "ids_shielded_green",
+                  "ids_shielded_green",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "ids_unshielded_elite",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "ids_unshielded_green",
+                  "ids_unshielded_green",
+                  "melee_infantry",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_permissions_tables\\dc_numeric_xwx51m",
+              "size": 305,
+              "sha256": "ce691b87d86c4caf23295f3250843b58314d748c9fd4dadf5db74fc94e7df9ff",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  "emp_empire"
+                ],
+                [
+                  "ids_shielded_elite",
+                  "emp_secessionists"
+                ],
+                [
+                  "ids_shielded_green",
+                  "emp_empire"
+                ],
+                [
+                  "ids_shielded_green",
+                  "emp_secessionists"
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "emp_empire"
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "emp_secessionists"
+                ],
+                [
+                  "ids_unshielded_green",
+                  "emp_empire"
+                ],
+                [
+                  "ids_unshielded_green",
+                  "emp_secessionists"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_numeric_ip4gz3",
+              "size": 129,
+              "sha256": "2b869f11008091be42cfb3647f1cb02e387cbca60e534d5ffbee591c29e9bb66",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  24,
+                  1.5
+                ],
+                [
+                  "ids_shielded_green",
+                  6,
+                  1.5
+                ],
+                [
+                  "ids_unshielded_elite",
+                  24,
+                  1.5
+                ],
+                [
+                  "ids_unshielded_green",
+                  6,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_numeric_987m7e",
+              "size": 149,
+              "sha256": "957e9fe4e86f5af488bc3af7ee575559a0770fda7f208862358a2017a631d25e",
+              "rows": [
+                [
+                  "ids_shielded_elite",
+                  "empire_core"
+                ],
+                [
+                  "ids_shielded_green",
+                  "empire_core"
+                ],
+                [
+                  "ids_unshielded_elite",
+                  "empire_core"
+                ],
+                [
+                  "ids_unshielded_green",
+                  "empire_core"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/dc_variants.pack",
+        "change": "added",
+        "size": 977,
+        "sha256": "03f04e5ec6b10934b6e46dea141f9de6941cd076f3768311fa73186003933cba",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\dc_variants_b5oyxu",
+              "size": 201,
+              "sha256": "bab08e813362646e78eaa6a8d16c45a3d032834638e2bbf9ea5412435afebafa",
+              "rows": [
+                [
+                  "unit_shielded_elite",
+                  "1",
+                  "unit_shielded_elite"
+                ],
+                [
+                  "unit_shielded_green",
+                  "1",
+                  "unit_shielded_green"
+                ],
+                [
+                  "unit_unshielded_elite",
+                  "0",
+                  "unit_unshielded_elite"
+                ],
+                [
+                  "unit_unshielded_green",
+                  "0",
+                  "unit_unshielded_green"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_variants_eulzkd",
+              "size": 269,
+              "sha256": "7e580206ed2da33f91332c9676f3d9887992909079ae9a0dab7e5cc87176e4e7",
+              "rows": [
+                [
+                  "unit_shielded_elite",
+                  "unit_shielded_elite",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "unit_shielded_green",
+                  "unit_shielded_green",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "unit_unshielded_elite",
+                  "unit_unshielded_elite",
+                  "melee_infantry",
+                  500
+                ],
+                [
+                  "unit_unshielded_green",
+                  "unit_unshielded_green",
+                  "melee_infantry",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_variants_jrh85q",
+              "size": 133,
+              "sha256": "71dbfd5de452a20f793380708a1e7f95f3332b49830549d58186862ba9b6a61e",
+              "rows": [
+                [
+                  "unit_shielded_elite",
+                  24,
+                  1.5
+                ],
+                [
+                  "unit_shielded_green",
+                  6,
+                  1.5
+                ],
+                [
+                  "unit_unshielded_elite",
+                  24,
+                  1.5
+                ],
+                [
+                  "unit_unshielded_green",
+                  6,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_variants_u7npb9",
+              "size": 153,
+              "sha256": "dfd616594fb62544e67f8517ca4fdd2253e41ed536b3e71b0340916d98ca66a5",
+              "rows": [
+                [
+                  "unit_shielded_elite",
+                  "empire_core"
+                ],
+                [
+                  "unit_shielded_green",
+                  "empire_core"
+                ],
+                [
+                  "unit_unshielded_elite",
+                  "empire_core"
+                ],
+                [
+                  "unit_unshielded_green",
+                  "empire_core"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

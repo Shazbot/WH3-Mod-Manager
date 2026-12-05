@@ -1,0 +1,751 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 40,
+        "successCount": 40,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "units",
+          "variants",
+          "root_porthole",
+          "root_masks_gap",
+          "root_masks_three",
+          "root_mask_only",
+          "root_no_art",
+          "root_vanilla_art",
+          "root_override_art",
+          "root_upper_case",
+          "root_per_variant",
+          "root_keeps_key",
+          "root_mesh_definition",
+          "root_mesh_other_name",
+          "root_mesh_missing",
+          "root_wildcard",
+          "root_wildcard_missing",
+          "root_wildcard_unrelated",
+          "porthole",
+          "masks_gap",
+          "masks_three",
+          "mask_only",
+          "no_art",
+          "vanilla_art",
+          "override_art",
+          "upper_case",
+          "per_variant",
+          "keeps_key",
+          "mesh_definition",
+          "mesh_other_name",
+          "mesh_missing",
+          "wildcard",
+          "wildcard_missing",
+          "wildcard_unrelated",
+          "save_porthole",
+          "save_masks",
+          "save_vanilla",
+          "save_variants",
+          "save_wildcard"
+        ],
+        "nodes": {
+          "keeps_key": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "mask_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "masks_gap": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "masks_three": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "mesh_definition": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "mesh_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "mesh_other_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "override_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "per_variant": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "porthole": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "root_keeps_key": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_mask_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_masks_gap": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_masks_three": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_mesh_definition": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_mesh_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_mesh_other_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_no_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_override_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_per_variant": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_porthole": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_upper_case": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_vanilla_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_wildcard": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_wildcard_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root_wildcard_unrelated": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_masks": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_porthole": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_vanilla": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_variants": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_wildcard": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "upper_case": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "vanilla_art": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "variants": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "wildcard": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "wildcard_missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "wildcard_unrelated": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/art_masks.pack",
+        "change": "added",
+        "size": 351,
+        "sha256": "baf0fbb6d42ce664557e70e35d67252703409f2b629748a935ad6603b1e6fc86",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\art_masks_ab3bm6",
+              "size": 62,
+              "sha256": "f829f35d7515d59ef5a103bfd3d63446a2165be3366a36ee299c961099b7576b",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "art_three_land",
+                  "melee_infantry",
+                  102
+                ]
+              ]
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit.png",
+              "size": 2,
+              "sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+              "text": "\u0003\u0000"
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit_mask1.png",
+              "size": 2,
+              "sha256": "67294d0eff78c6dbf4ae91576d495f81ca8f9967119cff318132f79d41285dfc",
+              "text": "\u0003\u0001"
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit_mask2.png",
+              "size": 2,
+              "sha256": "d4ea3fc5537ce615543ea44f074bff451fb6c9749e9e8692c111f7070b4780c7",
+              "text": "\u0003\u0002"
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit_mask3.png",
+              "size": 2,
+              "sha256": "8655173af1ec080de2dae0c6d0a7a2da5ade8b2cf8117645da18b90aaefd0ee2",
+              "text": "\u0003\u0003"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/art_porthole.pack",
+        "change": "added",
+        "size": 186,
+        "sha256": "0d2e3d436f210588c47cf82babb82270e18f75a454fbde5e3d89149bb4f680e8",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\art_porthole_pk7964",
+              "size": 62,
+              "sha256": "787e67a5cfc696ee759389f0bccb75af056e1daff304a584831994616b866f44",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "art_basic_land",
+                  "melee_infantry",
+                  100
+                ]
+              ]
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit.png",
+              "size": 2,
+              "sha256": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2",
+              "text": "\u0001\u0001"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/art_vanilla_out.pack",
+        "change": "added",
+        "size": 192,
+        "sha256": "e3d2c00df3ea2d7fdc5b379aa48621147587270acc9adbd6264bed05077d1382",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\art_vanilla_out_y9nyvr",
+              "size": 65,
+              "sha256": "c97a639ebefa732b2001fbe44eaf0ce39d5aee7ef6997746aa584904840adc67",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "art_override_land",
+                  "melee_infantry",
+                  106
+                ]
+              ]
+            },
+            {
+              "name": "ui\\units\\minspec_portholes\\my_new_unit.png",
+              "size": 2,
+              "sha256": "4a35ad75f928b2364bae7003666ba0abff28135cb574fb49eeed9e68a1c418e6",
+              "text": "\u0005\u0005"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/art_variants.pack",
+        "change": "added",
+        "size": 265,
+        "sha256": "b8ec8f09f43f4ff45bd64e660bd526a46c6cf74b3b2694ab84107406bf1394c1",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\variants_tables\\art_variants_3nvpbp",
+              "size": 77,
+              "sha256": "83db3e201160a16343094657a93d2933b5871def55f3b882bdbdc03bb179af25",
+              "rows": [
+                [
+                  "wh_main_emp_greatswords_clone",
+                  "",
+                  "wh_main_emp_greatswords_clone"
+                ]
+              ]
+            },
+            {
+              "name": "variantmeshes\\variantmeshdefinitions\\wh_main_emp_greatswords_clone.variantmeshdefinition",
+              "size": 22,
+              "sha256": "7b962df10e3b1737c87a3bd0845610eeb84080c4c04ac0d47dc4c0f6f7c148c5",
+              "text": "greatswords definition"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/art_wildcard.pack",
+        "change": "added",
+        "size": 140,
+        "sha256": "bdad7eb8848aa1f8fdb7189e73a43d002475ff5d8b0b14d1f11e358c8a8d74cd",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\variants_tables\\art_wildcard_dmfa38",
+              "size": 68,
+              "sha256": "3a53881a84ca8574f2aa31aae340caee23a040f4819691a74919cb5b997ea0ef",
+              "rows": [
+                [
+                  "wild_clone",
+                  "variantmeshes\\wh_variantmodels\\emp\\wild",
+                  ""
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

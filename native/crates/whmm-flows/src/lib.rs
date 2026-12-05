@@ -76,6 +76,7 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "referencelookup",
     "reversereferencelookup",
     "packfileoperations",
+    "deepclone",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -100,7 +101,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 impl NodeActions<FlowData> for EngineNodes {
 
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{custom, filters, generate, numeric, packops, reference, sources, tableops, tables, text, writers};
+        use crate::nodes::{custom, deepclone, filters, generate, numeric, packops, reference, sources, tableops, tables, text, writers};
         // A node body that throws is caught by `executeNode`: the node fails with the message (and keeps its taint).
         let throwing = |outcome: Result<NodeResult<FlowData>, String>| outcome.unwrap_or_else(NodeResult::failure);
         Ok(match call.node_type {
@@ -143,6 +144,7 @@ impl NodeActions<FlowData> for EngineNodes {
             "addnewcolumn" => throwing(generate::add_new_column(&mut call)),
             "referencelookup" => reference::reference_lookup(ctx, &mut call),
             "reversereferencelookup" => reference::reverse_reference_lookup(ctx, &mut call),
+            "deepclone" => throwing(deepclone::deep_clone(ctx, &mut call)),
             "packfileoperations" => throwing(packops::pack_file_operations(ctx, &mut call)),
             "getcountercolumn" => throwing(generate::get_counter_column(ctx, &mut call)),
             other => return Err(format!("Node type '{other}' is not implemented by the Rust flow engine")),

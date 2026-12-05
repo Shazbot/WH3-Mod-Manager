@@ -75,6 +75,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(optional)]
     pub mod_load_order: Option<Vec<String>>,
+    /// Deep Clone's reference data as TypeScript computes it.
+    #[serde(default)]
+    #[specta(type = Unknown)]
+    pub deep_clone_references: Json,
     #[serde(default)]
     #[specta(optional)]
     pub deterministic: Option<FlowDeterminismArgs>,
@@ -125,6 +129,7 @@ impl FlowsExecuteGraphArgs {
             schemas: self.schemas,
             default_table_versions: self.default_table_versions,
             mod_load_order: self.mod_load_order,
+            deep_clone_references: self.deep_clone_references,
             deterministic: self.deterministic.map(|spec| DeterminismSpec {
                 now_iso: spec.now_iso,
                 random_seed: spec.random_seed,
@@ -237,11 +242,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"deepclone","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"edittextfile","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("deepclone, onnx"), "{}", error.message);
+        assert!(error.message.ends_with("edittextfile, onnx"), "{}", error.message);
     }
 
     #[tokio::test]

@@ -444,6 +444,7 @@ mod tests {
             hand_built: false,
                 payload: None,
                 raw: None,
+                entry_count: None,
             }),
         })
     }

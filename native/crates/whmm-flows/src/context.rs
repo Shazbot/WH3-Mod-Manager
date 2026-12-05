@@ -53,6 +53,9 @@ pub struct FlowEnvironment {
     /// `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first: the order the game loads the mods
     /// (TypeScript hands it over; the name sort, pinned positions and load order rules are not recomputed here).
     pub mod_load_order: Vec<String>,
+    /// Deep Clone's reference data as TypeScript computed it (`getReferencesForGame`, `getDBFieldsReferencedByForGame`,
+    /// `gameToTablesWithNumericIds`): `{referencedColumnsByTable, reverseReferencesByTable, numericIdFieldByTable}`.
+    pub deep_clone_references: Json,
     /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
     pub vanilla_pack_index_path: Option<String>,
 }

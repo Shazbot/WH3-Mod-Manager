@@ -171,6 +171,8 @@ pub struct PackedTable {
     pub payload: Option<Arc<Vec<u8>>>,
     /// `buffer` of a raw file (`{name, file_size, start_pos: 0, buffer}`, what Pack File Operations hands on): no rows.
     pub raw: Option<Arc<Vec<u8>>>,
+    /// `entryCount` (Deep Clone sets it on the tables it builds).
+    pub entry_count: Option<usize>,
 }
 
 impl PackedTable {
@@ -201,6 +203,7 @@ impl PackedTable {
             hand_built: self.hand_built,
             payload: self.payload.clone(),
             raw: self.raw.clone(),
+            entry_count: self.entry_count,
         }
     }
 
@@ -263,6 +266,7 @@ impl PackedTable {
             hand_built: true,
             payload: None,
             raw: None,
+            entry_count: None,
         };
         blank.with_synthetic_cells(schema, cells)
     }
@@ -396,6 +400,9 @@ impl Serialize for PackedTable {
         if let Some(raw) = &self.raw {
             map.serialize_entry("buffer", &Bytes(raw))?;
         }
+        if let Some(count) = self.entry_count {
+            map.serialize_entry("entryCount", &count)?;
+        }
         if let Some(guid) = &self.guid {
             map.serialize_entry("guid", guid)?;
         }
@@ -442,6 +449,9 @@ pub struct TableEntry {
 pub struct EntryOutput {
     pub file_name: Option<String>,
     pub replaces_source_pack_path: Option<String>,
+    /// `outputPathPrefix` / `outputPathSuffix`: a non-db payload (a generated loc) names its own folder and extension.
+    pub output_path_prefix: Option<String>,
+    pub output_path_suffix: Option<String>,
 }
 
 impl Serialize for TableEntry {
@@ -463,6 +473,12 @@ impl Serialize for TableEntry {
             }
             if let Some(path) = &output.replaces_source_pack_path {
                 map.serialize_entry("replacesSourcePackPath", path)?;
+            }
+            if let Some(prefix) = &output.output_path_prefix {
+                map.serialize_entry("outputPathPrefix", prefix)?;
+            }
+            if let Some(suffix) = &output.output_path_suffix {
+                map.serialize_entry("outputPathSuffix", suffix)?;
             }
         }
         map.end()
@@ -563,6 +579,7 @@ fn blank_table(index: &PackIndexEntry, position: usize) -> PackedTable {
         hand_built: false,
         payload: None,
         raw: None,
+        entry_count: None,
     }
 }
 
@@ -899,13 +916,34 @@ pub fn partial_source(table: &PackedTable, pack: Option<&str>) -> PartialSource 
     }
 }
 
-fn pack_index_file(ctx: &mut FlowContext) -> Option<Arc<VanillaPackIndexFile>> {
+pub(crate) fn pack_index_file(ctx: &mut FlowContext) -> Option<Arc<VanillaPackIndexFile>> {
     if let Some(found) = &ctx.caches.pack_index_file {
         return found.clone();
     }
     let opened = ctx.env.vanilla_pack_index_path.clone().and_then(|path| VanillaPackIndexFile::open_path(std::path::Path::new(&path)).ok().map(Arc::new));
     ctx.caches.pack_index_file = Some(opened.clone());
     opened
+}
+
+/// `collectVanillaFilesUnderPrefix`: `(normalised path, winning pack)` in rank order, from the F2b index file when TypeScript
+/// handed one over, else from the vanilla packs themselves.
+pub(crate) fn vanilla_files_under_prefix(ctx: &mut FlowContext, prefix: &str) -> Vec<(String, String)> {
+    if let Some(index) = pack_index_file(ctx) {
+        return whmm_core::vanilla_pack_index::query::files_under_prefix(&index, prefix)
+            .into_iter()
+            .map(|(name, pack)| (String::from_utf16_lossy(&name), pack.to_string()))
+            .collect();
+    }
+    let Some(index) = vanilla_index(ctx) else { return Vec::new() };
+    let normalized = normalize_vanilla_path(prefix);
+    let mut found: Vec<(String, String)> = index
+        .winner_by_path
+        .iter()
+        .filter(|(path, _)| path.starts_with(&normalized))
+        .map(|(path, id)| (path.clone(), index.pack_names[*id].clone()))
+        .collect();
+    found.sort_by(|a, b| cmp_utf16(&a.0, &b.0));
+    found
 }
 
 fn vanilla_index(ctx: &mut FlowContext) -> Option<Arc<VanillaIndex>> {
@@ -1267,6 +1305,7 @@ mod tests {
                 hand_built: false,
                 payload: None,
                 raw: None,
+                entry_count: None,
             }),
         })
     }

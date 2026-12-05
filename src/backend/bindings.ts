@@ -1261,6 +1261,8 @@ export type FlowsExecuteGraphArgs = {
 	defaultTableVersions?: unknown,
 	/**  `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first. */
 	modLoadOrder?: string[] | null,
+	/**  Deep Clone's reference data as TypeScript computes it. */
+	deepCloneReferences?: unknown,
 	deterministic?: FlowDeterminismArgs | null,
 	/**
 	 *  One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,

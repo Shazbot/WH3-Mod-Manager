@@ -4,6 +4,7 @@ use crate::json::{Json, JsonObject};
 
 pub mod sources;
 pub mod custom;
+pub mod deepclone;
 pub mod filters;
 pub mod generate;
 pub mod numeric;

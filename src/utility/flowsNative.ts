@@ -8,17 +8,30 @@ import type { Commands } from "../backend/client";
 import type { FlowsExecuteGraphArgs } from "../backend/bindings";
 import { getNativeBinding } from "../native/loader";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
-import { DBNameToDBVersions } from "../schema";
+import {
+  DBNameToDBVersions,
+  gameToTablesWithNumericIds,
+  getDBFieldsReferencedByForGame,
+  getReferencesForGame,
+} from "../schema";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
 export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes">;
 
 /** The cache files the Rust engine reads, as TS ensured them (`undefined`: none, Rust reads the packs). */
+export interface DeepCloneReferences {
+  referencedColumnsByTable: Record<string, string[]>;
+  reverseReferencesByTable: Record<string, Record<string, string[][]>>;
+  numericIdFieldByTable: Record<string, string>;
+}
+
 export interface VanillaCaches {
   dbCachePath?: string;
   packIndexPath?: string;
   /** `getDefaultTableVersions()`, for the nodes that pick a schema version (Generate Rows). */
   defaultTableVersions?: Record<string, number>;
+  /** Deep Clone's reference data (`getReferencesForGame` and friends), for a graph with a Deep Clone node. */
+  deepCloneReferences?: DeepCloneReferences;
 }
 
 /**
@@ -30,6 +43,7 @@ export const flowsNative: {
   commands: () => FlowsCommands | undefined;
   ensureVanillaCaches: () => Promise<VanillaCaches>;
   defaultTableVersions: () => Promise<Record<string, number> | undefined>;
+  deepCloneReferences: () => Promise<DeepCloneReferences>;
   discardCorruptCache: (reason: string) => Promise<void>;
   openSavedFile: (open: SavedFileOpen) => Promise<void>;
 } = {
@@ -46,6 +60,15 @@ export const flowsNative: {
     };
   },
   defaultTableVersions: async () => (await import("../packsDataLoader")).getDefaultTableVersions(),
+  // What `executeDeepCloneNode` hands the engine: the reference graph is built lazily and cached per process in schema.ts.
+  deepCloneReferences: async () => {
+    const game = appData.currentGame;
+    return {
+      referencedColumnsByTable: await getReferencesForGame(game),
+      reverseReferencesByTable: await getDBFieldsReferencedByForGame(game),
+      numericIdFieldByTable: gameToTablesWithNumericIds[game] || {},
+    };
+  },
   discardCorruptCache: async (reason) => {
     const dbCache = await import("../vanillaDbCache/store");
     await dbCache.discardVanillaDbCacheAfterNativeCorruption(reason);
@@ -127,6 +150,7 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "referencelookup",
   "reversereferencelookup",
   "packfileoperations",
+  "deepclone",
 ]);
 
 /**
@@ -140,12 +164,16 @@ export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
   "deduplicate",
   "referencelookup",
   "reversereferencelookup",
+  "deepclone",
 ]);
 
 export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
 
 /** The covered node types that choose a table's schema version by the game's default versions. */
+export const graphClones = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => node.type === "deepclone");
+
 export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generaterows", "generaterowsschema"]);
 
 export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
@@ -205,6 +233,7 @@ export const buildManualGraphArgs = (
     modLoadOrder: modLoadOrderPaths(appData.enabledMods),
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
     ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
+    ...(caches.deepCloneReferences ? { deepCloneReferences: caches.deepCloneReferences } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
     runs: [
@@ -266,6 +295,7 @@ export const executeManualGraphNatively = async (
   }
   const caches: VanillaCaches = graphReadsTables(request) ? await flowsNative.ensureVanillaCaches() : {};
   if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
+  if (graphClones(request)) caches.deepCloneReferences = await flowsNative.deepCloneReferences();
   const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());
   // Rust found a corrupt block: run TS's discard, so the next run behaves as it would have on TS.
   if (response.vanillaDbCacheCorrupt)

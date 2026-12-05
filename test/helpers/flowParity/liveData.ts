@@ -206,6 +206,9 @@ export const runRustLive = async (
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
   const defaultTableVersions = await flowsNative.defaultTableVersions();
+  const deepCloneReferences = graph.nodes.some((graphNode) => graphNode.type === "deepclone")
+    ? await flowsNative.deepCloneReferences()
+    : undefined;
   const all = [...environment.modPacks, ...(environment.dataModPacks ?? [])];
   const buildRequest = (gamePath: string, nodeDataIds: string[]): RustExecuteGraphRequest => {
     // A scratch copy of the game folder takes its data folder and the packs inside it with it, so a save that would
@@ -234,6 +237,7 @@ export const runRustLive = async (
       includeNodeData: true,
       nodeDataIds,
       ...(defaultTableVersions ? { defaultTableVersions } : {}),
+      ...(deepCloneReferences ? { deepCloneReferences } : {}),
       ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
       ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
       runs: [

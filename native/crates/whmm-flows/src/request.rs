@@ -72,6 +72,9 @@ pub struct ExecuteGraphRequest {
     /// with it); absent: the order of `appData.enabledMods`.
     #[serde(default)]
     pub mod_load_order: Option<Vec<String>>,
+    /// Deep Clone's reference data (see `FlowEnvironment::deep_clone_references`).
+    #[serde(default)]
+    pub deep_clone_references: Json,
     /// The pinned clock and random stream (tests); the real clock and a clock-seeded stream when absent.
     #[serde(default)]
     pub deterministic: Option<DeterminismSpec>,
@@ -231,6 +234,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         schemas: request.schemas,
         default_table_versions: request.default_table_versions,
         mod_load_order,
+        deep_clone_references: request.deep_clone_references,
         vanilla_db_cache_path: request.vanilla_db_cache_path,
         vanilla_pack_index_path: request.vanilla_pack_index_path,
     });
@@ -329,13 +333,13 @@ mod tests {
     #[test]
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
-            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"deepclone","data":{{}}}},{{"id":"c","type":"deepclone","data":{{}}}}],"connections":[]}},
+            r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"onnx","data":{{}}}},{{"id":"c","type":"onnx","data":{{}}}}],"connections":[]}},
             {{"nodes":[{{"id":"d","type":"nativepatch","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deepclone".into(), "nativepatch".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["nativepatch".into(), "onnx".into(), "probe".into()]));
         // A type the caller declares covered is let through.
-        let error = execute_request(request(&runs, ""), &["probe", "deepclone"], &mut Probe::default(), &|| false).unwrap_err();
+        let error = execute_request(request(&runs, ""), &["probe", "onnx"], &mut Probe::default(), &|| false).unwrap_err();
         assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["nativepatch".into()]));
     }
 

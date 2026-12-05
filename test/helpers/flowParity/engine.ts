@@ -140,6 +140,11 @@ export const runFlowEngine = async (
     } else {
       const commands = options.rustCommands ?? defaultRustFlowCommands;
       const defaultTableVersions = await flowsNative.defaultTableVersions();
+      const deepCloneReferences = input.runs.some((run) =>
+        run.nodes.some((graphNode) => graphNode.type === "deepclone"),
+      )
+        ? await flowsNative.deepCloneReferences()
+        : undefined;
       const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
       const request: RustExecuteGraphRequest = {
         context: input.context,
@@ -164,6 +169,7 @@ export const runFlowEngine = async (
           ),
         ),
         ...(defaultTableVersions ? { defaultTableVersions } : {}),
+        ...(deepCloneReferences ? { deepCloneReferences } : {}),
         deterministic: determinism,
         utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
         runs: input.runs.map((run, runIndex) => ({

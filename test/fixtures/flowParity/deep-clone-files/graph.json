@@ -1,0 +1,1573 @@
+{
+  "description": "Deep Clone copying key-addressed art: a porthole and its masks (a gap ends the numbered masks, a mask without a porthole, three masks past the two the schema lists), a unit with no art, art that only a vanilla pack holds, art a mod overrides, an upper-case key (the vanilla index is lower case), a copy per variant, a row that keeps its key, variant mesh definitions (a file named after another column, none present) and wildcard folders (several files, a missing folder, a folder not holding the key). The copies are saved verbatim by Save Changes under their new names.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "art_mod.pack"
+    ],
+    "dataPacks": [
+      "db.pack"
+    ],
+    "schemas": {
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "ui/units/minspec_portholes/%.png;ui/units/minspec_portholes/%_mask1.png;ui/units/minspec_portholes/%_mask2.png"
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ],
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ],
+          "localised_fields": [
+            {
+              "name": "onscreen_name",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ],
+          "localised_key_order": [
+            0
+          ]
+        }
+      ],
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "shield",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "man_entity",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_stats_land_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_stats_land_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "attack",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_castes_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "units_to_groupings_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "grouping",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_permissions_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "faction",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_unit_ownership_content_pack_junctions_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "content_pack",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "land_units_to_abilities_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "building_units_allowed_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "building",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "variants_tables": [
+        {
+          "version": 6,
+          "fields": [
+            {
+              "name": "variant_name",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tech_folder",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "%/*"
+            },
+            {
+              "name": "variant_filename",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "variantmeshes/variantmeshdefinitions/%.variantmeshdefinition"
+            }
+          ]
+        }
+      ]
+    },
+    "vanillaPackNames": [
+      "db.pack"
+    ],
+    "moddersPrefix": "app_"
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "art_mod.pack"
+          }
+        },
+        {
+          "id": "units",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "units",
+            "type": "tableselectiondropdown",
+            "selectedTable": "main_units_tables"
+          }
+        },
+        {
+          "id": "variants",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "variants",
+            "type": "tableselectiondropdown",
+            "selectedTable": "variants_tables"
+          }
+        },
+        {
+          "id": "root_porthole",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_porthole",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_basic",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "porthole",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "porthole",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_masks_gap",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_masks_gap",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_gap",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "masks_gap",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "masks_gap",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_masks_three",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_masks_three",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_three",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "masks_three",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "masks_three",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_mask_only",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_mask_only",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_mask_only",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mask_only",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mask_only",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_no_art",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_no_art",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_none",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_art",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_art",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_vanilla_art",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_vanilla_art",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_vanilla",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vanilla_art",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "vanilla_art",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_override_art",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_override_art",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_override",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "override_art",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "override_art",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_upper_case",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_upper_case",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "Art_Upper",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "upper_case",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "upper_case",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_per_variant",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_per_variant",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_three",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "per_variant",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "per_variant",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "u{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_keeps_key",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_keeps_key",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "art_basic",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "keeps_key",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "keeps_key",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "art_basic",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_mesh_definition",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_mesh_definition",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "xyxyxy",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mesh_definition",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mesh_definition",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_mesh_other_name",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_mesh_other_name",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "wh_main_emp_greatswords",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mesh_other_name",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mesh_other_name",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_mesh_missing",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_mesh_missing",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "nofile",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mesh_missing",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "mesh_missing",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_wildcard",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_wildcard",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "wild",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wildcard",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "wildcard",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_wildcard_missing",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_wildcard_missing",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "wild_missing",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wildcard_missing",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "wildcard_missing",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "root_wildcard_unrelated",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root_wildcard_unrelated",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "variant_name",
+                "value": "wild_unrelated",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wildcard_unrelated",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "wildcard_unrelated",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "variants_tables",
+              "keyColumn": "variant_name",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "{selfOriginal}_clone",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "save_porthole",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_porthole",
+            "type": "savechanges",
+            "packName": "art_porthole",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_masks",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_masks",
+            "type": "savechanges",
+            "packName": "art_masks",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_vanilla",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_vanilla",
+            "type": "savechanges",
+            "packName": "art_vanilla_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_variants",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_variants",
+            "type": "savechanges",
+            "packName": "art_variants",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_wildcard",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_wildcard",
+            "type": "savechanges",
+            "packName": "art_wildcard",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->units:",
+          "sourceId": "packs",
+          "targetId": "units"
+        },
+        {
+          "id": "packs:->variants:",
+          "sourceId": "packs",
+          "targetId": "variants"
+        },
+        {
+          "id": "units:->root_porthole:",
+          "sourceId": "units",
+          "targetId": "root_porthole"
+        },
+        {
+          "id": "root_porthole:->porthole:",
+          "sourceId": "root_porthole",
+          "targetId": "porthole"
+        },
+        {
+          "id": "units:->root_masks_gap:",
+          "sourceId": "units",
+          "targetId": "root_masks_gap"
+        },
+        {
+          "id": "root_masks_gap:->masks_gap:",
+          "sourceId": "root_masks_gap",
+          "targetId": "masks_gap"
+        },
+        {
+          "id": "units:->root_masks_three:",
+          "sourceId": "units",
+          "targetId": "root_masks_three"
+        },
+        {
+          "id": "root_masks_three:->masks_three:",
+          "sourceId": "root_masks_three",
+          "targetId": "masks_three"
+        },
+        {
+          "id": "units:->root_mask_only:",
+          "sourceId": "units",
+          "targetId": "root_mask_only"
+        },
+        {
+          "id": "root_mask_only:->mask_only:",
+          "sourceId": "root_mask_only",
+          "targetId": "mask_only"
+        },
+        {
+          "id": "units:->root_no_art:",
+          "sourceId": "units",
+          "targetId": "root_no_art"
+        },
+        {
+          "id": "root_no_art:->no_art:",
+          "sourceId": "root_no_art",
+          "targetId": "no_art"
+        },
+        {
+          "id": "units:->root_vanilla_art:",
+          "sourceId": "units",
+          "targetId": "root_vanilla_art"
+        },
+        {
+          "id": "root_vanilla_art:->vanilla_art:",
+          "sourceId": "root_vanilla_art",
+          "targetId": "vanilla_art"
+        },
+        {
+          "id": "units:->root_override_art:",
+          "sourceId": "units",
+          "targetId": "root_override_art"
+        },
+        {
+          "id": "root_override_art:->override_art:",
+          "sourceId": "root_override_art",
+          "targetId": "override_art"
+        },
+        {
+          "id": "units:->root_upper_case:",
+          "sourceId": "units",
+          "targetId": "root_upper_case"
+        },
+        {
+          "id": "root_upper_case:->upper_case:",
+          "sourceId": "root_upper_case",
+          "targetId": "upper_case"
+        },
+        {
+          "id": "units:->root_per_variant:",
+          "sourceId": "units",
+          "targetId": "root_per_variant"
+        },
+        {
+          "id": "root_per_variant:->per_variant:",
+          "sourceId": "root_per_variant",
+          "targetId": "per_variant"
+        },
+        {
+          "id": "units:->root_keeps_key:",
+          "sourceId": "units",
+          "targetId": "root_keeps_key"
+        },
+        {
+          "id": "root_keeps_key:->keeps_key:",
+          "sourceId": "root_keeps_key",
+          "targetId": "keeps_key"
+        },
+        {
+          "id": "variants:->root_mesh_definition:",
+          "sourceId": "variants",
+          "targetId": "root_mesh_definition"
+        },
+        {
+          "id": "root_mesh_definition:->mesh_definition:",
+          "sourceId": "root_mesh_definition",
+          "targetId": "mesh_definition"
+        },
+        {
+          "id": "variants:->root_mesh_other_name:",
+          "sourceId": "variants",
+          "targetId": "root_mesh_other_name"
+        },
+        {
+          "id": "root_mesh_other_name:->mesh_other_name:",
+          "sourceId": "root_mesh_other_name",
+          "targetId": "mesh_other_name"
+        },
+        {
+          "id": "variants:->root_mesh_missing:",
+          "sourceId": "variants",
+          "targetId": "root_mesh_missing"
+        },
+        {
+          "id": "root_mesh_missing:->mesh_missing:",
+          "sourceId": "root_mesh_missing",
+          "targetId": "mesh_missing"
+        },
+        {
+          "id": "variants:->root_wildcard:",
+          "sourceId": "variants",
+          "targetId": "root_wildcard"
+        },
+        {
+          "id": "root_wildcard:->wildcard:",
+          "sourceId": "root_wildcard",
+          "targetId": "wildcard"
+        },
+        {
+          "id": "variants:->root_wildcard_missing:",
+          "sourceId": "variants",
+          "targetId": "root_wildcard_missing"
+        },
+        {
+          "id": "root_wildcard_missing:->wildcard_missing:",
+          "sourceId": "root_wildcard_missing",
+          "targetId": "wildcard_missing"
+        },
+        {
+          "id": "variants:->root_wildcard_unrelated:",
+          "sourceId": "variants",
+          "targetId": "root_wildcard_unrelated"
+        },
+        {
+          "id": "root_wildcard_unrelated:->wildcard_unrelated:",
+          "sourceId": "root_wildcard_unrelated",
+          "targetId": "wildcard_unrelated"
+        },
+        {
+          "id": "porthole:->save_porthole:",
+          "sourceId": "porthole",
+          "targetId": "save_porthole"
+        },
+        {
+          "id": "masks_three:->save_masks:",
+          "sourceId": "masks_three",
+          "targetId": "save_masks"
+        },
+        {
+          "id": "override_art:->save_vanilla:",
+          "sourceId": "override_art",
+          "targetId": "save_vanilla"
+        },
+        {
+          "id": "mesh_other_name:->save_variants:",
+          "sourceId": "mesh_other_name",
+          "targetId": "save_variants"
+        },
+        {
+          "id": "wildcard:->save_wildcard:",
+          "sourceId": "wildcard",
+          "targetId": "save_wildcard"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "deepclone",
+      "packedfiles",
+      "tableselectiondropdown",
+      "filter",
+      "savechanges"
+    ],
+    "rules": [
+      "E1"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

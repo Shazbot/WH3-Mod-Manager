@@ -1,0 +1,407 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 16,
+        "successCount": 15,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "units_pack",
+          "cut_pack",
+          "bad_pack",
+          "units",
+          "cut_units",
+          "bad_units",
+          "root",
+          "cut_root",
+          "bad_root",
+          "with_loc",
+          "variants_loc",
+          "without_loc",
+          "cut_loc",
+          "bad_loc",
+          "save_loc",
+          "save_cut"
+        ],
+        "nodes": {
+          "bad_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "text\\db\\bad.loc",
+                    "pack": "<TMP>\\mods\\bad_mod.pack",
+                    "reason": "Invalid LOC UTF-16 marker"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "text\\db\\bad.loc",
+                    "pack": "<TMP>\\mods\\bad_mod.pack",
+                    "reason": "Invalid LOC UTF-16 marker"
+                  }
+                ]
+              }
+            }
+          },
+          "bad_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "bad_units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "cut_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "text\\db\\cut.loc",
+                    "pack": "<TMP>\\mods\\cut_mod.pack",
+                    "reason": "Truncated StringU16 data at 16: need 74 bytes, have 14"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "text\\db\\cut.loc",
+                    "pack": "<TMP>\\mods\\cut_mod.pack",
+                    "reason": "Truncated StringU16 data at 16: need 74 bytes, have 14"
+                  }
+                ]
+              }
+            }
+          },
+          "cut_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "cut_root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "cut_units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_cut": {
+            "success": false,
+            "error": "Cannot save from Save Changes: it is derived from partial table 'text\\db\\cut.loc' from <TMP>\\mods\\cut_mod.pack: Truncated StringU16 data at 16: need 74 bytes, have 14",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "text\\db\\cut.loc",
+                    "pack": "<TMP>\\mods\\cut_mod.pack",
+                    "reason": "Truncated StringU16 data at 16: need 74 bytes, have 14"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "text\\db\\cut.loc",
+                    "pack": "<TMP>\\mods\\cut_mod.pack",
+                    "reason": "Truncated StringU16 data at 16: need 74 bytes, have 14"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          },
+          "save_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "units_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "variants_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "with_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "without_loc": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/dc_loc.pack",
+        "change": "added",
+        "size": 1339,
+        "sha256": "c8b6c1bfad0d2bda2f311a407b2e616c77cb2bfda44d1609b368a7bec9eb62c5",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\building_units_allowed_tables\\dc_loc_o7frfa",
+              "size": 47,
+              "sha256": "bb5920b578e6e5bbf61dc6c8c6e0296bf2dd071cddf868751cbc4cdad57bc602",
+              "rows": [
+                [
+                  "23265",
+                  "my_new_unit",
+                  "emp_barracks"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\dc_loc_b306p6",
+              "size": 42,
+              "sha256": "c532eb3b82fe074fc89835d06eaadee94b206ef788358f4f5120c5b54c46921c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "0",
+                  "my_new_unit"
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_to_abilities_tables\\dc_loc_eulzkd",
+              "size": 40,
+              "sha256": "0ee63602d5a87975540c7891613461f5affaf80870988decb6104fd4f34e26ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "wall_defence"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_loc_bb6avl",
+              "size": 56,
+              "sha256": "77f37ef763959696d9182e939f80d4c4dc8635258dbf4fd3197b00ba883db1fe",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "my_new_unit",
+                  "my_new_unit",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_castes_tables\\dc_loc_d8f22w",
+              "size": 42,
+              "sha256": "fb74a581a42bd83aaf1075b1da8da068cb831f860bcf7fb3221abf768ca0e9ef",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "Melee Infantry"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_permissions_tables\\dc_loc_fy1eii",
+              "size": 70,
+              "sha256": "eadb71b9400a5e0cbc7e5723f5294eb9c192e07be53fc0501f82375df2f8827c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "emp_empire"
+                ],
+                [
+                  "my_new_unit",
+                  "emp_secessionists"
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_loc_k6p90a",
+              "size": 34,
+              "sha256": "d6d9708b02cecc2f161df9a85d95e6b459deacf8d4056a2cb6bcad80c6bf9369",
+              "rows": [
+                [
+                  "my_new_unit",
+                  12,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_loc_zvni98",
+              "size": 39,
+              "sha256": "e3d94d519ffdf73d68e2a5571c138a039506b68a1a28db4783738f4b7451b4ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "empire_core"
+                ]
+              ]
+            },
+            {
+              "name": "text\\db\\dc_loc_b5oyxu.loc",
+              "size": 545,
+              "sha256": "005201b39585097cbdf7262e77dc1c21827b6cfd3c7cf7436e6222d8aa5c0960",
+              "rows": [
+                [
+                  "main_units_onscreen_name_my_new_unit",
+                  "Vanilla spearmen",
+                  0
+                ],
+                [
+                  "land_units_onscreen_name_my_new_unit",
+                  "Mod land",
+                  0
+                ],
+                [
+                  "unit_stats_land_onscreen_name_my_new_unit",
+                  "Vanilla stats",
+                  0
+                ],
+                [
+                  "unit_castes_onscreen_name_my_new_unit",
+                  "Mod caste",
+                  0
+                ],
+                [
+                  "unit_castes_tooltip_text_my_new_unit",
+                  "Vanilla caste tooltip",
+                  0
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

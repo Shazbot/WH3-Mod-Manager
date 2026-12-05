@@ -33,6 +33,13 @@ import {
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
+// The global setup mocks packsDataLoader without `getLocsTrie`, which Deep Clone reads the locs of a pack with: the real one
+// is used here (the vanilla loc lookup stays the mock's empty one, so the node reads the locale pack itself).
+vi.mock("../src/packsDataLoader", async () => ({
+  getDefaultTableVersions: vi.fn(() => ({})),
+  getVanillaLocLookup: vi.fn(async () => ({})),
+  getLocsTrie: (await vi.importActual<typeof import("../src/packsDataLoader")>("../src/packsDataLoader")).getLocsTrie,
+}));
 vi.mock("../src/vanillaPackIndex/store", async () => ({
   ...(await vi.importActual<typeof import("../src/vanillaPackIndex/store")>("../src/vanillaPackIndex/store")),
   getVanillaPackIndex: async () =>
@@ -62,6 +69,12 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "alias-later-mod",
   "alias-same-mod-later-flow",
   "custom-tables-and-tsv",
+  "deep-clone",
+  "deep-clone-core",
+  "deep-clone-files",
+  "deep-clone-localization",
+  "deep-clone-no-prefix",
+  "deep-clone-plan",
   "edit-loc-extras",
   "edit-loc-remove-combine",
   "exec-branch-pruning",
@@ -78,8 +91,8 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "merge-alias-downstream",
   "numeric-adjustment",
   "pack-file-operations",
-  "pack-file-operations-replacement-saves",
   "pack-file-operations-hazards",
+  "pack-file-operations-replacement-saves",
   "prepare-flow-options",
   "reference-lookups",
   "reference-lookups-base-in-sources",

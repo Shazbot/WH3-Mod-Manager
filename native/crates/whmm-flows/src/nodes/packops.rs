@@ -282,7 +282,7 @@ fn pack_priority(ctx: &FlowContext) -> HashMap<String, usize> {
     ranks
 }
 
-fn raw_entry(name: &str, source_name: &str, source_path: &str, bytes: Arc<Vec<u8>>, replaces: Option<String>) -> Arc<TableEntry> {
+pub(crate) fn raw_entry(name: &str, source_name: &str, source_path: &str, bytes: Arc<Vec<u8>>, replaces: Option<String>) -> Arc<TableEntry> {
     let table = PackedTable {
         name: name.to_string(),
         file_size: bytes.len() as u32,
@@ -299,6 +299,7 @@ fn raw_entry(name: &str, source_name: &str, source_path: &str, bytes: Arc<Vec<u8
         hand_built: true,
         payload: None,
         raw: Some(bytes),
+        entry_count: None,
     };
     Arc::new(TableEntry {
         name: name.to_string(),
@@ -307,7 +308,7 @@ fn raw_entry(name: &str, source_name: &str, source_path: &str, bytes: Arc<Vec<u8
         source_path: source_path.to_string(),
         table: Arc::new(table),
         adjusted: None,
-        output: Some(EntryOutput { file_name: Some(name.to_string()), replaces_source_pack_path: replaces }),
+        output: Some(EntryOutput { file_name: Some(name.to_string()), replaces_source_pack_path: replaces, ..EntryOutput::default() }),
     })
 }
 
@@ -359,6 +360,8 @@ pub fn pack_file_operations(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowD
                     output: Some(EntryOutput {
                         file_name: Some(entry.target.clone()),
                         replaces_source_pack_path: source.output.as_ref().and_then(|output| output.replaces_source_pack_path.clone()),
+                        output_path_prefix: source.output.as_ref().and_then(|output| output.output_path_prefix.clone()),
+                        output_path_suffix: source.output.as_ref().and_then(|output| output.output_path_suffix.clone()),
                     }),
                 }));
             }

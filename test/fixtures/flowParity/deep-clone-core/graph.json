@@ -1,0 +1,2987 @@
+{
+  "description": "Deep Clone over the units of the deepClone tests: the selected closure and an unselected caste, a keyless reverse hop, two variant axes with formula overrides, {selfOriginal} and {original} templates, the modders prefix (once, added, missing), a collision, auto-follow (permissions, a composite-key junction, a numeric id, the ignored ownership junction, rows that would override the original), an unchecked reverse hop, a deeper root, override formulas (integer rounding, floats, plain numbers, an unresolved option, a bad formula, a missing column, a table outside the plan), template overrides, `$` in a key, range axes (counting from 1, descending, empty start, cannot count, times a list, runaway, the variant limit), a node template, a `db\\` root name, and the errors (no plan, an empty plan, no tables).",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "units_mod.pack"
+    ],
+    "schemas": {
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "ui/units/minspec_portholes/%.png;ui/units/minspec_portholes/%_mask1.png;ui/units/minspec_portholes/%_mask2.png"
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ],
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ],
+          "localised_fields": [
+            {
+              "name": "onscreen_name",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ],
+          "localised_key_order": [
+            0
+          ]
+        }
+      ],
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "shield",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "man_entity",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_stats_land_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_stats_land_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "attack",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_castes_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "units_to_groupings_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "grouping",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_permissions_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "faction",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_unit_ownership_content_pack_junctions_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "content_pack",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "land_units_to_abilities_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "building_units_allowed_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "main_units_tables",
+                "unit"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "building",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "variants_tables": [
+        {
+          "version": 6,
+          "fields": [
+            {
+              "name": "variant_name",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tech_folder",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "%/*"
+            },
+            {
+              "name": "variant_filename",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": true,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {},
+              "filename_relative_path": "variantmeshes/variantmeshdefinitions/%.variantmeshdefinition"
+            }
+          ]
+        }
+      ]
+    },
+    "moddersPrefix": "app_"
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "units_mod.pack"
+          }
+        },
+        {
+          "id": "units",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "units",
+            "type": "tableselectiondropdown",
+            "selectedTable": "main_units_tables"
+          }
+        },
+        {
+          "id": "root",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "root",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "emp_spearmen",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "nothing",
+          "type": "filter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "nothing",
+            "type": "filter",
+            "filters": [
+              {
+                "column": "unit",
+                "value": "no_such_unit",
+                "operator": "AND",
+                "not": false,
+                "matchMode": "full"
+              }
+            ]
+          }
+        },
+        {
+          "id": "closure",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "closure",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "caste",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "caste",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "variants",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "variants",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "quality",
+                "values": [
+                  {
+                    "id": "q1",
+                    "suffix": "_elite",
+                    "overrides": [
+                      {
+                        "table": "unit_stats_land_tables",
+                        "column": "attack",
+                        "value": "x*2"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "q2",
+                    "suffix": "_green",
+                    "overrides": [
+                      {
+                        "table": "unit_stats_land_tables",
+                        "column": "attack",
+                        "value": "x/2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "self_original",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "self_original",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "{selfOriginal}_copy",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "original_template",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "original_template",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "{original}_x",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "prefix_once",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "prefix_once",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "pj_unit",
+            "useModdersPrefix": true,
+            "moddersPrefix": "pj_",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "prefix_added",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "prefix_added",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "unit",
+            "useModdersPrefix": true,
+            "moddersPrefix": "pj_",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "no_prefix_set",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_prefix_set",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": true,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "collision",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "collision",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "other_unit",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "follow",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "follow",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": true
+          }
+        },
+        {
+          "id": "follow_variants",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "follow_variants",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "u{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": true
+          }
+        },
+        {
+          "id": "follow_unchecked",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "follow_unchecked",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                },
+                {
+                  "table": "unit_permissions_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": false,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": true
+          }
+        },
+        {
+          "id": "follow_deep",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "follow_deep",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "land_units_tables",
+              "keyColumn": "key",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "land{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": true
+          }
+        },
+        {
+          "id": "overrides",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "overrides",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [
+              {
+                "table": "main_units_tables",
+                "column": "cost",
+                "value": "x*2"
+              },
+              {
+                "table": "main_units_tables",
+                "column": "caste",
+                "value": "x"
+              },
+              {
+                "table": "unit_stats_land_tables",
+                "column": "attack",
+                "value": "x*1.5"
+              },
+              {
+                "table": "unit_stats_land_tables",
+                "column": "speed",
+                "value": "x/3"
+              },
+              {
+                "table": "land_units_tables",
+                "column": "shield",
+                "value": "5"
+              },
+              {
+                "table": "main_units_tables",
+                "column": "cost",
+                "value": "{{unresolved}}"
+              },
+              {
+                "table": "main_units_tables",
+                "column": "cost",
+                "value": "x +"
+              },
+              {
+                "table": "main_units_tables",
+                "column": "missing_column",
+                "value": "1"
+              },
+              {
+                "table": "not_in_plan_tables",
+                "column": "cost",
+                "value": "1"
+              },
+              {
+                "table": "main_units_tables",
+                "column": "cost",
+                "value": "{original}"
+              }
+            ],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "override_templates",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "override_templates",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "t{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [
+              {
+                "table": "land_units_tables",
+                "column": "shield",
+                "value": "{selfOriginal}-{original}-{variant}"
+              },
+              {
+                "table": "land_units_tables",
+                "column": "shield",
+                "value": ""
+              }
+            ],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "dollar_names",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "dollar_names",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "a$&b$$c$'{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeStart": "1",
+                "rangeEnd": "3",
+                "rangeOverrides": [
+                  {
+                    "table": "main_units_tables",
+                    "column": "cost",
+                    "value": "{n}00"
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_steps",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_steps",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeStart": "5",
+                "rangeEnd": "1",
+                "rangeStep": "-2",
+                "rangeSuffix": "_v{n}"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_default_start",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_default_start",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "2"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_empty_start",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_empty_start",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeStart": "",
+                "rangeEnd": "2",
+                "rangeStep": ""
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_cannot_count",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_cannot_count",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeStart": "3",
+                "rangeEnd": "1"
+              },
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "x"
+              },
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "3",
+                "rangeStep": "0"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_times_list",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_times_list",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "2"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "range_runaway",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "range_runaway",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "5000"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "variant_limit",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "variant_limit",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "n{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "50"
+              },
+              {
+                "id": "range",
+                "kind": "range",
+                "values": [],
+                "rangeEnd": "50"
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "template_without_variant",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "template_without_variant",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "same",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "node_template",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "node_template",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [],
+                  "nameTemplate": "{selfOriginal}_L{variant}"
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "db_prefixed_root",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "db_prefixed_root",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "db\\main_units_tables\\data__",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": []
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "numeric_ids",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "numeric_ids",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "ids{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [
+              {
+                "id": "shield",
+                "values": [
+                  {
+                    "id": "s1",
+                    "suffix": "_shielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "suffix": "_unshielded",
+                    "overrides": [
+                      {
+                        "table": "land_units_tables",
+                        "column": "shield",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "quality",
+                "values": [
+                  {
+                    "id": "q1",
+                    "suffix": "_elite",
+                    "overrides": [
+                      {
+                        "table": "unit_stats_land_tables",
+                        "column": "attack",
+                        "value": "x*2"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "q2",
+                    "suffix": "_green",
+                    "overrides": [
+                      {
+                        "table": "unit_stats_land_tables",
+                        "column": "attack",
+                        "value": "x/2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": true
+          }
+        },
+        {
+          "id": "no_tree",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_tree",
+            "type": "deepclone"
+          }
+        },
+        {
+          "id": "empty_tree",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "empty_tree",
+            "type": "deepclone",
+            "cloneTree": {}
+          }
+        },
+        {
+          "id": "no_config_fields",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_config_fields",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "empty_input",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "empty_input",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "wrong_input",
+          "type": "deepclone",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "wrong_input",
+            "type": "deepclone",
+            "cloneTree": {
+              "table": "main_units_tables",
+              "keyColumn": "unit",
+              "linkColumn": "",
+              "direction": "forward",
+              "selected": true,
+              "children": [
+                {
+                  "table": "land_units_tables",
+                  "keyColumn": "key",
+                  "linkColumn": "land_unit",
+                  "direction": "forward",
+                  "selected": true,
+                  "children": [
+                    {
+                      "table": "unit_stats_land_tables",
+                      "keyColumn": "key",
+                      "linkColumn": "man_entity",
+                      "direction": "forward",
+                      "selected": true,
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "table": "unit_castes_tables",
+                  "keyColumn": "caste",
+                  "linkColumn": "caste",
+                  "direction": "forward",
+                  "selected": false,
+                  "children": []
+                },
+                {
+                  "table": "units_to_groupings_tables",
+                  "keyColumn": "",
+                  "linkColumn": "unit",
+                  "direction": "reverse",
+                  "selected": true,
+                  "children": []
+                }
+              ]
+            },
+            "nameTemplate": "my_new_unit{variant}",
+            "useModdersPrefix": false,
+            "moddersPrefix": "",
+            "variantAxes": [],
+            "columnOverrides": [],
+            "generateLoc": false,
+            "autoFollowReferences": false
+          }
+        },
+        {
+          "id": "save_closure",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_closure",
+            "type": "savechanges",
+            "packName": "dc_closure",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_follow",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_follow",
+            "type": "savechanges",
+            "packName": "dc_follow",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_variants",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_variants",
+            "type": "savechanges",
+            "packName": "dc_variants",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_numeric",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_numeric",
+            "type": "savechanges",
+            "packName": "dc_numeric",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->units:",
+          "sourceId": "packs",
+          "targetId": "units"
+        },
+        {
+          "id": "units:->root:",
+          "sourceId": "units",
+          "targetId": "root"
+        },
+        {
+          "id": "units:->nothing:",
+          "sourceId": "units",
+          "targetId": "nothing"
+        },
+        {
+          "id": "root:->closure:",
+          "sourceId": "root",
+          "targetId": "closure"
+        },
+        {
+          "id": "root:->caste:",
+          "sourceId": "root",
+          "targetId": "caste"
+        },
+        {
+          "id": "root:->variants:",
+          "sourceId": "root",
+          "targetId": "variants"
+        },
+        {
+          "id": "root:->self_original:",
+          "sourceId": "root",
+          "targetId": "self_original"
+        },
+        {
+          "id": "root:->original_template:",
+          "sourceId": "root",
+          "targetId": "original_template"
+        },
+        {
+          "id": "root:->prefix_once:",
+          "sourceId": "root",
+          "targetId": "prefix_once"
+        },
+        {
+          "id": "root:->prefix_added:",
+          "sourceId": "root",
+          "targetId": "prefix_added"
+        },
+        {
+          "id": "root:->no_prefix_set:",
+          "sourceId": "root",
+          "targetId": "no_prefix_set"
+        },
+        {
+          "id": "root:->collision:",
+          "sourceId": "root",
+          "targetId": "collision"
+        },
+        {
+          "id": "root:->follow:",
+          "sourceId": "root",
+          "targetId": "follow"
+        },
+        {
+          "id": "root:->follow_variants:",
+          "sourceId": "root",
+          "targetId": "follow_variants"
+        },
+        {
+          "id": "root:->follow_unchecked:",
+          "sourceId": "root",
+          "targetId": "follow_unchecked"
+        },
+        {
+          "id": "root:->follow_deep:",
+          "sourceId": "root",
+          "targetId": "follow_deep"
+        },
+        {
+          "id": "root:->overrides:",
+          "sourceId": "root",
+          "targetId": "overrides"
+        },
+        {
+          "id": "root:->override_templates:",
+          "sourceId": "root",
+          "targetId": "override_templates"
+        },
+        {
+          "id": "root:->dollar_names:",
+          "sourceId": "root",
+          "targetId": "dollar_names"
+        },
+        {
+          "id": "root:->range:",
+          "sourceId": "root",
+          "targetId": "range"
+        },
+        {
+          "id": "root:->range_steps:",
+          "sourceId": "root",
+          "targetId": "range_steps"
+        },
+        {
+          "id": "root:->range_default_start:",
+          "sourceId": "root",
+          "targetId": "range_default_start"
+        },
+        {
+          "id": "root:->range_empty_start:",
+          "sourceId": "root",
+          "targetId": "range_empty_start"
+        },
+        {
+          "id": "root:->range_cannot_count:",
+          "sourceId": "root",
+          "targetId": "range_cannot_count"
+        },
+        {
+          "id": "root:->range_times_list:",
+          "sourceId": "root",
+          "targetId": "range_times_list"
+        },
+        {
+          "id": "root:->range_runaway:",
+          "sourceId": "root",
+          "targetId": "range_runaway"
+        },
+        {
+          "id": "root:->variant_limit:",
+          "sourceId": "root",
+          "targetId": "variant_limit"
+        },
+        {
+          "id": "root:->template_without_variant:",
+          "sourceId": "root",
+          "targetId": "template_without_variant"
+        },
+        {
+          "id": "root:->node_template:",
+          "sourceId": "root",
+          "targetId": "node_template"
+        },
+        {
+          "id": "root:->db_prefixed_root:",
+          "sourceId": "root",
+          "targetId": "db_prefixed_root"
+        },
+        {
+          "id": "root:->numeric_ids:",
+          "sourceId": "root",
+          "targetId": "numeric_ids"
+        },
+        {
+          "id": "root:->no_tree:",
+          "sourceId": "root",
+          "targetId": "no_tree"
+        },
+        {
+          "id": "root:->empty_tree:",
+          "sourceId": "root",
+          "targetId": "empty_tree"
+        },
+        {
+          "id": "root:->no_config_fields:",
+          "sourceId": "root",
+          "targetId": "no_config_fields"
+        },
+        {
+          "id": "nothing:->empty_input:",
+          "sourceId": "nothing",
+          "targetId": "empty_input"
+        },
+        {
+          "id": "packs:->wrong_input:",
+          "sourceId": "packs",
+          "targetId": "wrong_input"
+        },
+        {
+          "id": "closure:->save_closure:",
+          "sourceId": "closure",
+          "targetId": "save_closure"
+        },
+        {
+          "id": "follow:->save_follow:",
+          "sourceId": "follow",
+          "targetId": "save_follow"
+        },
+        {
+          "id": "variants:->save_variants:",
+          "sourceId": "variants",
+          "targetId": "save_variants"
+        },
+        {
+          "id": "numeric_ids:->save_numeric:",
+          "sourceId": "numeric_ids",
+          "targetId": "save_numeric"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "deepclone",
+      "packedfiles",
+      "tableselectiondropdown",
+      "filter",
+      "savechanges"
+    ],
+    "rules": [
+      "E1"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

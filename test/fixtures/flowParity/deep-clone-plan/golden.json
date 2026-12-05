@@ -1,0 +1,276 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 10,
+        "successCount": 9,
+        "failureCount": 1,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "units",
+          "root",
+          "follow_off",
+          "follow_on",
+          "caste_unselected",
+          "caste_selected",
+          "keyless_root_hop",
+          "save_clean",
+          "save_tainted"
+        ],
+        "nodes": {
+          "caste_selected": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  },
+                  {
+                    "file": "db\\unit_castes_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 45: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  },
+                  {
+                    "file": "db\\unit_castes_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 45: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            }
+          },
+          "caste_unselected": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            }
+          },
+          "follow_off": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "follow_on": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            }
+          },
+          "keyless_root_hop": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              },
+              "else": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "save_clean": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_tainted": {
+            "success": false,
+            "error": "Cannot save from Save Changes: it is derived from partial table 'db\\unit_permissions_tables\\data__' from <TMP>\\mods\\partial_mod.pack: Truncated StringU8 length at 63: need 2 bytes, have 0",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\unit_permissions_tables\\data__",
+                    "pack": "<TMP>\\mods\\partial_mod.pack",
+                    "reason": "Truncated StringU8 length at 63: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          },
+          "units": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/dc_clean.pack",
+        "change": "added",
+        "size": 383,
+        "sha256": "c8bab7a066f3fdf8d5a0e4d398c8f29116363524e5adf5de65fb780f8bef051c",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\dc_clean_njpw2t",
+              "size": 42,
+              "sha256": "c532eb3b82fe074fc89835d06eaadee94b206ef788358f4f5120c5b54c46921c",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "0",
+                  "my_new_unit"
+                ]
+              ]
+            },
+            {
+              "name": "db\\main_units_tables\\dc_clean_dmfa38",
+              "size": 59,
+              "sha256": "7ea3d7e3fcb5c8e7c7590f628ad7bf898d3566626d0a259116b0b80bccceb4c9",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "my_new_unit",
+                  "melee_infantry",
+                  500
+                ]
+              ]
+            },
+            {
+              "name": "db\\unit_stats_land_tables\\dc_clean_bb6avl",
+              "size": 34,
+              "sha256": "d6d9708b02cecc2f161df9a85d95e6b459deacf8d4056a2cb6bcad80c6bf9369",
+              "rows": [
+                [
+                  "my_new_unit",
+                  12,
+                  1.5
+                ]
+              ]
+            },
+            {
+              "name": "db\\units_to_groupings_tables\\dc_clean_b306p6",
+              "size": 39,
+              "sha256": "e3d94d519ffdf73d68e2a5571c138a039506b68a1a28db4783738f4b7451b4ad",
+              "rows": [
+                [
+                  "my_new_unit",
+                  "empire_core"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

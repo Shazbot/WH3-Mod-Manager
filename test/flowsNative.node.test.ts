@@ -199,6 +199,7 @@ describe("the vanilla caches", () => {
   it("names the table-reading node types explicitly, all of them covered", () => {
     expect([...TABLE_READING_NODE_TYPES].sort()).toEqual([
       "deduplicate",
+      "deepclone",
       "referencelookup",
       "reversereferencelookup",
       "tableselection",

@@ -251,6 +251,8 @@ export interface RustExecuteGraphRequest {
   defaultTableVersions?: Record<string, number>;
   /** The enabled mods' paths in load order, lowest priority first (`sortByNameAndLoadOrder`). */
   modLoadOrder?: string[];
+  /** Deep Clone's reference data as TypeScript computes it (only for a graph with a Deep Clone node). */
+  deepCloneReferences?: unknown;
   schemas: Record<string, DBVersion[]>;
   deterministic: FlowDeterminism;
   /** `-new Date(now).getTimezoneOffset()` of the pinned clock under its zone (0 under UTC); Rust formats local time with it. */

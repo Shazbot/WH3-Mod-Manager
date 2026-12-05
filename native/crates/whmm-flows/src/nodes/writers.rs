@@ -307,6 +307,8 @@ fn save_tables(
     struct Pending {
         table_name: String,
         table: Arc<PackedTable>,
+        prefix: Option<String>,
+        suffix: Option<String>,
     }
     enum Item {
         /// A raw payload whose path the game cares about, written verbatim.
@@ -336,7 +338,12 @@ fn save_tables(
         if !table.table.has_schema_rows() {
             continue;
         }
-        pending.push(Item::Table(Pending { table_name: table.name.clone(), table: Arc::clone(&table.table) }));
+        pending.push(Item::Table(Pending {
+            table_name: table.name.clone(),
+            table: Arc::clone(&table.table),
+            prefix: table.output.as_ref().and_then(|output| output.output_path_prefix.clone()),
+            suffix: table.output.as_ref().and_then(|output| output.output_path_suffix.clone()),
+        }));
     }
 
     // Empty output is a valid outcome for guarded edits.
@@ -383,7 +390,12 @@ fn save_tables(
                 let table_name = if item.table_name.is_empty() { "unknown_table" } else { item.table_name.strip_prefix("db\\").unwrap_or(&item.table_name) };
                 let field_count = item.table.table_schema.as_ref().map_or(0, |schema| schema.parsed.fields.len());
                 let version = item.table.version;
-                to_save.push(OutFile::Table { name: format!("db\\{table_name}\\{pack_base_name}_{suffix}"), table: item.table, version, field_count });
+                // A table carrying `outputPathPrefix` is not a db table (a generated loc): it names its own folder and extension.
+                let name = match item.prefix.as_deref().filter(|prefix| !prefix.is_empty()) {
+                    Some(prefix) => format!("{prefix}{pack_base_name}_{suffix}{}", item.suffix.as_deref().unwrap_or("")),
+                    None => format!("db\\{table_name}\\{pack_base_name}_{suffix}"),
+                };
+                to_save.push(OutFile::Table { name, table: item.table, version, field_count });
             }
         }
     }
@@ -628,6 +640,7 @@ mod tests {
             hand_built: false,
                 payload: None,
                 raw: None,
+                entry_count: None,
             }),
         })
     }
@@ -642,6 +655,7 @@ mod tests {
             schemas: Json::Null,
             default_table_versions: Json::Null,
             mod_load_order: Vec::new(),
+            deep_clone_references: Json::Null,
             vanilla_db_cache_path: None,
             vanilla_pack_index_path: None,
         });
@@ -717,7 +731,7 @@ mod tests {
             source_name: "m.pack".into(),
             source_path: "M\\m.pack".into(),
             adjusted: None,
-            output: Some(crate::tables::EntryOutput { file_name: Some(name.into()), replaces_source_pack_path: replaces.map(str::to_string) }),
+            output: Some(crate::tables::EntryOutput { file_name: Some(name.into()), replaces_source_pack_path: replaces.map(str::to_string), ..Default::default() }),
             table: Arc::new(table),
         })
     }

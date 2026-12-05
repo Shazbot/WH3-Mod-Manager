@@ -3,9 +3,22 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import appData from "../../../src/appData";
-import { DBNameToDBVersions } from "../../../src/schema";
+import {
+  DBNameToDBVersions,
+  gameToDBFieldsReferencedBy,
+  gameToDBFieldsThatReference,
+  gameToReferences,
+} from "../../../src/schema";
+
 import type { DBVersion } from "../../../src/packFileTypes";
 import type { FlowParityEnvironment } from "./types";
+
+/** The reference graphs schema.ts builds lazily and keeps per process: a fixture must see the ones of its own schemas. */
+const resetReferenceGraphs = () => {
+  for (const graph of [gameToReferences, gameToDBFieldsThatReference, gameToDBFieldsReferencedBy]) {
+    for (const key of Object.keys(graph.wh3)) delete (graph.wh3 as Record<string, unknown>)[key];
+  }
+};
 
 export interface FlowParityRoots {
   /** The temp root: `<TMP>` in goldens. */
@@ -94,6 +107,7 @@ export const createFlowRoots = async (
     previous.schemas.set(table, DBNameToDBVersions.wh3[table]);
     DBNameToDBVersions.wh3[table] = versions;
   }
+  resetReferenceGraphs();
 
   return {
     root,
@@ -113,6 +127,7 @@ export const createFlowRoots = async (
         if (versions) DBNameToDBVersions.wh3[table] = versions;
         else delete DBNameToDBVersions.wh3[table];
       }
+      resetReferenceGraphs();
       await rm(root, { recursive: true, force: true });
     },
   };

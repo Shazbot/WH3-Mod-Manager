@@ -44,7 +44,7 @@ fn selection(source_files: Vec<Json>, tables: Vec<Arc<TableEntry>>) -> Outcome {
 }
 
 /// The input's `sourceFiles` with the base game pack appended when it exists and is not there already.
-fn source_files_with_base(ctx: &FlowContext, input: &TableSelectionData, include_base_game: bool) -> Vec<Json> {
+pub(crate) fn source_files_with_base(ctx: &FlowContext, input: &TableSelectionData, include_base_game: bool) -> Vec<Json> {
     let mut files = input.source_files.clone();
     if !include_base_game {
         return files;
