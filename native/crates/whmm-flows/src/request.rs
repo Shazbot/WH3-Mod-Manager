@@ -85,6 +85,10 @@ pub struct ExecuteGraphRequest {
     /// Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too.
     #[serde(default)]
     pub include_node_data: bool,
+    /// Test only: with `includeNodeData`, the nodes whose data comes back (all of them when absent). A real corpus flow
+    /// holds more table data than one response string can carry, so the harness asks for a few nodes at a time.
+    #[serde(default)]
+    pub node_data_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -259,7 +263,11 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
             failure_count: result.failure_count,
             skipped_node_ids: skipped,
             execution_order: result.results.iter().map(|(id, _)| id.clone()).collect(),
-            nodes: result.results.iter().map(|(id, node)| (id.clone(), report(node, request.include_node_data))).collect(),
+            nodes: result
+                .results
+                .iter()
+                .map(|(id, node)| (id.clone(), report(node, request.include_node_data && request.node_data_ids.as_ref().is_none_or(|ids| ids.contains(id)))))
+                .collect(),
             prepared,
             opens: std::mem::take(&mut ctx.opens),
         });
@@ -313,13 +321,13 @@ mod tests {
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"deepclone","data":{{}}}},{{"id":"c","type":"deepclone","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"referencelookup","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"packfileoperations","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deepclone".into(), "probe".into(), "referencelookup".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deepclone".into(), "packfileoperations".into(), "probe".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "deepclone"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["referencelookup".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["packfileoperations".into()]));
     }
 
     #[test]

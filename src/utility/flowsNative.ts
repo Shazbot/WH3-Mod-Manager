@@ -123,6 +123,8 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "generaterowsschema",
   "addnewcolumn",
   "getcountercolumn",
+  "referencelookup",
+  "reversereferencelookup",
 ]);
 
 /**
@@ -134,6 +136,8 @@ export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
   "tableselection",
   "tableselectiondropdown",
   "deduplicate",
+  "referencelookup",
+  "reversereferencelookup",
 ]);
 
 export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>

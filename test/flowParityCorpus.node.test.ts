@@ -107,19 +107,9 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)"
       expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
       expect(flows.length, "the case has flows").toBeGreaterThan(0);
       for (const flow of flows) {
-        const mismatch = findMismatch(flow.rust, flow.ts);
-        if (mismatch) {
-          const at = (root: unknown) =>
-            mismatch
-              .slice(2)
-              .split(/\.|(?=\[)/)
-              .reduce<any>((value, key) => (value === undefined ? value : value[key.replace(/^\[|\]$/g, "")]), root);
-          process.stderr.write(
-            `MISMATCH ${mismatch}\n RUST ${JSON.stringify(at(flow.rust))?.slice(0, 300)}\n TS ${JSON.stringify(at(flow.ts))?.slice(0, 300)}\n`,
-          );
-        }
-        expect(mismatch, `${flow.mod} ${flow.flow}`).toBeUndefined();
-        expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+        if (flow.mismatch) process.stderr.write(`${flow.mismatch.detail}\n`);
+        expect(flow.mismatch?.forward, `${flow.mod} ${flow.flow}`).toBeUndefined();
+        expect(flow.mismatch?.reverse, `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
         // What the flows saved: the same files, byte for byte (the packs' sizes and digests) and the same decoded rows.
         const filesMismatch =
           findMismatch(flow.files.rust, flow.files.ts) ?? findMismatch(flow.files.ts, flow.files.rust);
@@ -153,8 +143,9 @@ describe.skipIf(!enabled)("flow parity: real corpus, live node data with the rea
       expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
       expect(flows.length, "the case has flows").toBeGreaterThan(0);
       for (const flow of flows) {
-        expect(findMismatch(flow.rust, flow.ts), `${flow.mod} ${flow.flow}`).toBeUndefined();
-        expect(findMismatch(flow.ts, flow.rust), `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
+        if (flow.mismatch) process.stderr.write(`${flow.mismatch.detail}\n`);
+        expect(flow.mismatch?.forward, `${flow.mod} ${flow.flow}`).toBeUndefined();
+        expect(flow.mismatch?.reverse, `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
         expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
       }
     },

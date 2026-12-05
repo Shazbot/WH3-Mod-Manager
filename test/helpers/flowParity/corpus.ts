@@ -12,7 +12,15 @@ import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
 import { readPackIndex, readPayload } from "../../../src/packCore";
 import { flowsNative } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
-import { pruneToCovered, runRustLive, runTsLive, type LiveObservation, type PrunedGraph } from "./liveData";
+import { findMismatch } from "./fixtures";
+import {
+  pruneToCovered,
+  relaxEngineText,
+  runRustLive,
+  runTsLive,
+  type LiveObservation,
+  type PrunedGraph,
+} from "./liveData";
 import { runLaunchSection } from "./launchDriver";
 import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
 import type { FlowOutputFile, FlowParityObservation } from "./types";
@@ -57,6 +65,12 @@ const UNIT_MODS = {
   dogsOfWar: workshopMod("3400152543", "@xou_dogs_of_war.pack"),
 } as const satisfies Record<string, CorpusMod>;
 
+/** Flow packs that live in the data folder (read only), added to the corpus with the lookups (S7-3). */
+const DATA_MODS = {
+  srtarst: { name: "srtarst.pack", path: path.join(DATA_FOLDER, "srtarst.pack") },
+  unitmultiplierData: { name: "unitmultiplier.pack", path: path.join(DATA_FOLDER, "unitmultiplier.pack") },
+} as const satisfies Record<string, CorpusMod>;
+
 export interface CorpusCase {
   name: string;
   description: string;
@@ -68,6 +82,11 @@ export const CORPUS_CASES: CorpusCase[] = [
   ...Object.values(CORPUS_MODS).map((mod) => ({
     name: `corpus-${mod.name.replace(/\.pack$/, "")}`,
     description: `${mod.name} alone, enabled with the vanilla packs of the real game.`,
+    mods: [mod as CorpusMod],
+  })),
+  ...Object.values(DATA_MODS).map((mod) => ({
+    name: `corpus-${mod.name.replace(/\.pack$/, "")}`,
+    description: `${mod.name} alone (a copy in the game's data folder, read in place), enabled with the vanilla packs of the real game.`,
     mods: [mod as CorpusMod],
   })),
   {
@@ -282,7 +301,46 @@ export interface CorpusLiveFlow {
   files: { ts: FlowOutputFile[]; rust: FlowOutputFile[] };
   /** Every node type of the flow is covered: the flow ran end to end on both engines. */
   fullyCovered: boolean;
+  /**
+   * The first difference of the node results, either way round, with the values around it. The node data is dropped
+   * after the comparison (a real flow holds hundreds of megabytes of it), so the comparison happens here.
+   */
+  mismatch?: { forward?: string; reverse?: string; detail: string };
 }
+
+const dropNodeData = (observation: LiveObservation) => {
+  for (const node of Object.values(observation.nodes)) {
+    node.data = undefined;
+    node.elseData = undefined;
+    node.multiOutputs = undefined;
+  }
+};
+
+/** The values at a mismatch path in both observations, and the neighbours of an array element. */
+const describeMismatch = (path: string, rust: unknown, ts: unknown): string => {
+  const keys = path
+    .slice(2)
+    .split(/\.|(?=\[)/)
+    .map((key) => key.replace(/^\[|\]$/g, ""));
+  const walk = (root: unknown, parts: string[]) =>
+    parts.reduce<any>((value, key) => (value === undefined || value === null ? undefined : value[key]), root);
+  const show = (value: unknown) => JSON.stringify(value)?.slice(0, 400);
+  const lines = [`MISMATCH ${path}`, ` RUST ${show(walk(rust, keys))}`, ` TS ${show(walk(ts, keys))}`];
+  const adjusted = keys.indexOf("adjustedInputData");
+  if (adjusted >= 0) {
+    const counterpart = [...keys.slice(0, adjusted), "originalData", ...keys.slice(adjusted + 1)];
+    lines.push(` ORIGINAL RUST ${show(walk(rust, counterpart))} TS ${show(walk(ts, counterpart))}`);
+  }
+  const arrayAt = keys.findLastIndex((key) => /^\d+$/.test(key));
+  if (arrayAt > 0) {
+    const index = Number(keys[arrayAt]);
+    for (const neighbour of [index - 1, index, index + 1]) {
+      const parts = [...keys.slice(0, arrayAt), String(neighbour)];
+      lines.push(` [${neighbour}] RUST ${show(walk(rust, parts))} TS ${show(walk(ts, parts))}`);
+    }
+  }
+  return lines.join("\n");
+};
 
 /**
  * Live node-data comparison on the real corpus (S7-1 step 2): every `whmmflows\\` flow of every mod of the case is
@@ -393,7 +451,18 @@ export const compareCorpusFlowsLive = async (
             true,
           ),
         };
+        const relaxedTs = relaxEngineText(ts);
+        const relaxedRust = relaxEngineText(rust);
+        const forward = findMismatch(relaxedRust, relaxedTs);
+        const reverse = findMismatch(relaxedTs, relaxedRust);
+        const mismatch =
+          forward || reverse
+            ? { forward, reverse, detail: describeMismatch((forward ?? reverse) as string, relaxedRust, relaxedTs) }
+            : undefined;
+        dropNodeData(ts);
+        dropNodeData(rust);
         results.push({
+          mismatch,
           mod: mod.name,
           flow: entry.name,
           pruned,

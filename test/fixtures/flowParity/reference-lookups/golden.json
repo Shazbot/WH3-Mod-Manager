@@ -1,0 +1,429 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 25,
+        "successCount": 23,
+        "failureCount": 2,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "main",
+          "categories",
+          "land",
+          "links",
+          "ghosts",
+          "ref_wrong_input",
+          "rev_wrong_input",
+          "ref_base",
+          "ref_nobase",
+          "ref_default_base",
+          "ref_blank_table",
+          "ref_no_config",
+          "rev_auto_none",
+          "ref_no_values",
+          "rev_auto_two",
+          "rev_blank_keys",
+          "rev_explicit",
+          "rev_auto",
+          "rev_connected",
+          "rev_nobase",
+          "ref_plain",
+          "ref_nameless",
+          "save_ref",
+          "save_rev"
+        ],
+        "nodes": {
+          "categories": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "ghosts": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "links": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_base": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_blank_table": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_default_base": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_nameless": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_no_config": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_no_values": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_nobase": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_plain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ref_wrong_input": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_auto": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_auto_none": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_auto_two": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_blank_keys": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_connected": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_explicit": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_nobase": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rev_wrong_input": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_ref": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_rev": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/ref_out.pack",
+        "change": "added",
+        "size": 336,
+        "sha256": "0d01b587559f5a95b2408635a0d6a5217b20e68acc5ec6f52b5613981ebc8edf",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\ref_out_ab3bm6",
+              "size": 49,
+              "sha256": "84fa5ebcc1957f7e33270542f447b32afcf1c102cb7dbcfd3dfd15df6a8ef5a1",
+              "rows": [
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  250,
+                  40,
+                  9.25,
+                  0,
+                  950
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\ref_out_pk7964",
+              "size": 85,
+              "sha256": "926957f94597fa1d893f5f3263b2bd8183f5c5bdc2b31aa70700f201a2dbab4f",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_rng_c",
+                  "ranged",
+                  60,
+                  50,
+                  6.699999809265137,
+                  1,
+                  700
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\ref_out_y9nyvr",
+              "size": 51,
+              "sha256": "76ced8a4c15a917ab96f24fb9e0af0dff49c44aefa51faf150387021f785f990",
+              "rows": [
+                [
+                  "vanilla_x",
+                  "infantry",
+                  10,
+                  1,
+                  1,
+                  0,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/rev_out.pack",
+        "change": "added",
+        "size": 212,
+        "sha256": "5e9622c9c2bf52d45f37d7f2bffe5f3f699f9da0a7e4b9e733d1035aa719469a",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\main_units_tables\\data__\\rev_out_3nvpbp",
+              "size": 136,
+              "sha256": "e01b32c802dc96650980fa1b492aeb2351c74b266264128fe418e004486bd1d5",
+              "rows": [
+                [
+                  "u_inf_a",
+                  "wh_inf_a",
+                  "melee_infantry",
+                  500,
+                  1
+                ],
+                [
+                  "u_cav_b",
+                  "wh_cav_b",
+                  "cavalry",
+                  900,
+                  2
+                ],
+                [
+                  "u_rng_c",
+                  "wh_rng_c",
+                  "ranged_infantry",
+                  700,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

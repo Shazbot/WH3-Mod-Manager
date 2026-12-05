@@ -1273,6 +1273,8 @@ export type FlowsExecuteGraphArgs = {
 	utcOffsetMinutes?: number | null,
 	/**  Test only: every node's `data`, `elseData`, `multiOutputs` and `activeOutputHandles` come back too. */
 	includeNodeData?: boolean | null,
+	/**  Test only: with `includeNodeData`, the ids of the nodes whose data comes back (all when absent). */
+	nodeDataIds?: string[] | null,
 };
 
 export type FlowsExecuteGraphResult = {

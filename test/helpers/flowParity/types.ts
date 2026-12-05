@@ -245,6 +245,7 @@ export interface RustExecuteGraphRequest {
     allVanillaPackNames: string[];
     moddersPrefix: string;
   };
+  nodeDataIds?: string[];
   defaultTableVersions?: Record<string, number>;
   schemas: Record<string, DBVersion[]>;
   deterministic: FlowDeterminism;

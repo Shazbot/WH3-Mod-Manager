@@ -65,6 +65,7 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "edit-loc-extras",
   "edit-loc-remove-combine",
   "exec-branch-pruning",
+  "exec-connection-ids-and-defaults",
   "exec-disabled-nodes",
   "exec-disabled-nodes-live-only",
   "exec-last-edge-wins",
@@ -76,6 +77,7 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "generate-types-and-chains",
   "numeric-adjustment",
   "prepare-flow-options",
+  "reference-lookups",
   "save-changed-merge-launch",
   "save-dump-misc",
   "save-manual-ignores-existing",
@@ -94,6 +96,7 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "tableops-hazards",
   "tables-columns-groups",
   "tables-filter",
+  "tables-lookups",
   "text-nodes",
 ];
 

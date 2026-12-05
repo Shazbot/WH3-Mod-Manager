@@ -1,3 +1,7 @@
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
@@ -201,9 +205,9 @@ export const runRustLive = async (
   const defaultTableVersions = await flowsNative.defaultTableVersions();
   const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
   const all = [...environment.modPacks, ...(environment.dataModPacks ?? [])];
-  const request: RustExecuteGraphRequest = {
+  const buildRequest = (gamePath: string, nodeDataIds: string[]): RustExecuteGraphRequest => ({
     context,
-    gamePath: roots.gamePath,
+    gamePath,
     dataFolder: roots.dataFolder,
     modsFolder: roots.modsFolder,
     appData: {
@@ -217,6 +221,7 @@ export const runRustLive = async (
     deterministic: determinism,
     utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
     includeNodeData: true,
+    nodeDataIds,
     ...(defaultTableVersions ? { defaultTableVersions } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
@@ -233,11 +238,60 @@ export const runRustLive = async (
         flowSourcePackName: graph.flowSourcePackName,
       },
     ],
-  };
-  const response = await commands.flowsExecuteGraph(request);
+  });
+  // The run that does the work (and writes its files into the real temp folder) returns no node data: a real corpus flow
+  // holds more table data than one response string can carry. The data is then collected by running the same graph again
+  // in throwaway game folders, for as many nodes at a time as one response holds.
+  const template = await mkdtemp(path.join(tmpdir(), "whmm-flowdata-template-"));
+  await cp(roots.gamePath, template, { recursive: true });
+  const response = await commands.flowsExecuteGraph(buildRequest(roots.gamePath, []));
   const run = JSON.parse(normalizeText(JSON.stringify(response.runs[0]))) as LiveObservation & {
     nodes: Record<string, LiveNode>;
   };
+  const collect = async (ids: string[]): Promise<Record<string, LiveNode>> => {
+    const scratch = await mkdtemp(path.join(tmpdir(), "whmm-flowdata-"));
+    await cp(template, scratch, { recursive: true });
+    try {
+      const retarget = (text: string) =>
+        [scratch, scratch.replace(/\\/g, "/"), scratch.replace(/\\/g, "\\\\")].reduce(
+          (current, variant, index) =>
+            current
+              .split(variant)
+              .join([roots.gamePath, roots.gamePath.replace(/\\/g, "/"), roots.gamePath.replace(/\\/g, "\\\\")][index]),
+          text,
+        );
+      const part = await commands.flowsExecuteGraph(buildRequest(scratch, ids));
+      const nodes = (
+        JSON.parse(normalizeText(retarget(JSON.stringify(part.runs[0])))) as { nodes: Record<string, LiveNode> }
+      ).nodes;
+      // Only the nodes asked for carry data: the others must not overwrite them when the chunks are put together.
+      return Object.fromEntries(ids.filter((id) => nodes[id]).map((id) => [id, nodes[id]]));
+    } catch (error) {
+      if (ids.length > 1 && /Failed to convert rust/.test(String((error as Error).message))) {
+        const half = Math.ceil(ids.length / 2);
+        return { ...(await collect(ids.slice(0, half))), ...(await collect(ids.slice(half))) };
+      }
+      throw error;
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
+    }
+  };
+  let withData: Record<string, LiveNode>;
+  try {
+    withData = await collect(Object.keys(run.nodes));
+  } finally {
+    await rm(template, { recursive: true, force: true });
+  }
+  for (const [id, node] of Object.entries(run.nodes)) {
+    const full = withData[id];
+    if (full)
+      Object.assign(node, {
+        data: full.data,
+        elseData: full.elseData,
+        multiOutputs: full.multiOutputs,
+        activeOutputHandles: full.activeOutputHandles,
+      });
+  }
   const nodes: Record<string, LiveNode> = {};
   for (const [id, node] of Object.entries(run.nodes)) {
     nodes[id] = JSON.parse(
@@ -272,12 +326,48 @@ export const runRustLive = async (
  */
 const ENGINE_TEXT_PREFIX = /^((?:Invalid formula: )?Formula evaluation failed: ).*$/s;
 
-const relaxEngineText = (observation: LiveObservation): LiveObservation => ({
+/**
+ * Accepted difference D-NODEDATA-ALIAS: Merge Changes pushes the data entries of its inputs into the merged selection by
+ * reference and later assigns to the last entry of a column, so in TypeScript the last `data` entry of a column of an
+ * earlier node's recorded result changes after that node ran. Nothing reads these entries (saves and dumps read the source
+ * table), Rust results are snapshots, so the text of the last entry of every column is left out of the comparison.
+ */
+const relaxChangedData = (data: unknown): unknown => {
+  if (!data || typeof data !== "object" || (data as { type?: unknown }).type !== "ChangedColumnSelection") return data;
+  const relaxSelection = (selection: any) =>
+    selection && Array.isArray(selection.columns)
+      ? {
+          ...selection,
+          columns: selection.columns.map((column: any) =>
+            Array.isArray(column.data) && column.data.length > 0
+              ? {
+                  ...column,
+                  data: column.data.map((entry: any, index: number) =>
+                    index === column.data.length - 1 ? { ...entry, data: undefined } : entry,
+                  ),
+                }
+              : column,
+          ),
+        }
+      : selection;
+  const changed = data as { adjustedInputData?: unknown; originalData?: unknown };
+  return {
+    ...changed,
+    adjustedInputData: relaxSelection(changed.adjustedInputData),
+    originalData: relaxSelection(changed.originalData),
+  };
+};
+
+export const relaxEngineText = (observation: LiveObservation): LiveObservation => ({
   ...observation,
   nodes: Object.fromEntries(
     Object.entries(observation.nodes).map(([id, node]) => [
       id,
-      node.error === undefined ? node : { ...node, error: node.error.replace(ENGINE_TEXT_PREFIX, "$1") },
+      {
+        ...node,
+        ...(node.error === undefined ? {} : { error: node.error.replace(ENGINE_TEXT_PREFIX, "$1") }),
+        ...(node.data === undefined ? {} : { data: relaxChangedData(node.data) }),
+      },
     ]),
   ),
 });

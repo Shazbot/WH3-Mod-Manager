@@ -197,7 +197,13 @@ describe("the vanilla caches", () => {
   const slim = (extra: Record<string, unknown> = {}) => ({ engine: "rust", runs: [slimRun()], ...extra });
 
   it("names the table-reading node types explicitly, all of them covered", () => {
-    expect([...TABLE_READING_NODE_TYPES].sort()).toEqual(["deduplicate", "tableselection", "tableselectiondropdown"]);
+    expect([...TABLE_READING_NODE_TYPES].sort()).toEqual([
+      "deduplicate",
+      "referencelookup",
+      "reversereferencelookup",
+      "tableselection",
+      "tableselectiondropdown",
+    ]);
     for (const type of TABLE_READING_NODE_TYPES) expect(RUST_FLOW_NODE_TYPES.has(type), type).toBe(true);
     expect(graphReadsTables(graph("packedfiles", "tableselection"))).toBe(true);
     expect(graphReadsTables(graph("packedfiles", "columnselection", "groupbycolumns"))).toBe(false);

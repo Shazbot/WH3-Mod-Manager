@@ -94,6 +94,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(optional)]
     pub include_node_data: Option<bool>,
+    /// Test only: with `includeNodeData`, the ids of the nodes whose data comes back (all when absent).
+    #[serde(default)]
+    #[specta(optional)]
+    pub node_data_ids: Option<Vec<String>>,
 }
 
 impl FlowsExecuteGraphArgs {
@@ -126,6 +130,7 @@ impl FlowsExecuteGraphArgs {
             vanilla_db_cache_path: self.vanilla_db_cache_path,
             vanilla_pack_index_path: self.vanilla_pack_index_path,
             include_node_data: self.include_node_data.unwrap_or(false),
+            node_data_ids: self.node_data_ids,
         }
     }
 }

@@ -55,6 +55,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "onnx-standalone",
       "pack-file-operations",
       "prepare-flow-options",
+      "reference-lookups",
       "save-changed-merge-launch",
       "save-manual-ignores-existing",
       "save-merge-two-mods",
@@ -139,6 +140,15 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "The golden keeps today's text. A Rust run must fail or warn at the same place (node success is compared exactly) with a text that starts with the spot's stable prefix, or any non-empty text where the prefix is empty. Spots are listed in each fixture's graph.json `engineText`.",
   },
   {
+    id: "D-NODEDATA-ALIAS",
+    description:
+      "Merge Changes pushes its inputs' column `data` entries into the merged selection by reference and later assigns to the last entry of each column, so a TypeScript node result keeps changing after the node ran. The last `data` entry of every column of a ChangedColumnSelection is left out of the live node-data comparison. Nothing reads those entries: saves and dumps read the source table's cells.",
+    fixtures: [],
+    comparison: "normalize",
+    treatment:
+      "Only the corpus flows with several numeric branches merged (`pj_unitmultiplier_sem_hp`) show it; the Rust results are snapshots of what each node returned.",
+  },
+  {
     id: "D-POW-ULP",
     description:
       "`**` / `Math.pow` with an exponent other than 2 and 0.5 can differ in the last bit: V8 13.6 calls the platform's `std::pow` there (`--use-std-math-pow`, on by default) and Rust's `powf` is another libm build (user decision 2026-12-04, option a). Exponents 2 and 0.5, the NaN and infinity cases are V8's own and agree.",
@@ -187,6 +197,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "onnx-standalone",
       "pack-file-operations",
       "prepare-flow-options",
+      "reference-lookups",
       "save-changed-merge-launch",
       "save-dump-misc",
       "save-manual-ignores-existing",
