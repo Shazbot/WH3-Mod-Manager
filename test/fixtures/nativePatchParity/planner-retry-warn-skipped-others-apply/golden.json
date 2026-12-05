@@ -1,0 +1,105 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/b.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Retry Mod",
+          "contentHash": "5def1195c1bf4384af7dc09f36243573ef02cfbe18bdda74bed9ffe0b09a02a5",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "retry.b",
+              "version": "1.0.0",
+              "name": "Parity retry.b"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "dc415a3347d1fcd338a730efa4fb65fc2db7b5cb269445cbca9c9a015ec7ca7d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [
+      {
+        "packageId": "retry.a",
+        "packageName": "Parity retry.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "sourceModName": "Retry Mod",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

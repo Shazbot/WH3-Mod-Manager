@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-index-fractional-size",
+  "description": "file_size 1.5",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 1.5,
+    "start_pos": 0,
+    "is_compressed": false
+  }
+}

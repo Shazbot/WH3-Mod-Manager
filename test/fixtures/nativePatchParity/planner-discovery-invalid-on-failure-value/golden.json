@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Native patch schema validation failed: manifest/on_failure must be equal to one of the allowed values",
+      "packageIds": [
+        "bad.pkg"
+      ],
+      "packages": [
+        {
+          "packageId": "bad.pkg",
+          "packageName": "Parity bad.pkg",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

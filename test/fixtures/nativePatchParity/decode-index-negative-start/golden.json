@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "invalid index range for whmm_patches/payload.wh3patch.json in <TMP>/decode.pack"
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/a.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ad4c089899ff952133ffec6ac44cf3fd145142ad579b5bf27265c12e1bd0e75f",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "pay.a",
+              "version": "1.0.0",
+              "name": "Parity pay.a"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "code",
+                "size": 64,
+                "alignment": 4096,
+                "protection": "rx",
+                "source": {
+                  "zero": true
+                }
+              },
+              {
+                "id": "ro",
+                "size": 8,
+                "alignment": 1,
+                "protection": "r",
+                "source": {
+                  "zero": true
+                }
+              },
+              {
+                "id": "rw",
+                "size": 128,
+                "alignment": 64,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "5c7249c4d2991740f2633a0c2039daa2d8cec4188a5675b39691b8e0a5fc7f43",
+          "blocks": [
+            {
+              "id": "code",
+              "size": 64,
+              "alignment": 4096,
+              "protection": "rx",
+              "bytes": {
+                "size": 64,
+                "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b"
+              }
+            },
+            {
+              "id": "ro",
+              "size": 8,
+              "alignment": 1,
+              "protection": "r",
+              "bytes": {
+                "size": 8,
+                "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+              }
+            },
+            {
+              "id": "rw",
+              "size": 128,
+              "alignment": 64,
+              "protection": "rw",
+              "bytes": {
+                "size": 128,
+                "sha256": "38723a2e5e8a17aa7950dc008209944e898f69a7bd10a23c839d341e935fd5ca"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

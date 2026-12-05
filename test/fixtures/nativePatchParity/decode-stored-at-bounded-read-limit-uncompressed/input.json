@@ -1,0 +1,24 @@
+{
+  "kind": "decoder",
+  "name": "decode-stored-at-bounded-read-limit-uncompressed",
+  "description": "uncompressed, stored size 1 MiB + 10 over a 10 byte bound: the read limit passes, the uncompressed bound fails",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-6",
+    "s2.diff-12"
+  ],
+  "file": {
+    "padded": {
+      "text": "",
+      "length": 1048586,
+      "fill": "\u0001"
+    }
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 1048586,
+    "start_pos": 0,
+    "is_compressed": false
+  },
+  "maxDecodedBytes": 10
+}

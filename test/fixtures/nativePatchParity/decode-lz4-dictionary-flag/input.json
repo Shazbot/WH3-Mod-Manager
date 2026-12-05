@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-dictionary-flag",
+  "description": "dictionary id flag with a 4-byte id",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "BCJNGGFABwAAAOMlAACAbHo0IGZyYW1lIHBheWxvYWQsIGx6NCBmcmFtZSBwYXlsb2FkIQAAAAA="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 56,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

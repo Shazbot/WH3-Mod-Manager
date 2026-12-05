@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-uncompressed-exactly-bound",
+  "description": "13 bytes at a 13 byte bound",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-6"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 13,
+    "start_pos": 0,
+    "is_compressed": false
+  },
+  "maxDecodedBytes": 13
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-content-size-wrong",
+  "description": "content size 5, output 37 bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-8"
+  ],
+  "file": {
+    "base64": "BCJNGGhABQAAAAAAAABhJQAAgGx6NCBmcmFtZSBwYXlsb2FkLCBsejQgZnJhbWUgcGF5bG9hZCEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 60,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

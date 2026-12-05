@@ -1,0 +1,28 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "Error",
+      "message": "Final WH3 pack is missing: <TMP>/gone.pack",
+      "stage": "index"
+    },
+    "packsRead": [],
+    "effectiveContentCalls": 0
+  },
+  "rustExpected": {
+    "difference": "D-NP-INDEX-ERROR",
+    "expect": {
+      "outcome": "error",
+      "error": {
+        "class": "Error",
+        "stage": "index",
+        "packageIds": null,
+        "packages": null
+      },
+      "message": "the pack error text is set in the S8-3 spec; compare class, stage and the absence of package identities only"
+    }
+  }
+}

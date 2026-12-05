@@ -1,0 +1,28 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "manifest: unknown field 'unexpected'",
+      "packageIds": [
+        "bad.pkg"
+      ],
+      "packages": [
+        {
+          "packageId": "bad.pkg",
+          "packageName": "Parity bad.pkg",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Bad Mod"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

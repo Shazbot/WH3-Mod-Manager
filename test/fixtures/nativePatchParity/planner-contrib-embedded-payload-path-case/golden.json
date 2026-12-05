@@ -1,0 +1,123 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patch_templates/parity.flow.embedded.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "n1.pack",
+          "sourcePackPaths": [
+            "<TMP>/a.pack"
+          ],
+          "contentHash": "6c33ef79e45a12116aee49709ba225e6b5d4a34bcfcc3b9b6a2c6e14f748697d",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 3,
+            "package": {
+              "id": "parity.flow",
+              "version": "1.0.0",
+              "name": "Flow parity.flow"
+            },
+            "requires_loader": {
+              "min_version": "2.2.0",
+              "capabilities": [
+                "blocks.v1",
+                "table-parameters.v1"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 324,
+                "alignment": 4,
+                "protection": "rw",
+                "source": {
+                  "file": "Payloads\\State.BIN",
+                  "sha256": "37477c66178845c497dcbb842770c15147a80757fc75ffa82a472b47e0a33bc9"
+                }
+              }
+            ],
+            "symbols": {},
+            "signatures": [],
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "assets": [],
+            "parameters": [
+              {
+                "id": "mapping_data",
+                "type": "table",
+                "capacity": 8,
+                "columns": [
+                  {
+                    "name": "flag",
+                    "type": "ascii",
+                    "max_bytes": 15
+                  },
+                  {
+                    "name": "unit_set",
+                    "type": "ascii",
+                    "max_bytes": 15
+                  }
+                ],
+                "count_at": {
+                  "block": "state",
+                  "offset": 0
+                },
+                "entries_at": {
+                  "block": "state",
+                  "offset": 4
+                }
+              }
+            ]
+          },
+          "manifestJsonSha256": "a0871fd313a7f64f7a3daf345127150a58842583ec6d742422f9480721ca9242",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 324,
+              "alignment": 4,
+              "protection": "rw",
+              "bytes": {
+                "size": 324,
+                "sha256": "dcd7cea0baf973f613cc9c5c8cc524bd87dcacf1af3e49bcbd3d07a83fe04764"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

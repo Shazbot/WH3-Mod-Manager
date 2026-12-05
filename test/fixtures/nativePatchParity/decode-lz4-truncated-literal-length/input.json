@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-truncated-literal-length",
+  "description": "literal length extension runs off the block",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAggEAAADwAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 16,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

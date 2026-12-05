@@ -1,0 +1,15 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "Error",
+      "message": "duplicate normalized native patch filename 'whmm_patches/a.wh3patch.json' in <TMP>/a.pack",
+      "stage": "plan"
+    },
+    "packsRead": [],
+    "effectiveContentCalls": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "native patch claim unit:x is shared by claim.a and claim.b",
+      "packageIds": [
+        "claim.a",
+        "claim.b"
+      ],
+      "packages": [
+        {
+          "packageId": "claim.a",
+          "packageName": "Parity claim.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        },
+        {
+          "packageId": "claim.b",
+          "packageName": "Parity claim.b",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

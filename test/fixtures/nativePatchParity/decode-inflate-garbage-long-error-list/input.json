@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-garbage-long-error-list",
+  "description": "40 bytes of 0xAA: offsets 4, 0, 8, 12, 16 in raw and zlib forms give 10 errors, first 3 plus last 3 kept",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 40,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

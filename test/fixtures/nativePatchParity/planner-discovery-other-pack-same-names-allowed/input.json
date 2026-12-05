@@ -1,0 +1,48 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-other-pack-same-names-allowed",
+  "description": "the duplicate check is per pack: the same name in two packs is fine",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.dup-normalized",
+    "s2.diff-13"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/same.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJ4LnBrZyIsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOiJQYXJpdHkgeC5wa2cifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbl92ZXJzaW9uIjoiMi4wLjAiLCJjYXBhYmlsaXRpZXMiOlsiYmxvY2tzLnYxIiwiZml4dXBzLnYxIiwid2luNjQtdW53aW5kLnYxIiwic3RhcnR1cC1hY3RpdmF0aW9uLnYxIiwic2lnbmF0dXJlcy52MiJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQifSwibGlmZWN5Y2xlIjp7ImFwcGx5Ijoic3RhcnR1cCIsImJlZm9yZSI6ImdhbWVfaW5pdGlhbGl6YXRpb24iLCJjaGFuZ2UiOiJyZXN0YXJ0IiwibGlmZXRpbWUiOiJwcm9jZXNzIn0sImFsbG9jYXRpb25fcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwibW9kdWxlIjoiZ2FtZSIsIm1pbl9ydmEiOiJhZnRlcl9pbWFnZSIsIm1heF9ydmFfZXhjbHVzaXZlIjoiMHg4MDAwMDAwMCJ9LCJyZXF1aXJlcyI6W10sImNvbmZsaWN0cyI6W10sImNsYWltcyI6W10sImJsb2NrcyI6W3siaWQiOiJzdGF0ZSIsInNpemUiOjMyLCJhbGlnbm1lbnQiOjE2LCJwcm90ZWN0aW9uIjoicnciLCJzb3VyY2UiOnsiemVybyI6dHJ1ZX19XSwic3ltYm9scyI6e30sImd1YXJkcyI6W10sIndyaXRlcyI6W10sImZpeHVwcyI6W10sInJ1bnRpbWVfZnVuY3Rpb25zIjpbXSwic2lnbmF0dXJlcyI6W119"
+          }
+        }
+      ],
+      "priority": 0
+    },
+    {
+      "id": "b",
+      "fileName": "b.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/same.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJ4LnBrZyIsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOiJzZWNvbmQgcGFjayJ9LCJyZXF1aXJlc19sb2FkZXIiOnsibWluX3ZlcnNpb24iOiIyLjAuMCIsImNhcGFiaWxpdGllcyI6WyJibG9ja3MudjEiLCJmaXh1cHMudjEiLCJ3aW42NC11bndpbmQudjEiLCJzdGFydHVwLWFjdGl2YXRpb24udjEiLCJzaWduYXR1cmVzLnYyIl19LCJ0YXJnZXQiOnsiaWQiOiJnYW1lIiwiZmlsZW5hbWUiOiJXYXJoYW1tZXIzLmV4ZSIsIm1hY2hpbmUiOiJhbWQ2NCJ9LCJsaWZlY3ljbGUiOnsiYXBwbHkiOiJzdGFydHVwIiwiYmVmb3JlIjoiZ2FtZV9pbml0aWFsaXphdGlvbiIsImNoYW5nZSI6InJlc3RhcnQiLCJsaWZldGltZSI6InByb2Nlc3MifSwiYWxsb2NhdGlvbl9wb2xpY3kiOnsidHlwZSI6Im1vZHVsZV93aW5kb3ciLCJtb2R1bGUiOiJnYW1lIiwibWluX3J2YSI6ImFmdGVyX2ltYWdlIiwibWF4X3J2YV9leGNsdXNpdmUiOiIweDgwMDAwMDAwIn0sInJlcXVpcmVzIjpbXSwiY29uZmxpY3RzIjpbXSwiY2xhaW1zIjpbXSwiYmxvY2tzIjpbeyJpZCI6InN0YXRlIiwic2l6ZSI6MzIsImFsaWdubWVudCI6MTYsInByb3RlY3Rpb24iOiJydyIsInNvdXJjZSI6eyJ6ZXJvIjp0cnVlfX1dLCJzeW1ib2xzIjp7fSwiZ3VhcmRzIjpbXSwid3JpdGVzIjpbXSwiZml4dXBzIjpbXSwicnVudGltZV9mdW5jdGlvbnMiOltdLCJzaWduYXR1cmVzIjpbXX0="
+          }
+        }
+      ],
+      "priority": 1
+    }
+  ],
+  "enabled": [
+    "a",
+    "b"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-truncated-header",
+  "description": "six bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "BCJNGGBA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 6,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

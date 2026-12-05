@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "retry.a",
+        "packageName": "Parity retry.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      },
+      {
+        "packageId": "retry.b",
+        "packageName": "Parity retry.b",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "silent",
+        "message": "required native patch asset is missing: script/missing.lua"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

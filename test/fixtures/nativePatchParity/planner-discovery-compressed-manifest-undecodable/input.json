@@ -1,0 +1,34 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-compressed-manifest-undecodable",
+  "description": "a compressed manifest nothing decodes: the error is plain, not a package error",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.compressed",
+    "s2.diff-11"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/bad.wh3patch.json",
+          "data": {
+            "base64": "qqqqqqqqqqqqqqqq"
+          },
+          "compressed": true
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

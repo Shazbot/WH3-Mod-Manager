@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-magic-at-4",
+  "description": "four filler bytes then the frame",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "qqqqqgQiTRhgQIIlAACAbHo0IGZyYW1lIHBheWxvYWQsIGx6NCBmcmFtZSBwYXlsb2FkIQAAAAA="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 56,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

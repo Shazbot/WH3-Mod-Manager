@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-truncated-block",
+  "description": "the frame is cut inside its raw block: partial output, then the declared-size comparison",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-4"
+  ],
+  "file": {
+    "base64": "KLUv/SAoQQEABQUFBQUFBQUFBQUFBQUFBQUFBQUF"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 30,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

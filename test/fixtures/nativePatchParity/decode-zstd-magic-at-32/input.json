@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-magic-at-32",
+  "description": "frame at offset 32: the last scanned offset",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqootS/9IA1pAABoZWxsbyBkZWNvZGVy"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 54,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

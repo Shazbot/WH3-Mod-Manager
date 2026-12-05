@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-raw-at-3",
+  "description": "raw deflate stream at offset 3",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1",
+    "s2.diff-14"
+  ],
+  "file": {
+    "base64": "qqqqAQ0A8v9oZWxsbyBkZWNvZGVy"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 21,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-garbage-one-offset",
+  "description": "five bytes: only offset 4 and 0 are tried (4 errors, all shown)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "qqqqqqo="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 5,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-index-range-past-file-end",
+  "description": "file_size 20 on a 13 byte file",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 20,
+    "start_pos": 0,
+    "is_compressed": false
+  }
+}

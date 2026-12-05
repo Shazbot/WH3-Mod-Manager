@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-match-over-limit",
+  "description": "a match that runs past the 20 byte bound",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-8"
+  ],
+  "file": {
+    "base64": "BCJNGGBAggkAAABPYWJjZAQAKQAAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 24,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 20
+}

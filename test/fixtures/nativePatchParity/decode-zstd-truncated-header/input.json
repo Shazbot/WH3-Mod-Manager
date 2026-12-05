@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-truncated-header",
+  "description": "only the four magic bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-4"
+  ],
+  "file": {
+    "base64": "KLUv/Q=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 4,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

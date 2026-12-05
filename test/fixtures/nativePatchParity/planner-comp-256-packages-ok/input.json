@@ -1,0 +1,36 @@
+{
+  "kind": "planner",
+  "name": "planner-comp-256-packages-ok",
+  "description": "256 selected packages pass (ids sort ordinally: bulk.0010 after bulk.0009)",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.comp.more-than-256",
+    "s3.sel.sorted-by-id"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/m{i}.wh3patch.json",
+          "data": {
+            "text": "{\"format\":\"wh3-native-patch\",\"format_version\":2,\"package\":{\"id\":\"bulk.{i}\",\"version\":\"1.0.0\",\"name\":\"Parity bulk.{i}\"},\"requires_loader\":{\"min_version\":\"2.0.0\",\"capabilities\":[\"blocks.v1\",\"fixups.v1\",\"win64-unwind.v1\",\"startup-activation.v1\",\"signatures.v2\"]},\"target\":{\"id\":\"game\",\"filename\":\"Warhammer3.exe\",\"machine\":\"amd64\"},\"lifecycle\":{\"apply\":\"startup\",\"before\":\"game_initialization\",\"change\":\"restart\",\"lifetime\":\"process\"},\"allocation_policy\":{\"type\":\"module_window\",\"module\":\"game\",\"min_rva\":\"after_image\",\"max_rva_exclusive\":\"0x80000000\"},\"requires\":[],\"conflicts\":[],\"claims\":[],\"blocks\":[{\"id\":\"state\",\"size\":32,\"alignment\":16,\"protection\":\"rw\",\"source\":{\"zero\":true}}],\"symbols\":{},\"guards\":[],\"writes\":[],\"fixups\":[],\"runtime_functions\":[],\"signatures\":[]}"
+          },
+          "repeat": {
+            "count": 256
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

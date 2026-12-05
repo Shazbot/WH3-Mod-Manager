@@ -1,0 +1,251 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "targetSha256": "49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/a.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b56866803dfe43b93f3f377a80b8a1ae3c2ce83a7877ed3bcd0da390067b5d79",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "tgt.a",
+              "version": "1.0.0",
+              "name": "Parity tgt.a"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "ee9cdb585071a2bd295a00be7cb643b80da1e97e64719964a3d122e1b4c11b73",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d252972a7175706356cb031a0c588ff7bc10be5f8d8ed60bd8b821b1f0fa37b6",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "tgt.m",
+              "version": "1.0.0",
+              "name": "Parity tgt.m"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64",
+              "sha256": "49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "34d1c1c179e25c5037f7e9693328b4cfdf2fdd383ad2b760488038f10e29b6c4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/z.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "0e6ad81ac48ceec044ddfe147745c28daf9523429f25bc9a8f36873bf03eb543",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "tgt.z",
+              "version": "1.0.0",
+              "name": "Parity tgt.z"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64",
+              "sha256": "49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "464b98ff5aee9c8c55c754ecfee80ae0446c5aa4ce1b7509adae3ac175a8fbcd",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack",
+      "<TMP>/Warhammer3.exe"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

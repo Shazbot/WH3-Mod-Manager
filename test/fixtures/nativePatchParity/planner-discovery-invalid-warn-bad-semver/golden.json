@@ -1,0 +1,20 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "bad.pkg",
+        "packageName": "Bad",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "manifest: missing required field 'format'"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

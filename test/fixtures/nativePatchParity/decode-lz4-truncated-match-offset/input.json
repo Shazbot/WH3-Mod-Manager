@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-truncated-match-offset",
+  "description": "match offset cut after one byte",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAggMAAAAQQQEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 18,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

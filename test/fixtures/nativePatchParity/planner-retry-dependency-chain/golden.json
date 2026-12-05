@@ -1,0 +1,117 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/d.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "905b3e436178a325342f6fc7775524f6955eb244010fbb47be19698db70e0a79",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "chain.d",
+              "version": "1.0.0",
+              "name": "Parity chain.d"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "de0605ae33f970292ac3b66c14ff94ed913d529337f862b4e78929404ed572b1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [
+      {
+        "packageId": "chain.a",
+        "packageName": "Parity chain.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      },
+      {
+        "packageId": "chain.b",
+        "packageName": "Parity chain.b",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "chain.b requires skipped native patch chain.a@1.0.0"
+      },
+      {
+        "packageId": "chain.c",
+        "packageName": "Parity chain.c",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "silent",
+        "message": "chain.c requires skipped native patch chain.b@1.0.0"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

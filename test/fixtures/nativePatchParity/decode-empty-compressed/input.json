@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-empty-compressed",
+  "description": "a compressed entry with no bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-10"
+  ],
+  "file": {
+    "base64": ""
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 0,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

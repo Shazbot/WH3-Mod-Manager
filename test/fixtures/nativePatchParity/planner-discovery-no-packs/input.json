@@ -1,0 +1,15 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-no-packs",
+  "description": "no enabled pack",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.retry.all-skipped-undefined"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [],
+  "enabled": []
+}

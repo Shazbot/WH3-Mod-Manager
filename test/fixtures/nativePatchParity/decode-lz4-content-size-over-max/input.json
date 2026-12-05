@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-content-size-over-max",
+  "description": "content size 1000 over the 100 byte bound is refused up front",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-8"
+  ],
+  "file": {
+    "base64": "BCJNGGhA6AMAAAAAAADxJQAAgGx6NCBmcmFtZSBwYXlsb2FkLCBsejQgZnJhbWUgcGF5bG9hZCEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 60,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 100
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-trailing-garbage",
+  "description": "a valid frame followed by non-frame bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-5"
+  ],
+  "file": {
+    "base64": "KLUv/SANaQAAaGVsbG8gZGVjb2RlcgECAwQFBg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 28,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

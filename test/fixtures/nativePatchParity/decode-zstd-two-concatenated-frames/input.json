@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-two-concatenated-frames",
+  "description": "two frames of 3 bytes; the first declares 3, the library decodes both",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-5"
+  ],
+  "file": {
+    "base64": "KLUv/SADGQAAYWJjKLUv/SADGQAAZGVm"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 24,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

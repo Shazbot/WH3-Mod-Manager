@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-truncated-size-field",
+  "description": "descriptor promises an 8-byte size, 3 bytes follow",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-4"
+  ],
+  "file": {
+    "base64": "KLUv/eABAgM="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 8,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

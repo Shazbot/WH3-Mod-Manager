@@ -1,0 +1,48 @@
+{
+  "kind": "planner",
+  "name": "planner-sel-build-metadata-ignored",
+  "description": "1.0.0+low and 1.0.0+high have equal precedence: priority decides",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.sel.build-metadata",
+    "s3.sel.priority"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "lowpack",
+      "fileName": "lowpack.pack",
+      "format": "pack",
+      "priority": 0,
+      "entries": [
+        {
+          "name": "whmm_patches/a.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJzZWwucGtnIiwidmVyc2lvbiI6IjEuMC4wK2xvdyIsIm5hbWUiOiJtZXRhLWxvdyJ9LCJyZXF1aXJlc19sb2FkZXIiOnsibWluX3ZlcnNpb24iOiIyLjAuMCIsImNhcGFiaWxpdGllcyI6WyJibG9ja3MudjEiLCJmaXh1cHMudjEiLCJ3aW42NC11bndpbmQudjEiLCJzdGFydHVwLWFjdGl2YXRpb24udjEiLCJzaWduYXR1cmVzLnYyIl19LCJ0YXJnZXQiOnsiaWQiOiJnYW1lIiwiZmlsZW5hbWUiOiJXYXJoYW1tZXIzLmV4ZSIsIm1hY2hpbmUiOiJhbWQ2NCJ9LCJsaWZlY3ljbGUiOnsiYXBwbHkiOiJzdGFydHVwIiwiYmVmb3JlIjoiZ2FtZV9pbml0aWFsaXphdGlvbiIsImNoYW5nZSI6InJlc3RhcnQiLCJsaWZldGltZSI6InByb2Nlc3MifSwiYWxsb2NhdGlvbl9wb2xpY3kiOnsidHlwZSI6Im1vZHVsZV93aW5kb3ciLCJtb2R1bGUiOiJnYW1lIiwibWluX3J2YSI6ImFmdGVyX2ltYWdlIiwibWF4X3J2YV9leGNsdXNpdmUiOiIweDgwMDAwMDAwIn0sInJlcXVpcmVzIjpbXSwiY29uZmxpY3RzIjpbXSwiY2xhaW1zIjpbXSwiYmxvY2tzIjpbeyJpZCI6InN0YXRlIiwic2l6ZSI6MzIsImFsaWdubWVudCI6MTYsInByb3RlY3Rpb24iOiJydyIsInNvdXJjZSI6eyJ6ZXJvIjp0cnVlfX1dLCJzeW1ib2xzIjp7fSwiZ3VhcmRzIjpbXSwid3JpdGVzIjpbXSwiZml4dXBzIjpbXSwicnVudGltZV9mdW5jdGlvbnMiOltdLCJzaWduYXR1cmVzIjpbXX0="
+          }
+        }
+      ]
+    },
+    {
+      "id": "highpack",
+      "fileName": "highpack.pack",
+      "format": "pack",
+      "priority": 10,
+      "entries": [
+        {
+          "name": "whmm_patches/b.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJzZWwucGtnIiwidmVyc2lvbiI6IjEuMC4wK2hpZ2giLCJuYW1lIjoibWV0YS1oaWdoIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMC4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSIsImZpeHVwcy52MSIsIndpbjY0LXVud2luZC52MSIsInN0YXJ0dXAtYWN0aXZhdGlvbi52MSIsInNpZ25hdHVyZXMudjIiXX0sInRhcmdldCI6eyJpZCI6ImdhbWUiLCJmaWxlbmFtZSI6IldhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoic3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7Inplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfQ=="
+          }
+        }
+      ]
+    }
+  ],
+  "enabled": [
+    "lowpack",
+    "highpack"
+  ]
+}

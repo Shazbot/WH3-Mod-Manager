@@ -1,0 +1,39 @@
+{
+  "kind": "planner",
+  "name": "planner-order-first-invalid-abort-in-file-order",
+  "description": "two invalid abort manifests written z, a: the error names the first in file order",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.order.error-identity",
+    "s3.disc.invalid-abort"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/z.wh3patch.json",
+          "data": {
+            "base64": "eyJwYWNrYWdlIjp7ImlkIjoiei5wa2ciLCJuYW1lIjoiWiJ9fQ=="
+          }
+        },
+        {
+          "name": "whmm_patches/a.wh3patch.json",
+          "data": {
+            "base64": "eyJwYWNrYWdlIjp7ImlkIjoiYS5wa2ciLCJuYW1lIjoiQSJ9fQ=="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

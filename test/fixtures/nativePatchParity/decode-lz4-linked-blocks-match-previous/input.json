@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-linked-blocks-match-previous",
+  "description": "linked blocks: the second block copies from the first",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGEBAwAgAAIBhYmNkZWZnaAQAAAAECAAAAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 31,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

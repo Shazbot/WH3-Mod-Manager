@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "index range for whmm_patches/payload.wh3patch.json extends beyond <TMP>/decode.pack"
+    }
+  }
+}

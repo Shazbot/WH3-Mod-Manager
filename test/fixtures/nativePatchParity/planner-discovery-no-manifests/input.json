@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-no-manifests",
+  "description": "no manifest anywhere: no plan",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.retry.all-skipped-undefined"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "script/x.lua",
+          "data": {
+            "text": "x"
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

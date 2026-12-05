@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-header-only-seven-bytes",
+  "description": "magic, FLG, BD and the checksum, then nothing",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 7,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

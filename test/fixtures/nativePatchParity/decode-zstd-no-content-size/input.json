@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-no-content-size",
+  "description": "frame without a content size is refused before decoding",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/QBYaQAAaGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 22,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "notes": "TS error `Zstandard frame omits its content size; refusing an unbounded decode`, then every later attempt fails"
+}

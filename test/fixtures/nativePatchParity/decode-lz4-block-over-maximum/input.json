@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-block-over-maximum",
+  "description": "block header declares 65537 bytes with the 64 KiB code",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "BCJNGGBAggEAAYBsejQgZnJhbWUgcGF5bG9hZCwgbHo0IGZyYW1lIHBheWxvYWQhAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 52,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

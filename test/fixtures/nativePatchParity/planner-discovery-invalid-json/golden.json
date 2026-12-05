@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Invalid JSON at character 1: expected a string",
+      "packageIds": [
+        "<TMP>/a.pack:whmm_patches/broken.wh3patch.json"
+      ],
+      "packages": [
+        {
+          "packageId": "<TMP>/a.pack:whmm_patches/broken.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Broken"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

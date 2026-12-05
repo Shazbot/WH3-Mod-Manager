@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-declared-mismatch",
+  "description": "declared 5, one raw block of 3 bytes: the zstd library refuses the frame",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/SAFGQAAYWJj"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 12,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

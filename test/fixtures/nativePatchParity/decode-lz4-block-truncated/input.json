@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-block-truncated",
+  "description": "block header promises more bytes than the payload holds",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgsgAAADwFmx6NCBmcmFtZSBwYXlsb2FkLCBsejQgZnJhbWUgcGF5bG9hZCEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 54,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

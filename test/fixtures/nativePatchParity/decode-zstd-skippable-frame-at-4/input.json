@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-skippable-frame-at-4",
+  "description": "skippable frame after 4 filler bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-2",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "qqqqqlAqTRgAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 12,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 100 bytes: LZ4 content size exceeds the decoded output limit; invalid stored block lengths; incorrect header check; unknown compression method; invalid stored block lengths; unknown compression method"
+    }
+  }
+}

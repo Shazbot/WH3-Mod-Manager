@@ -1,0 +1,28 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "parity.flow: embedded contribution payload mismatch for whmm_patch_templates/payloads/state.bin",
+      "packageIds": [
+        "parity.flow"
+      ],
+      "packages": [
+        {
+          "packageId": "parity.flow",
+          "packageName": "Flow parity.flow",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "n1.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

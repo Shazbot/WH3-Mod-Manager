@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 0 bytes: The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0; The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0; The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0; The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0; The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0; The value of \"options.maxOutputLength\" is out of range. It must be >= 1 and <= 9007199254740991. Received 0"
+    }
+  }
+}

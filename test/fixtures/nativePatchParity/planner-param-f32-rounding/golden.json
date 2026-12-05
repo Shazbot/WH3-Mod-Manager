@@ -1,0 +1,195 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/a.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d0a831a8947b78b140e13e9ed07d262906e06a4311b19c8880f8e18f1e887264",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "parity.params",
+              "version": "1.0.0",
+              "name": "Parity parity.params"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 64,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [
+              {
+                "id": "tenth",
+                "type": "f32",
+                "default": 0.1,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 0
+                }
+              },
+              {
+                "id": "tie_down",
+                "type": "f32",
+                "default": 16777217,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 4
+                }
+              },
+              {
+                "id": "tie_up",
+                "type": "f32",
+                "default": 16777219,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 8
+                }
+              },
+              {
+                "id": "huge",
+                "type": "f32",
+                "default": 3.4028235e+38,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 12
+                }
+              },
+              {
+                "id": "negzero",
+                "type": "f32",
+                "default": 0,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 16
+                }
+              },
+              {
+                "id": "denorm",
+                "type": "f32",
+                "default": 1e-45,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 20
+                }
+              },
+              {
+                "id": "tiny",
+                "type": "f32",
+                "default": 1e-46,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 24
+                }
+              },
+              {
+                "id": "half_ulp",
+                "type": "f32",
+                "default": 1.0000000596046448,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 28
+                }
+              },
+              {
+                "id": "neghuge",
+                "type": "f32",
+                "default": -3.4028235e+38,
+                "min": -3.4028235e+38,
+                "max": 3.4028235e+38,
+                "at": {
+                  "block": "state",
+                  "offset": 32
+                }
+              }
+            ],
+            "assets": []
+          },
+          "manifestJsonSha256": "fb8d336d2e1d50091f523c562f788cdc7da0d03a276b76ecdfe0cff50f2b7689",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 64,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 64,
+                "sha256": "fbada647826f6c6e269a68a6e2d08e3a8622afcf37d3d44cbb664d818eb1f7c6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

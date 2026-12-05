@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-trailing-bytes-after-end-mark",
+  "description": "bytes after the end mark are ignored",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgiUAAIBsejQgZnJhbWUgcGF5bG9hZCwgbHo0IGZyYW1lIHBheWxvYWQhAAAAAAECAwQF"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 57,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

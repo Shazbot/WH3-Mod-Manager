@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-magic-at-0-and-4",
+  "description": "magic at 0 and 4: the frame at 0 is invalid, the frame at 4 decodes (TS tries 0 first, Rust 4 first)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "KLUv/Si1L/0gDWkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 26,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "uncompressed payload whmm_patches/payload.wh3patch.json exceeds the 10-byte limit"
+    }
+  }
+}

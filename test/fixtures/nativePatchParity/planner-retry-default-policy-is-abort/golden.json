@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "required native patch asset is missing: script/missing.lua",
+      "packageIds": [
+        "retry.a"
+      ],
+      "packages": [
+        {
+          "packageId": "retry.a",
+          "packageName": "Parity retry.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

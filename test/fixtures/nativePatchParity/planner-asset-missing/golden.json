@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "required native patch asset is missing: script/companion.lua",
+      "packageIds": [
+        "asset.a"
+      ],
+      "packages": [
+        {
+          "packageId": "asset.a",
+          "packageName": "Parity asset.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

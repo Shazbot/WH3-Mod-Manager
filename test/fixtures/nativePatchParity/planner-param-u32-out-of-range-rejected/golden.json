@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Native patch schema validation failed: manifest/parameters/0 must NOT have additional properties; manifest/parameters/0/default must be <= 4294967295; manifest/parameters/0/type must be equal to constant; manifest/parameters/0/type must be equal to constant; manifest/parameters/0 must have required property 'capacity'; manifest/parameters/0 must match exactly one schema in oneOf",
+      "packageIds": [
+        "parity.params"
+      ],
+      "packages": [
+        {
+          "packageId": "parity.params",
+          "packageName": "Parity parity.params",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

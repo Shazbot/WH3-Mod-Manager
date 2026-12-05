@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-real-raw-at-0",
+  "description": "real deflate-raw output (Node 24)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-14"
+  ],
+  "file": {
+    "base64": "y0ssySxLVShILEnOUChILMosqVQoSKzMyU9MUcgblSNZDgA="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 35,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

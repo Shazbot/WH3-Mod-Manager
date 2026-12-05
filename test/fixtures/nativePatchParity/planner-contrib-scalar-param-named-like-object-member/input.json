@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-scalar-param-named-like-object-member",
+  "description": "an unbound parameter named toString keeps its default; a bound one named constructor takes the override",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.param.overrides-own-property"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/one.wh3patchcontrib.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLWNvbnRyaWJ1dGlvbiIsImZvcm1hdF92ZXJzaW9uIjoxLCJ0ZW1wbGF0ZSI6eyJpZCI6InBhcml0eS5mbG93IiwidmVyc2lvbiI6IjEuMC4wIiwiZmluZ2VycHJpbnQiOiI1YTQzYzZiOGE4MWU2NzY3MjdiNzgyZWM4NzU4MGU4NjRlMDczOTI0OWUxNDdjNGEzODUzMzI3ZjJmZmVmNjI5In0sInRlbXBsYXRlX2Jhc2U2NCI6ImV5Sm1iM0p0WVhRaU9pSjNhRE10Ym1GMGFYWmxMWEJoZEdOb0xYUmxiWEJzWVhSbElpd2labTl5YldGMFgzWmxjbk5wYjI0aU9qRXNJblJsYlhCc1lYUmxJanA3SW1sa0lqb2ljR0Z5YVhSNUxtWnNiM2NpTENKMlpYSnphVzl1SWpvaU1TNHdMakFpTENKdVlXMWxJam9pUm14dmR5QndZWEpwZEhrdVpteHZkeUo5TENKdVlYUnBkbVZmY0dGMFkyZ2lPbnNpWm05eWJXRjBJam9pZDJnekxXNWhkR2wyWlMxd1lYUmphQ0lzSW1admNtMWhkRjkyWlhKemFXOXVJam96TENKd1lXTnJZV2RsSWpwN0ltbGtJam9pY0dGeWFYUjVMbVpzYjNjaUxDSjJaWEp6YVc5dUlqb2lNUzR3TGpBaUxDSnVZVzFsSWpvaVJteHZkeUJ3WVhKcGRIa3VabXh2ZHlKOUxDSnlaWEYxYVhKbGMxOXNiMkZrWlhJaU9uc2liV2x1WDNabGNuTnBiMjRpT2lJeUxqSXVNQ0lzSW1OaGNHRmlhV3hwZEdsbGN5STZXeUppYkc5amEzTXVkakVpTENKMFlXSnNaUzF3WVhKaGJXVjBaWEp6TG5ZeElsMTlMQ0owWVhKblpYUWlPbnNpYVdRaU9pSm5ZVzFsSWl3aVptbHNaVzVoYldVaU9pSlhZWEpvWVcxdFpYSXpMbVY0WlNJc0ltMWhZMmhwYm1VaU9pSmhiV1EyTkNKOUxDSnNhV1psWTNsamJHVWlPbnNpWVhCd2JIa2lPaUp6ZEdGeWRIVndJaXdpWW1WbWIzSmxJam9pWjJGdFpWOXBibWwwYVdGc2FYcGhkR2x2YmlJc0ltTm9ZVzVuWlNJNkluSmxjM1JoY25RaUxDSnNhV1psZEdsdFpTSTZJbkJ5YjJObGMzTWlmU3dpWVd4c2IyTmhkR2x2Ymw5d2IyeHBZM2tpT25zaWRIbHdaU0k2SW0xdlpIVnNaVjkzYVc1a2IzY2lMQ0p0YjJSMWJHVWlPaUpuWVcxbElpd2liV2x1WDNKMllTSTZJbUZtZEdWeVgybHRZV2RsSWl3aWJXRjRYM0oyWVY5bGVHTnNkWE5wZG1VaU9pSXdlRGd3TURBd01EQXdJbjBzSW5KbGNYVnBjbVZ6SWpwYlhTd2lZMjl1Wm14cFkzUnpJanBiWFN3aVkyeGhhVzF6SWpwYlhTd2lZbXh2WTJ0eklqcGJleUpwWkNJNkluTjBZWFJsSWl3aWMybDZaU0k2TXpJMExDSmhiR2xuYm0xbGJuUWlPalFzSW5CeWIzUmxZM1JwYjI0aU9pSnlkeUlzSW5OdmRYSmpaU0k2ZXlKNlpYSnZJanAwY25WbGZYMWRMQ0p6ZVcxaWIyeHpJanA3ZlN3aWMybG5ibUYwZFhKbGN5STZXMTBzSW1kMVlYSmtjeUk2VzEwc0luZHlhWFJsY3lJNlcxMHNJbVpwZUhWd2N5STZXMTBzSW5KMWJuUnBiV1ZmWm5WdVkzUnBiMjV6SWpwYlhTd2lZWE56WlhSeklqcGJYU3dpY0dGeVlXMWxkR1Z5Y3lJNlczc2lhV1FpT2lKamIyNXpkSEoxWTNSdmNpSXNJbUYwSWpwN0ltSnNiMk5ySWpvaWMzUmhkR1VpTENKdlptWnpaWFFpT2pJMk1IMHNJblI1Y0dVaU9pSjFNeklpTENKa1pXWmhkV3gwSWpveExDSnRhVzRpT2pBc0ltMWhlQ0k2T1RsOUxIc2lhV1FpT2lKaWIzVnVaQ0lzSW5SNWNHVWlPaUoxTXpJaUxDSmtaV1poZFd4MElqb3pMQ0p0YVc0aU9qQXNJbTFoZUNJNk9Td2lZWFFpT25zaVlteHZZMnNpT2lKemRHRjBaU0lzSW05bVpuTmxkQ0k2TWpZMGZYMHNleUpwWkNJNkluUnZVM1J5YVc1bklpd2lkSGx3WlNJNkluVXpNaUlzSW1SbFptRjFiSFFpT2pjM0xDSnRhVzRpT2pBc0ltMWhlQ0k2T1Rrc0ltRjBJanA3SW1Kc2IyTnJJam9pYzNSaGRHVWlMQ0p2Wm1aelpYUWlPakkyT0gxOUxIc2lhV1FpT2lKb1lYTlBkMjVRY205d1pYSjBlU0lzSW5SNWNHVWlPaUoxTXpJaUxDSmtaV1poZFd4MElqbzFOU3dpYldsdUlqb3dMQ0p0WVhnaU9qazVMQ0poZENJNmV5SmliRzlqYXlJNkluTjBZWFJsSWl3aWIyWm1jMlYwSWpveU56SjlmVjE5TENKcGJuQjFkSE1pT25zaWMyTmhiR0Z5Y3lJNlczc2lhV1FpT2lKamIyNXpkSEoxWTNSdmNpSXNJbkJoY21GdFpYUmxjaUk2SW1OdmJuTjBjblZqZEc5eUluMHNleUpwWkNJNkltSnZkVzVrSWl3aWNHRnlZVzFsZEdWeUlqb2lZbTkxYm1RaWZWMHNJblJoWW14bGN5STZXMTE5ZlE9PSIsInBheWxvYWRzIjpbXSwiaW5wdXRzIjp7InNjYWxhcnMiOnsiY29uc3RydWN0b3IiOjksImJvdW5kIjo0fSwidGFibGVzIjp7fX0sInByb3ZlbmFuY2UiOnsic291cmNlUGFjayI6Im4xLnBhY2siLCJmbG93RmlsZSI6IndobW1mbG93cy9uMS5qc29uIiwibm9kZUlkIjoibjEifX0="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

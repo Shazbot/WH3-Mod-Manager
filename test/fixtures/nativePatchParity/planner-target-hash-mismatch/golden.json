@@ -1,0 +1,28 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Warhammer3.exe SHA-256 mismatch: expected abababababababababababababababababababababababababababababababab, found 49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f",
+      "packageIds": [
+        "tgt.a"
+      ],
+      "packages": [
+        {
+          "packageId": "tgt.a",
+          "packageName": "Parity tgt.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack",
+      "<TMP>/Warhammer3.exe"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

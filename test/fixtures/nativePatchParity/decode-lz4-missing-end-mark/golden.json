@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 536870912 bytes: truncated LZ4 block header; invalid stored block lengths; incorrect header check; incorrect header check; invalid distance too far back; incorrect header check"
+    }
+  }
+}

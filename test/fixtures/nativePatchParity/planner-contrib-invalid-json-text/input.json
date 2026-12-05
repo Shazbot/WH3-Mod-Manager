@@ -1,0 +1,34 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-invalid-json-text",
+  "description": "contribution that is not JSON: the pack display name stays the identity's source mod",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.contrib.invalid-text",
+    "s3.contrib.fallback-identity"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "displayName": "Broken Mod",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/bad.wh3patchcontrib.json",
+          "data": {
+            "base64": "e2Jyb2tlbg=="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

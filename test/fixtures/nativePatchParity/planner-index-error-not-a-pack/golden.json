@@ -1,0 +1,28 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "Error",
+      "message": "Invalid pack <TMP>/junk.pack: header this does not match game wh3 (PFH5)",
+      "stage": "index"
+    },
+    "packsRead": [],
+    "effectiveContentCalls": 0
+  },
+  "rustExpected": {
+    "difference": "D-NP-INDEX-ERROR",
+    "expect": {
+      "outcome": "error",
+      "error": {
+        "class": "Error",
+        "stage": "index",
+        "packageIds": null,
+        "packages": null
+      },
+      "message": "the pack error text is set in the S8-3 spec; compare class, stage and the absence of package identities only"
+    }
+  }
+}

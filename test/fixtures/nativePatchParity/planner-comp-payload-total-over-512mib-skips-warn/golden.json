@@ -1,0 +1,160 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/b.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3f4a9188eaa8cb715500e3f1937341c9180157125c9e43aa1f76a7ddc24fcc76",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 2,
+            "package": {
+              "id": "big.b",
+              "version": "1.0.0",
+              "name": "Parity big.b"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1",
+                "signatures.v2"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "b0",
+                "size": 67108864,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              },
+              {
+                "id": "b1",
+                "size": 67108864,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              },
+              {
+                "id": "b2",
+                "size": 67108864,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              },
+              {
+                "id": "b3",
+                "size": 67108864,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "signatures": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "cb704ffdbeff7477032f81c71e9c2bc221b200a69d6f454693c326d1d31e5b86",
+          "blocks": [
+            {
+              "id": "b0",
+              "size": 67108864,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 67108864,
+                "sha256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351"
+              }
+            },
+            {
+              "id": "b1",
+              "size": 67108864,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 67108864,
+                "sha256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351"
+              }
+            },
+            {
+              "id": "b2",
+              "size": 67108864,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 67108864,
+                "sha256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351"
+              }
+            },
+            {
+              "id": "b3",
+              "size": 67108864,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 67108864,
+                "sha256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [
+      {
+        "packageId": "big.a",
+        "packageName": "Parity big.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "selected native patch payloads exceed the 536870912-byte total limit"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "parameters[0].at: destination exceeds block size",
+      "packageIds": [
+        "ref.pkg"
+      ],
+      "packages": [
+        {
+          "packageId": "ref.pkg",
+          "packageName": "Parity ref.pkg",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

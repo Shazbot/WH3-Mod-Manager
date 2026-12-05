@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-short-read",
+  "description": "the read returns one byte fewer than asked (stubbed readSync)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 13,
+    "start_pos": 0,
+    "is_compressed": false
+  },
+  "shortRead": true
+}

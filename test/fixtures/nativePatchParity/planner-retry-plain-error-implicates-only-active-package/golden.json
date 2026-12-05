@@ -1,0 +1,37 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [
+      {
+        "packageId": "act.a",
+        "packageName": "Parity act.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "sourceModName": "Active",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      }
+    ],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "required native patch asset is missing: script/missing.lua",
+      "packageIds": [
+        "act.c"
+      ],
+      "packages": [
+        {
+          "packageId": "act.c",
+          "packageName": "Parity act.c",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Active"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "c.pkg",
+        "packageName": "C",
+        "sourcePackPath": "<TMP>/a.pack",
+        "sourceModName": "Order Mod",
+        "policy": "warn",
+        "message": "manifest: missing required field 'format'"
+      },
+      {
+        "packageId": "a.pkg",
+        "packageName": "A",
+        "sourcePackPath": "<TMP>/a.pack",
+        "sourceModName": "Order Mod",
+        "policy": "warn",
+        "message": "manifest: missing required field 'format'"
+      },
+      {
+        "packageId": "b.pkg",
+        "packageName": "B",
+        "sourcePackPath": "<TMP>/a.pack",
+        "sourceModName": "Order Mod",
+        "policy": "silent",
+        "message": "manifest: missing required field 'format'"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

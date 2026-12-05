@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-real-compressed",
+  "description": "a real zstd frame (Node 24 zstdCompressSync) with a 2-byte content size",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/WBQAB0BAOBuYXRpdmUgcGF0Y2ggcGFyaXR5IHBheWxvYWQgAQDEvDqd"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 45,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

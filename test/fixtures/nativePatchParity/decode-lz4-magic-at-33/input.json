@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-magic-at-33",
+  "description": "frame at offset 33: beyond the scan",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqBCJNGGBAgiUAAIBsejQgZnJhbWUgcGF5bG9hZCwgbHo0IGZyYW1lIHBheWxvYWQhAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 85,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

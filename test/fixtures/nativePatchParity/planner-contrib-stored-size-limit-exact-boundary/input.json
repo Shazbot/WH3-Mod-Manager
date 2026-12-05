@@ -1,0 +1,36 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-stored-size-limit-exact-boundary",
+  "description": "stored size exactly 160 MiB + 1 MiB passes the stored check and fails the file range check",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.contrib.stored-size-limit"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "hand",
+      "displayName": "Huge",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/huge.wh3patchcontrib.json",
+          "data": {
+            "text": "x"
+          },
+          "index": {
+            "file_size": 168820736
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

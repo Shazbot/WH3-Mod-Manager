@@ -1,0 +1,20 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-max-zero",
+  "description": "a zero byte bound reaches Node's maxOutputLength >= 1 check",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-6",
+    "s2.diff-14"
+  ],
+  "file": {
+    "base64": "AQ0A8v9oZWxsbyBkZWNvZGVy"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 18,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 0
+}

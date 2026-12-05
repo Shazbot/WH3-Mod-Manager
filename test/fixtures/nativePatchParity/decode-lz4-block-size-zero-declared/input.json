@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-block-size-zero-declared",
+  "description": "compressed block whose header says 0 bytes ends the frame early",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "BCJNGGBAggAAAADwFmx6NCBmcmFtZSBwYXlsb2FkLCBsejQgZnJhbWUgcGF5bG9hZCEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 54,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

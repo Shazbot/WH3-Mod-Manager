@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-legacy-magic",
+  "description": "legacy frame magic 02 21 4C 18",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "AiFMGAEAAAAQQQ=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 10,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

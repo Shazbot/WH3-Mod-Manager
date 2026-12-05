@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-independent-blocks-bad-offset",
+  "description": "independent blocks: the same match offset reaches into the previous block",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgggAAIBhYmNkZWZnaAQAAAAECAAAAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 31,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

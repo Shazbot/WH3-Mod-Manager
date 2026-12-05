@@ -1,0 +1,20 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "hide.pkg",
+        "packageName": "Parity hide.pkg",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "manifest: unknown field 'unknown_field'"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

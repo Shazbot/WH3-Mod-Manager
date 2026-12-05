@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-declared-zero",
+  "description": "declared 0 with an empty last block decodes to nothing",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/SAAAQAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 9,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

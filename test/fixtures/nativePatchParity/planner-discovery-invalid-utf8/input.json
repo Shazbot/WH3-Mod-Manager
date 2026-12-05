@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-invalid-utf8",
+  "description": "invalid UTF-8",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.invalid-json"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/broken.wh3patch.json",
+          "data": {
+            "base64": "e//+fQ=="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

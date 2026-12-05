@@ -1,0 +1,19 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "<TMP>/a.pack:whmm_patches/bad.wh3patch.json",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "manifest: missing required field 'format'"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

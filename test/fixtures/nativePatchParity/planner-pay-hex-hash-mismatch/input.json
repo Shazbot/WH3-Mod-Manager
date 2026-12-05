@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-pay-hex-hash-mismatch",
+  "description": "a hex block with a wrong hash",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.pay.hex-hash"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/a.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJwYXkuYSIsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOiJQYXJpdHkgcGF5LmEifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbl92ZXJzaW9uIjoiMi4wLjAiLCJjYXBhYmlsaXRpZXMiOlsiYmxvY2tzLnYxIiwiZml4dXBzLnYxIiwid2luNjQtdW53aW5kLnYxIiwic3RhcnR1cC1hY3RpdmF0aW9uLnYxIiwic2lnbmF0dXJlcy52MiJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQifSwibGlmZWN5Y2xlIjp7ImFwcGx5Ijoic3RhcnR1cCIsImJlZm9yZSI6ImdhbWVfaW5pdGlhbGl6YXRpb24iLCJjaGFuZ2UiOiJyZXN0YXJ0IiwibGlmZXRpbWUiOiJwcm9jZXNzIn0sImFsbG9jYXRpb25fcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwibW9kdWxlIjoiZ2FtZSIsIm1pbl9ydmEiOiJhZnRlcl9pbWFnZSIsIm1heF9ydmFfZXhjbHVzaXZlIjoiMHg4MDAwMDAwMCJ9LCJyZXF1aXJlcyI6W10sImNvbmZsaWN0cyI6W10sImNsYWltcyI6W10sImJsb2NrcyI6W3siaWQiOiJzdGF0ZSIsInNpemUiOjQsImFsaWdubWVudCI6NCwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7ImhleCI6ImRlYWRiZWVmIiwic2hhMjU2IjoiMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSJ9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfQ=="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

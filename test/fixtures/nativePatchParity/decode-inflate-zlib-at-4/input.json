@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-zlib-at-4",
+  "description": "zlib stream at offset 4",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1",
+    "s2.diff-14"
+  ],
+  "file": {
+    "base64": "qqqqqngBAQ0A8v9oZWxsbyBkZWNvZGVyIwEFCw=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 28,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

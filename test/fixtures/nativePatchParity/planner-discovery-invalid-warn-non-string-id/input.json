@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-invalid-warn-non-string-id",
+  "description": "warn with a numeric package id",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.invalid-warn-no-version"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/bad.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoid2FybiIsInBhY2thZ2UiOnsiaWQiOjcsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOjN9fQ=="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/a.pack:whmm_patches/bad.wh3patch.json within 8388608 bytes: unexpected end of file; incorrect header check; unexpected end of file; incorrect header check; unexpected end of file; incorrect header check",
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

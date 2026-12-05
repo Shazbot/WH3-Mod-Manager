@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "pay.a: payload whmm_patches/payload.bin in <TMP>/a.pack must resolve to exactly one pack entry (found 0)",
+      "packageIds": [
+        "pay.a"
+      ],
+      "packages": [
+        {
+          "packageId": "pay.a",
+          "packageName": "Parity pay.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

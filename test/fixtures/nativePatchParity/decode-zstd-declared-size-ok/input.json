@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-declared-size-ok",
+  "description": "single-segment frame with a 1-byte content size",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/SANaQAAaGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 22,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

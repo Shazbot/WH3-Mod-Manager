@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-manifest-bound-text",
+  "description": "undecodable bytes with an 8 MiB bound",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "qqqqqqqqqqqq"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 9,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 8388608
+}

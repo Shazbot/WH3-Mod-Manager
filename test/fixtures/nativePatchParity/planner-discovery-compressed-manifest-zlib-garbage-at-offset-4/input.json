@@ -1,0 +1,34 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-compressed-manifest-zlib-garbage-at-offset-4",
+  "description": "a zlib-stored manifest: raw inflate at offset 4 (tried first) accepts the bytes as a fixed-Huffman stream and returns garbage, so the manifest is invalid JSON",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.compressed",
+    "s2.diff-1"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/z.wh3patch.json",
+          "data": {
+            "base64": "eAEBAwP8/HsiZm9ybWF0Ijoid2gzLW5hdGl2ZS1wYXRjaCIsImZvcm1hdF92ZXJzaW9uIjoyLCJwYWNrYWdlIjp7ImlkIjoiemxpYi5wa2ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiUGFyaXR5IHpsaWIucGtnIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMC4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSIsImZpeHVwcy52MSIsIndpbjY0LXVud2luZC52MSIsInN0YXJ0dXAtYWN0aXZhdGlvbi52MSIsInNpZ25hdHVyZXMudjIiXX0sInRhcmdldCI6eyJpZCI6ImdhbWUiLCJmaWxlbmFtZSI6IldhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoic3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7Inplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfWEXBTE="
+          },
+          "compressed": true
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

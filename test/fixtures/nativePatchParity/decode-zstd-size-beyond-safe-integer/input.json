@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-size-beyond-safe-integer",
+  "description": "8-byte content size 2^60",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/eAAAAAAAAAAEGkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 29,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

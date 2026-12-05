@@ -1,0 +1,26 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "native patch contribution whmm_patch_contributions/v1/huge.wh3patchcontrib.json in <TMP>/a.pack exceeds the stored-size limit",
+      "packageIds": [
+        "native-patch-flow-contribution"
+      ],
+      "packages": [
+        {
+          "packageId": "native-patch-flow-contribution",
+          "packageName": "Native Patch flow contribution",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Huge"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [],
+    "effectiveContentCalls": 0
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-two-concatenated-frames",
+  "description": "only the first frame is returned",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgiUAAIBsejQgZnJhbWUgcGF5bG9hZCwgbHo0IGZyYW1lIHBheWxvYWQhAAAAAAQiTRhgQIIMAACAc2Vjb25kIGZyYW1lAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 79,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

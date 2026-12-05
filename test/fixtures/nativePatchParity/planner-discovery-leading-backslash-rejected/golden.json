@@ -1,0 +1,15 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "Error",
+      "message": "invalid native patch virtual path '\\whmm_patches\\lead.wh3patch.json' in <TMP>/a.pack",
+      "stage": "plan"
+    },
+    "packsRead": [],
+    "effectiveContentCalls": 0
+  }
+}

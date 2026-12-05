@@ -1,0 +1,33 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-invalid-base64-template",
+  "description": "template_base64 that is not canonical Base64",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.contrib.invalid-text"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "displayName": "B64",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/bad.wh3patchcontrib.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLWNvbnRyaWJ1dGlvbiIsImZvcm1hdF92ZXJzaW9uIjoxLCJ0ZW1wbGF0ZSI6eyJpZCI6InBhcml0eS5mbG93IiwidmVyc2lvbiI6IjEuMC4wIiwiZmluZ2VycHJpbnQiOiI2ZDMxMDM1MmE0NjkzYjBkNGNlMzg4ZDczM2YxMDFkMTcxZDVlNDVkMDQwOTExODQ1YTIxNGMyZTgwZTIzMjIwIn0sInRlbXBsYXRlX2Jhc2U2NCI6IiEhISIsInBheWxvYWRzIjpbXSwiaW5wdXRzIjp7InNjYWxhcnMiOnt9LCJ0YWJsZXMiOnsibWFwcGluZ3MiOlt7ImZsYWciOiJhIiwidW5pdF9zZXQiOiIxIn1dfX0sInByb3ZlbmFuY2UiOnsic291cmNlUGFjayI6Im4ucGFjayIsImZsb3dGaWxlIjoid2htbWZsb3dzL24uanNvbiIsIm5vZGVJZCI6Im4ifX0="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

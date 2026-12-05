@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-bd-reserved-bits",
+  "description": "BD reserved bit 0x01",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "BCJNGGBBvSUAAIBsejQgZnJhbWUgcGF5bG9hZCwgbHo0IGZyYW1lIHBheWxvYWQhAAAAAA=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 52,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 1000 bytes: declared size 1099511627776 exceeds 1000; invalid stored block lengths; incorrect header check; incorrect header check; invalid stored block lengths; incorrect header check"
+    }
+  }
+}

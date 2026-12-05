@@ -1,0 +1,35 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "duplicate normalized native patch contribution filename 'whmm_patch_contributions\\v1\\a.wh3patchcontrib.json' in <TMP>/a.pack",
+      "packageIds": [
+        "parity.flow",
+        "native-patch-flow-contribution"
+      ],
+      "packages": [
+        {
+          "packageId": "parity.flow",
+          "packageName": "Flow parity.flow",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "n1.pack"
+        },
+        {
+          "packageId": "native-patch-flow-contribution",
+          "packageName": "Native Patch flow contribution",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Dup Mod"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-magic-at-0-and-4-both-invalid",
+  "description": "magic at 0 and 4, neither frame decodes: error texts in attempt order",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "KLUv/Si1L/0oAQID"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 12,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

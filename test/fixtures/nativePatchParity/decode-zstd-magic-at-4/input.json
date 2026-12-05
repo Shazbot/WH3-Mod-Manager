@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-magic-at-4",
+  "description": "four filler bytes, then the frame (magic only at offset 4)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "qqqqqii1L/0gDWkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 26,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-size-8-bytes-over-max",
+  "description": "8-byte content size 2^40 over the bound",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3",
+    "s2.diff-6"
+  ],
+  "file": {
+    "base64": "KLUv/eAAAAAAAAEAAGkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 29,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 1000
+}

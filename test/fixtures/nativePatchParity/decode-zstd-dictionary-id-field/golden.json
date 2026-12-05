@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 536870912 bytes: zstd: Dictionary mismatch; invalid stored block lengths; incorrect header check; incorrect header check; unexpected end of file; incorrect header check"
+    }
+  }
+}

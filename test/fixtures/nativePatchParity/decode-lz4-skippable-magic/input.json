@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-skippable-magic",
+  "description": "LZ4 skippable frame magic 50 2A 4D 18",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-9"
+  ],
+  "file": {
+    "base64": "UCpNGAIAAAAQQQ=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 10,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

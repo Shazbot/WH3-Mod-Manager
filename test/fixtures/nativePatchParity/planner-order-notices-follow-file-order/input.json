@@ -1,0 +1,46 @@
+{
+  "kind": "planner",
+  "name": "planner-order-notices-follow-file-order",
+  "description": "three invalid warn manifests written c, a, b: notices follow the pack's file order",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.order.notices",
+    "s3.disc.invalid-warn-no-version"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "displayName": "Order Mod",
+      "entries": [
+        {
+          "name": "whmm_patches/c.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoid2FybiIsInBhY2thZ2UiOnsiaWQiOiJjLnBrZyIsIm5hbWUiOiJDIn19"
+          }
+        },
+        {
+          "name": "whmm_patches/a.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoid2FybiIsInBhY2thZ2UiOnsiaWQiOiJhLnBrZyIsIm5hbWUiOiJBIn19"
+          }
+        },
+        {
+          "name": "whmm_patches/b.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoic2lsZW50IiwicGFja2FnZSI6eyJpZCI6ImIucGtnIiwibmFtZSI6IkIifX0="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

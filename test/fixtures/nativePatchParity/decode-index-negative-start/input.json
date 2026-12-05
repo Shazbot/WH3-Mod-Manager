@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-index-negative-start",
+  "description": "negative start_pos",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 13,
+    "start_pos": -1,
+    "is_compressed": false
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-compressed-manifests-lz4-zstd",
+  "description": "manifests stored LZ4 (npm frames) and zstd compressed",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.compressed",
+    "s2.diff-11"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/l.wh3patch.json",
+          "data": {
+            "base64": "BCJNGGBAgocCAADzDnsiZm9ybWF0Ijoid2gzLW5hdGl2ZS1wYXRjaCIsHAD1H192ZXJzaW9uIjoyLCJwYWNrYWdlIjp7ImlkIjoicmV2aWV3LmZlYXR1cmUiLCItAPECIjEuMC4wIiwibmFtZSI6IlIqAPYTIGZpeHR1cmUifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbm8AIyIyQgDzEmNhcGFiaWxpdGllcyI6WyJibG9ja3MudjEiLCJmaXh1cAwAwndpbjY0LXVud2luZBIA8wNzdGFydHVwLWFjdGl2YXRpb24YADFpZ26yAPUAcy52MiJdfSwidGFyZ2V02ABBZ2FtZV4AI2xlwADxHVdhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsIAF0YXBwbHkiOoQAkyIsImJlZm9yZV4AoV9pbml0aWFsaXqYAJEiLCJjaGFuZ2VVAQE0ABIiUQAhdGlAAfEBcHJvY2VzcyJ9LCJhbGxvYzYA8xJfcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwQAAN0ACEiLGIB8gFydmEiOiJhZnRlcl9pbWFnzgDyB3hfcnZhX2V4Y2x1c2l2ZSI6IjB4ODABAAivAeQiOltdLCJjb25mbGljdA8AQ2xhaW0MAAKfATMiOlskAvEZc3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGQCsSJydyIsInNvdXJjRgHzEnplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZIEARHdyaXScAAIUAgIYALFydW50aW1lX2Z1bmIAA6QABQECYHMiOltdfQAAAAA="
+          },
+          "compressed": true
+        },
+        {
+          "name": "whmm_patches/s.wh3patch.json",
+          "data": {
+            "base64": "KLUv/WADAhkYAHsiZm9ybWF0Ijoid2gzLW5hdGl2ZS1wYXRjaCIsImZvcm1hdF92ZXJzaW9uIjoyLCJwYWNrYWdlIjp7ImlkIjoienN0ZC5wa2ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiUGFyaXR5IHpzdGQucGtnIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMC4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSIsImZpeHVwcy52MSIsIndpbjY0LXVud2luZC52MSIsInN0YXJ0dXAtYWN0aXZhdGlvbi52MSIsInNpZ25hdHVyZXMudjIiXX0sInRhcmdldCI6eyJpZCI6ImdhbWUiLCJmaWxlbmFtZSI6IldhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoic3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7Inplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfQ=="
+          },
+          "compressed": true
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ],
+  "requiresAddon": true
+}

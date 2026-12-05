@@ -1,0 +1,4627 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/m0000.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f43bf3eb21e52b4cb8d5004ec1a06e95c04164427fb342335616c264aaf0c392",
+          "manifestJsonSha256": "e33d3eceae909815377d490c8fedff02d392d107bcd29c4a993ec1b8b53145b9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0001.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "dfcc0db90669114b3c90696115cab7daa8610cb972c73a37e3867cf86b017ec2",
+          "manifestJsonSha256": "2999a4f0d043a3bcd497563e70ce363bc265e9966430d3317b8000ce1485d047",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0002.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ae41d15e288cf0b0a967e044c17a70c796e0d3e1cf19085b72799ac9d645f12b",
+          "manifestJsonSha256": "ce94427d79ed3c99bb267a0ffcacd8b1355dfa3c0d33c8def30386aafe537999",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0003.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "84d98398b84d267a45c8e6cb684772a2f7808f1fcb8a8c8df8e6d389aa552ebe",
+          "manifestJsonSha256": "1cb7e06ec198aa4929c898652f686d00ce9931436733788d284654a27ea9ae8e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0004.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "408ff19c72f1b585858a509009368048e45a1f3e67a21309ae8c731eff745d63",
+          "manifestJsonSha256": "6ad3c31579dffd8bc8ece1befa79a75343bf1208a07e25d9467b0718f2095f70",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0005.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b593be3c99ed227086d87dff0f9bfecacf631da5d7da4a8b44cce243fb2e6bc5",
+          "manifestJsonSha256": "5bb30ef015710af1ea2505b2a36a310310a9dfcd9add774e3c417ff3392e350b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0006.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e97c15823f901d443cd0f881cfbcde1e6f5aa77563985ec4b5d650e33cac259d",
+          "manifestJsonSha256": "d93d5b5c38e4312a700dda46f4d9c1de3d8ee017fbd4c5e19e9e3f1c0ff46d1a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0007.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3866946e5bbeda99ed49d898d7f8134799e19ad38aa8ddfd1afb66a7a8702e0b",
+          "manifestJsonSha256": "01e07a9a06841e3778cc29fcc29d5743a592b737cd93cb0862184fc4a2bf87da",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0008.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "92db7d97bb9a4bf14cb4195bede644bc352357ffe7024a27890b1a58d403566e",
+          "manifestJsonSha256": "31aa50f596d761e4f580f0275b6acbeb4b66e892afd23b692e39a68817d372f6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0009.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "910baa467dc6a910974aa1a54b9ac97ad073233e083150183b18f04774dd6209",
+          "manifestJsonSha256": "27e6d51396272fdc5ae4168b07ab8c4b0e8a18596b1b780086c6f96a40237ce6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0010.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "098c0721a5854abf84cda3e89644326cdcd6b8726cd663f39ef735f5951e289c",
+          "manifestJsonSha256": "2077c4d13b6904af249a50fb654c7b832533e4c7282e3ddc8eb4d023d1d70a50",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0011.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "96d01b05a182e5975d99848d9811ce2f284157f990644d5363d10214db181377",
+          "manifestJsonSha256": "617b2b9bbcd96c0c1a4e1464cda2a2fd32507b7a615d0a95ee4bfaf368edc3d6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0012.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "59c90086c6d3917b77a99f8db69fa8cb245440c8f974fda3be49a27ab287a73c",
+          "manifestJsonSha256": "0d05cd684e6e11a1e96ab02f73e2cb2410e04fb5d7fe1ed20352d6d02a88a000",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0013.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8bc77f23ae9ef0c7c235502990d2b006b33460532ddd930b47b5de5472e43e35",
+          "manifestJsonSha256": "6ab6b9efa25c5a38a564463a18410db8e271e0e84bbdd98343ce6eea9ef17917",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0014.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fececb6ec1d65b48580ef3056d0661f7a9a629f414772a4d966a50bcefc72b9d",
+          "manifestJsonSha256": "c20fec68c46b40def826b3dfb0eea4c9a260efa4a114d9e5b09c62f9e7d47a89",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0015.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d7df109511b1951cdc5561edd59b33ce19e3f60ddcc75415832e9cc5bbc24978",
+          "manifestJsonSha256": "d70ba546adfb6bc5774bccd8c27bda905c59ef3b64052c65189ef9e76ebcb4a3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0016.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "85f57bfb9c7beda37f1a46e543379244be0017d2345329648061abc1513082aa",
+          "manifestJsonSha256": "39f74fc74853b398b7c317c4c1c6de8e6260673af26bdb563e8f7024b8348ce9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0017.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "67cc2c1de7f04e6409b69d0ae00b0db9bdc1a2f4c91c79a8e9f32d7a0e3f847f",
+          "manifestJsonSha256": "d12b8c1110dd1583dcfbfbfbb2742bfaa80813e263c6152aae6c8f500ea2b628",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0018.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ecab3d5a90144a66d94731a565d16eddd78b229c8556c11a0a90a7bf570fcf22",
+          "manifestJsonSha256": "4730e01045034c28392fc174b547bcf35f361a1992987a6215f1142d0c3308f6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0019.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "96c7004d2f2eee43714695c5f709e03a5e6ca9c8d4dfeb4bfed337a7be468d50",
+          "manifestJsonSha256": "2e4af72c9a6e20f302a13b165d0320d42456f4c4c058f2312a3aa4625be5d5d0",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0020.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fc113f6f8f62485f8f479d7d665abe40339d63ec830be893864a183d7c694c5c",
+          "manifestJsonSha256": "af46c5b6e80ab2d9597b1498f0501d48b4f6323c56244d63553ce8b4fa242195",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0021.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "091763d2da5125d981be5537648a84329e4da7556a5b8cc2327ff403a164313b",
+          "manifestJsonSha256": "322073648c01b4ff9c892c1fbda956b8c711bedb6e2d202aab4a1042827994fd",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0022.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b37cbaf1aeb830989917b84760f576e4e8eaec4c8525f9197fd8440bf9f8a7f6",
+          "manifestJsonSha256": "fc5a2cbb34778363ae1bac03ea21b36f9e4d5e54c593de44aed4f88e7f84345a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0023.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "10598b88f31d99f615a51959d0c3ea25fa84457a68cfaf9d072ea097981cbaaa",
+          "manifestJsonSha256": "6d71741664109aa0aaebd00691d8f7a1645452e5489f3405bd05fe0a233167a9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0024.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2ff023df7732919acc76633246a5f78e53342718d3cc8641fe67fea5808204ff",
+          "manifestJsonSha256": "dc3e2245ba233d9e8dca79c665484d96c8211601ad31ac6aa918e588cfe0bbc1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0025.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3894ed65c55c34a115b4a13db3a286c2982d3188519a3b06c1917c5f01a43e91",
+          "manifestJsonSha256": "4c4132d890d2747f283ee93ae85472acaca9d8c1455680fa6a5a68aa2a5324db",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0026.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5719f3d679bb2db377d59e423a8b68e80536115398a210a6c255a8aec03a441b",
+          "manifestJsonSha256": "f4470b7878921a97e7a114c025b609d487628a34ec333170762bc1c3823df0d6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0027.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e516dfb339e096e2617eb5fbfcb5e67ce28f933315ceb00356776b88e9289d17",
+          "manifestJsonSha256": "cbab439963c75f76f258378e6eaf3855d9815e4ab62612aa70d2ff0b37be6dbb",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0028.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "08f04b8d565689c1665a40777624351cb037dce6040805c6b043909e6ddec5e2",
+          "manifestJsonSha256": "e58acd0f53d64e507189a062d40b717777a65e5e3c1315c69b6401e8254375ab",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0029.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "82b4691253745c44511069ab7d2050d758967823a8a4f893d60dcf39f1fb1104",
+          "manifestJsonSha256": "df1aaaadc8a7f6f98d987766f9f026a277823ea83d26d0302e1233de7e79839b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0030.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fb634ef3969497cdd3ed5b2a1d9d425185786912e3ce7086907df7dcdfc9eb85",
+          "manifestJsonSha256": "526df6a24d08eb6f674ac6d11277139312353c2aad77f7cbb0086e8256533b1d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0031.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ab76a0b87f6ab093722fd94103f908ddf4f922ce7bb9ac97e49e54aff3e18422",
+          "manifestJsonSha256": "5909e645172c176c9f6bed4cf421cf4a0150ec7be30076f1601b72f36891878c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0032.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "da1e9f11eecfa5b1f7540e3bcac0eed02f70a1510c026fb1b43c35f971701888",
+          "manifestJsonSha256": "8b7db2378ab78289db0d840d24285618a4e1f53b7c13501f049f493f808be4ac",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0033.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5b691b35b59312f70be8c9d5114b6bed470e506d274420ef690cc301e32ac45c",
+          "manifestJsonSha256": "1a9f0e8c7b6927a80531aaf6fc8186ec35f521ee9c9c7a219a6ebeadaa0a349d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0034.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6e22714b870ed7bd346b60de26863590e2171b5673ca324e90f5d4c465a6be51",
+          "manifestJsonSha256": "39a8988340bf2a6991b535ec16afc6f99a5a5af0a7108a25d11e6ef2892de78f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0035.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "a8e2062653d01dcfef4513aa90c1e2239b2e5a5501710b6e9cec1fb6a7701c4b",
+          "manifestJsonSha256": "e25c369782b551c1079f30d34533d1a77fb979a634839815e67f94a44e41097b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0036.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fc447d1f18914a9c3ee81208c0b99029eed6920f1746868ac1140a11c0d0634e",
+          "manifestJsonSha256": "948433fdaaaf1cf8240c6fd46d7dd55ddc454fca992987786da835923bb20172",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0037.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c4e3e873300b363232f2e681f3fb3d1c5db25f629c8d28d01af7af404382da15",
+          "manifestJsonSha256": "c387419aa0eb11b26fa74eadec464109acfd317424ffdaf04f325173c6e609b2",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0038.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c792855d58b0bdaa69bbe569a20b3a218247ce4ef68f87058815792ed22f84a6",
+          "manifestJsonSha256": "c84af9f372db16c50d1fc6d5af020ba5fad9ef6aa041d1f3f9d739bb5b1d560e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0039.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d69209476b4211394d620c727a0caf4b29833eab19a2a79aac15ac71a9ac7fa3",
+          "manifestJsonSha256": "f69199b0c07a0fa85b42cb3f961b03a008903ae36b92a0f81ecec40c0746deb7",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0040.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2b0c143166ada3ee7c709e5063f137c132faca741ad2bda19a853e57d88a7f30",
+          "manifestJsonSha256": "7e459f3f6947136e3485dd58deadcc2157b3b0e138e0454e0c8a4d5d923e47f4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0041.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "260edfdcc2a00a35d94a9df699d9a3c32f9c34e7fd5a6a04faff299c62a98514",
+          "manifestJsonSha256": "638975e5790713ae06be017735831008a72b24877e9ab8aba3484ca878ff63ad",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0042.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "9937eae4169d71399ac76db824a1ed5c66b6e01dc29100a628fbf0e6c79928ec",
+          "manifestJsonSha256": "208935bebd38db710282f225c203ca9db6b15b8a21cb099cdc6b9812d94043aa",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0043.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e99c25d7d58b16026c5ab73717409dda9700620edda5035001f74d4c4e0372ec",
+          "manifestJsonSha256": "6fc84e2ff0304dce566a53593d42e8062e9533a194042ecf7d1664ce2cc4ea65",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0044.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3603b8b616a161996254a60a016c54b768b3fd052bb47d64fe527ced01bb17fd",
+          "manifestJsonSha256": "3e9cf15c60da2d2ecd9f41535c7419a102333ae73faae49e5ff8ac2fca4cfa19",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0045.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "43bc4f04d875434877ec71e48bcca164c0a8643e3815d1919720aeb1f6d87545",
+          "manifestJsonSha256": "23d8b5174e52f555963e1b5d8f07911fa735447524df4e44530e70f202673d19",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0046.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c686d983262915c7d9e625eef71f220b0c18c0285a10ffb1a09ad738396c8706",
+          "manifestJsonSha256": "dd9a37f5b8883de0d75920bdeffcfb37baf4e684b393a8ab920e7eebbf73327f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0047.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "93b6418700fd74f8cec6102dc32bb33b7481e6170cf8062a22005e430351dc8d",
+          "manifestJsonSha256": "731f31a8d2d467bbedc1bb9ea5e0395aae268628831b7522d6946190bc48880a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0048.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "22ba34dcb1d84e0f340a66f3ab22658108180a244ed71631d13918215a44a63b",
+          "manifestJsonSha256": "c7dc02faafd09647bf3afa156cc83e1ff7cf997ecd28c5d5abd52342306423a1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0049.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "00a3b16b7d8fdd1ce399190abea6f2e6b4257309cd5e362c55a3843517cedec9",
+          "manifestJsonSha256": "e7266820bdf99f2ebd90468cbfe36d8c09c9b344da767a20754c1c6b8d4c0ce8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0050.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "54ee65f884fd4e11a05baf995e55956089ec32d40db6eb8864c62480924c5e4f",
+          "manifestJsonSha256": "6a56c4f7fa0bcbedba2bb6eefbdada1b87f153d8137539abf6a227866ff01efd",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0051.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "581d0267072b275b0f616075729e448378784409677e956a54542d41eaa07ca1",
+          "manifestJsonSha256": "3600ddd11f1948fdccf98aa2f74acb0e1ffca410aaae41e98de65a6959a06822",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0052.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e5098e5aa59f163bbbd6424ee60d0fab701d0f1f80a14ae85932c6c57297e936",
+          "manifestJsonSha256": "71e560a1623fb4829d04956031896256eb19e4d852143607c3bf2c0565c1708a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0053.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "45886a9d2cda8ccee4ccfe489c75031c6244daf0e8ecf178b07dad60bee1f7db",
+          "manifestJsonSha256": "003c250d90b5fc982f87ea9cd253dee10cbaa1fa90393ed8cd85bafbaa0ebcbf",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0054.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "0dcbd417d6b06b32ccf9076217ff7a163bb71a6de5a698dd0bf118022667ecb2",
+          "manifestJsonSha256": "4fdf900c3f547fd17549272f12f95aa9c794d43b101f7f58f8e63c674fa4e720",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0055.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "bbd0ba8f394715441d7b7deb4f5fbb53108d0461133f2608b2d5246d9aecfe5b",
+          "manifestJsonSha256": "fd06f77d23a31a0f700680bb07ee211382d35cc62125e65b3508db6d685e7b9a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0056.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "898a405fff2a7aeb6acee93714ee6d69dd545758d9717ca014cce284a607bae2",
+          "manifestJsonSha256": "51d74ffb96bbacfd8ce08c3126367853a81ce4a9d9e4d2a0a224bcbcffab415d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0057.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "42c84f579d36df09e59c2c7843f91519f795cbd8fcf6c65579d0f46556253fac",
+          "manifestJsonSha256": "0b25b6677e60219cd17f1f75413f53fbc709160b5112c41f9fe77ed942ce4198",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0058.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "17be1d3cd5109ab9345d07aea4074ef4fbdad05e01b2528d74e7d1b9363e9608",
+          "manifestJsonSha256": "f1be4779f30216bdb53f6f6a210d016991dff59ac9d899dd0de5b438c04d94ca",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0059.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4a24bcfa044725adb72a86fcf1b6c0e20ddb446fe1b1f89a100446ab213e6804",
+          "manifestJsonSha256": "729f89a38a39705ff78d025fe9f570ed663785a88a16eb3306f43fb3ce8a6be3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0060.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6377d3ca9b0afe860d11eb76ed6f59ae594de59d4fe96df53e135e214287d7c2",
+          "manifestJsonSha256": "cc7c1cd961dbb451312ce77b14c4688327c346c411c854407fb3d8bc8651b60c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0061.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b54ee11854f2ec1c35370095594dd1059d14ae7f633794eb43652612ed8b5169",
+          "manifestJsonSha256": "d125d3aa1930d4d99ccd62f27307ca35a5a99d1e351c6daec19047a04bf281c1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0062.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "10f907154a43dfa649303331368481a4bea6f73ef17280a97c78d315635920d1",
+          "manifestJsonSha256": "fe2e0de0233092bc487e4c473e72045908ef66d096f30adc38a9933b1789dca2",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0063.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1c2a49170fbab6106e7346319acd53e980b6a9175d72ec8fb73171d09fdc5870",
+          "manifestJsonSha256": "e4650ec65948dcd26889b80832cb4669efd2db903be736347b138b845e6fa259",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0064.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "88f4946d06a66d75dbe7de740b481296f33d46c2e718a943ec4eee5a860adcf8",
+          "manifestJsonSha256": "da87a3fd83384ca98bbdc13b95d40eb812d14f535da70231ff400f067b0be355",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0065.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6abc3f8e897e93db7e92210e750095a4d8b28c778d0e006cc715f6f7dc03ee6b",
+          "manifestJsonSha256": "ed613c3b78371cc58520b9395ed85c39e7e3644bfd0bb5d20a48f63203693801",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0066.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "75e0423dc7406059e771e9a986761be7f0b450e139e75f5175e3bbe154ea4d51",
+          "manifestJsonSha256": "1872f1e6f35a74ac56999b29538873155e57f839c676a8ac479dc1d9cc0d61ad",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0067.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d13301fb5b1a790f080e01c99e1cd1804031ba612eac0eb7b4bb9088d18fae6b",
+          "manifestJsonSha256": "37c097960b71e0089a18f41f79b2fdec3fe6bab8199c69bd956cf0c4dbf4c923",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0068.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "994ced9fd4d82bfbc60fa636087cbf22f7b440f5e9574d8bf25567d599b76431",
+          "manifestJsonSha256": "ae94fa73605e83a8192d52b2bc50b69cdfc0e005ed8b9f7e4b4919593e5fb89d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0069.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "79fc2520f123c8e1b982e3c1c9b6bb5e16d2ec428738a4a6862185e4256216a2",
+          "manifestJsonSha256": "5ac877a478a522a458f2bed7f810ff67cdc1ad8673df9fb2d23d641f2959f2fc",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0070.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7bcd21b3758674b40513f3617f82b8c4f3c71f6623f06c9410663d063315ff83",
+          "manifestJsonSha256": "1497aa2709277b1198e78eb5df4c560347c299b5a583c33ad8f261497ec8dda4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0071.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6560956b93053b0463b1d853046b9b6894314743c06adff852cf4275ee4a2e88",
+          "manifestJsonSha256": "4e513d3d7b43d6a5b8e1141add3ac955070caf180289f0ebd9449c4adb41afa6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0072.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "dee22d2e58078d1f9361408c5a917019f5a31047975d82ff9d4017aa3dd5b0b0",
+          "manifestJsonSha256": "e0995bd8133f2a5f191cd5ff6f6415194586acdad2209b213216e507dd241112",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0073.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "09073798369d2a88e17dad386bb32caeb3979392bda69943568721dcca2a8719",
+          "manifestJsonSha256": "f9639d0586744ba3f4f3c24bd08413b085d359c325c29da978611a36b0c9d91b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0074.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "460c27b4a6559d8bb9028ed96c928969aed5511a0bf31105ffacf341fb39a71f",
+          "manifestJsonSha256": "b087551caad5fe3dabff263666cc232b3bc87fe4a5f716d08a3c3009406522c4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0075.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4d4e6ef532ec3c064eec9b9034516f010c2ce44fcbbdb760fd0cf2558db02743",
+          "manifestJsonSha256": "8d9435a834cb469d964d31b46b1d2991b82edbea0ea063aee72b810569b4daf3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0076.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c30acae5e3ef48201eb2ba32233463639df3770390f8c9bf5c540b68daaf3ebd",
+          "manifestJsonSha256": "3dd6caac4f3cf7a9ff1fcf0ce02c55c893ac9675038a5cc5e6aad8063e69c3e6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0077.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d87ae0d6335f28e4084fc99c4edf483dc0ced3142133e879438afba09c1f6f4b",
+          "manifestJsonSha256": "d92b08d273638dfb2040749c2bb471fa6cf112287a4bf9d00c6811d0ab4e9448",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0078.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1d48bf3ec78c4c1814a52f96538d2388bfeaa4dba402219809b37901f893c1ea",
+          "manifestJsonSha256": "01f4cefe8b806c679c7bf0070fc8c1898f793015fa6870cc9a8e28fa2400f7aa",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0079.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "80029ae7d7ce733e158cc699e02a7ae4cb6bcbdb4caa47981549c938d05702ea",
+          "manifestJsonSha256": "42494f8b5bcf4cf613898f4578200db7d0d246637702c528a7b41ed8f3cbe0ed",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0080.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "af8bbd5b55b13dc3c497bd18cc12bfb48a23c1f7ac692a492851cd82ad0cd3ed",
+          "manifestJsonSha256": "3e7ca559456cd59d39b08948b228b904eb07387a758da87c9f2420f13571397e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0081.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1afa0880570bb4412558d512ab1b5351d2624ae388814b4d9705be7fe0eca594",
+          "manifestJsonSha256": "0ab49301c6843ba3825ffb476f05df90e5e386628aa3e34523c0f2b4db11913e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0082.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6b2515fd7091e7b6fec880e0d4f138f256529dd0dece7ba7f9f38b4bfa29562e",
+          "manifestJsonSha256": "86ab9854d7ca615fcd4b45c012d3bc84f782083bf4b8c519b9c696d4263b35a6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0083.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "eb4ebbeb2b3bbbba6d3211339b6519ae0d54d06fcfee065d82b6377b1bd1504f",
+          "manifestJsonSha256": "52bdc2a6e6246dfd7af3701aedf6bd90c8a1dac37981d3ab8fe3dbe2249760e4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0084.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8b75d4e24dd76fcecccd3bbbda72d2c7ac7587e42632284b3afb2ddc88e76ba0",
+          "manifestJsonSha256": "d346da6423dec7044f2da8297dfdead7323c91421ecf262a7ef4ca338c771eff",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0085.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "069ab409e5bc4a9626c865337643b2891993c910d6ef48203c136508da75a11c",
+          "manifestJsonSha256": "4b10d6b0749352cb0a172a5fa1b0bf277d43037715d9532cb0dcdaf51e291450",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0086.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e564af6178255935b408a3b482428513a5b7f88e6d2ed5f1841b42ea1f790103",
+          "manifestJsonSha256": "27b00d61c76b29e67d43a78346894da3825e46fd45fc27ca16311d27440f9a5c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0087.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7aa1c5f64c8fec35fec553c18065aa3db424b21b0b164965ecb89b0d07b2d45c",
+          "manifestJsonSha256": "39d8d47b63c33accbbf57828ea91d14095764f30d9d1bacc70ebfd380a5758e8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0088.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "53217b919c8ee912512e07c43e6dff3e74d3181e3c734b7be3ae64fd484e5c1a",
+          "manifestJsonSha256": "83190b6e38d4fbb32f224f2af38dc57a138337b357617bd6a8dae54c294f640a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0089.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3868f8c3de727f8124462bb517983856fef4110e9b2bd6c523d769505c28dffc",
+          "manifestJsonSha256": "7eba65abce605c980f66d2dd95e7df719a6ccf5526146c27ce6d449679c7c6e4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0090.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "cf683647a69dec2be1f7ff728e38b3187c5016444e2d91f686266a182e80c095",
+          "manifestJsonSha256": "2ddb3be2fd75fe66a31b93bae3753390b480c7ada4079346b22ce0a1d5250545",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0091.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8898af63c2730a1afa9f901559a38a886933974dd24b0a736ccc3086946db57c",
+          "manifestJsonSha256": "570c31a262365007e03ccd85dd1f81098704e726bdb50d9f67a772641ae6d1ea",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0092.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8f5e14d71eac1d503ca68b7edfa2a16fa74b8f0e3c9b6171c22db082b5dcdd74",
+          "manifestJsonSha256": "f9fbb7bd32fd73adcd213962ebc2c8b8f351a8dfad3de24d7e75ff0d8d47d79a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0093.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1499f35f8c17079d0c3c0484ffe453f607dca19e49b99fe4761e5ad11cb18d8b",
+          "manifestJsonSha256": "45d540a56f38e8d86e74f52b2a8d093e5c8257d94b594c2a1ca55929e963e9d8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0094.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "178c9f634008fdc00b9e00fe4ee8b1875353bf4f5a9633ca2a62e5b086d0d9f8",
+          "manifestJsonSha256": "0eea7cd2e2773ce30077eeda6667675cb409aa78178cbebf1acad3aa9891133f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0095.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "529fa6ed26956d6230c99cf144555f07952dccce327f4bb098e1ea42f926201a",
+          "manifestJsonSha256": "24ecc9ecc6f4590ca10e9ee2172e5b893ce491bb7d6e42c957b14ee40ae0bc6d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0096.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d7402f0cfcedb65796d186ce0caf9e1319d50c80d22ddbbf8bd5d11e17be5097",
+          "manifestJsonSha256": "e6692ef59419d02af3218a46cdfc3b097562d510fa911bf66982d6781f10ca80",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0097.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "cdb68bf28d23f85c03fd032c34cc9b3edd166f4b5491ec31a1a55876c9fe79ff",
+          "manifestJsonSha256": "e4d6eff55cdc393517c43efe0a8b436703a2c61b034b6642141cb55880aecbc4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0098.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "555b65fa645935e87ad81a2a42bad832075badd47ce7ad0ea41336d6c82dd565",
+          "manifestJsonSha256": "12890a510f539b3d07cd129c759b3ded4c70c24ad04f35c1e782f19d38caf5f9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0099.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "09c92e0359f3a39af31842f4558958a798dead70a1d629254fb22e6463cf7cc1",
+          "manifestJsonSha256": "a4450e022865e0fefc81616cd74b503e29a1aefd234e0f77dbf41db4f6b372e5",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0100.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7ee326db26b10b9a290fe3c01663201b67d09274525224f9e906da864ab4802a",
+          "manifestJsonSha256": "1b24f1a7cf9a4a5b2d12b2ee3760e29ac271da6ea3c8406b3e4225e85513a39a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0101.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "32733c8da98a7306f4277f31291941ffea4f3df953fa57a1adce996a5e527155",
+          "manifestJsonSha256": "8af4274e2d102998e6d8d354e26379bd4d27e8a4e2324315ccf2ebcf4f3d8ad6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0102.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d57dd3a10ba83990a09f565f235da66a43b6a10c1151d759153bea4f5d3a9328",
+          "manifestJsonSha256": "674489891aba6dab9f2a8c9be99c2e31b44873adf30c15656c7d24746437fded",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0103.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7367556f772408473e65e95f4507d398e7834a219f8c7219db3ddc42322dbede",
+          "manifestJsonSha256": "44cfd15f953cf57fdb2ae9df8d0bf41725c37b308e1795e49e993d63d5b15a6d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0104.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fba750aa437eae506a83525fa06a6af33849f594086ff31e12c3054109dbeb32",
+          "manifestJsonSha256": "d1b074b8a736136391d9c407ec5abf5719535429f0a9b161752bb2d5f1f14eb9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0105.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1adf61e00b4c3bc45af44abe344563ca1fc139347b4e1034ff76a0ba71ae4b6e",
+          "manifestJsonSha256": "4984cba6befa6cca6363092ceab4d3fcce6041241e7c8ef533def209d095a698",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0106.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ae7ef8a4681f11aec86dc011aaae6aeffd2a5b49a08981e33c5d41dceb712dda",
+          "manifestJsonSha256": "9aeb458f5fad7f43c4f0f891685add649d68fa024e0b54dd5b8f082b9fbfc833",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0107.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "27ff475de7ba0b62587c34c14e33416e382805ad99d73652aebd38f9da24a269",
+          "manifestJsonSha256": "3d8845e832e4969fe5d80136bc48bb4cf9155f6e51c65214350e78faca9361b9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0108.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "0c0c2d35ba1391203d3b27f77fe5657ad19968f18acd02d6c18ce8aeefd161be",
+          "manifestJsonSha256": "801e2d90f839b43423901d902c158ca74f3f96ff509bbc4612cb6413ffe90993",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0109.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b9d14dc768cb8076cc6a7010368da2e2b2ac6b150e5aef5633f527be5b2907e6",
+          "manifestJsonSha256": "0ae8a29e9f07e06e248c2a83e459043969926ae1ff716d68c4ea5aa9ac095692",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0110.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5600d781ec7c626b641c0510b0f8ac2220df83e8a888843edd51a1b870e1705c",
+          "manifestJsonSha256": "a61cceb24e8fcb3e0a7e8ad9dbd7716f3155e5ea4cd232cbfc892da82df95675",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0111.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5b093ce50297a312280c8b2bedf4f41adc829a13e99d45180c2b1dc569dd3239",
+          "manifestJsonSha256": "3c15d408a933c8533590df8c1236b7c81c1b28aed25c8054c7571c658f6b62de",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0112.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6f4995d814d5bb68dcca012629d234b709ada276be8a7da25195e57b63e2dc6d",
+          "manifestJsonSha256": "4aee3ed74fca9cadbc081788af594bfad310f8b102e89ab2365ddad83127326c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0113.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "39a794180670709cd0230f8cbe1053019502ec89c7d7a3afa5eb662a4c5cb22d",
+          "manifestJsonSha256": "f1a6abd2ace582caea40bf5b37f4cc8843439772adaed8f8e8c66562bcb9388d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0114.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "15acd32d87b82146f3284c12476468e037ec836a5060a9a536571be8e81ffb12",
+          "manifestJsonSha256": "4f7600eb5ca6a144b94edee0ffbe78fa4d77b58e38fc9c1e0e52e18e00ee76d8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0115.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "aeb005c09e2c223ebba8a3ff00e1059fa41ecb5ec83f434667da955d98553d6b",
+          "manifestJsonSha256": "4f6158f3a393069b164bb668f810a833accb64e207f35b398b4e6457f3f12827",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0116.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "a97bbe96d249b5efb2c14d412964c726d80f8945b05db7c27fc2c19d8a4c1627",
+          "manifestJsonSha256": "4f44e36825d1b92ae122e90309f75fd172e3c5a50a67503530ce056838fceb07",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0117.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ede6f385a037d6af9776e73f28872d921fa29f96503752e836320a96b3da67e7",
+          "manifestJsonSha256": "52b0ad657bc976ca39bcfa38184f8c875e3ec83c3db3119b4c32b4ea1f27b504",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0118.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5978894efd5bdbacb95adb0c720b0566cb1bfdaf46145c930ead7f2d1b7e11da",
+          "manifestJsonSha256": "78d66a30d5ec15189f5b7a54fac771959f718486ba5d6f01a48d2259f8dbd962",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0119.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7db97b37a5f1bbc0f82e8bdff91146e58326e8809f1c95d3f758f9bf51900012",
+          "manifestJsonSha256": "32a67dba79c25b0eabab9f49a17474f1fd94cd4c546e6ec9e7709c959a42f3cc",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0120.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ac39bfa8d72ad39b941325b9e5f82f2ce315b387121151ff77fb56e91294634f",
+          "manifestJsonSha256": "cf386f5a5d1b4703f8b630aae6c01852a589b961b15894b5c0131a1f8d25258b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0121.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "dd50496e7abc65854418cc12652d99d1d2576401ab781b10c674b097f64f5e34",
+          "manifestJsonSha256": "7620322422e7b1d41a78e0b0ac8d990ca65070fbd162063adeff23838968f454",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0122.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "15ef66e48568d2f416535a83841450e22e2931bdabc2a97fb5f805d54bd7824e",
+          "manifestJsonSha256": "28fdb49bf6e1641ee369d1ec7e5c6dd4148c0608f324e5ece7f1137afdaaaeb1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0123.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "be2199a0db48de36004a4ac83dbe3f66b6bbed6676bca3b29a566063303f18d2",
+          "manifestJsonSha256": "47eeae84c76e81e7edcb5a7922fcc3aa28151ac9fd8122e6e4433bfd822a1709",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0124.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2260fba8725f0e5a74db0e2d5305d181fa21b0b8736069928283ab75eb24eb06",
+          "manifestJsonSha256": "d321d2772f4083bea12c58d8cae927b10da8cab148d61e7e40d58af54cc65200",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0125.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2021a16ba37903fea2e4a20f5aeb48fe0f46389a24cb7a0bcc4dbcc430ee791d",
+          "manifestJsonSha256": "8b99a6854b5b68075b5f3353710f4a1c4d12dbae7135e74fdbd0373369531765",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0126.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1005e4b2441ed1f83cd2dfb83cadc48590dab98d747aa2d79669273bef415b9a",
+          "manifestJsonSha256": "9b767e105183a996ed7cd6a529ac17dc43ba2243739e234c59493b6409e0a383",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0127.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b873c3d116a4e04f37858be66dceba17e3e633bd7f89791ed89f5a9dd9df5f09",
+          "manifestJsonSha256": "8fb2fa6cca5767ce62f817977112b6c6e63a1b7cc4ab5ff5b9a78e9a5ed71a60",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0128.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "487cd79f029c9fa234b9595546420f521720aa514e05dda13901987743641d60",
+          "manifestJsonSha256": "d187d8afa9b0a3e17aec886b2a2e9a484d282a442c37788dec7ec1af8bc3cc4e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0129.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "07ff9ddf7bbea0947cbe66817d4195e8b2d96acaf6c2b5a604d0d225201774eb",
+          "manifestJsonSha256": "bfe08b5b5657c1be8642f7c5082141a4ded67b352d97dbbc7cf7d332bf3e8353",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0130.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "53e5c59d2f5cc60f871875c4c48a61489ca13b6623c956490fe4ab3c559606c9",
+          "manifestJsonSha256": "039d92867f2a940135290e63ed4877c1a2e67f2936d82d4ceb2356a87ea0f034",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0131.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7d03dbbb9539c2efd485d3fd0247c6d220ec05140c73c1fccfb08e81e1fa2eac",
+          "manifestJsonSha256": "4cccefffc5e28c154ad8946e331f41335061f44df472b473dd522ec48b8b2d7f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0132.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d21b59cd5c3f68bfd48f0c6105b911647340994760123a174c9579b8baeb223e",
+          "manifestJsonSha256": "a7ceeaec8f656f2193e1a5761e261743a503acb89e00bf6b60ea2e222f37bc54",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0133.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7c7b839f983dd39e12cb6cfce023787c0d1d23f73d856def5232080a7fa003f0",
+          "manifestJsonSha256": "e8ace31daefae7c4521e6e4ef3a35ccc60ca08e1ad3c96b49a3fec818f1692ea",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0134.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e2e6056f62542fad3f04775812a1f1b7472cdfc89f2ec73c224dce475b35e090",
+          "manifestJsonSha256": "87ff9a3e4963fbb4b4279c2705f728dc263161eeaa5ca80ecd53528395ac7884",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0135.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ad114ecefdabe0e2309e0ce729c6f8c134813336304d3c77d8403ccddc40212e",
+          "manifestJsonSha256": "c0c3b1ffd13c74728a239ee54b25a5f85fa22daaa09ed926ede2110e5fbfb84d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0136.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "88a7747af25419481aecd865824c92c0a7ec78a70d28cd34f46862e773f87fa9",
+          "manifestJsonSha256": "ef27e4fe5430d2d5d320e7e0f79c69ad73471a56a15b81abd84ed563adc0148c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0137.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "9d219bb56bb6254ecf19bfb4f60d5fb33ca1aa19408a1e4e4a603b90b1456ddd",
+          "manifestJsonSha256": "31f111a7bc003a20892a00945c5f04555518a5cc44fb444dd6ea6609990fbb12",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0138.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f44212309d9dfaf5f8852803015521830948f2d202a5c5d283f4d47fbc76534d",
+          "manifestJsonSha256": "355c80e0de3e1ae8f490c3ccc18e6d802af19ea018b0428350fca2ca5ec94f58",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0139.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "0eb4f5f064ba1d2f071a8ab04393708fec2dca4f6908230ecb2e304dff74e620",
+          "manifestJsonSha256": "d6cd5209b2a20e5bb546c72239730123b1bb1395d6e4c238dbc7385a17de5091",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0140.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2adb135a7432df1e88ad8915ef99ef28bbdea51471805ed2983cfa3b20fbaa6f",
+          "manifestJsonSha256": "8839a8e728ce5a68071fcd16b56ee9016852d0d8f2a5dee3953931ee0a8f09b4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0141.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2268ae18da661c90e835fd36bad22fe7b05247c5d1faf49ecc69f83de3b6dbde",
+          "manifestJsonSha256": "dc452cc97df49deb2467e465a39907994995bdfed3f91b048778c0b9aad743fc",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0142.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8e84202f052f4eef0ca9a3119740bbfb15edc71c43b207f08339e54becb15e01",
+          "manifestJsonSha256": "893b8a7b1b0c461a4afe1a0968754168e5cea3fec1fdf22b0b085d2df641938b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0143.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "eeb49d6266706e31dde92f851527a321d379803e7f1c80299356e52605ac83ee",
+          "manifestJsonSha256": "0977e08d1ee27921e2d7acc10497a1db1b591788c57c665658568ba35c62f494",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0144.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d7c7874f57636ad3af0e5d0670e72c0081918a18a45693d2a6193ff871bbed2e",
+          "manifestJsonSha256": "4149d153b9c5c4559408c23ec0cfde29565aa62332bede33ff4cff289a66335b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0145.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fcbc3af9f911db5c5c8d9c32b0eeac1eb213653cb3950a28ee62103efbc0ca24",
+          "manifestJsonSha256": "410b6c5eed9203091603b9a0fdd7daad34ace450780135eb06c9853bfb95fc52",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0146.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6f40acce53de817edfc4ac007c6ee6f0d27ee215d063a43208141d101f552420",
+          "manifestJsonSha256": "0b06dad2fba4f62e830cf4feef5c4023c61c01bf38a917a01eb8b74105bce877",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0147.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "98fa5b966f6ec5014f761b1e501da9e59768bfa3c45fcb76a02fdd5d7c402ffa",
+          "manifestJsonSha256": "839f7d35b2792c6bc6f97375d188beb40e78706b130dc441dc5f2e4f5c240874",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0148.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5d474a16582d1786a5392f60baf9964f47575df606ccddd68ee79c2144736c5f",
+          "manifestJsonSha256": "6c8c7b093cc54dec88e5ba7df4d823197566c0845fe7d21578f1c2a69305c55e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0149.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "13a7705b6953ecd186c9a706c01900e9959de65709eb3a9f4d5fffe906351bec",
+          "manifestJsonSha256": "173e04e99386a66620e09125f25f2ba8413fc4ab7147e12c5c886c33fda1ce73",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0150.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "cd4a45e514f1e09b17d1a488d89258659ed4b027175aab25aaf12db31f2cce55",
+          "manifestJsonSha256": "6490148e819a4c483dd3f0a6a7a51d7bd37689eb07228b6d2fac5ada0f35d599",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0151.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "88c32f7577a12ec36657c975a45c87ce3783105d9eb38eedefafd8bfff90a79d",
+          "manifestJsonSha256": "57e9c05c72f4403301b9bc1959901af2a2b003957362b338e0369fe638a06323",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0152.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "6d0bf6652faaad3d0b9eaed4c97a6cf9416c1461aad21cf820825488a79bc168",
+          "manifestJsonSha256": "692e469c2b48d0076f9ec3a3c302e5733076067dcada445b594fc2bcaed96af3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0153.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c28779d1372c0f9064901a9953577f2511f65515a2b6dd2f76843fa3718eb18e",
+          "manifestJsonSha256": "53452bc02a3f3ebe87b01fb267734b5e772d2e4278c92e1e152f3b95b1d6ec4c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0154.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c38309ea16619da34330bb3a1a85ae209af795862efc7be911bac0ae61dc0f27",
+          "manifestJsonSha256": "fd50ffc6b7157515c88d4aad7d869ea9c85f436b812cdc7067f8c534cf4a7c5e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0155.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7983b0dd04fbb54a15da1cb32119f57eab95574d372f5e8ec0bd59e9d6b942c3",
+          "manifestJsonSha256": "d20456ae3c83d6350dbe21ea7d5425a8a2a83c8a380a74c21d9cae46d88551ee",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0156.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "32d6f6f41cdd65f404f13396884cfda1f3afef921a7a403f4250e675345dfc50",
+          "manifestJsonSha256": "5e04c53f23394fd4ab2d7c88013741d91ec8426e3545afb4919967a747bc032b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0157.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3c06406b038fcbf62309eda943391190166bd8558c7122c750818ee6683d4b30",
+          "manifestJsonSha256": "0745501c98dd146c7a41f399a5bf41691a130405950872476d162ab9657a8e74",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0158.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1693acfb09bc636769f0739458bb50144a24187ebfb84ba79c1b982590beaf14",
+          "manifestJsonSha256": "03833fceeec1eef0a2bf980cc3277790f63770e152e7b35c48d8bff52caf5eaf",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0159.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "a6c769d230ff6d005cea573ff851297600926ae0a99c719d67ba53e2160e6b40",
+          "manifestJsonSha256": "5d96d2348e33e74402b5f8b41c50e5cec2b77abe05c51a812adc4cb72c3310d1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0160.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b5154d64c358972b04203a357ae916626dc0824146a6a408887bde3578bddba7",
+          "manifestJsonSha256": "7615c81d53e51ca401ef4ab1f2ece9e67675fd0a43876d1fd8dd15e4a948fdc0",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0161.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "a986dc72f64ea271fa808de41fb3009c1daff189495f83f476acfd8512cb0885",
+          "manifestJsonSha256": "1c04a0b7455b0c96e79f1ec19879dff6974738e973072a6ce6869aea92e882e3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0162.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "5cd68d726e64ea4ee5181337be610795cadefe52d8855858c0c8e46f26783f47",
+          "manifestJsonSha256": "13740f5ee966efc71309da8b1abdd800aff2ac47d271ecdf131668b0a35c167f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0163.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f713c2c26489607f243345ff27bc72a54d7f4528ed44b13c47dbebb45f6eeb8d",
+          "manifestJsonSha256": "59bdcfa2a8274a88318127dd701e7ceb890cc7ed7a75d421151f70ff24532bcc",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0164.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f69f828ca1846ce1b3aaa2739636fddcd4f49771da5a1971e2d5b06f80093a6c",
+          "manifestJsonSha256": "ba5e0e23fae9924862ff82f91d5856d8cc7ddbc16c4d8add3eb45b1ffe316485",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0165.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "22c22686dc9dd99be03098b5c63c79bda8da5dbdf36fc6db5b1f9f933cd0d2dd",
+          "manifestJsonSha256": "ef488a6cad41f9045923a3ae7f60585c582de2e5ab647b5b040402cd3707b91e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0166.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "17bc0c30fdc767673331c659280b1e60916b27b16aba9963b61de690bbc2ba56",
+          "manifestJsonSha256": "2c4fe801a5319723cdcdcee25f87e894d0c311d167007ca8f16fd552298f0ea1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0167.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "03f4204b4ee44576b4fc77ecd8fb04155a1c6e76d3601d19f2c938e07fabd00b",
+          "manifestJsonSha256": "60c6a0055b7f866c11c162d5fb869fd9bde8221e2f76ff2158d15eb808d5e6f3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0168.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "28e10049549b321e1a20ea6388b68736ce8fb5c32e5448069c66173ba5859194",
+          "manifestJsonSha256": "2e9af71282ee5928e0bf6a9f449e1eb4f0981e1bdda794c480dfea48c7e41c78",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0169.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c4e1072e39f08f6993ebb97d197393f9cfde0907ed4792adb54075987be602af",
+          "manifestJsonSha256": "e1c4086c9d074447b888c4e1ff39e4846b42a88a10f33340d763f6c378a9e189",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0170.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b355a05d82fe9a937b819b94f286dc6b9889a64f8d7dc7a0f491544f5f4c8c40",
+          "manifestJsonSha256": "41a7e514b6a63cb539d0666bfb9ae188af2396340fa843afeff095ba9e12e444",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0171.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fbaf5df0eb5abf4a0ae08c1cc91f40bddcdc33fca768801fc3729a4014cfe52c",
+          "manifestJsonSha256": "3a829c93da55a0267709acf8d22be1ef8a963afc4e8fbe074729296571886d3a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0172.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c476e5baf491f7968c316915c5418b0dc3eda5f50c35317af7c744f877090c59",
+          "manifestJsonSha256": "ff5ab5799afe0cdfaff6b8debf044d931c5551ebfb34c6b3c5c603b32b73eabf",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0173.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "78e741c3abc3b69fd9988bea9eb517edaac0af6f6628e10b766d8640469f73d1",
+          "manifestJsonSha256": "9e889ddfd347fe888110865c83c7ea061adbe9c60eb07ef48a1ef830c06363a6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0174.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b36d1368fa716bce1d388607c92aa7479e3e597a41d1d76adecfb856b31fbcd3",
+          "manifestJsonSha256": "111eabdcceb07d9b2546c535cbed4308a424a8a6be56c05c89bbc0f397a824b7",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0175.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4c6f390a4629101daebe6968fa96546570ead40ee963634be7b84805c78a15ce",
+          "manifestJsonSha256": "5ecc1fa1edf2dc87b5ab77f85ccb40456280356079c9b222928aa738a25c9228",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0176.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3fd8b9d821bb30fb9d3e24cb3b3e1ae57a776d9e9071817e2704f2f70ec69c49",
+          "manifestJsonSha256": "104794d1ea4f2c0c4911aa09c90f512e0dea8f326fd63422b61568ab8f446ef4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0177.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c979a643bfd94cca3add4f084447edf2ddc94278ba9b35e4b59fc5a80625fd04",
+          "manifestJsonSha256": "6c1a66b8ee1e087fcb950feb5f08ced84b793e9793139ca5082fa1ae5e4a8c6b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0178.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fe591ea067d7ccd52be062bd23052f26483a85f85002b0df76bbff281724571b",
+          "manifestJsonSha256": "ab6e8c80e7621eaf58a4e9c59ae392d471df1003f4d92a8e02555eb8794ed3e1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0179.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2c52f2aaf9ca693d81bb1ac5394b753cd9b44090d4affa67c16fe2e1dc24b81d",
+          "manifestJsonSha256": "fe3bcc4ab54445a2d80f35adad655dc024a71f1d0da48622a049a6a5951f086f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0180.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2f059746fa530997eb515e81491532dcf56166b1b18eb18cffe69ed633a56f3b",
+          "manifestJsonSha256": "b62f087e557acdaa8834d6a93db7306228a49cd3ae22e0c521c757e1b45d0a4b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0181.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2efac816ffe4bdd382cd26e86813bf75d08b7e0cc49ad50fc49bfa16e1518a1c",
+          "manifestJsonSha256": "fb5d8284a494ca1555d01232173614e6d5bdb14e721434cfd07dadbfd9313883",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0182.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1149141227119ff4cbb63b72bf714cee27b11a6e1b924365688533a92ab94fa9",
+          "manifestJsonSha256": "f5c9af2765ef147a6b46280201f98c679e0cd105d03a183e854ff04897089819",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0183.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "781690b58d969f0ad7dfc4d522e763c2235cd8d593dd918be49ccb02ac6bffc1",
+          "manifestJsonSha256": "1642b80ef46314b349971dd7a88a124bcceb220bf6ad3eb0bcc72ad36e3c60de",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0184.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8ebe535ec990ccd2cdacaea9d80c038dc68248f40abcbccf8895ed72dfab0619",
+          "manifestJsonSha256": "c411f887e9739a5632323567505ec3f79d9a7e5f5186d6a6a5d3923d85e2896b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0185.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "52d2b80fb9b0648f9aead2700ceb1be0a7ac50f5d482d2928816f24df50f0396",
+          "manifestJsonSha256": "76d7c5f67592773da49c5c34068f73bafc53ac2d8d65b3f1a77e66453a1cfa11",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0186.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b66ac844c37b1ddf8bb27b440d5e6ad4c8927cf0f7a035fcf34e51f5d9027332",
+          "manifestJsonSha256": "6e1db2ce5b2bf3029118507ee56f4daa3d58325831033d859c170bc65e37385d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0187.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f9f6be56351f0dc7bcf8e46b9404180cb77e1256c30cbef596a34a605d3ceb19",
+          "manifestJsonSha256": "13c32815b34a7044f8ffe3b12a228b169105b4630efc16a8df8b266ebb531b68",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0188.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "942d0abc2559118825a3e8062c07f712b1cdb8b5d86515ed3586ec83ee24ed87",
+          "manifestJsonSha256": "35a7a6fdf80d1ee7ea98764b730e831269790909b7b36a4077cbc199cf8bef06",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0189.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4aa4dc26a5a86ba3d1badd9229061e1c2b82a6f7b7e181b33664dfbe5de85b7b",
+          "manifestJsonSha256": "264b4f8c15c0fa701838d1166226cfa7ebba7c615b7211e99767aad21a8e1415",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0190.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "243b8614fbd8a7439f5f6e45d4bb0578c7cd0fef7f3c341afba58f9f23103206",
+          "manifestJsonSha256": "6d510026f742c46c7e68010839ce87fafa4e8e502cebede7f777574847c06aa1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0191.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "242d80abbb4408d7a71b7a0ba77610a4aa6c02417dcb71fb697f8ec59c016ef1",
+          "manifestJsonSha256": "86b80e1a5cd23bdcd5f18f193095a46bb09801d4e3327a8e88404868103a031a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0192.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "74805dfbeb1a1129f93955854216f6e3ecf1303257632892646fdfa2cea3efa0",
+          "manifestJsonSha256": "5fb7750a4c6b040b5333ed8efa4e32da0afcf80ccf2bc95c05384b4a9e8d47d6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0193.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ba576c4a0c6acc0c42e5f4149fa4e63a17039ab0f42c088659eabf574b6d3028",
+          "manifestJsonSha256": "a4ddf0d2a10397204332c9f0d33f8ae7170fc341982f1f539894383628fe47f0",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0194.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8f24c87b824b9d87782e049cfbee19a7521489745b92d5f8ba83523a6069d436",
+          "manifestJsonSha256": "2ce43f9604029759dabd644c11d51c73f10fbe3215eff42dee1ea4aa62f92349",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0195.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "047823fbd7e8837ee5ac28a3c54f69a947df91f853de3a4b754d5d2489074fc4",
+          "manifestJsonSha256": "72c602f142d2b027d06fb7f51492b71715f107cec5ae85618dfc379f868e6c24",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0196.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1a0d1bd9b81349324865b03828238f879da84522007e06417cdba400e3f627cc",
+          "manifestJsonSha256": "46545c9ea39aa5c8949c5d0501daa6b4e23c03125be0771f006cd5850d4328f7",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0197.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "66965b3f7227816019a8135e9b48bb9677c3137859ad8c425008ee6488735baa",
+          "manifestJsonSha256": "5335645149b985518a156a63982122eacd0272b078f9d8b2f485effcf5603778",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0198.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "9514ddab9e7d3d9d11db2fa15bd8b24eaefbe0a7fc29ecf21861749c9e9c4999",
+          "manifestJsonSha256": "14cada0cc3ee180c677fadcbbbca098dcdebabadd47b4a1308d4c8255ed68db0",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0199.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4fbbfc1e093be9257bc4995e640c044de64ebb2aa6c9955c60e96807681ebc83",
+          "manifestJsonSha256": "af40b1ac91943b46630f47baf1e30aa094a54939b9b705b65a84f1c4961ea6aa",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0200.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "3e159b99e12d191574ae9332e8fc168004902021485cd0ff4d105ce3ac4b2fd9",
+          "manifestJsonSha256": "2fb3fe0cff53d36df4ac0193b70e747698c35d690fdbd94202e12b9e18dc978b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0201.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1876456ffacc3d67445b67fa35bc9069e9f49e4bbb172087953187b8e27df470",
+          "manifestJsonSha256": "f816f2c2b6b2c1a39047a5701e1f746a3df6e3405f9788609aaa779a3c0725ce",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0202.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8d6c342b1b43516955ffec18155d5ab74f78e4a2fce25298b5c958e31dd658fc",
+          "manifestJsonSha256": "747a948376391b1d0238e6d20e3e4724bf8ea3dd36483449dbeb8e5c45ffb50e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0203.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "50405b71c9ba130eaa3af002f34c77162cbb10e58f1afce5de644d59a6169352",
+          "manifestJsonSha256": "a65ea35f8ab4c069d19479f9963a927e9ab2f24f2059b498c44802e710f98fc4",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0204.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d68e3ae6ad3a4e2dcd777bf84fdec3282f43f46fdf1d075b3d8d8bd561d89d80",
+          "manifestJsonSha256": "57c644f2fa2cad066974e78eceba2c110517ac76bc80602de1b86c5aa519c199",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0205.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7bafef63991f7f36dcb77aa079894c8a1f78ba458423df0c9aa031cb26dc249a",
+          "manifestJsonSha256": "ad0ffcc1932a3508ae7a0d208506fa5158857b113ba3467127bd2cfe30909cc5",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0206.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8e2d6d3e926d529bb37d78e17f7f72e1b8ebf642c2ecead5d7bd5f441a09164e",
+          "manifestJsonSha256": "1c3ec5d74b28dbc926925f0e54a69a97b4ba085174b477b19685ba07af602c46",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0207.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "2eb47e04074a34b50543c5c7f9fa630e2814ede3c1462fd0c7cb0e8f25d48f42",
+          "manifestJsonSha256": "30c2ba29eacb9f15b56bb9515af9816ddf1054eadf017b59ab22fa47401e755b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0208.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4dd4b7b1948a83f0dd2b5475555339ab80f9f0c5207aba2178ea26d69cc6af68",
+          "manifestJsonSha256": "d84d74ce45dd4bdeb546b2a589c044a771a7325c0b395d5c006f589c78e7af07",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0209.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "1bd2c1025f2584b1478b228b893658115ad1b8bfa8ce23612067a6cd19f66c01",
+          "manifestJsonSha256": "7a37fd35547998e042fa2f274a673cc5dfba825a882f5c8c6484b0562ac49db5",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0210.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "03c5f86b63cfe7b541ca285705acf5681474bba615ac02d90c99cfd5afc529ed",
+          "manifestJsonSha256": "41c1261015b5dd9977f2180258c282fb3e60e115a2c390b81bdafba284c4ca70",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0211.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "d403d08b74dd0dbe4ddd5dbdb8392b7b1694e23d3b0925bbd73e6e93cc05e47f",
+          "manifestJsonSha256": "1c97173fbeed2c009dd5afba928c8ae4fd3d4515a88a529d81f1ea80f7183492",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0212.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b6f6646f08595e7e7cbf067b11051c241cba13bc01af0992ab5314db64fd9b5c",
+          "manifestJsonSha256": "6a0d49cbc07302f4735763c6490d9bd217cc6077298c0c9ddd8c87820a8cd34d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0213.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "620e7d28868c9060bbfa1b500544995f8513120fc7ce28d7aefb322883a7f168",
+          "manifestJsonSha256": "0f4499f2bf97fe12dc56206450e8869e43cff35b849271357b9ff78edc752aa5",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0214.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8f389cc09e282b3afe8a414204f8bf38688eb5136018ed6952e7e66e969592b9",
+          "manifestJsonSha256": "e2deb254b4fc85af8466b50e53c5ea94ef7a060aaecf9583ac59ee6262445143",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0215.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "850b5970b2cf035b904c676fb725049bba0e906e17364518de032377651f0730",
+          "manifestJsonSha256": "21416a63a2f8bb970bea80262df1ab2a1ca6f977d77d6ea688aef7d96df59e91",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0216.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "ab748e65b5a6b15d0b20f3e10b2d02a699caaa6634fb3627c95c19694553bc3e",
+          "manifestJsonSha256": "8000fd84cf1bfd32687c2f3fd4877119109ee45495589607b16cb41f021feb06",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0217.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c37ea7f1ff709bd77209a020d4fdd35d7e6413f77a22b3b4ef0afa6bd282d09c",
+          "manifestJsonSha256": "659a9e8d32f20e8aa44e3676cff7b2c2a5bda7c0a10399330766c5a01cd81ac8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0218.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "df46a61e407f069e6846a0f8faf0502e6730a1ce5a13abeed2bbef7cd2f7f54c",
+          "manifestJsonSha256": "8f25af21989a71a91bb70ecb0bb7b7b8f7dffdb7bda679ba16790e55ea85876e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0219.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "f69249f3c37fcfbc31388936580a560f3a5e7633b86c6bf030b55ee947e5a073",
+          "manifestJsonSha256": "32885436267d7938dfebe0235b92ab7215d8f3b14021158939c1b2356bc1802c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0220.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "365da35358e788bc146726fc1030fa1a510e8fa5f5014246e3aa64ad398c8c9c",
+          "manifestJsonSha256": "ea1b8292fb5e054f9712d6b38435419621049b35957a57c4cbf657ba842f8e8a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0221.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e32b538027464c09cb3f81dbe0eed3cd8db6d7e8dfe173e8f4a011d1bfcef58c",
+          "manifestJsonSha256": "0535496b10afd672d53f676b1bc9a3804d873d2bdd85e7ab77f6f392ae55c10b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0222.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "082aa6ba3d7fff956981631969c2c15ca58da08731dad9c3a1f15966c9e85313",
+          "manifestJsonSha256": "323014addba9766957a931bc23a9f2dc6f86a4eedd9083acfb1415b06b280e2d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0223.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b7ec9d440e5019895d35e2d36902f14b3532f9e12075003c776496f06d5ac2b9",
+          "manifestJsonSha256": "0c2b90342bc657d2e45318493d8ae544d590c81e5e3301960caa71a9603bbe75",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0224.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b38ec429af86179d366061387723d897a696a22896598d4b5e38e431f1ff2424",
+          "manifestJsonSha256": "26f95e176fcb3f981a76c730051fd4e66d34a7143e3910f79e9d5e9ce4323576",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0225.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "9e5822111a522219f21741c2121042f11d13c4b90c93811151ce043653b25bcd",
+          "manifestJsonSha256": "a2913b53d3b10d8d23ec64015743772be562ce241f9ec5410dd9f098c91fdf64",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0226.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "0d745ae77c756ef8c6f0501b27e49c0be5c77775d9f3408b5567fb89ef494f24",
+          "manifestJsonSha256": "3ebe53486b9728a2d67e90b4cb3ac32573c34d5a41e83949fc0099b3c190a25a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0227.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "30c1a97446db98c9bf902a2aa1c920cb4c36f158cd2275a1b3bf5b30cb348e6c",
+          "manifestJsonSha256": "fd0251db95c0ad064e060abde3d55170a5b9b776b579ee86c7a11e5c1f82d71e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0228.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b5878157bac38dbf206401a5e04d47b3eb408b2487e880d34bd55066d3753015",
+          "manifestJsonSha256": "161a447d3d52ad5611677e6b41571ff96736a01b856a09989ec5acc2f307ba2c",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0229.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4703d07b3a6e90cd3c55bdc5f660ccac30056f6efc30b0f647531cc504e350b1",
+          "manifestJsonSha256": "999a1b85bb2527f64051c18c8de6630a410d582ff3a26eb5114e75da350986bd",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0230.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "87c5d521139716f08052508656a15254af746009b5a5795fc2e1f8ad2677ef1d",
+          "manifestJsonSha256": "06a63e42e353c21b8bbd5ee99a3f0928c8ffa119cb24902915433bbf5467ef1d",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0231.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b81e74d34fa90571f82629ee8e406ce881da384dfa803c19d0f58ad2b650af06",
+          "manifestJsonSha256": "4333c43e9e64049421e4240e4b7895a598181f0a42425b6ccf84dd5fd8bf0da1",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0232.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e141139bfb2e10aeef04c20c348cab66ce0907caa7beeee0a20ded883e7aa315",
+          "manifestJsonSha256": "e2fa96d167d0e2df89e0f8e40323f252ef4850da863021333767e2879ae78b6a",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0233.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "a98333f75307f9f7fef626c2c3d70a208da10aef58827a517be051404c9734ee",
+          "manifestJsonSha256": "80f74f840e6cb6622dad377e6c9caecb81054a501d2613bb108125808c6c026b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0234.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8e5e5bcc199bfc82153d99441f2790f08b96cbc3478c666c4e2a33ecbb69f8b1",
+          "manifestJsonSha256": "9bce3ba31050b8946640ab7b09df46aebf1cbb5b32b5b8161cc51cf267afa8a2",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0235.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "fc5f72835897dc2bbf54fafa21080905c6d7561a4c216f5cbc4c0614f4e1d32e",
+          "manifestJsonSha256": "500c7c5b0684845d82663276de033c20ef42a665368ed2234dc9a0b1a80a7ad3",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0236.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "8140b6651b1e0990f54509ec504a04a6e36c272cde41d78209b6e94ba07f8069",
+          "manifestJsonSha256": "f524afdcceae13824bcce73680cad2338841aab47af63aca61261c743e26d0f6",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0237.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "38613c80bb51528202c36d8e62006b8eac28cad6fdee123ebb471eb95492c2c9",
+          "manifestJsonSha256": "1e09855d64a8cd3c185c0ba23c61993d7754f828e5cee16cb8cd2d2ed54c054f",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0238.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e57ffec8941cee5fd120b40324a1083cdc9a2ffb42a5486977d71b2a62b7f3fb",
+          "manifestJsonSha256": "ffbb63989c42f769fff52381aa6fd22deb9cb3423114069b47574c2df708798b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0239.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "e3292c88fd5facc15f52147d2a3831103943057944070fb3743d210f58a4fe5d",
+          "manifestJsonSha256": "bbc2d361334cf03bf698fe718ce7f6784d48a31947e78a3a874898a5b8c8b8f7",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0240.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "cdf215b9a983fb749760ad5ee41025ee386a44ab2c4c2fb18185c74f19877caa",
+          "manifestJsonSha256": "1d1b4b7827a130030233f7debe9f08ba74da234bccf1e0a34840e75b60ca8646",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0241.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "94e3616f2500eb01719d288365ac14a8937732e6376e743a55ac0335b401306b",
+          "manifestJsonSha256": "f5eae53f1ceae69679b7fb8ed2f66b5839ff0d6383b8c06ccbcbc77ef163dee2",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0242.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "4448bd79487eefeb33c4c1ee165486ae8892c5d73895125ed92b1319cda2a68c",
+          "manifestJsonSha256": "be4b8c17267dec3ca188388f595c04949e0670122a0cd491ba2139808ce40aa9",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0243.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "31a8dadc3f374e416f8973f0ba89951ca721f3e37626abd4c12e23e1e0316b1d",
+          "manifestJsonSha256": "56b4a53bf1d635757c6ae71f99e867b66b11b20dc7602261730d5cdb3c21b97b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0244.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "dd8fb120aeb3bcda13625011de75800b0f64fdd497c190cec33bed8c2a14717c",
+          "manifestJsonSha256": "a454f8009875c31a581f87738287d4c4499c18363ef83c354ba8b5334689609b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0245.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "c779d7d7072ac00e800bf6d1ddaedc06ec17848c704275be6f1b79c923079b40",
+          "manifestJsonSha256": "47d7e4af354ee4f868afbd6701418bfb1bdd171bac23f3e4b763f2ec212b9e19",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0246.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "37f4d5f493ad35b16f812f0a8071732dbb68791e6a32b10c5139b16042939d38",
+          "manifestJsonSha256": "be93ad86c33713de4f1232ef9221aa927fa9bc9cda3bac1b7131fb076440fe96",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0247.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "9596f0d9bbdda932f4d308fcf602a5be961931fa899cebe5dd3f681ca391f6b5",
+          "manifestJsonSha256": "1e52b89e48c81940f8fb902bd1ecd8187c7035fea776b3663ccfd464e3f8fc65",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0248.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "b8f8aecdef62b5c720131763cbdacd6aa9fc4d51d5ef22b78f72aec1d0f5fdc1",
+          "manifestJsonSha256": "50e1dd9bcb2f6ffebecc00f17f7d87834506feb1959acbd34869ecba61c7f4f8",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0249.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "adf89d6665303efd7f6ced186b9c1ff2fb68475ce8daaa187788dcd2f6bf114c",
+          "manifestJsonSha256": "2c8733767057e91118f42572aef761c2e97972d2afeaf04f9f91d88972a2c95b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0250.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "179691d163764832b393cb91d224533ef6d26a9db9e4559cce9d3c85ff61ae2d",
+          "manifestJsonSha256": "3ee0774362c395973991b07791ee84d80d39a5cae444b747052797ed1de5f0ea",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0251.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "beec35299a70759d0c9a61866069023d4d8dc2de6187cee461ecb717a0ee3921",
+          "manifestJsonSha256": "7ba7a78e2256c5490286bf3349cc23c82c7c02ec5cce6130ef68035c9026c8b0",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0252.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "07207994bf04997ae595d7c4a0cbcb5dae98c763fafca2ca64db0f94e619b652",
+          "manifestJsonSha256": "ef85efa5c88046e9adc6759ea9d9f87a2122840d1b7f7f4691e14c33559b2cc2",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0253.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "45a7c856e2913923101ed3a574858e37a9b305d3c5cf676e19c6c8c0d9cc6430",
+          "manifestJsonSha256": "7f4d1e504353d7bad186ac3e907f2b3b9cd296f1784e69790765bbddd9cd0e9b",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0254.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "7b6f18f88f3c243cfc43450f7c187efe181011f57931450473cd08a97464076e",
+          "manifestJsonSha256": "9a2f643fbf40d4e0327582e38a672eed76488d1486357de729ffc46fbe39959e",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        },
+        {
+          "manifestPath": "whmm_patches/m0255.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "759e24a5d4c17d2c7b252533c93a26cf1facc9759a12ff3816b3b0871a4be787",
+          "manifestJsonSha256": "d93f0ad56c5a36f0abbf0d718c104692d3fa7349d8722bb892e979525d267c17",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

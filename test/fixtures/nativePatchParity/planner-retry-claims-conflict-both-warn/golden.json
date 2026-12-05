@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "cl.a",
+        "packageName": "Parity cl.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "native patch claim x:k is shared by cl.a and cl.b"
+      },
+      {
+        "packageId": "cl.b",
+        "packageName": "Parity cl.b",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "silent",
+        "message": "native patch claim x:k is shared by cl.a and cl.b"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

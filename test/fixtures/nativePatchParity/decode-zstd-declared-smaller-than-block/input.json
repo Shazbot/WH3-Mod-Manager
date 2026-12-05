@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-declared-smaller-than-block",
+  "description": "declared 3, one raw block of 13 bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/SADaQAAaGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 22,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

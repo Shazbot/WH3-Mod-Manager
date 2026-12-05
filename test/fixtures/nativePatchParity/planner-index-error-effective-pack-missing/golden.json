@@ -1,0 +1,40 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Final WH3 pack is missing: <TMP>/gone.pack",
+      "packageIds": [
+        "idx.a"
+      ],
+      "packages": [
+        {
+          "packageId": "idx.a",
+          "packageName": "Parity idx.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "index"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  },
+  "rustExpected": {
+    "difference": "D-NP-INDEX-ERROR",
+    "expect": {
+      "outcome": "error",
+      "error": {
+        "class": "Error",
+        "stage": "index",
+        "packageIds": null,
+        "packages": null
+      },
+      "message": "the pack error text is set in the S8-3 spec; compare class, stage and the absence of package identities only"
+    }
+  }
+}

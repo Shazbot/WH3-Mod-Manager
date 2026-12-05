@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-literal-block",
+  "description": "one compressed block of literals",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-7"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgicAAADwFmx6NCBmcmFtZSBwYXlsb2FkLCBsejQgZnJhbWUgcGF5bG9hZCEAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 54,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-dictionary-id-field",
+  "description": "descriptor with a 1-byte dictionary id: header size computed past it, the library refuses (no dictionary)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3"
+  ],
+  "file": {
+    "base64": "KLUv/SEBDWkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 23,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "requiresAddon": true
+}

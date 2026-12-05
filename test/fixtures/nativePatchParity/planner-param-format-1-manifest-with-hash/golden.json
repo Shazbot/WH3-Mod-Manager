@@ -1,0 +1,96 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "plan",
+    "plan": {
+      "protocol": 1,
+      "runId": "<RUN>",
+      "targetPath": "<TMP>/Warhammer3.exe",
+      "targetSha256": "49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f",
+      "packages": [
+        {
+          "manifestPath": "whmm_patches/a.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack",
+          "contentHash": "baa037c5177dc2e75a533003a6bb7e61e6ad7aea197f1f4c8fa1c0bc8037fe0e",
+          "manifest": {
+            "format": "wh3-native-patch",
+            "format_version": 1,
+            "package": {
+              "id": "fmt.one",
+              "version": "1.0.0",
+              "name": "Parity fmt.one"
+            },
+            "requires_loader": {
+              "min_version": "2.0.0",
+              "capabilities": [
+                "blocks.v1",
+                "fixups.v1",
+                "win64-unwind.v1",
+                "startup-activation.v1"
+              ]
+            },
+            "target": {
+              "id": "game",
+              "filename": "Warhammer3.exe",
+              "machine": "amd64",
+              "sha256": "49e46663d6ce843c727987018283fa2291feb4427714935c99a29598fa02e30f"
+            },
+            "lifecycle": {
+              "apply": "startup",
+              "before": "game_initialization",
+              "change": "restart",
+              "lifetime": "process"
+            },
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "requires": [],
+            "conflicts": [],
+            "claims": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "source": {
+                  "zero": true
+                }
+              }
+            ],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "parameters": [],
+            "assets": []
+          },
+          "manifestJsonSha256": "3b674c0c7e4b5d8454892f024e3490f0383070193d426b365cb059f81acd1cfd",
+          "blocks": [
+            {
+              "id": "state",
+              "size": 32,
+              "alignment": 16,
+              "protection": "rw",
+              "bytes": {
+                "size": 32,
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "skipped": [],
+    "packsRead": [
+      "<TMP>/a.pack",
+      "<TMP>/Warhammer3.exe"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

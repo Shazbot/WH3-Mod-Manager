@@ -1,0 +1,37 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-stored-size-limit",
+  "description": "an index entry larger than 160 MiB + 1 MiB is refused before reading",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.contrib.stored-size-limit",
+    "s3.contrib.fallback-identity"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "hand",
+      "displayName": "Huge",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/huge.wh3patchcontrib.json",
+          "data": {
+            "text": "x"
+          },
+          "index": {
+            "file_size": 168820737
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-invalid-warn-without-version",
+  "description": "warn, valid id, no version: skipped at discovery",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.invalid-warn-no-version"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "displayName": "Warn Mod",
+      "entries": [
+        {
+          "name": "whmm_patches/bad.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoid2FybiIsInBhY2thZ2UiOnsiaWQiOiJiYWQucGtnIiwibmFtZSI6IkJhZCJ9fQ=="
+          }
+        },
+        {
+          "name": "whmm_patches/good.wh3patch.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJnb29kLnBrZyIsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOiJQYXJpdHkgZ29vZC5wa2cifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbl92ZXJzaW9uIjoiMi4wLjAiLCJjYXBhYmlsaXRpZXMiOlsiYmxvY2tzLnYxIiwiZml4dXBzLnYxIiwid2luNjQtdW53aW5kLnYxIiwic3RhcnR1cC1hY3RpdmF0aW9uLnYxIiwic2lnbmF0dXJlcy52MiJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQifSwibGlmZWN5Y2xlIjp7ImFwcGx5Ijoic3RhcnR1cCIsImJlZm9yZSI6ImdhbWVfaW5pdGlhbGl6YXRpb24iLCJjaGFuZ2UiOiJyZXN0YXJ0IiwibGlmZXRpbWUiOiJwcm9jZXNzIn0sImFsbG9jYXRpb25fcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwibW9kdWxlIjoiZ2FtZSIsIm1pbl9ydmEiOiJhZnRlcl9pbWFnZSIsIm1heF9ydmFfZXhjbHVzaXZlIjoiMHg4MDAwMDAwMCJ9LCJyZXF1aXJlcyI6W10sImNvbmZsaWN0cyI6W10sImNsYWltcyI6W10sImJsb2NrcyI6W3siaWQiOiJzdGF0ZSIsInNpemUiOjMyLCJhbGlnbm1lbnQiOjE2LCJwcm90ZWN0aW9uIjoicnciLCJzb3VyY2UiOnsiemVybyI6dHJ1ZX19XSwic3ltYm9scyI6e30sImd1YXJkcyI6W10sIndyaXRlcyI6W10sImZpeHVwcyI6W10sInJ1bnRpbWVfZnVuY3Rpb25zIjpbXSwic2lnbmF0dXJlcyI6W119"
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "planner",
+  "name": "planner-contrib-destination-error-ignores-warn",
+  "description": "a template whose table destination exceeds its block fails with a package error although on_failure is warn",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.contrib.destination-before-policy",
+    "s3.ref.parameter-destination"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patch_contributions/v1/one.wh3patchcontrib.json",
+          "data": {
+            "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLWNvbnRyaWJ1dGlvbiIsImZvcm1hdF92ZXJzaW9uIjoxLCJ0ZW1wbGF0ZSI6eyJpZCI6InBhcml0eS5mbG93IiwidmVyc2lvbiI6IjEuMC4wIiwiZmluZ2VycHJpbnQiOiJmNDgwODEyOTQ4MDk2MWI5MjRhNmJmN2VmOGE2ZjI1NmIyM2ZhMGIzZTcxOTUxZGMzMjBjODVjNDcxMWRkNzA0In0sInRlbXBsYXRlX2Jhc2U2NCI6ImV5Sm1iM0p0WVhRaU9pSjNhRE10Ym1GMGFYWmxMWEJoZEdOb0xYUmxiWEJzWVhSbElpd2labTl5YldGMFgzWmxjbk5wYjI0aU9qRXNJblJsYlhCc1lYUmxJanA3SW1sa0lqb2ljR0Z5YVhSNUxtWnNiM2NpTENKMlpYSnphVzl1SWpvaU1TNHdMakFpTENKdVlXMWxJam9pUm14dmR5QndZWEpwZEhrdVpteHZkeUo5TENKdVlYUnBkbVZmY0dGMFkyZ2lPbnNpWm05eWJXRjBJam9pZDJnekxXNWhkR2wyWlMxd1lYUmphQ0lzSW1admNtMWhkRjkyWlhKemFXOXVJam96TENKdmJsOW1ZV2xzZFhKbElqb2lkMkZ5YmlJc0luQmhZMnRoWjJVaU9uc2lhV1FpT2lKd1lYSnBkSGt1Wm14dmR5SXNJblpsY25OcGIyNGlPaUl4TGpBdU1DSXNJbTVoYldVaU9pSkdiRzkzSUhCaGNtbDBlUzVtYkc5M0luMHNJbkpsY1hWcGNtVnpYMnh2WVdSbGNpSTZleUp0YVc1ZmRtVnljMmx2YmlJNklqSXVNaTR3SWl3aVkyRndZV0pwYkdsMGFXVnpJanBiSW1Kc2IyTnJjeTUyTVNJc0luUmhZbXhsTFhCaGNtRnRaWFJsY25NdWRqRWlYWDBzSW5SaGNtZGxkQ0k2ZXlKcFpDSTZJbWRoYldVaUxDSm1hV3hsYm1GdFpTSTZJbGRoY21oaGJXMWxjak11WlhobElpd2liV0ZqYUdsdVpTSTZJbUZ0WkRZMEluMHNJbXhwWm1WamVXTnNaU0k2ZXlKaGNIQnNlU0k2SW5OMFlYSjBkWEFpTENKaVpXWnZjbVVpT2lKbllXMWxYMmx1YVhScFlXeHBlbUYwYVc5dUlpd2lZMmhoYm1kbElqb2ljbVZ6ZEdGeWRDSXNJbXhwWm1WMGFXMWxJam9pY0hKdlkyVnpjeUo5TENKaGJHeHZZMkYwYVc5dVgzQnZiR2xqZVNJNmV5SjBlWEJsSWpvaWJXOWtkV3hsWDNkcGJtUnZkeUlzSW0xdlpIVnNaU0k2SW1kaGJXVWlMQ0p0YVc1ZmNuWmhJam9pWVdaMFpYSmZhVzFoWjJVaUxDSnRZWGhmY25aaFgyVjRZMngxYzJsMlpTSTZJakI0T0RBd01EQXdNREFpZlN3aWNtVnhkV2x5WlhNaU9sdGRMQ0pqYjI1bWJHbGpkSE1pT2x0ZExDSmpiR0ZwYlhNaU9sdGRMQ0ppYkc5amEzTWlPbHQ3SW1sa0lqb2ljM1JoZEdVaUxDSnphWHBsSWpveE1EQXNJbUZzYVdkdWJXVnVkQ0k2TkN3aWNISnZkR1ZqZEdsdmJpSTZJbkozSWl3aWMyOTFjbU5sSWpwN0lucGxjbThpT25SeWRXVjlmVjBzSW5ONWJXSnZiSE1pT250OUxDSnphV2R1WVhSMWNtVnpJanBiWFN3aVozVmhjbVJ6SWpwYlhTd2lkM0pwZEdWeklqcGJYU3dpWm1sNGRYQnpJanBiWFN3aWNuVnVkR2x0WlY5bWRXNWpkR2x2Ym5NaU9sdGRMQ0poYzNObGRITWlPbHRkTENKd1lYSmhiV1YwWlhKeklqcGJleUpwWkNJNkltMWhjSEJwYm1kZlpHRjBZU0lzSW5SNWNHVWlPaUowWVdKc1pTSXNJbU5oY0dGamFYUjVJam80TENKamIyeDFiVzV6SWpwYmV5SnVZVzFsSWpvaVpteGhaeUlzSW5SNWNHVWlPaUpoYzJOcGFTSXNJbTFoZUY5aWVYUmxjeUk2TVRWOUxIc2libUZ0WlNJNkluVnVhWFJmYzJWMElpd2lkSGx3WlNJNkltRnpZMmxwSWl3aWJXRjRYMko1ZEdWeklqb3hOWDFkTENKamIzVnVkRjloZENJNmV5SmliRzlqYXlJNkluTjBZWFJsSWl3aWIyWm1jMlYwSWpvd2ZTd2laVzUwY21sbGMxOWhkQ0k2ZXlKaWJHOWpheUk2SW5OMFlYUmxJaXdpYjJabWMyVjBJam8wZlgxZGZTd2lhVzV3ZFhSeklqcDdJbk5qWVd4aGNuTWlPbHRkTENKMFlXSnNaWE1pT2x0N0ltbGtJam9pYldGd2NHbHVaM01pTENKMFlXSnNaVjl1WVcxbElqb2lUV0Z3Y0dsdVozTWlMQ0p3WVhKaGJXVjBaWElpT2lKdFlYQndhVzVuWDJSaGRHRWlMQ0p0WVhoZmNtOTNjeUk2T0N3aVozSnZkWEJmWW5raU9pSm1iR0ZuSWl3aWRtRnNkV1ZmWTI5c2RXMXVJam9pZFc1cGRGOXpaWFFpTENKd2NtOTJhV1JsY2w5dFpYSm5aU0k2SW1sa1pXNTBhV05oYkY5aWVWOW5jbTkxY0NKOVhYMTkiLCJwYXlsb2FkcyI6W10sImlucHV0cyI6eyJzY2FsYXJzIjp7fSwidGFibGVzIjp7Im1hcHBpbmdzIjpbeyJmbGFnIjoiYSIsInVuaXRfc2V0IjoiMSJ9XX19LCJwcm92ZW5hbmNlIjp7InNvdXJjZVBhY2siOiJuMS5wYWNrIiwiZmxvd0ZpbGUiOiJ3aG1tZmxvd3MvbjEuanNvbiIsIm5vZGVJZCI6Im4xIn19"
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

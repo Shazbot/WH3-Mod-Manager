@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "failed to decode packed payload <TMP>/decode.pack:whmm_patches/payload.wh3patch.json within 100 bytes: invalid block type; incorrect header check; Cannot create a Buffer larger than 100 bytes; incorrect header check; invalid code lengths set; incorrect header check"
+    }
+  }
+}

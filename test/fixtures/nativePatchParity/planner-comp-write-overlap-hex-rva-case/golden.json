@@ -1,0 +1,33 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "native module writes overlap: wr.a:w and wr.b:w",
+      "packageIds": [
+        "wr.a",
+        "wr.b"
+      ],
+      "packages": [
+        {
+          "packageId": "wr.a",
+          "packageName": "Parity wr.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        },
+        {
+          "packageId": "wr.b",
+          "packageName": "Parity wr.b",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

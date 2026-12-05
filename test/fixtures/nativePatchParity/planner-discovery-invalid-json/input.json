@@ -1,0 +1,34 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-invalid-json",
+  "description": "invalid JSON: the identity is <pack path>:<manifest path>",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.invalid-json",
+    "s3.disc.invalid-abort"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "displayName": "Broken",
+      "entries": [
+        {
+          "name": "whmm_patches/broken.wh3patch.json",
+          "data": {
+            "text": "{not json"
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-output-over-max",
+  "description": "a stored block of 200 bytes over a 100 byte bound",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-6"
+  ],
+  "file": {
+    "base64": "BCJNGGBAgsgAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAAAA="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 215,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 100
+}

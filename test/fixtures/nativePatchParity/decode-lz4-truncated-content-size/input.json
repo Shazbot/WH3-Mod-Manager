@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-truncated-content-size",
+  "description": "content size flag, 3 of 8 bytes",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-8"
+  ],
+  "file": {
+    "base64": "BCJNGGhAAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 9,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

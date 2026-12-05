@@ -1,0 +1,32 @@
+{
+  "kind": "planner",
+  "name": "planner-discovery-invalid-silent-no-package",
+  "description": "silent, no package object: identity falls back to <pack path>:<manifest path>",
+  "covers": [
+    "fn:buildNativePatchLaunchPlan",
+    "s3.disc.invalid-warn-no-version"
+  ],
+  "runId": "run-parity-0001",
+  "target": {
+    "base64": "cGFyaXR5IHRhcmdldCBleGU="
+  },
+  "packs": [
+    {
+      "id": "a",
+      "fileName": "a.pack",
+      "format": "pack",
+      "entries": [
+        {
+          "name": "whmm_patches/bad.wh3patch.json",
+          "data": {
+            "base64": "eyJvbl9mYWlsdXJlIjoic2lsZW50In0="
+          }
+        }
+      ],
+      "priority": 0
+    }
+  ],
+  "enabled": [
+    "a"
+  ]
+}

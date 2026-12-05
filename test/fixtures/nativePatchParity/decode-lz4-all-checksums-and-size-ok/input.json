@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-lz4-all-checksums-and-size-ok",
+  "description": "header, block and content checksums with a content size",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "BCJNGHxAEQAAAAAAAADFCQAAAEhhYmNkBAAQISSt1h0AAAAApZps5g=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 40,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

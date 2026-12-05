@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "pay.a: payload hash mismatch for whmm_patches/payload.bin",
+      "packageIds": [
+        "pay.a"
+      ],
+      "packages": [
+        {
+          "packageId": "pay.a",
+          "packageName": "Parity pay.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

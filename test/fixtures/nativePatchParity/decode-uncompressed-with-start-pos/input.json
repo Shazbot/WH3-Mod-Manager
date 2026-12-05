@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-uncompressed-with-start-pos",
+  "description": "entry in the middle of the file",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "EREREREREWhlbGxvIGRlY29kZXIiIiIiIg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 13,
+    "start_pos": 7,
+    "is_compressed": false
+  }
+}

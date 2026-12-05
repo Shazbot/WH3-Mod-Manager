@@ -1,0 +1,33 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "selected native patches target different Warhammer3.exe builds",
+      "packageIds": [
+        "hash.a",
+        "hash.b"
+      ],
+      "packages": [
+        {
+          "packageId": "hash.a",
+          "packageName": "Parity hash.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        },
+        {
+          "packageId": "hash.b",
+          "packageName": "Parity hash.b",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

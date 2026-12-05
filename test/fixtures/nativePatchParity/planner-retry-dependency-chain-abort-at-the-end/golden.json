@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "chain.c requires skipped native patch chain.b@1.0.0",
+      "packageIds": [
+        "chain.c"
+      ],
+      "packages": [
+        {
+          "packageId": "chain.c",
+          "packageName": "Parity chain.c",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

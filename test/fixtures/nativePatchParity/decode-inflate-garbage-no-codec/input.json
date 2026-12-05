@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-inflate-garbage-no-codec",
+  "description": "eight bytes no codec accepts: first three and last three errors",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "AQIDBAUGBwg="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 8,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

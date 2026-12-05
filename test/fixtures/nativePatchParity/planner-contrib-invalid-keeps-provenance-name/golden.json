@@ -1,0 +1,35 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "native patch flow contribution whmm_patch_contributions/v1/b-bad.wh3patchcontrib.json in <TMP>/a.pack is invalid: contribution: unknown field 'extra'",
+      "packageIds": [
+        "parity.flow",
+        "native-patch-flow-contribution"
+      ],
+      "packages": [
+        {
+          "packageId": "parity.flow",
+          "packageName": "Flow parity.flow",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Good.pack"
+        },
+        {
+          "packageId": "native-patch-flow-contribution",
+          "packageName": "Native Patch flow contribution",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "Bad.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

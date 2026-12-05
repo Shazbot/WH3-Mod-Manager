@@ -1,0 +1,18 @@
+{
+  "kind": "decoder",
+  "name": "decode-default-bound-text",
+  "description": "undecodable bytes with the default 512 MiB bound in the message",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-11"
+  ],
+  "file": {
+    "base64": "qqqqqqqqqqqq"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 9,
+    "start_pos": 0,
+    "is_compressed": true
+  }
+}

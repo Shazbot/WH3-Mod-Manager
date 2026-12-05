@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-expected-size-mismatch-compressed",
+  "description": "compressed entry decodes to 13 bytes, expected 99",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-12"
+  ],
+  "file": {
+    "base64": "eAEBDQDy/2hlbGxvIGRlY29kZXIjAQUL"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 24,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "expectedDecodedBytes": 99
+}

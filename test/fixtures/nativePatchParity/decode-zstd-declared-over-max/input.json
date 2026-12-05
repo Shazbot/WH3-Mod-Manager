@@ -1,0 +1,20 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-declared-over-max",
+  "description": "declared size 1000 over a 100 byte bound is refused before decoding",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-3",
+    "s2.diff-6"
+  ],
+  "file": {
+    "base64": "KLUv/WDoAmkAAGhlbGxvIGRlY29kZXI="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 23,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 100
+}

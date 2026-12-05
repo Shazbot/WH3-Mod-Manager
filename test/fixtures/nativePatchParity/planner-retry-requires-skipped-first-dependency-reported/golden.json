@@ -1,0 +1,34 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "undefined",
+    "skipped": [
+      {
+        "packageId": "dep.a",
+        "packageName": "Parity dep.a",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      },
+      {
+        "packageId": "dep.c",
+        "packageName": "Parity dep.c",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "dep.c requires skipped native patch dep.a@1.0.0"
+      },
+      {
+        "packageId": "dep.b",
+        "packageName": "Parity dep.b",
+        "sourcePackPath": "<TMP>/a.pack",
+        "policy": "warn",
+        "message": "required native patch asset is missing: script/missing.lua"
+      }
+    ],
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 1
+  }
+}

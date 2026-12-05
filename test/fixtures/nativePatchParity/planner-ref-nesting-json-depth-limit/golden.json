@@ -1,0 +1,26 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Invalid JSON at character 1328: maximum nesting depth exceeded",
+      "packageIds": [
+        "<TMP>/a.pack:whmm_patches/a.wh3patch.json"
+      ],
+      "packages": [
+        {
+          "packageId": "<TMP>/a.pack:whmm_patches/a.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

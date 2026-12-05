@@ -1,0 +1,26 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "manifest is not valid UTF-8",
+      "packageIds": [
+        "<TMP>/a.pack:whmm_patches/broken.wh3patch.json"
+      ],
+      "packages": [
+        {
+          "packageId": "<TMP>/a.pack:whmm_patches/broken.wh3patch.json",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

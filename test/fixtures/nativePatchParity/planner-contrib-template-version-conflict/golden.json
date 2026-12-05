@@ -1,0 +1,34 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "incompatible native patch templates for parity.flow: <TMP>/a.pack [n1.pack :: whmmflows/n1.json :: node n1] (1.0.0) and <TMP>/a.pack [n2.pack :: whmmflows/n2.json :: node n2] (1.1.0)",
+      "packageIds": [
+        "parity.flow"
+      ],
+      "packages": [
+        {
+          "packageId": "parity.flow",
+          "packageName": "Flow parity.flow",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "n1.pack"
+        },
+        {
+          "packageId": "parity.flow",
+          "packageName": "Flow parity.flow",
+          "sourcePackPath": "<TMP>/a.pack",
+          "sourceModName": "n2.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}

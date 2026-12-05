@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "skipped": [],
+    "error": {
+      "class": "NativePatchPackageError",
+      "message": "Native patch schema validation failed: manifest/blocks/0/source must have required property 'file'; manifest/blocks/0/source/base64 must match pattern \"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$\"; manifest/blocks/0/source must have required property 'hex'; manifest/blocks/0/source must have required property 'zero'; manifest/blocks/0/source must match exactly one schema in oneOf",
+      "packageIds": [
+        "pay.a"
+      ],
+      "packages": [
+        {
+          "packageId": "pay.a",
+          "packageName": "Parity pay.a",
+          "sourcePackPath": "<TMP>/a.pack"
+        }
+      ],
+      "stage": "plan"
+    },
+    "packsRead": [
+      "<TMP>/a.pack"
+    ],
+    "effectiveContentCalls": 0
+  }
+}
