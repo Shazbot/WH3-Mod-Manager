@@ -14,3 +14,6 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 regress = { version = "=0.12.0", features = ["utf16"] }
 # Lua function ranges for Edit Text File (luaparse acceptance is replayed on top of it; whmm-core uses the same pin).
 full_moon = { version = "=3.0.0", default-features = false, features = ["lua52"] }
+# The ONNX node (S7-5): ONNX Runtime is loaded at run time from the onnxruntime.dll that onnxruntime-node ships (one DLL,
+# never downloaded or bundled twice). Pin matches the 1.31.1 runtime of the `onnxruntime-node` dependency.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std"] }

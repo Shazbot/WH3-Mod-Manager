@@ -7,6 +7,7 @@ import { createMainCommands } from "../backend/main";
 import type { Commands } from "../backend/client";
 import type { FlowsExecuteGraphArgs } from "../backend/bindings";
 import { getNativeBinding } from "../native/loader";
+import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
 import {
   DBNameToDBVersions,
@@ -52,8 +53,11 @@ export const flowsNative: {
   deepCloneReferences: () => Promise<DeepCloneReferences>;
   discardCorruptCache: (reason: string) => Promise<void>;
   openSavedFile: (open: SavedFileOpen) => Promise<void>;
+  /** The absolute path of the `onnxruntime` library `onnxruntime-node` ships (the Rust ONNX node loads that file), if found. */
+  onnxRuntimePath: () => string | undefined;
 } = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+  onnxRuntimePath: () => resolveOnnxRuntimeLibrary(__dirname),
   ensureVanillaCaches: async () => {
     const dbCache = await import("../vanillaDbCache/store");
     const packIndex = await import("../vanillaPackIndex/store");

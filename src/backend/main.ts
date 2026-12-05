@@ -26,6 +26,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "workshop_staging_create_symlink",
   "flows_execute_graph",
   "flows_covered_node_types",
+  "flows_onnx_probe",
 ]);
 
 let backend: NativeBackendHandle | undefined;

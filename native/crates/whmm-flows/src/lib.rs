@@ -2,6 +2,7 @@
 //! `src/nodeExecutor.ts` (S7). Pure Rust, no napi; `whmm-backend` exposes it as the `flows_*` commands.
 #![forbid(unsafe_code)]
 
+pub mod onnx_runtime;
 pub mod changed;
 pub mod config;
 pub mod context;

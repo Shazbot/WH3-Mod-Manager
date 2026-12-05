@@ -209,8 +209,38 @@ pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredN
     Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsOnnxProbeArgs {
+    /// The absolute path of the `onnxruntime.dll` `onnxruntime-node` ships.
+    pub runtime_path: String,
+    /// A one-input, one-output float32 model.
+    pub model: Vec<u8>,
+    pub shape: Vec<f64>,
+    pub input: Vec<f64>,
+    pub intra_op_num_threads: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsOnnxProbeResult {
+    /// The output as raw `f32` bits.
+    pub output_bits: Vec<f64>,
+    pub output_shape: Vec<f64>,
+}
+
+/// Runs a tiny model on the ONNX Runtime the adapter points at (S7-5): the coexistence and packaging probe of the ONNX node.
+#[specta::specta]
+pub async fn flows_onnx_probe(_ctx: CommandContext, args: FlowsOnnxProbeArgs) -> Result<FlowsOnnxProbeResult, CommandError> {
+    let shape: Vec<i64> = args.shape.iter().map(|dimension| *dimension as i64).collect();
+    let input: Vec<f32> = args.input.iter().map(|value| *value as f32).collect();
+    let result = whmm_flows::onnx_runtime::probe(&args.runtime_path, &args.model, &shape, &input, args.intra_op_num_threads)
+        .map_err(|message| CommandError::new("ONNX_RUNTIME", message))?;
+    Ok(FlowsOnnxProbeResult { output_bits: result.output_bits.iter().map(|bits| f64::from(*bits)).collect(), output_shape: result.output_shape.iter().map(|dimension| *dimension as f64).collect() })
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![flows_execute_graph, flows_covered_node_types]
+    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe]
 }
 
 #[cfg(test)]
@@ -230,7 +260,7 @@ mod tests {
     #[test]
     fn commands_are_registered() {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
-        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types"]);
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe"]);
     }
 
     #[tokio::test]
