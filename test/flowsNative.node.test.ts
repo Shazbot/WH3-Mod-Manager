@@ -6,19 +6,17 @@ import appData from "../src/appData";
 import { BackendCommandError } from "../src/backend/client";
 import { getNativeBinding, resetNativeBindingForTests } from "../src/native/loader";
 import { DBNameToDBVersions } from "../src/schema";
+import { RUST_FLOW_NODE_TYPES } from "./helpers/flowParity/coveredNodeTypes";
 import {
-  RUST_FLOW_NODE_TYPES,
   VANILLA_CACHE_NODE_TYPES,
   buildManualGraphArgs,
   graphNeedsVanillaCaches,
-  canRunFlowNatively,
   executeManualGraphNatively,
   flowsNative,
   invalidateLaunchCache,
   runLaunchFlows,
   type RunLaunchFlowsRequest,
   toManualGraphResult,
-  uncoveredNodeTypes,
   type FlowsCommands,
   type ManualGraphRequest,
 } from "../src/utility/flowsNative";
@@ -62,34 +60,22 @@ describe("covered node types", () => {
     if (!commands) return; // addon unavailable: nothing to compare with
     expect((await commands.flowsCoveredNodeTypes({})).nodeTypes).toEqual([...RUST_FLOW_NODE_TYPES]);
   });
-
-  it("reports the uncovered node types sorted and de-duplicated", () => {
-    // Nothing is covered yet, so every type is uncovered.
-    expect(uncoveredNodeTypes(graph("filter", "allenabledmods", "filter"))).toEqual(
-      [...new Set(["filter", "allenabledmods"])].filter((type) => !RUST_FLOW_NODE_TYPES.has(type)).sort(),
-    );
-    expect(canRunFlowNatively(graph())).toBe(true);
-    expect(canRunFlowNatively(graph("definitely_not_a_node_type"))).toBe(false);
-  });
 });
 
 describe("executeManualGraphNatively", () => {
-  it("runs on TypeScript, with the log line, when a node type is uncovered", async () => {
-    const run = vi.fn();
+  it("sends a graph with an unknown node type to Rust, where it fails, with the addon on", async () => {
+    const failure = new BackendCommandError(
+      "UNSUPPORTED_NODE_TYPES",
+      "The Rust flow engine does not run these node types: aaa_type, zzz_type",
+    );
+    const run = vi.fn(async () => {
+      throw failure;
+    });
     vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const request = {
-      ...graph("zzz_type", "aaa_type", "zzz_type"),
-      flowExecution: { flowFileName: "whmmflows\\my_flow" },
-    };
-    await expect(executeManualGraphNatively(request)).resolves.toBeUndefined();
-    expect(run).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(
-      "Flow whmmflows\\my_flow runs on the TS engine: uncovered node types aaa_type, zzz_type",
-    );
-    log.mockClear();
-    await executeManualGraphNatively(graph("zzz_type"));
-    expect(log).toHaveBeenCalledWith("Flow manual-flow runs on the TS engine: uncovered node types zzz_type");
+    await expect(executeManualGraphNatively(graph("zzz_type", "aaa_type", "zzz_type"))).rejects.toBe(failure);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("always uses TypeScript with WHMM_NATIVE=off", async () => {
@@ -98,8 +84,8 @@ describe("executeManualGraphNatively", () => {
     expect(flowsNative.commands()).toBeUndefined();
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     await expect(executeManualGraphNatively(graph())).resolves.toBeUndefined();
+    // An unknown node type goes to the TypeScript executor too (which fails only that node).
     await expect(executeManualGraphNatively(graph("zzz_type"))).resolves.toBeUndefined();
-    // With the addon off nothing is routed, so nothing is logged either.
     expect(log).not.toHaveBeenCalled();
   });
 
@@ -134,20 +120,6 @@ describe("executeManualGraphNatively", () => {
     const result = await executeManualGraphNatively(graph());
     expect(open.mock.calls.map((call) => call[0])).toEqual(opens);
     expect(result).not.toHaveProperty("opens");
-  });
-
-  it("runs a Save Changes fed by Text and ChangedColumnSelection producers natively", () => {
-    const wired = (...types: string[]): ManualGraphRequest => ({
-      nodes: types.map((type, index) => ({ id: `n${index}`, type, data: { label: type, type } }) as never),
-      connections: types
-        .slice(1)
-        .map((_, index) => ({ id: `c${index}`, sourceId: `n${index}`, targetId: `n${index + 1}` }) as never),
-    });
-    expect(uncoveredNodeTypes(wired("tableselection", "columnselection", "numericadjustment", "savechanges"))).toEqual(
-      [],
-    );
-    expect(uncoveredNodeTypes(wired("textsurround", "conditionalbranch", "savechanges"))).toEqual([]);
-    expect(canRunFlowNatively(wired("tableselection", "dumptotsv"))).toBe(true);
   });
 
   it("rethrows a native failure and never falls back", async () => {
@@ -189,14 +161,15 @@ describe("executeManualGraphNatively", () => {
     });
   });
 
-  it.skipIf(!isAddonOn())("refuses an uncovered node type at the command with its name", async () => {
-    const commands = flowsNative.commands()!;
-    const args = buildManualGraphArgs(graph("zzz_type"));
-    await expect(commands.flowsExecuteGraph(args)).rejects.toMatchObject({
-      code: "UNSUPPORTED_NODE_TYPES",
-      message: expect.stringContaining("zzz_type"),
-    });
-  });
+  it.skipIf(!isAddonOn())(
+    "refuses an unknown node type on the real engine, sorted, with the readable text",
+    async () => {
+      await expect(executeManualGraphNatively(graph("zzz_type", "aaa_type", "zzz_type"))).rejects.toMatchObject({
+        code: "UNSUPPORTED_NODE_TYPES",
+        message: "The Rust flow engine does not run these node types: aaa_type, zzz_type",
+      });
+    },
+  );
 });
 
 describe("the vanilla caches", () => {
@@ -379,6 +352,37 @@ describe("runLaunchFlows", () => {
     const schema = vi.spyOn(flowsNative, "launchSchema");
     await expect(runLaunchFlows(request())).resolves.toBeUndefined();
     expect(schema).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a native refusal to the launch handler, which reports it as the launch error", async () => {
+    const failure = new BackendCommandError(
+      "UNSUPPORTED_NODE_TYPES",
+      "The Rust flow engine does not run these node types: aaa_type, zzz_type",
+    );
+    const unsubscribe = vi.fn();
+    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(unsubscribe);
+    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
+    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({});
+    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
+      referencedColumnsByTable: {},
+      reverseReferencesByTable: {},
+      numericIdFieldByTable: {},
+    });
+    vi.spyOn(flowsNative, "commands").mockReturnValue({
+      ...fakeCommands(vi.fn() as never),
+      flowsRunLaunch: async () => {
+        throw failure;
+      },
+    });
+    await expect(runLaunchFlows(request())).rejects.toBe(failure);
+    expect(unsubscribe).toHaveBeenCalled();
+    const source = readFileSync(path.resolve(__dirname, "../src/ipcMainListeners.ts"), "utf8");
+    const start = source.indexOf("await runLaunchFlows({");
+    const handlerCatch = source.slice(start, start + 2500);
+    expect(handlerCatch).toContain(
+      "reportGameLaunchError(error instanceof Error ? error.message : String(error), error)",
+    );
   });
 
   it("passes the overwrite copies and returns output names, replacements, notices, and native-patch bytes", async () => {

@@ -3,7 +3,7 @@
 //!
 //! The graph, node data, schemas and configs are free-form JSON (`unknown` in the bindings); the typed adapter is
 //! `src/utility/flowsNative.ts`. A graph with a node type the engine does not cover is refused with
-//! `UNSUPPORTED_NODE_TYPES` before anything runs, and the caller runs it on the TypeScript engine.
+//! `UNSUPPORTED_NODE_TYPES` before anything runs (there is no TypeScript fallback with the addon on).
 use serde::{Deserialize, Serialize};
 use specta_typescript::Unknown;
 use whmm_flows::context::{AppData, ModRef, RunKind};
@@ -189,10 +189,7 @@ pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArg
             vanilla_db_cache_corrupt: response.vanilla_db_cache_corrupt,
             vanilla_db_cache_corrupt_reason: response.vanilla_db_cache_corrupt_reason,
         }),
-        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(CommandError::new(
-            UNSUPPORTED_NODE_TYPES,
-            format!("The Rust flow engine does not run these node types: {}", types.join(", ")),
-        )),
+        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(unsupported_node_types(&types)),
         Err(FlowsError::Invalid(message)) => Err(CommandError::invalid_args(message)),
         Err(FlowsError::Cancelled) => Err(CommandError::cancelled()),
     }
@@ -208,7 +205,12 @@ pub struct FlowsCoveredNodeTypes {
     pub node_types: Vec<String>,
 }
 
-/// The node types `flows_execute_graph` runs (`RUST_FLOW_NODE_TYPES` in `flowsNative.ts` must equal this list).
+/// The refusal of a graph with a node type the engine does not know (manual and launch share the text).
+fn unsupported_node_types(types: &[String]) -> CommandError {
+    CommandError::new(UNSUPPORTED_NODE_TYPES, format!("The Rust flow engine does not run these node types: {}", types.join(", ")))
+}
+
+/// The node types `flows_execute_graph` runs (`RUST_FLOW_NODE_TYPES` in `test/helpers/flowParity/coveredNodeTypes.ts` must equal this list).
 #[specta::specta]
 pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredNodeTypesArgs) -> Result<FlowsCoveredNodeTypes, CommandError> {
     Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })
@@ -369,7 +371,7 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
         Ok((launch, native_patch_contributions)) => Ok(FlowsRunLaunchResult { engine: "rust".to_owned(), launch, native_patch_contributions }),
         Err(FlowsError::Cancelled) => Err(CommandError::cancelled()),
         Err(FlowsError::Invalid(message)) => Err(CommandError::invalid_args(message)),
-        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(CommandError::new(UNSUPPORTED_NODE_TYPES, types.join(", "))),
+        Err(FlowsError::UnsupportedNodeTypes(types)) => Err(unsupported_node_types(&types)),
     }
 }
 
@@ -435,6 +437,13 @@ mod tests {
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
         assert!(error.message.ends_with("anothernode, unknownnode"), "{}", error.message);
+    }
+
+    #[test]
+    fn the_refusal_text_is_shared_by_manual_and_launch() {
+        let error = unsupported_node_types(&["a".to_string(), "b".to_string()]);
+        assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
+        assert_eq!(error.message, "The Rust flow engine does not run these node types: a, b");
     }
 
     #[tokio::test]

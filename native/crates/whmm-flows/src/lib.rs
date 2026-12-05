@@ -33,9 +33,10 @@ use crate::data::FlowData;
 use crate::json::Json;
 use crate::model::NodeResult;
 
-/// The node types this engine runs. A graph with any other type is refused (`UNSUPPORTED_NODE_TYPES`) and the caller
-/// runs it on the TypeScript engine. Keep `RUST_FLOW_NODE_TYPES` in `src/utility/flowsNative.ts` equal to this list
-/// (a test compares them through `flows_covered_node_types`).
+/// The node types this engine runs. A manual graph with any other type is refused (`UNSUPPORTED_NODE_TYPES`) before
+/// anything runs; there is no fallback to the TypeScript engine. Keep `RUST_FLOW_NODE_TYPES` in
+/// `test/helpers/flowParity/coveredNodeTypes.ts` equal to this list (a test compares them through
+/// `flows_covered_node_types`).
 pub const COVERED_NODE_TYPES: &[&str] = &[
     "packedfiles",
     "packfilesdropdown",

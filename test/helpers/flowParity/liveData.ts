@@ -9,12 +9,8 @@ import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";
 import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
-import {
-  flowsNative,
-  modLoadOrderPaths,
-  nativePatchPacks,
-  RUST_FLOW_NODE_TYPES,
-} from "../../../src/utility/flowsNative";
+import { flowsNative, modLoadOrderPaths, nativePatchPacks } from "../../../src/utility/flowsNative";
+import { RUST_FLOW_NODE_TYPES } from "./coveredNodeTypes";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, sha256Hex } from "./normalize";

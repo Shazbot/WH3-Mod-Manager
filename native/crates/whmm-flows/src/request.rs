@@ -361,6 +361,16 @@ mod tests {
         assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["unknownnode".into()]));
     }
 
+    /// The launch path has no up-front refusal (`execute_graph` is called directly): an unknown type fails only that node.
+    #[test]
+    fn an_unknown_node_type_fails_only_its_node_when_the_caller_does_not_refuse_it() {
+        let runs = r#"[{"nodes":[{"id":"u","type":"unknownnode","data":{}}],"connections":[]}]"#;
+        let response = execute_request(request(runs, ""), &["unknownnode"], &mut EngineNodes, &|| false).unwrap();
+        let node = &response.runs[0].nodes["u"];
+        assert!(!node.success);
+        assert_eq!(node.error.as_deref(), Some("Node type 'unknownnode' is not implemented by the Rust flow engine"));
+    }
+
     #[test]
     fn an_empty_graph_runs_and_reports_the_graph_level_error() {
         let response =

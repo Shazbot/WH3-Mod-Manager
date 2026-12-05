@@ -153,6 +153,15 @@ export const acceptedDifferences: AcceptedDifference[] = [
     treatment: "No fixture; a unit test pins the refusal.",
   },
   {
+    id: "D-UNKNOWN-NODE",
+    description:
+      "A manual graph with a node type the engine does not know (a flow file from a newer app version): TS fails only that node (`Unsupported node type: <t>`) and the rest of the flow runs; Rust refuses the whole graph before anything runs (`UNSUPPORTED_NODE_TYPES`, `The Rust flow engine does not run these node types: <t1>, <t2>`, sorted and de-duplicated), so the result has no node results. At launch both fail only that node (TS `Unsupported node type: <t>`, Rust `Node type '<t>' is not implemented by the Rust flow engine`) and the mod is marked `hadErrors`; the launch continues. Accepted by the user 2026-12-05.",
+    fixtures: [],
+    comparison: "expect-different",
+    treatment:
+      "No fixture; Rust unit tests in request.rs and flows.rs pin the refusal and the launch node failure, `test/flowsNative.node.test.ts` pins the routing.",
+  },
+  {
     id: "D-ENGINE-TEXT",
     description:
       "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust. Also the text of a native patch payload that fails to decompress (`failed to decode packed payload <pack>:<entry> within <n> bytes: ...`: zstd, LZ4 and zlib wording; no fixture, packs the game loads do not hit it) in Edit XML File the V8 formula and regular-expression errors of an attribute edit, and in Edit Text File the V8 regular-expression errors and luaparse's messages (`could not be parsed as Lua: [line:col] ...`).",

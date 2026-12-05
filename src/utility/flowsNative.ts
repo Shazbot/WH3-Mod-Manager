@@ -1,6 +1,6 @@
-// Where a manual flow run executes: the Rust flow engine (`flows_execute_graph`, S7) when the addon is loaded and every
-// node type of the graph is covered, else the TypeScript executor. A native failure is rethrown and never falls back to
-// TypeScript. Tests replace `flowsNative.commands`.
+// Where a manual flow run executes: the Rust flow engine (`flows_execute_graph`, S7) when the addon is loaded, else the
+// deprecated TypeScript executor. A native failure is rethrown and never falls back to TypeScript. Tests replace
+// `flowsNative.commands`.
 import { randomUUID } from "node:crypto";
 import appData from "../appData";
 import { createMainCommands, subscribeBackendEvents } from "../backend/main";
@@ -130,60 +130,6 @@ export interface SavedFileOpen {
 }
 
 /**
- * The node types the Rust engine runs. Keep equal to `COVERED_NODE_TYPES` in `native/crates/whmm-flows/src/lib.rs`
- * (`test/flowsNative.node.test.ts` compares it with `flows_covered_node_types`).
- */
-export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
-  "packedfiles",
-  "packfilesdropdown",
-  "removepacksource",
-  "allenabledmods",
-  "conditionalbranch",
-  "tableselection",
-  "tableselectiondropdown",
-  "columnselection",
-  "columnselectiondropdown",
-  "groupbycolumns",
-  "textsurround",
-  "appendtext",
-  "textjoin",
-  "groupedcolumnstotext",
-  "removetables",
-  "filter",
-  "multifilter",
-  "deduplicate",
-  "numericadjustment",
-  "mathmax",
-  "mathceil",
-  "mergechanges",
-  "indextable",
-  "lookup",
-  "flattennested",
-  "extracttable",
-  "aggregatenested",
-  "groupby",
-  "combinesametables",
-  "savechanges",
-  "dumptotsv",
-  "customschema",
-  "customrowsinput",
-  "readtsvfrompack",
-  "editloctext",
-  "generaterows",
-  "generaterowsschema",
-  "addnewcolumn",
-  "getcountercolumn",
-  "referencelookup",
-  "reversereferencelookup",
-  "packfileoperations",
-  "deepclone",
-  "nativepatch",
-  "editxmlfile",
-  "edittextfile",
-  "onnx",
-]);
-
-/**
  * The covered node types that need the vanilla caches ensured first (a first build takes seconds, so a graph without one
  * of them never triggers it): the nodes that read vanilla tables (`get_table_files_for_pack_and_tables` in `whmm-flows`)
  * and the ones that look files up in the vanilla pack index (Edit XML File, Edit Text File).
@@ -217,14 +163,6 @@ export const graphUsesOnnx = (graph: { nodes: ReadonlyArray<{ type: string }> })
 
 export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => SCHEMA_VERSION_NODE_TYPES.has(node.type));
-
-/** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
-export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
-  [...new Set(graph.nodes.map((node) => node.type))].filter((type) => !RUST_FLOW_NODE_TYPES.has(type)).sort();
-
-/** False when any node type is not covered: the caller then runs the graph on the TypeScript engine. */
-export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
-  uncoveredNodeTypes(graph).length === 0;
 
 export interface ManualGraphRequest {
   nodes: SerializedNode[];
@@ -320,32 +258,17 @@ export const toManualGraphResult = (run: NativeRunResult): ManualGraphResult => 
 });
 
 /**
- * Runs a manual graph on the Rust engine. Returns `undefined` when the TypeScript executor has to run it: the addon is
- * off or unavailable, or a node type is not covered (the main log says which). A native error is thrown.
+ * Runs a manual graph on the Rust engine. Returns `undefined` only when the addon is off or unavailable: the caller then
+ * runs the TypeScript executor (the deprecated fallback). With the addon on every graph runs here; a native error
+ * (including the refusal of an unknown node type) is thrown, a missing ONNX Runtime library fails the ONNX node.
  */
 export const executeManualGraphNatively = async (
   request: ManualGraphRequest,
 ): Promise<ManualGraphResult | undefined> => {
   const commands = flowsNative.commands();
   if (!commands) return undefined;
-  const uncovered = uncoveredNodeTypes(request);
-  if (uncovered.length > 0) {
-    const flowName = request.flowExecution?.flowFileName ?? "manual-flow";
-    console.log(`Flow ${flowName} runs on the TS engine: uncovered node types ${uncovered.join(", ")}`);
-    return undefined;
-  }
-  let onnxRuntimePath: string | undefined;
-  if (graphUsesOnnx(request)) {
-    onnxRuntimePath = flowsNative.onnxRuntimePath();
-    if (!onnxRuntimePath) {
-      console.log(
-        `Flow ${request.flowExecution?.flowFileName ?? "manual-flow"} runs on the TS engine: no ONNX Runtime library`,
-      );
-      return undefined;
-    }
-  }
   const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches() : {};
-  if (onnxRuntimePath) caches.onnxRuntimePath = onnxRuntimePath;
+  if (graphUsesOnnx(request)) caches.onnxRuntimePath = flowsNative.onnxRuntimePath();
   if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
   if (graphClones(request)) caches.deepCloneReferences = await flowsNative.deepCloneReferences();
   const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());

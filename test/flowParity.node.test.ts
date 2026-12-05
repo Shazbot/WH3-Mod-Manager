@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
+import { RUST_FLOW_NODE_TYPES } from "./helpers/flowParity/coveredNodeTypes";
 import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
