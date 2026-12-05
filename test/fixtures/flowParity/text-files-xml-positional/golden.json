@@ -1,0 +1,214 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 3,
+        "successCount": 3,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "edit",
+          "save"
+        ],
+        "nodes": {
+          "edit": {
+            "success": true,
+            "warnings": [
+              "pos\\p29.xml invalid selector 'panel:has(button:last)': Unknown pseudo-class :last",
+              "Rule targeting 'p02.xml' with selector ':eq(1)' matched nothing",
+              "Rule targeting 'p03.xml' with selector ':eq(-1)' matched nothing",
+              "Rule targeting 'p04.xml' with selector ':gt(0)' matched nothing",
+              "Rule targeting 'p07.xml' with selector ':odd' matched nothing",
+              "Rule targeting 'p26.xml' with selector 'button:eq(x)' matched nothing",
+              "Rule targeting 'p27.xml' with selector 'button:eq(99)' matched nothing",
+              "Rule targeting 'p29.xml' with selector 'panel:has(button:last)' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/xml_positional.pack",
+        "change": "added",
+        "size": 5510,
+        "sha256": "ce408f6484a7f2db7a87d90ed41971914e594da9066fc29689849a7e470503d3",
+        "pack": {
+          "entries": [
+            {
+              "name": "pos\\p00.xml",
+              "size": 219,
+              "sha256": "d0148aee1d578bdca08160e78f66dc3b3e979850b6b8a4e0ba4f73a63c494f89",
+              "text": "<ui id=\"root\" mark=\"1\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p01.xml",
+              "size": 219,
+              "sha256": "d0148aee1d578bdca08160e78f66dc3b3e979850b6b8a4e0ba4f73a63c494f89",
+              "text": "<ui id=\"root\" mark=\"1\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p05.xml",
+              "size": 219,
+              "sha256": "d0148aee1d578bdca08160e78f66dc3b3e979850b6b8a4e0ba4f73a63c494f89",
+              "text": "<ui id=\"root\" mark=\"1\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p06.xml",
+              "size": 219,
+              "sha256": "d0148aee1d578bdca08160e78f66dc3b3e979850b6b8a4e0ba4f73a63c494f89",
+              "text": "<ui id=\"root\" mark=\"1\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p08.xml",
+              "size": 219,
+              "sha256": "ef98c6f07203508b04d437000e858c5dd953ccb5fd017198c00a67fd831cd148",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p09.xml",
+              "size": 219,
+              "sha256": "0f36ceda9a5d86a00b4c877a3e17c36f46a9795c9819433f3e5f98e9c1b99f74",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p10.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p11.xml",
+              "size": 219,
+              "sha256": "0f36ceda9a5d86a00b4c877a3e17c36f46a9795c9819433f3e5f98e9c1b99f74",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p12.xml",
+              "size": 228,
+              "sha256": "e3e0e1565829ee9461b9012f393bd1b7f5388898c3af1a76a04eb6dc7eb01f24",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p13.xml",
+              "size": 228,
+              "sha256": "d5935002a9b971da5e46e68ab55e8caf97c0aa24f10d754cf72c41fc79c4ec89",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p14.xml",
+              "size": 228,
+              "sha256": "b68829e770351217ea2097553c88f8c9177163951bce841901bd3229a6b8aeb8",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p15.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p16.xml",
+              "size": 219,
+              "sha256": "ef98c6f07203508b04d437000e858c5dd953ccb5fd017198c00a67fd831cd148",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p17.xml",
+              "size": 219,
+              "sha256": "0f36ceda9a5d86a00b4c877a3e17c36f46a9795c9819433f3e5f98e9c1b99f74",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p18.xml",
+              "size": 228,
+              "sha256": "d5935002a9b971da5e46e68ab55e8caf97c0aa24f10d754cf72c41fc79c4ec89",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p19.xml",
+              "size": 219,
+              "sha256": "0f36ceda9a5d86a00b4c877a3e17c36f46a9795c9819433f3e5f98e9c1b99f74",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p20.xml",
+              "size": 219,
+              "sha256": "bda1360b2014c122c6b0246c84828ed7ed373c38f4ae05cd9d0d288f05d0bed7",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\" mark=\"1\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p21.xml",
+              "size": 219,
+              "sha256": "72452151155d0944ebb0552babbfe05eb9134832415454c06e89881352db6ffc",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\"/><label mark=\"1\">Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p22.xml",
+              "size": 228,
+              "sha256": "d8adcff9adeb5b09d2babfaa64d2a10e5bf8212b0695addfd6612b272d2ddc7f",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label mark=\"1\">Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p23.xml",
+              "size": 228,
+              "sha256": "e3e0e1565829ee9461b9012f393bd1b7f5388898c3af1a76a04eb6dc7eb01f24",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\" mark=\"1\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p24.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p25.xml",
+              "size": 219,
+              "sha256": "ef98c6f07203508b04d437000e858c5dd953ccb5fd017198c00a67fd831cd148",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\" mark=\"1\"/><button class=\"cancel\" disabled=\"true\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            },
+            {
+              "name": "pos\\p28.xml",
+              "size": 219,
+              "sha256": "f0bd93ee03fe75128bbd71c66f0b4e022d422ba978b67b282a57342f4c076bab",
+              "text": "<ui id=\"root\"><panel id=\"main\" class=\"big wide\" data-x=\"1\"><button class=\"ok\"/><button class=\"cancel\" disabled=\"true\" mark=\"1\"/><label>Hi &amp; bye</label></panel><panel id=\"side\"><button class=\"ok extra\"/></panel></ui>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

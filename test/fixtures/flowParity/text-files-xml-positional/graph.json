@@ -1,0 +1,673 @@
+{
+  "description": "Edit Text File XML mode with the positional pseudos of cheerio-select (:first, :last, :eq, :nth, :gt, :lt, :even, :odd): alone (they pick among the top-level elements), after a tag, after combinators, in selector lists, inside :not, chained, and with an index that is not a number. One document copy per rule.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "edit",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "edit",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "p0",
+                "targetMatch": "name",
+                "target": "p00.xml",
+                "mode": "xml",
+                "selector": ":first",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p1",
+                "targetMatch": "name",
+                "target": "p01.xml",
+                "mode": "xml",
+                "selector": ":last",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p2",
+                "targetMatch": "name",
+                "target": "p02.xml",
+                "mode": "xml",
+                "selector": ":eq(1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p3",
+                "targetMatch": "name",
+                "target": "p03.xml",
+                "mode": "xml",
+                "selector": ":eq(-1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p4",
+                "targetMatch": "name",
+                "target": "p04.xml",
+                "mode": "xml",
+                "selector": ":gt(0)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p5",
+                "targetMatch": "name",
+                "target": "p05.xml",
+                "mode": "xml",
+                "selector": ":lt(1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p6",
+                "targetMatch": "name",
+                "target": "p06.xml",
+                "mode": "xml",
+                "selector": ":even",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p7",
+                "targetMatch": "name",
+                "target": "p07.xml",
+                "mode": "xml",
+                "selector": ":odd",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p8",
+                "targetMatch": "name",
+                "target": "p08.xml",
+                "mode": "xml",
+                "selector": "button:first",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p9",
+                "targetMatch": "name",
+                "target": "p09.xml",
+                "mode": "xml",
+                "selector": "button:last",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p10",
+                "targetMatch": "name",
+                "target": "p10.xml",
+                "mode": "xml",
+                "selector": "button:eq(1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p11",
+                "targetMatch": "name",
+                "target": "p11.xml",
+                "mode": "xml",
+                "selector": "button:eq(-1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p12",
+                "targetMatch": "name",
+                "target": "p12.xml",
+                "mode": "xml",
+                "selector": "button:gt(0)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p13",
+                "targetMatch": "name",
+                "target": "p13.xml",
+                "mode": "xml",
+                "selector": "button:lt(2)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p14",
+                "targetMatch": "name",
+                "target": "p14.xml",
+                "mode": "xml",
+                "selector": "button:even",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p15",
+                "targetMatch": "name",
+                "target": "p15.xml",
+                "mode": "xml",
+                "selector": "button:odd",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p16",
+                "targetMatch": "name",
+                "target": "p16.xml",
+                "mode": "xml",
+                "selector": "panel button:first",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p17",
+                "targetMatch": "name",
+                "target": "p17.xml",
+                "mode": "xml",
+                "selector": "panel > button:last",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p18",
+                "targetMatch": "name",
+                "target": "p18.xml",
+                "mode": "xml",
+                "selector": "panel:first button",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p19",
+                "targetMatch": "name",
+                "target": "p19.xml",
+                "mode": "xml",
+                "selector": "panel:last > button",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p20",
+                "targetMatch": "name",
+                "target": "p20.xml",
+                "mode": "xml",
+                "selector": "panel:first + panel",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p21",
+                "targetMatch": "name",
+                "target": "p21.xml",
+                "mode": "xml",
+                "selector": "button:first + label",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p22",
+                "targetMatch": "name",
+                "target": "p22.xml",
+                "mode": "xml",
+                "selector": "button:first, label:last",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p23",
+                "targetMatch": "name",
+                "target": "p23.xml",
+                "mode": "xml",
+                "selector": "button:not(:first)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p24",
+                "targetMatch": "name",
+                "target": "p24.xml",
+                "mode": "xml",
+                "selector": "button:not(.ok):first",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p25",
+                "targetMatch": "name",
+                "target": "p25.xml",
+                "mode": "xml",
+                "selector": "button:first:last",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p26",
+                "targetMatch": "name",
+                "target": "p26.xml",
+                "mode": "xml",
+                "selector": "button:eq(x)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p27",
+                "targetMatch": "name",
+                "target": "p27.xml",
+                "mode": "xml",
+                "selector": "button:eq(99)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p28",
+                "targetMatch": "name",
+                "target": "p28.xml",
+                "mode": "xml",
+                "selector": "button:nth(1)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "p29",
+                "targetMatch": "name",
+                "target": "p29.xml",
+                "mode": "xml",
+                "selector": "panel:has(button:last)",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "save",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save",
+            "type": "savechanges",
+            "packName": "xml_positional",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->edit:",
+          "sourceId": "packs",
+          "targetId": "edit"
+        },
+        {
+          "id": "edit:->save:",
+          "sourceId": "edit",
+          "targetId": "save"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

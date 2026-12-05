@@ -193,63 +193,12 @@ export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generate
 export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => SCHEMA_VERSION_NODE_TYPES.has(node.type));
 
-type GraphNodeLike = { type: string; data?: unknown };
-
-/**
- * A pseudo cheerio-select handles itself (`:first`, `:last`, `:eq`, `:nth`, `:gt`, `:lt`, `:even`, `:odd`), or a pseudo
- * name written with an escape. Generous on purpose: it only decides that a flow stays on the TypeScript engine.
- */
-const POSITIONAL_SELECTOR = /:(?:first|last|eq|nth|gt|lt|even|odd)(?![\w-])|:[\w-]*\\/i;
-
-const hasPositionalXmlRule = (config: unknown): boolean => {
-  const rules = (config as { textFileRules?: unknown } | undefined | null)?.textFileRules;
-  return (
-    Array.isArray(rules) &&
-    rules.some((rule) => {
-      const candidate = rule as { mode?: unknown; operation?: unknown; selector?: unknown } | null;
-      return (
-        candidate?.mode === "xml" &&
-        candidate.operation !== "insertBetween" &&
-        candidate.operation !== "regexReplace" &&
-        typeof candidate.selector === "string" &&
-        POSITIONAL_SELECTOR.test(candidate.selector)
-      );
-    })
-  );
-};
-
-/**
- * Edit Text File rules in the XML selector mode with a positional pseudo are not ported (cheerio-select's filters): the
- * node counts as uncovered, so the flow stays on the TypeScript engine. Mirrors `uncovered_node_types`.
- */
-const usesPositionalXmlSelectors = (node: GraphNodeLike): boolean => {
-  const data = node.data as { textValue?: unknown } | undefined | null;
-  let fromText: unknown;
-  if (typeof data?.textValue === "string") {
-    try {
-      fromText = JSON.parse(data.textValue);
-    } catch {
-      fromText = undefined;
-    }
-  }
-  return hasPositionalXmlRule(data) || hasPositionalXmlRule(fromText);
-};
-
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
-export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<GraphNodeLike> }): string[] =>
-  [
-    ...new Set(
-      graph.nodes
-        .filter(
-          (node) =>
-            !RUST_FLOW_NODE_TYPES.has(node.type) || (node.type === "edittextfile" && usesPositionalXmlSelectors(node)),
-        )
-        .map((node) => node.type),
-    ),
-  ].sort();
+export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
+  [...new Set(graph.nodes.map((node) => node.type))].filter((type) => !RUST_FLOW_NODE_TYPES.has(type)).sort();
 
 /** False when any node type is not covered: the caller then runs the graph on the TypeScript engine. */
-export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<GraphNodeLike> }): boolean =>
+export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   uncoveredNodeTypes(graph).length === 0;
 
 export interface ManualGraphRequest {

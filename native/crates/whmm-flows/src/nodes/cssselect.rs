@@ -1,8 +1,8 @@
 //! `$(selector)` of cheerio 1.2 on an XML document (`xmlMode`): css-what 6.2 (parser), css-select 5.2 (compiler) and
 //! nth-check 2.1, over the tree of `xmldom`. Names and attribute values are compared as they are (XML mode keeps case).
 //!
-//! Not ported: the positional pseudos cheerio-select intercepts (`:first`, `:last`, `:eq`, `:nth`, `:gt`, `:lt`, `:even`,
-//! `:odd`); `has_positional_pseudo` names them so the adapter keeps such a flow on the TypeScript engine.
+//! `select` follows cheerio-select: a selector with one of the positional pseudos (`:first`, `:last`, `:eq`, `:nth`, `:gt`,
+//! `:lt`, `:even`, `:odd`) is split around it and the pseudo is applied to the matched set.
 //!
 //! Compilation errors carry css-what's and css-select's wording (they are JavaScript `Error` messages).
 use std::cell::Cell;
@@ -11,7 +11,7 @@ use std::rc::Rc;
 use whmm_core::js::lower;
 
 use crate::js_coerce::is_trim_char;
-use crate::nodes::xmldom::{Dom, Kind};
+use crate::nodes::xmldom::Dom;
 
 type Res<T> = Result<T, String>;
 
@@ -468,19 +468,6 @@ pub fn parse_selector_text(selector: &str) -> Res<Vec<Vec<Sel>>> {
     Ok(subselects)
 }
 
-/// Whether the selector holds one of the pseudos cheerio-select handles itself (and this port does not).
-pub fn has_positional_pseudo(selector: &str) -> bool {
-    fn walk(selectors: &[Vec<Sel>]) -> bool {
-        selectors.iter().flatten().any(|token| match token {
-            Sel::Pseudo { name, data } => {
-                matches!(name.as_str(), "first" | "last" | "eq" | "nth" | "gt" | "lt" | "even" | "odd") || matches!(data, Data::Selectors(inner) if walk(inner))
-            }
-            _ => false,
-        })
-    }
-    parse_selector_text(selector).is_ok_and(|parsed| walk(&parsed))
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // nth-check
 
@@ -605,8 +592,8 @@ fn and(next: &Q, test: impl Fn(&Dom, usize) -> bool + 'static) -> Q {
 
 #[derive(Clone)]
 enum Scope {
-    /// The document (top level): no element is it.
-    Document,
+    /// The nodes the context names (`options.context`): the document at the top level, the filtered elements below.
+    Nodes(Rc<Vec<usize>>),
     Placeholder(Rc<Cell<usize>>),
 }
 
@@ -677,8 +664,12 @@ fn sort_rules(tokens: &mut [Sel]) {
     }
 }
 
-fn absolutize(token: &mut [Vec<Sel>], context: &Option<Context>) {
-    let has_context = matches!(context, Some(Context { scope: Some(Scope::Placeholder(_)) }));
+fn absolutize(dom: &Dom, token: &mut [Vec<Sel>], context: &Option<Context>) {
+    let has_context = match context {
+        Some(Context { scope: Some(Scope::Placeholder(_)) }) => true,
+        Some(Context { scope: Some(Scope::Nodes(nodes)) }) => nodes.iter().all(|node| dom.is_tag(*node) && dom.parent_element(*node).is_some()),
+        _ => false,
+    };
     for t in token.iter_mut() {
         let first_is_traversal = t.first().is_some_and(|first| first.is_sort_traversal() && !matches!(first, Sel::Descendant));
         if first_is_traversal {
@@ -691,18 +682,24 @@ fn absolutize(token: &mut [Vec<Sel>], context: &Option<Context>) {
     }
 }
 
-#[derive(Clone, Copy)]
+/// css-select's options as css-select and cheerio-select pass them on.
+#[derive(Clone, Default)]
 struct Options {
     /// `relativeSelector === false`.
     relative_disabled: bool,
+    /// `options.context`: wins over the context a caller passes.
+    context: Option<Context>,
+    /// `options.rootFunc`: what the leftmost rule starts from.
+    root_func: Option<Q>,
 }
 
-fn compile_token(mut token: Vec<Vec<Sel>>, options: Options, context: &Option<Context>) -> Res<Q> {
+fn compile_token(dom: &Dom, mut token: Vec<Vec<Sel>>, options: &Options, context_param: &Option<Context>) -> Res<Q> {
+    let context = &options.context.clone().or_else(|| context_param.clone());
     for rules in token.iter_mut() {
         sort_rules(rules);
     }
     if !options.relative_disabled {
-        absolutize(&mut token, context);
+        absolutize(dom, &mut token, context);
     } else if token.iter().any(|t| t.first().is_some_and(Sel::is_sort_traversal)) {
         return Err("Relative selectors are not allowed when the `relativeSelector` option is disabled".to_string());
     }
@@ -720,7 +717,7 @@ fn compile_token(mut token: Vec<Vec<Sel>>, options: Options, context: &Option<Co
                 }
             }
         }
-        let compiled = compile_rules(&rules, options, context)?;
+        let compiled = compile_rules(dom, &rules, options, context)?;
         result = reduce_rules(result, compiled);
     }
     if should_test_next_siblings {
@@ -741,13 +738,13 @@ fn reduce_rules(a: Q, b: Q) -> Q {
     Q::F(Rc::new(move |dom, id| a.call(dom, id) || b.call(dom, id)))
 }
 
-fn compile_rules(rules: &[Sel], options: Options, context: &Option<Context>) -> Res<Q> {
-    let mut previous = Q::True;
+fn compile_rules(dom: &Dom, rules: &[Sel], options: &Options, context: &Option<Context>) -> Res<Q> {
+    let mut previous = options.root_func.clone().unwrap_or(Q::True);
     for rule in rules {
         if previous.is_false() {
             return Ok(Q::False);
         }
-        previous = compile_general(previous, rule, options, context)?;
+        previous = compile_general(dom, previous, rule, options, context)?;
     }
     Ok(previous)
 }
@@ -784,7 +781,7 @@ fn exists_one(dom: &Dom, test: &Q, elems: &[usize]) -> bool {
     elems.iter().any(|elem| dom.is_tag(*elem) && (test.call(dom, *elem) || exists_one(dom, test, &dom.nodes[*elem].children)))
 }
 
-fn compile_general(next: Q, selector: &Sel, options: Options, context: &Option<Context>) -> Res<Q> {
+fn compile_general(dom: &Dom, next: Q, selector: &Sel, options: &Options, context: &Option<Context>) -> Res<Q> {
     match selector {
         Sel::PseudoElement => Err("Pseudo-elements are not supported by css-select".to_string()),
         Sel::ColumnCombinator => Err("Column combinators are not yet supported by css-select".to_string()),
@@ -794,7 +791,7 @@ fn compile_general(next: Q, selector: &Sel, options: Options, context: &Option<C
             }
             Ok(compile_attribute(next, selector))
         }
-        Sel::Pseudo { name, data } => compile_pseudo(next, name, data, options, context),
+        Sel::Pseudo { name, data } => compile_pseudo(dom, next, name, data, options, context),
         Sel::Tag { name, namespace } => {
             if namespace.is_some() {
                 return Err("Namespaced tag names are not yet supported by css-select".to_string());
@@ -985,20 +982,20 @@ fn describe_data(selectors: &[Vec<Sel>]) -> String {
     selectors.iter().map(|tokens| tokens.iter().map(|_| "[object Object]").collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join(",")
 }
 
-fn compile_pseudo(next: Q, name: &str, data: &Data, options: Options, context: &Option<Context>) -> Res<Q> {
-    let plain = Options { relative_disabled: false };
+fn compile_pseudo(dom: &Dom, next: Q, name: &str, data: &Data, options: &Options, context: &Option<Context>) -> Res<Q> {
+    let plain = &Options::default();
     if let Data::Selectors(selectors) = data {
         return match name {
-            "is" | "matches" | "where" => is_filter(next, selectors, plain, context),
+            "is" | "matches" | "where" => is_subselect(dom, next, selectors, plain, context),
             "not" => {
-                let func = compile_token(selectors.clone(), plain, context)?;
+                let func = compile_token(dom, selectors.clone(), plain, context)?;
                 Ok(match func {
                     Q::False => next,
                     Q::True => Q::False,
                     func => Q::F(Rc::new(move |dom, id| !func.call(dom, id) && next.call(dom, id))),
                 })
             }
-            "has" => compile_has(next, selectors, context),
+            "has" => compile_has(dom, next, selectors),
             _ => Err(format!("Unknown pseudo-class :{name}({})", describe_data(selectors))),
         };
     }
@@ -1007,7 +1004,7 @@ fn compile_pseudo(next: Q, name: &str, data: &Data, options: Options, context: &
             return Err(format!("Pseudo {name} doesn't have any arguments"));
         }
         let parsed = parse_selector_text(text)?;
-        return is_filter(next, &parsed, plain, context);
+        return is_subselect(dom, next, &parsed, plain, context);
     }
     let _ = options;
     match name {
@@ -1051,7 +1048,8 @@ fn compile_pseudo(next: Q, name: &str, data: &Data, options: Options, context: &
         "root" => Ok(Q::F(Rc::new(move |dom, id| dom.nodes[id].parent.is_none_or(|parent| !dom.is_tag(parent)) && next.call(dom, id)))),
         "scope" => Ok(match context.as_ref().and_then(|context| context.scope.clone()) {
             None => Q::F(Rc::new(move |dom, id| dom.nodes[id].parent.is_none_or(|parent| !dom.is_tag(parent)) && next.call(dom, id))),
-            Some(Scope::Document) => Q::False,
+            Some(Scope::Nodes(nodes)) if nodes.is_empty() => Q::F(Rc::new(move |dom, id| dom.nodes[id].parent.is_none_or(|parent| !dom.is_tag(parent)) && next.call(dom, id))),
+            Some(Scope::Nodes(nodes)) => Q::F(Rc::new(move |dom, id| nodes.contains(&id) && next.call(dom, id))),
             Some(Scope::Placeholder(cell)) => Q::F(Rc::new(move |dom, id| cell.get() == id && next.call(dom, id))),
         }),
         "hover" | "visited" | "active" => Ok(Q::False),
@@ -1110,8 +1108,8 @@ fn structural(dom: &Dom, id: usize, name: &str) -> bool {
     }
 }
 
-fn is_filter(next: Q, selectors: &[Vec<Sel>], options: Options, context: &Option<Context>) -> Res<Q> {
-    let func = compile_token(selectors.to_vec(), options, context)?;
+fn is_subselect(dom: &Dom, next: Q, selectors: &[Vec<Sel>], options: &Options, context: &Option<Context>) -> Res<Q> {
+    let func = compile_token(dom, selectors.to_vec(), options, context)?;
     Ok(match func {
         Q::True => next,
         Q::False => Q::False,
@@ -1119,11 +1117,11 @@ fn is_filter(next: Q, selectors: &[Vec<Sel>], options: Options, context: &Option
     })
 }
 
-fn compile_has(next: Q, subselect: &[Vec<Sel>], _context: &Option<Context>) -> Res<Q> {
+fn compile_has(dom: &Dom, next: Q, subselect: &[Vec<Sel>]) -> Res<Q> {
     let has_traversal = subselect.iter().any(|tokens| tokens.iter().any(Sel::is_sort_traversal));
     let cell = Rc::new(Cell::new(PLACEHOLDER_NONE));
     let context = has_traversal.then(|| Context { scope: Some(Scope::Placeholder(cell.clone())) });
-    let compiled = compile_token(subselect.to_vec(), Options { relative_disabled: false }, &context)?;
+    let compiled = compile_token(dom, subselect.to_vec(), &Options::default(), &context)?;
     if compiled.is_false() {
         return Ok(Q::False);
     }
@@ -1145,20 +1143,352 @@ fn compile_has(next: Q, subselect: &[Vec<Sel>], _context: &Option<Context>) -> R
     Ok(Q::F(Rc::new(move |dom, id| next.call(dom, id) && exists_one(dom, &has_element, &dom.nodes[id].children))))
 }
 
-/// `$(selector)` on the document: the matching elements in document order.
+// ---------------------------------------------------------------------------------------------------------------
+// cheerio-select: the positional pseudos and how a selector is split around them
+
+fn is_filter_token(token: &Sel) -> bool {
+    match token {
+        Sel::Pseudo { name, data } => {
+            matches!(name.as_str(), "first" | "last" | "eq" | "gt" | "nth" | "lt" | "even" | "odd")
+                || (name == "not" && matches!(data, Data::Selectors(inner) if inner.iter().any(|selector| selector.iter().any(is_filter_token))))
+        }
+        _ => false,
+    }
+}
+
+/// `groupSelectors`: `(plain, filtered)`.
+fn group_selectors(selectors: Vec<Vec<Sel>>) -> (Vec<Vec<Sel>>, Vec<Vec<Sel>>) {
+    selectors.into_iter().partition(|selector| !selector.iter().any(is_filter_token))
+}
+
+/// What cheerio-select passes as `root`: a list of nodes or one node.
+enum Root {
+    Node(usize),
+    List(Vec<usize>),
+}
+
+impl Root {
+    fn as_context(&self) -> Option<Context> {
+        let nodes = match self {
+            Root::Node(node) => vec![*node],
+            Root::List(list) => list.clone(),
+        };
+        Some(Context { scope: Some(Scope::Nodes(Rc::new(nodes))) })
+    }
+}
+
+/// domutils `removeSubsets`: duplicates and descendants of other listed nodes go.
+fn remove_subsets(dom: &Dom, nodes: &mut Vec<usize>) {
+    let mut idx = nodes.len();
+    while idx > 0 {
+        idx -= 1;
+        let node = nodes[idx];
+        if idx > 0 && nodes[..idx].contains(&node) {
+            nodes.remove(idx);
+            continue;
+        }
+        let mut ancestor = dom.nodes[node].parent;
+        while let Some(current) = ancestor {
+            if nodes.contains(&current) {
+                nodes.remove(idx);
+                break;
+            }
+            ancestor = dom.nodes[current].parent;
+        }
+    }
+}
+
+/// css-select `prepareContext`.
+fn prepare_context(dom: &Dom, root: &Root, test_next_siblings: bool) -> Vec<usize> {
+    let mut elems = match root {
+        Root::List(list) => list.clone(),
+        Root::Node(node) if test_next_siblings => vec![*node],
+        Root::Node(node) => return dom.nodes[*node].children.clone(),
+    };
+    if test_next_siblings {
+        for i in 0..elems.len() {
+            let next = get_next_siblings(dom, elems[i]);
+            elems.extend(next);
+        }
+    }
+    remove_subsets(dom, &mut elems);
+    elems
+}
+
+/// domutils `find(test, elems, true, limit)` with `isTag(node) && query(node)`.
+fn find_in(dom: &Dom, query: &Q, nodes: &[usize], limit: &mut f64, found: &mut Vec<usize>) -> bool {
+    for node in nodes {
+        if dom.is_tag(*node) && query.call(dom, *node) {
+            found.push(*node);
+            *limit -= 1.0;
+            if *limit <= 0.0 {
+                return true;
+            }
+        }
+        if !dom.nodes[*node].children.is_empty() && find_in(dom, query, &dom.nodes[*node].children, limit, found) {
+            return true;
+        }
+    }
+    false
+}
+
+fn find_elements(dom: &Dom, root: &Root, selector: Vec<Vec<Sel>>, options: &Options, limit: f64) -> Res<Vec<usize>> {
+    let query = compile_token(dom, selector, options, &root.as_context())?;
+    let elems = prepare_context(dom, root, matches!(query, Q::Sibling(_)));
+    let mut found = Vec::new();
+    let mut remaining = limit;
+    find_in(dom, &query, &elems, &mut remaining, &mut found);
+    Ok(found)
+}
+
+fn filter_elements(dom: &Dom, elements: &[usize], selector: Vec<Vec<Sel>>, options: &Options) -> Res<Vec<usize>> {
+    let els: Vec<usize> = elements.iter().copied().filter(|node| dom.is_tag(*node)).collect();
+    if els.is_empty() {
+        return Ok(els);
+    }
+    let query = compile_token(dom, selector, options, &None)?;
+    if matches!(query, Q::True) {
+        return Ok(els);
+    }
+    Ok(els.into_iter().filter(|node| query.call(dom, *node)).collect())
+}
+
+fn parse_int_data(data: &Data) -> f64 {
+    match data {
+        Data::Text(text) => crate::js_coerce::parse_int10(text),
+        _ => f64::NAN,
+    }
+}
+
+fn get_limit(name: &str, data: &Data, part_limit: f64) -> f64 {
+    let num = parse_int_data(data);
+    match name {
+        "first" => 1.0,
+        "nth" | "eq" => {
+            if num.is_finite() {
+                if num >= 0.0 {
+                    num + 1.0
+                } else {
+                    f64::INFINITY
+                }
+            } else {
+                0.0
+            }
+        }
+        "lt" => {
+            if num.is_finite() {
+                if num >= 0.0 {
+                    num.min(part_limit)
+                } else {
+                    f64::INFINITY
+                }
+            } else {
+                0.0
+            }
+        }
+        "gt" => {
+            if num.is_finite() {
+                f64::INFINITY
+            } else {
+                0.0
+            }
+        }
+        "odd" => 2.0 * part_limit,
+        "even" => 2.0 * part_limit - 1.0,
+        _ => f64::INFINITY,
+    }
+}
+
+fn filter_by_position(dom: &Dom, name: &str, elems: Vec<usize>, data: &Data, options: &Options) -> Res<Vec<usize>> {
+    let num = parse_int_data(data);
+    let len = elems.len() as f64;
+    Ok(match name {
+        "first" | "lt" => elems,
+        "last" => elems.last().map_or_else(Vec::new, |last| vec![*last]),
+        "nth" | "eq" => {
+            if num.is_finite() && num.abs() < len {
+                let at = if num < 0.0 { len + num } else { num } as usize;
+                vec![elems[at]]
+            } else {
+                Vec::new()
+            }
+        }
+        "gt" => {
+            if num.is_finite() {
+                let start = num + 1.0;
+                let start = if start < 0.0 { (len + start).max(0.0) } else { start.min(len) } as usize;
+                elems[start..].to_vec()
+            } else {
+                Vec::new()
+            }
+        }
+        "even" => elems.iter().enumerate().filter(|(index, _)| index % 2 == 0).map(|(_, node)| *node).collect(),
+        "odd" => elems.iter().enumerate().filter(|(index, _)| index % 2 == 1).map(|(_, node)| *node).collect(),
+        "not" => {
+            let Data::Selectors(inner) = data else { return Ok(elems) };
+            let filtered = filter_parsed(dom, inner.clone(), &elems, options)?;
+            elems.into_iter().filter(|node| !filtered.contains(node)).collect()
+        }
+        _ => elems,
+    })
+}
+
+/// `filterParsed`.
+fn filter_parsed(dom: &Dom, selector: Vec<Vec<Sel>>, elements: &[usize], options: &Options) -> Res<Vec<usize>> {
+    if elements.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (plain, filtered_selectors) = group_selectors(selector);
+    let mut found: Option<Vec<usize>> = None;
+    if !plain.is_empty() {
+        let filtered = filter_elements(dom, elements, plain, options)?;
+        if filtered_selectors.is_empty() {
+            return Ok(filtered);
+        }
+        if !filtered.is_empty() {
+            found = Some(filtered);
+        }
+    }
+    let count = filtered_selectors.len();
+    for (i, filtered_selector) in filtered_selectors.into_iter().enumerate() {
+        if found.as_ref().is_some_and(|found| unique_len(found) == elements.len()) {
+            break;
+        }
+        let missing = match &found {
+            Some(found) => elements.iter().filter(|node| dom.is_tag(**node) && !found.contains(node)).count(),
+            None => elements.len(),
+        };
+        if missing == 0 {
+            break;
+        }
+        let filtered = filter_by_selector(dom, filtered_selector, elements, options)?;
+        if !filtered.is_empty() {
+            match &mut found {
+                None => {
+                    if i == count - 1 {
+                        return Ok(filtered);
+                    }
+                    found = Some(filtered);
+                }
+                Some(found) => found.extend(filtered),
+            }
+        }
+    }
+    Ok(match found {
+        Some(found) => {
+            if unique_len(&found) == elements.len() {
+                elements.to_vec()
+            } else {
+                elements.iter().copied().filter(|node| found.contains(node)).collect()
+            }
+        }
+        None => Vec::new(),
+    })
+}
+
+fn unique_len(nodes: &[usize]) -> usize {
+    let mut seen: Vec<usize> = nodes.to_vec();
+    seen.sort_unstable();
+    seen.dedup();
+    seen.len()
+}
+
+fn filter_by_selector(dom: &Dom, mut selector: Vec<Sel>, elements: &[usize], options: &Options) -> Res<Vec<usize>> {
+    if selector.iter().any(Sel::is_traversal) {
+        let mut opts = options.clone();
+        opts.context = Some(Context { scope: Some(Scope::Nodes(Rc::new(elements.to_vec()))) });
+        opts.relative_disabled = true;
+        selector.push(Sel::Pseudo { name: "scope".to_string(), data: Data::None });
+        return find_filter_elements(dom, &Root::Node(dom.document()), selector, &opts, true, elements.len() as f64);
+    }
+    find_filter_elements(dom, &Root::List(elements.to_vec()), selector, options, false, elements.len() as f64)
+}
+
+fn find_filter_elements(dom: &Dom, root: &Root, selector: Vec<Sel>, options: &Options, query_for_selector: bool, total_limit: f64) -> Res<Vec<usize>> {
+    let filter_index = selector.iter().position(is_filter_token).unwrap_or(0);
+    let sub: Vec<Sel> = selector[..filter_index].to_vec();
+    let Sel::Pseudo { name: filter_name, data: filter_data } = selector[filter_index].clone() else { return Ok(Vec::new()) };
+    let part_limit = if selector.len() - 1 == filter_index { total_limit } else { f64::INFINITY };
+    let limit = get_limit(&filter_name, &filter_data, part_limit);
+    if limit == 0.0 {
+        return Ok(Vec::new());
+    }
+    let elems_no_limit: Vec<usize> = if sub.is_empty() {
+        match root {
+            Root::Node(node) => dom.nodes[*node].children.iter().copied().filter(|child| dom.is_tag(*child)).collect(),
+            Root::List(list) => list.iter().copied().filter(|node| dom.is_tag(*node)).collect(),
+        }
+    } else if query_for_selector || sub.iter().any(Sel::is_traversal) {
+        find_elements(dom, root, vec![sub], options, limit)?
+    } else {
+        let list = match root {
+            Root::List(list) => list.clone(),
+            Root::Node(node) => vec![*node],
+        };
+        filter_elements(dom, &list, vec![sub], options)?
+    };
+    let keep = if limit.is_infinite() { elems_no_limit.len() } else { (limit as usize).min(elems_no_limit.len()) };
+    let elems = elems_no_limit[..keep].to_vec();
+    let mut result = filter_by_position(dom, &filter_name, elems, &filter_data, options)?;
+    if result.is_empty() || selector.len() == filter_index + 1 {
+        return Ok(result);
+    }
+    let mut remaining: Vec<Sel> = selector[filter_index + 1..].to_vec();
+    let remaining_has_traversal = remaining.iter().any(Sel::is_traversal);
+    let mut options = options.clone();
+    if remaining_has_traversal {
+        if remaining[0].is_traversal() {
+            if matches!(remaining[0], Sel::Sibling | Sel::Adjacent) {
+                result = prepare_context(dom, &Root::List(result), true);
+            }
+            remaining.insert(0, Sel::Universal { namespace: None });
+        }
+        options.relative_disabled = true;
+        let allowed = Rc::new(result.clone());
+        options.root_func = Some(Q::F(Rc::new(move |_, id| allowed.contains(&id))));
+    } else if options.root_func.as_ref().is_some_and(|root_func| !matches!(root_func, Q::True)) {
+        options.root_func = Some(Q::True);
+    }
+    if remaining.iter().any(is_filter_token) {
+        find_filter_elements(dom, &Root::List(result), remaining, &options, false, total_limit)
+    } else if remaining_has_traversal {
+        find_elements(dom, &Root::List(result), vec![remaining], &options, total_limit)
+    } else {
+        filter_elements(dom, &result, vec![remaining], &options)
+    }
+}
+
+/// `reContextSelector`: `^\s*(?:[+~]|:scope\b)`.
+fn is_context_selector(selector: &str) -> bool {
+    let rest = selector.trim_start_matches(is_trim_char);
+    rest.starts_with(['+', '~'])
+        || rest.strip_prefix(":scope").is_some_and(|after| !after.chars().next().is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '_'))
+}
+
+/// `$(selector)` on the document (cheerio's `find` on the root with cheerio-select): the matching elements in document order.
 pub fn select(dom: &Dom, selector: &str) -> Res<Vec<usize>> {
     let parsed = parse_selector_text(selector)?;
-    let context = Some(Context { scope: Some(Scope::Document) });
-    let query = compile_token(parsed, Options { relative_disabled: false }, &context)?;
-    let mut found = Vec::new();
-    let mut stack: Vec<usize> = dom.nodes[dom.document()].children.iter().rev().copied().collect();
-    while let Some(id) = stack.pop() {
-        if dom.nodes[id].kind == Kind::Element && query.call(dom, id) {
-            found.push(id);
-        }
-        stack.extend(dom.nodes[id].children.iter().rev().copied());
+    let (plain, filtered) = group_selectors(parsed);
+    let root = Root::List(if is_context_selector(selector) { vec![dom.document()] } else { dom.nodes[dom.document()].children.clone() });
+    let options = Options { relative_disabled: false, context: Some(Context { scope: Some(Scope::Nodes(Rc::new(vec![dom.document()]))) }), root_func: None };
+    let mut results: Vec<Vec<usize>> = Vec::new();
+    for selector in filtered {
+        results.push(find_filter_elements(dom, &root, selector, &options, true, f64::INFINITY)?);
     }
-    Ok(found)
+    if !plain.is_empty() {
+        results.push(find_elements(dom, &root, plain, &options, f64::INFINITY)?);
+    }
+    Ok(match results.len() {
+        0 => Vec::new(),
+        1 => results.pop().unwrap(),
+        _ => {
+            let mut all: Vec<usize> = results.into_iter().flatten().collect();
+            // domutils `uniqueSort`: document order; node ids follow the order of the source.
+            all.sort_unstable();
+            all.dedup();
+            all
+        }
+    })
 }
 
 #[cfg(test)]

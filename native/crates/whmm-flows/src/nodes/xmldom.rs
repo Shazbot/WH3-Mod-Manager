@@ -901,7 +901,7 @@ mod tests {
 mod battery {
     use super::*;
     use crate::json::Json;
-    use crate::nodes::cssselect::{has_positional_pseudo, select};
+    use crate::nodes::cssselect::select;
 
     /// Real cheerio 1.2 (`xmlMode`, start and end indices): per document and selector, the matched elements' indices and
     /// their `$.xml()` after `attr("mark", ...)`, or the error message.
@@ -918,9 +918,6 @@ mod battery {
             let parts = result.as_arr().unwrap();
             let doc = docs[crate::js_coerce::to_number(parts.first()) as usize];
             let selector = selectors[crate::js_coerce::to_number(parts.get(1)) as usize];
-            if has_positional_pseudo(selector) {
-                continue;
-            }
             compared += 1;
             let mut dom = parse_document(&doc.encode_utf16().collect::<Vec<_>>());
             // cheerio treats a selector that looks like markup as markup.

@@ -10,7 +10,7 @@
 //!   TypeScript wording around the engine's own text (D-ENGINE-TEXT).
 //! * The XML selector mode runs on `xmldom` (htmlparser2 and dom-serializer in XML mode) and `cssselect` (css-what and
 //!   css-select); the formatters on `xmlformat` (fast-xml-parser). D-B21 also covers overlapping XML matches: an error.
-//! * Not ported: the positional pseudos of cheerio-select (`:first`, `:eq`, ...); a flow using one stays on TypeScript.
+//! * `:first`, `:last`, `:eq`, `:nth`, `:gt`, `:lt`, `:even` and `:odd` follow cheerio-select (`cssselect::select`).
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 

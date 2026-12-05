@@ -189,6 +189,40 @@ const LUA_FILES: Array<{ name: string; text: string | Buffer; selector?: string;
     { name: "empty_file", text: "" },
   ];
 
+/** The positional pseudos of cheerio-select, each on its own copy of the selector document. */
+const POSITIONAL_SELECTORS = [
+  ":first",
+  ":last",
+  ":eq(1)",
+  ":eq(-1)",
+  ":gt(0)",
+  ":lt(1)",
+  ":even",
+  ":odd",
+  "button:first",
+  "button:last",
+  "button:eq(1)",
+  "button:eq(-1)",
+  "button:gt(0)",
+  "button:lt(2)",
+  "button:even",
+  "button:odd",
+  "panel button:first",
+  "panel > button:last",
+  "panel:first button",
+  "panel:last > button",
+  "panel:first + panel",
+  "button:first + label",
+  "button:first, label:last",
+  "button:not(:first)",
+  "button:not(.ok):first",
+  "button:first:last",
+  "button:eq(x)",
+  "button:eq(99)",
+  "button:nth(1)",
+  "panel:has(button:last)",
+];
+
 export const textFileCases = async () => {
   const schemas = standardSchemas();
   return [
@@ -465,6 +499,42 @@ export const textFileCases = async () => {
           },
         ],
       },
+    }),
+    await buildFixture({
+      name: "text-files-xml-positional",
+      description:
+        "Edit Text File XML mode with the positional pseudos of cheerio-select (:first, :last, :eq, :nth, :gt, :lt, :even, :odd): alone (they pick among the top-level elements), after a tag, after combinators, in selector lists, inside :not, chained, and with an index that is not a number. One document copy per rule.",
+      packs: {
+        "text_mod.pack": POSITIONAL_SELECTORS.map((_, index) =>
+          textEntry(`pos\\p${String(index).padStart(2, "0")}.xml`, SEL_DOC),
+        ),
+      },
+      environment: { schemas },
+      runs: [
+        run(
+          [
+            node("packs", "packedfiles", { textValue: "text_mod.pack" }),
+            node("edit", "edittextfile", {
+              textFileRules: POSITIONAL_SELECTORS.map((selector, index) => ({
+                id: `p${index}`,
+                targetMatch: "name",
+                target: `p${String(index).padStart(2, "0")}.xml`,
+                mode: "xml",
+                selector,
+                operation: "setAttribute",
+                attributeName: "mark",
+                value: "1",
+                required: true,
+              })),
+              textFileFormatter: "none",
+            }),
+            saveNode("save", "xml_positional"),
+          ],
+          [edge("packs", "edit"), edge("edit", "save")],
+        ),
+      ],
+      nodes: ["edittextfile", "packedfiles", "savechanges"],
+      rules: ["E10"],
     }),
     await buildFixture({
       name: "text-files-xml-formatter-edges",

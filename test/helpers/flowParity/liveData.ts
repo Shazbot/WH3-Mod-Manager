@@ -14,7 +14,6 @@ import {
   modLoadOrderPaths,
   nativePatchPacks,
   RUST_FLOW_NODE_TYPES,
-  uncoveredNodeTypes,
 } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
@@ -56,11 +55,7 @@ export interface PrunedGraph extends LiveGraph {
 
 /** Keeps the nodes Rust covers that no uncovered node feeds (directly or through other nodes). */
 export const pruneToCovered = (graph: LiveGraph, covered: ReadonlySet<string> = RUST_FLOW_NODE_TYPES): PrunedGraph => {
-  const dropped = new Set(
-    graph.nodes
-      .filter((node) => !covered.has(node.type) || uncoveredNodeTypes({ nodes: [node] }).length > 0)
-      .map((node) => node.id),
-  );
+  const dropped = new Set(graph.nodes.filter((node) => !covered.has(node.type)).map((node) => node.id));
   let changed = true;
   while (changed) {
     changed = false;

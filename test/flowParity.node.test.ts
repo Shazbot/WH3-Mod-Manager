@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { uncoveredNodeTypes } from "../src/utility/flowsNative";
+import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
 import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
@@ -126,6 +126,7 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "text-files-lua-acceptance",
   "text-files-lua-and-text",
   "text-files-xml-formatter-edges",
+  "text-files-xml-positional",
   "text-files-xml-selectors",
   "text-files-xml-serialization",
   "text-nodes",
@@ -207,11 +208,10 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
           (thrown: unknown) => thrown as { code?: string; message: string },
         );
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
-        const uncovered = new Set(fixture.input.runs.flatMap((run) => uncoveredNodeTypes(run)));
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
         for (const type of types) {
           const named = new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
-          expect(named, `${name}: ${type}`).toBe(uncovered.has(type));
+          expect(named, `${name}: ${type}`).toBe(!RUST_FLOW_NODE_TYPES.has(type));
         }
         return;
       }
