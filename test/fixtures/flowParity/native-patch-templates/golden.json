@@ -1,0 +1,2524 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 185,
+        "successCount": 82,
+        "failureCount": 103,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "rows_schema",
+          "rows_long_key_schema",
+          "rows_bad_char_schema",
+          "rows_nine_schema",
+          "rows_missing_column_schema",
+          "rows_empty_schema",
+          "p_v2",
+          "p_v1",
+          "p_no_inputs",
+          "packs_for_wrong_type",
+          "typed_u32_rows_schema",
+          "typed_u32_bad0_schema",
+          "typed_u32_bad1_schema",
+          "typed_u32_bad2_schema",
+          "typed_u32_bad3_schema",
+          "typed_u32_bad4_schema",
+          "typed_i32_rows_schema",
+          "typed_i32_bad0_schema",
+          "typed_i32_bad1_schema",
+          "typed_i32_bad2_schema",
+          "typed_f32_rows_schema",
+          "typed_f32_bad0_schema",
+          "typed_f32_bad1_schema",
+          "typed_f32_bad2_schema",
+          "typed_f32_bad3_schema",
+          "typed_f32_bad4_schema",
+          "typed_bool_rows_schema",
+          "typed_bool_bad0_schema",
+          "typed_bool_bad1_schema",
+          "typed_bool_bad2_schema",
+          "rows",
+          "rows_long_key",
+          "rows_bad_char",
+          "rows_nine",
+          "rows_missing_column",
+          "rows_empty",
+          "save_p_v2",
+          "save_p_v1",
+          "p_wrong_type",
+          "typed_u32_rows",
+          "typed_u32_bad0",
+          "typed_u32_bad1",
+          "typed_u32_bad2",
+          "typed_u32_bad3",
+          "typed_u32_bad4",
+          "typed_i32_rows",
+          "typed_i32_bad0",
+          "typed_i32_bad1",
+          "typed_i32_bad2",
+          "typed_f32_rows",
+          "typed_f32_bad0",
+          "typed_f32_bad1",
+          "typed_f32_bad2",
+          "typed_f32_bad3",
+          "typed_f32_bad4",
+          "typed_bool_rows",
+          "typed_bool_bad0",
+          "typed_bool_bad1",
+          "typed_bool_bad2",
+          "p_base",
+          "p_rich",
+          "p_bom",
+          "p_payloads",
+          "p_payload_conflict",
+          "p_payload_missing",
+          "p_payload_wrong_hash",
+          "p_payload_wrong_size",
+          "p_dup_key",
+          "p_syntax",
+          "p_not_object",
+          "p_trailing",
+          "p_bad_utf8",
+          "p_bad_extra_field",
+          "p_bad_bad_block_id",
+          "p_bad_bad_source",
+          "p_bad_bad_protection",
+          "p_bad_block_size_zero",
+          "p_bad_bad_symbol_name",
+          "p_bad_bad_semver",
+          "p_bad_loader_too_new",
+          "p_bad_unknown_capability",
+          "p_bad_missing_table_capability",
+          "p_bad_identity_mismatch",
+          "p_bad_bad_rva",
+          "p_bad_bad_format",
+          "p_bad_extra_root",
+          "p_bad_merge_policy",
+          "p_bad_missing_parameter",
+          "p_bad_three_columns",
+          "p_bad_rows_over_capacity",
+          "p_bad_duplicate_input",
+          "p_bad_guard_in_block",
+          "p_bad_symbol_cycle",
+          "p_bad_v1_with_signatures",
+          "p_bad_name_not_text",
+          "p_bad_capability_twice",
+          "p_bad_no_signatures_key",
+          "p_bad_parameter_kind",
+          "p_bad_parameter_bool_default",
+          "p_bad_parameter_range_order",
+          "p_bad_parameter_negative_u32",
+          "p_bad_column_kind",
+          "p_bad_column_empty",
+          "p_bad_duplicate_column",
+          "p_bad_table_too_big",
+          "p_bad_fixup_kind",
+          "p_bad_fixup_location",
+          "p_bad_fixup_relative",
+          "p_bad_write_lengths",
+          "p_bad_write_odd_hex",
+          "p_bad_block_hash",
+          "p_bad_block_path_up",
+          "p_bad_block_base64",
+          "p_bad_block_alignment",
+          "p_bad_block_twice",
+          "p_bad_requires_item",
+          "p_bad_requires_semver",
+          "p_bad_claim_twice",
+          "p_bad_conflicts_twice",
+          "p_bad_target_name",
+          "p_bad_lifecycle",
+          "p_bad_allocation_type",
+          "p_bad_asset_hash",
+          "p_bad_asset_optional",
+          "p_bad_on_failure",
+          "p_bad_on_failure_number",
+          "p_bad_validation_text",
+          "p_bad_signature_pattern",
+          "p_bad_signature_wildcards",
+          "p_bad_signature_without_capability",
+          "p_bad_table_in_v2",
+          "p_bad_symbols_array",
+          "p_scalars",
+          "p_scalar_range",
+          "p_scalar_type",
+          "p_scalar_fraction",
+          "p_scalar_f32",
+          "p_scalar_unknown",
+          "p_scalar_keys",
+          "p_scalar_capacity",
+          "p_scalar_width",
+          "p_unknown_handle",
+          "p_other_pack",
+          "p_owner_by_name",
+          "p_ghost_pack",
+          "p_no_template",
+          "p_missing_entry",
+          "p_duplicate_entry",
+          "p_backslash_path",
+          "p_upper_path",
+          "p_long_key",
+          "p_bad_char",
+          "p_nine_rows",
+          "p_missing_column",
+          "p_empty_rows",
+          "p_typed_u32",
+          "p_typed_u32_bad0",
+          "p_typed_u32_bad1",
+          "p_typed_u32_bad2",
+          "p_typed_u32_bad3",
+          "p_typed_u32_bad4",
+          "p_typed_i32",
+          "p_typed_i32_bad0",
+          "p_typed_i32_bad1",
+          "p_typed_i32_bad2",
+          "p_typed_f32",
+          "p_typed_f32_bad0",
+          "p_typed_f32_bad1",
+          "p_typed_f32_bad2",
+          "p_typed_f32_bad3",
+          "p_typed_f32_bad4",
+          "p_typed_bool",
+          "p_typed_bool_bad0",
+          "p_typed_bool_bad1",
+          "p_typed_bool_bad2",
+          "save_p_base",
+          "save_p_rich",
+          "save_p_bom",
+          "save_p_payloads",
+          "save_p_scalars",
+          "save_p_other_pack",
+          "save_p_typed_u32",
+          "save_p_typed_i32",
+          "save_p_typed_f32",
+          "save_p_typed_bool"
+        ],
+        "nodes": {
+          "p_backslash_path": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_allocation_type": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/allocation_policy/type must be equal to constant",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_asset_hash": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/assets/0/sha256 must match pattern \"^[a-fA-F0-9]{64}$\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_asset_optional": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/assets/0/required must be equal to constant",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_block_id": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/id must match pattern \"^[A-Za-z0-9][A-Za-z0-9._-]*$\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_format": {
+            "success": false,
+            "error": "unsupported native patch flow template format/version",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_protection": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/protection must be equal to one of the allowed values",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_rva": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/allocation_policy/max_rva_exclusive must match pattern \"^0x0*80000000$\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_semver": {
+            "success": false,
+            "error": "package.version must be a valid SemVer version",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_source": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/source must have required property 'file'; manifest/blocks/0/source must have required property 'base64'; manifest/blocks/0/source must NOT have additional properties; manifest/blocks/0/source must NOT have additional properties; manifest/blocks/0/source must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_bad_symbol_name": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/symbols must match pattern \"^[A-Za-z0-9][A-Za-z0-9._-]*$\"; manifest/symbols property name must be valid",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_alignment": {
+            "success": false,
+            "error": "blocks[0].alignment: expected a power of two",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_base64": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/source must have required property 'file'; manifest/blocks/0/source/base64 must match pattern \"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$\"; manifest/blocks/0/source must have required property 'hex'; manifest/blocks/0/source must have required property 'zero'; manifest/blocks/0/source must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_hash": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/source/sha256 must match pattern \"^[a-fA-F0-9]{64}$\"; manifest/blocks/0/source must have required property 'base64'; manifest/blocks/0/source must have required property 'hex'; manifest/blocks/0/source must have required property 'zero'; manifest/blocks/0/source must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_path_up": {
+            "success": false,
+            "error": "blocks[0].source.file: path contains an empty or traversal component",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_size_zero": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/blocks/0/size must be >= 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_block_twice": {
+            "success": false,
+            "error": "blocks: duplicate block IDs are not allowed",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_capability_twice": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/requires_loader/capabilities must NOT have duplicate items (items ## 1 and 0 are identical)",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_char": {
+            "success": false,
+            "error": "inputs.tables.mappings[0].flag: expected a nonempty ASCII key",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_claim_twice": {
+            "success": false,
+            "error": "claims: duplicate (domain, key) pairs are not allowed",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_column_empty": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0/columns must NOT have fewer than 1 items; manifest/parameters/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_column_kind": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0/columns/0/type must be equal to constant; manifest/parameters/0/columns/0 must NOT have additional properties; manifest/parameters/0/columns/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_conflicts_twice": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/conflicts must NOT have duplicate items (items ## 1 and 0 are identical)",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_duplicate_column": {
+            "success": false,
+            "error": "parameters[0].columns: duplicate column names are not allowed",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_duplicate_input": {
+            "success": false,
+            "error": "template.inputs: duplicate input IDs are not allowed",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_extra_field": {
+            "success": false,
+            "error": "manifest: unknown field 'surprise'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_extra_root": {
+            "success": false,
+            "error": "template: unknown field 'extra'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_fixup_kind": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/fixups/0 must have required property 'relative_to'; manifest/fixups/0/kind must be equal to constant; manifest/fixups/0 must have required property 'base'; manifest/fixups/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_fixup_location": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/fixups/0 must have required property 'relative_to'; manifest/fixups/0/at must have required property 'block'; manifest/fixups/0/at must have required property 'write'; manifest/fixups/0/at must match exactly one schema in oneOf; manifest/fixups/0 must have required property 'base'; manifest/fixups/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_fixup_relative": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/fixups/0 must have required property 'relative_to'; manifest/fixups/0/kind must be equal to constant; manifest/fixups/0 must have required property 'base'; manifest/fixups/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_guard_in_block": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/guards/0/at must have required property 'module'; manifest/guards/0/at must have required property 'symbol'; manifest/guards/0/at must have required property 'signature'; manifest/guards/0/at must have required property 'relative'; manifest/guards/0/at must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_identity_mismatch": {
+            "success": false,
+            "error": "template identity must match native_patch.package id and version",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_lifecycle": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/lifecycle/apply must be equal to constant",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_loader_too_new": {
+            "success": false,
+            "error": "requires_loader.min_version 9.0.0 is not supported by loader 2.2.0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_merge_policy": {
+            "success": false,
+            "error": "template.inputs.tables[0].provider_merge: unsupported merge policy",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_missing_parameter": {
+            "success": false,
+            "error": "template.inputs.tables 'mappings' references a missing table parameter 'ghost'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_missing_table_capability": {
+            "success": false,
+            "error": "requires_loader.capabilities must include 'table-parameters.v1' when using table parameters",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_name_not_text": {
+            "success": false,
+            "error": "template.template.name: expected a nonempty string",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_no_signatures_key": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest must have required property 'signatures'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_on_failure": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/on_failure must be equal to one of the allowed values",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_on_failure_number": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/on_failure must be string",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_parameter_bool_default": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/1/default must be boolean; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_parameter_kind": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/1 must have required property 'at'; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'min'; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_parameter_negative_u32": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/1 must NOT have additional properties; manifest/parameters/1/min must be >= 0; manifest/parameters/1/type must be equal to constant; manifest/parameters/1/type must be equal to constant; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must have required property 'capacity'; manifest/parameters/1 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_parameter_range_order": {
+            "success": false,
+            "error": "parameters[1]: default must be between min and max",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_requires_item": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/requires/0 must have required property 'version'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_requires_semver": {
+            "success": false,
+            "error": "requires[0].version must be valid SemVer",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_rows_over_capacity": {
+            "success": false,
+            "error": "template.inputs.tables 'mappings' max_rows exceeds the native parameter capacity",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_signature_pattern": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/signatures/0/pattern must match pattern \"^(?:[a-fA-F0-9]{2}|\\?\\?)(?: (?:[a-fA-F0-9]{2}|\\?\\?))*$\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_signature_wildcards": {
+            "success": false,
+            "error": "signatures[0].pattern: at least one fixed byte is required",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_signature_without_capability": {
+            "success": false,
+            "error": "requires_loader.capabilities must include 'signatures.v2' when using signatures or derived references",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_symbol_cycle": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_symbols_array": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/symbols must be object",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_table_in_v2": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must have required property 'default'; manifest/parameters/0 must match exactly one schema in oneOf",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_table_too_big": {
+            "success": false,
+            "error": "parameters[0]: encoded table exceeds the 64 MiB bound",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_target_name": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/target/filename must be equal to constant",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_three_columns": {
+            "success": false,
+            "error": "template.inputs.tables 'mappings' must group the two declared table columns",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_unknown_capability": {
+            "success": false,
+            "error": "requires_loader.capabilities: unsupported capability 'nope.v1'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_utf8": {
+            "success": false,
+            "error": "native patch flow template is not valid UTF-8",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_v1_with_signatures": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest must NOT have additional properties",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_validation_text": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/validation/offline_behavior must be string",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_write_lengths": {
+            "success": false,
+            "error": "writes[0]: expected and bytes lengths must match",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bad_write_odd_hex": {
+            "success": false,
+            "error": "Native patch schema validation failed: manifest/writes/0/expected must match pattern \"^(?:[a-fA-F0-9]{2})+$\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_base": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_dup_key": {
+            "success": false,
+            "error": "Invalid JSON at character 22: duplicate object key \"format\"",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_duplicate_entry": {
+            "success": false,
+            "error": "Expected exactly one template entry 'whmm_patch_templates/dup.wh3patchtemplate.json' in patch_mod.pack, found 2",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_empty_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_ghost_pack": {
+            "success": false,
+            "error": "Selected template pack 'ghost.pack' is not available in the current enabled packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_long_key": {
+            "success": false,
+            "error": "inputs.tables.mappings[0].flag: value exceeds max_bytes",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_missing_column": {
+            "success": false,
+            "error": "Native Patch input 'mappings' is missing required column 'unit_set'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_missing_entry": {
+            "success": false,
+            "error": "Expected exactly one template entry 'whmm_patch_templates/nothing.wh3patchtemplate.json' in patch_mod.pack, found 0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_nine_rows": {
+            "success": false,
+            "error": "Native Patch input 'mappings' exceeds its bounded row count",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_no_inputs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_no_template": {
+            "success": false,
+            "error": "Select a native patch template before running this node",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_not_object": {
+            "success": false,
+            "error": "template: expected an object",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_other_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_owner_by_name": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_payload_conflict": {
+            "success": false,
+            "error": "Template reuses payload 'payload_one.bin' with conflicting hashes",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_payload_missing": {
+            "success": false,
+            "error": "Expected exactly one payload 'whmm_patch_templates/nowhere.bin' in patch_mod.pack, found 0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_payload_wrong_hash": {
+            "success": false,
+            "error": "template payload hash mismatch: payload_other.bin",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_payload_wrong_size": {
+            "success": false,
+            "error": "payload whmm_patch_templates\\payload_other.bin has 3 decoded bytes, expected 5",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_payloads": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_rich": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_capacity": {
+            "success": false,
+            "error": "inputs.scalars.keys: list exceeds the declared capacity or key width",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_f32": {
+            "success": false,
+            "error": "inputs.scalars.ratio: expected a number within [0, 2]",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_fraction": {
+            "success": false,
+            "error": "inputs.scalars.amount: expected an integer",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_keys": {
+            "success": false,
+            "error": "inputs.scalars.keys: expected ASCII identifier strings",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_range": {
+            "success": false,
+            "error": "inputs.scalars.amount: expected a number within [0, 10]",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_type": {
+            "success": false,
+            "error": "inputs.scalars.enabled: expected a boolean",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_unknown": {
+            "success": false,
+            "error": "unknown scalar input 'nope'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalar_width": {
+            "success": false,
+            "error": "inputs.scalars.keys: list exceeds the declared capacity or key width",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_scalars": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_syntax": {
+            "success": false,
+            "error": "Invalid JSON at character 39: expected a string",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_trailing": {
+            "success": false,
+            "error": "Invalid JSON at character 3: unexpected trailing input",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_bool": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_bool_bad0": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected true/false or 1/0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_bool_bad1": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected true/false or 1/0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_bool_bad2": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected true/false or 1/0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32_bad0": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a f32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32_bad1": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a f32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32_bad2": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a f32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32_bad3": {
+            "success": false,
+            "error": "inputs.tables.typed[0].count: expected finite f32",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_f32_bad4": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a f32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_i32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_i32_bad0": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a i32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_i32_bad1": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a i32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_i32_bad2": {
+            "success": false,
+            "error": "inputs.tables.typed[0].count: expected i32",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32_bad0": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a u32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32_bad1": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a u32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32_bad2": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a u32 value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32_bad3": {
+            "success": false,
+            "error": "inputs.tables.typed[0].count: expected u32",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_typed_u32_bad4": {
+            "success": false,
+            "error": "input 'typed' row 0 column 'count': expected a number",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_unknown_handle": {
+            "success": false,
+            "error": "Native Patch template has no table input 'stray'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_upper_path": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_v1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_v2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "p_wrong_type": {
+            "success": false,
+            "error": "Native Patch input 'mappings' requires a TableSelection connection",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs_for_wrong_type": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_bad_char": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_bad_char_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_empty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_empty_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_long_key": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_long_key_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_missing_column": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_missing_column_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_nine": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_nine_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "rows_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_base": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_other_pack": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_payloads": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_rich": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_scalars": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_typed_bool": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_typed_f32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_typed_i32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_typed_u32": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_v1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_p_v2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad0": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad0_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad1_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_bad2_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_bool_rows_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad0": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad0_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad1_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad2_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad3": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad3_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad4": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_bad4_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_f32_rows_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad0": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad0_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad1_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_bad2_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_i32_rows_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad0": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad0_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad1": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad1_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad2": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad2_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad3": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad3_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad4": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_bad4_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "typed_u32_rows_schema": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/np_p_base.pack",
+        "change": "added",
+        "size": 2503,
+        "sha256": "7ca4dc5d15910c64478a9b71e6053bf986cf28d029b9bb53b390db9b33307a07",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/03a7251b0e3c581ffc4b618f90f25727da9cfd1ac78c99b74811ae08a52643e9.wh3patchcontrib.json",
+              "size": 2356,
+              "sha256": "4424a504c99b41ff5d86696aeca63d94a914e26a8a97c43bf06e535dae30c589"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_bom.pack",
+        "change": "added",
+        "size": 2505,
+        "sha256": "d1932b4c4c142f28df55aa8516a0fd70e914f377c4188cacf33cfef12c0bed6a",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/1d2d47ae70f3a212e667267e2e996ae2b14e23aee1062af6c2131eb44552370d.wh3patchcontrib.json",
+              "size": 2358,
+              "sha256": "d8e0869c87842c0aac7a19e12415ddc3b34e0b27ab3cde9b41806e520a7c6f26"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_other_pack.pack",
+        "change": "added",
+        "size": 2514,
+        "sha256": "cfa4e0973598fe88af0b633864bb24581cc2087bcd168b4f022b3262e73f3251",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/0a0803c2c7af5398ced13efd39503b20aac3efdbbdceb1785bdca8454d4352d0.wh3patchcontrib.json",
+              "size": 2367,
+              "sha256": "faa2d05422c2b77e129f983123faad37210f8ced83353ec5ad8a147503e6e9b0"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_payloads.pack",
+        "change": "added",
+        "size": 3294,
+        "sha256": "81ccb7c92ceba7bf8542068b5ed2674a668da44b2c845323337f57a063f8ae61",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/ba1f2486250aadc1ccc2cb898c35f4a0a6528244593ae0f15a05d4d56a89e929.wh3patchcontrib.json",
+              "size": 3147,
+              "sha256": "89968434ca3f2297e29522cdf99ff1381239853d5fca5e1fd699333fae4aeacd"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_rich.pack",
+        "change": "added",
+        "size": 3635,
+        "sha256": "21263ddad2cb0d9be922740bde9aefaed2d0f4b333f647477637a050c09d7f13",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/8b52590506bd4736c9ce625130a43f652b8216b5b047cb70d8884f673ec1cb8c.wh3patchcontrib.json",
+              "size": 3488,
+              "sha256": "b9e118e9a49b49e0c2c904dda2a8f69bbd76585402c556c9e6b91c83ed440be8"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_scalars.pack",
+        "change": "added",
+        "size": 3631,
+        "sha256": "349fcab45b695f858499ad1ea2fcdaa15df60614cfd8381c7ec80bfc0308dcf5",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/50fa89cc6d975dfda4dd2ade78f9212a758e73b43217686daa5d6932ec3a6526.wh3patchcontrib.json",
+              "size": 3484,
+              "sha256": "20453d867e47cc0e83c8a8d7ffd27e041f99a9c9c29e5ad22e4f20791ef0b6fc"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_typed_bool.pack",
+        "change": "added",
+        "size": 2437,
+        "sha256": "22b4f96ee09d400d198e472c81f08b8ecfbd4aac79d499b28c6afafee442b57b",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/25f483f25899ebf6c0411023a3dc69f4b32aedc69cca3905fd8c8b01cc3658f2.wh3patchcontrib.json",
+              "size": 2290,
+              "sha256": "ef287e53c40043eb6fff5a22d8f1e1934d3161233d05bd1b575cc951866390dc"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_typed_f32.pack",
+        "change": "added",
+        "size": 2426,
+        "sha256": "f3dde083af516b2730107fbc74f1236882196a8950753f50fd64bb66b77d986e",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/d29dab4ffa3837062c5e764aa20a8b288ca7ea8bafa1ee90658110651b568b24.wh3patchcontrib.json",
+              "size": 2279,
+              "sha256": "89827a93d63bddf838911d4920bd1e68a13a6a17d0f19bb83b8c829da0f7d9bf"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_typed_i32.pack",
+        "change": "added",
+        "size": 2404,
+        "sha256": "c9f085b24ab7fd61943ae80f3f037182c1dd8e4b3c4bb1632005fadf3748309a",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/e97802112e177d029c45425f901786864c8deadd695aca6f390d7ce6e7130786.wh3patchcontrib.json",
+              "size": 2257,
+              "sha256": "2c7622da3b81b98a2aac350ea94c8a5f3a504dbe3147fe25e9327bded8417cb0"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_typed_u32.pack",
+        "change": "added",
+        "size": 2426,
+        "sha256": "5f65e9e60bcdaede5b009c4d976245372ca2e20dadc75046cff48cf2c1015fdd",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/6daac1eb5a477d2ac3deed29586702ecd4438e80032ee1f275c14bdef53fd2b2.wh3patchcontrib.json",
+              "size": 2279,
+              "sha256": "ff1e8832fec5d5a2b9276bd123ce82e8d2d5ccdbc69bcac66e1a1b898e1b0956"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_v1.pack",
+        "change": "added",
+        "size": 2039,
+        "sha256": "8f9daa862f1cd0ec620ff6a189c6fe9422be6e58e7e8d63b56d048dabb2eff4a",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/56fe01878fa1125c5f057ac89bcaa8601cce416911ea9427fb8e823d2e3e1d50.wh3patchcontrib.json",
+              "size": 1892,
+              "sha256": "059c96514fd5e497a71e7a8ff0d7728506f29ff5fccffea171383a4ec2b4d23b",
+              "text": "{\"format\":\"wh3-native-patch-contribution\",\"format_version\":1,\"template\":{\"id\":\"hazard.v1\",\"version\":\"1.0.0\",\"fingerprint\":\"57fefb63c9f937d25e18a3aade5910686a71594548161811f6e4ee838f53285e\"},\"template_base64\":\"eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLXRlbXBsYXRlIiwiZm9ybWF0X3ZlcnNpb24iOjEsInRlbXBsYXRlIjp7ImlkIjoiaGF6YXJkLnYxIiwidmVyc2lvbiI6IjEuMC4wIiwibmFtZSI6IkRhdGEtb25seSBtYXBwaW5nIGV4YW1wbGUifSwibmF0aXZlX3BhdGNoIjp7ImZvcm1hdCI6IndoMy1uYXRpdmUtcGF0Y2giLCJmb3JtYXRfdmVyc2lvbiI6MSwicGFja2FnZSI6eyJpZCI6ImhhemFyZC52MSIsInZlcnNpb24iOiIxLjAuMCIsIm5hbWUiOiJEYXRhLW9ubHkgbWFwcGluZyBleGFtcGxlIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMi4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQiLCJzaGEyNTYiOiJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCIn0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoibWFwcGluZ19zdG9yYWdlIiwic2l6ZSI6MiwiYWxpZ25tZW50Ijo0LCJwcm90ZWN0aW9uIjoicnciLCJzb3VyY2UiOnsiaGV4IjoiMDBmZiJ9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sImFzc2V0cyI6W10sInBhcmFtZXRlcnMiOlt7ImlkIjoiZW5hYmxlZCIsInR5cGUiOiJib29sIiwiZGVmYXVsdCI6ZmFsc2UsImF0Ijp7ImJsb2NrIjoibWFwcGluZ19zdG9yYWdlIiwib2Zmc2V0IjowfX1dfSwiaW5wdXRzIjp7InNjYWxhcnMiOlt7ImlkIjoiZW5hYmxlZCIsInBhcmFtZXRlciI6ImVuYWJsZWQifV0sInRhYmxlcyI6W119fQ==\",\"payloads\":[],\"inputs\":{\"scalars\":{\"enabled\":false},\"tables\":{}},\"provenance\":{\"sourcePack\":\"patch_mod.pack\",\"flowFile\":\"whmmflows\\\\native_patch_templates\",\"nodeId\":\"p_v1\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_p_v2.pack",
+        "change": "added",
+        "size": 2780,
+        "sha256": "474ac583a7ac37ee45eef92c846327811ee43befa6cff5c1516c7a961c121c6e",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/62c69e61a9d342f35c50341b42648fbef341a0ce54710769ae81501bac2848ae.wh3patchcontrib.json",
+              "size": 2633,
+              "sha256": "0c7553b12dadabd408aaa34dab32c65ca33967d1750160827ce0ec9d3c28c7ea"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -655,6 +655,7 @@ mod tests {
             schemas: Json::Null,
             default_table_versions: Json::Null,
             mod_load_order: Vec::new(),
+            native_patch_packs: Vec::new(),
             deep_clone_references: Json::Null,
             vanilla_db_cache_path: None,
             vanilla_pack_index_path: None,

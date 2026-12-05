@@ -1261,6 +1261,8 @@ export type FlowsExecuteGraphArgs = {
 	defaultTableVersions?: unknown,
 	/**  `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first. */
 	modLoadOrder?: string[] | null,
+	/**  The packs a selected Native Patch template pack is looked up in. */
+	nativePatchPacks?: FlowModRefArgs[],
 	/**  Deep Clone's reference data as TypeScript computes it. */
 	deepCloneReferences?: unknown,
 	deterministic?: FlowDeterminismArgs | null,

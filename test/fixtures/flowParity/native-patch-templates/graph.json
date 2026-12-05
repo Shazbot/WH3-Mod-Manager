@@ -1,0 +1,5357 @@
+{
+  "description": "Native Patch: the template validation (duplicate keys, syntax, schema refusals of the manifest, semver, loader version and capabilities, identity, input declarations, payload files: reused, missing, wrong hash, wrong size, base64 and zero blocks), manifests of format 1, 2 and 3 with their canonical fingerprints (signatures, integer-like symbol names, upper-case RVA, a BOM), scalar bindings (ranges, types, key lists, unknown ids), typed table columns (u32, i32, f32 and bool texts, good and bad), rows the template cannot take (long key, bad character, too many rows, a missing column, empty rows, an unknown socket, no table input), the template location (owning pack, another pack, a missing pack, no path, a missing or duplicated entry, backslashes and upper case) and the saved contribution entries.",
+  "context": "launch",
+  "environment": {
+    "modPacks": [
+      "patch_mod.pack",
+      "other_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "rows_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "rows_long_key_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_long_key_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows_long_key",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_long_key",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "rows_bad_char_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_bad_char_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows_bad_char",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_bad_char",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "rows_nine_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_nine_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows_nine",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_nine",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "rows_missing_column_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_missing_column_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows_missing_column",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_missing_column",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "rows_empty_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_empty_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "rows_empty",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rows_empty",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_base",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_base",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_rich",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_rich",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_v2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_v2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_v1",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_v1",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bom",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bom",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_payloads",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_payloads",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_payload_conflict",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_payload_conflict",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_payload_missing",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_payload_missing",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_payload_wrong_hash",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_payload_wrong_hash",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_payload_wrong_size",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_payload_wrong_size",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_dup_key",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_dup_key",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_syntax",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_syntax",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_not_object",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_not_object",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_trailing",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_trailing",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_utf8",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_utf8",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_extra_field",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_extra_field",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_block_id",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_block_id",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_source",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_source",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_protection",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_protection",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_size_zero",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_size_zero",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_symbol_name",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_symbol_name",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_semver",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_semver",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_loader_too_new",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_loader_too_new",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_unknown_capability",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_unknown_capability",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_missing_table_capability",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_missing_table_capability",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_identity_mismatch",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_identity_mismatch",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_rva",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_rva",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_bad_format",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_bad_format",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_extra_root",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_extra_root",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_merge_policy",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_merge_policy",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_missing_parameter",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_missing_parameter",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_three_columns",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_three_columns",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_rows_over_capacity",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_rows_over_capacity",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_duplicate_input",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_duplicate_input",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_guard_in_block",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_guard_in_block",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_symbol_cycle",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_symbol_cycle",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_v1_with_signatures",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_v1_with_signatures",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_name_not_text",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_name_not_text",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_capability_twice",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_capability_twice",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_no_signatures_key",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_no_signatures_key",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_parameter_kind",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_parameter_kind",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_parameter_bool_default",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_parameter_bool_default",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_parameter_range_order",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_parameter_range_order",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_parameter_negative_u32",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_parameter_negative_u32",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_column_kind",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_column_kind",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_column_empty",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_column_empty",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_duplicate_column",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_duplicate_column",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_table_too_big",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_table_too_big",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_fixup_kind",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_fixup_kind",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_fixup_location",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_fixup_location",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_fixup_relative",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_fixup_relative",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_write_lengths",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_write_lengths",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_write_odd_hex",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_write_odd_hex",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_hash",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_hash",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_path_up",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_path_up",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_base64",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_base64",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_alignment",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_alignment",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_block_twice",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_block_twice",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_requires_item",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_requires_item",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_requires_semver",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_requires_semver",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_claim_twice",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_claim_twice",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_conflicts_twice",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_conflicts_twice",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_target_name",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_target_name",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_lifecycle",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_lifecycle",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_allocation_type",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_allocation_type",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_asset_hash",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_asset_hash",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_asset_optional",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_asset_optional",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_on_failure",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_on_failure",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_on_failure_number",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_on_failure_number",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_validation_text",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_validation_text",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_signature_pattern",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_signature_pattern",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_signature_wildcards",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_signature_wildcards",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_signature_without_capability",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_signature_without_capability",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_table_in_v2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_table_in_v2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_symbols_array",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_symbols_array",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_base",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_base",
+            "type": "savechanges",
+            "packName": "np_p_base",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_p_rich",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_rich",
+            "type": "savechanges",
+            "packName": "np_p_rich",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_p_v2",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_v2",
+            "type": "savechanges",
+            "packName": "np_p_v2",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_p_v1",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_v1",
+            "type": "savechanges",
+            "packName": "np_p_v1",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_p_bom",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_bom",
+            "type": "savechanges",
+            "packName": "np_p_bom",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_p_payloads",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_payloads",
+            "type": "savechanges",
+            "packName": "np_p_payloads",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "p_scalars",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalars",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_scalars",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_scalars",
+            "type": "savechanges",
+            "packName": "np_p_scalars",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "p_scalar_range",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_range",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_type",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_type",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_fraction",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_fraction",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_f32",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_f32",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_unknown",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_unknown",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_keys",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_keys",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_capacity",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_capacity",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_scalar_width",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_scalar_width",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_long_key",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_long_key",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_bad_char",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_bad_char",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_nine_rows",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_nine_rows",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_missing_column",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_missing_column",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_empty_rows",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_empty_rows",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_unknown_handle",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_unknown_handle",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_no_inputs",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_no_inputs",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_wrong_type",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_wrong_type",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "packs_for_wrong_type",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs_for_wrong_type",
+            "type": "packedfiles",
+            "textValue": "patch_mod.pack"
+          }
+        },
+        {
+          "id": "typed_u32_rows_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_rows_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_typed_u32",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_typed_u32",
+            "type": "savechanges",
+            "packName": "np_p_typed_u32",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "typed_u32_bad0_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad0_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_bad0",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad0",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32_bad0",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32_bad0",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_u32_bad1_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad1_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_bad1",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad1",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32_bad1",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32_bad1",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_u32_bad2_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad2_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_bad2",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad2",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32_bad2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32_bad2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_u32_bad3_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad3_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_bad3",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad3",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32_bad3",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32_bad3",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_u32_bad4_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad4_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_u32_bad4",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_u32_bad4",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_u32_bad4",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_u32_bad4",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_i32_rows_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_rows_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_i32_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_i32",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_i32",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_typed_i32",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_typed_i32",
+            "type": "savechanges",
+            "packName": "np_p_typed_i32",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "typed_i32_bad0_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad0_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_i32_bad0",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad0",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_i32_bad0",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_i32_bad0",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_i32_bad1_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad1_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_i32_bad1",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad1",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_i32_bad1",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_i32_bad1",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_i32_bad2_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad2_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_i32_bad2",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_i32_bad2",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_i32_bad2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_i32_bad2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_f32_rows_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_rows_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_typed_f32",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_typed_f32",
+            "type": "savechanges",
+            "packName": "np_p_typed_f32",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "typed_f32_bad0_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad0_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_bad0",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad0",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32_bad0",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32_bad0",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_f32_bad1_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad1_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_bad1",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad1",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32_bad1",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32_bad1",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_f32_bad2_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad2_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_bad2",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad2",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32_bad2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32_bad2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_f32_bad3_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad3_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_bad3",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad3",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32_bad3",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32_bad3",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_f32_bad4_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad4_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_f32_bad4",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_f32_bad4",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_f32_bad4",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_f32_bad4",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_bool_rows_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_rows_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_bool_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_bool",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_bool",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_typed_bool",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_typed_bool",
+            "type": "savechanges",
+            "packName": "np_p_typed_bool",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "typed_bool_bad0_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad0_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_bool_bad0",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad0",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_bool_bad0",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_bool_bad0",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_bool_bad1_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad1_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_bool_bad1",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad1",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_bool_bad1",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_bool_bad1",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "typed_bool_bad2_schema",
+          "type": "customschema",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad2_schema",
+            "type": "customschema"
+          }
+        },
+        {
+          "id": "typed_bool_bad2",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "typed_bool_bad2",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "p_typed_bool_bad2",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_typed_bool_bad2",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_other_pack",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_other_pack",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_p_other_pack",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_p_other_pack",
+            "type": "savechanges",
+            "packName": "np_p_other_pack",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "p_owner_by_name",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_owner_by_name",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_ghost_pack",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_ghost_pack",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_no_template",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_no_template",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_missing_entry",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_missing_entry",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_duplicate_entry",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_duplicate_entry",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_backslash_path",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_backslash_path",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "p_upper_path",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p_upper_path",
+            "type": "nativepatch"
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "rows_schema:output->rows:input",
+          "sourceId": "rows_schema",
+          "targetId": "rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_long_key_schema:output->rows_long_key:input",
+          "sourceId": "rows_long_key_schema",
+          "targetId": "rows_long_key",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_bad_char_schema:output->rows_bad_char:input",
+          "sourceId": "rows_bad_char_schema",
+          "targetId": "rows_bad_char",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_nine_schema:output->rows_nine:input",
+          "sourceId": "rows_nine_schema",
+          "targetId": "rows_nine",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_missing_column_schema:output->rows_missing_column:input",
+          "sourceId": "rows_missing_column_schema",
+          "targetId": "rows_missing_column",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows_empty_schema:output->rows_empty:input",
+          "sourceId": "rows_empty_schema",
+          "targetId": "rows_empty",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "rows:output->p_base:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_base",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_rich:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_rich",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bom:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bom",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_payloads:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_payloads",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_payload_conflict:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_payload_conflict",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_payload_missing:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_payload_missing",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_payload_wrong_hash:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_payload_wrong_hash",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_payload_wrong_size:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_payload_wrong_size",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_dup_key:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_dup_key",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_syntax:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_syntax",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_not_object:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_not_object",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_trailing:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_trailing",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_utf8:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_utf8",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_extra_field:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_extra_field",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_block_id:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_block_id",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_source:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_source",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_protection:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_protection",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_size_zero:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_size_zero",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_symbol_name:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_symbol_name",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_semver:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_semver",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_loader_too_new:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_loader_too_new",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_unknown_capability:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_unknown_capability",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_missing_table_capability:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_missing_table_capability",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_identity_mismatch:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_identity_mismatch",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_rva:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_rva",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_bad_format:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_bad_format",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_extra_root:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_extra_root",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_merge_policy:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_merge_policy",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_missing_parameter:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_missing_parameter",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_three_columns:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_three_columns",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_rows_over_capacity:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_rows_over_capacity",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_duplicate_input:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_duplicate_input",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_guard_in_block:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_guard_in_block",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_symbol_cycle:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_symbol_cycle",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_v1_with_signatures:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_v1_with_signatures",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_name_not_text:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_name_not_text",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_capability_twice:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_capability_twice",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_no_signatures_key:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_no_signatures_key",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_parameter_kind:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_parameter_kind",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_parameter_bool_default:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_parameter_bool_default",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_parameter_range_order:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_parameter_range_order",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_parameter_negative_u32:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_parameter_negative_u32",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_column_kind:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_column_kind",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_column_empty:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_column_empty",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_duplicate_column:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_duplicate_column",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_table_too_big:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_table_too_big",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_fixup_kind:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_fixup_kind",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_fixup_location:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_fixup_location",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_fixup_relative:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_fixup_relative",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_write_lengths:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_write_lengths",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_write_odd_hex:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_write_odd_hex",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_hash:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_hash",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_path_up:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_path_up",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_base64:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_base64",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_alignment:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_alignment",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_block_twice:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_block_twice",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_requires_item:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_requires_item",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_requires_semver:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_requires_semver",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_claim_twice:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_claim_twice",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_conflicts_twice:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_conflicts_twice",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_target_name:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_target_name",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_lifecycle:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_lifecycle",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_allocation_type:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_allocation_type",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_asset_hash:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_asset_hash",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_asset_optional:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_asset_optional",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_on_failure:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_on_failure",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_on_failure_number:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_on_failure_number",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_validation_text:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_validation_text",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_signature_pattern:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_signature_pattern",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_signature_wildcards:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_signature_wildcards",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_signature_without_capability:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_signature_without_capability",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_table_in_v2:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_table_in_v2",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_bad_symbols_array:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_bad_symbols_array",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "p_base:->save_p_base:",
+          "sourceId": "p_base",
+          "targetId": "save_p_base"
+        },
+        {
+          "id": "p_rich:->save_p_rich:",
+          "sourceId": "p_rich",
+          "targetId": "save_p_rich"
+        },
+        {
+          "id": "p_v2:->save_p_v2:",
+          "sourceId": "p_v2",
+          "targetId": "save_p_v2"
+        },
+        {
+          "id": "p_v1:->save_p_v1:",
+          "sourceId": "p_v1",
+          "targetId": "save_p_v1"
+        },
+        {
+          "id": "p_bom:->save_p_bom:",
+          "sourceId": "p_bom",
+          "targetId": "save_p_bom"
+        },
+        {
+          "id": "p_payloads:->save_p_payloads:",
+          "sourceId": "p_payloads",
+          "targetId": "save_p_payloads"
+        },
+        {
+          "id": "rows:output->p_scalars:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalars",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "p_scalars:->save_p_scalars:",
+          "sourceId": "p_scalars",
+          "targetId": "save_p_scalars"
+        },
+        {
+          "id": "rows:output->p_scalar_range:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_range",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_type:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_type",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_fraction:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_fraction",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_f32:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_f32",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_unknown:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_unknown",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_keys:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_keys",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_capacity:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_capacity",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_scalar_width:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_scalar_width",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_long_key:output->p_long_key:input-table:mappings",
+          "sourceId": "rows_long_key",
+          "targetId": "p_long_key",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_bad_char:output->p_bad_char:input-table:mappings",
+          "sourceId": "rows_bad_char",
+          "targetId": "p_bad_char",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_nine:output->p_nine_rows:input-table:mappings",
+          "sourceId": "rows_nine",
+          "targetId": "p_nine_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_missing_column:output->p_missing_column:input-table:mappings",
+          "sourceId": "rows_missing_column",
+          "targetId": "p_missing_column",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows_empty:output->p_empty_rows:input-table:mappings",
+          "sourceId": "rows_empty",
+          "targetId": "p_empty_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_unknown_handle:input-table:stray",
+          "sourceId": "rows",
+          "targetId": "p_unknown_handle",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:stray"
+        },
+        {
+          "id": "packs_for_wrong_type:output->p_wrong_type:input-table:mappings",
+          "sourceId": "packs_for_wrong_type",
+          "targetId": "p_wrong_type",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "typed_u32_rows_schema:output->typed_u32_rows:input",
+          "sourceId": "typed_u32_rows_schema",
+          "targetId": "typed_u32_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_rows:output->p_typed_u32:input-table:typed",
+          "sourceId": "typed_u32_rows",
+          "targetId": "p_typed_u32",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "p_typed_u32:->save_p_typed_u32:",
+          "sourceId": "p_typed_u32",
+          "targetId": "save_p_typed_u32"
+        },
+        {
+          "id": "typed_u32_bad0_schema:output->typed_u32_bad0:input",
+          "sourceId": "typed_u32_bad0_schema",
+          "targetId": "typed_u32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_bad0:output->p_typed_u32_bad0:input-table:typed",
+          "sourceId": "typed_u32_bad0",
+          "targetId": "p_typed_u32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_u32_bad1_schema:output->typed_u32_bad1:input",
+          "sourceId": "typed_u32_bad1_schema",
+          "targetId": "typed_u32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_bad1:output->p_typed_u32_bad1:input-table:typed",
+          "sourceId": "typed_u32_bad1",
+          "targetId": "p_typed_u32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_u32_bad2_schema:output->typed_u32_bad2:input",
+          "sourceId": "typed_u32_bad2_schema",
+          "targetId": "typed_u32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_bad2:output->p_typed_u32_bad2:input-table:typed",
+          "sourceId": "typed_u32_bad2",
+          "targetId": "p_typed_u32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_u32_bad3_schema:output->typed_u32_bad3:input",
+          "sourceId": "typed_u32_bad3_schema",
+          "targetId": "typed_u32_bad3",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_bad3:output->p_typed_u32_bad3:input-table:typed",
+          "sourceId": "typed_u32_bad3",
+          "targetId": "p_typed_u32_bad3",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_u32_bad4_schema:output->typed_u32_bad4:input",
+          "sourceId": "typed_u32_bad4_schema",
+          "targetId": "typed_u32_bad4",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_u32_bad4:output->p_typed_u32_bad4:input-table:typed",
+          "sourceId": "typed_u32_bad4",
+          "targetId": "p_typed_u32_bad4",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_i32_rows_schema:output->typed_i32_rows:input",
+          "sourceId": "typed_i32_rows_schema",
+          "targetId": "typed_i32_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_i32_rows:output->p_typed_i32:input-table:typed",
+          "sourceId": "typed_i32_rows",
+          "targetId": "p_typed_i32",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "p_typed_i32:->save_p_typed_i32:",
+          "sourceId": "p_typed_i32",
+          "targetId": "save_p_typed_i32"
+        },
+        {
+          "id": "typed_i32_bad0_schema:output->typed_i32_bad0:input",
+          "sourceId": "typed_i32_bad0_schema",
+          "targetId": "typed_i32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_i32_bad0:output->p_typed_i32_bad0:input-table:typed",
+          "sourceId": "typed_i32_bad0",
+          "targetId": "p_typed_i32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_i32_bad1_schema:output->typed_i32_bad1:input",
+          "sourceId": "typed_i32_bad1_schema",
+          "targetId": "typed_i32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_i32_bad1:output->p_typed_i32_bad1:input-table:typed",
+          "sourceId": "typed_i32_bad1",
+          "targetId": "p_typed_i32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_i32_bad2_schema:output->typed_i32_bad2:input",
+          "sourceId": "typed_i32_bad2_schema",
+          "targetId": "typed_i32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_i32_bad2:output->p_typed_i32_bad2:input-table:typed",
+          "sourceId": "typed_i32_bad2",
+          "targetId": "p_typed_i32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_f32_rows_schema:output->typed_f32_rows:input",
+          "sourceId": "typed_f32_rows_schema",
+          "targetId": "typed_f32_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_rows:output->p_typed_f32:input-table:typed",
+          "sourceId": "typed_f32_rows",
+          "targetId": "p_typed_f32",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "p_typed_f32:->save_p_typed_f32:",
+          "sourceId": "p_typed_f32",
+          "targetId": "save_p_typed_f32"
+        },
+        {
+          "id": "typed_f32_bad0_schema:output->typed_f32_bad0:input",
+          "sourceId": "typed_f32_bad0_schema",
+          "targetId": "typed_f32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_bad0:output->p_typed_f32_bad0:input-table:typed",
+          "sourceId": "typed_f32_bad0",
+          "targetId": "p_typed_f32_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_f32_bad1_schema:output->typed_f32_bad1:input",
+          "sourceId": "typed_f32_bad1_schema",
+          "targetId": "typed_f32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_bad1:output->p_typed_f32_bad1:input-table:typed",
+          "sourceId": "typed_f32_bad1",
+          "targetId": "p_typed_f32_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_f32_bad2_schema:output->typed_f32_bad2:input",
+          "sourceId": "typed_f32_bad2_schema",
+          "targetId": "typed_f32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_bad2:output->p_typed_f32_bad2:input-table:typed",
+          "sourceId": "typed_f32_bad2",
+          "targetId": "p_typed_f32_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_f32_bad3_schema:output->typed_f32_bad3:input",
+          "sourceId": "typed_f32_bad3_schema",
+          "targetId": "typed_f32_bad3",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_bad3:output->p_typed_f32_bad3:input-table:typed",
+          "sourceId": "typed_f32_bad3",
+          "targetId": "p_typed_f32_bad3",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_f32_bad4_schema:output->typed_f32_bad4:input",
+          "sourceId": "typed_f32_bad4_schema",
+          "targetId": "typed_f32_bad4",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_f32_bad4:output->p_typed_f32_bad4:input-table:typed",
+          "sourceId": "typed_f32_bad4",
+          "targetId": "p_typed_f32_bad4",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_bool_rows_schema:output->typed_bool_rows:input",
+          "sourceId": "typed_bool_rows_schema",
+          "targetId": "typed_bool_rows",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_bool_rows:output->p_typed_bool:input-table:typed",
+          "sourceId": "typed_bool_rows",
+          "targetId": "p_typed_bool",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "p_typed_bool:->save_p_typed_bool:",
+          "sourceId": "p_typed_bool",
+          "targetId": "save_p_typed_bool"
+        },
+        {
+          "id": "typed_bool_bad0_schema:output->typed_bool_bad0:input",
+          "sourceId": "typed_bool_bad0_schema",
+          "targetId": "typed_bool_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_bool_bad0:output->p_typed_bool_bad0:input-table:typed",
+          "sourceId": "typed_bool_bad0",
+          "targetId": "p_typed_bool_bad0",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_bool_bad1_schema:output->typed_bool_bad1:input",
+          "sourceId": "typed_bool_bad1_schema",
+          "targetId": "typed_bool_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_bool_bad1:output->p_typed_bool_bad1:input-table:typed",
+          "sourceId": "typed_bool_bad1",
+          "targetId": "p_typed_bool_bad1",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "typed_bool_bad2_schema:output->typed_bool_bad2:input",
+          "sourceId": "typed_bool_bad2_schema",
+          "targetId": "typed_bool_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input"
+        },
+        {
+          "id": "typed_bool_bad2:output->p_typed_bool_bad2:input-table:typed",
+          "sourceId": "typed_bool_bad2",
+          "targetId": "p_typed_bool_bad2",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:typed"
+        },
+        {
+          "id": "rows:output->p_other_pack:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_other_pack",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "p_other_pack:->save_p_other_pack:",
+          "sourceId": "p_other_pack",
+          "targetId": "save_p_other_pack"
+        },
+        {
+          "id": "rows:output->p_owner_by_name:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_owner_by_name",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_ghost_pack:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_ghost_pack",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_no_template:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_no_template",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_missing_entry:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_missing_entry",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_duplicate_entry:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_duplicate_entry",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_backslash_path:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_backslash_path",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "rows:output->p_upper_path:input-table:mappings",
+          "sourceId": "rows",
+          "targetId": "p_upper_path",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        }
+      ],
+      "flowFileName": "whmmflows\\native_patch_templates",
+      "flowSourcePackName": "patch_mod.pack",
+      "nodeConfigs": {
+        "rows_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows": {
+          "tableName": "rows_table",
+          "customRows": [
+            {
+              "flag": "alpha",
+              "unit_set": "set_a"
+            },
+            {
+              "flag": "alpha",
+              "unit_set": "set_b"
+            },
+            {
+              "flag": "beta",
+              "unit_set": "set_c"
+            },
+            {
+              "flag": "alpha",
+              "unit_set": "set_a"
+            }
+          ]
+        },
+        "rows_long_key_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows_long_key": {
+          "tableName": "rows_long_key_table",
+          "customRows": [
+            {
+              "flag": "aaaaaaaaaaaaaaaa",
+              "unit_set": "x"
+            }
+          ]
+        },
+        "rows_bad_char_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows_bad_char": {
+          "tableName": "rows_bad_char_table",
+          "customRows": [
+            {
+              "flag": "a b",
+              "unit_set": "x"
+            }
+          ]
+        },
+        "rows_nine_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows_nine": {
+          "tableName": "rows_nine_table",
+          "customRows": [
+            {
+              "flag": "f0",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f1",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f2",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f3",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f4",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f5",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f6",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f7",
+              "unit_set": "x"
+            },
+            {
+              "flag": "f8",
+              "unit_set": "x"
+            }
+          ]
+        },
+        "rows_missing_column_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows_missing_column": {
+          "tableName": "rows_missing_column_table",
+          "customRows": [
+            {
+              "flag": "a"
+            }
+          ]
+        },
+        "rows_empty_schema": {
+          "schemaColumns": [
+            {
+              "name": "flag",
+              "type": "StringU8"
+            },
+            {
+              "name": "unit_set",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "rows_empty": {
+          "tableName": "rows_empty_table",
+          "customRows": []
+        },
+        "p_base": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_rich": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_v2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/v2.wh3patchtemplate.json"
+        },
+        "p_v1": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/v1.wh3patchtemplate.json"
+        },
+        "p_bom": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bom.wh3patchtemplate.json"
+        },
+        "p_payloads": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/payloads.wh3patchtemplate.json"
+        },
+        "p_payload_conflict": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/payload_conflict.wh3patchtemplate.json"
+        },
+        "p_payload_missing": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/payload_missing.wh3patchtemplate.json"
+        },
+        "p_payload_wrong_hash": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/payload_wrong_hash.wh3patchtemplate.json"
+        },
+        "p_payload_wrong_size": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/payload_wrong_size.wh3patchtemplate.json"
+        },
+        "p_dup_key": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/dup_key.wh3patchtemplate.json"
+        },
+        "p_syntax": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/syntax.wh3patchtemplate.json"
+        },
+        "p_not_object": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/not_object.wh3patchtemplate.json"
+        },
+        "p_trailing": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/trailing.wh3patchtemplate.json"
+        },
+        "p_bad_utf8": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_utf8.wh3patchtemplate.json"
+        },
+        "p_bad_extra_field": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_extra_field.wh3patchtemplate.json"
+        },
+        "p_bad_bad_block_id": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_block_id.wh3patchtemplate.json"
+        },
+        "p_bad_bad_source": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_source.wh3patchtemplate.json"
+        },
+        "p_bad_bad_protection": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_protection.wh3patchtemplate.json"
+        },
+        "p_bad_block_size_zero": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_size_zero.wh3patchtemplate.json"
+        },
+        "p_bad_bad_symbol_name": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_symbol_name.wh3patchtemplate.json"
+        },
+        "p_bad_bad_semver": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_semver.wh3patchtemplate.json"
+        },
+        "p_bad_loader_too_new": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_loader_too_new.wh3patchtemplate.json"
+        },
+        "p_bad_unknown_capability": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_unknown_capability.wh3patchtemplate.json"
+        },
+        "p_bad_missing_table_capability": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_missing_table_capability.wh3patchtemplate.json"
+        },
+        "p_bad_identity_mismatch": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_identity_mismatch.wh3patchtemplate.json"
+        },
+        "p_bad_bad_rva": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_rva.wh3patchtemplate.json"
+        },
+        "p_bad_bad_format": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_bad_format.wh3patchtemplate.json"
+        },
+        "p_bad_extra_root": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_extra_root.wh3patchtemplate.json"
+        },
+        "p_bad_merge_policy": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_merge_policy.wh3patchtemplate.json"
+        },
+        "p_bad_missing_parameter": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_missing_parameter.wh3patchtemplate.json"
+        },
+        "p_bad_three_columns": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_three_columns.wh3patchtemplate.json"
+        },
+        "p_bad_rows_over_capacity": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_rows_over_capacity.wh3patchtemplate.json"
+        },
+        "p_bad_duplicate_input": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_duplicate_input.wh3patchtemplate.json"
+        },
+        "p_bad_guard_in_block": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_guard_in_block.wh3patchtemplate.json"
+        },
+        "p_bad_symbol_cycle": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_symbol_cycle.wh3patchtemplate.json"
+        },
+        "p_bad_v1_with_signatures": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_v1_with_signatures.wh3patchtemplate.json"
+        },
+        "p_bad_name_not_text": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_name_not_text.wh3patchtemplate.json"
+        },
+        "p_bad_capability_twice": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_capability_twice.wh3patchtemplate.json"
+        },
+        "p_bad_no_signatures_key": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_no_signatures_key.wh3patchtemplate.json"
+        },
+        "p_bad_parameter_kind": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_parameter_kind.wh3patchtemplate.json"
+        },
+        "p_bad_parameter_bool_default": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_parameter_bool_default.wh3patchtemplate.json"
+        },
+        "p_bad_parameter_range_order": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_parameter_range_order.wh3patchtemplate.json"
+        },
+        "p_bad_parameter_negative_u32": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_parameter_negative_u32.wh3patchtemplate.json"
+        },
+        "p_bad_column_kind": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_column_kind.wh3patchtemplate.json"
+        },
+        "p_bad_column_empty": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_column_empty.wh3patchtemplate.json"
+        },
+        "p_bad_duplicate_column": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_duplicate_column.wh3patchtemplate.json"
+        },
+        "p_bad_table_too_big": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_table_too_big.wh3patchtemplate.json"
+        },
+        "p_bad_fixup_kind": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_fixup_kind.wh3patchtemplate.json"
+        },
+        "p_bad_fixup_location": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_fixup_location.wh3patchtemplate.json"
+        },
+        "p_bad_fixup_relative": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_fixup_relative.wh3patchtemplate.json"
+        },
+        "p_bad_write_lengths": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_write_lengths.wh3patchtemplate.json"
+        },
+        "p_bad_write_odd_hex": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_write_odd_hex.wh3patchtemplate.json"
+        },
+        "p_bad_block_hash": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_hash.wh3patchtemplate.json"
+        },
+        "p_bad_block_path_up": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_path_up.wh3patchtemplate.json"
+        },
+        "p_bad_block_base64": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_base64.wh3patchtemplate.json"
+        },
+        "p_bad_block_alignment": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_alignment.wh3patchtemplate.json"
+        },
+        "p_bad_block_twice": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_block_twice.wh3patchtemplate.json"
+        },
+        "p_bad_requires_item": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_requires_item.wh3patchtemplate.json"
+        },
+        "p_bad_requires_semver": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_requires_semver.wh3patchtemplate.json"
+        },
+        "p_bad_claim_twice": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_claim_twice.wh3patchtemplate.json"
+        },
+        "p_bad_conflicts_twice": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_conflicts_twice.wh3patchtemplate.json"
+        },
+        "p_bad_target_name": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_target_name.wh3patchtemplate.json"
+        },
+        "p_bad_lifecycle": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_lifecycle.wh3patchtemplate.json"
+        },
+        "p_bad_allocation_type": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_allocation_type.wh3patchtemplate.json"
+        },
+        "p_bad_asset_hash": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_asset_hash.wh3patchtemplate.json"
+        },
+        "p_bad_asset_optional": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_asset_optional.wh3patchtemplate.json"
+        },
+        "p_bad_on_failure": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_on_failure.wh3patchtemplate.json"
+        },
+        "p_bad_on_failure_number": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_on_failure_number.wh3patchtemplate.json"
+        },
+        "p_bad_validation_text": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_validation_text.wh3patchtemplate.json"
+        },
+        "p_bad_signature_pattern": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_signature_pattern.wh3patchtemplate.json"
+        },
+        "p_bad_signature_wildcards": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_signature_wildcards.wh3patchtemplate.json"
+        },
+        "p_bad_signature_without_capability": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_signature_without_capability.wh3patchtemplate.json"
+        },
+        "p_bad_table_in_v2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_table_in_v2.wh3patchtemplate.json"
+        },
+        "p_bad_symbols_array": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/bad_symbols_array.wh3patchtemplate.json"
+        },
+        "p_scalars": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "enabled": false,
+            "amount": 10,
+            "delta": -5,
+            "ratio": 2,
+            "keys": [
+              "x",
+              "x",
+              "y"
+            ]
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_range": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "amount": 11
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_type": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "enabled": "yes"
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_fraction": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "amount": 1.5
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_f32": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "ratio": 3
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_unknown": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "nope": 1
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_keys": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "keys": [
+              "bad key"
+            ]
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_capacity": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "keys": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ]
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_scalar_width": {
+          "selectedPackName": "",
+          "scalarValues": {
+            "keys": [
+              "abcdefghi"
+            ]
+          },
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/rich.wh3patchtemplate.json"
+        },
+        "p_long_key": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_bad_char": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_nine_rows": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_missing_column": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_empty_rows": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_unknown_handle": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "stray"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_no_inputs": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_wrong_type": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "typed_u32_rows_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_rows": {
+          "tableName": "typed_u32_rows_table",
+          "customRows": [
+            {
+              "key": "k0",
+              "count": "5"
+            },
+            {
+              "key": "k1",
+              "count": " 7 "
+            },
+            {
+              "key": "k2",
+              "count": "4294967295"
+            },
+            {
+              "key": "k3",
+              "count": "0"
+            }
+          ]
+        },
+        "p_typed_u32": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_u32_bad0_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_bad0": {
+          "tableName": "typed_u32_bad0_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "-1"
+            }
+          ]
+        },
+        "p_typed_u32_bad0": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_u32_bad1_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_bad1": {
+          "tableName": "typed_u32_bad1_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "1.5"
+            }
+          ]
+        },
+        "p_typed_u32_bad1": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_u32_bad2_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_bad2": {
+          "tableName": "typed_u32_bad2_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "x"
+            }
+          ]
+        },
+        "p_typed_u32_bad2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_u32_bad3_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_bad3": {
+          "tableName": "typed_u32_bad3_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "4294967296"
+            }
+          ]
+        },
+        "p_typed_u32_bad3": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_u32_bad4_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_u32_bad4": {
+          "tableName": "typed_u32_bad4_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": ""
+            }
+          ]
+        },
+        "p_typed_u32_bad4": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_u32.wh3patchtemplate.json"
+        },
+        "typed_i32_rows_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_i32_rows": {
+          "tableName": "typed_i32_rows_table",
+          "customRows": [
+            {
+              "key": "k0",
+              "count": "-3"
+            },
+            {
+              "key": "k1",
+              "count": " 8 "
+            },
+            {
+              "key": "k2",
+              "count": "2147483647"
+            }
+          ]
+        },
+        "p_typed_i32": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_i32.wh3patchtemplate.json"
+        },
+        "typed_i32_bad0_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_i32_bad0": {
+          "tableName": "typed_i32_bad0_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "1.5"
+            }
+          ]
+        },
+        "p_typed_i32_bad0": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_i32.wh3patchtemplate.json"
+        },
+        "typed_i32_bad1_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_i32_bad1": {
+          "tableName": "typed_i32_bad1_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "abc"
+            }
+          ]
+        },
+        "p_typed_i32_bad1": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_i32.wh3patchtemplate.json"
+        },
+        "typed_i32_bad2_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_i32_bad2": {
+          "tableName": "typed_i32_bad2_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "2147483648"
+            }
+          ]
+        },
+        "p_typed_i32_bad2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_i32.wh3patchtemplate.json"
+        },
+        "typed_f32_rows_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_rows": {
+          "tableName": "typed_f32_rows_table",
+          "customRows": [
+            {
+              "key": "k0",
+              "count": "1.5"
+            },
+            {
+              "key": "k1",
+              "count": "-.25"
+            },
+            {
+              "key": "k2",
+              "count": "3."
+            },
+            {
+              "key": "k3",
+              "count": "2E-2"
+            }
+          ]
+        },
+        "p_typed_f32": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_f32_bad0_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_bad0": {
+          "tableName": "typed_f32_bad0_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "1e"
+            }
+          ]
+        },
+        "p_typed_f32_bad0": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_f32_bad1_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_bad1": {
+          "tableName": "typed_f32_bad1_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": ".e1"
+            }
+          ]
+        },
+        "p_typed_f32_bad1": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_f32_bad2_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_bad2": {
+          "tableName": "typed_f32_bad2_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "0x10"
+            }
+          ]
+        },
+        "p_typed_f32_bad2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_f32_bad3_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_bad3": {
+          "tableName": "typed_f32_bad3_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "3.5e50"
+            }
+          ]
+        },
+        "p_typed_f32_bad3": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_f32_bad4_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_f32_bad4": {
+          "tableName": "typed_f32_bad4_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "abc"
+            }
+          ]
+        },
+        "p_typed_f32_bad4": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_f32.wh3patchtemplate.json"
+        },
+        "typed_bool_rows_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_bool_rows": {
+          "tableName": "typed_bool_rows_table",
+          "customRows": [
+            {
+              "key": "k0",
+              "count": "true"
+            },
+            {
+              "key": "k1",
+              "count": "false"
+            },
+            {
+              "key": "k2",
+              "count": "1"
+            },
+            {
+              "key": "k3",
+              "count": "0"
+            }
+          ]
+        },
+        "p_typed_bool": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_bool.wh3patchtemplate.json"
+        },
+        "typed_bool_bad0_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_bool_bad0": {
+          "tableName": "typed_bool_bad0_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "yes"
+            }
+          ]
+        },
+        "p_typed_bool_bad0": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_bool.wh3patchtemplate.json"
+        },
+        "typed_bool_bad1_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_bool_bad1": {
+          "tableName": "typed_bool_bad1_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "2"
+            }
+          ]
+        },
+        "p_typed_bool_bad1": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_bool.wh3patchtemplate.json"
+        },
+        "typed_bool_bad2_schema": {
+          "schemaColumns": [
+            {
+              "name": "key",
+              "type": "StringU8"
+            },
+            {
+              "name": "count",
+              "type": "StringU8"
+            }
+          ]
+        },
+        "typed_bool_bad2": {
+          "tableName": "typed_bool_bad2_table",
+          "customRows": [
+            {
+              "key": "k",
+              "count": "TRUE"
+            }
+          ]
+        },
+        "p_typed_bool_bad2": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "typed"
+          ],
+          "templatePath": "whmm_patch_templates/typed_bool.wh3patchtemplate.json"
+        },
+        "p_other_pack": {
+          "selectedPackName": "other_mod.pack",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/other.wh3patchtemplate.json"
+        },
+        "p_owner_by_name": {
+          "selectedPackName": "PATCH_MOD.pack",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_ghost_pack": {
+          "selectedPackName": "ghost.pack",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json"
+        },
+        "p_no_template": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "  "
+        },
+        "p_missing_entry": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/nothing.wh3patchtemplate.json"
+        },
+        "p_duplicate_entry": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates/dup.wh3patchtemplate.json"
+        },
+        "p_backslash_path": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "whmm_patch_templates\\base.wh3patchtemplate.json"
+        },
+        "p_upper_path": {
+          "selectedPackName": "",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ],
+          "templatePath": "WHMM_PATCH_TEMPLATES/BASE.WH3PATCHTEMPLATE.JSON"
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "nativepatch",
+      "customschema",
+      "customrowsinput",
+      "savechanges",
+      "packedfiles"
+    ],
+    "rules": [
+      "E3",
+      "E9",
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

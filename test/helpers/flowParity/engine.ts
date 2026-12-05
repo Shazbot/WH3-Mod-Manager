@@ -3,7 +3,7 @@ import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
-import { flowsNative, modLoadOrderPaths } from "../../../src/utility/flowsNative";
+import { flowsNative, modLoadOrderPaths, nativePatchPacks } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
@@ -170,6 +170,9 @@ export const runFlowEngine = async (
         ),
         ...(defaultTableVersions ? { defaultTableVersions } : {}),
         ...(deepCloneReferences ? { deepCloneReferences } : {}),
+        ...(input.runs.some((run) => run.nodes.some((graphNode) => graphNode.type === "nativepatch"))
+          ? { nativePatchPacks: nativePatchPacks() }
+          : {}),
         deterministic: determinism,
         utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
         runs: input.runs.map((run, runIndex) => ({

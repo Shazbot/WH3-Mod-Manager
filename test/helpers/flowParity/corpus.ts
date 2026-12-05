@@ -65,10 +65,12 @@ const UNIT_MODS = {
   dogsOfWar: workshopMod("3400152543", "@xou_dogs_of_war.pack"),
 } as const satisfies Record<string, CorpusMod>;
 
-/** Flow packs that live in the data folder (read only), added to the corpus with the lookups (S7-3). */
+/** Flow packs that live in the data folder (read only), added to the corpus with the lookups and Native Patch (S7-3). */
 const DATA_MODS = {
   srtarst: { name: "srtarst.pack", path: path.join(DATA_FOLDER, "srtarst.pack") },
   unitmultiplierData: { name: "unitmultiplier.pack", path: path.join(DATA_FOLDER, "unitmultiplier.pack") },
+  // The one corpus pack with a Native Patch node (S7-3 step 4).
+  targetTestFlow: { name: "target_test_flow.pack", path: path.join(DATA_FOLDER, "target_test_flow.pack") },
 } as const satisfies Record<string, CorpusMod>;
 
 export interface CorpusCase {

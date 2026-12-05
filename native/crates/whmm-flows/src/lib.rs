@@ -77,6 +77,7 @@ pub const COVERED_NODE_TYPES: &[&str] = &[
     "reversereferencelookup",
     "packfileoperations",
     "deepclone",
+    "nativepatch",
 ];
 
 /// The real node actions (S7-1 step 2: the pack source nodes and the conditional branch).
@@ -101,7 +102,7 @@ fn lift(result: NodeResult<Json>) -> NodeResult<FlowData> {
 impl NodeActions<FlowData> for EngineNodes {
 
     fn execute(&mut self, ctx: &mut FlowContext, mut call: NodeCall<'_, FlowData>) -> Result<NodeResult<FlowData>, String> {
-        use crate::nodes::{custom, deepclone, filters, generate, numeric, packops, reference, sources, tableops, tables, text, writers};
+        use crate::nodes::{custom, deepclone, filters, generate, nativepatch, numeric, packops, reference, sources, tableops, tables, text, writers};
         // A node body that throws is caught by `executeNode`: the node fails with the message (and keeps its taint).
         let throwing = |outcome: Result<NodeResult<FlowData>, String>| outcome.unwrap_or_else(NodeResult::failure);
         Ok(match call.node_type {
@@ -144,6 +145,7 @@ impl NodeActions<FlowData> for EngineNodes {
             "addnewcolumn" => throwing(generate::add_new_column(&mut call)),
             "referencelookup" => reference::reference_lookup(ctx, &mut call),
             "reversereferencelookup" => reference::reverse_reference_lookup(ctx, &mut call),
+            "nativepatch" => throwing(nativepatch::native_patch(ctx, &mut call)),
             "deepclone" => throwing(deepclone::deep_clone(ctx, &mut call)),
             "packfileoperations" => throwing(packops::pack_file_operations(ctx, &mut call)),
             "getcountercolumn" => throwing(generate::get_counter_column(ctx, &mut call)),
@@ -153,11 +155,11 @@ impl NodeActions<FlowData> for EngineNodes {
 
     fn read_schema_output(
         &mut self,
-        _ctx: &mut FlowContext,
+        ctx: &mut FlowContext,
         table_name: &str,
-        _source_config: Option<&Json>,
-        _source_text: &str,
+        source_config: Option<&Json>,
+        source_text: &str,
     ) -> Result<FlowData, String> {
-        Err(format!("Native Patch schema '{table_name}' is not implemented by the Rust flow engine"))
+        crate::nodes::nativepatch::read_schema_output(ctx, table_name, source_config, source_text)
     }
 }

@@ -7,6 +7,7 @@ pub mod custom;
 pub mod deepclone;
 pub mod filters;
 pub mod generate;
+pub mod nativepatch;
 pub mod numeric;
 pub mod packops;
 pub mod reference;

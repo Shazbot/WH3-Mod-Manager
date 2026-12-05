@@ -1,0 +1,252 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 14,
+        "successCount": 10,
+        "failureCount": 4,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "schema_rows",
+          "schema_rows_broken",
+          "schema_rows_ghost",
+          "partial",
+          "clean",
+          "patch_schema_ok",
+          "patch_partial",
+          "patch_clean",
+          "patch_clean_two",
+          "patch_broken",
+          "save_ok",
+          "save_clean",
+          "save_clean_two"
+        ],
+        "nodes": {
+          "clean": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "partial": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [
+                    {
+                      "file": "db\\partial_tables\\data__",
+                      "pack": "<TMP>\\mods\\patch_mod.pack",
+                      "reason": "Truncated StringU8 length at 40: need 2 bytes, have 0"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "patch_broken": {
+            "success": false,
+            "error": "Invalid JSON at character 1: expected a string",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_clean": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_clean_two": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "patch_partial": {
+            "success": false,
+            "error": "Cannot save from Native Patch: it is derived from partial table 'db\\partial_tables\\data__' from <TMP>\\mods\\patch_mod.pack: Truncated StringU8 length at 40: need 2 bytes, have 0",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "db\\partial_tables\\data__",
+                    "pack": "<TMP>\\mods\\patch_mod.pack",
+                    "reason": "Truncated StringU8 length at 40: need 2 bytes, have 0"
+                  }
+                ]
+              },
+              "else": {
+                "base": [
+                  {
+                    "file": "db\\partial_tables\\data__",
+                    "pack": "<TMP>\\mods\\patch_mod.pack",
+                    "reason": "Truncated StringU8 length at 40: need 2 bytes, have 0"
+                  }
+                ]
+              }
+            },
+            "partialSaveRefusal": true
+          },
+          "patch_schema_ok": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_clean": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_clean_two": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_ok": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_rows": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "schema_rows_broken": {
+            "success": false,
+            "error": "Invalid JSON at character 1: expected a string",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "<unverified input>",
+                    "reason": "the provenance of this data is unknown",
+                    "unverified": true
+                  }
+                ]
+              }
+            }
+          },
+          "schema_rows_ghost": {
+            "success": false,
+            "error": "Native Patch template has no table input 'ghost'",
+            "taint": {
+              "data": {
+                "base": [
+                  {
+                    "file": "<unverified input>",
+                    "reason": "the provenance of this data is unknown",
+                    "unverified": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/np_taint.pack",
+        "change": "added",
+        "size": 4910,
+        "sha256": "6f331bac75ceb120627558c5b702d3fd28181390970b1acba7200d6207891cdb",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/2c168052a8aacc3343d78cc51d48ce34285e82153be1e23ed60949a9c307e435.wh3patchcontrib.json",
+              "size": 2324,
+              "sha256": "4f6df8a2a8373c0dd77810c424b2e3c0fe26385d28f7e0e3e8fbe2c14773fab3"
+            },
+            {
+              "name": "whmm_patch_contributions/v1/c762d6b9478ae931dbf2ba992278a45f962ab97286565df882cd7b2a16a7d41d.wh3patchcontrib.json",
+              "size": 2320,
+              "sha256": "704beb8459983e0d088ad02fea765a9be1bc64b2082afa46d2e0afd07a254eaa"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/np_taint_schema.pack",
+        "change": "added",
+        "size": 2436,
+        "sha256": "1f018d620be786d9c3b938747d982de0cc4a836f2a67f6bdbefd62648595cdd1",
+        "pack": {
+          "entries": [
+            {
+              "name": "whmm_patch_contributions/v1/25849edb40b8956e3b89beaf6de28769ec11e4609d46663a17858ec66aa2848c.wh3patchcontrib.json",
+              "size": 2289,
+              "sha256": "bf95d8f3d1de4cb708e1529659b9b46a23a2bfde298fa4813ae4729f5e61dce4"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

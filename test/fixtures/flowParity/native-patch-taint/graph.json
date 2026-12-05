@@ -1,0 +1,492 @@
+{
+  "description": "Native Patch refuses rows derived from a partial table (a terminal contribution skips Save Changes, so the node itself refuses: a partial-save refusal), takes the same rows from a complete table, offers its declared schema to a rows node and fails that node when the template cannot be loaded or has no such input, and names its contribution after the owning pack, the flow file and the node id (two nodes, two entries in one saved pack).",
+  "context": "launch",
+  "environment": {
+    "modPacks": [
+      "patch_mod.pack"
+    ],
+    "schemas": {
+      "partial_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "flag",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "unit_set",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "clean_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "flag",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "unit_set",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "patch_mod.pack"
+          }
+        },
+        {
+          "id": "partial",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "partial",
+            "type": "tableselectiondropdown",
+            "selectedTable": "partial_tables"
+          }
+        },
+        {
+          "id": "clean",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "clean",
+            "type": "tableselectiondropdown",
+            "selectedTable": "clean_tables"
+          }
+        },
+        {
+          "id": "patch_partial",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_partial",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "patch_clean",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_clean",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "patch_clean_two",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_clean_two",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "patch_broken",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_broken",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "schema_rows",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema_rows",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch_schema_ok",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_schema_ok",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "schema_rows_broken",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema_rows_broken",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch_schema_broken",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_schema_broken",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "schema_rows_ghost",
+          "type": "customrowsinput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "schema_rows_ghost",
+            "type": "customrowsinput"
+          }
+        },
+        {
+          "id": "patch_schema_ghost",
+          "type": "nativepatch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "patch_schema_ghost",
+            "type": "nativepatch"
+          }
+        },
+        {
+          "id": "save_clean",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_clean",
+            "type": "savechanges",
+            "packName": "np_taint",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_clean_two",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_clean_two",
+            "type": "savechanges",
+            "packName": "np_taint",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_ok",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_ok",
+            "type": "savechanges",
+            "packName": "np_taint_schema",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->partial:",
+          "sourceId": "packs",
+          "targetId": "partial"
+        },
+        {
+          "id": "packs:->clean:",
+          "sourceId": "packs",
+          "targetId": "clean"
+        },
+        {
+          "id": "partial:output->patch_partial:input-table:mappings",
+          "sourceId": "partial",
+          "targetId": "patch_partial",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "clean:output->patch_clean:input-table:mappings",
+          "sourceId": "clean",
+          "targetId": "patch_clean",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "clean:output->patch_clean_two:input-table:mappings",
+          "sourceId": "clean",
+          "targetId": "patch_clean_two",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "clean:output->patch_broken:input-table:mappings",
+          "sourceId": "clean",
+          "targetId": "patch_broken",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch_schema_ok:output-schema:mappings->schema_rows:input-schema",
+          "sourceId": "patch_schema_ok",
+          "targetId": "schema_rows",
+          "sourceHandle": "output-schema:mappings",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "schema_rows:output->patch_schema_ok:input-table:mappings",
+          "sourceId": "schema_rows",
+          "targetId": "patch_schema_ok",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch_schema_broken:output-schema:mappings->schema_rows_broken:input-schema",
+          "sourceId": "patch_schema_broken",
+          "targetId": "schema_rows_broken",
+          "sourceHandle": "output-schema:mappings",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "schema_rows_broken:output->patch_schema_broken:input-table:mappings",
+          "sourceId": "schema_rows_broken",
+          "targetId": "patch_schema_broken",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch_schema_ghost:output-schema:ghost->schema_rows_ghost:input-schema",
+          "sourceId": "patch_schema_ghost",
+          "targetId": "schema_rows_ghost",
+          "sourceHandle": "output-schema:ghost",
+          "targetHandle": "input-schema"
+        },
+        {
+          "id": "schema_rows_ghost:output->patch_schema_ghost:input-table:mappings",
+          "sourceId": "schema_rows_ghost",
+          "targetId": "patch_schema_ghost",
+          "sourceHandle": "output",
+          "targetHandle": "input-table:mappings"
+        },
+        {
+          "id": "patch_clean:->save_clean:",
+          "sourceId": "patch_clean",
+          "targetId": "save_clean"
+        },
+        {
+          "id": "patch_clean_two:->save_clean_two:",
+          "sourceId": "patch_clean_two",
+          "targetId": "save_clean_two"
+        },
+        {
+          "id": "patch_schema_ok:->save_ok:",
+          "sourceId": "patch_schema_ok",
+          "targetId": "save_ok"
+        }
+      ],
+      "flowFileName": "whmmflows\\native_patch_taint",
+      "flowSourcePackName": "patch_mod.pack",
+      "nodeConfigs": {
+        "patch_partial": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_clean": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_clean_two": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "patch_broken": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/broken.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "schema_rows": {
+          "tableName": "rows_one",
+          "customRows": [
+            {
+              "flag": "gamma",
+              "unit_set": "set_g"
+            }
+          ]
+        },
+        "patch_schema_ok": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "schema_rows_broken": {
+          "tableName": "rows_two",
+          "customRows": [
+            {
+              "flag": "delta",
+              "unit_set": "set_d"
+            }
+          ]
+        },
+        "patch_schema_broken": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/broken.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "mappings"
+          ]
+        },
+        "schema_rows_ghost": {
+          "tableName": "rows_three",
+          "customRows": [
+            {
+              "flag": "eps",
+              "unit_set": "set_e"
+            }
+          ]
+        },
+        "patch_schema_ghost": {
+          "selectedPackName": "",
+          "templatePath": "whmm_patch_templates/base.wh3patchtemplate.json",
+          "scalarValues": {},
+          "scalarOptionBindings": {},
+          "tableBindings": [
+            "ghost"
+          ]
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "nativepatch",
+      "customrowsinput",
+      "tableselectiondropdown",
+      "savechanges",
+      "packedfiles"
+    ],
+    "rules": [
+      "E3",
+      "E9",
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

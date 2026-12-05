@@ -311,7 +311,8 @@ pub fn load_existing_output_files(ctx: &mut FlowContext, pack_path: &str) -> Res
         if !is_contribution {
             continue;
         }
-        let bytes = index.payload_of(&file.name)?;
+        // `readNativePatchPackEntry(..., MAX_NATIVE_PATCH_FLOW_CONTRIBUTION_BYTES)`: a bounded read.
+        let bytes = crate::nodes::nativepatch::read_entry(&index, &file.name, crate::nodes::nativepatch::MAX_CONTRIBUTION_BYTES, None)?;
         output.push(OutFile::Raw { name: file.name.clone(), bytes: Arc::new(bytes) });
     }
     ctx.output_packs.insert(pack_path.to_string(), output.clone());

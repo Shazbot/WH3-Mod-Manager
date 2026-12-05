@@ -25,6 +25,12 @@ export interface DeepCloneReferences {
   numericIdFieldByTable: Record<string, string>;
 }
 
+/** The packs a selected Native Patch template pack is looked up in: `appData.packsData`, then the live `appData.allMods`. */
+export const nativePatchPacks = (): Array<{ name: string; path: string }> => [
+  ...appData.packsData.map((pack) => ({ name: pack.name, path: pack.path })),
+  ...appData.allMods.filter((mod) => !mod.isDeleted && !!mod.path).map((mod) => ({ name: mod.name, path: mod.path })),
+];
+
 export interface VanillaCaches {
   dbCachePath?: string;
   packIndexPath?: string;
@@ -151,6 +157,7 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "reversereferencelookup",
   "packfileoperations",
   "deepclone",
+  "nativepatch",
 ]);
 
 /**
@@ -171,6 +178,9 @@ export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }>
   graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
 
 /** The covered node types that choose a table's schema version by the game's default versions. */
+export const graphPatches = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => node.type === "nativepatch");
+
 export const graphClones = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => node.type === "deepclone");
 
@@ -231,6 +241,7 @@ export const buildManualGraphArgs = (
     },
     schemas: DBNameToDBVersions[game] ?? {},
     modLoadOrder: modLoadOrderPaths(appData.enabledMods),
+    ...(graphPatches(request) ? { nativePatchPacks: nativePatchPacks() } : {}),
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
     ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
     ...(caches.deepCloneReferences ? { deepCloneReferences: caches.deepCloneReferences } : {}),

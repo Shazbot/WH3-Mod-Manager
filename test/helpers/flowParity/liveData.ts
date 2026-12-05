@@ -9,7 +9,12 @@ import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";
 import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
-import { flowsNative, modLoadOrderPaths, RUST_FLOW_NODE_TYPES } from "../../../src/utility/flowsNative";
+import {
+  flowsNative,
+  modLoadOrderPaths,
+  nativePatchPacks,
+  RUST_FLOW_NODE_TYPES,
+} from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, sha256Hex } from "./normalize";
@@ -238,6 +243,9 @@ export const runRustLive = async (
       nodeDataIds,
       ...(defaultTableVersions ? { defaultTableVersions } : {}),
       ...(deepCloneReferences ? { deepCloneReferences } : {}),
+      ...(graph.nodes.some((graphNode) => graphNode.type === "nativepatch")
+        ? { nativePatchPacks: nativePatchPacks() }
+        : {}),
       ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
       ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
       runs: [

@@ -251,6 +251,8 @@ export interface RustExecuteGraphRequest {
   defaultTableVersions?: Record<string, number>;
   /** The enabled mods' paths in load order, lowest priority first (`sortByNameAndLoadOrder`). */
   modLoadOrder?: string[];
+  /** The packs a selected Native Patch template pack is looked up in. */
+  nativePatchPacks?: Array<{ name: string; path: string }>;
   /** Deep Clone's reference data as TypeScript computes it (only for a graph with a Deep Clone node). */
   deepCloneReferences?: unknown;
   schemas: Record<string, DBVersion[]>;

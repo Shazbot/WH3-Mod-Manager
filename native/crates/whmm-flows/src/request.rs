@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use whmm_core::js::cmp_utf16;
 
-use crate::context::{AppData, FlowContext, FlowEnvironment, RunKind};
+use crate::context::{AppData, FlowContext, FlowEnvironment, ModRef, RunKind};
 use crate::determinism::{Determinism, DeterminismSpec};
 use crate::executor::{execute_graph, Cancelled, GraphRun, NodeActions};
 use crate::json::{Json, JsonObject};
@@ -72,6 +72,9 @@ pub struct ExecuteGraphRequest {
     /// with it); absent: the order of `appData.enabledMods`.
     #[serde(default)]
     pub mod_load_order: Option<Vec<String>>,
+    /// The packs a selected Native Patch template pack is looked up in (see `FlowEnvironment::native_patch_packs`).
+    #[serde(default)]
+    pub native_patch_packs: Vec<ModRef>,
     /// Deep Clone's reference data (see `FlowEnvironment::deep_clone_references`).
     #[serde(default)]
     pub deep_clone_references: Json,
@@ -234,6 +237,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         schemas: request.schemas,
         default_table_versions: request.default_table_versions,
         mod_load_order,
+        native_patch_packs: request.native_patch_packs,
         deep_clone_references: request.deep_clone_references,
         vanilla_db_cache_path: request.vanilla_db_cache_path,
         vanilla_pack_index_path: request.vanilla_pack_index_path,
@@ -334,13 +338,13 @@ mod tests {
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"onnx","data":{{}}}},{{"id":"c","type":"onnx","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"nativepatch","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"edittextfile","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["nativepatch".into(), "onnx".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["edittextfile".into(), "onnx".into(), "probe".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "onnx"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["nativepatch".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["edittextfile".into()]));
     }
 
     #[test]

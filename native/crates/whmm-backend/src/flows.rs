@@ -75,6 +75,9 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(optional)]
     pub mod_load_order: Option<Vec<String>>,
+    /// The packs a selected Native Patch template pack is looked up in.
+    #[serde(default)]
+    pub native_patch_packs: Vec<FlowModRefArgs>,
     /// Deep Clone's reference data as TypeScript computes it.
     #[serde(default)]
     #[specta(type = Unknown)]
@@ -129,6 +132,7 @@ impl FlowsExecuteGraphArgs {
             schemas: self.schemas,
             default_table_versions: self.default_table_versions,
             mod_load_order: self.mod_load_order,
+            native_patch_packs: mods(self.native_patch_packs),
             deep_clone_references: self.deep_clone_references,
             deterministic: self.deterministic.map(|spec| DeterminismSpec {
                 now_iso: spec.now_iso,
@@ -242,11 +246,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"edittextfile","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"editxmlfile","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("edittextfile, onnx"), "{}", error.message);
+        assert!(error.message.ends_with("editxmlfile, onnx"), "{}", error.message);
     }
 
     #[tokio::test]
