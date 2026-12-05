@@ -17,6 +17,9 @@ pub mod tables;
 pub mod text;
 pub mod textedit;
 pub mod writers;
+pub mod xmldom;
+pub mod xmlformat;
+pub mod cssselect;
 pub mod xmledit;
 
 /// `getNodeConfig`: the config as it is when the request carries one (even `null`), else the text parsed as JSON

@@ -144,6 +144,18 @@ describe("executeManualGraphNatively", () => {
     expect(canRunFlowNatively(wired("tableselection", "dumptotsv"))).toBe(true);
   });
 
+  it("keeps an Edit Text File node with a positional XML selector on the TypeScript engine", () => {
+    const withRules = (textFileRules: unknown[]) => ({
+      nodes: [{ id: "a", type: "edittextfile", data: { textFileRules } }] as never,
+    });
+    expect(uncoveredNodeTypes(withRules([{ mode: "xml", selector: "a:first-child" }]))).toEqual([]);
+    expect(uncoveredNodeTypes(withRules([{ mode: "text", selector: ":first" }]))).toEqual([]);
+    expect(uncoveredNodeTypes(withRules([{ mode: "xml", selector: ":first", operation: "regexReplace" }]))).toEqual([]);
+    expect(uncoveredNodeTypes(withRules([{ mode: "xml", selector: "a:eq(1)" }]))).toEqual(["edittextfile"]);
+    expect(uncoveredNodeTypes(withRules([{ mode: "xml", selector: "a:not(:LAST)" }]))).toEqual(["edittextfile"]);
+    expect(uncoveredNodeTypes(withRules([{ mode: "xml", selector: "a:\\66irst" }]))).toEqual(["edittextfile"]);
+  });
+
   it("rethrows a native failure and never falls back", async () => {
     const failure = new BackendCommandError("INTERNAL", "boom");
     vi.spyOn(flowsNative, "commands").mockReturnValue(

@@ -1,0 +1,289 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 9,
+        "successCount": 9,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "pretty",
+          "compact",
+          "indent",
+          "markup",
+          "save_pretty",
+          "save_compact",
+          "save_indent",
+          "save_markup"
+        ],
+        "nodes": {
+          "compact": {
+            "success": true,
+            "warnings": [
+              "fmt\\bad_doctype.xml could not format XML: Invalid DOCTYPE",
+              "fmt\\deep.xml could not format XML: Maximum nested tags exceeded",
+              "Rule targeting 'fmt\\deep.xml' with selector 'r' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "indent": {
+            "success": true,
+            "warnings": [
+              "ind\\fragment_bad.xml could not auto-indent invalid XML fragment: Tag 'x</WHMM_FORMAT_FRAGMENT' is an invalid name."
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "markup": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "pretty": {
+            "success": true,
+            "warnings": [
+              "fmt\\bad_doctype.xml could not format XML: Invalid DOCTYPE",
+              "fmt\\deep.xml could not format XML: Maximum nested tags exceeded",
+              "Rule targeting 'fmt\\deep.xml' with selector 'r' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_compact": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_indent": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_markup": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_pretty": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/fmt_compact.pack",
+        "change": "added",
+        "size": 496,
+        "sha256": "34d34e67e746a7270b04a7f0f8207b3aabfafd3d8a2352984d3ad811912be543",
+        "pack": {
+          "entries": [
+            {
+              "name": "fmt\\bad_doctype.xml",
+              "size": 34,
+              "sha256": "d1c415d1e5b67dbe62c6988f899f6b636f4ed517a1811b9cbbe918a29f0a1492",
+              "text": "<!DOCTYPE r [<!FOO>]><r mark=\"1\"/>"
+            },
+            {
+              "name": "fmt\\broken.xml",
+              "size": 20,
+              "sha256": "11c1ae6b38874bb573dfae0acf26502794a5253e2363f8d508f020f5b3778d04",
+              "text": "<r mark=\"1\"><a/></r>"
+            },
+            {
+              "name": "fmt\\crlf.xml",
+              "size": 33,
+              "sha256": "c5a6f4b42644a58e81ef95e14a8c2412d3373701a343a6be66721eeafe55f438",
+              "text": "<r mark=\"1\"><a><b>t</b></a></r>\r\n"
+            },
+            {
+              "name": "fmt\\doctype.xml",
+              "size": 23,
+              "sha256": "cb1845ccd3f3b6ade60d437ac453c88d8e4940741950622c7f36be05242a6b68",
+              "text": "<r mark=\"1\">&amp;e;</r>"
+            },
+            {
+              "name": "fmt\\mixed.xml",
+              "size": 88,
+              "sha256": "4e56e8dce11ae4cd4b193d4d4be31a3c732844b1cfa55804c11b0ccb466d4407",
+              "text": "<?xml version=\"1.0\"?><r a=\"\" b=\"1\" c=\"2\" mark=\"1\"><c><!-- a - - b --><?pi?>t &amp; u</r>"
+            },
+            {
+              "name": "fmt\\numbers.xml",
+              "size": 97,
+              "sha256": "c7b503cbd80788841aa0cfca32cb55664208ca279b80175986dcc86120f9f3e4",
+              "text": "<r mark=\"1\"><n>1.5</n><n>31</n><n>true</n><n>7</n><n>100000</n><n>0</n><n>0.5</n><n>12abc</n></r>"
+            },
+            {
+              "name": "fmt\\tabs.xml",
+              "size": 31,
+              "sha256": "cf26c8bb3d3299c59d7a237858e9786b9c0c83ab2d617b3727dfc931078bdb07",
+              "text": "<r mark=\"1\"><a><b>t</b></a></r>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/fmt_indent.pack",
+        "change": "added",
+        "size": 209,
+        "sha256": "507e0a10349578ea2687255d944a9fe2262ea2f1a36d332d88ca904d3fb9711f",
+        "pack": {
+          "entries": [
+            {
+              "name": "ind\\fragment_bad.xml",
+              "size": 18,
+              "sha256": "db43638d8be721d96892f7db6f679929b788d679dcd38f322208a3dc6e59145d",
+              "text": "<r>\n  <a/><x\n</r>\n"
+            },
+            {
+              "name": "ind\\insert.xml",
+              "size": 58,
+              "sha256": "5cd55a38641cc668d4b078c7a81c843bcde69a7faf6045450114c32fc7c45b15",
+              "text": "<r>\n  <a/>\n  <c>\n    <d>1.5</d>\n  </c>\n  <e/>\n  <b/>\n</r>\n"
+            },
+            {
+              "name": "ind\\replace.xml",
+              "size": 38,
+              "sha256": "e3d35bfbb56b3543022835425c954c006df28c668cb841b69e2e69608adada28",
+              "text": "<r>\r\n\t\r\n\t<x>\r\n\t\t<y/>\r\n\t</x>\r\n\t\r\n</r>\r\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/fmt_markup.pack",
+        "change": "added",
+        "size": 68,
+        "sha256": "0252f01c5f11c4ed9e3ec205d182f19140ab1ad3b82c42d3b99c567eafee423d",
+        "pack": {
+          "entries": [
+            {
+              "name": "mk\\markup.xml",
+              "size": 21,
+              "sha256": "c21d0f2c1e43bfc8715f4387ec01b0f5c82a5e264a8e78e1ea6200fe707ab1ab",
+              "text": "<c q=\"v\"/>a/><b/></r>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/fmt_pretty.pack",
+        "change": "added",
+        "size": 559,
+        "sha256": "66bd14e16e98679e1c2dd01c3d41926debf5b51325a843a7ec2623a7dc61947e",
+        "pack": {
+          "entries": [
+            {
+              "name": "fmt\\bad_doctype.xml",
+              "size": 34,
+              "sha256": "d1c415d1e5b67dbe62c6988f899f6b636f4ed517a1811b9cbbe918a29f0a1492",
+              "text": "<!DOCTYPE r [<!FOO>]><r mark=\"1\"/>"
+            },
+            {
+              "name": "fmt\\broken.xml",
+              "size": 24,
+              "sha256": "e0ea075f2228433722dd47ead87fe3b52d9e85bd500b0acfe1587aca769077e5",
+              "text": "<r mark=\"1\">\n  <a/>\n</r>"
+            },
+            {
+              "name": "fmt\\crlf.xml",
+              "size": 49,
+              "sha256": "186cdbf34c57eddbe39b9539390b524085fb34c097af8881b8b6c66a11541de5",
+              "text": "<r mark=\"1\">\r\n  <a>\r\n    <b>t</b>\r\n  </a>\r\n</r>\r\n"
+            },
+            {
+              "name": "fmt\\doctype.xml",
+              "size": 23,
+              "sha256": "cb1845ccd3f3b6ade60d437ac453c88d8e4940741950622c7f36be05242a6b68",
+              "text": "<r mark=\"1\">&amp;e;</r>"
+            },
+            {
+              "name": "fmt\\mixed.xml",
+              "size": 98,
+              "sha256": "b7b695dd5775a0d0c06e8323d98dea6943ecded1ce70687bdcbd3601a392133e",
+              "text": "<?xml version=\"1.0\"?>\n<r a=\"\" b=\"1\" c=\"2\" mark=\"1\"><c>\n  <!-- a - - b -->\n  <?pi?>\n  t &amp; u</r>"
+            },
+            {
+              "name": "fmt\\numbers.xml",
+              "size": 122,
+              "sha256": "c969a11e64cb5fe152fbc0718ffea201323f441e72252aec0372e4cc6b11a91c",
+              "text": "<r mark=\"1\">\n  <n>1.5</n>\n  <n>31</n>\n  <n>true</n>\n  <n>7</n>\n  <n>100000</n>\n  <n>0</n>\n  <n>0.5</n>\n  <n>12abc</n>\n</r>"
+            },
+            {
+              "name": "fmt\\tabs.xml",
+              "size": 39,
+              "sha256": "01e47a186b03df003c8958c7a626a4e5587b704a888c490fca718d45f3ab798e",
+              "text": "<r mark=\"1\">\n\t<a>\n\t\t<b>t</b>\n\t</a>\n</r>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

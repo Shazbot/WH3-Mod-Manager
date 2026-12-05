@@ -85,6 +85,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "text-files-lossy-text",
       "text-files-lua-acceptance",
       "text-files-lua-and-text",
+      "text-files-xml-formatter-edges",
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",
@@ -142,7 +143,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
   {
     id: "D-LUA-EDGE",
     description:
-      "Edit Text File's Lua function selector replays luaparse's Lua 5.1 acceptance on full_moon (5.1 first, 5.2 when 5.1 refuses). A script that uses `goto` as a name and also contains a hex float literal is accepted by luaparse but refused by both (5.1 refuses the float, 5.2 the name), so Rust reports `could not be parsed as Lua`. Pinned by a Rust unit test in luafn.rs; provisional, pending the user's decision.",
+      "Edit Text File's Lua function selector replays luaparse's Lua 5.1 acceptance on full_moon (5.1 first, 5.2 when 5.1 refuses). A script that uses `goto` as a name and also contains a hex float literal is accepted by luaparse but refused by both (5.1 refuses the float, 5.2 the name), so Rust reports `could not be parsed as Lua`. Approved by the user. Pinned by a Rust unit test in luafn.rs.",
     fixtures: [],
     comparison: "expect-different",
     treatment: "No fixture; a unit test pins the refusal.",
@@ -259,6 +260,7 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "text-files-lossy-text",
       "text-files-lua-acceptance",
       "text-files-lua-and-text",
+      "text-files-xml-formatter-edges",
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",

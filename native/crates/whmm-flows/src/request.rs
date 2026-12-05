@@ -180,20 +180,27 @@ impl From<Cancelled> for FlowsError {
     }
 }
 
-/// Edit Text File rules in the XML selector mode (and the formatters that go with them) are not ported yet (S7-4 step 3):
-/// a node holding one counts as uncovered, so the flow stays on the TypeScript engine.
-fn uses_xml_text_rules(node: &SerializedNode, run: &RunRequest) -> bool {
+/// Edit Text File rules in the XML selector mode that use one of the positional pseudos cheerio-select handles itself
+/// (`:first`, `:last`, `:eq`, `:nth`, `:gt`, `:lt`, `:even`, `:odd`) are not ported: such a node counts as uncovered, so the
+/// flow stays on the TypeScript engine. Mirrored (more generously) by `uncoveredNodeTypes` in `flowsNative.ts`.
+fn uses_positional_xml_selectors(node: &SerializedNode, run: &RunRequest) -> bool {
     let data = node.raw.get("data");
     let text_value = data.and_then(|data| data.get("textValue")).and_then(Json::as_str).and_then(|text| Json::parse(text).ok());
-    let has_xml = |candidate: &Json| matches!(candidate.get("textFileRules"), Some(Json::Arr(rules)) if rules.iter().any(|rule| rule.get("mode").and_then(Json::as_str) == Some("xml")));
-    run.node_configs.as_ref().and_then(|configs| configs.get(&node.id)).is_some_and(has_xml) || data.is_some_and(has_xml) || text_value.as_ref().is_some_and(has_xml)
+    let has_positional = |candidate: &Json| {
+        matches!(candidate.get("textFileRules"), Some(Json::Arr(rules)) if rules.iter().any(|rule| {
+            rule.get("mode").and_then(Json::as_str) == Some("xml")
+                && !matches!(rule.get("operation").and_then(Json::as_str), Some("insertBetween") | Some("regexReplace"))
+                && rule.get("selector").and_then(Json::as_str).is_some_and(crate::nodes::cssselect::has_positional_pseudo)
+        }))
+    };
+    run.node_configs.as_ref().and_then(|configs| configs.get(&node.id)).is_some_and(has_positional) || data.is_some_and(has_positional) || text_value.as_ref().is_some_and(has_positional)
 }
 
 /// The node types of every run that are not in `covered`, de-duplicated and sorted.
 pub fn uncovered_node_types(runs: &[RunRequest], covered: &[&str]) -> Vec<String> {
     let mut types: Vec<String> = Vec::new();
     for (run, node) in runs.iter().flat_map(|run| run.nodes.iter().map(move |node| (run, node))) {
-        let uncovered = !covered.contains(&node.node_type.as_str()) || (node.node_type == "edittextfile" && uses_xml_text_rules(node, run));
+        let uncovered = !covered.contains(&node.node_type.as_str()) || (node.node_type == "edittextfile" && uses_positional_xml_selectors(node, run));
         if uncovered && !types.contains(&node.node_type) {
             types.push(node.node_type.clone());
         }
@@ -345,15 +352,16 @@ mod tests {
     const ONE_NODE: &str = r#"{"id":"a","type":"probe","data":{}}"#;
 
     #[test]
-    fn edit_text_file_with_an_xml_rule_counts_as_uncovered_until_step_three() {
+    fn edit_text_file_with_a_positional_xml_selector_counts_as_uncovered() {
         let runs = |data: &str| format!(r#"[{{"nodes":[{{"id":"a","type":"edittextfile","data":{data}}}],"connections":[]}}]"#);
         let check = |data: &str| {
             let parsed: Vec<RunRequest> = serde_json::from_str(&runs(data)).unwrap();
             uncovered_node_types(&parsed, COVERED_NODE_TYPES)
         };
-        assert!(check(r#"{"textFileRules":[{"mode":"text"},{"mode":"lua"}]}"#).is_empty());
-        assert_eq!(check(r#"{"textFileRules":[{"mode":"text"},{"mode":"xml"}]}"#), vec!["edittextfile".to_string()]);
-        assert_eq!(check(r#"{"textValue":"{\"textFileRules\":[{\"mode\":\"xml\"}]}"}"#), vec!["edittextfile".to_string()]);
+        assert!(check(r#"{"textFileRules":[{"mode":"text","selector":":first"},{"mode":"xml","selector":"a:first-child"}]}"#).is_empty());
+        assert!(check(r#"{"textFileRules":[{"mode":"xml","selector":":first","operation":"regexReplace"}]}"#).is_empty());
+        assert_eq!(check(r#"{"textFileRules":[{"mode":"xml","selector":"a:not(:eq(1))"}]}"#), vec!["edittextfile".to_string()]);
+        assert_eq!(check(r#"{"textValue":"{\"textFileRules\":[{\"mode\":\"xml\",\"selector\":\"b:LAST\"}]}"}"#), vec!["edittextfile".to_string()]);
     }
 
     #[test]

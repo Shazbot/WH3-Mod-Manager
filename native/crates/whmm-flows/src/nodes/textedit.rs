@@ -8,8 +8,9 @@
 //!   being rewritten lossily; overlapping XML matches are an error, which belongs to the XML mode) and D-B2 (manual runs
 //!   show the non-required "matched nothing" warnings, as in Pack File Operations). Regex and Lua parse errors keep the
 //!   TypeScript wording around the engine's own text (D-ENGINE-TEXT).
-//! * Not yet ported (S7-4 step 3): the XML selector mode and the formatters. A node with a rule in `xml` mode fails with an
-//!   explicit message instead of editing.
+//! * The XML selector mode runs on `xmldom` (htmlparser2 and dom-serializer in XML mode) and `cssselect` (css-what and
+//!   css-select); the formatters on `xmlformat` (fast-xml-parser). D-B21 also covers overlapping XML matches: an error.
+//! * Not ported: the positional pseudos of cheerio-select (`:first`, `:eq`, ...); a flow using one stays on TypeScript.
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -21,11 +22,14 @@ use crate::executor::NodeCall;
 use crate::js_coerce::{is_trim_char, js_trim};
 use crate::json::Json;
 use crate::model::NodeResult;
-use crate::nodes::generate::regex_replace_units;
+use crate::nodes::cssselect::select;
+use crate::nodes::generate::regex_replace_ranges;
 use crate::nodes::get_node_config;
 use crate::nodes::luafn::function_declarations;
 use crate::nodes::packops::{pack_priority, raw_entry};
 use crate::nodes::sources::is_pack_source;
+use crate::nodes::xmldom::{parse_document, render};
+use crate::nodes::xmlformat::{auto_indent_fragment, format_xml_document};
 use crate::tables::{has_vanilla_pack_index, pack_index, vanilla_files_matching, vanilla_pack_containing, EntryOutput, TableEntry};
 
 type Res<T> = Result<T, String>;
@@ -68,6 +72,7 @@ struct Rule {
     selector: Vec<u16>,
     selector_text: String,
     selector_end: Vec<u16>,
+    attribute_name: String,
     operation: Option<String>,
     value: Vec<u16>,
     skip_if_contains: Vec<u16>,
@@ -116,6 +121,7 @@ impl Rule {
             selector: units(&selector_text),
             selector_text,
             selector_end: units(&string_of(rule, "selectorEnd").unwrap_or_default()),
+            attribute_name: if truthy("attributeName") { string_of(rule, "attributeName").unwrap_or_default() } else { String::new() },
             operation: rule.get("operation").and_then(Json::as_str).map(str::to_string),
             value: units(&string_of(rule, "value").unwrap_or_default()),
             skip_if_contains: if truthy("skipIfContains") { units(&string_of(rule, "skipIfContains").unwrap_or_default()) } else { Vec::new() },
@@ -265,6 +271,56 @@ fn lua_ranges(text: &[u16], rule: &Rule) -> Result<Vec<Range>, String> {
         .collect())
 }
 
+/// cheerio's `isHtml(selector)`: a selector that looks like markup is parsed as markup.
+fn looks_like_markup(selector: &[u16]) -> bool {
+    let Some(start) = selector.iter().position(|unit| *unit == 60) else { return false };
+    if start + 3 > selector.len() {
+        return false;
+    }
+    let tag_char = selector[start + 1];
+    (matches!(tag_char, 0x61..=0x7a | 0x41..=0x5a) || tag_char == 33) && selector[start + 2..].contains(&62)
+}
+
+/// `applyXmlRule`: the elements the selector picks, as ranges of the source.
+fn xml_ranges(text: &[u16], rule: &Rule) -> Result<Vec<Range>, String> {
+    let selector = &rule.selector_text;
+    let (mut dom, nodes) = if looks_like_markup(&rule.selector) {
+        let dom = parse_document(&rule.selector);
+        let nodes = dom.nodes[dom.document()].children.clone();
+        (dom, nodes)
+    } else {
+        let dom = parse_document(text);
+        let found = select(&dom, selector).map_err(|message| format!("invalid selector '{selector}': {message}"))?;
+        (dom, found)
+    };
+    let mut ranges = Vec::new();
+    for id in nodes {
+        let (Some(start), Some(end_index)) = (dom.nodes[id].start_index, dom.nodes[id].end_index) else { continue };
+        let end = (end_index + 1).max(0) as usize;
+        if rule.operation() == "setAttribute" {
+            if rule.attribute_name.is_empty() {
+                continue;
+            }
+            dom.set_attrib(id, &rule.attribute_name, &text_of(&rule.value));
+            ranges.push(Range { start, end, replacement: units(&render(&dom, id)) });
+            continue;
+        }
+        let matched: &[u16] = if start < end { &text[start.min(text.len())..end.min(text.len())] } else { &[] };
+        ranges.push(range_for_operation(rule, start, end, matched));
+    }
+    Ok(ranges)
+}
+
+/// D-B21: TypeScript splices nested matches into a corrupt file; two XML matches that overlap are an error.
+fn ensure_disjoint(file_path: &str, rule: &Rule, ranges: &[Range]) -> Result<(), String> {
+    let mut spans: Vec<(usize, usize)> = ranges.iter().filter(|range| range.end > range.start).map(|range| (range.start, range.end)).collect();
+    spans.sort();
+    if spans.windows(2).any(|pair| pair[1].0 < pair[0].1) {
+        return Err(format!("{file_path} has overlapping XML matches for selector '{}'", rule.selector_text));
+    }
+    Ok(())
+}
+
 struct EditResult {
     text: Vec<u16>,
     counts: HashMap<String, usize>,
@@ -272,8 +328,8 @@ struct EditResult {
     errors: Vec<String>,
 }
 
-/// `applyTextFileEdits` (formatter `none`).
-fn apply_edits(file_path: &str, text: &[u16], rules: &[&Rule]) -> EditResult {
+/// `applyTextFileEdits`; `Err` is the overlapping XML matches of D-B21.
+fn apply_edits(file_path: &str, text: &[u16], rules: &[&Rule], formatter: &str) -> Result<EditResult, String> {
     let mut result = EditResult { text: text.to_vec(), counts: HashMap::new(), skipped: Vec::new(), errors: Vec::new() };
     for rule in rules {
         if !matches_target(file_path, rule) {
@@ -286,32 +342,53 @@ fn apply_edits(file_path: &str, text: &[u16], rules: &[&Rule]) -> EditResult {
             result.counts.entry(rule.id.clone()).or_insert(0);
             continue;
         }
-        let spliced = |ranges: Vec<Range>, text: &[u16]| {
-            let count = ranges.len();
-            (apply_ranges(text, ranges), count)
-        };
-        let outcome: Result<(Vec<u16>, usize), String> = if rule.operation() == "insertBetween" {
-            between_ranges(&result.text, rule).map(|ranges| spliced(ranges, &result.text))
+        let is_xml = rule.mode.as_deref() == Some("xml");
+        let outcome: Result<Vec<Range>, String> = if rule.operation() == "insertBetween" {
+            between_ranges(&result.text, rule)
         } else if rule.operation() == "regexReplace" {
-            regex_replace_units(&rule.selector_text, &result.text, &rule.value)
+            regex_replace_ranges(&rule.selector_text, &result.text, &rule.value)
+                .map(|matches| matches.into_iter().map(|(start, end, replacement)| Range { start, end, replacement }).collect())
                 .map_err(|reason| format!("invalid regular expression '{}': Invalid regular expression: /{}/g: {reason}", rule.selector_text, rule.selector_text))
+        } else if is_xml {
+            let ranges = xml_ranges(&result.text, rule);
+            if let Ok(found) = &ranges {
+                ensure_disjoint(file_path, rule, found)?;
+            }
+            ranges
         } else if rule.mode.as_deref() == Some("lua") {
-            lua_ranges(&result.text, rule).map(|ranges| spliced(ranges, &result.text))
+            lua_ranges(&result.text, rule)
         } else {
-            Ok(spliced(literal_ranges(&result.text, rule), &result.text))
+            Ok(literal_ranges(&result.text, rule))
         };
         match outcome {
             Err(error) => {
                 result.errors.push(format!("{file_path} {error}"));
                 result.counts.entry(rule.id.clone()).or_insert(0);
             }
-            Ok((edited, count)) => {
-                *result.counts.entry(rule.id.clone()).or_insert(0) += count;
-                result.text = edited;
+            Ok(mut ranges) => {
+                *result.counts.entry(rule.id.clone()).or_insert(0) += ranges.len();
+                if formatter == "autoIndent" && is_xml && rule.operation() != "delete" && rule.operation() != "setAttribute" {
+                    let source = text_of(&result.text);
+                    for range in ranges.iter_mut() {
+                        let formatted = auto_indent_fragment(&source, &text_of(&range.replacement), range.start, rule.operation());
+                        if let Some(error) = formatted.error {
+                            result.errors.push(format!("{file_path} {error}"));
+                        }
+                        range.replacement = units(&formatted.text);
+                    }
+                }
+                result.text = apply_ranges(&result.text, ranges);
             }
         }
     }
-    result
+    if (formatter == "prettyXml" || formatter == "compactXml") && rules.iter().any(|rule| rule.mode.as_deref() == Some("xml") && matches_target(file_path, rule)) {
+        let formatted = format_xml_document(&text_of(&result.text), formatter == "prettyXml");
+        result.text = units(&formatted.text);
+        if let Some(error) = formatted.error {
+            result.errors.push(format!("{file_path} {error}"));
+        }
+    }
+    Ok(result)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -394,9 +471,10 @@ pub fn edit_text_file(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) 
             None => selection(Vec::new(), pack_files),
         })));
     }
-    if rules.iter().any(|rule| rule.mode.as_deref() == Some("xml")) {
-        return failure("Edit Text File XML selector rules and formatters are not available in the Rust engine yet");
-    }
+    let formatter = match parsed.get("textFileFormatter") {
+        Some(value) if value.is_truthy() => value.to_js_string(),
+        _ => "none".to_string(),
+    };
     let rule_refs: Vec<&Rule> = rules.iter().collect();
     let unattended = !ctx.is_manual_run;
     let mut report = Report { counts: HashMap::new(), guard_skipped: HashSet::new(), warnings: Vec::new() };
@@ -416,7 +494,10 @@ pub fn edit_text_file(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) 
                 out.push(Arc::clone(entry));
                 continue;
             };
-            let result = apply_edits(&name, &text, &rule_refs);
+            let result = match apply_edits(&name, &text, &rule_refs, &formatter) {
+                Ok(result) => result,
+                Err(message) => return failure(message),
+            };
             report.record(&result);
             if result.text == text {
                 out.push(Arc::clone(entry));
@@ -445,7 +526,9 @@ pub fn edit_text_file(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) 
         }
     } else {
         source_files_of_result = pack_files.clone();
-        edit_pack_files(ctx, &parsed, &pack_files, &rule_refs, &mut report, &mut out);
+        if let Err(message) = edit_pack_files(ctx, &parsed, &pack_files, &rule_refs, &formatter, &mut report, &mut out) {
+            return failure(message);
+        }
     }
 
     for rule in &rules {
@@ -463,7 +546,7 @@ pub fn edit_text_file(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) 
 }
 
 /// The PackFiles route: which pack's copy of each targeted file wins, then edit that copy.
-fn edit_pack_files(ctx: &mut FlowContext, parsed: &Json, pack_files: &[Json], rules: &[&Rule], report: &mut Report, out: &mut Vec<Arc<TableEntry>>) {
+fn edit_pack_files(ctx: &mut FlowContext, parsed: &Json, pack_files: &[Json], rules: &[&Rule], formatter: &str, report: &mut Report, out: &mut Vec<Arc<TableEntry>>) -> Res<()> {
     let pack_rules: Vec<&Rule> = rules.iter().copied().filter(|rule| rule.target_match.as_deref() != Some("input")).collect();
     let ranks = pack_priority(ctx);
     let text_of_key = |file: &Json, key: &str| file.get(key).map(Json::to_js_string).unwrap_or_default();
@@ -579,7 +662,7 @@ fn edit_pack_files(ctx: &mut FlowContext, parsed: &Json, pack_files: &[Json], ru
                 report.skip_invalid_utf8(&name, rules);
                 continue;
             };
-            let result = apply_edits(&name, &text, rules);
+            let result = apply_edits(&name, &text, rules, formatter)?;
             report.record(&result);
             if result.text == text {
                 continue;
@@ -587,6 +670,7 @@ fn edit_pack_files(ctx: &mut FlowContext, parsed: &Json, pack_files: &[Json], ru
             out.push(raw_entry(&name, &index.name, &index.path, Arc::new(encode(&result.text, bom)), None));
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -599,7 +683,7 @@ mod tests {
 
     fn run(text: &str, rules: &[Rule]) -> EditResult {
         let refs: Vec<&Rule> = rules.iter().collect();
-        apply_edits("a.txt", &units(text), &refs)
+        apply_edits("a.txt", &units(text), &refs, "none").unwrap()
     }
 
     #[test]

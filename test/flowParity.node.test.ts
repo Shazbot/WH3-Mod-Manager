@@ -121,10 +121,15 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "tables-columns-groups",
   "tables-filter",
   "tables-lookups",
+  "text-files-lossy-and-overlap",
   "text-files-lossy-text",
   "text-files-lua-acceptance",
   "text-files-lua-and-text",
+  "text-files-xml-formatter-edges",
+  "text-files-xml-selectors",
+  "text-files-xml-serialization",
   "text-nodes",
+  "vanilla-index-narrowing-and-targets",
   "vanilla-index-text-targets",
 ];
 

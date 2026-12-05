@@ -1,0 +1,691 @@
+{
+  "description": "Edit Text File XML mode on hazards of the formatters (fast-xml-parser): numbers and booleans in text that are converted and printed back, CDATA turned into text, attributes without a value dropped, DOCTYPE and processing-instruction data dropped, entities, comments with dashes, tabs and CRLF, more than 100 nested elements, a document that is not valid XML, plus a selector that looks like markup and autoIndent on insert/replace fragments.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "pretty",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "pretty",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "pretty_numbers",
+                "targetMatch": "path",
+                "target": "fmt\\numbers.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_mixed",
+                "targetMatch": "path",
+                "target": "fmt\\mixed.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_tabs",
+                "targetMatch": "path",
+                "target": "fmt\\tabs.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_crlf",
+                "targetMatch": "path",
+                "target": "fmt\\crlf.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_deep",
+                "targetMatch": "path",
+                "target": "fmt\\deep.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_broken",
+                "targetMatch": "path",
+                "target": "fmt\\broken.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_doctype",
+                "targetMatch": "path",
+                "target": "fmt\\doctype.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "pretty_bad_doctype",
+                "targetMatch": "path",
+                "target": "fmt\\bad_doctype.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "prettyXml"
+          }
+        },
+        {
+          "id": "compact",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "compact",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "compact_numbers",
+                "targetMatch": "path",
+                "target": "fmt\\numbers.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_mixed",
+                "targetMatch": "path",
+                "target": "fmt\\mixed.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_tabs",
+                "targetMatch": "path",
+                "target": "fmt\\tabs.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_crlf",
+                "targetMatch": "path",
+                "target": "fmt\\crlf.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_deep",
+                "targetMatch": "path",
+                "target": "fmt\\deep.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_broken",
+                "targetMatch": "path",
+                "target": "fmt\\broken.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_doctype",
+                "targetMatch": "path",
+                "target": "fmt\\doctype.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              },
+              {
+                "id": "compact_bad_doctype",
+                "targetMatch": "path",
+                "target": "fmt\\bad_doctype.xml",
+                "mode": "xml",
+                "selector": "r",
+                "operation": "setAttribute",
+                "attributeName": "mark",
+                "value": "1",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "compactXml"
+          }
+        },
+        {
+          "id": "indent",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "indent",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "i1",
+                "targetMatch": "path",
+                "target": "ind\\insert.xml",
+                "mode": "xml",
+                "selector": "a",
+                "operation": "insertAfter",
+                "value": "<c><d>1.50</d></c>",
+                "required": true
+              },
+              {
+                "id": "i2",
+                "targetMatch": "path",
+                "target": "ind\\insert.xml",
+                "mode": "xml",
+                "selector": "b",
+                "operation": "insertBefore",
+                "value": "<e/>",
+                "required": true
+              },
+              {
+                "id": "i3",
+                "targetMatch": "path",
+                "target": "ind\\replace.xml",
+                "mode": "xml",
+                "selector": "a",
+                "operation": "replace",
+                "value": "\n<x>\n<y/></x>\n",
+                "required": true
+              },
+              {
+                "id": "i4",
+                "targetMatch": "path",
+                "target": "ind\\fragment_bad.xml",
+                "mode": "xml",
+                "selector": "a",
+                "operation": "insertAfter",
+                "value": "<x",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "autoIndent"
+          }
+        },
+        {
+          "id": "markup",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "markup",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "m1",
+                "targetMatch": "path",
+                "target": "mk\\markup.xml",
+                "mode": "xml",
+                "selector": "<c/>",
+                "operation": "setAttribute",
+                "attributeName": "q",
+                "value": "v",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "save_pretty",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_pretty",
+            "type": "savechanges",
+            "packName": "fmt_pretty",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_compact",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_compact",
+            "type": "savechanges",
+            "packName": "fmt_compact",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_indent",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_indent",
+            "type": "savechanges",
+            "packName": "fmt_indent",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_markup",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_markup",
+            "type": "savechanges",
+            "packName": "fmt_markup",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->pretty:",
+          "sourceId": "packs",
+          "targetId": "pretty"
+        },
+        {
+          "id": "packs:->compact:",
+          "sourceId": "packs",
+          "targetId": "compact"
+        },
+        {
+          "id": "packs:->indent:",
+          "sourceId": "packs",
+          "targetId": "indent"
+        },
+        {
+          "id": "packs:->markup:",
+          "sourceId": "packs",
+          "targetId": "markup"
+        },
+        {
+          "id": "pretty:->save_pretty:",
+          "sourceId": "pretty",
+          "targetId": "save_pretty"
+        },
+        {
+          "id": "compact:->save_compact:",
+          "sourceId": "compact",
+          "targetId": "save_compact"
+        },
+        {
+          "id": "indent:->save_indent:",
+          "sourceId": "indent",
+          "targetId": "save_indent"
+        },
+        {
+          "id": "markup:->save_markup:",
+          "sourceId": "markup",
+          "targetId": "save_markup"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ],
+  "engineText": []
+}

@@ -195,16 +195,34 @@ export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: s
 
 type GraphNodeLike = { type: string; data?: unknown };
 
-const hasXmlTextRule = (config: unknown): boolean => {
+/**
+ * A pseudo cheerio-select handles itself (`:first`, `:last`, `:eq`, `:nth`, `:gt`, `:lt`, `:even`, `:odd`), or a pseudo
+ * name written with an escape. Generous on purpose: it only decides that a flow stays on the TypeScript engine.
+ */
+const POSITIONAL_SELECTOR = /:(?:first|last|eq|nth|gt|lt|even|odd)(?![\w-])|:[\w-]*\\/i;
+
+const hasPositionalXmlRule = (config: unknown): boolean => {
   const rules = (config as { textFileRules?: unknown } | undefined | null)?.textFileRules;
-  return Array.isArray(rules) && rules.some((rule) => (rule as { mode?: unknown } | null)?.mode === "xml");
+  return (
+    Array.isArray(rules) &&
+    rules.some((rule) => {
+      const candidate = rule as { mode?: unknown; operation?: unknown; selector?: unknown } | null;
+      return (
+        candidate?.mode === "xml" &&
+        candidate.operation !== "insertBetween" &&
+        candidate.operation !== "regexReplace" &&
+        typeof candidate.selector === "string" &&
+        POSITIONAL_SELECTOR.test(candidate.selector)
+      );
+    })
+  );
 };
 
 /**
- * Edit Text File rules in the XML selector mode (and the formatters that go with them) are not ported yet (S7-4 step 3):
- * a node holding one counts as uncovered, so the flow stays on the TypeScript engine. Mirrors `uncovered_node_types`.
+ * Edit Text File rules in the XML selector mode with a positional pseudo are not ported (cheerio-select's filters): the
+ * node counts as uncovered, so the flow stays on the TypeScript engine. Mirrors `uncovered_node_types`.
  */
-const usesXmlTextRules = (node: GraphNodeLike): boolean => {
+const usesPositionalXmlSelectors = (node: GraphNodeLike): boolean => {
   const data = node.data as { textValue?: unknown } | undefined | null;
   let fromText: unknown;
   if (typeof data?.textValue === "string") {
@@ -214,7 +232,7 @@ const usesXmlTextRules = (node: GraphNodeLike): boolean => {
       fromText = undefined;
     }
   }
-  return hasXmlTextRule(data) || hasXmlTextRule(fromText);
+  return hasPositionalXmlRule(data) || hasPositionalXmlRule(fromText);
 };
 
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
@@ -223,7 +241,8 @@ export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<GraphNodeLike> 
     ...new Set(
       graph.nodes
         .filter(
-          (node) => !RUST_FLOW_NODE_TYPES.has(node.type) || (node.type === "edittextfile" && usesXmlTextRules(node)),
+          (node) =>
+            !RUST_FLOW_NODE_TYPES.has(node.type) || (node.type === "edittextfile" && usesPositionalXmlSelectors(node)),
         )
         .map((node) => node.type),
     ),
