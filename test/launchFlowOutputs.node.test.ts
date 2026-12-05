@@ -518,6 +518,49 @@ describe("launch handler wiring (source assertions: the real startGame handler m
   const handler = readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
   const lines = (pattern: RegExp) => [...handler.matchAll(pattern)].length;
 
+  it("routes Rust launch output, notices, and errors into the existing launch logic", () => {
+    const start = handler.indexOf("nativeFlows = await runLaunchFlows({");
+    const fallback = handler.indexOf("const flowExecutionSignatureHash = await buildFlowExecutionSignature", start);
+    const block = handler.slice(start, fallback);
+    expect(start).toBeGreaterThan(0);
+    expect(block).toContain("packPathSubstitutes,");
+    expect(block).toContain("createdFlowPacks = nativeFlows.createdFlowPacks;");
+    expect(block).toContain("replacedPackPaths.add(replacedPath)");
+    expect(block).toContain("runtimeNativePatchContributions.push(...nativeFlows.nativePatchContributions);");
+    expect(block).toContain("messages: nativeFlows.notices");
+    expect(block).toMatch(
+      /reportGameLaunchError\(nativeFlows\.launchError\);\s*await cleanStagingAfterFailedLaunch\(\);\s*return;/,
+    );
+    expect(block).toContain('nativeFlows.launchError.startsWith("Native Patch flow failed: ")');
+    expect(block).toContain("} else {");
+    expect(fallback).toBeLessThan(handler.indexOf("applyFlowReplacements(enabledModsToLoad", start));
+  });
+
+  it("invalidates the launch cache through the addon first and keeps the TypeScript cache as the addon-off path", () => {
+    const start = handler.indexOf("const invalidateCachedPackData");
+    const block = handler.slice(start, handler.indexOf("const invalidateAfterPackWrite", start));
+    expect(block).toContain('await invalidateLaunchCache(app.getPath("userData"), appData.currentGame)');
+    expect(block.indexOf("invalidateLaunchCache(")).toBeLessThan(block.indexOf("await loadFlowExecutionCache()"));
+    expect(block).toContain("delete flowCache.byGame[appData.currentGame];");
+    expect(block).toContain("await saveFlowExecutionCache();");
+  });
+
+  it("keeps the TypeScript launch flow section unchanged as the addon-off branch", () => {
+    const start = handler.indexOf("const flowExecutionSignatureHash = await buildFlowExecutionSignature");
+    const block = handler.slice(start, handler.indexOf("applyFlowReplacements(enabledModsToLoad", start));
+    for (const text of [
+      "Clearing files in whmm_flows directory",
+      'messages: ["Processing flows..."]',
+      "resetCounterTracking()",
+      "executeFlowsForPack(",
+      "finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices)",
+      "`Native Patch flow failed: ${nativePatchFlowError}`",
+      "storeFlowCacheEntry(",
+    ]) {
+      expect(block).toContain(text);
+    }
+  });
+
   it("decides cache reuse and storage with the stamp functions, not by file existence alone", () => {
     expect(handler).toContain("checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles)");
     expect(handler).toContain("storeFlowCacheEntry(");
@@ -530,7 +573,7 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     expect(hit).not.toContain("existsSync");
   });
 
-  it("uses version 15 and the tested cache check", () => {
+  it("uses version 16 in the fallback and the tested cache check", () => {
     expect(handler).toContain("const FLOW_EXECUTION_CACHE_VERSION = 16;");
     expect(handler).toContain("isCurrentFlowExecutionCache(parsed, FLOW_EXECUTION_CACHE_VERSION)");
   });

@@ -4593,6 +4593,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     // The cache is lazy-loaded. Load it before invalidating so a persisted entry cannot survive a
     // save merely because this process has not needed the cache yet.
+    const { invalidateLaunchCache } = await import("./utility/flowsNative");
+    if (await invalidateLaunchCache(app.getPath("userData"), appData.currentGame)) {
+      flowExecutionCache = null;
+      return;
+    }
     const flowCache = await loadFlowExecutionCache();
     if (flowCache.byGame[appData.currentGame]) {
       delete flowCache.byGame[appData.currentGame];
@@ -10968,213 +10973,269 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         console.log("userFlowOptions:", startGameOptions.userFlowOptions);
         const whmmFlowsPath = nodePath.join(gamePath as string, "whmm_flows");
-        const flowExecutionSignatureHash = await buildFlowExecutionSignature(sortedMods, startGameOptions, dataFolder);
-        let shouldExecuteFlows = true;
-        let enabledModsWithFlows: Mod[] = [];
         let createdFlowPacks: string[] = [];
-        let flowExecutionHadErrors = false;
         const runtimeNativePatchContributions: NativePatchFlowRuntimeContribution[] = [];
-        if (flowExecutionSignatureHash) {
-          const flowCache = await loadFlowExecutionCache();
-          const cachedEntry = flowCache.byGame[appData.currentGame];
-          if (
-            cachedEntry &&
-            cachedEntry.signatureHash === flowExecutionSignatureHash &&
-            !cachedEntry.hasRuntimeNativePatchContributions
-          ) {
-            if (cachedEntry.modsWithFlows.length === 0) {
-              shouldExecuteFlows = false;
-              console.log("Flow execution cache hit: no flow mods found in previous launch.");
+        const { runLaunchFlows } = await import("./utility/flowsNative");
+        let nativeFlows;
+        try {
+          nativeFlows = await runLaunchFlows({
+            mods: sortedMods,
+            gamePath,
+            dataFolder,
+            userDataPath: app.getPath("userData"),
+            appVersion: app.getVersion(),
+            legacyVanillaNames: gameToVanillaPacksData[appData.currentGame].map((pack) => pack.name),
+            userFlowOptions: startGameOptions.userFlowOptions,
+            packDataOverwrites: startGameOptions.packDataOverwrites,
+            packPathSubstitutes,
+            onProgress: ({ message, modName, completed, total }) => {
+              if (message) {
+                mainWindow?.webContents.send("addToast", {
+                  type: "info",
+                  messages: [message],
+                  startTime: Date.now(),
+                } as Toast);
+              }
+              if (modName) console.log(`Executing flows for pack: ${modName} (${completed + 1}/${total})`);
+            },
+          });
+        } catch (error) {
+          reportGameLaunchError(error instanceof Error ? error.message : String(error), error);
+          await cleanStagingAfterFailedLaunch();
+          return;
+        }
+        if (nativeFlows) {
+          if (nativeFlows.launchError) {
+            if (nativeFlows.launchError.startsWith("Native Patch flow failed: ")) {
+              isPreparingNativePatches = true;
+              throw new Error(nativeFlows.launchError);
+            }
+            reportGameLaunchError(nativeFlows.launchError);
+            await cleanStagingAfterFailedLaunch();
+            return;
+          }
+          createdFlowPacks = nativeFlows.createdFlowPacks;
+          for (const replacedPath of nativeFlows.replacedPackPaths) replacedPackPaths.add(replacedPath);
+          runtimeNativePatchContributions.push(...nativeFlows.nativePatchContributions);
+          if (nativeFlows.notices.length > 0) {
+            console.warn("Flow launch notices:", nativeFlows.notices);
+            mainWindow?.webContents.send("addToast", {
+              type: "warning",
+              messages: nativeFlows.notices,
+              startTime: Date.now(),
+            } as Toast);
+          }
+        } else {
+          const flowExecutionSignatureHash = await buildFlowExecutionSignature(
+            sortedMods,
+            startGameOptions,
+            dataFolder,
+          );
+          let shouldExecuteFlows = true;
+          let enabledModsWithFlows: Mod[] = [];
+          let flowExecutionHadErrors = false;
+          if (flowExecutionSignatureHash) {
+            const flowCache = await loadFlowExecutionCache();
+            const cachedEntry = flowCache.byGame[appData.currentGame];
+            if (
+              cachedEntry &&
+              cachedEntry.signatureHash === flowExecutionSignatureHash &&
+              !cachedEntry.hasRuntimeNativePatchContributions
+            ) {
+              if (cachedEntry.modsWithFlows.length === 0) {
+                shouldExecuteFlows = false;
+                console.log("Flow execution cache hit: no flow mods found in previous launch.");
+              } else {
+                if (!fsExtra.existsSync(whmmFlowsPath)) {
+                  fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
+                }
+                const cachedOutputs = checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles);
+                if (cachedOutputs.reusable) {
+                  shouldExecuteFlows = false;
+                  createdFlowPacks = cachedOutputs.packPaths;
+                  enabledModsWithFlows = sortedMods.filter((mod) =>
+                    cachedEntry.modsWithFlows.some((cachedMod) => cachedMod.path === mod.path),
+                  );
+                  for (const replacedPath of cachedEntry.replacedPackPaths ?? []) {
+                    replacedPackPaths.add(replacedPath);
+                  }
+                  mainWindow?.webContents.send("addToast", {
+                    type: "info",
+                    messages: ["Using cached flow output..."],
+                    startTime: Date.now(),
+                  } as Toast);
+                  console.log(
+                    `Flow execution cache hit: reusing ${createdFlowPacks.length} cached flow pack(s).`,
+                    createdFlowPacks,
+                  );
+                } else {
+                  console.log(
+                    `Flow execution cache miss: cached flow pack(s) ${cachedOutputs.reason}:`,
+                    cachedOutputs.fileNames,
+                  );
+                }
+              }
             } else {
+              console.log(
+                "Flow execution cache miss: signature changed, runtime contributions need rebuilding, or no prior entry.",
+              );
+            }
+          } else {
+            console.log("Flow execution cache unavailable: failed to build signature, executing flows normally.");
+          }
+          if (shouldExecuteFlows) {
+            // Only packs that ship flows need reading; the cached header scan says which ones do.
+            // This covers every pack userFlowOptions can name, since those are enabled mods too.
+            const packPathsToRead = sortedMods
+              .map((mod) => mod.path)
+              .filter((packPath) => {
+                const pack = appData.packsData.find((packData) => packData.path == packPath);
+                return !pack || pack.packedFiles.length == 0;
+              });
+            await forEachWithConcurrency(packPathsToRead, 4, async (packPath) => {
+              let mayHaveFlows = true;
+              try {
+                mayHaveFlows = (await readPackHeaderCached(packPath)).hasFlows !== false;
+              } catch {
+                // fall back to a full read
+              }
+              if (mayHaveFlows) await readModsByPath([packPath], { readFlows: true, skipParsingTables: true });
+            });
+            void savePackHeaderCache();
+            // Execute flows for enabled mods
+            enabledModsWithFlows = sortedMods.filter((iterMod) => {
+              const pack = appData.packsData.find((packData) => packData.path == iterMod.path);
+              return !!pack?.packedFiles.some((file) => isPackedFlowName(file.name));
+            });
+            if (enabledModsWithFlows.length > 0) {
+              console.log(`Found ${enabledModsWithFlows.length} mods with flows to execute`);
+              // Clear whmm_flows directory
+              try {
+                if (fsExtra.existsSync(whmmFlowsPath)) {
+                  console.log(`Clearing files in whmm_flows directory: ${whmmFlowsPath}`);
+                  const entries = fsExtra.readdirSync(whmmFlowsPath);
+                  for (const entry of entries) {
+                    fsExtra.removeSync(nodePath.join(whmmFlowsPath, entry));
+                  }
+                  console.log("Successfully cleared whmm_flows contents");
+                }
+              } catch (error) {
+                console.log(`Error clearing whmm_flows: ${error instanceof Error ? error.message : "Unknown error"}`);
+              }
+              // Create whmm_flows directory
               if (!fsExtra.existsSync(whmmFlowsPath)) {
                 fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
               }
-              const cachedOutputs = checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles);
-              if (cachedOutputs.reusable) {
-                shouldExecuteFlows = false;
-                createdFlowPacks = cachedOutputs.packPaths;
-                enabledModsWithFlows = sortedMods.filter((mod) =>
-                  cachedEntry.modsWithFlows.some((cachedMod) => cachedMod.path === mod.path),
-                );
-                for (const replacedPath of cachedEntry.replacedPackPaths ?? []) {
-                  replacedPackPaths.add(replacedPath);
-                }
-                mainWindow?.webContents.send("addToast", {
-                  type: "info",
-                  messages: ["Using cached flow output..."],
-                  startTime: Date.now(),
-                } as Toast);
-                console.log(
-                  `Flow execution cache hit: reusing ${createdFlowPacks.length} cached flow pack(s).`,
-                  createdFlowPacks,
-                );
-              } else {
-                console.log(
-                  `Flow execution cache miss: cached flow pack(s) ${cachedOutputs.reason}:`,
-                  cachedOutputs.fileNames,
-                );
-              }
-            }
-          } else {
-            console.log(
-              "Flow execution cache miss: signature changed, runtime contributions need rebuilding, or no prior entry.",
-            );
-          }
-        } else {
-          console.log("Flow execution cache unavailable: failed to build signature, executing flows normally.");
-        }
-        if (shouldExecuteFlows) {
-          // Only packs that ship flows need reading; the cached header scan says which ones do.
-          // This covers every pack userFlowOptions can name, since those are enabled mods too.
-          const packPathsToRead = sortedMods
-            .map((mod) => mod.path)
-            .filter((packPath) => {
-              const pack = appData.packsData.find((packData) => packData.path == packPath);
-              return !pack || pack.packedFiles.length == 0;
-            });
-          await forEachWithConcurrency(packPathsToRead, 4, async (packPath) => {
-            let mayHaveFlows = true;
-            try {
-              mayHaveFlows = (await readPackHeaderCached(packPath)).hasFlows !== false;
-            } catch {
-              // fall back to a full read
-            }
-            if (mayHaveFlows) await readModsByPath([packPath], { readFlows: true, skipParsingTables: true });
-          });
-          void savePackHeaderCache();
-          // Execute flows for enabled mods
-          enabledModsWithFlows = sortedMods.filter((iterMod) => {
-            const pack = appData.packsData.find((packData) => packData.path == iterMod.path);
-            return !!pack?.packedFiles.some((file) => isPackedFlowName(file.name));
-          });
-          if (enabledModsWithFlows.length > 0) {
-            console.log(`Found ${enabledModsWithFlows.length} mods with flows to execute`);
-            // Clear whmm_flows directory
-            try {
-              if (fsExtra.existsSync(whmmFlowsPath)) {
-                console.log(`Clearing files in whmm_flows directory: ${whmmFlowsPath}`);
-                const entries = fsExtra.readdirSync(whmmFlowsPath);
-                for (const entry of entries) {
-                  fsExtra.removeSync(nodePath.join(whmmFlowsPath, entry));
-                }
-                console.log("Successfully cleared whmm_flows contents");
-              }
-            } catch (error) {
-              console.log(`Error clearing whmm_flows: ${error instanceof Error ? error.message : "Unknown error"}`);
-            }
-            // Create whmm_flows directory
-            if (!fsExtra.existsSync(whmmFlowsPath)) {
-              fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
-            }
-            // Get the overwrite directory path if it exists
-            const mergedDirPath = nodePath.join(
-              appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
-              "/whmm_overwrites/",
-            );
-            mainWindow?.webContents.send("addToast", {
-              type: "info",
-              messages: ["Processing flows..."],
-              startTime: Date.now(),
-            } as Toast);
-            // Reset counter tracking once at the start of game launch
-            // This ensures counters are maintained across all flows in all packs
-            const { resetCounterTracking } = await import("./nodeExecutor");
-            resetCounterTracking();
-            console.log("Reset counter tracking for game launch - counters will be maintained across all flows");
-            const allFlowOutcomes: FlowOutcome[] = [];
-            const flowRefusalNotices: string[] = [];
-            for (const pack of enabledModsWithFlows) {
-              // Check if this pack has overwrites - if so, use the overwritten pack
-              const hasOverwrites = enabledModsWithOverwrites.some(
-                (overwritePack) => overwritePack.path === pack.path && !modsWithoutOverwritePack.has(pack.path),
+              // Get the overwrite directory path if it exists
+              const mergedDirPath = nodePath.join(
+                appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
+                "/whmm_overwrites/",
               );
-              const packPathToUse = hasOverwrites ? nodePath.join(mergedDirPath, pack.name) : pack.path;
-              const sourcePackForFlowExecution = hasOverwrites
-                ? undefined
-                : appData.packsData.find((packData) => packData.path === pack.path);
-              console.log(
-                `Executing flows for pack: ${pack.name} (using ${hasOverwrites ? "overwritten" : "original"} pack)`,
-              );
-              const {
-                createdPackPaths,
-                hadErrors,
-                nativePatchFlowError,
-                nativePatchContributions,
-                flowOutcomes,
-                notices: refusalNotices,
-              } = await executeFlowsForPack(
-                packPathToUse,
-                "", // No target path needed
-                startGameOptions.userFlowOptions,
-                pack.name,
-                sourcePackForFlowExecution,
-                packPathSubstitutes,
-              );
-              createdFlowPacks.push(...createdPackPaths);
-              runtimeNativePatchContributions.push(...nativePatchContributions);
-              allFlowOutcomes.push(...flowOutcomes);
-              flowRefusalNotices.push(...refusalNotices);
-              flowExecutionHadErrors = flowExecutionHadErrors || hadErrors;
-              if (nativePatchFlowError) {
-                isPreparingNativePatches = true;
-                throw new Error(`Native Patch flow failed: ${nativePatchFlowError}`);
-              }
-            }
-            // Which outputs may load and which originals are dropped is decided across ALL flows and mods:
-            // a failed flow (e.g. a save refused for partial data) withholds the replacements it may have made incomplete.
-            const flowOutputs = finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices);
-            if (flowOutputs.error) {
-              // A withheld output could not be moved out of whmm_flows and flow packs load, so the game
-              // could pick the incomplete file up: stop before the cache, the mod list or anything else.
-              reportGameLaunchError(flowOutputs.error);
-              await cleanStagingAfterFailedLaunch();
-              return;
-            }
-            createdFlowPacks = flowOutputs.createdFlowPacks;
-            for (const replacedPath of flowOutputs.replacedPackPaths) replacedPackPaths.add(replacedPath);
-            if (flowOutputs.notices.length > 0) {
-              console.warn("Flow launch notices:", flowOutputs.notices);
-              // A warning only: the launch goes on, so this is not a launch error.
               mainWindow?.webContents.send("addToast", {
-                type: "warning",
-                messages: flowOutputs.notices,
+                type: "info",
+                messages: ["Processing flows..."],
                 startTime: Date.now(),
               } as Toast);
+              // Reset counter tracking once at the start of game launch
+              // This ensures counters are maintained across all flows in all packs
+              const { resetCounterTracking } = await import("./nodeExecutor");
+              resetCounterTracking();
+              console.log("Reset counter tracking for game launch - counters will be maintained across all flows");
+              const allFlowOutcomes: FlowOutcome[] = [];
+              const flowRefusalNotices: string[] = [];
+              for (const pack of enabledModsWithFlows) {
+                // Check if this pack has overwrites - if so, use the overwritten pack
+                const hasOverwrites = enabledModsWithOverwrites.some(
+                  (overwritePack) => overwritePack.path === pack.path && !modsWithoutOverwritePack.has(pack.path),
+                );
+                const packPathToUse = hasOverwrites ? nodePath.join(mergedDirPath, pack.name) : pack.path;
+                const sourcePackForFlowExecution = hasOverwrites
+                  ? undefined
+                  : appData.packsData.find((packData) => packData.path === pack.path);
+                console.log(
+                  `Executing flows for pack: ${pack.name} (using ${hasOverwrites ? "overwritten" : "original"} pack)`,
+                );
+                const {
+                  createdPackPaths,
+                  hadErrors,
+                  nativePatchFlowError,
+                  nativePatchContributions,
+                  flowOutcomes,
+                  notices: refusalNotices,
+                } = await executeFlowsForPack(
+                  packPathToUse,
+                  "", // No target path needed
+                  startGameOptions.userFlowOptions,
+                  pack.name,
+                  sourcePackForFlowExecution,
+                  packPathSubstitutes,
+                );
+                createdFlowPacks.push(...createdPackPaths);
+                runtimeNativePatchContributions.push(...nativePatchContributions);
+                allFlowOutcomes.push(...flowOutcomes);
+                flowRefusalNotices.push(...refusalNotices);
+                flowExecutionHadErrors = flowExecutionHadErrors || hadErrors;
+                if (nativePatchFlowError) {
+                  isPreparingNativePatches = true;
+                  throw new Error(`Native Patch flow failed: ${nativePatchFlowError}`);
+                }
+              }
+              // Which outputs may load and which originals are dropped is decided across ALL flows and mods:
+              // a failed flow (e.g. a save refused for partial data) withholds the replacements it may have made incomplete.
+              const flowOutputs = finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices);
+              if (flowOutputs.error) {
+                // A withheld output could not be moved out of whmm_flows and flow packs load, so the game
+                // could pick the incomplete file up: stop before the cache, the mod list or anything else.
+                reportGameLaunchError(flowOutputs.error);
+                await cleanStagingAfterFailedLaunch();
+                return;
+              }
+              createdFlowPacks = flowOutputs.createdFlowPacks;
+              for (const replacedPath of flowOutputs.replacedPackPaths) replacedPackPaths.add(replacedPath);
+              if (flowOutputs.notices.length > 0) {
+                console.warn("Flow launch notices:", flowOutputs.notices);
+                // A warning only: the launch goes on, so this is not a launch error.
+                mainWindow?.webContents.send("addToast", {
+                  type: "warning",
+                  messages: flowOutputs.notices,
+                  startTime: Date.now(),
+                } as Toast);
+              }
+              console.log(`Created ${createdFlowPacks.length} pack(s) from flows:`, createdFlowPacks);
             }
-            console.log(`Created ${createdFlowPacks.length} pack(s) from flows:`, createdFlowPacks);
-          }
-          if (flowExecutionSignatureHash) {
-            const flowCache = await loadFlowExecutionCache();
-            if (enabledModsWithFlows.length === 0) {
-              flowCache.byGame[appData.currentGame] = {
-                signatureHash: flowExecutionSignatureHash,
-                createdAt: Date.now(),
-                modsWithFlows: [],
-                createdFlowPackFiles: [],
-              };
-              await saveFlowExecutionCache();
-            } else if (!flowExecutionHadErrors) {
-              // Stamped after every flow write and move; if that fails the old entry goes too.
-              const stored = storeFlowCacheEntry(
-                flowCache.byGame,
-                appData.currentGame,
-                {
+            if (flowExecutionSignatureHash) {
+              const flowCache = await loadFlowExecutionCache();
+              if (enabledModsWithFlows.length === 0) {
+                flowCache.byGame[appData.currentGame] = {
                   signatureHash: flowExecutionSignatureHash,
                   createdAt: Date.now(),
-                  modsWithFlows: enabledModsWithFlows.map((mod) => ({
-                    path: mod.path,
-                    name: mod.name,
-                  })),
-                  replacedPackPaths: [...replacedPackPaths],
-                  hasRuntimeNativePatchContributions: runtimeNativePatchContributions.length > 0,
-                },
-                whmmFlowsPath,
-                createdFlowPacks,
-              );
-              if (!stored) console.log("Flow execution cache entry removed: a flow output could not be stamped.");
-              await saveFlowExecutionCache();
-            } else {
-              console.log("Skipping flow execution cache update because at least one flow failed.");
+                  modsWithFlows: [],
+                  createdFlowPackFiles: [],
+                };
+                await saveFlowExecutionCache();
+              } else if (!flowExecutionHadErrors) {
+                // Stamped after every flow write and move; if that fails the old entry goes too.
+                const stored = storeFlowCacheEntry(
+                  flowCache.byGame,
+                  appData.currentGame,
+                  {
+                    signatureHash: flowExecutionSignatureHash,
+                    createdAt: Date.now(),
+                    modsWithFlows: enabledModsWithFlows.map((mod) => ({
+                      path: mod.path,
+                      name: mod.name,
+                    })),
+                    replacedPackPaths: [...replacedPackPaths],
+                    hasRuntimeNativePatchContributions: runtimeNativePatchContributions.length > 0,
+                  },
+                  whmmFlowsPath,
+                  createdFlowPacks,
+                );
+                if (!stored) console.log("Flow execution cache entry removed: a flow output could not be stamped.");
+                await saveFlowExecutionCache();
+              } else {
+                console.log("Skipping flow execution cache update because at least one flow failed.");
+              }
             }
           }
         }

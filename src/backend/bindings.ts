@@ -1315,6 +1315,11 @@ export type FlowsInspectOnnxPackArgs = {
 
 export type FlowsInspectOnnxPackResult = unknown;
 
+export type FlowsInvalidateLaunchCacheArgs = {
+	userDataPath: string,
+	game: string,
+};
+
 export type FlowsLaunchProgress = {
 	requestId: string | null,
 	modName: string | null,
@@ -3527,6 +3532,7 @@ export const COMMAND_NAMES = [
   "flows_covered_node_types",
   "flows_execute_graph",
   "flows_inspect_onnx_pack",
+  "flows_invalidate_launch_cache",
   "flows_onnx_probe",
   "flows_run_launch",
   "game_log_count_errors",
@@ -3645,6 +3651,7 @@ export interface Commands {
   flowsCoveredNodeTypes(args: FlowsCoveredNodeTypesArgs, requestId?: string): Promise<FlowsCoveredNodeTypes>;
   flowsExecuteGraph(args: FlowsExecuteGraphArgs, requestId?: string): Promise<FlowsExecuteGraphResult>;
   flowsInspectOnnxPack(args: FlowsInspectOnnxPackArgs, requestId?: string): Promise<FlowsInspectOnnxPackResult>;
+  flowsInvalidateLaunchCache(args: FlowsInvalidateLaunchCacheArgs, requestId?: string): Promise<boolean>;
   flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
   flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
@@ -3786,6 +3793,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("flows_execute_graph", JSON.stringify(args), requestId)) as FlowsExecuteGraphResult,
   flowsInspectOnnxPack: async (args, requestId) =>
     JSON.parse(await transport("flows_inspect_onnx_pack", JSON.stringify(args), requestId)) as FlowsInspectOnnxPackResult,
+  flowsInvalidateLaunchCache: async (args, requestId) =>
+    JSON.parse(await transport("flows_invalidate_launch_cache", JSON.stringify(args), requestId)) as boolean,
   flowsOnnxProbe: async (args, requestId) =>
     JSON.parse(await transport("flows_onnx_probe", JSON.stringify(args), requestId)) as FlowsOnnxProbeResult,
   flowsRunLaunch: async (args, requestId) =>

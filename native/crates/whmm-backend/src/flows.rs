@@ -373,8 +373,28 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
     }
 }
 
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowsInvalidateLaunchCacheArgs {
+    pub user_data_path: String,
+    pub game: String,
+}
+
+/// Drops one game's cached flow outputs from the stored cache index.
+#[specta::specta]
+pub async fn flows_invalidate_launch_cache(ctx: CommandContext, args: FlowsInvalidateLaunchCacheArgs) -> Result<bool, CommandError> {
+    let path = std::path::PathBuf::from(args.user_data_path);
+    if !path.is_absolute() {
+        return Err(CommandError::invalid_args("Expected an absolute user data directory"));
+    }
+    ctx.backend()
+        .spawn_cpu(move || whmm_flows::launch::invalidate_launch_cache(&path, &args.game))
+        .await?
+        .map_err(|message| CommandError::new("FLOW_CACHE_INVALIDATION", message))
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack, flows_run_launch]
+    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack, flows_run_launch, flows_invalidate_launch_cache]
 }
 
 #[cfg(test)]
@@ -394,7 +414,7 @@ mod tests {
     #[test]
     fn commands_are_registered() {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
-        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack", "flows_run_launch"]);
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack", "flows_run_launch", "flows_invalidate_launch_cache"]);
     }
 
     #[tokio::test]

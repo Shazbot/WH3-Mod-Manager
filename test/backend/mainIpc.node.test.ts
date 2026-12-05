@@ -38,6 +38,7 @@ const names = new Set([
   "flows_covered_node_types",
   "flows_inspect_onnx_pack",
   "flows_run_launch",
+  "flows_invalidate_launch_cache",
 ]);
 const target = { command: vi.fn(async () => "{}") };
 const code = async (p: Promise<unknown>) => JSON.parse(((await p.catch((e: Error) => e)) as Error).message).code;

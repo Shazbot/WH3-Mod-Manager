@@ -55,6 +55,8 @@ pub struct LaunchResult {
     pub mod_list: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache: Option<CacheReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vanilla_db_cache_corrupt_reason: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -648,6 +650,13 @@ fn clear(path: &str, faults: &LaunchTestFailures) -> Result<(), String> {
 /// Keep launch output writes and the read-modify-write of the shared cache in one sequence.
 static LAUNCH_LOCK: Mutex<()> = Mutex::new(());
 
+pub fn invalidate_launch_cache(user_data: &Path, game: &str) -> Result<bool, String> {
+    let _launch_guard = LAUNCH_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    crate::launch_cache::invalidate(user_data, game)
+}
+
 fn mod_list(mods: &[ModRef], directory: &str, outputs: Option<&FinalOutputs>) -> String {
     let mut lines = mods
         .iter()
@@ -752,6 +761,7 @@ pub fn run_launch(
                 .map(|error| format!("Native Patch flow failed: {error}"));
             launch.per_mod.push(outcome);
             if launch.launch_error.is_some() {
+                launch.vanilla_db_cache_corrupt_reason = ctx.vanilla_db_cache_corrupt;
                 return Ok((launch, Vec::new()));
             }
         }
@@ -786,5 +796,6 @@ pub fn run_launch(
         .iter_mut()
         .flat_map(|item| std::mem::take(&mut item.contributions))
         .collect();
+    launch.vanilla_db_cache_corrupt_reason = ctx.vanilla_db_cache_corrupt;
     Ok((launch, contributions))
 }

@@ -3,9 +3,10 @@
 // TypeScript. Tests replace `flowsNative.commands`.
 import { randomUUID } from "node:crypto";
 import appData from "../appData";
-import { createMainCommands } from "../backend/main";
+import { createMainCommands, subscribeBackendEvents } from "../backend/main";
 import type { Commands } from "../backend/client";
-import type { FlowsExecuteGraphArgs } from "../backend/bindings";
+import type { FlowsExecuteGraphArgs, FlowsLaunchProgress } from "../backend/bindings";
+import type { NativePatchFlowRuntimeContribution } from "../nativePatches/flowTemplate";
 import { getNativeBinding } from "../native/loader";
 import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
@@ -15,10 +16,18 @@ import {
   getDBFieldsReferencedByForGame,
   getReferencesForGame,
   getSchemaForGame,
+  getSchemaFilePath,
 } from "../schema";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
-export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes" | "flowsInspectOnnxPack">;
+export type FlowsCommands = Pick<
+  Commands,
+  | "flowsExecuteGraph"
+  | "flowsCoveredNodeTypes"
+  | "flowsInspectOnnxPack"
+  | "flowsRunLaunch"
+  | "flowsInvalidateLaunchCache"
+>;
 
 /** The cache files the Rust engine reads, as TS ensured them (`undefined`: none, Rust reads the packs). */
 export interface DeepCloneReferences {
@@ -51,6 +60,8 @@ export interface VanillaCaches {
  */
 export const flowsNative: {
   commands: () => FlowsCommands | undefined;
+  subscribeEvents: typeof subscribeBackendEvents;
+  launchSchema: typeof getSchemaForGame;
   ensureVanillaCaches: () => Promise<VanillaCaches>;
   defaultTableVersions: () => Promise<Record<string, number> | undefined>;
   deepCloneReferences: () => Promise<DeepCloneReferences>;
@@ -60,6 +71,8 @@ export const flowsNative: {
   onnxRuntimePath: () => string | undefined;
 } = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+  subscribeEvents: subscribeBackendEvents,
+  launchSchema: getSchemaForGame,
   onnxRuntimePath: () => resolveOnnxRuntimeLibrary(__dirname),
   ensureVanillaCaches: async () => {
     const dbCache = await import("../vanillaDbCache/store");
@@ -367,4 +380,153 @@ export async function inspectOnnxPackNatively(request: Parameters<OnnxInspector>
     if (input.defaultBinding?.reason === "Set this input explicitly") input.options?.sort(byLabel);
   }
   return result;
+}
+
+type LaunchMod = { name: string; path: string; loadOrder?: number };
+
+export interface RunLaunchFlowsRequest {
+  mods: ReadonlyArray<LaunchMod>;
+  gamePath: string;
+  dataFolder: string;
+  userDataPath: string;
+  appVersion: string;
+  legacyVanillaNames: string[];
+  userFlowOptions: StartGameOptions["userFlowOptions"];
+  packDataOverwrites: StartGameOptions["packDataOverwrites"];
+  packPathSubstitutes: ReadonlyMap<string, string>;
+  onProgress: (progress: FlowsLaunchProgress) => void;
+}
+
+interface NativeLaunchResult {
+  modsWithFlows: string[];
+  perMod: Array<{ mod: string; pathUsed: string; hadErrors: boolean }>;
+  launchError?: string;
+  finalize?: Pick<LaunchFlowsResult, "createdFlowPacks" | "replacedPackPaths" | "notices">;
+  cache?: { action: string; error?: string };
+  vanillaDbCacheCorruptReason?: string;
+}
+
+export interface LaunchFlowsResult {
+  createdFlowPacks: string[];
+  replacedPackPaths: string[];
+  notices: string[];
+  launchError?: string;
+  nativePatchContributions: NativePatchFlowRuntimeContribution[];
+}
+
+export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<LaunchFlowsResult | undefined> {
+  const commands = flowsNative.commands();
+  if (!commands) return undefined;
+  const game = appData.currentGame;
+  const mods = request.mods.map(({ name, path }) => ({ name, path }));
+  const packRefs = (items: ReadonlyArray<LaunchMod>) => items.map(({ name, path }) => ({ name, path }));
+  const environment: FlowsExecuteGraphArgs = {
+    context: "launch",
+    gamePath: request.gamePath,
+    dataFolder: request.dataFolder,
+    modsFolder: appData.gamesToGameFolderPaths[game]?.contentFolder ?? "",
+    appData: {
+      currentGame: game,
+      enabledMods: packRefs(appData.enabledMods),
+      allMods: packRefs(appData.allMods.filter((mod) => !mod.isDeleted && !!mod.path)),
+      allVanillaPackNames: [...appData.allVanillaPackNames],
+      moddersPrefix: appData.moddersPrefix,
+    },
+    modLoadOrder: modLoadOrderPaths(appData.enabledMods),
+    nativePatchPacks: nativePatchPacks(),
+    onnxRuntimePath: flowsNative.onnxRuntimePath(),
+    utcOffsetMinutes: -new Date().getTimezoneOffset(),
+    runs: [],
+  };
+  const optional = async <T>(description: string, prepare: Promise<T>): Promise<T | undefined> => {
+    try {
+      return await prepare;
+    } catch (error) {
+      console.warn(`Could not prepare ${description} for launch flows:`, error);
+      return undefined;
+    }
+  };
+  const [schemas, defaultTableVersions, caches, deepCloneReferences] = await Promise.all([
+    flowsNative.launchSchema(game),
+    optional("default table versions", flowsNative.defaultTableVersions()),
+    optional("vanilla caches", flowsNative.ensureVanillaCaches()),
+    optional("Deep Clone references", flowsNative.deepCloneReferences()),
+  ]);
+  if (appData.currentGame !== game) throw new Error("The game changed while preparing launch flows.");
+  const requestId = randomUUID();
+  const announced = new Set<string>();
+  const onProgress = (progress: FlowsLaunchProgress) => {
+    if (progress.message) {
+      if (announced.has(progress.message)) return;
+      announced.add(progress.message);
+    }
+    request.onProgress(progress);
+  };
+  const unsubscribe = flowsNative.subscribeEvents((name, payload) => {
+    if (name !== "flows_launch_progress") return;
+    const progress = JSON.parse(payload) as FlowsLaunchProgress;
+    if (progress.requestId === requestId) onProgress(progress);
+  });
+  let response;
+  try {
+    response = await commands.flowsRunLaunch(
+      {
+        environment: {
+          ...environment,
+          schemas,
+          defaultTableVersions,
+          vanillaDbCachePath: caches?.dbCachePath,
+          vanillaPackIndexPath: caches?.packIndexPath,
+          deepCloneReferences,
+        },
+        mods,
+        launch: {
+          userFlowOptions: request.userFlowOptions ?? {},
+          packPathSubstitutes: Object.fromEntries(request.packPathSubstitutes),
+          cache: {
+            userDataPath: request.userDataPath,
+            appVersion: request.appVersion,
+            schemaPath: getSchemaFilePath(game),
+            legacyVanillaNames: request.legacyVanillaNames,
+            loadOrders: Object.fromEntries(
+              request.mods.flatMap((mod) => (mod.loadOrder == null ? [] : [[mod.path, mod.loadOrder]])),
+            ),
+            packDataOverwrites: request.packDataOverwrites ?? {},
+          },
+        },
+      },
+      requestId,
+    );
+  } finally {
+    unsubscribe();
+  }
+  const launch = response.launch as NativeLaunchResult;
+  const message =
+    launch.cache?.action === "hit" && launch.modsWithFlows.length > 0
+      ? "Using cached flow output..."
+      : launch.perMod.length > 0
+        ? "Processing flows..."
+        : undefined;
+  if (message) onProgress({ requestId, modName: null, message, completed: 0, total: launch.modsWithFlows.length });
+  if (launch.cache?.error) console.warn("Failed to save flow execution cache:", launch.cache.error);
+  if (launch.vanillaDbCacheCorruptReason) await flowsNative.discardCorruptCache(launch.vanillaDbCacheCorruptReason);
+
+  const nativePatchContributions = response.nativePatchContributions as Array<
+    Omit<NativePatchFlowRuntimeContribution, "bytes"> & { bytes: number[] }
+  >;
+  return {
+    createdFlowPacks: launch.finalize?.createdFlowPacks ?? [],
+    replacedPackPaths: launch.finalize?.replacedPackPaths ?? [],
+    notices: launch.finalize?.notices ?? [],
+    launchError: launch.launchError,
+    nativePatchContributions: nativePatchContributions.map((item) => ({ ...item, bytes: Buffer.from(item.bytes) })),
+  };
+}
+
+/** Drops one game's launch cache entry through the addon. False when the addon is off: the caller's TypeScript cache handles it. */
+export async function invalidateLaunchCache(userDataPath: string, game: string): Promise<boolean> {
+  const commands = flowsNative.commands();
+  if (!commands) return false;
+  await commands.flowsInvalidateLaunchCache({ userDataPath, game });
+  return true;
 }

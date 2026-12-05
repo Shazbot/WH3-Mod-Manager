@@ -14,6 +14,9 @@ import {
   canRunFlowNatively,
   executeManualGraphNatively,
   flowsNative,
+  invalidateLaunchCache,
+  runLaunchFlows,
+  type RunLaunchFlowsRequest,
   toManualGraphResult,
   uncoveredNodeTypes,
   type FlowsCommands,
@@ -31,6 +34,8 @@ const graph = (...types: string[]): ManualGraphRequest => ({
 const fakeCommands = (flowsExecuteGraph: FlowsCommands["flowsExecuteGraph"]): FlowsCommands => ({
   flowsExecuteGraph,
   flowsInspectOnnxPack: async () => ({ success: true }),
+  flowsRunLaunch: async () => ({ engine: "rust", launch: {}, nativePatchContributions: [] }),
+  flowsInvalidateLaunchCache: async () => true,
   flowsCoveredNodeTypes: async () => ({ nodeTypes: [...RUST_FLOW_NODE_TYPES] }),
 });
 
@@ -344,13 +349,165 @@ describe("the executeNodeGraph handler", () => {
     expect(handler).toContain("executionContext.isManualRun = true;");
   });
 
-  it("leaves executeNode and the launch path on TypeScript", () => {
+  it("leaves executeNode and the TypeScript flow implementation on their existing paths", () => {
     expect(handlerOf("executeNode")).not.toContain("flowsNative");
     for (const file of ["launchFlows.ts", "launchFlowOutputs.ts", "nodeGraphExecutor.ts", "nodeExecutor.ts"]) {
       expect(readFileSync(path.resolve(__dirname, `../src/${file}`), "utf8")).not.toContain("flowsNative");
     }
     const start = source.indexOf("executeFlowsForPack(");
     expect(start).toBeGreaterThan(0);
-    expect(source.slice(start - 400, start + 400)).not.toContain("flowsNative");
+    expect(source.indexOf("await runLaunchFlows({")).toBeLessThan(start);
+  });
+});
+
+describe("runLaunchFlows", () => {
+  const request = (): RunLaunchFlowsRequest => ({
+    mods: [{ name: "original.pack", path: "M:/original.pack", loadOrder: 7 }],
+    gamePath: "G:/game",
+    dataFolder: "G:/game/data",
+    userDataPath: "G:/user",
+    appVersion: "1.2.3",
+    legacyVanillaNames: ["db.pack"],
+    userFlowOptions: {},
+    packDataOverwrites: {},
+    packPathSubstitutes: new Map([["M:/original.pack", "G:/game/whmm_overwrites/original.pack"]]),
+    onProgress: vi.fn(),
+  });
+
+  it("uses the legacy launch path when the addon is disabled", async () => {
+    vi.spyOn(flowsNative, "commands").mockReturnValue(undefined);
+    const schema = vi.spyOn(flowsNative, "launchSchema");
+    await expect(runLaunchFlows(request())).resolves.toBeUndefined();
+    expect(schema).not.toHaveBeenCalled();
+  });
+
+  it("passes the overwrite copies and returns output names, replacements, notices, and native-patch bytes", async () => {
+    const launchRequest = request();
+    let listener: Parameters<typeof flowsNative.subscribeEvents>[0] | undefined;
+    const unsubscribe = vi.fn();
+    vi.spyOn(flowsNative, "subscribeEvents").mockImplementation((callback) => {
+      listener = callback;
+      return unsubscribe;
+    });
+    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({ dbCachePath: "G:/user/vanilla.bin" });
+    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({ units_tables: 2 });
+    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
+      referencedColumnsByTable: {},
+      reverseReferencesByTable: {},
+      numericIdFieldByTable: {},
+    });
+    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async (_args, requestId) => {
+      listener?.("flows_launch_progress", JSON.stringify({ requestId: "another-request", message: "Other" }));
+      listener?.("flows_launch_progress", JSON.stringify({ requestId, message: "Processing flows..." }));
+      return {
+        engine: "rust",
+        launch: {
+          modsWithFlows: ["original.pack"],
+          perMod: [{ mod: "original.pack", pathUsed: "G:/game/whmm_overwrites/original.pack", hadErrors: false }],
+          finalize: {
+            createdFlowPacks: ["G:/game/whmm_flows/out.pack"],
+            replacedPackPaths: ["M:/original.pack"],
+            notices: ["A partial save was refused"],
+          },
+        },
+        nativePatchContributions: [
+          {
+            sourcePackPath: "M:/original.pack",
+            sourceModName: "original.pack",
+            fileName: "patch.json",
+            bytes: [0, 255],
+          },
+        ],
+      };
+    });
+    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
+    await expect(runLaunchFlows(launchRequest)).resolves.toEqual({
+      createdFlowPacks: ["G:/game/whmm_flows/out.pack"],
+      replacedPackPaths: ["M:/original.pack"],
+      notices: ["A partial save was refused"],
+      launchError: undefined,
+      nativePatchContributions: [
+        {
+          sourcePackPath: "M:/original.pack",
+          sourceModName: "original.pack",
+          fileName: "patch.json",
+          bytes: Buffer.from([0, 255]),
+        },
+      ],
+    });
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mods: [{ name: "original.pack", path: "M:/original.pack" }],
+        environment: expect.objectContaining({
+          context: "launch",
+          vanillaDbCachePath: "G:/user/vanilla.bin",
+          defaultTableVersions: { units_tables: 2 },
+        }),
+        launch: expect.objectContaining({
+          packPathSubstitutes: { "M:/original.pack": "G:/game/whmm_overwrites/original.pack" },
+          cache: expect.objectContaining({ appVersion: "1.2.3", loadOrders: { "M:/original.pack": 7 } }),
+        }),
+      }),
+      expect.any(String),
+    );
+    expect(launchRequest.onProgress).toHaveBeenCalledTimes(1);
+    expect(launchRequest.onProgress).toHaveBeenCalledWith(expect.objectContaining({ message: "Processing flows..." }));
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("returns the launch error and no outputs when the Rust launch stops", async () => {
+    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
+    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
+    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue(undefined);
+    vi.spyOn(flowsNative, "deepCloneReferences").mockRejectedValue(new Error("no references"));
+    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => ({
+      engine: "rust",
+      launch: {
+        modsWithFlows: ["original.pack"],
+        perMod: [],
+        launchError: "Native Patch flow failed: broken",
+      },
+      nativePatchContributions: [],
+    }));
+    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
+    await expect(runLaunchFlows(request())).resolves.toEqual({
+      createdFlowPacks: [],
+      replacedPackPaths: [],
+      notices: [],
+      launchError: "Native Patch flow failed: broken",
+      nativePatchContributions: [],
+    });
+  });
+
+  it("lets a failing native launch command reject so startGame reports a launch error", async () => {
+    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
+    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
+    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue(undefined);
+    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
+      referencedColumnsByTable: {},
+      reverseReferencesByTable: {},
+      numericIdFieldByTable: {},
+    });
+    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => {
+      throw new Error("pipe closed");
+    });
+    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
+    await expect(runLaunchFlows(request())).rejects.toThrow("pipe closed");
+  });
+
+  it("invalidates through the addon only when it is on", async () => {
+    const invalidate = vi.fn(async () => true);
+    vi.spyOn(flowsNative, "commands").mockReturnValue({
+      ...fakeCommands(vi.fn()),
+      flowsInvalidateLaunchCache: invalidate,
+    });
+    await expect(invalidateLaunchCache("G:/user", "wh3")).resolves.toBe(true);
+    expect(invalidate).toHaveBeenCalledWith({ userDataPath: "G:/user", game: "wh3" });
+    vi.spyOn(flowsNative, "commands").mockReturnValue(undefined);
+    await expect(invalidateLaunchCache("G:/user", "wh3")).resolves.toBe(false);
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 });

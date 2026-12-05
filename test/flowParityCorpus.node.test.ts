@@ -212,3 +212,13 @@ describe.skipIf(enabled)("flow parity: real corpus (opt-in)", () => {
   );
   it.skip("skipped: set WHMM_FLOW_CORPUS=1 to run the real-corpus goldens (read only; needs the installed mods and game)", () => {});
 });
+
+it.skipIf(!enabled || process.env.WHMM_FLOW_BENCH !== "1")(
+  "S7-6 benchmark through the launch adapter",
+  async () => {
+    const { benchmarkLaunchFlows } = await import("./helpers/flowParity/benchmark");
+    const results = await benchmarkLaunchFlows(userData, process.env.WHMM_FLOW_BENCH_CASE || undefined);
+    process.stdout.write(`WHMM_FLOW_BENCH ${JSON.stringify(results)}\n`);
+  },
+  1_800_000,
+);

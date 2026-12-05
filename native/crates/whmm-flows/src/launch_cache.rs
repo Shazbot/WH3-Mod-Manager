@@ -256,16 +256,34 @@ fn check(directory: &str, stamps: Option<&Value>) -> Check {
     }
 }
 
-fn read(path: &Path) -> CacheFile {
+fn read_any_version(path: &Path) -> Option<CacheFile> {
     fs::read(path)
         .ok()
         .and_then(|bytes| zstd_codec::decompress_complete(&bytes).ok())
         .and_then(|bytes| serde_json::from_slice::<CacheFile>(&bytes).ok())
+}
+
+fn read(path: &Path) -> CacheFile {
+    read_any_version(path)
         .filter(|cache| cache.version == VERSION)
         .unwrap_or_else(|| CacheFile {
             version: VERSION,
             ..CacheFile::default()
         })
+}
+
+pub fn invalidate(user_data: &Path, game: &str) -> Result<bool, String> {
+    let path = user_data.join(FILE_NAME);
+    let Some(mut cache) =
+        read_any_version(&path).filter(|cache| matches!(cache.version, 16 | VERSION))
+    else {
+        return Ok(false);
+    };
+    if cache.by_game.remove(game).is_none() {
+        return Ok(false);
+    }
+    write(&path, &cache)?;
+    Ok(true)
 }
 
 fn write(path: &Path, file: &CacheFile) -> Result<(), String> {
@@ -724,6 +742,30 @@ mod tests {
         assert!(write(&blocked, &cache).is_err());
         assert_eq!(fs::read(blocked.join("marker")).unwrap(), b"keep");
         assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn invalidation_removes_only_the_selected_game_from_either_version() {
+        let temp = Temp::new();
+        let path = temp.0.join(FILE_NAME);
+        for version in [16, VERSION] {
+            let cache = CacheFile {
+                version,
+                by_game: BTreeMap::from([
+                    ("wh3".into(), json!({"signatureHash": "remove"})),
+                    ("wh2".into(), json!({"signatureHash": "keep"})),
+                ]),
+            };
+            write(&path, &cache).unwrap();
+            assert!(invalidate(&temp.0, "wh3").unwrap());
+            assert!(!invalidate(&temp.0, "wh3").unwrap());
+            let retained = read_any_version(&path).unwrap();
+            assert_eq!(retained.version, version);
+            assert_eq!(
+                retained.by_game,
+                BTreeMap::from([("wh2".into(), json!({"signatureHash": "keep"}))])
+            );
+        }
     }
 
     #[test]

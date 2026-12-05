@@ -542,3 +542,27 @@ Paired Windows runs compared the release addon with the Node staging path from `
 | Unchanged staging with checkpoints |    16 |     20.27 s |     29.82 s |                       +9.77 s |
 
 Rust took longer in every unchanged pair. The user accepted the regression and approved continuing to S6-4.
+
+## S7-6 launch flows
+
+Information only; performance was not a goal. One Windows machine, release addon, a real temp cache and temp output folders, read-only corpus packs (folder listings before and after were equal). Both engines ran in one Vitest process (`WHMM_FLOW_CORPUS=1 WHMM_FLOW_BENCH=1 WHMM_FLOW_BENCH_CASE=<case>`, `test/helpers/flowParity/benchmark.ts`): TypeScript is the launch harness over `executeFlowsForPack` with a v16 cache, Rust is `flowsNative.runLaunchFlows`. "Stall" is the longest timer delay in the main thread (5 ms timer) during the run. Peak RSS is process-wide and includes memory the other engine left behind, so read it as indicative only. The vanilla caches were prepared before measuring.
+
+**corpus-garrison-with-unit-mods** (one flow mod, cacheable):
+
+| Run                                                                                     | TS time | Rust time | TS stall | Rust stall | TS peak RSS | Rust peak RSS |
+| --------------------------------------------------------------------------------------- | ------: | --------: | -------: | ---------: | ----------: | ------------: |
+| Cold                                                                                    |  806 ms |  4,280 ms |   632 ms |      16 ms |   1,901 MiB |     3,455 MiB |
+| Warm, cache hit                                                                         |    2 ms |    100 ms |     0 ms |      16 ms |   1,925 MiB |     1,953 MiB |
+| Warm, cache miss                                                                        |  751 ms |  4,203 ms |   650 ms |      16 ms |   1,959 MiB |     3,380 MiB |
+| Manual run, largest corpus flow (`bjg_garrison_compat_generator`, 209,246 stored bytes) |  568 ms |    991 ms |   517 ms |      17 ms |   2,225 MiB |     2,110 MiB |
+
+**corpus-all-seven-launch** (seven flow mods; one flow has errors, so neither engine stores a cache entry and every repeat is a full run):
+
+| Run                             | TS time | Rust time | TS stall | Rust stall | TS peak RSS | Rust peak RSS |
+| ------------------------------- | ------: | --------: | -------: | ---------: | ----------: | ------------: |
+| Cold                            |  21.1 s |    28.8 s | 5,864 ms |     295 ms |   2,656 MiB |     4,039 MiB |
+| Repeat 1 (no cache entry)       |  21.0 s |    28.4 s | 5,822 ms |     161 ms |   1,483 MiB |     2,936 MiB |
+| Repeat 2 (changed options)      |  20.9 s |    28.2 s | 5,767 ms |      19 ms |   1,479 MiB |     2,941 MiB |
+| Manual run, largest corpus flow |  462 ms |    963 ms |   412 ms |      16 ms |   1,531 MiB |     1,781 MiB |
+
+Rust is slower in wall time (about 1.4x on the seven-mod launch, about 5x on the single small one, where the fixed cost is dominant) and uses more memory, but the main thread no longer stalls (TS blocks it for 0.4 to 5.9 s). Outputs matched by name between engines in every run.
