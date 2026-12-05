@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
 import { protocolHooks } from "./helpers/nativePatchParity/protocolHooks";
 import { runNativePatchHelperProtocol } from "./helpers/nativePatchParity/protocol";
+import { runNativePatchTemplatesList } from "./helpers/nativePatchParity/templatesIpc";
 import { acceptedDifferenceIds, acceptedDifferences } from "./helpers/nativePatchParity/acceptedDifferences";
 import { INDIRECT_FUNCTIONS, NOT_COVERED, REQUIRED_TAGS } from "./helpers/nativePatchParity/coverage";
 import { RustEngineMarkerError, runNativePatchDecode, runNativePatchPlanner } from "./helpers/nativePatchParity/engine";
@@ -64,7 +65,9 @@ const run = (input: ParityInput, engine: "ts" | "rust") =>
     ? runNativePatchPlanner(engine, input)
     : input.kind === "decoder"
       ? runNativePatchDecode(engine, input)
-      : runNativePatchHelperProtocol(engine, input);
+      : input.kind === "templates-ipc"
+        ? runNativePatchTemplatesList(engine, input)
+        : runNativePatchHelperProtocol(engine, input);
 
 /**
  * Fixtures the Rust engine does not cover yet (S8-1 shrinks this to nothing). With the addon on, a covered fixture must
@@ -74,6 +77,7 @@ const run = (input: ParityInput, engine: "ts" | "rust") =>
 const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = [];
 const RUST_COVERED_DECODER_FIXTURES: readonly string[] = [];
 const RUST_COVERED_HELPER_FIXTURES: readonly string[] = [];
+const RUST_COVERED_TEMPLATE_FIXTURES: readonly string[] = [];
 
 const fixtureNames = listFixtureNames();
 
@@ -136,14 +140,18 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
           ? RUST_COVERED_PLANNER_FIXTURES
           : input.kind === "decoder"
             ? RUST_COVERED_DECODER_FIXTURES
-            : RUST_COVERED_HELPER_FIXTURES;
+            : input.kind === "templates-ipc"
+              ? RUST_COVERED_TEMPLATE_FIXTURES
+              : RUST_COVERED_HELPER_FIXTURES;
       if (!covered.includes(name)) {
         const message =
           input.kind === "planner"
             ? "rust native patch planner not available yet (S8-1)"
             : input.kind === "decoder"
               ? "rust native patch decoder not available yet (S8-1)"
-              : "rust native patch helper protocol not available yet (S8-2)";
+              : input.kind === "templates-ipc"
+                ? "rust native patch template listing not available yet (S8-3)"
+                : "rust native patch helper protocol not available yet (S8-2)";
         await expect(run(input, "rust")).rejects.toThrow(message);
         return;
       }
@@ -176,6 +184,16 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
     const start = source.indexOf("const reportNativePatchSkip = (notice");
     const block = source.slice(start, source.indexOf("let workshopStagingResult", start)).replace(/\s+/g, " ").trim();
     expect(sha256(block)).toBe("7c2865ff173f06b28652bfa6395280853bb4702f3367363312c110e8a55c364c");
+  });
+
+  it("pins the listNativePatchFlowTemplates handler the templates harness replicates", () => {
+    const source = readFileSync(repo("src", "ipcMainListeners.ts"), "utf8");
+    const start = source.indexOf('ipcMain.handle("listNativePatchFlowTemplates"');
+    const block = source
+      .slice(start, source.indexOf('ipcMain.handle("readFileFromPack"', start))
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(sha256(block)).toBe("e44ae06e406548590ff3671bf629ffacbb487b022c12151fdd3e304c3dd537d5");
   });
 
   it("refuses a Rust result that does not carry engine: rust", async () => {

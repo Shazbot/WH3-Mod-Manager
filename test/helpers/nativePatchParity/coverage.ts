@@ -261,3 +261,14 @@ Object.assign(INDIRECT_FUNCTIONS, {
   nativePatchHelperResourcePath:
     "reads process.resourcesPath (Electron) and the repo tools folder; the resource path is injected by every fixture, the packaged lookup is S8-3",
 });
+
+// ---- step 3 (templates IPC) ------------------------------------------------------------------------------------------
+Object.assign(REQUIRED_TAGS, {
+  "s8.templates-ipc": "listNativePatchFlowTemplates",
+  "s8.templates.sorted": "templates sorted by path (ordinal), stable",
+  "s8.templates.names": "entry name forms (separators, leading slash, case, nesting, compressed)",
+  "s8.templates.errors": "per-entry errors with the raw entry name",
+  "s8.templates.descriptors": "scalar and table descriptors",
+  "s8.templates.unreadable": "an unreadable pack: success false",
+  "s8.templates.docs": "the docs example templates",
+});

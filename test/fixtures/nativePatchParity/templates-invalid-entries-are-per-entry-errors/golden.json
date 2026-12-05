@@ -1,0 +1,56 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/good.wh3patchtemplate.json",
+          "id": "good.flow",
+          "version": "1.0.0",
+          "name": "Flow good.flow",
+          "fingerprint": "1329d4a500d2e3b0d125ff89c862a58c2790eec3a8cc4c16c9cab416ac658129",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": [
+        {
+          "path": "whmm_patch_templates\\bad.wh3patchtemplate.json",
+          "error": "template: missing required field 'template'"
+        },
+        {
+          "path": "whmm_patch_templates/broken.wh3patchtemplate.json",
+          "error": "Invalid JSON at character 1: expected a string"
+        },
+        {
+          "path": "whmm_patch_templates/utf8.wh3patchtemplate.json",
+          "error": "native patch flow template is not valid UTF-8"
+        }
+      ]
+    }
+  }
+}

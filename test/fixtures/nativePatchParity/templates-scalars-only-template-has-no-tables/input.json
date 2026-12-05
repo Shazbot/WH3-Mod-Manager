@@ -1,0 +1,24 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-scalars-only-template-has-no-tables",
+  "description": "a template with no table input: tables is empty",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.descriptors"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [
+      {
+        "name": "whmm_patch_templates/s.wh3patchtemplate.json",
+        "data": {
+          "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLXRlbXBsYXRlIiwiZm9ybWF0X3ZlcnNpb24iOjEsInRlbXBsYXRlIjp7ImlkIjoic2NhbGFyb25seS5mbG93IiwidmVyc2lvbiI6IjEuMC4wIiwibmFtZSI6IkZsb3cgc2NhbGFyb25seS5mbG93In0sIm5hdGl2ZV9wYXRjaCI6eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjMsInBhY2thZ2UiOnsiaWQiOiJzY2FsYXJvbmx5LmZsb3ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiRmxvdyBzY2FsYXJvbmx5LmZsb3cifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbl92ZXJzaW9uIjoiMi4yLjAiLCJjYXBhYmlsaXRpZXMiOlsiYmxvY2tzLnYxIiwidGFibGUtcGFyYW1ldGVycy52MSJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQifSwibGlmZWN5Y2xlIjp7ImFwcGx5Ijoic3RhcnR1cCIsImJlZm9yZSI6ImdhbWVfaW5pdGlhbGl6YXRpb24iLCJjaGFuZ2UiOiJyZXN0YXJ0IiwibGlmZXRpbWUiOiJwcm9jZXNzIn0sImFsbG9jYXRpb25fcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwibW9kdWxlIjoiZ2FtZSIsIm1pbl9ydmEiOiJhZnRlcl9pbWFnZSIsIm1heF9ydmFfZXhjbHVzaXZlIjoiMHg4MDAwMDAwMCJ9LCJyZXF1aXJlcyI6W10sImNvbmZsaWN0cyI6W10sImNsYWltcyI6W10sImJsb2NrcyI6W3siaWQiOiJzdGF0ZSIsInNpemUiOjMyNCwiYWxpZ25tZW50Ijo0LCJwcm90ZWN0aW9uIjoicnciLCJzb3VyY2UiOnsiemVybyI6dHJ1ZX19XSwic3ltYm9scyI6e30sInNpZ25hdHVyZXMiOltdLCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sImFzc2V0cyI6W10sInBhcmFtZXRlcnMiOlt7ImlkIjoiY291bnQiLCJhdCI6eyJibG9jayI6InN0YXRlIiwib2Zmc2V0IjoyNjB9LCJ0eXBlIjoidTMyIiwiZGVmYXVsdCI6MSwibWluIjowLCJtYXgiOjV9XX0sImlucHV0cyI6eyJzY2FsYXJzIjpbeyJpZCI6ImNvdW50IiwicGFyYW1ldGVyIjoiY291bnQifV0sInRhYmxlcyI6W119fQ=="
+        }
+      }
+    ]
+  }
+}

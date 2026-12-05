@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [],
+      "errors": []
+    }
+  }
+}

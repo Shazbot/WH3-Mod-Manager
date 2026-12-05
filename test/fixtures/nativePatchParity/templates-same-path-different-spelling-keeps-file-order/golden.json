@@ -1,0 +1,74 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/same.wh3patchtemplate.json",
+          "id": "first.flow",
+          "version": "1.0.0",
+          "name": "Flow first.flow",
+          "fingerprint": "15a4830e85d36f41be8e9c0bf4151402cc16dadf211c18069e3cd247b072fdfc",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "whmm_patch_templates/same.wh3patchtemplate.json",
+          "id": "second.flow",
+          "version": "1.0.0",
+          "name": "Flow second.flow",
+          "fingerprint": "67e9abf7c8d0500aa406004d0c9f13c091c76fabd1e9420aac3af61476970a97",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}

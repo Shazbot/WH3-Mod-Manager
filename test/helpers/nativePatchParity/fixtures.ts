@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { decoderFixtures } from "./generators/decoder";
 import { plannerFixtures } from "./generators/planner";
 import { protocolFixtures } from "./generators/protocol";
+import { templateFixtures } from "./generators/templates";
 import type { DecodeObservation, HelperObservation, ParityInput, PlannerObservation } from "./types";
 
 export const FIXTURE_ROOT = path.resolve(
@@ -28,7 +29,12 @@ const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 export const buildAllFixtures = (): ParityInput[] => {
-  const fixtures: ParityInput[] = [...plannerFixtures(), ...decoderFixtures(), ...protocolFixtures()];
+  const fixtures: ParityInput[] = [
+    ...plannerFixtures(),
+    ...decoderFixtures(),
+    ...protocolFixtures(),
+    ...templateFixtures(),
+  ];
   const names = new Set<string>();
   for (const fixture of fixtures) {
     if (names.has(fixture.name)) throw new Error(`duplicate fixture name ${fixture.name}`);

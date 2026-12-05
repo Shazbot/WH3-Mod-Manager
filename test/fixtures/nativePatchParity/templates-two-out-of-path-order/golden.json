@@ -1,0 +1,74 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/a.wh3patchtemplate.json",
+          "id": "a.flow",
+          "version": "2.0.0",
+          "name": "Flow a.flow",
+          "fingerprint": "d44fc70af263ec17f9f2bdaa7995a2b15222246ddb1e483952d54023549dd65a",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "whmm_patch_templates/z.wh3patchtemplate.json",
+          "id": "z.flow",
+          "version": "1.0.0",
+          "name": "Flow z.flow",
+          "fingerprint": "32d88d1fd1a0f98819d07e5591df563fa67a6c59724c512041baa208c625dfca",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}

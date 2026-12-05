@@ -1,0 +1,43 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/lz4.wh3patchtemplate.json",
+          "id": "lz4.flow",
+          "version": "1.0.0",
+          "name": "Flow lz4.flow",
+          "fingerprint": "151bebe3a67dc244acb87d58ba1ffdbe1a1c8bc0ce855418d7c54583fac109eb",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}

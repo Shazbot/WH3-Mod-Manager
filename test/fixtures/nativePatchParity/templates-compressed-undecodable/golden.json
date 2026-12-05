@@ -1,0 +1,16 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [],
+      "errors": [
+        {
+          "path": "whmm_patch_templates/bad.wh3patchtemplate.json",
+          "error": "failed to decode packed payload <TMP>/templates.pack:whmm_patch_templates/bad.wh3patchtemplate.json within 8388608 bytes: unexpected end of file; incorrect header check; unexpected end of file; incorrect header check; unexpected end of file; incorrect header check"
+        }
+      ]
+    }
+  }
+}

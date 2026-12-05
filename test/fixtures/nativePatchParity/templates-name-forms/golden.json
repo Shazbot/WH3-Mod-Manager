@@ -1,0 +1,105 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "/whmm_patch_templates/c.wh3patchtemplate.json",
+          "id": "c.flow",
+          "version": "1.0.0",
+          "name": "Flow c.flow",
+          "fingerprint": "d0711aba7e436e7fe587e0c79856f01f040c781e6113bb215ab44a8240893489",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "WHMM_PATCH_TEMPLATES/D.WH3PATCHTEMPLATE.JSON",
+          "id": "d.flow",
+          "version": "1.0.0",
+          "name": "Flow d.flow",
+          "fingerprint": "709b3cdadf2b23e6d6dd123125f7470e3f87e0530352912aee9f4e0adc52c99d",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "whmm_patch_templates/b.wh3patchtemplate.json",
+          "id": "b.flow",
+          "version": "1.0.0",
+          "name": "Flow b.flow",
+          "fingerprint": "4360cb7d7376cef0b534006412157d02a07185ad66fb06ba49d6bf6ae6bfb4b8",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}

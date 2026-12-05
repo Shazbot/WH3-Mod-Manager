@@ -1,0 +1,30 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/s.wh3patchtemplate.json",
+          "id": "scalaronly.flow",
+          "version": "1.0.0",
+          "name": "Flow scalaronly.flow",
+          "fingerprint": "94a4c78163d7664542cc72aea7ed82ff440f2bec0caa1ae8d86b02152cba100a",
+          "scalars": [
+            {
+              "id": "count",
+              "parameter": "count",
+              "type": "u32",
+              "default": 1,
+              "min": 0,
+              "max": 5
+            }
+          ],
+          "tables": []
+        }
+      ],
+      "errors": []
+    }
+  }
+}

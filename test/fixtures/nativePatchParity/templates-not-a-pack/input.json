@@ -1,0 +1,20 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-not-a-pack",
+  "description": "a file that is not a pack",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.unreadable"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [],
+    "rawFile": {
+      "text": "this is not a pack file, just text of some length to pass the header size check...."
+    }
+  }
+}

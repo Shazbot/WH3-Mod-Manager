@@ -1,0 +1,10 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": false,
+      "error": "Invalid pack <TMP>/templates.pack: header this does not match game wh3 (PFH5)"
+    }
+  }
+}

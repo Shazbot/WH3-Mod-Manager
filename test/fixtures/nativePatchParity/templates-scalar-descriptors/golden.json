@@ -1,0 +1,85 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/scalars.wh3patchtemplate.json",
+          "id": "scalars.flow",
+          "version": "1.0.0",
+          "name": "Flow scalars.flow",
+          "fingerprint": "d88bc93b86e69a2d6776760a52cfe0cbd6f1f73a816db1d7a399869a0da09bd9",
+          "scalars": [
+            {
+              "id": "flag",
+              "parameter": "flag",
+              "type": "bool",
+              "default": true
+            },
+            {
+              "id": "count",
+              "parameter": "count",
+              "type": "u32",
+              "default": 3,
+              "min": 0,
+              "max": 99
+            },
+            {
+              "id": "delta",
+              "parameter": "delta",
+              "type": "i32",
+              "default": -2,
+              "min": -10,
+              "max": 10
+            },
+            {
+              "id": "ratio",
+              "parameter": "ratio",
+              "type": "f32",
+              "default": 0.5,
+              "min": 0,
+              "max": 1
+            },
+            {
+              "id": "keys",
+              "parameter": "keys",
+              "type": "ascii_key_list",
+              "default": [
+                "a",
+                "b"
+              ],
+              "capacity": 4,
+              "max_key_bytes": 7
+            }
+          ],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 15
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}

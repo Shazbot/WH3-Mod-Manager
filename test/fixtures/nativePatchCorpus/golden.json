@@ -1,0 +1,202 @@
+{
+  "inputs": [
+    {
+      "name": "pj_wizard_regiments.pack",
+      "size": 7430178,
+      "sha256": "353a096530709d24dd844a3f2b14a322b5b0a6cfc90facde3c9e924bc6feb873",
+      "mtime": "2026-10-18T20:34:43.339Z"
+    },
+    {
+      "name": "target_test_flow.pack",
+      "size": 220576,
+      "sha256": "38b897dab376fa283522bab8fbbe318d1a0f72993ee0055450679204bdf7cce2",
+      "mtime": "2026-10-19T22:22:20.108Z"
+    },
+    {
+      "name": "target_unit_sets_mapping.pack",
+      "size": 278751,
+      "sha256": "1a00830add61f99c5458ae2ca644e26615f01bd8e866046b8322e79f82aca125",
+      "mtime": "2026-10-19T22:51:02.455Z"
+    }
+  ],
+  "results": {
+    "wizard": {
+      "manifests": [
+        {
+          "name": "whmm_patches\\officer_dead.wh3patch.json",
+          "compressed": true,
+          "storedSize": 1891,
+          "codec": "zstd",
+          "decodedSize": 4579,
+          "decodedSha256": "f78435c5efdaf7ba76ce8a5334f833a5133940b1f73c2310ffaab132c67fba26"
+        },
+        {
+          "name": "whmm_patches\\projectile_casting.wh3patch.json",
+          "compressed": true,
+          "storedSize": 2085,
+          "codec": "zstd",
+          "decodedSize": 5521,
+          "decodedSha256": "024d4f9d0d3d1e054ebe66a6597da6fe85f9d5734fc17f0e71d512badfab30f0"
+        }
+      ],
+      "plan": {
+        "outcome": "plan",
+        "packages": [
+          {
+            "id": "wh3.officer-dead",
+            "version": "7.2.0",
+            "formatVersion": 2,
+            "manifestPath": "whmm_patches/officer_dead.wh3patch.json",
+            "sourcePackFile": "pj_wizard_regiments.pack",
+            "sourceModName": "pj_wizard_regiments.pack",
+            "contentHash": "f78435c5efdaf7ba76ce8a5334f833a5133940b1f73c2310ffaab132c67fba26",
+            "manifestJsonSha256": "d11b24dcd0edf22374c64cf81495cef4c158d866168f2a75ca46fea20e65a599",
+            "blocks": [
+              {
+                "id": "officer_code",
+                "size": 243,
+                "sha256": "2a7f07b0443979371348c5fc42416739d2dd4db025a6725b9fe4d1f693917bbf"
+              },
+              {
+                "id": "unwind",
+                "size": 16,
+                "sha256": "aaa4ef5cd080a99fdb45f783000df98c476dc43d394b1da998b90f7006fbf15f"
+              }
+            ]
+          },
+          {
+            "id": "wh3.officer-projectile-casting",
+            "version": "5.1.0",
+            "formatVersion": 2,
+            "manifestPath": "whmm_patches/projectile_casting.wh3patch.json",
+            "sourcePackFile": "pj_wizard_regiments.pack",
+            "sourceModName": "pj_wizard_regiments.pack",
+            "contentHash": "024d4f9d0d3d1e054ebe66a6597da6fe85f9d5734fc17f0e71d512badfab30f0",
+            "manifestJsonSha256": "d3b15aecbfb45477de5033f70f52d7b3bde48f35965d7d724a87bde554cc9fb6",
+            "blocks": [
+              {
+                "id": "caster_code",
+                "size": 337,
+                "sha256": "b5ec9b33bc2d63935b5d336f02fb7854dda145aa826eea7abd273ecb150b58fb"
+              },
+              {
+                "id": "unwind",
+                "size": 16,
+                "sha256": "aaa4ef5cd080a99fdb45f783000df98c476dc43d394b1da998b90f7006fbf15f"
+              }
+            ]
+          }
+        ],
+        "skipped": []
+      }
+    },
+    "flow": {
+      "templates": {
+        "success": true,
+        "templates": [
+          {
+            "path": "whmm_patch_templates/target_unit_sets.experimental.wh3patchtemplate.json",
+            "id": "wh3.target-unit-sets",
+            "version": "0.1.0",
+            "name": "Target unit sets (experimental)",
+            "fingerprint": "b8d4435e69e0372461eea51e8ecd4214048288e5a3bdd2d3319bd366de57ad53",
+            "scalars": [],
+            "tables": [
+              {
+                "id": "mappings",
+                "table_name": "Target unit flag mappings",
+                "parameter": "mapping_data",
+                "max_rows": 100000,
+                "group_by": "flag",
+                "value_column": "unit_set",
+                "provider_merge": "identical_by_group",
+                "columns": [
+                  {
+                    "name": "flag",
+                    "type": "ascii",
+                    "max_bytes": 255
+                  },
+                  {
+                    "name": "unit_set",
+                    "type": "ascii",
+                    "max_bytes": 255
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "errors": []
+      },
+      "terminalContributionSha256": "48f080293428b11b9e279c7bb8e3163d611262c4cfdf3fa3406203caeff760cf",
+      "plan": {
+        "outcome": "plan",
+        "packages": [
+          {
+            "id": "wh3.target-unit-sets",
+            "version": "0.1.0",
+            "formatVersion": 3,
+            "manifestPath": "whmm_patch_templates/wh3.target-unit-sets.embedded.json",
+            "sourcePackFile": "target_test_flow.pack",
+            "sourceModName": "target_unit_sets_mapping.pack",
+            "contentHash": "8aa7d8abd9177e3819d55e4fa7c95e7d0bcbac401dc9f8258f27f8036f8c7620",
+            "manifestJsonSha256": "00d1dffe06877f7084956be62421017779a0b37e63722d48064ce627e1680063",
+            "blocks": [
+              {
+                "id": "flag_code",
+                "size": 73744,
+                "sha256": "a02d0194c17f6752d62c2c62ea46b2a47760ba3b10c81e6ce50a6fa568eae7eb"
+              },
+              {
+                "id": "flag_state",
+                "size": 8256,
+                "sha256": "365759dbea6f25e45ac46b3115a705974811f4cb2912df697390b9b8e3ce60ce"
+              },
+              {
+                "id": "mapping_storage",
+                "size": 51200016,
+                "sha256": "13e55ac7fe600c322252188bd247f2708e9b3c81eb25d4e9a17af8a6a5497a7f"
+              }
+            ]
+          }
+        ],
+        "skipped": []
+      }
+    },
+    "mapping": {
+      "plan": {
+        "outcome": "plan",
+        "packages": [
+          {
+            "id": "wh3.target-unit-sets",
+            "version": "0.1.0",
+            "formatVersion": 3,
+            "manifestPath": "whmm_patch_templates/wh3.target-unit-sets.embedded.json",
+            "sourcePackFile": "target_unit_sets_mapping.pack",
+            "sourceModName": "target_test_flow.pack",
+            "contentHash": "8aa7d8abd9177e3819d55e4fa7c95e7d0bcbac401dc9f8258f27f8036f8c7620",
+            "manifestJsonSha256": "00d1dffe06877f7084956be62421017779a0b37e63722d48064ce627e1680063",
+            "blocks": [
+              {
+                "id": "flag_code",
+                "size": 73744,
+                "sha256": "a02d0194c17f6752d62c2c62ea46b2a47760ba3b10c81e6ce50a6fa568eae7eb"
+              },
+              {
+                "id": "flag_state",
+                "size": 8256,
+                "sha256": "365759dbea6f25e45ac46b3115a705974811f4cb2912df697390b9b8e3ce60ce"
+              },
+              {
+                "id": "mapping_storage",
+                "size": 51200016,
+                "sha256": "13e55ac7fe600c322252188bd247f2708e9b3c81eb25d4e9a17af8a6a5497a7f"
+              }
+            ]
+          }
+        ],
+        "skipped": []
+      }
+    }
+  }
+}

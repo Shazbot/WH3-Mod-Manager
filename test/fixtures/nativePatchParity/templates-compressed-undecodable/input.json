@@ -1,0 +1,25 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-compressed-undecodable",
+  "description": "an undecodable compressed entry: the decode failure text goes to errors",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.errors"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [
+      {
+        "name": "whmm_patch_templates/bad.wh3patchtemplate.json",
+        "data": {
+          "base64": "qqqqqqqqqqqqqqqq"
+        },
+        "compressed": true
+      }
+    ]
+  }
+}

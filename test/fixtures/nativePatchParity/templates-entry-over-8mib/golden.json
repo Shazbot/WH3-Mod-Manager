@@ -1,0 +1,16 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [],
+      "errors": [
+        {
+          "path": "whmm_patch_templates/big.wh3patchtemplate.json",
+          "error": "uncompressed payload whmm_patch_templates/big.wh3patchtemplate.json exceeds the 8388608-byte limit"
+        }
+      ]
+    }
+  }
+}

@@ -190,7 +190,13 @@ export type HelperInput =
   | HelperLifecycleInput
   | MessagesInput;
 
-export type ParityInput = PlannerInput | DecodeInput | HelperInput;
+/** `listNativePatchFlowTemplates` (the IPC handler of the template picker) on one pack. */
+export interface TemplatesIpcInput extends ParityFixtureBase {
+  kind: "templates-ipc";
+  pack: PackSpec;
+}
+
+export type ParityInput = PlannerInput | DecodeInput | HelperInput | TemplatesIpcInput;
 
 export interface HelperObservation {
   engine: "ts" | "rust";
@@ -269,6 +275,9 @@ export type EngineName = "ts" | "rust";
 
 /** The command functions the Rust planner is reached through (injectable, like the flows harness). */
 export interface RustNativePatchCommands {
+  native_patches_list_flow_templates?: (
+    request: Record<string, unknown>,
+  ) => Promise<{ engine?: string } & Record<string, unknown>>;
   native_patches_helper_protocol?: (
     request: Record<string, unknown>,
   ) => Promise<{ engine?: string } & Record<string, unknown>>;

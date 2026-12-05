@@ -1,0 +1,42 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-invalid-entries-are-per-entry-errors",
+  "description": "an invalid template, invalid JSON and an invalid UTF-8 file become errors with the raw entry name; the valid one is listed",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.errors"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [
+      {
+        "name": "whmm_patch_templates\\good.wh3patchtemplate.json",
+        "data": {
+          "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLXRlbXBsYXRlIiwiZm9ybWF0X3ZlcnNpb24iOjEsInRlbXBsYXRlIjp7ImlkIjoiZ29vZC5mbG93IiwidmVyc2lvbiI6IjEuMC4wIiwibmFtZSI6IkZsb3cgZ29vZC5mbG93In0sIm5hdGl2ZV9wYXRjaCI6eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjMsInBhY2thZ2UiOnsiaWQiOiJnb29kLmZsb3ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiRmxvdyBnb29kLmZsb3cifSwicmVxdWlyZXNfbG9hZGVyIjp7Im1pbl92ZXJzaW9uIjoiMi4yLjAiLCJjYXBhYmlsaXRpZXMiOlsiYmxvY2tzLnYxIiwidGFibGUtcGFyYW1ldGVycy52MSJdfSwidGFyZ2V0Ijp7ImlkIjoiZ2FtZSIsImZpbGVuYW1lIjoiV2FyaGFtbWVyMy5leGUiLCJtYWNoaW5lIjoiYW1kNjQifSwibGlmZWN5Y2xlIjp7ImFwcGx5Ijoic3RhcnR1cCIsImJlZm9yZSI6ImdhbWVfaW5pdGlhbGl6YXRpb24iLCJjaGFuZ2UiOiJyZXN0YXJ0IiwibGlmZXRpbWUiOiJwcm9jZXNzIn0sImFsbG9jYXRpb25fcG9saWN5Ijp7InR5cGUiOiJtb2R1bGVfd2luZG93IiwibW9kdWxlIjoiZ2FtZSIsIm1pbl9ydmEiOiJhZnRlcl9pbWFnZSIsIm1heF9ydmFfZXhjbHVzaXZlIjoiMHg4MDAwMDAwMCJ9LCJyZXF1aXJlcyI6W10sImNvbmZsaWN0cyI6W10sImNsYWltcyI6W10sImJsb2NrcyI6W3siaWQiOiJzdGF0ZSIsInNpemUiOjMyNCwiYWxpZ25tZW50Ijo0LCJwcm90ZWN0aW9uIjoicnciLCJzb3VyY2UiOnsiemVybyI6dHJ1ZX19XSwic3ltYm9scyI6e30sInNpZ25hdHVyZXMiOltdLCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sImFzc2V0cyI6W10sInBhcmFtZXRlcnMiOlt7ImlkIjoibWFwcGluZ19kYXRhIiwidHlwZSI6InRhYmxlIiwiY2FwYWNpdHkiOjgsImNvbHVtbnMiOlt7Im5hbWUiOiJmbGFnIiwidHlwZSI6ImFzY2lpIiwibWF4X2J5dGVzIjoxNX0seyJuYW1lIjoidW5pdF9zZXQiLCJ0eXBlIjoiYXNjaWkiLCJtYXhfYnl0ZXMiOjE1fV0sImNvdW50X2F0Ijp7ImJsb2NrIjoic3RhdGUiLCJvZmZzZXQiOjB9LCJlbnRyaWVzX2F0Ijp7ImJsb2NrIjoic3RhdGUiLCJvZmZzZXQiOjR9fV19LCJpbnB1dHMiOnsic2NhbGFycyI6W10sInRhYmxlcyI6W3siaWQiOiJtYXBwaW5ncyIsInRhYmxlX25hbWUiOiJNYXBwaW5ncyIsInBhcmFtZXRlciI6Im1hcHBpbmdfZGF0YSIsIm1heF9yb3dzIjo4LCJncm91cF9ieSI6ImZsYWciLCJ2YWx1ZV9jb2x1bW4iOiJ1bml0X3NldCIsInByb3ZpZGVyX21lcmdlIjoiaWRlbnRpY2FsX2J5X2dyb3VwIn1dfX0="
+        }
+      },
+      {
+        "name": "whmm_patch_templates\\bad.wh3patchtemplate.json",
+        "data": {
+          "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLXRlbXBsYXRlIiwiZm9ybWF0X3ZlcnNpb24iOjEsImV4dHJhIjp0cnVlfQ=="
+        }
+      },
+      {
+        "name": "whmm_patch_templates/broken.wh3patchtemplate.json",
+        "data": {
+          "text": "{not json"
+        }
+      },
+      {
+        "name": "whmm_patch_templates/utf8.wh3patchtemplate.json",
+        "data": {
+          "base64": "e/99"
+        }
+      }
+    ]
+  }
+}

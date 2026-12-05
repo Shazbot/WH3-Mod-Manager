@@ -1,0 +1,24 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-no-templates",
+  "description": "a pack without templates",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.names"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [
+      {
+        "name": "script/x.lua",
+        "data": {
+          "text": "x"
+        }
+      }
+    ]
+  }
+}

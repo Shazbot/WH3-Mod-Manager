@@ -1,0 +1,24 @@
+{
+  "kind": "templates-ipc",
+  "name": "templates-table-descriptor-columns",
+  "description": "the table descriptor keeps every input field and adds the parameter's columns",
+  "covers": [
+    "s8.templates-ipc",
+    "s8.templates.descriptors"
+  ],
+  "windowsOnly": true,
+  "pack": {
+    "id": "pack",
+    "fileName": "templates.pack",
+    "format": "pack",
+    "priority": 0,
+    "entries": [
+      {
+        "name": "whmm_patch_templates/t.wh3patchtemplate.json",
+        "data": {
+          "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoLXRlbXBsYXRlIiwiZm9ybWF0X3ZlcnNpb24iOjEsInRlbXBsYXRlIjp7ImlkIjoidGFibGVzLmZsb3ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiRmxvdyB0YWJsZXMuZmxvdyJ9LCJuYXRpdmVfcGF0Y2giOnsiZm9ybWF0Ijoid2gzLW5hdGl2ZS1wYXRjaCIsImZvcm1hdF92ZXJzaW9uIjozLCJwYWNrYWdlIjp7ImlkIjoidGFibGVzLmZsb3ciLCJ2ZXJzaW9uIjoiMS4wLjAiLCJuYW1lIjoiRmxvdyB0YWJsZXMuZmxvdyJ9LCJyZXF1aXJlc19sb2FkZXIiOnsibWluX3ZlcnNpb24iOiIyLjIuMCIsImNhcGFiaWxpdGllcyI6WyJibG9ja3MudjEiLCJ0YWJsZS1wYXJhbWV0ZXJzLnYxIl19LCJ0YXJnZXQiOnsiaWQiOiJnYW1lIiwiZmlsZW5hbWUiOiJXYXJoYW1tZXIzLmV4ZSIsIm1hY2hpbmUiOiJhbWQ2NCJ9LCJsaWZlY3ljbGUiOnsiYXBwbHkiOiJzdGFydHVwIiwiYmVmb3JlIjoiZ2FtZV9pbml0aWFsaXphdGlvbiIsImNoYW5nZSI6InJlc3RhcnQiLCJsaWZldGltZSI6InByb2Nlc3MifSwiYWxsb2NhdGlvbl9wb2xpY3kiOnsidHlwZSI6Im1vZHVsZV93aW5kb3ciLCJtb2R1bGUiOiJnYW1lIiwibWluX3J2YSI6ImFmdGVyX2ltYWdlIiwibWF4X3J2YV9leGNsdXNpdmUiOiIweDgwMDAwMDAwIn0sInJlcXVpcmVzIjpbXSwiY29uZmxpY3RzIjpbXSwiY2xhaW1zIjpbXSwiYmxvY2tzIjpbeyJpZCI6InN0YXRlIiwic2l6ZSI6NTgwLCJhbGlnbm1lbnQiOjQsInByb3RlY3Rpb24iOiJydyIsInNvdXJjZSI6eyJ6ZXJvIjp0cnVlfX1dLCJzeW1ib2xzIjp7fSwic2lnbmF0dXJlcyI6W10sImd1YXJkcyI6W10sIndyaXRlcyI6W10sImZpeHVwcyI6W10sInJ1bnRpbWVfZnVuY3Rpb25zIjpbXSwiYXNzZXRzIjpbXSwicGFyYW1ldGVycyI6W3siaWQiOiJtYXBwaW5nX2RhdGEiLCJ0eXBlIjoidGFibGUiLCJjYXBhY2l0eSI6MTYsImNvbHVtbnMiOlt7Im5hbWUiOiJmbGFnIiwidHlwZSI6ImFzY2lpIiwibWF4X2J5dGVzIjoxNX0seyJuYW1lIjoidW5pdF9zZXQiLCJ0eXBlIjoiYXNjaWkiLCJtYXhfYnl0ZXMiOjE1fV0sImNvdW50X2F0Ijp7ImJsb2NrIjoic3RhdGUiLCJvZmZzZXQiOjB9LCJlbnRyaWVzX2F0Ijp7ImJsb2NrIjoic3RhdGUiLCJvZmZzZXQiOjR9fV19LCJpbnB1dHMiOnsic2NhbGFycyI6W10sInRhYmxlcyI6W3siaWQiOiJtYXBwaW5ncyIsInRhYmxlX25hbWUiOiJNYXBwaW5ncyIsInBhcmFtZXRlciI6Im1hcHBpbmdfZGF0YSIsIm1heF9yb3dzIjo0LCJncm91cF9ieSI6ImZsYWciLCJ2YWx1ZV9jb2x1bW4iOiJ1bml0X3NldCIsInByb3ZpZGVyX21lcmdlIjoiaWRlbnRpY2FsX2J5X2dyb3VwIn1dfX0="
+        }
+      }
+    ]
+  }
+}

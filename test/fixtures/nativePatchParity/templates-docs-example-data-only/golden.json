@@ -1,0 +1,43 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "success": true,
+      "templates": [
+        {
+          "path": "whmm_patch_templates/data-only.wh3patchtemplate.json",
+          "id": "example.mapping.data-only",
+          "version": "1.0.0",
+          "name": "Data-only mapping example",
+          "fingerprint": "7c4ea9a6f00d0ee3c2a2c53fc72957f6f14217e28ce8d94102d9e5efdc5ecf3c",
+          "scalars": [],
+          "tables": [
+            {
+              "id": "mappings",
+              "table_name": "Example mappings",
+              "parameter": "mapping_data",
+              "max_rows": 8,
+              "group_by": "flag",
+              "value_column": "unit_set",
+              "provider_merge": "identical_by_group",
+              "columns": [
+                {
+                  "name": "flag",
+                  "type": "ascii",
+                  "max_bytes": 15
+                },
+                {
+                  "name": "unit_set",
+                  "type": "ascii",
+                  "max_bytes": 31
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}
