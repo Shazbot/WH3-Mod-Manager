@@ -1,3 +1,5 @@
+import { appendFile, readFile } from "node:fs/promises";
+import { zstdDecompressSync } from "node:zlib";
 import { subscribeBackendEvents } from "../src/backend/main";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +11,7 @@ import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/f
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
 import { PINNED_NONDETERMINISM } from "./helpers/flowParity/determinism";
-import { RustEngineMarkerError, runFlowEngine } from "./helpers/flowParity/engine";
+import { defaultRustFlowCommands, RustEngineMarkerError, runFlowEngine } from "./helpers/flowParity/engine";
 import {
   buildRustObservation,
   findMismatch,
@@ -24,12 +26,7 @@ import {
   writeFixtureFolder,
   type FlowGolden,
 } from "./helpers/flowParity/fixtures";
-import {
-  withoutLaunchCache,
-  type FlowParityFixture,
-  type FlowParityObservation,
-  type RustFlowCommands,
-} from "./helpers/flowParity/types";
+import { type FlowParityFixture, type FlowParityObservation, type RustFlowCommands } from "./helpers/flowParity/types";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -216,7 +213,43 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
       }
       const observation = await runFlowEngine("rust", fixture);
       const expected = relaxEngineText(golden!.rustObservation ?? golden!.observation, fixture.input.engineText);
-      expect(findMismatch(observation, withoutLaunchCache(expected))).toBeUndefined();
+      expect(findMismatch(observation, expected)).toBeUndefined();
+    });
+  });
+
+  it.skipIf(!isAddonOn())("Rust launch reuses its v17 output and rebuilds a changed pack", async () => {
+    const { fixture } = readFixtureFromDisk("launch-two-mods-merge");
+    await runFlowEngine("rust", fixture, {
+      checkLaunchCache: async (request, cold) => {
+        expect(cold.launch.cache?.action).toBe("stored");
+        const cachePath = path.join(request.cache!.userDataPath, "flow-execution-cache.bin");
+        const before = await readFile(cachePath);
+        const cache = JSON.parse(zstdDecompressSync(before).toString("utf8"));
+        expect(cache).toEqual({ version: 17, byGame: { wh3: cold.launch.cache?.entry } });
+        const warm = await defaultRustFlowCommands.flows_run_launch(request);
+        expect(warm.launch.cache?.action).toBe("hit");
+        // A shared pack can be listed twice on a cold launch. v16 and v17 store one stamp per filename.
+        const coldLines = cold.launch.modList!.split("\n");
+        const flowPackCount = cold.launch.finalize!.createdFlowPacks.length;
+        expect(warm.launch.modList?.split("\n")).toEqual([
+          ...coldLines.slice(0, -flowPackCount),
+          ...new Set(coldLines.slice(-flowPackCount)),
+        ]);
+        expect(warm.launch.perMod).toEqual([]);
+        expect(await readFile(cachePath)).toEqual(before);
+        const output = cold.launch.finalize!.createdFlowPacks[0];
+        const expected = await readFile(output);
+        await appendFile(output, "external change");
+        const rebuilt = await defaultRustFlowCommands.flows_run_launch(request);
+        expect(rebuilt.launch.cache?.action).toBe("stored");
+        expect(await readFile(output)).toEqual(expected);
+        const missingSchema = await defaultRustFlowCommands.flows_run_launch({
+          ...request,
+          cache: { ...request.cache!, schemaPath: path.join(request.cache!.userDataPath, "missing.json") },
+        });
+        expect(missingSchema.launch.cache).toBeUndefined();
+        expect(missingSchema.launch.modList).toBe(cold.launch.modList);
+      },
     });
   });
 

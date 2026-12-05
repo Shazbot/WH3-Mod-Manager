@@ -31,6 +31,11 @@ pub fn decompress(data: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Decode complete frames for persistent data, rejecting a truncated frame.
+pub fn decompress_complete(data: &[u8]) -> Result<Vec<u8>, String> {
+    zstd::stream::decode_all(data).map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -290,7 +290,15 @@ export interface RustExecuteGraphResponse {
 }
 
 /** Launch-section request: the same facts as `RustExecuteGraphRequest`, minus `runs`, plus the launch spec. */
+export interface LaunchCacheOptions {
+  userDataPath: string;
+  appVersion: string;
+  schemaPath: string;
+  diagnostics?: boolean;
+}
+
 export interface RustRunLaunchRequest extends Omit<RustExecuteGraphRequest, "runs"> {
+  cache?: LaunchCacheOptions;
   launch: FlowLaunchSpec;
   /** Mods in load order. */
   mods: Array<{ name: string; path: string }>;

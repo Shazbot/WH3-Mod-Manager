@@ -1,8 +1,9 @@
-//! Cache-free launch orchestration. The caller supplies load order and owns the actual game launch.
+//! Launch flow orchestration. The caller supplies load order and owns the actual game launch.
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use whmm_core::pack::{
@@ -13,19 +14,21 @@ use crate::context::{FlowContext, ModRef};
 use crate::data::FlowData;
 use crate::executor::{execute_graph, GraphResult, GraphRun};
 use crate::json::Json;
+use crate::launch_cache::{CacheOptions, CacheReport, Session};
 use crate::model::{is_native_patch_schema_connection, FailedReplacementSave};
 use crate::paths::{basename, join};
 use crate::prepare::{prepare_flow, FlowData as StoredGraph};
 use crate::request::FlowsError;
 use crate::EngineNodes;
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchOptions {
     #[serde(default)]
     pub user_flow_options: Json,
     #[serde(default)]
     pub pack_path_substitutes: HashMap<String, String>,
+    pub cache: Option<CacheOptions>,
 }
 
 #[derive(Default, Deserialize)]
@@ -50,6 +53,8 @@ pub struct LaunchResult {
     pub finalize: Option<FinalOutputs>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mod_list: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache: Option<CacheReport>,
 }
 
 #[derive(Serialize)]
@@ -640,13 +645,32 @@ fn clear(path: &str, faults: &LaunchTestFailures) -> Result<(), String> {
     Ok(())
 }
 
+/// Keep launch output writes and the read-modify-write of the shared cache in one sequence.
+static LAUNCH_LOCK: Mutex<()> = Mutex::new(());
+
+fn mod_list(mods: &[ModRef], directory: &str, outputs: Option<&FinalOutputs>) -> String {
+    let mut lines = mods
+        .iter()
+        .filter(|item| outputs.is_none_or(|out| !out.replaced_pack_paths.contains(&item.path)))
+        .map(|item| format!("mod \"{}\";", item.name))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if let Some(out) = outputs.filter(|out| !out.created_flow_packs.is_empty()) {
+        lines.push_str(&format!("\nadd_working_directory \"{directory}\";"));
+        for path in &out.created_flow_packs {
+            lines.push_str(&format!("\nmod \"{}\";", basename(path)));
+        }
+    }
+    lines
+}
+
 pub fn run_launch(
     mut ctx: FlowContext,
     mods: &[ModRef],
     options: LaunchOptions,
     faults: &LaunchTestFailures,
     cancelled: &dyn Fn() -> bool,
-    notify: impl Fn(Option<&str>, usize, usize),
+    notify: impl Fn(Option<&str>, Option<&str>, usize, usize),
 ) -> Result<(LaunchResult, Vec<NativePatchContribution>), FlowsError> {
     let game = PackGame::from_id(&ctx.env.app_data.current_game)
         .ok_or_else(|| FlowsError::Invalid("Unknown game".into()))?;
@@ -657,6 +681,35 @@ pub fn run_launch(
         return Err(FlowsError::Invalid(
             "Expected a launch context and an absolute game directory".into(),
         ));
+    }
+    let _launch_guard = LAUNCH_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    if cancelled() {
+        return Err(FlowsError::Cancelled);
+    }
+    let directory = join(&ctx.env.game_path, "whmm_flows");
+    let cache = Session::open(&ctx.env, mods, &options);
+    if let Some(hit) = cache.as_ref().and_then(|cache| cache.hit(&directory, mods)) {
+        let no_flows = hit.mods_with_flows.is_empty();
+        let outputs = (!no_flows).then_some(FinalOutputs {
+            created_flow_packs: hit.pack_paths,
+            replaced_pack_paths: hit.replaced_pack_paths,
+            withheld_output_paths: Vec::new(),
+            notices: Vec::new(),
+            error: None,
+        });
+        if !no_flows {
+            notify(Some("Using cached flow output..."), None, 0, 0);
+        }
+        let launch = LaunchResult {
+            mods_with_flows: hit.mods_with_flows,
+            cache: Some(hit.report),
+            mod_list: Some(mod_list(mods, &directory, outputs.as_ref())),
+            finalize: outputs,
+            ..LaunchResult::default()
+        };
+        return Ok((launch, Vec::new()));
     }
     let mut items = Vec::new();
     for item in mods {
@@ -673,7 +726,6 @@ pub fn run_launch(
             items.push(item);
         }
     }
-    let directory = join(&ctx.env.game_path, "whmm_flows");
     let mut launch = LaunchResult {
         mods_with_flows: items.iter().map(|item| item.name.clone()).collect(),
         ..LaunchResult::default()
@@ -687,12 +739,12 @@ pub fn run_launch(
             return Ok((launch, Vec::new()));
         }
         ctx.pack_path_substitutes = options.pack_path_substitutes;
-        notify(None, 0, items.len());
+        notify(Some("Processing flows..."), None, 0, items.len());
         for (index, item) in items.iter().enumerate() {
             if cancelled() {
                 return Err(FlowsError::Cancelled);
             }
-            notify(Some(&item.name), index, items.len());
+            notify(None, Some(&item.name), index, items.len());
             let outcome = run_mod(&mut ctx, game, item, &options.user_flow_options, cancelled)?;
             launch.launch_error = outcome
                 .native_patch_flow_error
@@ -703,26 +755,31 @@ pub fn run_launch(
                 return Ok((launch, Vec::new()));
             }
         }
-        notify(None, items.len(), items.len());
+        notify(None, None, items.len(), items.len());
         let outputs = finalize(&launch.per_mod, faults);
         launch.launch_error.clone_from(&outputs.error);
         launch.finalize = Some(outputs);
     }
     if launch.launch_error.is_none() {
-        let loads = launch.finalize.as_ref();
-        let mut lines = mods
-            .iter()
-            .filter(|item| loads.is_none_or(|out| !out.replaced_pack_paths.contains(&item.path)))
-            .map(|item| format!("mod \"{}\";", item.name))
-            .collect::<Vec<_>>()
-            .join("\n");
-        if let Some(out) = loads.filter(|out| !out.created_flow_packs.is_empty()) {
-            lines.push_str(&format!("\nadd_working_directory \"{directory}\";"));
-            for path in &out.created_flow_packs {
-                lines.push_str(&format!("\nmod \"{}\";", basename(path)));
-            }
+        let outputs = launch.finalize.as_ref();
+        launch.mod_list = Some(mod_list(mods, &directory, outputs));
+        if let Some(cache) = cache {
+            launch.cache = Some(if launch.per_mod.iter().any(|outcome| outcome.had_errors) {
+                CacheReport::action("skipped")
+            } else {
+                cache.store(
+                    &directory,
+                    ctx.determinism.clock.now_ms,
+                    &items,
+                    outputs.map_or(&[], |out| out.created_flow_packs.as_slice()),
+                    outputs.map_or(&[], |out| out.replaced_pack_paths.as_slice()),
+                    launch
+                        .per_mod
+                        .iter()
+                        .any(|outcome| !outcome.contributions.is_empty()),
+                )
+            });
         }
-        launch.mod_list = Some(lines);
     }
     let contributions = launch
         .per_mod

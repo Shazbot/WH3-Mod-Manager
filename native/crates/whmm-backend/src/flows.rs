@@ -344,7 +344,7 @@ impl crate::events::BackendEvent for FlowsLaunchProgress {
     const NAME: &'static str = "flows_launch_progress";
 }
 
-/// Runs the flow section of a launch without consulting or updating its cache.
+/// Runs the flow section of a launch, with the version 17 cache when supplied.
 #[specta::specta]
 pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
     let flow_ctx = args.environment.into_request().into_context().map_err(|error| match error {
@@ -357,10 +357,10 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
         whmm_flows::launch::run_launch(
             flow_ctx, &mods, args.launch, &args.test_failures,
             &|| task_ctx.is_cancelled(),
-            |name, completed, total| task_ctx.emit(&FlowsLaunchProgress {
+            |message, name, completed, total| task_ctx.emit(&FlowsLaunchProgress {
                 request_id: task_ctx.request_id().map(str::to_owned),
                 mod_name: name.map(str::to_owned),
-                message: (name.is_none() && completed == 0).then(|| "Processing flows...".to_owned()),
+                message: message.map(str::to_owned),
                 completed: completed as u32, total: total as u32,
             }),
         )

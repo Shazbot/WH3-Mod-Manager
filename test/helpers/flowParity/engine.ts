@@ -1,3 +1,5 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { createMainCommands } from "../../../src/backend/main";
 import { getNativeBinding } from "../../../src/native/loader";
@@ -18,6 +20,7 @@ import {
   type RustExecuteGraphRequest,
   type RustExecuteGraphResponse,
   type RustFlowCommands,
+  type RustRunLaunchRequest,
   type RustRunLaunchResponse,
 } from "./types";
 
@@ -27,12 +30,13 @@ export interface RunFlowEngineOptions {
   rustCommands?: RustFlowCommands;
   /** Receives the files a Rust run asked the adapter to open (`opens` of each run), paths normalized. */
   captureOpens?: (opens: unknown[]) => void;
+  checkLaunchCache?: (request: RustRunLaunchRequest, first: RustRunLaunchResponse) => Promise<void>;
 }
 
 /**
  * The Rust engine as the app reaches it: the real `flows_execute_graph` command through the adapter
  * (`src/utility/flowsNative.ts`, the pattern `launchIoNative.ts` uses). It rejects with `UNSUPPORTED_NODE_TYPES` while a
- * graph holds a node type Rust does not cover yet. Launch fixtures call the cache-free command.
+ * graph holds a node type Rust does not cover yet. Launch fixtures also exercise the native cache.
  */
 export const defaultRustFlowCommands: RustFlowCommands = {
   flows_execute_graph: async (request) => {
@@ -40,7 +44,7 @@ export const defaultRustFlowCommands: RustFlowCommands = {
     if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
     return (await commands.flowsExecuteGraph(request)) as unknown as RustExecuteGraphResponse;
   },
-  flows_run_launch: async ({ launch, mods, ...environment }) => {
+  flows_run_launch: async ({ launch, mods, cache, ...environment }) => {
     if (!getNativeBinding()) throw new Error("The Rust flow engine needs the WHMM native addon");
     const packPathSubstitutes = Object.fromEntries(
       mods.flatMap((mod) =>
@@ -50,7 +54,7 @@ export const defaultRustFlowCommands: RustFlowCommands = {
     return (await createMainCommands().flowsRunLaunch({
       environment: { ...environment, runs: [] },
       mods,
-      launch: { userFlowOptions: launch.userFlowOptions ?? {}, packPathSubstitutes },
+      launch: { userFlowOptions: launch.userFlowOptions ?? {}, packPathSubstitutes, cache },
       testFailures: { unremovable: launch.unremovable ?? [], setAsideFails: launch.setAsideFails ?? [] },
     })) as RustRunLaunchResponse;
   },
@@ -76,7 +80,22 @@ export const runFlowEngine = async (
   const { input } = fixture;
   const roots = await createFlowRoots(input.environment, fixture.files);
   const restoreDeterminism = installDeterminism(determinism);
+  let cacheRoot: string | undefined;
   try {
+    let cache: RustRunLaunchRequest["cache"];
+    if (engine === "rust" && input.launch) {
+      cacheRoot = await mkdtemp(path.join(tmpdir(), "whmm-flow-cache-"));
+      const schemaPath = path.join(cacheRoot, "schema.json");
+      await writeFile(schemaPath, JSON.stringify(input.environment.schemas));
+      await writeFile(
+        path.join(roots.dataFolder, "manifest.txt"),
+        (input.environment.vanillaPackNames ?? []).join("\n"),
+        { flag: "wx" },
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "EEXIST") throw error;
+      });
+      cache = { userDataPath: cacheRoot, appVersion: "0.0.0-parity", schemaPath, diagnostics: true };
+    }
     const normalizer = createPathNormalizer(roots);
     const before = await snapshotFolder(roots.root);
     const isManual = input.context === "manual";
@@ -92,7 +111,7 @@ export const runFlowEngine = async (
         launch = await runLaunchSection(input.launch, mods, roots, normalizer);
       } else {
         const commands = options.rustCommands ?? defaultRustFlowCommands;
-        const response = await commands.flows_run_launch({
+        const request: RustRunLaunchRequest = {
           context: "launch",
           gamePath: roots.gamePath,
           dataFolder: roots.dataFolder,
@@ -115,9 +134,24 @@ export const runFlowEngine = async (
           utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
           launch: input.launch,
           mods,
-        });
+          ...(cache ? { cache } : {}),
+        };
+        const response = await commands.flows_run_launch(request);
         if ((response as { engine?: string }).engine !== "rust") throw new RustEngineMarkerError();
+        await options.checkLaunchCache?.(request, response);
         launch = normalizer.normalizeJson(response.launch);
+        if (launch.cache) {
+          // D-CACHE-KEY: SHA-256 replaces the previous signature, while shape and stamp checks stay exact.
+          launch.cache = JSON.parse(
+            JSON.stringify(launch.cache, (key, value: unknown) => {
+              if (key === "signatureHash" && typeof value === "string" && /^[0-9a-f]{64}$/.test(value)) {
+                return "<signature>";
+              }
+              if (key === "mtimeMs" && typeof value === "number") return "<mtime>";
+              return value;
+            }),
+          ) as typeof launch.cache;
+        }
       }
     } else if (engine === "ts") {
       runs = [];
@@ -229,6 +263,10 @@ export const runFlowEngine = async (
     return { runs, ...(launch ? { launch } : {}), files };
   } finally {
     restoreDeterminism();
-    await roots.dispose();
+    try {
+      if (cacheRoot) await rm(cacheRoot, { recursive: true, force: true });
+    } finally {
+      await roots.dispose();
+    }
   }
 };
