@@ -19,12 +19,13 @@ import {
   manifestOf,
   readFixtureFromDisk,
   readManifest,
+  writeFixtureFiles,
   writeFixtureFolder,
   type NativePatchGolden,
 } from "./helpers/nativePatchParity/fixtures";
 import { rustExpectedFor } from "./helpers/nativePatchParity/rustExpected";
 import { relaxDecode, relaxHelper, relaxPlanner } from "./helpers/nativePatchParity/normalize";
-import type { DecodeInput, ParityInput } from "./helpers/nativePatchParity/types";
+import type { DecodeInput, ParityInput, PlannerObservation } from "./helpers/nativePatchParity/types";
 
 // The seams of the helper protocol harness: child_process.spawn/execFileSync and the PATH finder stay pass-through
 // unless a protocol scenario installs a hook (see helpers/nativePatchParity/protocolHooks.ts).
@@ -74,8 +75,9 @@ const run = (input: ParityInput, engine: "ts" | "rust") =>
  * pass with a result that carries `engine: "rust"`; a listed fixture must fail with the "not available" error, so a
  * fixture that silently ran on TS (or on nothing) cannot pass either way.
  */
-const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = [];
 const fixtureNames = listFixtureNames();
+/** S8-1 step 3: every planner fixture runs on Rust. */
+const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = fixtureNames;
 /** S8-1 step 2: every decoder fixture runs on Rust. */
 const RUST_COVERED_DECODER_FIXTURES: readonly string[] = fixtureNames;
 const RUST_COVERED_HELPER_FIXTURES: readonly string[] = [];
@@ -84,7 +86,10 @@ const RUST_COVERED_TEMPLATE_FIXTURES: readonly string[] = [];
 describe.skipIf(!isWritingGoldens())("native patch parity: writing goldens (WHMM_WRITE_NATIVE_PATCH_GOLDENS=1)", () => {
   it("regenerates every fixture file, golden and the manifest", async () => {
     expect(isAddonOn(), "regenerate with the Rust addon on (zstd fixtures need it)").toBe(true);
-    const fixtures = buildAllFixtures();
+    // WHMM_WRITE_NATIVE_PATCH_GOLDENS_ONLY=<name>[,<name>]: only these fixtures are written, everything else stays.
+    const only = process.env.WHMM_WRITE_NATIVE_PATCH_GOLDENS_ONLY?.split(",").filter(Boolean);
+    const fixtures = buildAllFixtures().filter((fixture) => !only || only.includes(fixture.name));
+    if (only) expect(fixtures.map((fixture) => fixture.name).sort()).toEqual([...only].sort());
     const files: Record<string, Buffer> = {};
     for (const fixture of fixtures) {
       const observation = await run(fixture, "ts");
@@ -93,7 +98,8 @@ describe.skipIf(!isWritingGoldens())("native patch parity: writing goldens (WHMM
       if (expected) golden.rustExpected = expected;
       Object.assign(files, fixtureFiles(fixture, golden));
     }
-    writeFixtureFolder(files);
+    if (only) writeFixtureFiles(files);
+    else writeFixtureFolder(files);
     expect(Object.keys(files).length).toBe(fixtures.length * 2);
   }, 600_000);
 });
@@ -157,7 +163,25 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
       }
       const observation = await run(input, "rust");
       expect(observation.engine).toBe("rust");
-      const expected = (golden!.rustExpected ?? golden!.observation) as typeof observation;
+      const rustExpected = golden!.rustExpected as { difference?: string; expect?: unknown } | undefined;
+      if (input.kind === "planner" && rustExpected?.difference === "D-NP-INDEX-ERROR") {
+        // D-NP-INDEX-ERROR: a plain pack error at the index stage, no package identities; the text is set in S8-3.
+        const planner = observation as PlannerObservation;
+        const ts = golden!.observation as PlannerObservation;
+        expect(planner.outcome).toBe("error");
+        expect(planner.error?.class).toBe("Error");
+        expect(planner.error?.stage).toBe("index");
+        expect(planner.error?.packageIds).toBeUndefined();
+        expect(planner.error?.packages).toBeUndefined();
+        expect(planner.error?.message.length).toBeGreaterThan(0);
+        expect(planner.skipped).toEqual(ts.skipped);
+        expect(planner.packsRead).toEqual(ts.packsRead);
+        expect(planner.effectiveContentCalls).toEqual(ts.effectiveContentCalls);
+        return;
+      }
+      const expected = (
+        input.kind === "planner" && rustExpected?.expect ? rustExpected.expect : (rustExpected ?? golden!.observation)
+      ) as typeof observation;
       const relax = input.kind === "planner" ? relaxPlanner : input.kind === "decoder" ? relaxDecode : relaxHelper;
       expect(relax({ ...observation, engine: "ts" } as never)).toEqual(relax({ ...expected, engine: "ts" } as never));
     });

@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-zstd-offsets-0-and-4-different-structural-texts",
+  "description": "magic at 0 and 4 with different structural failures: the frame at 0 declares 181 bytes (over the 100-byte bound), the frame at 4 omits its content size; the 3+3 join shows the attempt order (0 first, then 4)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-1"
+  ],
+  "file": {
+    "base64": "KLUv/Si1L/0AAAAA"
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 12,
+    "start_pos": 0,
+    "is_compressed": true
+  },
+  "maxDecodedBytes": 100
+}

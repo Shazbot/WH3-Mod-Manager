@@ -201,6 +201,13 @@ dec(
   { requiresAddon: true },
 );
 dec(
+  "zstd-offsets-0-and-4-different-structural-texts",
+  [d(1)],
+  "magic at 0 and 4 with different structural failures: the frame at 0 declares 181 bytes (over the 100-byte bound), the frame at 4 omits its content size; the 3+3 join shows the attempt order (0 first, then 4)",
+  Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00, 0x00, 0x00]),
+  { max: 100 },
+);
+dec(
   "zstd-magic-at-20",
   [d(1)],
   "frame at offset 20: found by the 0..32 scan",

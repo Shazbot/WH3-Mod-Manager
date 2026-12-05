@@ -31,6 +31,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "flows_run_launch",
   "flows_invalidate_launch_cache",
   "native_patches_decode_entry",
+  "native_patches_inspect_plan",
 ]);
 
 let backend: NativeBackendHandle | undefined;

@@ -98,6 +98,15 @@ impl SemVer {
     }
 }
 
+/// `semver.compare(left, right)` for two valid versions (build metadata is ignored). Invalid text compares equal; the
+/// planner only compares versions its manifest validation accepted.
+pub fn compare(left: &str, right: &str) -> Ordering {
+    match (parse(left), parse(right)) {
+        (Some(left), Some(right)) => left.compare(&right),
+        _ => Ordering::Equal,
+    }
+}
+
 /// `semver.gte(left, right)` for two valid versions.
 pub fn gte(left: &str, right: &str) -> bool {
     match (parse(left), parse(right)) {
@@ -123,5 +132,13 @@ mod tests {
         assert!(!gte("2.2.0", "2.2.1"));
         assert!(gte("2.2.0", "2.2.0-rc.1"));
         assert!(!gte("2.2.0-rc.1", "2.2.0"));
+        // build metadata is ignored; prerelease identifiers: numeric < text, shorter set first, numbers numerically
+        assert_eq!(compare("1.0.0+a", "1.0.0+b"), Ordering::Equal);
+        assert_eq!(compare("1.0.0-alpha", "1.0.0"), Ordering::Less);
+        assert_eq!(compare("1.0.0-alpha.1", "1.0.0-alpha"), Ordering::Greater);
+        assert_eq!(compare("1.0.0-alpha.2", "1.0.0-alpha.10"), Ordering::Less);
+        assert_eq!(compare("1.0.0-1", "1.0.0-a"), Ordering::Less);
+        assert_eq!(compare("1.0.0-B", "1.0.0-a"), Ordering::Less);
+        assert_eq!(compare("v2.0.0", "1.9.9"), Ordering::Greater);
     }
 }

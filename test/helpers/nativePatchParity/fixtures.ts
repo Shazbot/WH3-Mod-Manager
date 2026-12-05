@@ -68,6 +68,22 @@ export const writeFixtureFolder = (files: Record<string, Buffer>): void => {
   writeFileSync(MANIFEST_PATH, json({ algorithm: "sha256", files: manifestOf(files) }));
 };
 
+/** Adds or replaces only these files and recomputes the manifest from the folder (`WHMM_WRITE_NATIVE_PATCH_GOLDENS_ONLY`). */
+export const writeFixtureFiles = (files: Record<string, Buffer>): void => {
+  for (const [relative, buffer] of Object.entries(files)) {
+    const target = path.join(FIXTURE_ROOT, ...relative.split("/"));
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, buffer);
+  }
+  const hashes = hashFixtureFolder();
+  const sorted = Object.fromEntries(
+    Object.keys(hashes)
+      .sort()
+      .map((key) => [key, hashes[key]]),
+  );
+  writeFileSync(MANIFEST_PATH, json({ algorithm: "sha256", files: sorted }));
+};
+
 export const listFixtureNames = (): string[] => {
   try {
     return readdirSync(FIXTURE_ROOT, { withFileTypes: true })

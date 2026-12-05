@@ -40,8 +40,84 @@ export class RustEngineMarkerError extends Error {
  * flows-harness pattern). Until then both throw, and the parity test expects exactly that through its skip-list.
  */
 export const defaultRustNativePatchCommands: RustNativePatchCommands = {
-  native_patches_plan: async () => {
-    throw new Error("rust native patch planner not available yet (S8-1)");
+  // `native_patches_inspect_plan` through the adapter; paths are normalized in `runNativePatchPlanner`.
+  native_patches_plan: async (request) => {
+    const commands = requireNativePatchesCommands();
+    const packs = request.packs as PlanRequestPack[];
+    const byId = (id: string) => packs.find((pack) => pack.id === id)!;
+    const toArgs = (pack: PlanRequestPack, priority: number) => ({
+      path: pack.path,
+      priority,
+      displayName: pack.displayName,
+      entries: pack.handIndex,
+    });
+    const enabledArgs = (request.enabled as string[]).map((id, position) => ({
+      ...toArgs(byId(id), byId(id).priority ?? position),
+      sourcePaths: [] as string[],
+    }));
+    const contributions = request.runtimeContributions as Array<{
+      sourcePackPath: string;
+      sourceModName: string;
+      fileName: string;
+      bytesBase64: string;
+    }>;
+    // D-NP-SOURCE-PATH: the launch tells the planner which original mod paths an enabled pack stands for. The fixtures
+    // only name them through the contribution's own path, so the pack with the same file name takes it.
+    for (const contribution of contributions) {
+      if (enabledArgs.some((pack) => pack.path === contribution.sourcePackPath)) continue;
+      const fileName = path.basename(contribution.sourcePackPath).toLowerCase();
+      const owner = enabledArgs.find((pack) => path.basename(pack.path).toLowerCase() === fileName);
+      owner?.sourcePaths.push(contribution.sourcePackPath);
+    }
+    const effectiveArgs = (request.effective as Array<{ pack: string; priority: number }>).map((item) =>
+      toArgs(byId(item.pack), item.priority),
+    );
+    const result = await commands.nativePatchesInspectPlan({
+      runId: request.runId as string,
+      targetPath: request.targetPath as string,
+      packs: enabledArgs,
+      effective: effectiveArgs,
+      runtimeContributions: contributions,
+    });
+    const error = result.error;
+    const observation: PlannerObservation = {
+      engine: "rust",
+      outcome: error ? "error" : result.plan ? "plan" : "undefined",
+      // The generated types spell an omitted optional as `| null`; the Rust side never serialises one.
+      plan: (result.plan
+        ? {
+            protocol: result.plan.protocol,
+            runId: result.plan.runId,
+            targetPath: result.plan.targetPath,
+            targetSha256: result.plan.targetSha256,
+            packages: result.plan.packages.map((item) => ({
+              manifestPath: item.manifestPath,
+              sourcePackPath: item.sourcePackPath,
+              sourceModName: item.sourceModName,
+              sourcePackPaths: item.sourcePackPaths,
+              contentHash: item.contentHash,
+              manifest: JSON.parse(item.manifestJson),
+              manifestJsonSha256: item.manifestJsonSha256,
+              blocks: item.blocks,
+            })),
+          }
+        : undefined) as PlannerObservation["plan"],
+      skipped: result.notices as PlannerObservation["skipped"],
+      error: error
+        ? error.kind === "package"
+          ? {
+              class: "NativePatchPackageError",
+              message: error.message,
+              packageIds: error.packageIds,
+              packages: error.packages,
+              stage: "plan",
+            }
+          : { class: "Error", message: error.message, stage: error.kind === "pack" ? "index" : "plan" }
+        : undefined,
+      packsRead: result.packsRead,
+      effectiveContentCalls: result.effectiveContentCalls ?? undefined,
+    };
+    return { engine: result.engine, observation };
   },
   // `native_patches_decode_entry` through the adapter; the path normalization happens in `runNativePatchDecode`.
   native_patches_decode: async (request) => {
@@ -59,6 +135,14 @@ export const defaultRustNativePatchCommands: RustNativePatchCommands = {
     return { engine: result.engine, observation };
   },
 };
+
+interface PlanRequestPack {
+  id: string;
+  path: string;
+  priority: number;
+  displayName?: string;
+  handIndex?: Array<{ name: string; file_size: number; start_pos: number; is_compressed: boolean }>;
+}
 
 export interface RunOptions {
   rustCommands?: RustNativePatchCommands;
@@ -141,6 +225,31 @@ export const buildRequest = (input: PlannerInput, built: Map<string, BuiltPack>,
   })),
 });
 
+/** The comparison form of a Rust planner observation: the TS normalization (paths, run id, large plans) and JSON dropping `undefined`. */
+const finalizeRustPlanner = (
+  observation: PlannerObservation,
+  runId: string,
+  normalize: ReturnType<typeof createPathNormalizer>,
+): PlannerObservation => {
+  const plan = observation.plan;
+  const normalized = normalize.deep({
+    ...observation,
+    engine: "rust" as const,
+    plan: plan
+      ? {
+          ...plan,
+          runId: plan.runId === runId ? "<RUN>" : plan.runId,
+          // Large plans (the 256 package boundary) keep the hash of the manifest JSON and drop its body, as the TS side does.
+          packages: plan.packages.map((item) => ({
+            ...item,
+            manifest: plan.packages.length > 16 ? undefined : item.manifest,
+          })),
+        }
+      : undefined,
+  });
+  return JSON.parse(JSON.stringify(normalized)) as PlannerObservation;
+};
+
 /**
  * Runs a planner fixture through one engine. `"ts"` indexes the packs the way `startGame` does (`indexNativePatchPack`,
  * ipcMainListeners.ts 11384-11424, replicated below and pinned against the source text by the parity test), then calls
@@ -160,7 +269,7 @@ export const runNativePatchPlanner = async (
       const commands = options.rustCommands ?? defaultRustNativePatchCommands;
       const response = await commands.native_patches_plan(buildRequest(input, built, targetPath));
       if (response.engine !== "rust") throw new RustEngineMarkerError();
-      return { ...(response.observation as PlannerObservation), engine: "rust" };
+      return finalizeRustPlanner(response.observation as PlannerObservation, input.runId, normalize);
     }
     const byPath = new Map<string, NativePatchPack>();
     let recording = true;

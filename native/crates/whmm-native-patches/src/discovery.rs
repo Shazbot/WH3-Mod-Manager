@@ -4,13 +4,14 @@
 use std::sync::Arc;
 
 use whmm_core::js::lower;
-use whmm_core::json::Json;
+use whmm_core::json::{Json, JsonObject};
 
-use crate::decode::{read_native_patch_pack_entry, PackedFile};
+use crate::decode::PackedFile;
 use crate::failure::{NativePatchIdentity, NativePatchPackageError, PlanError, SkippedNotice};
 use crate::index::NativePatchPack;
 use crate::jsonparse::parse_json_without_duplicate_keys;
 use crate::manifest::{parse_and_validate, MAX_MANIFEST_BYTES};
+use crate::plan::PlanContext;
 use crate::semver;
 
 /// `MAX_TOTAL_MANIFEST_BYTES`.
@@ -21,12 +22,29 @@ const MAX_CANDIDATES: usize = 4096;
 /// `validation_error` is set.
 #[derive(Debug, Clone)]
 pub struct Candidate {
+    /// Identity of the candidate for the planner's prepared-package cache (assigned when the candidates are combined).
+    pub uid: usize,
     pub pack: Arc<NativePatchPack>,
     pub manifest_path: String,
     pub manifest_entry: PackedFile,
     pub manifest: Json,
     pub raw_manifest: Vec<u8>,
     pub validation_error: Option<String>,
+    /// Set for a candidate built from flow contributions.
+    pub flow: Option<FlowCandidate>,
+}
+
+/// The `flow*` fields of a `Candidate`.
+#[derive(Debug, Clone)]
+pub struct FlowCandidate {
+    pub template_fingerprint: String,
+    pub template_version: String,
+    pub provider_names: Vec<String>,
+    pub source_pack_paths: Vec<String>,
+    /// `flowResolvedParameterValues`: the parameter values the merged inputs resolved to (own properties win over defaults).
+    pub resolved_parameter_values: JsonObject,
+    /// `flowPayloadsByPath`: embedded payloads by lower-cased path.
+    pub payloads: Arc<Vec<(String, Vec<u8>)>>,
 }
 
 /// `canonicalPackName`.
@@ -98,7 +116,7 @@ fn package_text<'a>(raw: &'a Json, key: &str) -> Option<&'a str> {
 }
 
 /// `resolvePackageCandidates`. `packs` are the enabled packs in launch order.
-pub fn resolve_package_candidates(packs: &[Arc<NativePatchPack>], on_skipped_package: &mut dyn FnMut(SkippedNotice)) -> Result<Vec<Candidate>, PlanError> {
+pub fn resolve_package_candidates(packs: &[Arc<NativePatchPack>], on_skipped_package: &mut dyn FnMut(SkippedNotice), context: &PlanContext) -> Result<Vec<Candidate>, PlanError> {
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut total_manifest_bytes = 0usize;
     for pack in packs {
@@ -125,7 +143,7 @@ pub fn resolve_package_candidates(packs: &[Arc<NativePatchPack>], on_skipped_pac
             if remaining <= 0 {
                 return Err(PlanError::Plain(format!("native patch manifests exceed the {MAX_TOTAL_MANIFEST_BYTES}-byte aggregate limit")));
             }
-            let raw_manifest = read_native_patch_pack_entry(&pack.path, entry, (MAX_MANIFEST_BYTES as i64).min(remaining) as f64, None).map_err(PlanError::Plain)?;
+            let raw_manifest = context.read_entry(&pack.path, entry, (MAX_MANIFEST_BYTES as i64).min(remaining) as f64, None).map_err(PlanError::Plain)?;
             total_manifest_bytes += raw_manifest.len();
             if total_manifest_bytes > MAX_TOTAL_MANIFEST_BYTES {
                 return Err(PlanError::Plain(format!("native patch manifests exceed the {MAX_TOTAL_MANIFEST_BYTES}-byte aggregate limit")));
@@ -157,7 +175,7 @@ pub fn resolve_package_candidates(packs: &[Arc<NativePatchPack>], on_skipped_pac
                     }
                 }
             };
-            candidates.push(Candidate { pack: Arc::clone(pack), manifest_path, manifest_entry: entry.clone(), manifest, raw_manifest, validation_error });
+            candidates.push(Candidate { uid: 0, pack: Arc::clone(pack), manifest_path, manifest_entry: entry.clone(), manifest, raw_manifest, validation_error, flow: None });
             if candidates.len() > MAX_CANDIDATES {
                 return Err(PlanError::Plain(format!("too many native patch manifest candidates (maximum {MAX_CANDIDATES})")));
             }
@@ -206,7 +224,7 @@ mod tests {
     }
 
     fn discover(packs: &[Arc<NativePatchPack>]) -> Result<Vec<Candidate>, PlanError> {
-        resolve_package_candidates(packs, &mut |_| {})
+        resolve_package_candidates(packs, &mut |_| {}, &PlanContext::new())
     }
 
     #[test]

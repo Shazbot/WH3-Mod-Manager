@@ -460,10 +460,12 @@ pub fn node_open_error(path: &str, error: &io::Error) -> String {
 /// `short_read_by` (diagnostic harness only) makes the read of the stored bytes come back that many bytes short, as the TS
 /// harness stubs `readSync` for its short-read fixture. `open_path` reads another file than the one the messages name (a
 /// flow run that substitutes a staged pack for the logical path).
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct ReadHooks<'a> {
     pub short_read_by: usize,
     pub open_path: Option<&'a str>,
+    /// Called with the path of the pack file before it is opened (the planner records which packs it reads).
+    pub on_open: Option<&'a dyn Fn(&str)>,
 }
 
 /// `readNativePatchPackEntry`: one indexed entry with the bounded-read checks, in the TS order.
@@ -479,6 +481,9 @@ pub fn read_native_patch_pack_entry_with(
     hooks: ReadHooks,
 ) -> Res<Vec<u8>> {
     let open_path = hooks.open_path.unwrap_or(pack_path);
+    if let Some(on_open) = hooks.on_open {
+        on_open(open_path);
+    }
     let file = File::open(open_path).map_err(|error| node_open_error(open_path, &error))?;
     if !is_safe_integer(entry.file_size) || entry.file_size < 0.0 || !is_safe_integer(entry.start_pos) || entry.start_pos < 0.0 {
         return Err(format!("invalid index range for {} in {pack_path}", entry.name));

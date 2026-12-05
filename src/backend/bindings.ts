@@ -1470,6 +1470,82 @@ export type IconLoad = {
 	packPath: string,
 };
 
+export type InspectBlock = {
+	id: string,
+	size: number | null,
+	alignment: number | null,
+	protection: string,
+	bytes: InspectBytes,
+};
+
+export type InspectBytes = {
+	size: number | null,
+	sha256: string,
+};
+
+export type InspectContributionArgs = {
+	sourcePackPath: string,
+	sourceModName: string,
+	fileName: string,
+	/**  Diagnostic only: production keeps terminal contribution bytes in backend memory behind a handle (S8-2). */
+	bytesBase64: string,
+};
+
+export type InspectError = {
+	message: string,
+	/**  `package`: a `NativePatchPackageError` (with identities); `pack`: a pack-index error (D-NP-INDEX-ERROR); `plain`. */
+	kind: string,
+	packageIds: string[],
+	packages: InspectIdentity[],
+};
+
+export type InspectIdentity = {
+	packageId: string,
+	packageName?: string | null,
+	sourcePackPath?: string | null,
+	sourceModName?: string | null,
+};
+
+export type InspectNotice = {
+	packageId: string,
+	packageName?: string | null,
+	sourcePackPath?: string | null,
+	sourceModName?: string | null,
+	policy: string,
+	message: string,
+};
+
+/**  A pack of the planner input: an enabled pack, or an effective content pack. */
+export type InspectPackArgs = {
+	path: string,
+	priority: number | null,
+	displayName?: string | null,
+	/**  The original mod paths this pack stands for (D-NP-SOURCE-PATH). */
+	sourcePaths?: string[] | null,
+	/**  A hand-made index (header-less test packs): the file must exist, its entries are these. */
+	entries?: NativePatchEntryArgs[] | null,
+};
+
+export type InspectPackage = {
+	manifestPath: string,
+	sourcePackPath: string,
+	sourceModName?: string | null,
+	sourcePackPaths?: string[] | null,
+	contentHash: string,
+	/**  `JSON.stringify(manifest)` (the manifest as the plan holds it). */
+	manifestJson: string,
+	manifestJsonSha256: string,
+	blocks: InspectBlock[],
+};
+
+export type InspectPlan = {
+	protocol: number | null,
+	runId: string,
+	targetPath: string,
+	targetSha256?: string | null,
+	packages: InspectPackage[],
+};
+
 export type LegacyWorkshopMaterializeArgs = {
 	/**  Full Workshop content folder path; UTF-16 preserves Windows path units. */
 	contentFolderUnits: number[],
@@ -1621,6 +1697,28 @@ export type NativePatchesDecodeEntryResult = {
 	length?: number | null,
 	sha256?: string | null,
 	error?: string | null,
+};
+
+export type NativePatchesInspectPlanArgs = {
+	runId: string,
+	targetPath: string,
+	/**  The enabled packs in launch order. */
+	packs: InspectPackArgs[],
+	/**  The effective content packs in the order they are indexed (computed lazily, at most once per attempt that needs them). */
+	effective: InspectPackArgs[],
+	runtimeContributions: InspectContributionArgs[],
+};
+
+export type NativePatchesInspectPlanResult = {
+	engine: string,
+	/**  `null` when the plan is empty (launch without patches) or failed. */
+	plan: InspectPlan | null,
+	notices: InspectNotice[],
+	error?: InspectError | null,
+	/**  The pack files the planner opened to read an entry, first open first, each once. */
+	packsRead: string[],
+	/**  How often the effective content packs were computed. */
+	effectiveContentCalls: number | null,
 };
 
 export type NativeStatus = {
@@ -3582,6 +3680,7 @@ export const COMMAND_NAMES = [
   "mod_files_remove_workshop_folder",
   "mod_scan",
   "native_patches_decode_entry",
+  "native_patches_inspect_plan",
   "native_status",
   "pack_close",
   "pack_create_empty",
@@ -3702,6 +3801,7 @@ export interface Commands {
   modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
+  nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
@@ -3868,6 +3968,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
   nativePatchesDecodeEntry: async (args, requestId) =>
     JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
+  nativePatchesInspectPlan: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_inspect_plan", JSON.stringify(args), requestId)) as NativePatchesInspectPlanResult,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>

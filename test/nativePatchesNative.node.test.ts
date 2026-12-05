@@ -11,6 +11,9 @@ describe("nativePatchesNative adapter", () => {
     const original = nativePatchesNative.commands;
     nativePatchesNative.commands = () => ({
       nativePatchesDecodeEntry: async () => ({ engine: "rust", ok: false, error: "boom" }),
+      nativePatchesInspectPlan: async () => {
+        throw new Error("not used");
+      },
     });
     try {
       const result = await requireNativePatchesCommands().nativePatchesDecodeEntry({

@@ -63,7 +63,7 @@ pub fn canonical(value: &Json) -> String {
     }
 }
 
-fn expect_string(value: Option<&Json>, at: &str) -> Res<String> {
+pub(crate) fn expect_string(value: Option<&Json>, at: &str) -> Res<String> {
     match value {
         Some(Json::Str(text)) if !text.trim().is_empty() => Ok(text.clone()),
         _ => Err(format!("{at}: expected a nonempty string")),
@@ -80,28 +80,28 @@ fn expect_id(value: Option<&Json>, at: &str) -> Res<String> {
     Ok(result)
 }
 
-fn expect_object<'a>(value: Option<&'a Json>, at: &str) -> Res<&'a JsonObject> {
+pub(crate) fn expect_object<'a>(value: Option<&'a Json>, at: &str) -> Res<&'a JsonObject> {
     match value {
         Some(Json::Obj(object)) => Ok(object),
         _ => Err(format!("{at}: expected an object")),
     }
 }
 
-fn expect_array<'a>(value: Option<&'a Json>, at: &str) -> Res<&'a Vec<Json>> {
+pub(crate) fn expect_array<'a>(value: Option<&'a Json>, at: &str) -> Res<&'a Vec<Json>> {
     match value {
         Some(Json::Arr(items)) => Ok(items),
         _ => Err(format!("{at}: expected an array")),
     }
 }
 
-fn expect_integer(value: Option<&Json>, at: &str, min: f64, max: f64) -> Res<f64> {
+pub(crate) fn expect_integer(value: Option<&Json>, at: &str, min: f64, max: f64) -> Res<f64> {
     match value {
         Some(Json::Num(number)) if number.is_finite() && number.fract() == 0.0 && number.abs() <= 9_007_199_254_740_991.0 && *number >= min && *number <= max => Ok(*number),
         _ => Err(format!("{at}: expected an integer between {} and {}", Json::Num(min).to_js_string(), Json::Num(max).to_js_string())),
     }
 }
 
-fn exact_keys(value: &JsonObject, required: &[&str], optional: &[&str], at: &str) -> Res<()> {
+pub(crate) fn exact_keys(value: &JsonObject, required: &[&str], optional: &[&str], at: &str) -> Res<()> {
     for key in required {
         if !value.contains_key(key) {
             return Err(format!("{at}: missing required field '{key}'"));
@@ -442,6 +442,78 @@ pub fn normalize_inputs(template: &Template, raw_scalars: &Json, table_values: &
     let Json::Obj(table_object) = inputs.to_json().get("tables").cloned().unwrap_or(Json::Null) else { unreachable!() };
     shape.insert("tables", Json::Obj(table_object));
     if canonical(&Json::Obj(shape)).len() > MAX_INPUT_BYTES {
+        return Err("aggregate native patch flow inputs exceed the 64 MiB limit".into());
+    }
+    Ok(inputs)
+}
+
+/// `normalizeNativePatchFlowInputs` on the raw JSON of a contribution (`rawScalars`/`rawTables` as parsed: `null` or a
+/// missing value is `{}`, a table value must be an array). Same checks, same order, same texts as the TS function.
+pub fn normalize_inputs_raw(template: &Template, raw_scalars: Option<&Json>, raw_tables: Option<&Json>) -> Res<Inputs> {
+    let empty = Json::Obj(JsonObject::new());
+    fn defined(value: Option<&Json>) -> Option<&Json> {
+        value.filter(|value| !matches!(value, Json::Null))
+    }
+    let scalar_values = expect_object(Some(defined(raw_scalars).unwrap_or(&empty)), "inputs.scalars")?;
+    let table_values = expect_object(Some(defined(raw_tables).unwrap_or(&empty)), "inputs.tables")?;
+    for id in scalar_values.keys() {
+        if !template.scalars.iter().any(|(declared, _)| declared == id) {
+            return Err(format!("unknown scalar input '{id}'"));
+        }
+    }
+    for id in table_values.keys() {
+        if !template.tables.iter().any(|declared| declared.id == *id) {
+            return Err(format!("unknown table input '{id}'"));
+        }
+    }
+    // `tableValues[id] ?? []` (the parser's objects have no prototype, so only own names are found).
+    let rows_of = |id: &str| -> Res<Json> {
+        match table_values.get(id) {
+            Some(Json::Null) | None => Ok(Json::Arr(Vec::new())),
+            Some(value) => Ok(value.clone()),
+        }
+    };
+    let mut aggregate_rows = 0.0;
+    let mut estimated = canonical(&Json::Obj(scalar_values.clone())).len();
+    for input in &template.tables {
+        let rows = rows_of(&input.id)?;
+        let Json::Arr(rows) = &rows else { return Err(format!("inputs.tables.{}: expected an array", input.id)) };
+        aggregate_rows += rows.len() as f64;
+        if rows.len() as f64 > input.max_rows || aggregate_rows > MAX_INPUT_ROWS {
+            return Err(format!("inputs.tables.{}: aggregate row count exceeds the declared bound", input.id));
+        }
+        for row in rows {
+            let object = expect_object(Some(row), &format!("inputs.tables.{}", input.id))?;
+            for value in object.values() {
+                estimated += if let Json::Str(text) = value { text.len() } else { 8 };
+                if estimated > MAX_INPUT_BYTES {
+                    return Err("aggregate native patch flow inputs exceed the 64 MiB limit".into());
+                }
+            }
+        }
+    }
+    let mut scalars = JsonObject::new();
+    for (id, parameter_id) in &template.scalars {
+        let parameter = template.parameter(parameter_id).ok_or("missing parameter")?;
+        let value = match scalar_values.get(id) {
+            Some(value) => value.clone(),
+            None => parameter.get("default").cloned().unwrap_or(Json::Null),
+        };
+        scalars.insert(id.clone(), validate_scalar(parameter, &value, &format!("inputs.scalars.{id}"))?);
+    }
+    let mut tables: Vec<(String, Vec<Json>)> = Vec::new();
+    let mut row_count = 0.0;
+    for input in &template.tables {
+        let parameter = template.parameter(&input.parameter).ok_or("missing parameter")?;
+        let normalized = validate_table_rows(parameter, input, &rows_of(&input.id)?, &format!("inputs.tables.{}", input.id))?;
+        row_count += normalized.len() as f64;
+        if row_count > MAX_INPUT_ROWS {
+            return Err("aggregate table input row count exceeds the limit".into());
+        }
+        tables.push((input.id.clone(), normalized));
+    }
+    let inputs = Inputs { scalars: Json::Obj(scalars), tables };
+    if canonical(&inputs.to_json()).len() > MAX_INPUT_BYTES {
         return Err("aggregate native patch flow inputs exceed the 64 MiB limit".into());
     }
     Ok(inputs)

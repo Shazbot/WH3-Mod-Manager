@@ -229,6 +229,8 @@
     "decode-zstd-magic-at-4/input.json": "b3e394108a54a351339a6e577e8f7d076a621b26bf5fbc8ab301c1e62d533cb6",
     "decode-zstd-no-content-size/golden.json": "51501986c2603610d6578be74b134b63fc6c97c8c6bad47681275534785af795",
     "decode-zstd-no-content-size/input.json": "06a2677edb3fbee8cc5049e3527843b24bbc71d0143829f104afe87070f5f5e2",
+    "decode-zstd-offsets-0-and-4-different-structural-texts/golden.json": "c7170ebc1c95901c15f88afe7ba4b1f94359e1a3e3ae6941c03a1eef7df8a2c6",
+    "decode-zstd-offsets-0-and-4-different-structural-texts/input.json": "9a8dfec8f29b7a62b944325f9e0dc9214c666fb5526b3bc5ff98fe0bfabd9ac1",
     "decode-zstd-real-compressed/golden.json": "1e9e9a99e6600fc1bc4a4cd37d3b762f9fdde5f15215ec84763fbcc7f0082f11",
     "decode-zstd-real-compressed/input.json": "3274378cf49e36d352812a33f2bd287de21802fd9f654c50ac5923473380ead7",
     "decode-zstd-size-8-bytes-over-max/golden.json": "bb25be10c46963ccc91f98d42f7997871c34237fca5312995494cc04a1650f0e",
