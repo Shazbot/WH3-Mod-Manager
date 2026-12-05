@@ -1,0 +1,163 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "all",
+          "land",
+          "edit",
+          "save_land",
+          "save_edit"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "edit": {
+            "success": true,
+            "warnings": [
+              "Rule targeting 'shared.xml' with selector 'from_vanilla' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  [],
+                  []
+                ]
+              }
+            }
+          },
+          "save_edit": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/vanilla_edit.pack",
+        "change": "added",
+        "size": 276,
+        "sha256": "36ee619fae2438be409e6bf7d1090b45f08a50a182e0a07194da4fb8983a96e3",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\only_vanilla.xml",
+              "size": 37,
+              "sha256": "6c2d618920864eaef718e3e1683bb91db4711c840742c893646c8c5bf7a53cb5",
+              "text": "<root><!--r--><panel id=\"v2\"/></root>"
+            },
+            {
+              "name": "ui\\layout\\shared.xml",
+              "size": 37,
+              "sha256": "13f3324f4680af72bcf3ac658f9a4c4eb7e4bbc63ec179d4df5dfa4d07503c67",
+              "text": "<root><panel id=\"edited_mod\"/></root>"
+            },
+            {
+              "name": "variantmeshes\\a.variantmeshdefinition",
+              "size": 73,
+              "sha256": "2f774e13fc959d7eea82d4fc8e6f68aae878ee9c67a839fcc39349c5f7273c9b",
+              "text": "<VARIANT_MESH><SLOT name=\"head\"><MESH model=\"new\"/></SLOT></VARIANT_MESH>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/vanilla_land.pack",
+        "change": "added",
+        "size": 259,
+        "sha256": "5090f75a96822511658ec320b8e857737fc743ae04deb146f88817ccbb7b88e8",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\land_units_tables\\vanilla_land_ab3bm6",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "db\\land_units_tables\\vanilla_land_pk7964",
+              "size": 53,
+              "sha256": "fb1dbcf269e6f1edd46376349bb59ec716ca135e982d36668f83fe4e0d77f9cd",
+              "rows": [
+                [
+                  "wh_mod_only",
+                  "infantry",
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -552,23 +552,31 @@ fn put_output(outputs: &mut Vec<(String, FlowData)>, handle: String, value: Flow
 
 /// `String.prototype.replace(new RegExp(pattern, "g"), template)`; `None` when the pattern does not compile.
 pub(crate) fn regex_replace_all(pattern: &str, subject: &str, template: &str) -> Option<String> {
+    let subject: Vec<u16> = subject.encode_utf16().collect();
+    let template: Vec<u16> = template.encode_utf16().collect();
+    let (out, _) = regex_replace_units(pattern, &subject, &template).ok()?;
+    Some(String::from_utf16_lossy(&out))
+}
+
+/// The same replacement on UTF-16 text, with the number of matches; the error is the engine's reason for refusing the pattern.
+pub(crate) fn regex_replace_units(pattern: &str, subject: &[u16], template: &[u16]) -> Result<(Vec<u16>, usize), String> {
     let pattern_units: Vec<u32> = pattern.encode_utf16().map(u32::from).collect();
-    let regex = Regex::from_unicode(pattern_units.into_iter(), Flags::default()).ok()?;
-    let units: Vec<u16> = subject.encode_utf16().collect();
-    let template_units: Vec<u16> = template.encode_utf16().collect();
+    let regex = Regex::from_unicode(pattern_units.into_iter(), Flags::default()).map_err(|error| error.text)?;
     let mut out: Vec<u16> = Vec::new();
     let mut last = 0usize;
-    for found in regex.find_from_ucs2(&units, 0) {
+    let mut count = 0usize;
+    for found in regex.find_from_ucs2(subject, 0) {
         let range = found.range();
         if range.start < last {
             continue;
         }
-        out.extend_from_slice(&units[last..range.start]);
-        out.extend(substitution(&template_units, &units, &found));
+        count += 1;
+        out.extend_from_slice(&subject[last..range.start]);
+        out.extend(substitution(template, subject, &found));
         last = range.end;
     }
-    out.extend_from_slice(&units[last..]);
-    Some(String::from_utf16_lossy(&out))
+    out.extend_from_slice(&subject[last..]);
+    Ok((out, count))
 }
 
 /// `GetSubstitution` of `$$`, `$&`, `` $` ``, `$'`, `$n`, `$nn` and `$<name>`.

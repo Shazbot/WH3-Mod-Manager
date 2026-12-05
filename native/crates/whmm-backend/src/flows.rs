@@ -246,11 +246,11 @@ mod tests {
     #[tokio::test]
     async fn uncovered_node_types_are_refused_with_their_names_before_anything_runs() {
         let args = format!(
-            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"edittextfile","data":{{}}}}],"connections":[]}}]}}"#
+            r#"{{{BASE},"runs":[{{"nodes":[{{"id":"a","type":"onnx","data":{{}}}},{{"id":"b","type":"unknownnode","data":{{}}}}],"connections":[]}}]}}"#
         );
         let error = backend().call("flows_execute_graph", &args, None).await.unwrap_err();
         assert_eq!(error.code, "UNSUPPORTED_NODE_TYPES");
-        assert!(error.message.ends_with("edittextfile, onnx"), "{}", error.message);
+        assert!(error.message.ends_with("onnx, unknownnode"), "{}", error.message);
     }
 
     #[tokio::test]

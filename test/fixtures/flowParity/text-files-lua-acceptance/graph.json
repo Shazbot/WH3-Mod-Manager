@@ -1,0 +1,801 @@
+{
+  "description": "Edit Text File, Lua function selector: what luaparse (Lua 5.1) accepts and refuses (goto as a name, goto and labels, a call on the next line, break outside a loop, ... outside a vararg function, decimal escapes, hex floats, parenthesised assignment targets, empty statements, return return), which declarations its body walk reaches (nested, do/while/repeat/for, not if clauses), dotted and method names, UTF-16 ranges with astral text, BOM, shebang, CRLF, overlapping nested deletes and inserts, a selector that is not a function name (literal text). Every rule is required, so a manual run reports the same misses as the TypeScript one.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "text_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "text_mod.pack"
+          }
+        },
+        {
+          "id": "lua",
+          "type": "edittextfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "lua",
+            "type": "edittextfile",
+            "textFileRules": [
+              {
+                "id": "l_goto_name",
+                "targetMatch": "name",
+                "target": "goto_name.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_goto_stmt",
+                "targetMatch": "name",
+                "target": "goto_stmt.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_label",
+                "targetMatch": "name",
+                "target": "label.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_ambiguous",
+                "targetMatch": "name",
+                "target": "ambiguous.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_same_line_call",
+                "targetMatch": "name",
+                "target": "same_line_call.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_break_top",
+                "targetMatch": "name",
+                "target": "break_top.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_break_in_loop",
+                "targetMatch": "name",
+                "target": "break_in_loop.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_break_in_function",
+                "targetMatch": "name",
+                "target": "break_in_function.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_vararg_bad",
+                "targetMatch": "name",
+                "target": "vararg_bad.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_vararg_ok",
+                "targetMatch": "name",
+                "target": "vararg_ok.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_escape_bad",
+                "targetMatch": "name",
+                "target": "escape_bad.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_escape_ok",
+                "targetMatch": "name",
+                "target": "escape_ok.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_hex_float",
+                "targetMatch": "name",
+                "target": "hex_float.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_hex_point",
+                "targetMatch": "name",
+                "target": "hex_point.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_crlf_string",
+                "targetMatch": "name",
+                "target": "crlf_string.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_paren_assign",
+                "targetMatch": "name",
+                "target": "paren_assign.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_paren_index_assign",
+                "targetMatch": "name",
+                "target": "paren_index_assign.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_return_return",
+                "targetMatch": "name",
+                "target": "return_return.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_semicolons",
+                "targetMatch": "name",
+                "target": "semicolons.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_empty_statement",
+                "targetMatch": "name",
+                "target": "empty_statement.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_unfinished",
+                "targetMatch": "name",
+                "target": "unfinished.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_nested",
+                "targetMatch": "name",
+                "target": "nested.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "insertAfter",
+                "value": " -- after",
+                "required": true
+              },
+              {
+                "id": "l_in_blocks",
+                "targetMatch": "name",
+                "target": "in_blocks.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "insertBefore",
+                "value": "--[[b]] ",
+                "required": true
+              },
+              {
+                "id": "l_in_if",
+                "targetMatch": "name",
+                "target": "in_if.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_in_expression",
+                "targetMatch": "name",
+                "target": "in_expression.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_methods",
+                "targetMatch": "name",
+                "target": "methods.lua",
+                "mode": "lua",
+                "selector": "function a.b:target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_methods_dot",
+                "targetMatch": "name",
+                "target": "methods_dot.lua",
+                "mode": "lua",
+                "selector": "function a.b.target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_methods_colons",
+                "targetMatch": "name",
+                "target": "methods_colons.lua",
+                "mode": "lua",
+                "selector": "function a:b:target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_local_function",
+                "targetMatch": "name",
+                "target": "local_function.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "delete",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_nonbmp",
+                "targetMatch": "name",
+                "target": "nonbmp.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "insertAfter",
+                "value": "😀",
+                "required": true
+              },
+              {
+                "id": "l_bom",
+                "targetMatch": "name",
+                "target": "bom.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_shebang",
+                "targetMatch": "name",
+                "target": "shebang.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_overlap_delete",
+                "targetMatch": "name",
+                "target": "overlap_delete.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "delete",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_overlap_insert",
+                "targetMatch": "name",
+                "target": "overlap_insert.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "insertAfter",
+                "value": "!",
+                "required": true
+              },
+              {
+                "id": "l_selector_literal",
+                "targetMatch": "name",
+                "target": "selector_literal.lua",
+                "mode": "lua",
+                "selector": "function a b",
+                "operation": "replace",
+                "value": "X",
+                "required": true
+              },
+              {
+                "id": "l_selector_spaces",
+                "targetMatch": "name",
+                "target": "selector_spaces.lua",
+                "mode": "lua",
+                "selector": "function  target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_selector_trailing",
+                "targetMatch": "name",
+                "target": "selector_trailing.lua",
+                "mode": "lua",
+                "selector": "function target ",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_comments",
+                "targetMatch": "name",
+                "target": "comments.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              },
+              {
+                "id": "l_empty_file",
+                "targetMatch": "name",
+                "target": "empty_file.lua",
+                "mode": "lua",
+                "selector": "function target",
+                "operation": "replace",
+                "value": "-- replaced",
+                "required": true
+              }
+            ],
+            "textFileFormatter": "none"
+          }
+        },
+        {
+          "id": "save",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save",
+            "type": "savechanges",
+            "packName": "lua_acceptance",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->lua:",
+          "sourceId": "packs",
+          "targetId": "lua"
+        },
+        {
+          "id": "lua:->save:",
+          "sourceId": "lua",
+          "targetId": "save"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "edittextfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-ENGINE-TEXT",
+    "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/lua/warnings/0",
+      "prefix": "lua\\ambiguous.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/1",
+      "prefix": "lua\\break_in_function.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/2",
+      "prefix": "lua\\break_top.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/3",
+      "prefix": "lua\\empty_statement.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/4",
+      "prefix": "lua\\escape_bad.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/5",
+      "prefix": "lua\\goto_stmt.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/6",
+      "prefix": "lua\\hex_point.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/7",
+      "prefix": "lua\\label.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/8",
+      "prefix": "lua\\methods_colons.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/9",
+      "prefix": "lua\\paren_assign.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/10",
+      "prefix": "lua\\return_return.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/11",
+      "prefix": "lua\\unfinished.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    },
+    {
+      "path": "runs/0/nodes/lua/warnings/12",
+      "prefix": "lua\\vararg_bad.lua could not be parsed as Lua: ",
+      "source": "luaparse error message"
+    }
+  ]
+}

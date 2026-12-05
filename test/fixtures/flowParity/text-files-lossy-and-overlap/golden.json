@@ -179,7 +179,14 @@
           },
           "lossy": {
             "success": true,
-            "taint": "<any>",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            },
             "warnings": [
               "<any>"
             ]
@@ -213,7 +220,14 @@
           },
           "save_lossy": {
             "success": true,
-            "taint": "<any>"
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
           }
         }
       }

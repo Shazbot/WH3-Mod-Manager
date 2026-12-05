@@ -467,16 +467,6 @@
       },
       {
         "op": "set",
-        "path": "runs/0/nodes/lossy/taint",
-        "value": "<any>"
-      },
-      {
-        "op": "set",
-        "path": "runs/0/nodes/save_lossy/taint",
-        "value": "<any>"
-      },
-      {
-        "op": "set",
         "path": "runs/0/nodes/overlap",
         "value": {
           "success": false,

@@ -14,6 +14,7 @@ import {
   modLoadOrderPaths,
   nativePatchPacks,
   RUST_FLOW_NODE_TYPES,
+  uncoveredNodeTypes,
 } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
@@ -55,7 +56,11 @@ export interface PrunedGraph extends LiveGraph {
 
 /** Keeps the nodes Rust covers that no uncovered node feeds (directly or through other nodes). */
 export const pruneToCovered = (graph: LiveGraph, covered: ReadonlySet<string> = RUST_FLOW_NODE_TYPES): PrunedGraph => {
-  const dropped = new Set(graph.nodes.filter((node) => !covered.has(node.type)).map((node) => node.id));
+  const dropped = new Set(
+    graph.nodes
+      .filter((node) => !covered.has(node.type) || uncoveredNodeTypes({ nodes: [node] }).length > 0)
+      .map((node) => node.id),
+  );
   let changed = true;
   while (changed) {
     changed = false;
@@ -349,6 +354,10 @@ export const runRustLive = async (
  * Accepted difference D-ENGINE-TEXT: the wording after the stable prefix of a formula error comes from the JS engine
  * (V8's SyntaxError text), which Rust cannot reproduce. Both engines are compared on the prefix only.
  */
+/** The same for the warnings of Edit Text File: V8's regular-expression text and luaparse's `[line:col] message`. */
+const ENGINE_TEXT_WARNING_PREFIX =
+  /^(.* invalid regular expression '.*?': Invalid regular expression: \/.*?\/g: ).*$|^(\S.* could not be parsed as Lua: ).*$/s;
+
 const ENGINE_TEXT_PREFIX =
   /^((?:Could not edit XML attribute '[^']*': )?(?:Invalid formula: )?Formula evaluation failed: ).*$|^(Invalid XML attribute regular expression '.*?': Invalid regular expression: \/.*?\/g: ).*$/s;
 
@@ -391,6 +400,9 @@ export const relaxEngineText = (observation: LiveObservation, relaxAlias = true)
       {
         ...node,
         ...(node.error === undefined ? {} : { error: node.error.replace(ENGINE_TEXT_PREFIX, "$1$2") }),
+        ...(node.warnings === undefined
+          ? {}
+          : { warnings: node.warnings.map((warning) => String(warning).replace(ENGINE_TEXT_WARNING_PREFIX, "$1$2")) }),
         ...(node.data === undefined || !relaxAlias ? {} : { data: relaxChangedData(node.data) }),
       },
     ]),

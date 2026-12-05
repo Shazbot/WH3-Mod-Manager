@@ -216,7 +216,10 @@
               "else": {
                 "base": []
               }
-            }
+            },
+            "warnings": [
+              "Rule targeting 'guarded.txt' with selector '>> ' matched nothing"
+            ]
           },
           "lua": {
             "success": true,
@@ -303,6 +306,7 @@
             "warnings": [
               "text\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
               "text\\other\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "Rule targeting 'notes.txt' with selector '[' matched nothing",
               "Rule targeting 'missing.txt' with selector 'x' matched nothing",
               "Rule targeting 'notes.txt' with selector 'no such text' matched nothing"
             ],

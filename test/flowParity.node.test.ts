@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { RUST_FLOW_NODE_TYPES } from "../src/utility/flowsNative";
+import { uncoveredNodeTypes } from "../src/utility/flowsNative";
 import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
@@ -121,7 +121,11 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "tables-columns-groups",
   "tables-filter",
   "tables-lookups",
+  "text-files-lossy-text",
+  "text-files-lua-acceptance",
+  "text-files-lua-and-text",
   "text-nodes",
+  "vanilla-index-text-targets",
 ];
 
 const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
@@ -198,10 +202,11 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
           (thrown: unknown) => thrown as { code?: string; message: string },
         );
         expect(error?.code, `${name} was not refused`).toBe("UNSUPPORTED_NODE_TYPES");
+        const uncovered = new Set(fixture.input.runs.flatMap((run) => uncoveredNodeTypes(run)));
         const types = new Set(fixture.input.runs.flatMap((run) => run.nodes.map((graphNode) => graphNode.type)));
         for (const type of types) {
           const named = new RegExp(`\\b${type}\\b`).test(error?.message ?? "");
-          expect(named, `${name}: ${type}`).toBe(!RUST_FLOW_NODE_TYPES.has(type));
+          expect(named, `${name}: ${type}`).toBe(uncovered.has(type));
         }
         return;
       }
@@ -270,6 +275,9 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
       "%s: TS and Rust agree on every covered node",
       async (name) => {
         const { fixture } = readFixtureFromDisk(name);
+        // D-B21: Edit Text File skips a file that is not valid UTF-8 (TypeScript rewrites it lossily) and refuses
+        // overlapping XML matches. The two engines differ by design; the rustObservation of the golden pins Rust's side.
+        if (fixture.input.acceptedDifferences?.includes("D-B21")) return;
         for (const comparison of await compareNodeDataLive(fixture)) {
           // D-B3: the TypeScript engine never runs a join that has a disabled input next to a live one, the Rust engine
           // does (E7). The nodes the TypeScript skipped are not compared; every node it ran still is.
@@ -555,7 +563,7 @@ describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
       spots += fixture.input.engineText.length;
       expect(() => relaxEngineText(golden!.observation, fixture.input.engineText), name).not.toThrow();
     }
-    expect(spots).toBe(9);
+    expect(spots).toBe(22);
   });
 
   it("covers the launch section decisions L1 and L4 to L9 of the audit (L2 and L3, the signature and the hit decision, live in the startGame closure)", () => {

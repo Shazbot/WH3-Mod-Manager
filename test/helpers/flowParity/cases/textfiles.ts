@@ -81,6 +81,114 @@ const textRule = (id: string, target: string, extra: Record<string, unknown>) =>
   ...extra,
 });
 
+/** The files of `LUA_FILES` luaparse refuses, in the order the node reports them (the pack's file order). */
+const LUA_PARSE_FAILURES = [
+  "ambiguous",
+  "break_in_function",
+  "break_top",
+  "empty_statement",
+  "escape_bad",
+  "goto_stmt",
+  "hex_point",
+  "label",
+  "methods_colons",
+  "paren_assign",
+  "return_return",
+  "unfinished",
+  "vararg_bad",
+];
+
+/** One Lua file per case: what luaparse (Lua 5.1) accepts and refuses, and which function ranges it hands back. */
+const LUA_FILES: Array<{ name: string; text: string | Buffer; selector?: string; operation?: string; value?: string }> =
+  [
+    { name: "goto_name", text: "local goto = 1\nfunction target() end\n" },
+    { name: "goto_stmt", text: "goto foo\nfunction target() end\n" },
+    { name: "label", text: "::a::\nfunction target() end\n" },
+    { name: "ambiguous", text: "f\n(g)\nfunction target() end\n" },
+    { name: "same_line_call", text: "f(g)(h)\nfunction target() end\n" },
+    { name: "break_top", text: "break\nfunction target() end\n" },
+    { name: "break_in_loop", text: "while x do if y then break end end\nfunction target() end\n" },
+    { name: "break_in_function", text: "while x do local f = function() break end end\nfunction target() end\n" },
+    { name: "vararg_bad", text: "function f() return ... end\nfunction target() end\n" },
+    { name: "vararg_ok", text: "function f(...) return ... end\nfunction target() end\nlocal t = {...}\n" },
+    { name: "escape_bad", text: "x = '\\400'\nfunction target() end\n" },
+    { name: "escape_ok", text: "x = '\\255\\q\\x'\nfunction target() end\n" },
+    { name: "hex_float", text: "x = 0x1p4 + 0xA.8\nfunction target() end\n" },
+    { name: "hex_point", text: "x = 0x.8\nfunction target() end\n" },
+    { name: "crlf_string", text: 'x = "a\\\r\nb"\r\nfunction target() end\r\n' },
+    { name: "paren_assign", text: "(a) = 1\nfunction target() end\n" },
+    { name: "paren_index_assign", text: "(a).b = 1\nfunction target() end\n" },
+    { name: "return_return", text: "return return\n" },
+    { name: "semicolons", text: "x = 1;\nfunction target() end;\n" },
+    { name: "empty_statement", text: "x = 1;;\nfunction target() end\n" },
+    { name: "unfinished", text: "function target() end\nfunction broken(\n" },
+    {
+      name: "nested",
+      text: "function outer()\n  function target() end\nend\n",
+      operation: "insertAfter",
+      value: " -- after",
+    },
+    {
+      name: "in_blocks",
+      text: "do function target() end end\nwhile x do function target() end end\nrepeat function target() end until y\nfor i = 1, 2 do function target() end end\nfor k in x do function target() end end\n",
+      operation: "insertBefore",
+      value: "--[[b]] ",
+    },
+    {
+      name: "in_if",
+      text: "if x then function target() end elseif y then function target() end else function target() end end\n",
+    },
+    {
+      name: "in_expression",
+      text: "local f = function() end\nlocal t = { target = function() end }\nreturn function() end\n",
+    },
+    {
+      name: "methods",
+      text: "function a.b:target() end\nfunction a.b.target() end\nlocal function target() end\n",
+      selector: "function a.b:target",
+    },
+    {
+      name: "methods_dot",
+      text: "function a.b:target() end\nfunction a.b.target() end\n",
+      selector: "function a.b.target",
+    },
+    {
+      name: "methods_colons",
+      text: "function a.b:target() end\nfunction a:b.c() end\n",
+      selector: "function a:b:target",
+    },
+    { name: "local_function", text: "local function target() return 1 end\n", operation: "delete" },
+    {
+      name: "nonbmp",
+      text: "-- \u{1F600} \u00e9\nfunction target() end\nlocal s = '\u65e5\u672c'\nfunction target() end\n",
+      operation: "insertAfter",
+      value: "\u{1F600}",
+    },
+    { name: "bom", text: "\ufeffx = 1\nfunction target() end\n" },
+    { name: "shebang", text: "#!/usr/bin/lua\nfunction target() end\n" },
+    { name: "overlap_delete", text: "function target() function target() end end\nx = 1\n", operation: "delete" },
+    {
+      name: "overlap_insert",
+      text: "function target() function target() end end\n",
+      operation: "insertAfter",
+      value: "!",
+    },
+    {
+      name: "selector_literal",
+      text: "function a b\nfunction target() end\n",
+      selector: "function a b",
+      operation: "replace",
+      value: "X",
+    },
+    { name: "selector_spaces", text: "function target() end\n", selector: "function\u00a0 target" },
+    { name: "selector_trailing", text: "function target() end\n", selector: "function target " },
+    {
+      name: "comments",
+      text: "--[==[ function target() end ]==]\n-- function target() end\nfunction target() end -- x\n",
+    },
+    { name: "empty_file", text: "" },
+  ];
+
 export const textFileCases = async () => {
   const schemas = standardSchemas();
   return [
@@ -345,10 +453,109 @@ export const textFileCases = async () => {
             value: [
               "text\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
               "text\\other\\notes.txt invalid regular expression '[': Invalid regular expression: /[/g: Unterminated character class",
+              "Rule targeting 'notes.txt' with selector '[' matched nothing",
               "Rule targeting 'missing.txt' with selector 'x' matched nothing",
               "Rule targeting 'notes.txt' with selector 'no such text' matched nothing",
             ],
           },
+          {
+            op: "set",
+            path: "runs/0/nodes/chained/warnings",
+            value: ["Rule targeting 'guarded.txt' with selector '>> ' matched nothing"],
+          },
+        ],
+      },
+    }),
+    await buildFixture({
+      name: "text-files-lua-acceptance",
+      engineText: LUA_PARSE_FAILURES.map((name, index) => ({
+        path: `runs/0/nodes/lua/warnings/${index}`,
+        prefix: `lua\\${name}.lua could not be parsed as Lua: `,
+        source: "luaparse error message",
+      })),
+      description:
+        "Edit Text File, Lua function selector: what luaparse (Lua 5.1) accepts and refuses (goto as a name, goto and labels, a call on the next line, break outside a loop, ... outside a vararg function, decimal escapes, hex floats, parenthesised assignment targets, empty statements, return return), which declarations its body walk reaches (nested, do/while/repeat/for, not if clauses), dotted and method names, UTF-16 ranges with astral text, BOM, shebang, CRLF, overlapping nested deletes and inserts, a selector that is not a function name (literal text). Every rule is required, so a manual run reports the same misses as the TypeScript one.",
+      packs: { "text_mod.pack": LUA_FILES.map((file) => textEntry(`lua\\${file.name}.lua`, file.text)) },
+      environment: { schemas },
+      runs: [
+        run(
+          [
+            node("packs", "packedfiles", { textValue: "text_mod.pack" }),
+            node("lua", "edittextfile", {
+              textFileRules: LUA_FILES.map((file) =>
+                textRule(`l_${file.name}`, `${file.name}.lua`, {
+                  mode: "lua",
+                  selector: file.selector ?? "function target",
+                  operation: file.operation ?? "replace",
+                  value: file.value ?? "-- replaced",
+                  required: true,
+                }),
+              ),
+              textFileFormatter: "none",
+            }),
+            saveNode("save", "lua_acceptance"),
+          ],
+          [edge("packs", "lua"), edge("lua", "save")],
+        ),
+      ],
+      nodes: ["edittextfile", "packedfiles", "savechanges"],
+      rules: ["E10"],
+    }),
+    await buildFixture({
+      name: "text-files-lossy-text",
+      description:
+        "Edit Text File on a file that is not valid UTF-8 (decoded lossily and rewritten with U+FFFD today; Rust skips it with a warning, leaving it untouched: D-B21), and a BOM and CRLF file edited by text rules (both kept). The XML half of D-B21 (overlapping matches) is in text-files-lossy-and-overlap.",
+      packs: {
+        "text_mod.pack": [
+          textEntry(
+            "bad\\latin1.txt",
+            Buffer.concat([Buffer.from("caf"), Buffer.from([0xe9]), Buffer.from(" au lait\n")]),
+          ),
+          textEntry("ok\\plain.txt", "au lait\n"),
+          textEntry(
+            "ok\\bom_crlf.txt",
+            Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("one\r\ntwo\r\n")]),
+          ),
+        ],
+      },
+      environment: { schemas },
+      runs: [
+        run(
+          [
+            node("packs", "packedfiles", { textValue: "text_mod.pack" }),
+            node("lossy", "edittextfile", {
+              textFileRules: [
+                textRule("lossy", "latin1.txt", {
+                  selector: "au lait",
+                  operation: "replace",
+                  value: "noir",
+                  required: true,
+                }),
+              ],
+              textFileFormatter: "none",
+            }),
+            node("bom", "edittextfile", {
+              textFileRules: [
+                textRule("bom", "bom_crlf.txt", { selector: "two", operation: "replace", value: "three" }),
+              ],
+              textFileFormatter: "none",
+            }),
+            saveNode("save_lossy", "lossy_out"),
+            saveNode("save_bom", "bom_out"),
+          ],
+          [edge("packs", "lossy"), edge("packs", "bom"), edge("lossy", "save_lossy"), edge("bom", "save_bom")],
+        ),
+      ],
+      nodes: ["edittextfile", "packedfiles", "savechanges"],
+      rules: ["E10"],
+      bugs: ["B21"],
+      acceptedDifferences: ["D-B21"],
+      rustExpected: {
+        differences: ["D-B21"],
+        note: "The non-UTF-8 file is skipped with a warning and left untouched, so the Save Changes behind it has nothing to write and no pack appears.",
+        edits: [
+          { op: "set", path: "runs/0/nodes/lossy/warnings", value: ["<any>"] },
+          { op: "deleteWhere", path: "files", where: { path: "game/whmm_flows/lossy_out.pack" } },
         ],
       },
     }),
@@ -424,8 +631,6 @@ export const textFileCases = async () => {
         note: "The non-UTF-8 file is skipped with a warning, so its output pack is empty of it; nested XML matches fail the node instead of corrupting the file.",
         edits: [
           { op: "set", path: "runs/0/nodes/lossy/warnings", value: ["<any>"] },
-          { op: "set", path: "runs/0/nodes/lossy/taint", value: "<any>" },
-          { op: "set", path: "runs/0/nodes/save_lossy/taint", value: "<any>" },
           { op: "set", path: "runs/0/nodes/overlap", value: { success: false, error: "<any>", taint: "<any>" } },
           { op: "delete", path: "runs/0/nodes/save_overlap" },
           { op: "set", path: "runs/0/success", value: false },

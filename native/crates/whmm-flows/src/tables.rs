@@ -946,6 +946,21 @@ pub(crate) fn vanilla_files_under_prefix(ctx: &mut FlowContext, prefix: &str) ->
     found
 }
 
+/// `collectVanillaFilesMatching`: `(normalised path, winning pack)` for every vanilla file `matches` accepts, in rank order.
+pub(crate) fn vanilla_files_matching(ctx: &mut FlowContext, matches: &dyn Fn(&str) -> bool) -> Vec<(String, String)> {
+    if let Some(index) = pack_index_file(ctx) {
+        return whmm_core::vanilla_pack_index::query::files_matching(&index, |path| matches(&String::from_utf16_lossy(path)))
+            .into_iter()
+            .map(|(name, pack)| (String::from_utf16_lossy(&name), pack.to_string()))
+            .collect();
+    }
+    let Some(index) = vanilla_index(ctx) else { return Vec::new() };
+    let mut found: Vec<(String, String)> =
+        index.winner_by_path.iter().filter(|(path, _)| matches(path)).map(|(path, id)| (path.clone(), index.pack_names[*id].clone())).collect();
+    found.sort_by(|a, b| cmp_utf16(&a.0, &b.0));
+    found
+}
+
 /// Whether TypeScript's `getVanillaPackIndex()` would return an index (the F2b file, or vanilla packs on disk).
 pub(crate) fn has_vanilla_pack_index(ctx: &mut FlowContext) -> bool {
     pack_index_file(ctx).is_some() || vanilla_index(ctx).is_some()

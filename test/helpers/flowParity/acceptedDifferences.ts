@@ -82,11 +82,14 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "tables-filter",
       "tables-lookups",
       "text-files-lossy-and-overlap",
+      "text-files-lossy-text",
+      "text-files-lua-acceptance",
       "text-files-lua-and-text",
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",
       "vanilla-index-narrowing-and-targets",
+      "vanilla-index-text-targets",
     ],
     comparison: "normalize",
     treatment:
@@ -130,21 +133,30 @@ export const acceptedDifferences: AcceptedDifference[] = [
   {
     id: "D-B21",
     description:
-      "Edit Text File skips files that are not valid UTF-8, with a warning, instead of rewriting them lossily. Overlapping XML matches are an error.",
-    fixtures: ["text-files-lossy-and-overlap"],
+      "Edit Text File skips files that are not valid UTF-8, with a warning and without tainting the node, instead of rewriting them lossily (a Save Changes behind it saves everything else). Overlapping XML matches are an error.",
+    fixtures: ["text-files-lossy-and-overlap", "text-files-lossy-text"],
     comparison: "expect-different",
     treatment:
       "Fixtures with a non-UTF-8 file and with nested XML matches; TS rewrites lossily / corrupts, Rust is expected to skip / fail.",
   },
   {
+    id: "D-LUA-EDGE",
+    description:
+      "Edit Text File's Lua function selector replays luaparse's Lua 5.1 acceptance on full_moon (5.1 first, 5.2 when 5.1 refuses). A script that uses `goto` as a name and also contains a hex float literal is accepted by luaparse but refused by both (5.1 refuses the float, 5.2 the name), so Rust reports `could not be parsed as Lua`. Pinned by a Rust unit test in luafn.rs; provisional, pending the user's decision.",
+    fixtures: [],
+    comparison: "expect-different",
+    treatment: "No fixture; a unit test pins the refusal.",
+  },
+  {
     id: "D-ENGINE-TEXT",
     description:
-      "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust. Also the text of a native patch payload that fails to decompress (`failed to decode packed payload <pack>:<entry> within <n> bytes: ...`: zstd, LZ4 and zlib wording; no fixture, packs the game loads do not hit it) and, in Edit XML File, the V8 formula and regular-expression errors of an attribute edit.",
+      "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust. Also the text of a native patch payload that fails to decompress (`failed to decode packed payload <pack>:<entry> within <n> bytes: ...`: zstd, LZ4 and zlib wording; no fixture, packs the game loads do not hit it) in Edit XML File the V8 formula and regular-expression errors of an attribute edit, and in Edit Text File the V8 regular-expression errors and luaparse's messages (`could not be parsed as Lua: [line:col] ...`).",
     fixtures: [
       "edit-xml-file-scanner",
       "generate-rows-schema",
       "numeric-adjustment",
       "save-dump-misc",
+      "text-files-lua-acceptance",
       "text-files-lua-and-text",
       "text-files-xml-selectors",
     ],
@@ -244,11 +256,14 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "tables-filter",
       "tables-lookups",
       "text-files-lossy-and-overlap",
+      "text-files-lossy-text",
+      "text-files-lua-acceptance",
       "text-files-lua-and-text",
       "text-files-xml-selectors",
       "text-files-xml-serialization",
       "text-nodes",
       "vanilla-index-narrowing-and-targets",
+      "vanilla-index-text-targets",
     ],
     comparison: "normalize",
     treatment:

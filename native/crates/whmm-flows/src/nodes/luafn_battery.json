@@ -1,0 +1,693 @@
+[
+  { "text": "local x = 1", "ok": true, "functions": [] },
+  { "text": "goto foo", "ok": false, "error": "[1:5] '=' expected near 'foo'" },
+  { "text": "::a::", "ok": false, "error": "[1:0] unexpected symbol ':' near ':'" },
+  { "text": "goto = 5", "ok": true, "functions": [] },
+  { "text": "local goto = 1", "ok": true, "functions": [] },
+  { "text": "x = goto", "ok": true, "functions": [] },
+  { "text": "f\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f()\n(g)()", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "a.b:c()\n(x)()", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f\n'x'", "ok": true, "functions": [] },
+  { "text": "f\n{}", "ok": true, "functions": [] },
+  { "text": "f(\n)", "ok": true, "functions": [] },
+  { "text": "x = f\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  {
+    "text": "local a = b\n(c)()",
+    "ok": false,
+    "error": "[2:3] ambiguous syntax (function call x new statement) near '('"
+  },
+  { "text": "break", "ok": false, "error": "[1:5] no loop to break near '<eof>'" },
+  { "text": "while true do break end", "ok": true, "functions": [] },
+  { "text": "do break end", "ok": false, "error": "[1:9] no loop to break near 'end'" },
+  { "text": "while true do break; x = 1 end", "ok": false, "error": "[1:19] 'end' expected near ';'" },
+  { "text": "while true do break x = 1 end", "ok": false, "error": "[1:20] 'end' expected near 'x'" },
+  { "text": "repeat break until true", "ok": true, "functions": [] },
+  { "text": "if x then break end", "ok": false, "error": "[1:16] no loop to break near 'end'" },
+  { "text": "for i=1,2 do if x then break end end", "ok": true, "functions": [] },
+  { "text": "while x do function f() break end end", "ok": false, "error": "[1:30] no loop to break near 'end'" },
+  {
+    "text": "while x do local f = function() break end end",
+    "ok": false,
+    "error": "[1:38] no loop to break near 'end'"
+  },
+  { "text": "return 1; x = 2", "ok": false, "error": "[1:10] unexpected identifier 'x' near '='" },
+  { "text": "return", "ok": true, "functions": [] },
+  { "text": "return;", "ok": true, "functions": [] },
+  { "text": "return 1;", "ok": true, "functions": [] },
+  { "text": "do return end", "ok": true, "functions": [] },
+  { "text": "do return; end", "ok": true, "functions": [] },
+  { "text": "do return 1 x=2 end", "ok": false, "error": "[1:12] 'end' expected near 'x'" },
+  { "text": "x = 0x", "ok": false, "error": "[1:7] malformed number near '0x'" },
+  { "text": "x = 1e", "ok": false, "error": "[1:7] malformed number near '1e'" },
+  { "text": "x = 0x1p4", "ok": true, "functions": [] },
+  { "text": "x = 0x1P4", "ok": true, "functions": [] },
+  { "text": "x = 0xA.8", "ok": true, "functions": [] },
+  { "text": "x = 0x.8", "ok": false, "error": "[1:7] malformed number near '0x'" },
+  { "text": "x = 3..2", "ok": false, "error": "[1:6] unexpected number '.2' near '<eof>'" },
+  { "text": "x = 1..2", "ok": false, "error": "[1:6] unexpected number '.2' near '<eof>'" },
+  { "text": "x = 1 ..2", "ok": true, "functions": [] },
+  { "text": "x = 08", "ok": true, "functions": [] },
+  { "text": "x = 1e+5", "ok": true, "functions": [] },
+  { "text": "x = .5", "ok": true, "functions": [] },
+  { "text": "x = 5.", "ok": true, "functions": [] },
+  { "text": "x = 5.e1", "ok": true, "functions": [] },
+  { "text": "x = 0b101", "ok": false, "error": "[1:9] '=' expected near '<eof>'" },
+  { "text": "x = 1_000", "ok": false, "error": "[1:9] '=' expected near '<eof>'" },
+  { "text": "x = 1f", "ok": false, "error": "[1:6] '=' expected near '<eof>'" },
+  { "text": "x = 0x1u", "ok": false, "error": "[1:8] '=' expected near '<eof>'" },
+  { "text": "x = 12LL", "ok": false, "error": "[1:8] '=' expected near '<eof>'" },
+  { "text": "x = 1i", "ok": false, "error": "[1:6] '=' expected near '<eof>'" },
+  { "text": "x = 0xep1", "ok": true, "functions": [] },
+  { "text": "x = 0xe+1", "ok": true, "functions": [] },
+  { "text": "x = '\\q'", "ok": true, "functions": [] },
+  { "text": "x = '\\x41'", "ok": true, "functions": [] },
+  { "text": "x = '\\xZZ'", "ok": true, "functions": [] },
+  { "text": "x = '\\z  a'", "ok": true, "functions": [] },
+  { "text": "x = '\\400'", "ok": false, "error": "[1:10] decimal escape too large near '\\400'" },
+  { "text": "x = '\\256'", "ok": false, "error": "[1:10] decimal escape too large near '\\256'" },
+  { "text": "x = '\\255'", "ok": true, "functions": [] },
+  { "text": "x = '\\u{41}'", "ok": true, "functions": [] },
+  { "text": "x = '\\u{110000}'", "ok": true, "functions": [] },
+  { "text": "x = [==[ a ]==]", "ok": true, "functions": [] },
+  { "text": "x = [=[ a ]]", "ok": false, "error": "[1:13] unfinished long string (starting at line 1) near '<eof>'" },
+  { "text": "--[[ c", "ok": false, "error": "[1:7] unfinished long comment (starting at line 1) near '<eof>'" },
+  { "text": "x = 'a\nb'", "ok": false, "error": "[1:8] unfinished string near ''a'" },
+  { "text": "x = 'abc", "ok": false, "error": "[1:10] unfinished string near ''abc'" },
+  { "text": "x = \"abc\\\nxx\"", "ok": true, "functions": [] },
+  { "text": "x = '\\", "ok": false, "error": "[1:9] unfinished string near ''\\'" },
+  { "text": "local x <const> = 1", "ok": false, "error": "[1:8] unexpected symbol '<' near 'const'" },
+  { "text": "x = 5 // 2", "ok": false, "error": "[1:7] <expression> expected near '/'" },
+  { "text": "x = 5 & 3", "ok": false, "error": "[1:7] unexpected symbol '&' near '5'" },
+  { "text": "x = ~5", "ok": false, "error": "[1:5] unexpected symbol '~' near '='" },
+  { "text": "x = a ~= b", "ok": true, "functions": [] },
+  { "text": "x = 5 ~ 3", "ok": false, "error": "[1:7] unexpected symbol '~' near '5'" },
+  { "text": "x = 5 << 1", "ok": false, "error": "[1:7] <expression> expected near '<'" },
+  { "text": "x = 5 | 1", "ok": false, "error": "[1:7] unexpected symbol '|' near '5'" },
+  { "text": "x = a ~ b", "ok": false, "error": "[1:7] unexpected symbol '~' near 'a'" },
+  { "text": "x = a != b", "ok": false, "error": "[1:7] unexpected symbol '!' near 'a'" },
+  { "text": "x = a !== b", "ok": false, "error": "[1:7] unexpected symbol '!' near 'a'" },
+  { "text": "x = a += 1", "ok": false, "error": "[1:7] <expression> expected near '='" },
+  { "text": "x += 1", "ok": false, "error": "[1:2] '=' expected near '+'" },
+  { "text": "x = a ? b : c", "ok": false, "error": "[1:7] unexpected symbol '?' near 'a'" },
+  { "text": "for i=1,2 do end", "ok": true, "functions": [] },
+  { "text": "for a,b in pairs(t) do end", "ok": true, "functions": [] },
+  { "text": "repeat local x = 1 until x == 1", "ok": true, "functions": [] },
+  { "text": "for i=1 do end", "ok": false, "error": "[1:8] ',' expected near 'do'" },
+  { "text": "for i=1,2,3,4 do end", "ok": false, "error": "[1:11] 'do' expected near ','" },
+  { "text": "for 1=1,2 do end", "ok": false, "error": "[1:4] <name> expected near '1'" },
+  { "text": "function a.b.c:d() end", "ok": true, "functions": [["a.b.c.d", 0, 22]] },
+  { "text": "function a:b.c() end", "ok": false, "error": "[1:12] '(' expected near '.'" },
+  { "text": "function a.b:c:d() end", "ok": false, "error": "[1:14] '(' expected near ':'" },
+  { "text": "local function f() end", "ok": true, "functions": [["f", 0, 22]] },
+  { "text": "local function a.b() end", "ok": false, "error": "[1:16] '(' expected near '.'" },
+  { "text": "local function a:b() end", "ok": false, "error": "[1:16] '(' expected near ':'" },
+  { "text": "function f(...) end", "ok": true, "functions": [["f", 0, 19]] },
+  { "text": "function f(a, ...) end", "ok": true, "functions": [["f", 0, 22]] },
+  { "text": "function f(..., a) end", "ok": false, "error": "[1:14] ')' expected near ','" },
+  { "text": "x = function(...) return ... end", "ok": true, "functions": [] },
+  { "text": "function f(a,) end", "ok": false, "error": "[1:13] <name> or '...' expected near ')'" },
+  { "text": "x = ...", "ok": true, "functions": [] },
+  {
+    "text": "function f() return ... end",
+    "ok": false,
+    "error": "[1:20] cannot use '...' outside a vararg function near '...'"
+  },
+  {
+    "text": "function f() local function g(...) return ... end end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 53],
+      ["g", 13, 49]
+    ]
+  },
+  {
+    "text": "function f() return function() return ... end end",
+    "ok": false,
+    "error": "[1:38] cannot use '...' outside a vararg function near '...'"
+  },
+  { "text": "function (a) end", "ok": false, "error": "[1:9] <name> expected near '('" },
+  { "text": "function f(a b) end", "ok": false, "error": "[1:13] ')' expected near 'b'" },
+  { "text": "function f(1) end", "ok": false, "error": "[1:11] <name> or '...' expected near '1'" },
+  { "text": "a, b = 1", "ok": true, "functions": [] },
+  { "text": "a.b = 1", "ok": true, "functions": [] },
+  { "text": "a() = 1", "ok": false, "error": "[1:4] unexpected symbol '=' near '1'" },
+  { "text": "(a) = 1", "ok": false, "error": "[1:4] unexpected symbol '=' near '1'" },
+  { "text": "(a)()", "ok": true, "functions": [] },
+  { "text": "a:b'c'", "ok": true, "functions": [] },
+  { "text": "a{}", "ok": true, "functions": [] },
+  { "text": "a''", "ok": true, "functions": [] },
+  { "text": "x = #t", "ok": true, "functions": [] },
+  { "text": "x = -  - 1", "ok": true, "functions": [] },
+  { "text": "x = not not y", "ok": true, "functions": [] },
+  { "text": "x = - -1", "ok": true, "functions": [] },
+  { "text": "x = --1\n2", "ok": true, "functions": [] },
+  { "text": "if a then elseif b then else end", "ok": true, "functions": [] },
+  { "text": "if a then else elseif b then end", "ok": false, "error": "[1:15] 'end' expected near 'elseif'" },
+  { "text": "if a then", "ok": false, "error": "[1:9] 'end' expected near '<eof>'" },
+  { "text": "if a b then end", "ok": false, "error": "[1:5] 'then' expected near 'b'" },
+  { "text": "if then end", "ok": false, "error": "[1:3] <expression> expected near 'then'" },
+  { "text": "x = 'a' .. 'b'", "ok": true, "functions": [] },
+  { "text": "local a, b <close> = 1", "ok": false, "error": "[1:11] unexpected symbol '<' near 'close'" },
+  { "text": ";", "ok": false, "error": "[1:0] unexpected symbol ';' near '<eof>'" },
+  { "text": ";;", "ok": false, "error": "[1:0] unexpected symbol ';' near ';'" },
+  { "text": "x = 1;;", "ok": false, "error": "[1:6] unexpected symbol ';' near '<eof>'" },
+  { "text": "x = 1; ; y = 2", "ok": false, "error": "[1:7] unexpected symbol ';' near 'y'" },
+  { "text": "do ; end", "ok": false, "error": "[1:3] unexpected symbol ';' near 'end'" },
+  { "text": "if x then ; end", "ok": false, "error": "[1:10] unexpected symbol ';' near 'end'" },
+  { "text": "x = 1;\n;", "ok": false, "error": "[2:0] unexpected symbol ';' near '<eof>'" },
+  { "text": "return;", "ok": true, "functions": [] },
+  { "text": "x = {1,2;3,}", "ok": true, "functions": [] },
+  { "text": "x = {[1]=2, a=3, 4}", "ok": true, "functions": [] },
+  { "text": "x = {,}", "ok": false, "error": "[1:5] '}' expected near ','" },
+  { "text": "x = {;}", "ok": false, "error": "[1:5] '}' expected near ';'" },
+  { "text": "x = {1;;2}", "ok": false, "error": "[1:7] '}' expected near ';'" },
+  { "text": "x = {a b}", "ok": false, "error": "[1:7] '}' expected near 'b'" },
+  { "text": "end", "ok": false, "error": "[1:0] unexpected keyword 'end' near '<eof>'" },
+  { "text": "x = (", "ok": false, "error": "[1:5] <expression> expected near '<eof>'" },
+  { "text": "local 1", "ok": false, "error": "[1:6] <name> expected near '1'" },
+  { "text": "local function end", "ok": false, "error": "[1:15] <name> expected near 'end'" },
+  { "text": "local x, = 1", "ok": false, "error": "[1:9] <name> expected near '='" },
+  { "text": "local x = ", "ok": false, "error": "[1:10] <expression> expected near '<eof>'" },
+  { "text": "local x <attrib> = 1", "ok": false, "error": "[1:8] unexpected symbol '<' near 'attrib'" },
+  { "text": "﻿x = 1", "ok": false, "error": "[1:1] unexpected symbol '﻿' near 'attrib'" },
+  { "text": "#!/usr/bin/lua\nx = 1", "ok": true, "functions": [] },
+  { "text": "#", "ok": false, "error": "[1:0] unexpected symbol '#' near '<eof>'" },
+  { "text": "# comment\nx=1", "ok": false, "error": "[1:0] unexpected symbol '#' near 'comment'" },
+  { "text": "x = 1 #!x", "ok": false, "error": "[1:8] unexpected symbol '!' near '#'" },
+  { "text": "x = a.b.c.d", "ok": true, "functions": [] },
+  { "text": "x = a['b']", "ok": true, "functions": [] },
+  { "text": "x = \"\\\r\n\"", "ok": true, "functions": [] },
+  { "text": "x = \"\\z\"", "ok": true, "functions": [] },
+  { "text": "x = 'é'", "ok": true, "functions": [] },
+  { "text": "local é = 1", "ok": false, "error": "[1:7] unexpected symbol 'é' near 'local'" },
+  { "text": "x = 'é' .. \"日本\"", "ok": true, "functions": [] },
+  { "text": "é = 1", "ok": false, "error": "[1:1] unexpected symbol 'é' near '<eof>'" },
+  { "text": "x = a.é", "ok": false, "error": "[1:7] unexpected symbol 'é' near '.'" },
+  { "text": "local   = 1", "ok": false, "error": "[1:7] unexpected symbol ' ' near 'local'" },
+  { "text": "local a = 1", "ok": false, "error": "[1:8] unexpected symbol ' ' near 'a'" },
+  { "text": "a = b c = d", "ok": true, "functions": [] },
+  { "text": "f(x)(y)", "ok": true, "functions": [] },
+  {
+    "text": "function f() end function g() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["g", 17, 33]
+    ]
+  },
+  { "text": "local x = function() function g() end end", "ok": true, "functions": [] },
+  { "text": "while x do local function h() end end", "ok": true, "functions": [["h", 11, 33]] },
+  { "text": "if x then function f() end end", "ok": true, "functions": [] },
+  { "text": "do function inner() end end", "ok": true, "functions": [["inner", 3, 23]] },
+  {
+    "text": "function outer() function inner() end end",
+    "ok": true,
+    "functions": [
+      ["outer", 0, 41],
+      ["inner", 17, 37]
+    ]
+  },
+  { "text": "repeat function r() end until true", "ok": true, "functions": [["r", 7, 23]] },
+  { "text": "for i=1,2 do function fl() end end", "ok": true, "functions": [["fl", 13, 30]] },
+  { "text": "for k,v in x do function fg() end end", "ok": true, "functions": [["fg", 16, 33]] },
+  { "text": "x = 1 -- c\nfunction f() end -- t\n", "ok": true, "functions": [["f", 11, 27]] },
+  { "text": "function f() end;", "ok": true, "functions": [["f", 0, 16]] },
+  { "text": "local function f() end;", "ok": true, "functions": [["f", 0, 22]] },
+  { "text": "function a:b() end", "ok": true, "functions": [["a.b", 0, 18]] },
+  { "text": "function a.b:c() end", "ok": true, "functions": [["a.b.c", 0, 20]] },
+  {
+    "text": "function f() end\r\nfunction g() end\r\n",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["g", 18, 34]
+    ]
+  },
+  { "text": "--[==[ x ]==]\nfunction f() end", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "--[=[ x ]]\nfunction f() end ]=]", "ok": true, "functions": [] },
+  { "text": "x = [[\n\nstr]]\nfunction f() end", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "x = [[ \r\n a]] function f() end", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "x = 1 function", "ok": false, "error": "[1:14] <name> expected near '<eof>'" },
+  { "text": "x = function", "ok": false, "error": "[1:12] '(' expected near '<eof>'" },
+  { "text": "function", "ok": false, "error": "[1:8] <name> expected near '<eof>'" },
+  { "text": "function f", "ok": false, "error": "[1:10] '(' expected near '<eof>'" },
+  { "text": "function f(", "ok": false, "error": "[1:11] <name> or '...' expected near '<eof>'" },
+  { "text": "function f()", "ok": false, "error": "[1:12] 'end' expected near '<eof>'" },
+  { "text": "function f() x = 1", "ok": false, "error": "[1:18] 'end' expected near '<eof>'" },
+  { "text": "function f() end end", "ok": false, "error": "[1:17] unexpected keyword 'end' near '<eof>'" },
+  { "text": "x = {} {}", "ok": false, "error": "[1:7] unexpected symbol '{' near '}'" },
+  { "text": "x = f{}{}", "ok": true, "functions": [] },
+  { "text": "x = f'a''b'", "ok": true, "functions": [] },
+  { "text": "x.y.z = 1", "ok": true, "functions": [] },
+  { "text": "x.y:z = 1", "ok": false, "error": "[1:6] function arguments expected near '='" },
+  { "text": "x:y = 1", "ok": false, "error": "[1:4] function arguments expected near '='" },
+  { "text": "a.1 = 1", "ok": false, "error": "[1:1] '=' expected near '.1'" },
+  { "text": "a. b = 1", "ok": true, "functions": [] },
+  { "text": "a .b = 1", "ok": true, "functions": [] },
+  { "text": "a. 'b' = 1", "ok": false, "error": "[1:3] <name> expected near ''b''" },
+  {
+    "text": "local function f() return end function g() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 29],
+      ["g", 30, 46]
+    ]
+  },
+  { "text": "x = a and b or c", "ok": true, "functions": [] },
+  { "text": "x = a < b < c", "ok": true, "functions": [] },
+  { "text": "x = a == b == c", "ok": true, "functions": [] },
+  { "text": "x = not a == b", "ok": true, "functions": [] },
+  { "text": "x = 2^-3", "ok": true, "functions": [] },
+  { "text": "x = 2^^3", "ok": false, "error": "[1:6] <expression> expected near '^'" },
+  { "text": "x = -x^2", "ok": true, "functions": [] },
+  { "text": "x = #-x", "ok": true, "functions": [] },
+  { "text": "x = a.b['c'].d()", "ok": true, "functions": [] },
+  { "text": "x = (a)(b)", "ok": true, "functions": [] },
+  { "text": "x = (a).b", "ok": true, "functions": [] },
+  { "text": "x = ((a))", "ok": true, "functions": [] },
+  { "text": "(a).b = 1", "ok": true, "functions": [] },
+  { "text": "(a)[1] = 1", "ok": true, "functions": [] },
+  { "text": "(a):b()", "ok": true, "functions": [] },
+  { "text": "a:b().c = 1", "ok": true, "functions": [] },
+  { "text": "a().b = 1", "ok": true, "functions": [] },
+  { "text": "a()[1] = 1", "ok": true, "functions": [] },
+  { "text": "while true do end function f() end", "ok": true, "functions": [["f", 18, 34]] },
+  { "text": "while true do local x = 1 break end", "ok": true, "functions": [] },
+  { "text": "while true do break break end", "ok": false, "error": "[1:20] 'end' expected near 'break'" },
+  { "text": "do break end function f() end", "ok": false, "error": "[1:9] no loop to break near 'end'" },
+  { "text": "x = function() break end", "ok": false, "error": "[1:21] no loop to break near 'end'" },
+  { "text": "function f() while true do break end end", "ok": true, "functions": [["f", 0, 40]] },
+  { "text": "local a <const>", "ok": false, "error": "[1:8] unexpected symbol '<' near 'const'" },
+  { "text": "local a, b", "ok": true, "functions": [] },
+  { "text": "local a = 1, 2", "ok": true, "functions": [] },
+  { "text": "local a, b = 1", "ok": true, "functions": [] },
+  { "text": "a, b, c = 1, 2", "ok": true, "functions": [] },
+  { "text": "a, b() = 1,2", "ok": false, "error": "[1:7] unexpected symbol '=' near '1'" },
+  { "text": "a.b, c[1] = 1, 2", "ok": true, "functions": [] },
+  { "text": "x = 'a\\\nb'", "ok": true, "functions": [] },
+  { "text": "x = '\\1'", "ok": true, "functions": [] },
+  { "text": "x = '\\1234'", "ok": true, "functions": [] },
+  { "text": "x = '\\0'", "ok": true, "functions": [] },
+  { "text": "x = '\\08'", "ok": true, "functions": [] },
+  { "text": "x = 0xffffffffffffffffffff", "ok": true, "functions": [] },
+  { "text": "x = 1e999", "ok": true, "functions": [] },
+  { "text": "x = 0x", "ok": false, "error": "[1:7] malformed number near '0x'" },
+  { "text": "x = 0xg", "ok": false, "error": "[1:7] malformed number near '0x'" },
+  { "text": "x = 1ee1", "ok": false, "error": "[1:7] malformed number near '1e'" },
+  { "text": "x = 1e+", "ok": false, "error": "[1:8] malformed number near '1e+'" },
+  { "text": "x = 1.2.3", "ok": false, "error": "[1:7] unexpected number '.3' near '<eof>'" },
+  { "text": "x = 0x1.2.3", "ok": false, "error": "[1:9] unexpected number '.3' near '<eof>'" },
+  { "text": "x = .e1", "ok": false, "error": "[1:4] <expression> expected near '.'" },
+  { "text": "x = 1..", "ok": false, "error": "[1:6] unexpected symbol '.' near '<eof>'" },
+  { "text": "x = a..b", "ok": true, "functions": [] },
+  { "text": "x = a ..b", "ok": true, "functions": [] },
+  { "text": "x = a.. b", "ok": true, "functions": [] },
+  { "text": "x = [=", "ok": false, "error": "[1:2] '[' expected near '='" },
+  { "text": "x = [==", "ok": false, "error": "[1:2] '[' expected near '='" },
+  { "text": "x = [=[", "ok": false, "error": "[1:8] unfinished long string (starting at line 1) near '<eof>'" },
+  { "text": "x = [[", "ok": false, "error": "[1:7] unfinished long string (starting at line 1) near '<eof>'" },
+  { "text": "x = ]]", "ok": false, "error": "[1:4] <expression> expected near ']'" },
+  { "text": "x = [ [ ] ]", "ok": false, "error": "[1:4] <expression> expected near '['" },
+  { "text": "x = a[[b]]", "ok": true, "functions": [] },
+  { "text": "x = a[=[b]=]", "ok": true, "functions": [] },
+  { "text": "x = a[ [[b]] ]", "ok": true, "functions": [] },
+  { "text": "--[[ a ]] x = 1", "ok": true, "functions": [] },
+  { "text": "--[ x\n y = 1", "ok": true, "functions": [] },
+  { "text": "---[[ x\n y = 1", "ok": true, "functions": [] },
+  { "text": "--[=[ a ]]=] x = 1", "ok": true, "functions": [] },
+  { "text": "x = 1 --[[\n]] y = 2", "ok": true, "functions": [] },
+  { "text": "x = 1 --", "ok": true, "functions": [] },
+  { "text": "x = 1 --[", "ok": true, "functions": [] },
+  { "text": "function f() end -- ", "ok": true, "functions": [["f", 0, 16]] },
+  { "text": "function f() end --[[ x ]]", "ok": true, "functions": [["f", 0, 16]] },
+  { "text": "function f() end--", "ok": true, "functions": [["f", 0, 16]] },
+  { "text": "x = function() end function g() end", "ok": true, "functions": [["g", 19, 35]] },
+  { "text": "x = {function() end}\nfunction g() end", "ok": true, "functions": [["g", 21, 37]] },
+  { "text": "local t = { function f() end }", "ok": false, "error": "[1:21] '(' expected near 'f'" },
+  {
+    "text": "t = { f = function() return function g() end end }",
+    "ok": false,
+    "error": "[1:37] '(' expected near 'g'"
+  },
+  { "text": "function a.b.c.d.e() end", "ok": true, "functions": [["a.b.c.d.e", 0, 24]] },
+  { "text": "function a:b() return self end", "ok": true, "functions": [["a.b", 0, 30]] },
+  { "text": "function _G.f() end", "ok": true, "functions": [["_G.f", 0, 19]] },
+  { "text": "function f_1() end", "ok": true, "functions": [["f_1", 0, 18]] },
+  { "text": "function F() end", "ok": true, "functions": [["F", 0, 16]] },
+  { "text": "function 1f() end", "ok": false, "error": "[1:9] <name> expected near '1'" },
+  { "text": "function f-g() end", "ok": false, "error": "[1:10] '(' expected near '-'" },
+  { "text": "x = 1\n\n\nfunction  f  (  )  end", "ok": true, "functions": [["f", 8, 30]] },
+  { "text": "function\nf\n(\n)\nend", "ok": true, "functions": [["f", 0, 18]] },
+  {
+    "text": "function f() end function f() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["f", 17, 33]
+    ]
+  },
+  {
+    "text": "local function f() local function g() end end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 45],
+      ["g", 19, 41]
+    ]
+  },
+  {
+    "text": "local function f() function g() end end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 39],
+      ["g", 19, 35]
+    ]
+  },
+  { "text": "function f() if x then function g() end end end", "ok": true, "functions": [["f", 0, 47]] },
+  {
+    "text": "function f() while x do function g() end end end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 48],
+      ["g", 24, 40]
+    ]
+  },
+  {
+    "text": "function f() do function g() end end end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 40],
+      ["g", 16, 32]
+    ]
+  },
+  { "text": "(a)", "ok": false, "error": "[1:3] unexpected symbol near '<eof>'" },
+  { "text": "(a).b = 1", "ok": true, "functions": [] },
+  { "text": "x = 1\n(a)", "ok": false, "error": "[2:3] unexpected symbol near '<eof>'" },
+  { "text": "f\n\n(g)", "ok": false, "error": "[3:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f -- c\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  {
+    "text": "f --[[ a\n]] (g)",
+    "ok": false,
+    "error": "[2:6] ambiguous syntax (function call x new statement) near '('"
+  },
+  { "text": "f\r(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f\r\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f\n\r(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f[[a\nb]](g)", "ok": false, "error": "[2:6] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f[[ab]](g)", "ok": true, "functions": [] },
+  { "text": "f'x'\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f{}\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f.x\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "f:m\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "(f)\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "x = (f)\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "return f\n(g)", "ok": false, "error": "[2:3] ambiguous syntax (function call x new statement) near '('" },
+  { "text": "x = 0x.8", "ok": false, "error": "[1:7] malformed number near '0x'" },
+  { "text": "x = 0x1.", "ok": true, "functions": [] },
+  { "text": "x = 0x1.p1", "ok": true, "functions": [] },
+  { "text": "x = 0x1p", "ok": false, "error": "[1:9] malformed number near '0x1p'" },
+  { "text": "x = 0x1p+", "ok": false, "error": "[1:10] malformed number near '0x1p+'" },
+  { "text": "x = 0X1P-3", "ok": true, "functions": [] },
+  { "text": "x = 0xA.8p1", "ok": true, "functions": [] },
+  { "text": "x = 1e5", "ok": true, "functions": [] },
+  { "text": "x = 1E-5", "ok": true, "functions": [] },
+  { "text": "x = 0xABCDEF", "ok": true, "functions": [] },
+  { "text": "x = 0xabcdefg", "ok": false, "error": "[1:13] '=' expected near '<eof>'" },
+  { "text": "x = '\\1\\2\\3'", "ok": true, "functions": [] },
+  { "text": "x = '\\256 \\1'", "ok": false, "error": "[1:10] decimal escape too large near '\\256'" },
+  { "text": "x = '\\\\400'", "ok": true, "functions": [] },
+  { "text": "x = '\\\\\\400'", "ok": false, "error": "[1:12] decimal escape too large near '\\400'" },
+  { "text": "x = '\\999'", "ok": false, "error": "[1:10] decimal escape too large near '\\999'" },
+  { "text": "x = \"\\300\"", "ok": false, "error": "[1:10] decimal escape too large near '\\300'" },
+  { "text": "x = [[\\400]]", "ok": true, "functions": [] },
+  { "text": "--[[\\400]] x = 1", "ok": true, "functions": [] },
+  { "text": "-- \\400\nx = 1", "ok": true, "functions": [] },
+  { "text": "x = '\\0000'", "ok": true, "functions": [] },
+  { "text": "x = '\\09'", "ok": true, "functions": [] },
+  { "text": "x = 'é\\400'", "ok": false, "error": "[1:11] decimal escape too large near '\\400'" },
+  { "text": "while true do if x then break end end", "ok": true, "functions": [] },
+  { "text": "while true do do break end end", "ok": true, "functions": [] },
+  { "text": "for i=1,2 do local function f() end break end", "ok": true, "functions": [["f", 13, 35]] },
+  { "text": "for i=1,2 do function g() break end end", "ok": false, "error": "[1:32] no loop to break near 'end'" },
+  { "text": "repeat if x then break end until y", "ok": true, "functions": [] },
+  {
+    "text": "repeat local f = function() break end until true",
+    "ok": false,
+    "error": "[1:34] no loop to break near 'end'"
+  },
+  {
+    "text": "function f(a) return ... end",
+    "ok": false,
+    "error": "[1:21] cannot use '...' outside a vararg function near '...'"
+  },
+  {
+    "text": "function f(...) return function() return ... end end",
+    "ok": false,
+    "error": "[1:41] cannot use '...' outside a vararg function near '...'"
+  },
+  {
+    "text": "function f(...) local g = function(a) return ... end end",
+    "ok": false,
+    "error": "[1:45] cannot use '...' outside a vararg function near '...'"
+  },
+  { "text": "local t = {...}", "ok": true, "functions": [] },
+  { "text": "f(...)", "ok": true, "functions": [] },
+  { "text": "x = (...)", "ok": true, "functions": [] },
+  {
+    "text": "function f() local t = {...} end",
+    "ok": false,
+    "error": "[1:24] cannot use '...' outside a vararg function near '...'"
+  },
+  { "text": "function f(...) local t = {...} end", "ok": true, "functions": [["f", 0, 35]] },
+  { "text": "x = function(...) return function(...) return ... end end", "ok": true, "functions": [] },
+  {
+    "text": "if x then function f() end elseif y then function g() end else function h() end end",
+    "ok": true,
+    "functions": []
+  },
+  { "text": "do local function a() end end", "ok": true, "functions": [["a", 3, 25]] },
+  {
+    "text": "while x do local function a() function b() end end end",
+    "ok": true,
+    "functions": [
+      ["a", 11, 50],
+      ["b", 30, 46]
+    ]
+  },
+  { "text": "﻿", "ok": false, "error": "[1:1] unexpected symbol '﻿' near '<eof>'" },
+  { "text": "", "ok": true, "functions": [] },
+  { "text": " ", "ok": true, "functions": [] },
+  { "text": "\n", "ok": true, "functions": [] },
+  { "text": "-- only comment", "ok": true, "functions": [] },
+  { "text": "#!shebang\nfunction f() end", "ok": true, "functions": [["f", 10, 26]] },
+  { "text": "#!shebang", "ok": true, "functions": [] },
+  { "text": "# a\n# b", "ok": false, "error": "[1:0] unexpected symbol '#' near 'a'" },
+  {
+    "text": "function f() end -- é\nfunction g() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["g", 22, 38]
+    ]
+  },
+  { "text": "x = '😀' function f() end", "ok": true, "functions": [["f", 9, 25]] },
+  { "text": "-- 😀\nfunction f() end", "ok": true, "functions": [["f", 6, 22]] },
+  { "text": "--[[ 😀 ]] function f() end", "ok": true, "functions": [["f", 11, 27]] },
+  { "text": "local s = [[😀]] function f() end", "ok": true, "functions": [["f", 17, 33]] },
+  {
+    "text": "function f() end\n\nfunction g() end\n",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["g", 18, 34]
+    ]
+  },
+  { "text": "function f()\n  local x = 1\nend", "ok": true, "functions": [["f", 0, 30]] },
+  {
+    "text": "function a.b() end\nfunction a:c() end\nlocal function d() end\nfunction e() end",
+    "ok": true,
+    "functions": [
+      ["a.b", 0, 18],
+      ["a.c", 19, 37],
+      ["d", 38, 60],
+      ["e", 61, 77]
+    ]
+  },
+  { "text": "x = 1 + ", "ok": false, "error": "[1:8] <expression> expected near '<eof>'" },
+  { "text": "x = 1 +\n", "ok": false, "error": "[2:0] <expression> expected near '<eof>'" },
+  { "text": "x = {", "ok": false, "error": "[1:5] '}' expected near '<eof>'" },
+  { "text": "x = }", "ok": false, "error": "[1:4] <expression> expected near '}'" },
+  { "text": "x = ]", "ok": false, "error": "[1:4] <expression> expected near ']'" },
+  { "text": "x = )", "ok": false, "error": "[1:4] <expression> expected near ')'" },
+  { "text": "x = a.", "ok": false, "error": "[1:6] <name> expected near '<eof>'" },
+  { "text": "x = a:", "ok": false, "error": "[1:6] <name> expected near '<eof>'" },
+  { "text": "x = a:b", "ok": false, "error": "[1:7] function arguments expected near '<eof>'" },
+  { "text": "x = a:b.c()", "ok": false, "error": "[1:7] function arguments expected near '.'" },
+  { "text": "x = function end", "ok": false, "error": "[1:13] '(' expected near 'end'" },
+  { "text": "local = 1", "ok": false, "error": "[1:6] <name> expected near '='" },
+  { "text": "local function () end", "ok": false, "error": "[1:15] <name> expected near '('" },
+  { "text": "function () end", "ok": false, "error": "[1:9] <name> expected near '('" },
+  { "text": "return return", "ok": false, "error": "[1:7] unexpected keyword 'return' near '<eof>'" },
+  { "text": "return break", "ok": false, "error": "[1:7] unexpected keyword 'break' near '<eof>'" },
+  { "text": "break return", "ok": false, "error": "[1:6] no loop to break near 'return'" },
+  { "text": "do end end", "ok": false, "error": "[1:7] unexpected keyword 'end' near '<eof>'" },
+  { "text": "while do end", "ok": false, "error": "[1:6] <expression> expected near 'do'" },
+  { "text": "while x do", "ok": false, "error": "[1:10] 'end' expected near '<eof>'" },
+  { "text": "repeat until", "ok": false, "error": "[1:12] <expression> expected near '<eof>'" },
+  { "text": "repeat x = 1", "ok": false, "error": "[1:12] 'until' expected near '<eof>'" },
+  { "text": "for in x do end", "ok": false, "error": "[1:4] <name> expected near 'in'" },
+  { "text": "for a in do end", "ok": false, "error": "[1:9] <expression> expected near 'do'" },
+  { "text": "for a = do end", "ok": false, "error": "[1:8] <expression> expected near 'do'" },
+  { "text": "x = 'a' 'b'", "ok": false, "error": "[1:8] unexpected string ''b'' near '<eof>'" },
+  { "text": "x = a 'b'", "ok": true, "functions": [] },
+  { "text": "x = 1 2", "ok": false, "error": "[1:6] unexpected number '2' near '<eof>'" },
+  { "text": "x = 1 .. 2", "ok": true, "functions": [] },
+  { "text": "x = a.b.c.d:e(1)(2){3}'4'", "ok": true, "functions": [] },
+  { "text": "x = #'abc'", "ok": true, "functions": [] },
+  { "text": "x = -(-1)", "ok": true, "functions": [] },
+  { "text": "x = not(nil)", "ok": true, "functions": [] },
+  { "text": "x = ({})[1]", "ok": true, "functions": [] },
+  { "text": "x = (function() end)()", "ok": true, "functions": [] },
+  { "text": "(function() end)()", "ok": true, "functions": [] },
+  { "text": "('x'):rep(2)", "ok": true, "functions": [] },
+  { "text": "(\"x\"):upper()", "ok": true, "functions": [] },
+  { "text": "x = ('a')", "ok": true, "functions": [] },
+  { "text": "local function f() return 1 end local g = f", "ok": true, "functions": [["f", 0, 31]] },
+  { "text": "function f() return end", "ok": true, "functions": [["f", 0, 23]] },
+  { "text": "function f() return; end", "ok": true, "functions": [["f", 0, 24]] },
+  { "text": "function f() return 1, 2 end", "ok": true, "functions": [["f", 0, 28]] },
+  {
+    "text": "function f() return 1; end function g() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 26],
+      ["g", 27, 43]
+    ]
+  },
+  { "text": "x = 1\r\ny = 2\r\nfunction f() end\r\n", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "x = 1\ry = 2\rfunction f() end\r", "ok": true, "functions": [["f", 12, 28]] },
+  { "text": "x = 1\n\ry = 2\n\rfunction f() end", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "x = [[\r\nabc]] function f() end", "ok": true, "functions": [["f", 14, 30]] },
+  { "text": "x = '\\\r\nabc' function f() end", "ok": true, "functions": [["f", 13, 29]] },
+  { "text": "x = \"\\\n\" function f() end", "ok": true, "functions": [["f", 9, 25]] },
+  { "text": "x = \"a\\\r\nb\"", "ok": true, "functions": [] },
+  {
+    "text": "function f() end function f2() end function f3() end",
+    "ok": true,
+    "functions": [
+      ["f", 0, 16],
+      ["f2", 17, 34],
+      ["f3", 35, 52]
+    ]
+  },
+  { "text": "function a.b.c.d.e.f() end", "ok": true, "functions": [["a.b.c.d.e.f", 0, 26]] },
+  { "text": "local function _() end", "ok": true, "functions": [["_", 0, 22]] },
+  { "text": "local function f_g_h() end", "ok": true, "functions": [["f_g_h", 0, 26]] },
+  {
+    "text": "function f1() end function f2() end",
+    "ok": true,
+    "functions": [
+      ["f1", 0, 17],
+      ["f2", 18, 35]
+    ]
+  },
+  { "text": "x = 1; function f() end; y = 2;", "ok": true, "functions": [["f", 7, 23]] },
+  { "text": "x = 1;; function f() end", "ok": false, "error": "[1:6] unexpected symbol ';' near 'function'" },
+  { "text": "x = 1;\n\nfunction f() end;", "ok": true, "functions": [["f", 8, 24]] },
+  {
+    "text": "local function f() end; local function g() end;",
+    "ok": true,
+    "functions": [
+      ["f", 0, 22],
+      ["g", 24, 46]
+    ]
+  },
+  { "text": "do end; function f() end", "ok": true, "functions": [["f", 8, 24]] },
+  { "text": "while false do end; function f() end", "ok": true, "functions": [["f", 20, 36]] },
+  { "text": "if x then end; function f() end", "ok": true, "functions": [["f", 15, 31]] },
+  { "text": "function f() --[[ a ]] end", "ok": true, "functions": [["f", 0, 26]] },
+  { "text": "function f() -- a\nend", "ok": true, "functions": [["f", 0, 21]] },
+  { "text": "function --[[a]] f --[[b]] () --[[c]] end --[[d]]", "ok": true, "functions": [["f", 0, 41]] },
+  { "text": "function\tf\t(\t)\tend", "ok": true, "functions": [["f", 0, 18]] },
+  { "text": "function f ( a , b , c ) end", "ok": true, "functions": [["f", 0, 28]] },
+  {
+    "text": "local t0 = {}\nfunction t0.f() return 0 end\nlocal function g0() end",
+    "ok": true,
+    "functions": [
+      ["t0.f", 14, 42],
+      ["g0", 43, 66]
+    ]
+  },
+  {
+    "text": "local t1 = {}\nfunction t1.f() return 1 end\nlocal function g1() end",
+    "ok": true,
+    "functions": [
+      ["t1.f", 14, 42],
+      ["g1", 43, 66]
+    ]
+  },
+  {
+    "text": "local t2 = {}\nfunction t2.f() return 2 end\nlocal function g2() end",
+    "ok": true,
+    "functions": [
+      ["t2.f", 14, 42],
+      ["g2", 43, 66]
+    ]
+  },
+  {
+    "text": "local t3 = {}\nfunction t3.f() return 3 end\nlocal function g3() end",
+    "ok": true,
+    "functions": [
+      ["t3.f", 14, 42],
+      ["g3", 43, 66]
+    ]
+  },
+  {
+    "text": "local t4 = {}\nfunction t4.f() return 4 end\nlocal function g4() end",
+    "ok": true,
+    "functions": [
+      ["t4.f", 14, 42],
+      ["g4", 43, 66]
+    ]
+  },
+  {
+    "text": "local t5 = {}\nfunction t5.f() return 5 end\nlocal function g5() end",
+    "ok": true,
+    "functions": [
+      ["t5.f", 14, 42],
+      ["g5", 43, 66]
+    ]
+  },
+  {
+    "text": "local t6 = {}\nfunction t6.f() return 6 end\nlocal function g6() end",
+    "ok": true,
+    "functions": [
+      ["t6.f", 14, 42],
+      ["g6", 43, 66]
+    ]
+  },
+  {
+    "text": "local t7 = {}\nfunction t7.f() return 7 end\nlocal function g7() end",
+    "ok": true,
+    "functions": [
+      ["t7.f", 14, 42],
+      ["g7", 43, 66]
+    ]
+  },
+  {
+    "text": "local t8 = {}\nfunction t8.f() return 8 end\nlocal function g8() end",
+    "ok": true,
+    "functions": [
+      ["t8.f", 14, 42],
+      ["g8", 43, 66]
+    ]
+  },
+  {
+    "text": "local t9 = {}\nfunction t9.f() return 9 end\nlocal function g9() end",
+    "ok": true,
+    "functions": [
+      ["t9.f", 14, 42],
+      ["g9", 43, 66]
+    ]
+  }
+]

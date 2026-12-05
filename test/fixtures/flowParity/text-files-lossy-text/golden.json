@@ -1,0 +1,208 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "lossy",
+          "bom",
+          "save_lossy",
+          "save_bom"
+        ],
+        "nodes": {
+          "bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lossy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_lossy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/bom_out.pack",
+        "change": "added",
+        "size": 64,
+        "sha256": "2135c5a7a32787a08994d7a425d32415731eccc617c26012dbea860be2ea4c59",
+        "pack": {
+          "entries": [
+            {
+              "name": "ok\\bom_crlf.txt",
+              "size": 15,
+              "sha256": "3fb1a92badd2672fd65484561e9e5c30481a7823ec45c2b8db265d1ffcf20083",
+              "text": "﻿one\r\nthree\r\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/lossy_out.pack",
+        "change": "added",
+        "size": 60,
+        "sha256": "51cda5ae3e8c3ed6e7331dff9969a93d50170114006b84949cf32f04deb43151",
+        "pack": {
+          "entries": [
+            {
+              "name": "bad\\latin1.txt",
+              "size": 12,
+              "sha256": "94156ce8791856b30ab151abd0075f70e679d55134cb97ff707f2b655d6ea922",
+              "text": "caf� noir\n"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "lossy",
+          "bom",
+          "save_lossy",
+          "save_bom"
+        ],
+        "nodes": {
+          "bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "lossy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            },
+            "warnings": [
+              "<any>"
+            ]
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_bom": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_lossy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/bom_out.pack",
+        "change": "added",
+        "size": 64,
+        "sha256": "2135c5a7a32787a08994d7a425d32415731eccc617c26012dbea860be2ea4c59",
+        "pack": {
+          "entries": [
+            {
+              "name": "ok\\bom_crlf.txt",
+              "size": 15,
+              "sha256": "3fb1a92badd2672fd65484561e9e5c30481a7823ec45c2b8db265d1ffcf20083",
+              "text": "﻿one\r\nthree\r\n"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

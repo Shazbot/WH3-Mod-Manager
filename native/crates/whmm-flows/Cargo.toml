@@ -12,3 +12,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # The JS-compatible regex engine of the global search (audit: `new RegExp(candidate, "i")` in the filter node).
 regress = { version = "=0.12.0", features = ["utf16"] }
+# Lua function ranges for Edit Text File (luaparse acceptance is replayed on top of it; whmm-core uses the same pin).
+full_moon = { version = "=3.0.0", default-features = false, features = ["lua52"] }

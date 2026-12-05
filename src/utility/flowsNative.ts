@@ -159,14 +159,15 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "deepclone",
   "nativepatch",
   "editxmlfile",
+  "edittextfile",
 ]);
 
 /**
- * The covered node types that read tables from packs, and so need the vanilla caches ensured first (a first build takes
- * seconds, so a graph without one of them never triggers it). Keep in step with the nodes that call
- * `get_table_files_for_pack_and_tables` in `whmm-flows`.
+ * The covered node types that need the vanilla caches ensured first (a first build takes seconds, so a graph without one
+ * of them never triggers it): the nodes that read vanilla tables (`get_table_files_for_pack_and_tables` in `whmm-flows`)
+ * and the ones that look files up in the vanilla pack index (Edit XML File, Edit Text File).
  */
-export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
+export const VANILLA_CACHE_NODE_TYPES: ReadonlySet<string> = new Set([
   "tableselection",
   "tableselectiondropdown",
   "deduplicate",
@@ -174,10 +175,11 @@ export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
   "reversereferencelookup",
   "deepclone",
   "editxmlfile",
+  "edittextfile",
 ]);
 
-export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
-  graph.nodes.some((node) => TABLE_READING_NODE_TYPES.has(node.type));
+export const graphNeedsVanillaCaches = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+  graph.nodes.some((node) => VANILLA_CACHE_NODE_TYPES.has(node.type));
 
 /** The covered node types that choose a table's schema version by the game's default versions. */
 export const graphPatches = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
@@ -191,12 +193,44 @@ export const SCHEMA_VERSION_NODE_TYPES: ReadonlySet<string> = new Set(["generate
 export const graphPicksSchemaVersions = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
   graph.nodes.some((node) => SCHEMA_VERSION_NODE_TYPES.has(node.type));
 
+type GraphNodeLike = { type: string; data?: unknown };
+
+const hasXmlTextRule = (config: unknown): boolean => {
+  const rules = (config as { textFileRules?: unknown } | undefined | null)?.textFileRules;
+  return Array.isArray(rules) && rules.some((rule) => (rule as { mode?: unknown } | null)?.mode === "xml");
+};
+
+/**
+ * Edit Text File rules in the XML selector mode (and the formatters that go with them) are not ported yet (S7-4 step 3):
+ * a node holding one counts as uncovered, so the flow stays on the TypeScript engine. Mirrors `uncovered_node_types`.
+ */
+const usesXmlTextRules = (node: GraphNodeLike): boolean => {
+  const data = node.data as { textValue?: unknown } | undefined | null;
+  let fromText: unknown;
+  if (typeof data?.textValue === "string") {
+    try {
+      fromText = JSON.parse(data.textValue);
+    } catch {
+      fromText = undefined;
+    }
+  }
+  return hasXmlTextRule(data) || hasXmlTextRule(fromText);
+};
+
 /** The node types of `graph` the Rust engine does not run, de-duplicated and sorted like the engine's own list. */
-export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<{ type: string }> }): string[] =>
-  [...new Set(graph.nodes.map((node) => node.type))].filter((type) => !RUST_FLOW_NODE_TYPES.has(type)).sort();
+export const uncoveredNodeTypes = (graph: { nodes: ReadonlyArray<GraphNodeLike> }): string[] =>
+  [
+    ...new Set(
+      graph.nodes
+        .filter(
+          (node) => !RUST_FLOW_NODE_TYPES.has(node.type) || (node.type === "edittextfile" && usesXmlTextRules(node)),
+        )
+        .map((node) => node.type),
+    ),
+  ].sort();
 
 /** False when any node type is not covered: the caller then runs the graph on the TypeScript engine. */
-export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>
+export const canRunFlowNatively = (graph: { nodes: ReadonlyArray<GraphNodeLike> }): boolean =>
   uncoveredNodeTypes(graph).length === 0;
 
 export interface ManualGraphRequest {
@@ -306,7 +340,7 @@ export const executeManualGraphNatively = async (
     console.log(`Flow ${flowName} runs on the TS engine: uncovered node types ${uncovered.join(", ")}`);
     return undefined;
   }
-  const caches: VanillaCaches = graphReadsTables(request) ? await flowsNative.ensureVanillaCaches() : {};
+  const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches() : {};
   if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
   if (graphClones(request)) caches.deepCloneReferences = await flowsNative.deepCloneReferences();
   const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());

@@ -1,0 +1,225 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 3,
+        "successCount": 3,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "lua",
+          "save"
+        ],
+        "nodes": {
+          "lua": {
+            "success": true,
+            "warnings": [
+              "lua\\ambiguous.lua could not be parsed as Lua: [2:3] ambiguous syntax (function call x new statement) near '('",
+              "lua\\break_in_function.lua could not be parsed as Lua: [1:38] no loop to break near 'end'",
+              "lua\\break_top.lua could not be parsed as Lua: [2:0] no loop to break near 'function'",
+              "lua\\empty_statement.lua could not be parsed as Lua: [1:6] unexpected symbol ';' near 'function'",
+              "lua\\escape_bad.lua could not be parsed as Lua: [1:10] decimal escape too large near '\\400'",
+              "lua\\goto_stmt.lua could not be parsed as Lua: [1:5] '=' expected near 'foo'",
+              "lua\\hex_point.lua could not be parsed as Lua: [1:7] malformed number near '0x'",
+              "lua\\label.lua could not be parsed as Lua: [1:0] unexpected symbol ':' near ':'",
+              "lua\\methods_colons.lua could not be parsed as Lua: [2:12] '(' expected near '.'",
+              "lua\\paren_assign.lua could not be parsed as Lua: [1:4] unexpected symbol '=' near '1'",
+              "lua\\return_return.lua could not be parsed as Lua: [1:7] unexpected keyword 'return' near '<eof>'",
+              "lua\\unfinished.lua could not be parsed as Lua: [3:0] <name> or '...' expected near '<eof>'",
+              "lua\\vararg_bad.lua could not be parsed as Lua: [1:20] cannot use '...' outside a vararg function near '...'",
+              "Rule targeting 'goto_stmt.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'label.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'ambiguous.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'break_top.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'break_in_function.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'vararg_bad.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'escape_bad.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'hex_point.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'paren_assign.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'return_return.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'empty_statement.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'unfinished.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'in_if.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'in_expression.lua' with selector 'function target' matched nothing",
+              "Rule targeting 'methods.lua' with selector 'function a.b:target' matched nothing",
+              "Rule targeting 'methods_colons.lua' with selector 'function a:b:target' matched nothing",
+              "Rule targeting 'selector_trailing.lua' with selector 'function target ' matched nothing",
+              "Rule targeting 'empty_file.lua' with selector 'function target' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/lua_acceptance.pack",
+        "change": "added",
+        "size": 1417,
+        "sha256": "c2df832ec954ba9e4267c2f6a99f26e76843733f34f623251b444976011a4b1f",
+        "pack": {
+          "entries": [
+            {
+              "name": "lua\\bom.lua",
+              "size": 21,
+              "sha256": "1f8a08203cf602702efade40d5170396a80a9a1430ea10b7b5ceff8e87a20ef9",
+              "text": "﻿x = 1\n-- replaced\n"
+            },
+            {
+              "name": "lua\\break_in_loop.lua",
+              "size": 47,
+              "sha256": "8d34cb963c1fea1d5d6daaab687af7212f45c03fa0d029944ceaf07d366e0a5f",
+              "text": "while x do if y then break end end\n-- replaced\n"
+            },
+            {
+              "name": "lua\\comments.lua",
+              "size": 76,
+              "sha256": "71c34b476fb77148be6a4b3acdb9cb16d7ae2112ae90d8b7611cf6be6239a475",
+              "text": "--[==[ function target() end ]==]\n-- function target() end\n-- replaced -- x\n"
+            },
+            {
+              "name": "lua\\crlf_string.lua",
+              "size": 26,
+              "sha256": "7174b1fe450d11166f6c288f378f2d86c403c56892046a68f7c9d6399ab44a45",
+              "text": "x = \"a\\\r\nb\"\r\n-- replaced\r\n"
+            },
+            {
+              "name": "lua\\escape_ok.lua",
+              "size": 27,
+              "sha256": "cc8d274f47faf14a16a0276a020dfa2896debf324ce91fad9bf34ebb620666de",
+              "text": "x = '\\255\\q\\x'\n-- replaced\n"
+            },
+            {
+              "name": "lua\\goto_name.lua",
+              "size": 27,
+              "sha256": "050492ae853b45645075628a53a188c70063c2cff2057522b930b8a719dbb4af",
+              "text": "local goto = 1\n-- replaced\n"
+            },
+            {
+              "name": "lua\\hex_float.lua",
+              "size": 30,
+              "sha256": "b2f509fb94231853692f58fa4de5f7acc389f7e294879ac141dc4f0ffd849057",
+              "text": "x = 0x1p4 + 0xA.8\n-- replaced\n"
+            },
+            {
+              "name": "lua\\in_blocks.lua",
+              "size": 225,
+              "sha256": "11ad4489ae4bcb8e855ac607e8b47de3bc1c012c2d9285547e8f73c743b62085",
+              "text": "do --[[b]] function target() end end\nwhile x do --[[b]] function target() end end\nrepeat --[[b]] function target() end until y\nfor i = 1, 2 do --[[b]] function target() end end\nfor k in x do --[[b]] function target() end end\n"
+            },
+            {
+              "name": "lua\\local_function.lua",
+              "size": 1,
+              "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+              "text": "\n"
+            },
+            {
+              "name": "lua\\methods_dot.lua",
+              "size": 24,
+              "sha256": "99f8e7a2818ac7c2e897cab6dbd473c4762093bdcda04f5725bff22f61bc7c55",
+              "text": "-- replaced\n-- replaced\n"
+            },
+            {
+              "name": "lua\\nested.lua",
+              "size": 54,
+              "sha256": "99e23a8ee848c8728096ee83f617f0c1b448ac96ed74701efc6e88211ff0bb0f",
+              "text": "function outer()\n  function target() end -- after\nend\n"
+            },
+            {
+              "name": "lua\\nonbmp.lua",
+              "size": 82,
+              "sha256": "ccf075c7518b762e0436bf411b4d1053a3c7a93b111dd78c4a095cd2ea833443",
+              "text": "-- 😀 é\nfunction target() end😀\nlocal s = '日本'\nfunction target() end😀\n"
+            },
+            {
+              "name": "lua\\overlap_delete.lua",
+              "size": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "text": ""
+            },
+            {
+              "name": "lua\\overlap_insert.lua",
+              "size": 46,
+              "sha256": "5ac8afb445b09ea30fc94fa991b80bf5656a419eb48ef088652909ebf4ee79ce",
+              "text": "function target() function target() end! end!\n"
+            },
+            {
+              "name": "lua\\paren_index_assign.lua",
+              "size": 22,
+              "sha256": "bbe20ff755510d9e2889e139e6c5e8a1ccc95892267d22dc21c558d5b90946b9",
+              "text": "(a).b = 1\n-- replaced\n"
+            },
+            {
+              "name": "lua\\same_line_call.lua",
+              "size": 20,
+              "sha256": "c649ac920c996670ba53b113e82a4690cd26345a446640615c184dcf07ab4111",
+              "text": "f(g)(h)\n-- replaced\n"
+            },
+            {
+              "name": "lua\\selector_literal.lua",
+              "size": 24,
+              "sha256": "8c27c7ffc8a264a096cdfd18b4ab7878bf76338268e18f72e24f0aff621c8dd8",
+              "text": "X\nfunction target() end\n"
+            },
+            {
+              "name": "lua\\selector_spaces.lua",
+              "size": 12,
+              "sha256": "4cb0827efad515ae422448a28fe286cd94892a7f3f07b41046eaa6d2e39dd603",
+              "text": "-- replaced\n"
+            },
+            {
+              "name": "lua\\semicolons.lua",
+              "size": 20,
+              "sha256": "e8b3b4d84bed494ed35883296f274a47c7ccb06946bb5120ad063cfe22e63a0a",
+              "text": "x = 1;\n-- replaced;\n"
+            },
+            {
+              "name": "lua\\shebang.lua",
+              "size": 27,
+              "sha256": "5a18c7d5752582e45475f36e9edd05965abda5753ab19863825689673812d585",
+              "text": "#!/usr/bin/lua\n-- replaced\n"
+            },
+            {
+              "name": "lua\\vararg_ok.lua",
+              "size": 59,
+              "sha256": "d18edbec3bafb7ef905d1eaa23a5b4a037c6ed75e8ccc0ef10f8a6cbc0cc9194",
+              "text": "function f(...) return ... end\n-- replaced\nlocal t = {...}\n"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

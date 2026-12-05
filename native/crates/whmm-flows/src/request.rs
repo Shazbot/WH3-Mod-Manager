@@ -180,11 +180,21 @@ impl From<Cancelled> for FlowsError {
     }
 }
 
+/// Edit Text File rules in the XML selector mode (and the formatters that go with them) are not ported yet (S7-4 step 3):
+/// a node holding one counts as uncovered, so the flow stays on the TypeScript engine.
+fn uses_xml_text_rules(node: &SerializedNode, run: &RunRequest) -> bool {
+    let data = node.raw.get("data");
+    let text_value = data.and_then(|data| data.get("textValue")).and_then(Json::as_str).and_then(|text| Json::parse(text).ok());
+    let has_xml = |candidate: &Json| matches!(candidate.get("textFileRules"), Some(Json::Arr(rules)) if rules.iter().any(|rule| rule.get("mode").and_then(Json::as_str) == Some("xml")));
+    run.node_configs.as_ref().and_then(|configs| configs.get(&node.id)).is_some_and(has_xml) || data.is_some_and(has_xml) || text_value.as_ref().is_some_and(has_xml)
+}
+
 /// The node types of every run that are not in `covered`, de-duplicated and sorted.
 pub fn uncovered_node_types(runs: &[RunRequest], covered: &[&str]) -> Vec<String> {
     let mut types: Vec<String> = Vec::new();
-    for node in runs.iter().flat_map(|run| run.nodes.iter()) {
-        if !covered.contains(&node.node_type.as_str()) && !types.contains(&node.node_type) {
+    for (run, node) in runs.iter().flat_map(|run| run.nodes.iter().map(move |node| (run, node))) {
+        let uncovered = !covered.contains(&node.node_type.as_str()) || (node.node_type == "edittextfile" && uses_xml_text_rules(node, run));
+        if uncovered && !types.contains(&node.node_type) {
             types.push(node.node_type.clone());
         }
     }
@@ -335,16 +345,28 @@ mod tests {
     const ONE_NODE: &str = r#"{"id":"a","type":"probe","data":{}}"#;
 
     #[test]
+    fn edit_text_file_with_an_xml_rule_counts_as_uncovered_until_step_three() {
+        let runs = |data: &str| format!(r#"[{{"nodes":[{{"id":"a","type":"edittextfile","data":{data}}}],"connections":[]}}]"#);
+        let check = |data: &str| {
+            let parsed: Vec<RunRequest> = serde_json::from_str(&runs(data)).unwrap();
+            uncovered_node_types(&parsed, COVERED_NODE_TYPES)
+        };
+        assert!(check(r#"{"textFileRules":[{"mode":"text"},{"mode":"lua"}]}"#).is_empty());
+        assert_eq!(check(r#"{"textFileRules":[{"mode":"text"},{"mode":"xml"}]}"#), vec!["edittextfile".to_string()]);
+        assert_eq!(check(r#"{"textValue":"{\"textFileRules\":[{\"mode\":\"xml\"}]}"}"#), vec!["edittextfile".to_string()]);
+    }
+
+    #[test]
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"onnx","data":{{}}}},{{"id":"c","type":"onnx","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"edittextfile","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"unknownnode","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["edittextfile".into(), "onnx".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["onnx".into(), "probe".into(), "unknownnode".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "onnx"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["edittextfile".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["unknownnode".into()]));
     }
 
     #[test]
