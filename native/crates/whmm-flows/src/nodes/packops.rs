@@ -262,7 +262,7 @@ fn plan_pack_copy(all_names: &[String], plan: &Plan) -> Vec<(String, String)> {
 }
 
 /// `buildFlowPackPriority`: vanilla packs that exist (manifest order), then the mods in load order; path to rank.
-fn pack_priority(ctx: &FlowContext) -> HashMap<String, usize> {
+pub(crate) fn pack_priority(ctx: &FlowContext) -> HashMap<String, usize> {
     let mut ranks = HashMap::new();
     let mut next = 0;
     let folder = &ctx.env.data_folder;

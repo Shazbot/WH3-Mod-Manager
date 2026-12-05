@@ -200,6 +200,7 @@ describe("the vanilla caches", () => {
     expect([...TABLE_READING_NODE_TYPES].sort()).toEqual([
       "deduplicate",
       "deepclone",
+      "editxmlfile",
       "referencelookup",
       "reversereferencelookup",
       "tableselection",

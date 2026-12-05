@@ -349,7 +349,8 @@ export const runRustLive = async (
  * Accepted difference D-ENGINE-TEXT: the wording after the stable prefix of a formula error comes from the JS engine
  * (V8's SyntaxError text), which Rust cannot reproduce. Both engines are compared on the prefix only.
  */
-const ENGINE_TEXT_PREFIX = /^((?:Invalid formula: )?Formula evaluation failed: ).*$/s;
+const ENGINE_TEXT_PREFIX =
+  /^((?:Could not edit XML attribute '[^']*': )?(?:Invalid formula: )?Formula evaluation failed: ).*$|^(Invalid XML attribute regular expression '.*?': Invalid regular expression: \/.*?\/g: ).*$/s;
 
 /**
  * Accepted difference D-NODEDATA-ALIAS: Merge Changes pushes the data entries of its inputs into the merged selection by
@@ -389,7 +390,7 @@ export const relaxEngineText = (observation: LiveObservation, relaxAlias = true)
       id,
       {
         ...node,
-        ...(node.error === undefined ? {} : { error: node.error.replace(ENGINE_TEXT_PREFIX, "$1") }),
+        ...(node.error === undefined ? {} : { error: node.error.replace(ENGINE_TEXT_PREFIX, "$1$2") }),
         ...(node.data === undefined || !relaxAlias ? {} : { data: relaxChangedData(node.data) }),
       },
     ]),

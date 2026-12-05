@@ -551,7 +551,7 @@ fn put_output(outputs: &mut Vec<(String, FlowData)>, handle: String, value: Flow
 // addnewcolumn
 
 /// `String.prototype.replace(new RegExp(pattern, "g"), template)`; `None` when the pattern does not compile.
-fn regex_replace_all(pattern: &str, subject: &str, template: &str) -> Option<String> {
+pub(crate) fn regex_replace_all(pattern: &str, subject: &str, template: &str) -> Option<String> {
     let pattern_units: Vec<u32> = pattern.encode_utf16().map(u32::from).collect();
     let regex = Regex::from_unicode(pattern_units.into_iter(), Flags::default()).ok()?;
     let units: Vec<u16> = subject.encode_utf16().collect();

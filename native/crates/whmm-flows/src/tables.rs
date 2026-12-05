@@ -946,6 +946,20 @@ pub(crate) fn vanilla_files_under_prefix(ctx: &mut FlowContext, prefix: &str) ->
     found
 }
 
+/// Whether TypeScript's `getVanillaPackIndex()` would return an index (the F2b file, or vanilla packs on disk).
+pub(crate) fn has_vanilla_pack_index(ctx: &mut FlowContext) -> bool {
+    pack_index_file(ctx).is_some() || vanilla_index(ctx).is_some()
+}
+
+/// `findVanillaPackContaining(index, path)`: the name of the vanilla pack the game would load `path` from.
+pub(crate) fn vanilla_pack_containing(ctx: &mut FlowContext, path: &str) -> Option<String> {
+    if let Some(index) = pack_index_file(ctx) {
+        return whmm_core::vanilla_pack_index::query::find_pack_containing(&index, path).map(str::to_string);
+    }
+    let index = vanilla_index(ctx)?;
+    index.winner_by_path.get(&normalize_vanilla_path(path)).map(|id| index.pack_names[*id].clone())
+}
+
 fn vanilla_index(ctx: &mut FlowContext) -> Option<Arc<VanillaIndex>> {
     if let Some(found) = &ctx.caches.vanilla {
         return found.clone();

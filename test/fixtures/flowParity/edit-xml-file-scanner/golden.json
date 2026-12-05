@@ -1,0 +1,2009 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 141,
+        "successCount": 52,
+        "failureCount": 89,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "packs",
+          "x_no_space_between_attributes",
+          "x_spaces_around_equals",
+          "x_entities_in_values",
+          "x_entities_matched_by_locator",
+          "x_comment_cdata_pi",
+          "x_doctype_subset",
+          "x_unicode_names_and_offsets",
+          "x_self_closing_root",
+          "x_hierarchy_skipped",
+          "x_hierarchy_included",
+          "x_two_components",
+          "x_two_matches",
+          "x_nested_steps",
+          "x_wildcard_step",
+          "x_no_components",
+          "x_bom_and_crlf",
+          "x_invalid_utf8_bytes",
+          "x_mismatched_close",
+          "x_unclosed_element",
+          "x_text_outside_root",
+          "x_text_before_root",
+          "x_cdata_end_in_text",
+          "x_double_dash_comment",
+          "x_unclosed_comment",
+          "x_unsupported_declaration",
+          "x_lowercase_doctype",
+          "x_two_doctypes",
+          "x_doctype_after_root",
+          "x_doctype_unclosed",
+          "x_declaration_not_first",
+          "x_declaration_twice",
+          "x_declaration_after_root",
+          "x_uppercase_declaration",
+          "x_pi_unclosed",
+          "x_pi_without_name",
+          "x_second_root",
+          "x_cdata_at_top",
+          "x_cdata_unclosed",
+          "x_unquoted_attribute",
+          "x_less_than_in_value",
+          "x_unclosed_value",
+          "x_unknown_entity",
+          "x_lone_ampersand",
+          "x_entity_upper_hex",
+          "x_char_ref_zero",
+          "x_char_ref_huge",
+          "x_char_ref_surrogate",
+          "x_empty_char_ref",
+          "x_control_character",
+          "x_control_in_attribute",
+          "x_bad_element_name",
+          "x_space_after_lt",
+          "x_space_after_close_lt",
+          "x_closing_with_attribute",
+          "x_slash_not_closing",
+          "x_duplicate_attribute",
+          "x_attribute_without_value",
+          "x_start_tag_unclosed",
+          "x_start_tag_eof",
+          "x_empty_file",
+          "x_only_declaration",
+          "x_only_whitespace",
+          "x_set_multiline_lf",
+          "x_set_multiline_crlf",
+          "x_set_multiline_cr",
+          "x_set_trailing_newline",
+          "x_set_single_quotes",
+          "x_set_trailing_space",
+          "x_set_no_attributes_element",
+          "x_set_escapes",
+          "x_set_existing_and_new",
+          "x_set_with_open_close_tag",
+          "x_edit_replace_literal",
+          "x_edit_replace_default_operation",
+          "x_edit_regex_patterns",
+          "x_edit_regex_empty_matches",
+          "x_edit_regex_invalid",
+          "x_edit_formula",
+          "x_edit_formula_not_number",
+          "x_edit_formula_bad",
+          "x_edit_missing_attribute",
+          "x_edit_unknown_operation",
+          "x_edit_blank_rows_skipped",
+          "x_edit_only_blank_rows",
+          "x_edit_duplicate_name",
+          "x_edit_no_change",
+          "x_edit_two_attributes_one_quote",
+          "x_replace_self_closing",
+          "x_replace_with_children",
+          "x_replace_invalid_xml",
+          "x_replace_two_roots",
+          "x_replace_makes_root_invalid",
+          "x_replace_blank",
+          "x_replace_dollar",
+          "x_config_no_steps",
+          "x_config_step_not_object",
+          "x_config_step_name_number",
+          "x_config_step_bad_name",
+          "x_config_step_name_padded",
+          "x_config_attribute_blank_name",
+          "x_config_attribute_bad_name",
+          "x_config_attribute_twice",
+          "x_config_attribute_blank_value",
+          "x_config_attributes_number",
+          "x_config_attributes_true",
+          "x_config_attributes_object",
+          "x_config_attributes_text",
+          "x_config_attributes_zero",
+          "x_config_set_no_edits",
+          "x_config_set_blank_value",
+          "x_config_set_bad_name",
+          "x_config_set_twice",
+          "x_config_set_not_object",
+          "x_config_edit_no_edits",
+          "x_config_edit_not_text",
+          "x_config_edit_missing_match",
+          "x_config_edit_formula_without_value",
+          "x_config_edit_bad_name",
+          "x_config_edit_operation_number",
+          "x_config_action_unknown",
+          "x_config_target_mode",
+          "x_config_path_blank",
+          "x_config_missing_ignore_hierarchy",
+          "x_config_missing_replacement",
+          "x_config_missing_steps",
+          "x_config_input_mode_on_packs",
+          "x_config_missing_file",
+          "save_entities_in_values",
+          "save_unicode_names_and_offsets",
+          "save_bom_and_crlf",
+          "save_invalid_utf8_bytes",
+          "save_set_multiline_lf",
+          "save_set_multiline_crlf",
+          "save_set_multiline_cr",
+          "save_set_trailing_newline",
+          "save_set_single_quotes",
+          "save_set_escapes",
+          "save_edit_regex_patterns",
+          "save_edit_formula",
+          "save_edit_no_change"
+        ],
+        "nodes": {
+          "packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_bom_and_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_edit_formula": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_edit_no_change": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_edit_regex_patterns": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_entities_in_values": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_invalid_utf8_bytes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_escapes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_multiline_cr": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_multiline_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_multiline_lf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_single_quotes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_set_trailing_newline": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_unicode_names_and_offsets": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_attribute_without_value": {
+            "success": false,
+            "error": "Expected '=' after XML attribute 'disabled'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_bad_element_name": {
+            "success": false,
+            "error": "Invalid XML name at offset 19",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_bom_and_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_cdata_at_top": {
+            "success": false,
+            "error": "CDATA is only allowed inside an XML element at offset 0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_cdata_end_in_text": {
+            "success": false,
+            "error": "CDATA close marker outside CDATA at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_cdata_unclosed": {
+            "success": false,
+            "error": "Unclosed CDATA at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_char_ref_huge": {
+            "success": false,
+            "error": "Invalid XML character reference '&#x110000;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_char_ref_surrogate": {
+            "success": false,
+            "error": "Invalid XML character reference '&#xD800;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_char_ref_zero": {
+            "success": false,
+            "error": "Invalid XML character reference '&#0;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_closing_with_attribute": {
+            "success": false,
+            "error": "Expected '>' for closing element at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_comment_cdata_pi": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_action_unknown": {
+            "success": false,
+            "error": "Invalid XML action",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attribute_bad_name": {
+            "success": false,
+            "error": "Invalid XML attribute name '1x' in locator step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attribute_blank_name": {
+            "success": false,
+            "error": "Incomplete XML locator attribute in step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attribute_blank_value": {
+            "success": false,
+            "error": "Incomplete XML locator attribute 'id' in step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attribute_twice": {
+            "success": false,
+            "error": "Duplicate XML locator attribute 'id' in step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attributes_number": {
+            "success": false,
+            "error": "number 5 is not iterable (cannot read property Symbol(Symbol.iterator))",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attributes_object": {
+            "success": false,
+            "error": "object is not iterable (cannot read property Symbol(Symbol.iterator))",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attributes_text": {
+            "success": false,
+            "error": "Incomplete XML locator attribute in step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attributes_true": {
+            "success": false,
+            "error": "boolean true is not iterable (cannot read property Symbol(Symbol.iterator))",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_attributes_zero": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_bad_name": {
+            "success": false,
+            "error": "Invalid XML mutation attribute name '1a'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_formula_without_value": {
+            "success": false,
+            "error": "Incomplete XML attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_missing_match": {
+            "success": false,
+            "error": "Incomplete XML attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_no_edits": {
+            "success": false,
+            "error": "Edit attributes requires at least one attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_not_text": {
+            "success": false,
+            "error": "Incomplete XML attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_edit_operation_number": {
+            "success": false,
+            "error": "Invalid XML attribute edit operation '7'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_input_mode_on_packs": {
+            "success": false,
+            "error": "Previous output requires a TableSelection input",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_missing_file": {
+            "success": false,
+            "error": "No loaded pack contains XML file 'ui/x/not_there.xml'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_missing_ignore_hierarchy": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_missing_replacement": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_missing_steps": {
+            "success": false,
+            "error": "XML locator requires at least one step",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_no_steps": {
+            "success": false,
+            "error": "XML locator requires at least one step",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_path_blank": {
+            "success": false,
+            "error": "XML file path is required",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_set_bad_name": {
+            "success": false,
+            "error": "Invalid XML mutation attribute name '1n'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_set_blank_value": {
+            "success": false,
+            "error": "Incomplete XML attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_set_no_edits": {
+            "success": false,
+            "error": "Set attributes requires at least one attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_set_not_object": {
+            "success": false,
+            "error": "Incomplete XML attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_set_twice": {
+            "success": false,
+            "error": "Duplicate XML mutation attribute 'n'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_step_bad_name": {
+            "success": false,
+            "error": "Invalid XML element name '1bad' in locator step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_step_name_number": {
+            "success": false,
+            "error": "Invalid XML locator step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_step_name_padded": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_step_not_object": {
+            "success": false,
+            "error": "Invalid XML locator step 1",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_config_target_mode": {
+            "success": false,
+            "error": "Invalid XML file target mode",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_control_character": {
+            "success": false,
+            "error": "Invalid XML character at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_control_in_attribute": {
+            "success": false,
+            "error": "Invalid XML character at offset 28",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_declaration_after_root": {
+            "success": false,
+            "error": "XML declaration must be the first processing instruction",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_declaration_not_first": {
+            "success": false,
+            "error": "XML declaration must be the first processing instruction",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_declaration_twice": {
+            "success": false,
+            "error": "XML declaration must be the first processing instruction",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_doctype_after_root": {
+            "success": false,
+            "error": "DOCTYPE must appear once before the document element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_doctype_subset": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_doctype_unclosed": {
+            "success": false,
+            "error": "Unclosed doctype at offset 9",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_double_dash_comment": {
+            "success": false,
+            "error": "Invalid '--' in XML comment at offset 6",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_duplicate_attribute": {
+            "success": false,
+            "error": "Duplicate XML attribute 'id' at offset 31",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_blank_rows_skipped": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_duplicate_name": {
+            "success": false,
+            "error": "Duplicate XML mutation attribute 'a'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_formula": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_formula_bad": {
+            "success": false,
+            "error": "Could not edit XML attribute 'a': Formula evaluation failed: Unexpected token '}'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_formula_not_number": {
+            "success": false,
+            "error": "XML attribute 'id' must contain a finite number for formula edits",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_missing_attribute": {
+            "success": false,
+            "error": "XML attribute 'nope' was not found on the matched element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_no_change": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_only_blank_rows": {
+            "success": false,
+            "error": "Edit attributes requires at least one complete attribute edit",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_regex_empty_matches": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_regex_invalid": {
+            "success": false,
+            "error": "Invalid XML attribute regular expression '(': Invalid regular expression: /(/g: Unterminated group",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_regex_patterns": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_replace_default_operation": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_replace_literal": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_two_attributes_one_quote": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_edit_unknown_operation": {
+            "success": false,
+            "error": "Invalid XML attribute edit operation 'shout'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_empty_char_ref": {
+            "success": false,
+            "error": "Invalid XML entity '&#x;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_empty_file": {
+            "success": false,
+            "error": "XML document has no root element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_entities_in_values": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_entities_matched_by_locator": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_entity_upper_hex": {
+            "success": false,
+            "error": "Invalid XML entity '&#X41;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_hierarchy_included": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_hierarchy_skipped": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_invalid_utf8_bytes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_less_than_in_value": {
+            "success": false,
+            "error": "The '<' character is not allowed in an XML attribute value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_lone_ampersand": {
+            "success": false,
+            "error": "Invalid XML entity '&'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_lowercase_doctype": {
+            "success": false,
+            "error": "Unsupported XML declaration at offset 0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_mismatched_close": {
+            "success": false,
+            "error": "Mismatched closing element 'root' at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_nested_steps": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_no_components": {
+            "success": false,
+            "error": "XML document has no <components> element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_no_space_between_attributes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_only_declaration": {
+            "success": false,
+            "error": "XML document has no root element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_only_whitespace": {
+            "success": false,
+            "error": "XML document has no root element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_pi_unclosed": {
+            "success": false,
+            "error": "Unclosed XML markup at offset 2",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_pi_without_name": {
+            "success": false,
+            "error": "Invalid XML name at offset 2",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_blank": {
+            "success": false,
+            "error": "Replacement XML is required",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_dollar": {
+            "success": false,
+            "error": "Invalid XML entity '&'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_invalid_xml": {
+            "success": false,
+            "error": "Unclosed XML element 'item'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_makes_root_invalid": {
+            "success": false,
+            "error": "Multiple XML document elements",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_self_closing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_two_roots": {
+            "success": false,
+            "error": "Multiple XML document elements",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_replace_with_children": {
+            "success": false,
+            "error": "Replacement XML would make the document invalid: XML declaration must be the first processing instruction",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_second_root": {
+            "success": false,
+            "error": "Multiple XML document elements",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_self_closing_root": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_escapes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_existing_and_new": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_multiline_cr": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_multiline_crlf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_multiline_lf": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_no_attributes_element": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_single_quotes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_trailing_newline": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_trailing_space": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_set_with_open_close_tag": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_slash_not_closing": {
+            "success": false,
+            "error": "Expected '>' after '/' at offset 31",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_space_after_close_lt": {
+            "success": false,
+            "error": "Whitespace is not allowed after '</' at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_space_after_lt": {
+            "success": false,
+            "error": "Invalid XML name at offset 19",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_spaces_around_equals": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_start_tag_eof": {
+            "success": false,
+            "error": "Unclosed start element 'item' at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_start_tag_unclosed": {
+            "success": false,
+            "error": "Unclosed start element 'item' at offset 18",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_text_before_root": {
+            "success": false,
+            "error": "Text outside the XML document element at offset 0",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_text_outside_root": {
+            "success": false,
+            "error": "Text outside the XML document element at offset 26",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_two_components": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_two_doctypes": {
+            "success": false,
+            "error": "DOCTYPE must appear once before the document element",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_two_matches": {
+            "success": false,
+            "error": "XML locator final step matched 2 elements; expected exactly one",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unclosed_comment": {
+            "success": false,
+            "error": "Unclosed XML markup at offset 10",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unclosed_element": {
+            "success": false,
+            "error": "Unclosed XML element 'components'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unclosed_value": {
+            "success": false,
+            "error": "The '<' character is not allowed in an XML attribute value",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unicode_names_and_offsets": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unknown_entity": {
+            "success": false,
+            "error": "Invalid XML entity '&foo;'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unquoted_attribute": {
+            "success": false,
+            "error": "XML attribute value must be quoted at offset 27",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_unsupported_declaration": {
+            "success": false,
+            "error": "Unsupported XML declaration at offset 6",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_uppercase_declaration": {
+            "success": false,
+            "error": "XML declaration must be the first processing instruction",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_wildcard_step": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/xml_0.pack",
+        "change": "added",
+        "size": 160,
+        "sha256": "58bf96da6585001f0ae7d7f06764f9730f0ce06de8f0a48e5cbd62679f67beee",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_multiline_lf.xml",
+              "size": 101,
+              "sha256": "1f9a4301fa6893162489f6e27206db4741cfa2540204700b9a75b5185bf0bc9f",
+              "text": "<root><components>\n  <item id=\"t\"\n        a=\"1\"\n        n=\"v\"\n        m=\"w\"\n  />\n</components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_1.pack",
+        "change": "added",
+        "size": 153,
+        "sha256": "8b9dabd5c5f0cd1f131432718b509f1c3814fac94000a9c190924cfd19f43727",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_multiline_crlf.xml",
+              "size": 92,
+              "sha256": "900c0ba177a932b810801e4a2bed07ebec4730c7e1eea073043bfddd06220a1c",
+              "text": "<root><components>\r\n  <item id=\"t\"\r\n        a=\"1\"\r\n        n=\"v\"\r\n  />\r\n</components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_11.pack",
+        "change": "added",
+        "size": 168,
+        "sha256": "1cf1ffca271e89cbe3140e0e15ad008c2b2ffce487436f00912243149ff904fc",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\unicode_names_and_offsets.xml",
+              "size": 100,
+              "sha256": "86e208be1f999c884650aad951c3c5deb479491b9cb41c88f6b0f3b964ddf6a8",
+              "text": "<root><components><émoji id=\"😀t\" k=\"𝒳\"/><item id=\"t\" a=\"😀😀\" n=\"v\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_12.pack",
+        "change": "added",
+        "size": 144,
+        "sha256": "0ca81645a3988d56fd215ca2bb5fd3d3963e1a36ed1615679544d2f6c735f1e1",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\entities_in_values.xml",
+              "size": 83,
+              "sha256": "0c2dc743e5cb1f7da316e15eaa3d261ee3b73a43331794c368c662bb008d2c1f",
+              "text": "<root><components><item id=\"t\" a=\"x &amp; y &lt; ZB &quot;'>\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_13.pack",
+        "change": "added",
+        "size": 115,
+        "sha256": "bb71b201087b3828842f58a581ca6b54f25f957325163b3d6cfcefc947d3d218",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\edit_no_change.xml",
+              "size": 58,
+              "sha256": "9106b982c268ebf6cfd467130e19ad77d89c0e2a40979a8d3c5d65981ec52257",
+              "text": "<root><components><item id=\"t\" a=\"1\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_2.pack",
+        "change": "added",
+        "size": 146,
+        "sha256": "fcb014519314744095b24397db351fbfe4380f178a35b389f155840f5e95471f",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_multiline_cr.xml",
+              "size": 87,
+              "sha256": "e8e6c25eaeab4c02be6f8abdcfac97f98456db9319fd29d21198738834819489",
+              "text": "<root><components>\r  <item id=\"t\"\r        a=\"1\"\r        n=\"v\"\r  />\r</components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_3.pack",
+        "change": "added",
+        "size": 147,
+        "sha256": "6e9176eb76882ac80c7a1badff446783973f156890b255da6fcc70828f81a840",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_trailing_newline.xml",
+              "size": 84,
+              "sha256": "a4b5f4e0bb349e924e28e32ae081d6efa81708778124bf9f6fab0a3bed3d8ee8",
+              "text": "<root><components>\n  <item id=\"t\" a=\"1\"\n    n=\"v\"\n  >\n  </item>\n</components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_4.pack",
+        "change": "added",
+        "size": 136,
+        "sha256": "125b3823791c266f4484f8eed4f06b721937859f8fb43efd19f8d559927f8cc4",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_single_quotes.xml",
+              "size": 76,
+              "sha256": "5260331d48b1ca2e5837d6c474b49240da54da632c76a7e79dc7cbe095ac6e72",
+              "text": "<root><components><item id='t' a='it&apos;s \"q\"' b='x'/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_5.pack",
+        "change": "added",
+        "size": 192,
+        "sha256": "dd89420187583c1b237d038ac410fe93bfa87f41ee0b81454e2f7dc82b7780bb",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\set_escapes.xml",
+              "size": 138,
+              "sha256": "308ac0e2e2c2895153098a929bb480fd5f1475e6eb5d697f89d03ddd564b6f12",
+              "text": "<root><components><item id=\"t\" a=\"a&amp;b&lt;c>&quot;d'&#xD;&#xA;&#x9;e\" new=\"a&amp;b&lt;c>&quot;d'&#xD;&#xA;&#x9;e\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_6.pack",
+        "change": "added",
+        "size": 148,
+        "sha256": "2270ae6aaf53bbcf4442b9f5703d710c440d64f34b5edad0a7cc04cf0de16130",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\bom_and_crlf.xml",
+              "size": 93,
+              "sha256": "fb8ffc563d64d8fda9b196308becf2338bf2ae687232095c576879af09e94cd2",
+              "text": "﻿<root>\r\n<components>\r\n<item id=\"t\"\r\n      a=\"1\"\r\n      n=\"v\"\r\n/>\r\n</components>\r\n</root>\r\n"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_7.pack",
+        "change": "added",
+        "size": 129,
+        "sha256": "cd4a9ea93078fc8058d7cdc33f6a7aafd8f8c6db3d56bd7cccec28d7e905eaee",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\invalid_utf8_bytes.xml",
+              "size": 68,
+              "sha256": "a1261cc401e94e4287188f89e51b1bdd96c399792d8d84f15553225b83f5e121",
+              "text": "<root><components><item id=\"t\" bad=\"�\" n=\"v\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_8.pack",
+        "change": "added",
+        "size": 146,
+        "sha256": "42f3b9178369d9d064d2f3ca76a8b49e379337746fd9ab205ce6cd5e288084d0",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\edit_regex_patterns.xml",
+              "size": 84,
+              "sha256": "cdd1906ca886250596f478eadae4955f8875b5ac20d18d0ffadba30c87804676",
+              "text": "<root><components><item id=\"t\" a=\"[a/inf/inf/wh_inf_a/$/$3//]\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_9.pack",
+        "change": "added",
+        "size": 145,
+        "sha256": "90f9c7f529447181cd7cf33fb68035bdcfe355381b5fa796780df71bf5968744",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\x\\edit_formula.xml",
+              "size": 90,
+              "sha256": "a99a4ed068ce3e63ecca240493fa641123d9367a3d318940d42b5e2ab8e83cce",
+              "text": "<root><components><item id=\"t\" a=\"6\" b=\"5.333333333333333\" c=\"10000\"/></components></root>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

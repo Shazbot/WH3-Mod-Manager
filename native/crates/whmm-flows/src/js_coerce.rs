@@ -3,7 +3,7 @@
 use crate::json::Json;
 use whmm_core::js::is_js_whitespace;
 
-fn is_trim_char(ch: char) -> bool {
+pub(crate) fn is_trim_char(ch: char) -> bool {
     // Every JS WhiteSpace and LineTerminator code point is in the BMP, so one UTF-16 unit decides.
     (ch as u32) <= 0xffff && is_js_whitespace(ch as u32 as u16)
 }

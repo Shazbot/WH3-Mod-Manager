@@ -35,6 +35,8 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "edit-loc-extras",
       "edit-loc-remove-combine",
       "edit-xml-file-node",
+      "edit-xml-file-scanner",
+      "edit-xml-file-targets",
       "exec-branch-pruning",
       "exec-connection-ids-and-defaults",
       "exec-disabled-nodes",
@@ -137,8 +139,9 @@ export const acceptedDifferences: AcceptedDifference[] = [
   {
     id: "D-ENGINE-TEXT",
     description:
-      "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust.",
+      "Error and warning wording that comes from the JS engine (V8 regex, SyntaxError, TypeError, BigInt, css-select, Node fs) cannot be reproduced by Rust. Also the text of a native patch payload that fails to decompress (`failed to decode packed payload <pack>:<entry> within <n> bytes: ...`: zstd, LZ4 and zlib wording; no fixture, packs the game loads do not hit it) and, in Edit XML File, the V8 formula and regular-expression errors of an attribute edit.",
     fixtures: [
+      "edit-xml-file-scanner",
       "generate-rows-schema",
       "numeric-adjustment",
       "save-dump-misc",
@@ -186,6 +189,8 @@ export const acceptedDifferences: AcceptedDifference[] = [
       "edit-loc-extras",
       "edit-loc-remove-combine",
       "edit-xml-file-node",
+      "edit-xml-file-scanner",
+      "edit-xml-file-targets",
       "exec-branch-pruning",
       "exec-connection-ids-and-defaults",
       "exec-disabled-nodes",

@@ -158,6 +158,7 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "packfileoperations",
   "deepclone",
   "nativepatch",
+  "editxmlfile",
 ]);
 
 /**
@@ -172,6 +173,7 @@ export const TABLE_READING_NODE_TYPES: ReadonlySet<string> = new Set([
   "referencelookup",
   "reversereferencelookup",
   "deepclone",
+  "editxmlfile",
 ]);
 
 export const graphReadsTables = (graph: { nodes: ReadonlyArray<{ type: string }> }): boolean =>

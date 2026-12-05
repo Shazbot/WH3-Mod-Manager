@@ -1,0 +1,5914 @@
+{
+  "description": "Edit XML File: every shape and refusal of the hand-written scanner (attribute spacing and quotes, entity references and character references, comments, CDATA, processing instructions, doctype subsets, UTF-16 offsets of non-BMP text, a BOM and CRLF, invalid UTF-8 bytes read lossily, text and roots outside the document element, bad names, duplicate attributes, unclosed markup), the locator (hierarchy skipping, nested steps, wildcard, no or several matches), the layout of added attributes (LF, CRLF, CR, single quotes, a closing tag), the three attribute operations (literal, regex with $ patterns, formulas), replaceElement, and every configuration error.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "xml_mod.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "xml_mod.pack"
+          }
+        },
+        {
+          "id": "x_no_space_between_attributes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_no_space_between_attributes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/no_space_between_attributes.xml"
+          }
+        },
+        {
+          "id": "x_spaces_around_equals",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_spaces_around_equals",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/spaces_around_equals.xml"
+          }
+        },
+        {
+          "id": "x_entities_in_values",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_entities_in_values",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "A",
+                "newValue": "Z"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/entities_in_values.xml"
+          }
+        },
+        {
+          "id": "x_entities_matched_by_locator",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_entities_matched_by_locator",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t&u"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/entities_matched_by_locator.xml"
+          }
+        },
+        {
+          "id": "x_comment_cdata_pi",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_comment_cdata_pi",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/comment_cdata_pi.xml"
+          }
+        },
+        {
+          "id": "x_doctype_subset",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_doctype_subset",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/doctype_subset.xml"
+          }
+        },
+        {
+          "id": "x_unicode_names_and_offsets",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unicode_names_and_offsets",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unicode_names_and_offsets.xml"
+          }
+        },
+        {
+          "id": "x_self_closing_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_self_closing_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": false,
+            "locatorSteps": [
+              {
+                "id": "s_components",
+                "elementName": "components",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/self_closing_root.xml"
+          }
+        },
+        {
+          "id": "x_hierarchy_skipped",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_hierarchy_skipped",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/hierarchy_skipped.xml"
+          }
+        },
+        {
+          "id": "x_hierarchy_included",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_hierarchy_included",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": false,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/hierarchy_included.xml"
+          }
+        },
+        {
+          "id": "x_two_components",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_two_components",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/two_components.xml"
+          }
+        },
+        {
+          "id": "x_two_matches",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_two_matches",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/two_matches.xml"
+          }
+        },
+        {
+          "id": "x_nested_steps",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_nested_steps",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_group",
+                "elementName": "group",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "g"
+                  }
+                ]
+              },
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/nested_steps.xml"
+          }
+        },
+        {
+          "id": "x_wildcard_step",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_wildcard_step",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_*",
+                "elementName": "*",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/wildcard_step.xml"
+          }
+        },
+        {
+          "id": "x_no_components",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_no_components",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/no_components.xml"
+          }
+        },
+        {
+          "id": "x_bom_and_crlf",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_bom_and_crlf",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/bom_and_crlf.xml"
+          }
+        },
+        {
+          "id": "x_invalid_utf8_bytes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_invalid_utf8_bytes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/invalid_utf8_bytes.xml"
+          }
+        },
+        {
+          "id": "x_mismatched_close",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_mismatched_close",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/mismatched_close.xml"
+          }
+        },
+        {
+          "id": "x_unclosed_element",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unclosed_element",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unclosed_element.xml"
+          }
+        },
+        {
+          "id": "x_text_outside_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_text_outside_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/text_outside_root.xml"
+          }
+        },
+        {
+          "id": "x_text_before_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_text_before_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/text_before_root.xml"
+          }
+        },
+        {
+          "id": "x_cdata_end_in_text",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_cdata_end_in_text",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/cdata_end_in_text.xml"
+          }
+        },
+        {
+          "id": "x_double_dash_comment",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_double_dash_comment",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/double_dash_comment.xml"
+          }
+        },
+        {
+          "id": "x_unclosed_comment",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unclosed_comment",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unclosed_comment.xml"
+          }
+        },
+        {
+          "id": "x_unsupported_declaration",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unsupported_declaration",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unsupported_declaration.xml"
+          }
+        },
+        {
+          "id": "x_lowercase_doctype",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_lowercase_doctype",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/lowercase_doctype.xml"
+          }
+        },
+        {
+          "id": "x_two_doctypes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_two_doctypes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/two_doctypes.xml"
+          }
+        },
+        {
+          "id": "x_doctype_after_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_doctype_after_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/doctype_after_root.xml"
+          }
+        },
+        {
+          "id": "x_doctype_unclosed",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_doctype_unclosed",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/doctype_unclosed.xml"
+          }
+        },
+        {
+          "id": "x_declaration_not_first",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_declaration_not_first",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/declaration_not_first.xml"
+          }
+        },
+        {
+          "id": "x_declaration_twice",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_declaration_twice",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/declaration_twice.xml"
+          }
+        },
+        {
+          "id": "x_declaration_after_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_declaration_after_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/declaration_after_root.xml"
+          }
+        },
+        {
+          "id": "x_uppercase_declaration",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_uppercase_declaration",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/uppercase_declaration.xml"
+          }
+        },
+        {
+          "id": "x_pi_unclosed",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_pi_unclosed",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/pi_unclosed.xml"
+          }
+        },
+        {
+          "id": "x_pi_without_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_pi_without_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/pi_without_name.xml"
+          }
+        },
+        {
+          "id": "x_second_root",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_second_root",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/second_root.xml"
+          }
+        },
+        {
+          "id": "x_cdata_at_top",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_cdata_at_top",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/cdata_at_top.xml"
+          }
+        },
+        {
+          "id": "x_cdata_unclosed",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_cdata_unclosed",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/cdata_unclosed.xml"
+          }
+        },
+        {
+          "id": "x_unquoted_attribute",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unquoted_attribute",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unquoted_attribute.xml"
+          }
+        },
+        {
+          "id": "x_less_than_in_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_less_than_in_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/less_than_in_value.xml"
+          }
+        },
+        {
+          "id": "x_unclosed_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unclosed_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unclosed_value.xml"
+          }
+        },
+        {
+          "id": "x_unknown_entity",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_unknown_entity",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/unknown_entity.xml"
+          }
+        },
+        {
+          "id": "x_lone_ampersand",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_lone_ampersand",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/lone_ampersand.xml"
+          }
+        },
+        {
+          "id": "x_entity_upper_hex",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_entity_upper_hex",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/entity_upper_hex.xml"
+          }
+        },
+        {
+          "id": "x_char_ref_zero",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_char_ref_zero",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/char_ref_zero.xml"
+          }
+        },
+        {
+          "id": "x_char_ref_huge",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_char_ref_huge",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/char_ref_huge.xml"
+          }
+        },
+        {
+          "id": "x_char_ref_surrogate",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_char_ref_surrogate",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/char_ref_surrogate.xml"
+          }
+        },
+        {
+          "id": "x_empty_char_ref",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_empty_char_ref",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/empty_char_ref.xml"
+          }
+        },
+        {
+          "id": "x_control_character",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_control_character",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/control_character.xml"
+          }
+        },
+        {
+          "id": "x_control_in_attribute",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_control_in_attribute",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/control_in_attribute.xml"
+          }
+        },
+        {
+          "id": "x_bad_element_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_bad_element_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/bad_element_name.xml"
+          }
+        },
+        {
+          "id": "x_space_after_lt",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_space_after_lt",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/space_after_lt.xml"
+          }
+        },
+        {
+          "id": "x_space_after_close_lt",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_space_after_close_lt",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/space_after_close_lt.xml"
+          }
+        },
+        {
+          "id": "x_closing_with_attribute",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_closing_with_attribute",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/closing_with_attribute.xml"
+          }
+        },
+        {
+          "id": "x_slash_not_closing",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_slash_not_closing",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/slash_not_closing.xml"
+          }
+        },
+        {
+          "id": "x_duplicate_attribute",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_duplicate_attribute",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/duplicate_attribute.xml"
+          }
+        },
+        {
+          "id": "x_attribute_without_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_attribute_without_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/attribute_without_value.xml"
+          }
+        },
+        {
+          "id": "x_start_tag_unclosed",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_start_tag_unclosed",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/start_tag_unclosed.xml"
+          }
+        },
+        {
+          "id": "x_start_tag_eof",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_start_tag_eof",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/start_tag_eof.xml"
+          }
+        },
+        {
+          "id": "x_empty_file",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_empty_file",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/empty_file.xml"
+          }
+        },
+        {
+          "id": "x_only_declaration",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_only_declaration",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/only_declaration.xml"
+          }
+        },
+        {
+          "id": "x_only_whitespace",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_only_whitespace",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/only_whitespace.xml"
+          }
+        },
+        {
+          "id": "x_set_multiline_lf",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_multiline_lf",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              },
+              {
+                "id": "e_m",
+                "name": "m",
+                "newValue": "w"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_multiline_lf.xml"
+          }
+        },
+        {
+          "id": "x_set_multiline_crlf",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_multiline_crlf",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_multiline_crlf.xml"
+          }
+        },
+        {
+          "id": "x_set_multiline_cr",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_multiline_cr",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_multiline_cr.xml"
+          }
+        },
+        {
+          "id": "x_set_trailing_newline",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_trailing_newline",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_trailing_newline.xml"
+          }
+        },
+        {
+          "id": "x_set_single_quotes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_single_quotes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "newValue": "it's \"q\""
+              },
+              {
+                "id": "e_b",
+                "name": "b",
+                "newValue": "x"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_single_quotes.xml"
+          }
+        },
+        {
+          "id": "x_set_trailing_space",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_trailing_space",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_trailing_space.xml"
+          }
+        },
+        {
+          "id": "x_set_no_attributes_element",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_no_attributes_element",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_no_attributes_element.xml"
+          }
+        },
+        {
+          "id": "x_set_escapes",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_escapes",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "newValue": "a&b<c>\"d'\r\n\te"
+              },
+              {
+                "id": "e_new",
+                "name": "new",
+                "newValue": "a&b<c>\"d'\r\n\te"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_escapes.xml"
+          }
+        },
+        {
+          "id": "x_set_existing_and_new",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_existing_and_new",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "newValue": "2"
+              },
+              {
+                "id": "e_z",
+                "name": "z",
+                "newValue": "9"
+              },
+              {
+                "id": "e_y",
+                "name": "y",
+                "newValue": "8"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_existing_and_new.xml"
+          }
+        },
+        {
+          "id": "x_set_with_open_close_tag",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_set_with_open_close_tag",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/set_with_open_close_tag.xml"
+          }
+        },
+        {
+          "id": "x_edit_replace_literal",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_replace_literal",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "X",
+                "newValue": "$&-"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_replace_literal.xml"
+          }
+        },
+        {
+          "id": "x_edit_replace_default_operation",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_replace_default_operation",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e",
+                "name": "a",
+                "match": "b",
+                "newValue": "B"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_replace_default_operation.xml"
+          }
+        },
+        {
+          "id": "x_edit_regex_patterns",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_regex_patterns",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "regexReplace",
+                "match": "^wh_(?<kind>\\w+)_(\\w)$",
+                "newValue": "[$2/$1/$<kind>/$&/$$/$3/$`/$']"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_regex_patterns.xml"
+          }
+        },
+        {
+          "id": "x_edit_regex_empty_matches",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_regex_empty_matches",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "regexReplace",
+                "match": "x*",
+                "newValue": "-"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_regex_empty_matches.xml"
+          }
+        },
+        {
+          "id": "x_edit_regex_invalid",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_regex_invalid",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "regexReplace",
+                "match": "(",
+                "newValue": "x"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_regex_invalid.xml"
+          }
+        },
+        {
+          "id": "x_edit_formula",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_formula",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x * 2 + 1"
+              },
+              {
+                "id": "e_b",
+                "name": "b",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x / 3"
+              },
+              {
+                "id": "e_c",
+                "name": "c",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x ^ 2"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_formula.xml"
+          }
+        },
+        {
+          "id": "x_edit_formula_not_number",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_formula_not_number",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x + 1"
+              },
+              {
+                "id": "e_id",
+                "name": "id",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_formula_not_number.xml"
+          }
+        },
+        {
+          "id": "x_edit_formula_bad",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_formula_bad",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "formula",
+                "match": "",
+                "newValue": "x +"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_formula_bad.xml"
+          }
+        },
+        {
+          "id": "x_edit_missing_attribute",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_missing_attribute",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_nope",
+                "name": "nope",
+                "operation": "replace",
+                "match": "x",
+                "newValue": "y"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_missing_attribute.xml"
+          }
+        },
+        {
+          "id": "x_edit_unknown_operation",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_unknown_operation",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "shout",
+                "match": "x",
+                "newValue": "y"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_unknown_operation.xml"
+          }
+        },
+        {
+          "id": "x_edit_blank_rows_skipped",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_blank_rows_skipped",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_",
+                "name": "",
+                "operation": "replace",
+                "match": "",
+                "newValue": ""
+              },
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "1",
+                "newValue": "2"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_blank_rows_skipped.xml"
+          }
+        },
+        {
+          "id": "x_edit_only_blank_rows",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_only_blank_rows",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_",
+                "name": "",
+                "operation": "replace",
+                "match": "",
+                "newValue": ""
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_only_blank_rows.xml"
+          }
+        },
+        {
+          "id": "x_edit_duplicate_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_duplicate_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "1",
+                "newValue": "2"
+              },
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "1",
+                "newValue": "3"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_duplicate_name.xml"
+          }
+        },
+        {
+          "id": "x_edit_no_change",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_no_change",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "zzz",
+                "newValue": "y"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_no_change.xml"
+          }
+        },
+        {
+          "id": "x_edit_two_attributes_one_quote",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_edit_two_attributes_one_quote",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "replace",
+                "match": "1",
+                "newValue": "\"q\""
+              },
+              {
+                "id": "e_b",
+                "name": "b",
+                "operation": "replace",
+                "match": "2",
+                "newValue": "'q'"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/edit_two_attributes_one_quote.xml"
+          }
+        },
+        {
+          "id": "x_replace_self_closing",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_self_closing",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<item id=\"t\" replaced=\"yes\"><child/></item>",
+            "filePath": "ui/x/replace_self_closing.xml"
+          }
+        },
+        {
+          "id": "x_replace_with_children",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_with_children",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<?xml version=\"1.0\"?><!-- c --><other/>",
+            "filePath": "ui/x/replace_with_children.xml"
+          }
+        },
+        {
+          "id": "x_replace_invalid_xml",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_invalid_xml",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<item>",
+            "filePath": "ui/x/replace_invalid_xml.xml"
+          }
+        },
+        {
+          "id": "x_replace_two_roots",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_two_roots",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<a/><b/>",
+            "filePath": "ui/x/replace_two_roots.xml"
+          }
+        },
+        {
+          "id": "x_replace_makes_root_invalid",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_makes_root_invalid",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": false,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<a/><b/>",
+            "filePath": "ui/x/replace_makes_root_invalid.xml"
+          }
+        },
+        {
+          "id": "x_replace_blank",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_blank",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "  ",
+            "filePath": "ui/x/replace_blank.xml"
+          }
+        },
+        {
+          "id": "x_replace_dollar",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_replace_dollar",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "replaceElement",
+            "attributeEdits": [],
+            "replacementXml": "<item id=\"$&\" a=\"$$\"/>",
+            "filePath": "ui/x/replace_dollar.xml"
+          }
+        },
+        {
+          "id": "x_config_no_steps",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_no_steps",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_no_steps.xml"
+          }
+        },
+        {
+          "id": "x_config_step_not_object",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_step_not_object",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              null
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_step_not_object.xml"
+          }
+        },
+        {
+          "id": "x_config_step_name_number",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_step_name_number",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": 5,
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_step_name_number.xml"
+          }
+        },
+        {
+          "id": "x_config_step_bad_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_step_bad_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_1bad",
+                "elementName": "1bad",
+                "attributes": []
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_step_bad_name.xml"
+          }
+        },
+        {
+          "id": "x_config_step_name_padded",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_step_name_padded",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "  item  ",
+                "attributes": [
+                  {
+                    "id": "a",
+                    "name": " id ",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_step_name_padded.xml"
+          }
+        },
+        {
+          "id": "x_config_attribute_blank_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attribute_blank_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a",
+                    "name": " ",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attribute_blank_name.xml"
+          }
+        },
+        {
+          "id": "x_config_attribute_bad_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attribute_bad_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a",
+                    "name": "1x",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attribute_bad_name.xml"
+          }
+        },
+        {
+          "id": "x_config_attribute_twice",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attribute_twice",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  },
+                  {
+                    "id": "a1",
+                    "name": "id",
+                    "value": "u"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attribute_twice.xml"
+          }
+        },
+        {
+          "id": "x_config_attribute_blank_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attribute_blank_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a",
+                    "name": "id",
+                    "value": "  "
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attribute_blank_value.xml"
+          }
+        },
+        {
+          "id": "x_config_attributes_number",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attributes_number",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": 5
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attributes_number.xml"
+          }
+        },
+        {
+          "id": "x_config_attributes_true",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attributes_true",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": true
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attributes_true.xml"
+          }
+        },
+        {
+          "id": "x_config_attributes_object",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attributes_object",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": {
+                  "a": 1
+                }
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attributes_object.xml"
+          }
+        },
+        {
+          "id": "x_config_attributes_text",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attributes_text",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": "ab"
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attributes_text.xml"
+          }
+        },
+        {
+          "id": "x_config_attributes_zero",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_attributes_zero",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "x",
+                "elementName": "item",
+                "attributes": 0
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_attributes_zero.xml"
+          }
+        },
+        {
+          "id": "x_config_set_no_edits",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_set_no_edits",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [],
+            "replacementXml": "",
+            "filePath": "ui/x/config_set_no_edits.xml"
+          }
+        },
+        {
+          "id": "x_config_set_blank_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_set_blank_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": " "
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_set_blank_value.xml"
+          }
+        },
+        {
+          "id": "x_config_set_bad_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_set_bad_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_1n",
+                "name": "1n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_set_bad_name.xml"
+          }
+        },
+        {
+          "id": "x_config_set_twice",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_set_twice",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              },
+              {
+                "id": "e_ n ",
+                "name": " n ",
+                "newValue": "w"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_set_twice.xml"
+          }
+        },
+        {
+          "id": "x_config_set_not_object",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_set_not_object",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              null
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_set_not_object.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_no_edits",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_no_edits",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_no_edits.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_not_text",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_not_text",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "x",
+                "name": "a",
+                "newValue": 5
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_not_text.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_missing_match",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_missing_match",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "x",
+                "name": "a",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_missing_match.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_formula_without_value",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_formula_without_value",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_a",
+                "name": "a",
+                "operation": "formula",
+                "match": "x",
+                "newValue": " "
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_formula_without_value.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_bad_name",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_bad_name",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_1a",
+                "name": "1a",
+                "operation": "replace",
+                "match": "x",
+                "newValue": "y"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_bad_name.xml"
+          }
+        },
+        {
+          "id": "x_config_edit_operation_number",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_edit_operation_number",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "editAttributes",
+            "attributeEdits": [
+              {
+                "id": "x",
+                "name": "a",
+                "operation": 7,
+                "match": "1",
+                "newValue": "2"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_edit_operation_number.xml"
+          }
+        },
+        {
+          "id": "x_config_action_unknown",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_action_unknown",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "explode",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_action_unknown.xml"
+          }
+        },
+        {
+          "id": "x_config_target_mode",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_target_mode",
+            "type": "editxmlfile",
+            "targetMode": "somewhere",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_target_mode.xml"
+          }
+        },
+        {
+          "id": "x_config_path_blank",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_path_blank",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "  "
+          }
+        },
+        {
+          "id": "x_config_missing_ignore_hierarchy",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_missing_ignore_hierarchy",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_missing_ignore_hierarchy.xml"
+          }
+        },
+        {
+          "id": "x_config_missing_replacement",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_missing_replacement",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "filePath": "ui/x/config_missing_replacement.xml"
+          }
+        },
+        {
+          "id": "x_config_missing_steps",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_missing_steps",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_missing_steps.xml"
+          }
+        },
+        {
+          "id": "x_config_input_mode_on_packs",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_input_mode_on_packs",
+            "type": "editxmlfile",
+            "targetMode": "input",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/config_input_mode_on_packs.xml"
+          }
+        },
+        {
+          "id": "x_config_missing_file",
+          "type": "editxmlfile",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x_config_missing_file",
+            "type": "editxmlfile",
+            "targetMode": "path",
+            "ignoreHierarchy": true,
+            "locatorSteps": [
+              {
+                "id": "s_item",
+                "elementName": "item",
+                "attributes": [
+                  {
+                    "id": "a0",
+                    "name": "id",
+                    "value": "t"
+                  }
+                ]
+              }
+            ],
+            "action": "setAttributes",
+            "attributeEdits": [
+              {
+                "id": "e_n",
+                "name": "n",
+                "newValue": "v"
+              }
+            ],
+            "replacementXml": "",
+            "filePath": "ui/x/not_there.xml"
+          }
+        },
+        {
+          "id": "save_set_multiline_lf",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_multiline_lf",
+            "type": "savechanges",
+            "packName": "xml_0",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_set_multiline_crlf",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_multiline_crlf",
+            "type": "savechanges",
+            "packName": "xml_1",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_set_multiline_cr",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_multiline_cr",
+            "type": "savechanges",
+            "packName": "xml_2",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_set_trailing_newline",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_trailing_newline",
+            "type": "savechanges",
+            "packName": "xml_3",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_set_single_quotes",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_single_quotes",
+            "type": "savechanges",
+            "packName": "xml_4",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_set_escapes",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_set_escapes",
+            "type": "savechanges",
+            "packName": "xml_5",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_bom_and_crlf",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_bom_and_crlf",
+            "type": "savechanges",
+            "packName": "xml_6",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_invalid_utf8_bytes",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_invalid_utf8_bytes",
+            "type": "savechanges",
+            "packName": "xml_7",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_edit_regex_patterns",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_edit_regex_patterns",
+            "type": "savechanges",
+            "packName": "xml_8",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_edit_formula",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_edit_formula",
+            "type": "savechanges",
+            "packName": "xml_9",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_replace_with_children",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_replace_with_children",
+            "type": "savechanges",
+            "packName": "xml_10",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_unicode_names_and_offsets",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_unicode_names_and_offsets",
+            "type": "savechanges",
+            "packName": "xml_11",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_entities_in_values",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_entities_in_values",
+            "type": "savechanges",
+            "packName": "xml_12",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_edit_no_change",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_edit_no_change",
+            "type": "savechanges",
+            "packName": "xml_13",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->x_no_space_between_attributes:",
+          "sourceId": "packs",
+          "targetId": "x_no_space_between_attributes"
+        },
+        {
+          "id": "packs:->x_spaces_around_equals:",
+          "sourceId": "packs",
+          "targetId": "x_spaces_around_equals"
+        },
+        {
+          "id": "packs:->x_entities_in_values:",
+          "sourceId": "packs",
+          "targetId": "x_entities_in_values"
+        },
+        {
+          "id": "packs:->x_entities_matched_by_locator:",
+          "sourceId": "packs",
+          "targetId": "x_entities_matched_by_locator"
+        },
+        {
+          "id": "packs:->x_comment_cdata_pi:",
+          "sourceId": "packs",
+          "targetId": "x_comment_cdata_pi"
+        },
+        {
+          "id": "packs:->x_doctype_subset:",
+          "sourceId": "packs",
+          "targetId": "x_doctype_subset"
+        },
+        {
+          "id": "packs:->x_unicode_names_and_offsets:",
+          "sourceId": "packs",
+          "targetId": "x_unicode_names_and_offsets"
+        },
+        {
+          "id": "packs:->x_self_closing_root:",
+          "sourceId": "packs",
+          "targetId": "x_self_closing_root"
+        },
+        {
+          "id": "packs:->x_hierarchy_skipped:",
+          "sourceId": "packs",
+          "targetId": "x_hierarchy_skipped"
+        },
+        {
+          "id": "packs:->x_hierarchy_included:",
+          "sourceId": "packs",
+          "targetId": "x_hierarchy_included"
+        },
+        {
+          "id": "packs:->x_two_components:",
+          "sourceId": "packs",
+          "targetId": "x_two_components"
+        },
+        {
+          "id": "packs:->x_two_matches:",
+          "sourceId": "packs",
+          "targetId": "x_two_matches"
+        },
+        {
+          "id": "packs:->x_nested_steps:",
+          "sourceId": "packs",
+          "targetId": "x_nested_steps"
+        },
+        {
+          "id": "packs:->x_wildcard_step:",
+          "sourceId": "packs",
+          "targetId": "x_wildcard_step"
+        },
+        {
+          "id": "packs:->x_no_components:",
+          "sourceId": "packs",
+          "targetId": "x_no_components"
+        },
+        {
+          "id": "packs:->x_bom_and_crlf:",
+          "sourceId": "packs",
+          "targetId": "x_bom_and_crlf"
+        },
+        {
+          "id": "packs:->x_invalid_utf8_bytes:",
+          "sourceId": "packs",
+          "targetId": "x_invalid_utf8_bytes"
+        },
+        {
+          "id": "packs:->x_mismatched_close:",
+          "sourceId": "packs",
+          "targetId": "x_mismatched_close"
+        },
+        {
+          "id": "packs:->x_unclosed_element:",
+          "sourceId": "packs",
+          "targetId": "x_unclosed_element"
+        },
+        {
+          "id": "packs:->x_text_outside_root:",
+          "sourceId": "packs",
+          "targetId": "x_text_outside_root"
+        },
+        {
+          "id": "packs:->x_text_before_root:",
+          "sourceId": "packs",
+          "targetId": "x_text_before_root"
+        },
+        {
+          "id": "packs:->x_cdata_end_in_text:",
+          "sourceId": "packs",
+          "targetId": "x_cdata_end_in_text"
+        },
+        {
+          "id": "packs:->x_double_dash_comment:",
+          "sourceId": "packs",
+          "targetId": "x_double_dash_comment"
+        },
+        {
+          "id": "packs:->x_unclosed_comment:",
+          "sourceId": "packs",
+          "targetId": "x_unclosed_comment"
+        },
+        {
+          "id": "packs:->x_unsupported_declaration:",
+          "sourceId": "packs",
+          "targetId": "x_unsupported_declaration"
+        },
+        {
+          "id": "packs:->x_lowercase_doctype:",
+          "sourceId": "packs",
+          "targetId": "x_lowercase_doctype"
+        },
+        {
+          "id": "packs:->x_two_doctypes:",
+          "sourceId": "packs",
+          "targetId": "x_two_doctypes"
+        },
+        {
+          "id": "packs:->x_doctype_after_root:",
+          "sourceId": "packs",
+          "targetId": "x_doctype_after_root"
+        },
+        {
+          "id": "packs:->x_doctype_unclosed:",
+          "sourceId": "packs",
+          "targetId": "x_doctype_unclosed"
+        },
+        {
+          "id": "packs:->x_declaration_not_first:",
+          "sourceId": "packs",
+          "targetId": "x_declaration_not_first"
+        },
+        {
+          "id": "packs:->x_declaration_twice:",
+          "sourceId": "packs",
+          "targetId": "x_declaration_twice"
+        },
+        {
+          "id": "packs:->x_declaration_after_root:",
+          "sourceId": "packs",
+          "targetId": "x_declaration_after_root"
+        },
+        {
+          "id": "packs:->x_uppercase_declaration:",
+          "sourceId": "packs",
+          "targetId": "x_uppercase_declaration"
+        },
+        {
+          "id": "packs:->x_pi_unclosed:",
+          "sourceId": "packs",
+          "targetId": "x_pi_unclosed"
+        },
+        {
+          "id": "packs:->x_pi_without_name:",
+          "sourceId": "packs",
+          "targetId": "x_pi_without_name"
+        },
+        {
+          "id": "packs:->x_second_root:",
+          "sourceId": "packs",
+          "targetId": "x_second_root"
+        },
+        {
+          "id": "packs:->x_cdata_at_top:",
+          "sourceId": "packs",
+          "targetId": "x_cdata_at_top"
+        },
+        {
+          "id": "packs:->x_cdata_unclosed:",
+          "sourceId": "packs",
+          "targetId": "x_cdata_unclosed"
+        },
+        {
+          "id": "packs:->x_unquoted_attribute:",
+          "sourceId": "packs",
+          "targetId": "x_unquoted_attribute"
+        },
+        {
+          "id": "packs:->x_less_than_in_value:",
+          "sourceId": "packs",
+          "targetId": "x_less_than_in_value"
+        },
+        {
+          "id": "packs:->x_unclosed_value:",
+          "sourceId": "packs",
+          "targetId": "x_unclosed_value"
+        },
+        {
+          "id": "packs:->x_unknown_entity:",
+          "sourceId": "packs",
+          "targetId": "x_unknown_entity"
+        },
+        {
+          "id": "packs:->x_lone_ampersand:",
+          "sourceId": "packs",
+          "targetId": "x_lone_ampersand"
+        },
+        {
+          "id": "packs:->x_entity_upper_hex:",
+          "sourceId": "packs",
+          "targetId": "x_entity_upper_hex"
+        },
+        {
+          "id": "packs:->x_char_ref_zero:",
+          "sourceId": "packs",
+          "targetId": "x_char_ref_zero"
+        },
+        {
+          "id": "packs:->x_char_ref_huge:",
+          "sourceId": "packs",
+          "targetId": "x_char_ref_huge"
+        },
+        {
+          "id": "packs:->x_char_ref_surrogate:",
+          "sourceId": "packs",
+          "targetId": "x_char_ref_surrogate"
+        },
+        {
+          "id": "packs:->x_empty_char_ref:",
+          "sourceId": "packs",
+          "targetId": "x_empty_char_ref"
+        },
+        {
+          "id": "packs:->x_control_character:",
+          "sourceId": "packs",
+          "targetId": "x_control_character"
+        },
+        {
+          "id": "packs:->x_control_in_attribute:",
+          "sourceId": "packs",
+          "targetId": "x_control_in_attribute"
+        },
+        {
+          "id": "packs:->x_bad_element_name:",
+          "sourceId": "packs",
+          "targetId": "x_bad_element_name"
+        },
+        {
+          "id": "packs:->x_space_after_lt:",
+          "sourceId": "packs",
+          "targetId": "x_space_after_lt"
+        },
+        {
+          "id": "packs:->x_space_after_close_lt:",
+          "sourceId": "packs",
+          "targetId": "x_space_after_close_lt"
+        },
+        {
+          "id": "packs:->x_closing_with_attribute:",
+          "sourceId": "packs",
+          "targetId": "x_closing_with_attribute"
+        },
+        {
+          "id": "packs:->x_slash_not_closing:",
+          "sourceId": "packs",
+          "targetId": "x_slash_not_closing"
+        },
+        {
+          "id": "packs:->x_duplicate_attribute:",
+          "sourceId": "packs",
+          "targetId": "x_duplicate_attribute"
+        },
+        {
+          "id": "packs:->x_attribute_without_value:",
+          "sourceId": "packs",
+          "targetId": "x_attribute_without_value"
+        },
+        {
+          "id": "packs:->x_start_tag_unclosed:",
+          "sourceId": "packs",
+          "targetId": "x_start_tag_unclosed"
+        },
+        {
+          "id": "packs:->x_start_tag_eof:",
+          "sourceId": "packs",
+          "targetId": "x_start_tag_eof"
+        },
+        {
+          "id": "packs:->x_empty_file:",
+          "sourceId": "packs",
+          "targetId": "x_empty_file"
+        },
+        {
+          "id": "packs:->x_only_declaration:",
+          "sourceId": "packs",
+          "targetId": "x_only_declaration"
+        },
+        {
+          "id": "packs:->x_only_whitespace:",
+          "sourceId": "packs",
+          "targetId": "x_only_whitespace"
+        },
+        {
+          "id": "packs:->x_set_multiline_lf:",
+          "sourceId": "packs",
+          "targetId": "x_set_multiline_lf"
+        },
+        {
+          "id": "packs:->x_set_multiline_crlf:",
+          "sourceId": "packs",
+          "targetId": "x_set_multiline_crlf"
+        },
+        {
+          "id": "packs:->x_set_multiline_cr:",
+          "sourceId": "packs",
+          "targetId": "x_set_multiline_cr"
+        },
+        {
+          "id": "packs:->x_set_trailing_newline:",
+          "sourceId": "packs",
+          "targetId": "x_set_trailing_newline"
+        },
+        {
+          "id": "packs:->x_set_single_quotes:",
+          "sourceId": "packs",
+          "targetId": "x_set_single_quotes"
+        },
+        {
+          "id": "packs:->x_set_trailing_space:",
+          "sourceId": "packs",
+          "targetId": "x_set_trailing_space"
+        },
+        {
+          "id": "packs:->x_set_no_attributes_element:",
+          "sourceId": "packs",
+          "targetId": "x_set_no_attributes_element"
+        },
+        {
+          "id": "packs:->x_set_escapes:",
+          "sourceId": "packs",
+          "targetId": "x_set_escapes"
+        },
+        {
+          "id": "packs:->x_set_existing_and_new:",
+          "sourceId": "packs",
+          "targetId": "x_set_existing_and_new"
+        },
+        {
+          "id": "packs:->x_set_with_open_close_tag:",
+          "sourceId": "packs",
+          "targetId": "x_set_with_open_close_tag"
+        },
+        {
+          "id": "packs:->x_edit_replace_literal:",
+          "sourceId": "packs",
+          "targetId": "x_edit_replace_literal"
+        },
+        {
+          "id": "packs:->x_edit_replace_default_operation:",
+          "sourceId": "packs",
+          "targetId": "x_edit_replace_default_operation"
+        },
+        {
+          "id": "packs:->x_edit_regex_patterns:",
+          "sourceId": "packs",
+          "targetId": "x_edit_regex_patterns"
+        },
+        {
+          "id": "packs:->x_edit_regex_empty_matches:",
+          "sourceId": "packs",
+          "targetId": "x_edit_regex_empty_matches"
+        },
+        {
+          "id": "packs:->x_edit_regex_invalid:",
+          "sourceId": "packs",
+          "targetId": "x_edit_regex_invalid"
+        },
+        {
+          "id": "packs:->x_edit_formula:",
+          "sourceId": "packs",
+          "targetId": "x_edit_formula"
+        },
+        {
+          "id": "packs:->x_edit_formula_not_number:",
+          "sourceId": "packs",
+          "targetId": "x_edit_formula_not_number"
+        },
+        {
+          "id": "packs:->x_edit_formula_bad:",
+          "sourceId": "packs",
+          "targetId": "x_edit_formula_bad"
+        },
+        {
+          "id": "packs:->x_edit_missing_attribute:",
+          "sourceId": "packs",
+          "targetId": "x_edit_missing_attribute"
+        },
+        {
+          "id": "packs:->x_edit_unknown_operation:",
+          "sourceId": "packs",
+          "targetId": "x_edit_unknown_operation"
+        },
+        {
+          "id": "packs:->x_edit_blank_rows_skipped:",
+          "sourceId": "packs",
+          "targetId": "x_edit_blank_rows_skipped"
+        },
+        {
+          "id": "packs:->x_edit_only_blank_rows:",
+          "sourceId": "packs",
+          "targetId": "x_edit_only_blank_rows"
+        },
+        {
+          "id": "packs:->x_edit_duplicate_name:",
+          "sourceId": "packs",
+          "targetId": "x_edit_duplicate_name"
+        },
+        {
+          "id": "packs:->x_edit_no_change:",
+          "sourceId": "packs",
+          "targetId": "x_edit_no_change"
+        },
+        {
+          "id": "packs:->x_edit_two_attributes_one_quote:",
+          "sourceId": "packs",
+          "targetId": "x_edit_two_attributes_one_quote"
+        },
+        {
+          "id": "packs:->x_replace_self_closing:",
+          "sourceId": "packs",
+          "targetId": "x_replace_self_closing"
+        },
+        {
+          "id": "packs:->x_replace_with_children:",
+          "sourceId": "packs",
+          "targetId": "x_replace_with_children"
+        },
+        {
+          "id": "packs:->x_replace_invalid_xml:",
+          "sourceId": "packs",
+          "targetId": "x_replace_invalid_xml"
+        },
+        {
+          "id": "packs:->x_replace_two_roots:",
+          "sourceId": "packs",
+          "targetId": "x_replace_two_roots"
+        },
+        {
+          "id": "packs:->x_replace_makes_root_invalid:",
+          "sourceId": "packs",
+          "targetId": "x_replace_makes_root_invalid"
+        },
+        {
+          "id": "packs:->x_replace_blank:",
+          "sourceId": "packs",
+          "targetId": "x_replace_blank"
+        },
+        {
+          "id": "packs:->x_replace_dollar:",
+          "sourceId": "packs",
+          "targetId": "x_replace_dollar"
+        },
+        {
+          "id": "packs:->x_config_no_steps:",
+          "sourceId": "packs",
+          "targetId": "x_config_no_steps"
+        },
+        {
+          "id": "packs:->x_config_step_not_object:",
+          "sourceId": "packs",
+          "targetId": "x_config_step_not_object"
+        },
+        {
+          "id": "packs:->x_config_step_name_number:",
+          "sourceId": "packs",
+          "targetId": "x_config_step_name_number"
+        },
+        {
+          "id": "packs:->x_config_step_bad_name:",
+          "sourceId": "packs",
+          "targetId": "x_config_step_bad_name"
+        },
+        {
+          "id": "packs:->x_config_step_name_padded:",
+          "sourceId": "packs",
+          "targetId": "x_config_step_name_padded"
+        },
+        {
+          "id": "packs:->x_config_attribute_blank_name:",
+          "sourceId": "packs",
+          "targetId": "x_config_attribute_blank_name"
+        },
+        {
+          "id": "packs:->x_config_attribute_bad_name:",
+          "sourceId": "packs",
+          "targetId": "x_config_attribute_bad_name"
+        },
+        {
+          "id": "packs:->x_config_attribute_twice:",
+          "sourceId": "packs",
+          "targetId": "x_config_attribute_twice"
+        },
+        {
+          "id": "packs:->x_config_attribute_blank_value:",
+          "sourceId": "packs",
+          "targetId": "x_config_attribute_blank_value"
+        },
+        {
+          "id": "packs:->x_config_attributes_number:",
+          "sourceId": "packs",
+          "targetId": "x_config_attributes_number"
+        },
+        {
+          "id": "packs:->x_config_attributes_true:",
+          "sourceId": "packs",
+          "targetId": "x_config_attributes_true"
+        },
+        {
+          "id": "packs:->x_config_attributes_object:",
+          "sourceId": "packs",
+          "targetId": "x_config_attributes_object"
+        },
+        {
+          "id": "packs:->x_config_attributes_text:",
+          "sourceId": "packs",
+          "targetId": "x_config_attributes_text"
+        },
+        {
+          "id": "packs:->x_config_attributes_zero:",
+          "sourceId": "packs",
+          "targetId": "x_config_attributes_zero"
+        },
+        {
+          "id": "packs:->x_config_set_no_edits:",
+          "sourceId": "packs",
+          "targetId": "x_config_set_no_edits"
+        },
+        {
+          "id": "packs:->x_config_set_blank_value:",
+          "sourceId": "packs",
+          "targetId": "x_config_set_blank_value"
+        },
+        {
+          "id": "packs:->x_config_set_bad_name:",
+          "sourceId": "packs",
+          "targetId": "x_config_set_bad_name"
+        },
+        {
+          "id": "packs:->x_config_set_twice:",
+          "sourceId": "packs",
+          "targetId": "x_config_set_twice"
+        },
+        {
+          "id": "packs:->x_config_set_not_object:",
+          "sourceId": "packs",
+          "targetId": "x_config_set_not_object"
+        },
+        {
+          "id": "packs:->x_config_edit_no_edits:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_no_edits"
+        },
+        {
+          "id": "packs:->x_config_edit_not_text:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_not_text"
+        },
+        {
+          "id": "packs:->x_config_edit_missing_match:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_missing_match"
+        },
+        {
+          "id": "packs:->x_config_edit_formula_without_value:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_formula_without_value"
+        },
+        {
+          "id": "packs:->x_config_edit_bad_name:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_bad_name"
+        },
+        {
+          "id": "packs:->x_config_edit_operation_number:",
+          "sourceId": "packs",
+          "targetId": "x_config_edit_operation_number"
+        },
+        {
+          "id": "packs:->x_config_action_unknown:",
+          "sourceId": "packs",
+          "targetId": "x_config_action_unknown"
+        },
+        {
+          "id": "packs:->x_config_target_mode:",
+          "sourceId": "packs",
+          "targetId": "x_config_target_mode"
+        },
+        {
+          "id": "packs:->x_config_path_blank:",
+          "sourceId": "packs",
+          "targetId": "x_config_path_blank"
+        },
+        {
+          "id": "packs:->x_config_missing_ignore_hierarchy:",
+          "sourceId": "packs",
+          "targetId": "x_config_missing_ignore_hierarchy"
+        },
+        {
+          "id": "packs:->x_config_missing_replacement:",
+          "sourceId": "packs",
+          "targetId": "x_config_missing_replacement"
+        },
+        {
+          "id": "packs:->x_config_missing_steps:",
+          "sourceId": "packs",
+          "targetId": "x_config_missing_steps"
+        },
+        {
+          "id": "packs:->x_config_input_mode_on_packs:",
+          "sourceId": "packs",
+          "targetId": "x_config_input_mode_on_packs"
+        },
+        {
+          "id": "packs:->x_config_missing_file:",
+          "sourceId": "packs",
+          "targetId": "x_config_missing_file"
+        },
+        {
+          "id": "x_set_multiline_lf:->save_set_multiline_lf:",
+          "sourceId": "x_set_multiline_lf",
+          "targetId": "save_set_multiline_lf"
+        },
+        {
+          "id": "x_set_multiline_crlf:->save_set_multiline_crlf:",
+          "sourceId": "x_set_multiline_crlf",
+          "targetId": "save_set_multiline_crlf"
+        },
+        {
+          "id": "x_set_multiline_cr:->save_set_multiline_cr:",
+          "sourceId": "x_set_multiline_cr",
+          "targetId": "save_set_multiline_cr"
+        },
+        {
+          "id": "x_set_trailing_newline:->save_set_trailing_newline:",
+          "sourceId": "x_set_trailing_newline",
+          "targetId": "save_set_trailing_newline"
+        },
+        {
+          "id": "x_set_single_quotes:->save_set_single_quotes:",
+          "sourceId": "x_set_single_quotes",
+          "targetId": "save_set_single_quotes"
+        },
+        {
+          "id": "x_set_escapes:->save_set_escapes:",
+          "sourceId": "x_set_escapes",
+          "targetId": "save_set_escapes"
+        },
+        {
+          "id": "x_bom_and_crlf:->save_bom_and_crlf:",
+          "sourceId": "x_bom_and_crlf",
+          "targetId": "save_bom_and_crlf"
+        },
+        {
+          "id": "x_invalid_utf8_bytes:->save_invalid_utf8_bytes:",
+          "sourceId": "x_invalid_utf8_bytes",
+          "targetId": "save_invalid_utf8_bytes"
+        },
+        {
+          "id": "x_edit_regex_patterns:->save_edit_regex_patterns:",
+          "sourceId": "x_edit_regex_patterns",
+          "targetId": "save_edit_regex_patterns"
+        },
+        {
+          "id": "x_edit_formula:->save_edit_formula:",
+          "sourceId": "x_edit_formula",
+          "targetId": "save_edit_formula"
+        },
+        {
+          "id": "x_replace_with_children:->save_replace_with_children:",
+          "sourceId": "x_replace_with_children",
+          "targetId": "save_replace_with_children"
+        },
+        {
+          "id": "x_unicode_names_and_offsets:->save_unicode_names_and_offsets:",
+          "sourceId": "x_unicode_names_and_offsets",
+          "targetId": "save_unicode_names_and_offsets"
+        },
+        {
+          "id": "x_entities_in_values:->save_entities_in_values:",
+          "sourceId": "x_entities_in_values",
+          "targetId": "save_entities_in_values"
+        },
+        {
+          "id": "x_edit_no_change:->save_edit_no_change:",
+          "sourceId": "x_edit_no_change",
+          "targetId": "save_edit_no_change"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "editxmlfile",
+      "packedfiles",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-ENGINE-TEXT",
+    "D-SLIM"
+  ],
+  "engineText": [
+    {
+      "path": "runs/0/nodes/x_edit_formula_bad/error",
+      "prefix": "Could not edit XML attribute 'a': Formula evaluation failed: ",
+      "source": "V8 SyntaxError of the formula"
+    },
+    {
+      "path": "runs/0/nodes/x_edit_regex_invalid/error",
+      "prefix": "Invalid XML attribute regular expression '(': Invalid regular expression: /(/g: ",
+      "source": "V8 regular expression error"
+    }
+  ]
+}

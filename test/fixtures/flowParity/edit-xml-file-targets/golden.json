@@ -1,0 +1,326 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 21,
+        "successCount": 15,
+        "failureCount": 6,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "all",
+          "low",
+          "ghost",
+          "units",
+          "trash",
+          "x_shared",
+          "x_both",
+          "x_vanilla_only",
+          "x_low_from_all",
+          "x_missing",
+          "x_low_only",
+          "ops",
+          "x_ghost",
+          "save_shared",
+          "save_vanilla",
+          "x_from_ops",
+          "x_input_two",
+          "x_path_none",
+          "x_chain_first",
+          "x_chain_second",
+          "save_chain"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ghost": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "low": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_shared": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_vanilla": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "trash": {
+            "success": false,
+            "error": "Invalid input: Expected TableSelection data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "units": {
+            "success": false,
+            "error": "Invalid input: Expected PackFiles data",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_chain_first": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_chain_second": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_from_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_ghost": {
+            "success": false,
+            "error": "PackFiles input contains no loaded packs",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_input_two": {
+            "success": false,
+            "error": "Previous output must contain exactly one XML file (found 6)",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_low_from_all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_low_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_missing": {
+            "success": false,
+            "error": "No loaded pack contains XML file 'ui/layout/absent.xml'",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_path_none": {
+            "success": false,
+            "error": "XML path must match exactly one previous-output file (found 0)",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_shared": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "x_vanilla_only": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/whmm_flows/a_low_mod.pack",
+        "change": "added",
+        "size": 125,
+        "sha256": "41fa6d4a2ee90cf6837c28f0dcb2dee76b4b83b405b34ff3d738a86d3958f999",
+        "pack": {
+          "entries": [
+            {
+              "name": "out\\copied.xml",
+              "size": 77,
+              "sha256": "f992699fb83b8d073aa1f373d6eb36604d5d89f208107c9d5662b3f6de701dfd",
+              "text": "<root><components><item id=\"t\" a=\"low\" n=\"v\" second=\"2\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_targets_shared.pack",
+        "change": "added",
+        "size": 121,
+        "sha256": "33f7877bf39ffc9a8cff2c0f41c767b41ed9a8c9e5e33fa0cf6b3439ad24a422",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\shared.xml",
+              "size": 67,
+              "sha256": "c8d656c3a011be9e78b100c1e4b71b681ba66a24c1639651dbddb72765de4d55",
+              "text": "<root><components><item id=\"t\" a=\"high\" n=\"v\"/></components></root>"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/xml_targets_vanilla.pack",
+        "change": "added",
+        "size": 130,
+        "sha256": "4c5c9743208a392bf18969a526c5662dcd4bba0ab2008759a5bb5cba56703b1d",
+        "pack": {
+          "entries": [
+            {
+              "name": "ui\\layout\\vanilla_only.xml",
+              "size": 70,
+              "sha256": "4de212d60b5509671b613ebc06991c599f63b2b95b6646eac8d3f9a3042bb7a7",
+              "text": "<root><components><item id=\"t\" a=\"vanilla\" n=\"v\"/></components></root>"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

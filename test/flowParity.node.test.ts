@@ -77,6 +77,9 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "deep-clone-plan",
   "edit-loc-extras",
   "edit-loc-remove-combine",
+  "edit-xml-file-node",
+  "edit-xml-file-scanner",
+  "edit-xml-file-targets",
   "exec-branch-pruning",
   "exec-connection-ids-and-defaults",
   "exec-disabled-nodes",
@@ -552,7 +555,7 @@ describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
       spots += fixture.input.engineText.length;
       expect(() => relaxEngineText(golden!.observation, fixture.input.engineText), name).not.toThrow();
     }
-    expect(spots).toBe(7);
+    expect(spots).toBe(9);
   });
 
   it("covers the launch section decisions L1 and L4 to L9 of the audit (L2 and L3, the signature and the hit decision, live in the startGame closure)", () => {
