@@ -3,9 +3,9 @@
 //! mutates it into (lower-cased hashes, a normalised RVA, a defaulted signature scope, de-duplicated default key lists).
 use std::collections::HashSet;
 
-use super::jsonparse::parse_json_without_duplicate_keys;
-use super::{schema, semver};
-use crate::json::{Json, JsonObject};
+use crate::jsonparse::parse_json_without_duplicate_keys;
+use crate::{schema, semver};
+use whmm_core::json::{Json, JsonObject};
 
 pub const MAX_MANIFEST_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BLOCK_BYTES: f64 = 64.0 * 1024.0 * 1024.0;
@@ -712,7 +712,7 @@ pub fn parse_and_validate(bytes: &[u8]) -> Res<Json> {
     validate_signatures(root, version)?;
     if version == 1 {
         // `root.signatures = undefined`: the key exists with no value (it still counts in the canonical form).
-        root.insert("signatures", Json::Str(super::template::UNDEFINED.into()));
+        root.insert("signatures", Json::Str(crate::template::UNDEFINED.into()));
     }
     validate_symbols(root.get("symbols"), version)?;
     validate_guards_and_writes(root, version)?;

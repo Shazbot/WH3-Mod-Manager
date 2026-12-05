@@ -7,7 +7,7 @@ use std::fmt;
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use whmm_core::js::number_to_string;
+use crate::js::number_to_string;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub enum Json {

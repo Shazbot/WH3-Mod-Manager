@@ -1,7 +1,7 @@
 //! `parseJsonWithoutDuplicateKeys` (`src/nativePatches/json.ts`): a strict JSON parser that rejects duplicate object keys,
 //! with its error texts (character positions in UTF-16 code units). Objects come out in JavaScript property order
 //! (array-index keys first, ascending).
-use crate::json::{Json, JsonObject};
+use whmm_core::json::{Json, JsonObject};
 
 struct Parser<'a> {
     source: &'a [u16],

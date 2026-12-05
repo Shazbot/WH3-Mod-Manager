@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 whmm-core = { path = "../whmm-core" }
+whmm-native-patches = { path = "../whmm-native-patches" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip as in whmm-core; never preserve_order (flows use `Json`, which keeps insertion order itself).
 serde_json = { version = "1", features = ["float_roundtrip"] }

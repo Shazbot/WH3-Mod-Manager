@@ -7,6 +7,7 @@ pub mod compression;
 pub mod db;
 pub mod fs_safe;
 pub mod js;
+pub mod json;
 pub mod lua_check;
 pub mod pack;
 pub mod pack_write;

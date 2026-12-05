@@ -3,10 +3,10 @@ use std::collections::HashSet;
 
 use whmm_core::js::cmp_utf16;
 
-use super::hashing::{base64_encode, sha256_hex};
-use super::jsonparse::parse_json_without_duplicate_keys;
-use super::manifest::{self, MAX_MANIFEST_BYTES};
-use crate::json::{Json, JsonObject};
+use crate::hashing::{base64_encode, sha256_hex};
+use crate::jsonparse::parse_json_without_duplicate_keys;
+use crate::manifest::{self, MAX_MANIFEST_BYTES};
+use whmm_core::json::{Json, JsonObject};
 
 pub const FORMAT: &str = "wh3-native-patch-template";
 pub const CONTRIBUTION_FORMAT: &str = "wh3-native-patch-contribution";
@@ -332,15 +332,15 @@ pub fn parse_template(raw: &[u8]) -> Res<Template> {
             return Err(format!("template.inputs.tables '{}' max_rows exceeds the native parameter capacity", item.id));
         }
     }
-    let canonical_template = crate::json::obj([
+    let canonical_template = whmm_core::json::obj([
         ("format", Json::Str(FORMAT.into())),
         ("format_version", Json::Num(1.0)),
-        ("template", crate::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("name", Json::Str(template_name))])),
+        ("template", whmm_core::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("name", Json::Str(template_name))])),
         ("native_patch", template.native_patch.clone()),
         (
             "inputs",
-            crate::json::obj([
-                ("scalars", Json::Arr(template.scalars.iter().map(|(id, parameter)| crate::json::obj([("id", Json::Str(id.clone())), ("parameter", Json::Str(parameter.clone()))])).collect())),
+            whmm_core::json::obj([
+                ("scalars", Json::Arr(template.scalars.iter().map(|(id, parameter)| whmm_core::json::obj([("id", Json::Str(id.clone())), ("parameter", Json::Str(parameter.clone()))])).collect())),
                 (
                     "tables",
                     Json::Arr(
@@ -348,7 +348,7 @@ pub fn parse_template(raw: &[u8]) -> Res<Template> {
                             .tables
                             .iter()
                             .map(|item| {
-                                crate::json::obj([
+                                whmm_core::json::obj([
                                     ("id", Json::Str(item.id.clone())),
                                     ("table_name", Json::Str(item.table_name.clone())),
                                     ("parameter", Json::Str(item.parameter.clone())),
@@ -380,7 +380,7 @@ impl Inputs {
         for (id, rows) in &self.tables {
             tables.insert(id.clone(), Json::Arr(rows.clone()));
         }
-        crate::json::obj([("scalars", self.scalars.clone()), ("tables", Json::Obj(tables))])
+        whmm_core::json::obj([("scalars", self.scalars.clone()), ("tables", Json::Obj(tables))])
     }
 }
 
@@ -482,7 +482,7 @@ pub fn create_contribution(template: &Template, inputs: &Inputs, source_pack: &s
             return Err("native patch flow template payloads exceed the aggregate size limit".into());
         }
         paths.push(path.to_lowercase());
-        items.push(crate::json::obj([
+        items.push(whmm_core::json::obj([
             ("path", Json::Str(path)),
             ("sha256", Json::Str(actual)),
             ("size", Json::Num(payload.bytes.len() as f64)),
@@ -497,19 +497,19 @@ pub fn create_contribution(template: &Template, inputs: &Inputs, source_pack: &s
             return Err(format!("{name}: expected a nonempty string"));
         }
     }
-    let contribution = crate::json::obj([
+    let contribution = whmm_core::json::obj([
         ("format", Json::Str(CONTRIBUTION_FORMAT.into())),
         ("format_version", Json::Num(1.0)),
         (
             "template",
-            crate::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("fingerprint", Json::Str(template.fingerprint.clone()))]),
+            whmm_core::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("fingerprint", Json::Str(template.fingerprint.clone()))]),
         ),
         ("template_base64", Json::Str(base64_encode(&template.raw))),
         ("payloads", Json::Arr(items)),
         ("inputs", inputs.to_json()),
         (
             "provenance",
-            crate::json::obj([("sourcePack", Json::Str(source_pack.into())), ("flowFile", Json::Str(flow_file.into())), ("nodeId", Json::Str(node_id.into()))]),
+            whmm_core::json::obj([("sourcePack", Json::Str(source_pack.into())), ("flowFile", Json::Str(flow_file.into())), ("nodeId", Json::Str(node_id.into()))]),
         ),
     ]);
     if contribution.to_json_string().len() > MAX_CONTRIBUTION_BYTES {

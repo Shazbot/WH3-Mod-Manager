@@ -1,0 +1,14 @@
+[package]
+name = "whmm-native-patches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+whmm-core = { path = "../whmm-core" }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip as in whmm-core; never preserve_order (the `Json` type keeps insertion order itself).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# The JS-compatible regex engine for the schema `pattern` keyword (same pin as whmm-flows and whmm-core).
+regress = { version = "=0.12.0", features = ["utf16"] }

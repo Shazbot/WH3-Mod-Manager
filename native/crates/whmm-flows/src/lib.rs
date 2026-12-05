@@ -11,7 +11,7 @@ pub mod determinism;
 pub mod executor;
 pub mod formula;
 pub mod js_coerce;
-pub mod json;
+pub use whmm_core::json;
 pub mod launch;
 mod launch_cache;
 pub mod model;

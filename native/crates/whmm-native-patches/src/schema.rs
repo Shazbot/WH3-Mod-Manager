@@ -5,13 +5,13 @@
 //! first eight errors as `errorsText` does.
 use std::collections::HashMap;
 
-use crate::json::Json;
-use crate::json::JsonObject;
+use whmm_core::json::Json;
+use whmm_core::json::JsonObject;
 use regress::Regex;
 
-const V1: &str = include_str!("../../../../../../src/nativePatches/schema-v1.json");
-const V2: &str = include_str!("../../../../../../src/nativePatches/schema-v2.json");
-const V3: &str = include_str!("../../../../../../src/nativePatches/schema-v3.json");
+const V1: &str = include_str!("../../../../src/nativePatches/schema-v1.json");
+const V2: &str = include_str!("../../../../src/nativePatches/schema-v2.json");
+const V3: &str = include_str!("../../../../src/nativePatches/schema-v3.json");
 
 struct Validator<'a> {
     root: &'a Json,
