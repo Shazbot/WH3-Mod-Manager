@@ -1,5 +1,5 @@
 import { sha256Hex } from "./bytes";
-import type { DecodeObservation, ParityError, ParityPlan, PlannerObservation } from "./types";
+import type { DecodeObservation, HelperObservation, ParityError, ParityPlan, PlannerObservation } from "./types";
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -63,11 +63,24 @@ export const STRUCTURAL_DECODE_MESSAGES: RegExp[] = [
   /^decoded size exceeds \d+$/,
 ];
 
+/**
+ * D-NP-ENGINE-TEXT, OS errors: a Node fs error text (`ENOENT: no such file or directory, open '<path>'`) is compared as
+ * its error code plus the path(s): `ENOENT <path>`, `EBUSY <from> -> <to>`. An error without a path (`EISDIR: illegal
+ * operation on a directory, read`) is compared as the code alone. Both the golden and the Rust result go through this.
+ */
+export const OS_ERROR_PATTERN = /\b(E[A-Z0-9]{3,}): [^,\n']*, [a-z]+(?: '([^']*)')?(?: -> '([^']*)')?/g;
+export const normalizeOsErrorText = (message: string): string =>
+  message.replace(
+    OS_ERROR_PATTERN,
+    (_whole, code: string, first?: string, second?: string) =>
+      `${code}${first ? ` ${first}` : ""}${second ? ` -> ${second}` : ""}`,
+  );
+
 export const ENGINE_TEXT = "<engine-text>";
 const DECODE_FAILURE = /(failed to decode packed payload .*? within \d+ bytes: )([\s\S]*)$/;
 
 export const normalizeEngineText = (message: string): string =>
-  message.replace(DECODE_FAILURE, (_whole, prefix: string, tail: string) => {
+  normalizeOsErrorText(message).replace(DECODE_FAILURE, (_whole, prefix: string, tail: string) => {
     const protectedTail = tail.replace("content size; refusing", "content size;\u0000refusing");
     const segments = protectedTail === "" ? [] : protectedTail.split("; ");
     const mapped = segments.map((segment) => {
@@ -101,3 +114,18 @@ export const blockBytesSummary = (bytesBase64: string) => {
 };
 
 export const planKey = (plan: ParityPlan | undefined) => JSON.stringify(plan);
+
+const relaxDeep = (value: unknown): unknown => {
+  if (typeof value === "string") return normalizeEngineText(value);
+  if (Array.isArray(value)) return value.map(relaxDeep);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, relaxDeep(item)]),
+    );
+  }
+  return value;
+};
+export const relaxHelper = (observation: HelperObservation): HelperObservation => ({
+  ...observation,
+  result: relaxDeep(observation.result),
+});

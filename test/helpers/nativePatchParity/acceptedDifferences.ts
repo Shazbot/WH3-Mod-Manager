@@ -51,16 +51,21 @@ export const acceptedDifferences: AcceptedDifference[] = [
   {
     id: "D-NP-LINUX-EXIT",
     description:
-      "On Linux a launcher that exits before any status.json of this run fails the attempt with cancellation acknowledged after a short grace (set in S8-2). Step 2 scenario description.",
-    fixtures: [],
+      "On Linux a launcher that exits before any status.json of this run fails the attempt with cancellation acknowledged after a short grace (set in S8-2).",
+    fixtures: [
+      "helper-lifecycle-helper-exit-before-status-protontricks",
+      "helper-lifecycle-plan-empty-run-id-failed-status-protontricks",
+      "helper-lifecycle-plan-linux-launcher-exits-before-any-status",
+    ],
     comparison: "expect-different",
-    treatment: "Scenario description plus whatever TS behaviour the harness can reach (win32 only here).",
+    treatment:
+      "TS golden: what the harness reaches on win32 with a non-windows launcher (the fake helper is a Node process; the launch code treats the launcher kind, not the OS): the exit is ignored, the 120 s (virtual) timeout fails the attempt, cancellationAcknowledged false. Expected Rust: failed with cancellation acknowledged after a short grace. The real Linux launchers (protontricks, flatpak) and their detached-exit behaviour are not run; the 'status of this run seen, then exit' fixture (helper-lifecycle-plan-linux-launcher-exits-after-a-status) is the same on both sides.",
   },
   {
     id: "D-NP-CANCEL-RELEASED",
     description:
-      "A `released` status seen during the plain-cancel acknowledgement wait is reported by TS as `started:false, cancellationAcknowledged:false`; Rust reports started. Step 2 fixtures.",
-    fixtures: [],
+      "A `released` status seen during the plain-cancel acknowledgement wait is reported by TS as `started:false, cancellationAcknowledged:false`; Rust reports started.",
+    fixtures: ["helper-lifecycle-helper-cancel-wait-sees-released"],
     comparison: "expect-different",
     treatment: "TS golden records the failure; expected Rust outcome is `started`.",
   },
@@ -68,10 +73,16 @@ export const acceptedDifferences: AcceptedDifference[] = [
     id: "D-NP-ENGINE-TEXT",
     description:
       "Messages that come from a codec library (a Node zlib inflate error, a zstd library error, a Node RangeError text) differ. Structural texts around them are compared exactly.",
-    fixtures: ["(every decoder and planner fixture whose golden holds a `failed to decode packed payload` message)"],
+    fixtures: [
+      "(every fixture whose golden holds a `failed to decode packed payload` message or an OS error text)",
+      "planner-target-hash-with-target-missing",
+      "decode-missing-pack-file",
+      "helper-plan-files-run-folder-exists",
+      "helper-ensure-existing-copy-is-directory",
+    ],
     comparison: "normalize",
     treatment:
-      "Inside `failed to decode packed payload <path>:<name> within <max> bytes: <messages joined '; '>` each message that is not one of the structural texts of `planner.ts` becomes `<engine-text>` (see `STRUCTURAL_DECODE_MESSAGES` in normalize.ts, the complete list). Both the golden and the Rust result go through it. The 3+3 selection of messages and their count stay exact.",
+      "(1) Inside `failed to decode packed payload <path>:<name> within <max> bytes: <messages joined '; '>` each message that is not one of the structural texts of `planner.ts` becomes `<engine-text>` (see `STRUCTURAL_DECODE_MESSAGES` in normalize.ts, the complete list). The 3+3 selection of messages and their count stay exact. (2) OS errors: a Node fs error text `<CODE>: <description>, <syscall> '<path>'[ -> '<path2>']` is compared as `<CODE> <path>[ -> <path2>]`, and a text without a path as the code alone (`OS_ERROR_PATTERN` in normalize.ts, the only pattern). Examples: ENOENT for a missing target exe or pack, EEXIST for an existing run folder, EISDIR for a hash read of a directory. Both the golden and the Rust result go through both rules.",
   },
 ];
 

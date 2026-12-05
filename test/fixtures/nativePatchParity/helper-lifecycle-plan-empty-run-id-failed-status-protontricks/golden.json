@@ -1,0 +1,91 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "failed",
+        "message": "Native patch helper timed out before activation completed.",
+        "cancellationAcknowledged": false,
+        "packages": [
+          {
+            "packageId": "proto.a",
+            "packageName": "Parity proto.a",
+            "sourcePackPath": "<PLAN>/a.pack"
+          },
+          {
+            "packageId": "proto.b",
+            "packageName": "Parity proto.b",
+            "sourcePackPath": "<PLAN>/a.pack"
+          }
+        ]
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "/fake/bin/protontricks-launch",
+          "args": [
+            "--cwd-app",
+            "--appid",
+            "1142710",
+            "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+            "--plan",
+            "Z:<TMP>/app\\nativePatchRuns\\attempt-0001\\plan.json",
+            "--status",
+            "Z:<TMP>/app\\nativePatchRuns\\attempt-0001\\status.json",
+            "--release",
+            "Z:<TMP>/app\\nativePatchRuns\\attempt-0001\\release.signal",
+            "--cancel",
+            "Z:<TMP>/app\\nativePatchRuns\\attempt-0001\\cancel.signal",
+            "--decision",
+            "Z:<TMP>/app\\nativePatchRuns\\attempt-0001\\decision.json"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 1,
+      "skipped": [],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": false,
+          "files": {
+            "cancel.signal": {
+              "size": 13,
+              "text": "attempt-0001\n"
+            },
+            "decision.json": {
+              "size": 57,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"decision\":\"cancel\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1349
+            },
+            "status.json": {
+              "size": 67,
+              "text": "{\"protocol\":1,\"runId\":\"\",\"state\":\"failed\",\"message\":\"invalid plan\"}"
+            }
+          }
+        }
+      }
+    }
+  },
+  "rustExpected": {
+    "difference": "D-NP-LINUX-EXIT",
+    "expect": {
+      "result": {
+        "started": false,
+        "cancellationAcknowledged": true
+      },
+      "after": "a short grace (set in S8-2) instead of the 120 s activation timeout, when the launcher exited before any status of this run; once a status of this run was seen the exit stays ignored"
+    }
+  }
+}

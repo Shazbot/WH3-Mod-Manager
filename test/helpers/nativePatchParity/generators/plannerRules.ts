@@ -1219,6 +1219,14 @@ fx(
   ],
 );
 
+fx(
+  "target-hash-with-target-missing",
+  ["s3.target.mismatch"],
+  "a hash is declared but the target file does not exist: the OS error text is compared as its code and path (ENOENT <path>)",
+  [pk("a", [mf("a", manifest("tgt.a", "1.0.0", tgt(TARGET_SHA256)))])],
+  { target: null },
+);
+
 // =====================================================================================================================
 // Retry loop and failure policy
 // =====================================================================================================================

@@ -1,0 +1,14 @@
+{
+  "name": "helper-invocation-unsupported-platform-darwin",
+  "description": "macOS is refused before the helper is copied",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "darwin",
+  "helperSource": "missing",
+  "finder": {},
+  "steamId": "1142710"
+}

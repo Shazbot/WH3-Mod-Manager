@@ -1,0 +1,14 @@
+{
+  "name": "helper-invocation-unsupported-platform-freebsd",
+  "description": "another unsupported platform name",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "freebsd",
+  "helperSource": "present",
+  "finder": {},
+  "steamId": "1142710"
+}

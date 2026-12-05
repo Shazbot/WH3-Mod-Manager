@@ -1,0 +1,16 @@
+{
+  "name": "helper-invocation-linux-native-protontricks",
+  "description": "Linux with protontricks-launch on PATH: the finder is asked once; only the five file arguments are Wine paths",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "linux",
+  "helperSource": "present",
+  "finder": {
+    "protontricks-launch": "/usr/bin/protontricks-launch"
+  },
+  "steamId": "1142710"
+}

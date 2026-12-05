@@ -1,0 +1,33 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "command": "/usr/bin/protontricks-launch",
+        "args": [
+          "--cwd-app",
+          "--appid",
+          "1142710",
+          "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "--plan",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\plan.json",
+          "--status",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\status.json",
+          "--release",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\release.signal",
+          "--cancel",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\cancel.signal",
+          "--decision",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\decision.json"
+        ],
+        "helperPath": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+        "launcher": "protontricks"
+      },
+      "finderCalls": [
+        "protontricks-launch"
+      ],
+      "probeCalls": []
+    }
+  }
+}

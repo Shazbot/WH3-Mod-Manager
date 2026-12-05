@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { decoderFixtures } from "./generators/decoder";
 import { plannerFixtures } from "./generators/planner";
-import type { DecodeObservation, ParityInput, PlannerObservation } from "./types";
+import { protocolFixtures } from "./generators/protocol";
+import type { DecodeObservation, HelperObservation, ParityInput, PlannerObservation } from "./types";
 
 export const FIXTURE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -18,7 +19,7 @@ export const isWritingGoldens = (): boolean => process.env.WHMM_WRITE_NATIVE_PAT
 export interface NativePatchGolden {
   /** Always today's TS result. */
   engine: "ts";
-  observation: PlannerObservation | DecodeObservation;
+  observation: PlannerObservation | DecodeObservation | HelperObservation;
   /** What Rust is expected to produce for fixtures that record an accepted difference (`expect-different`). */
   rustExpected?: Record<string, unknown>;
 }
@@ -27,7 +28,7 @@ const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 export const buildAllFixtures = (): ParityInput[] => {
-  const fixtures: ParityInput[] = [...plannerFixtures(), ...decoderFixtures()];
+  const fixtures: ParityInput[] = [...plannerFixtures(), ...decoderFixtures(), ...protocolFixtures()];
   const names = new Set<string>();
   for (const fixture of fixtures) {
     if (names.has(fixture.name)) throw new Error(`duplicate fixture name ${fixture.name}`);

@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-source-is-directory",
+  "description": "the source is a directory",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "none",
+  "source": "directory"
+}

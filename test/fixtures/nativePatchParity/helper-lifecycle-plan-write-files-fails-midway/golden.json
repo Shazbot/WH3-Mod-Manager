@@ -1,0 +1,40 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "failed",
+        "message": "Prepared block proto.a.two changed size",
+        "cancellationAcknowledged": true,
+        "packages": [
+          {
+            "packageId": "proto.a",
+            "packageName": "Parity proto.a",
+            "sourcePackPath": "<PLAN>/a.pack"
+          }
+        ]
+      },
+      "spawns": [],
+      "attemptCallbacks": 0,
+      "skipped": [],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": false,
+          "files": {
+            "payloads/p0_b0.bin": {
+              "size": 4
+            }
+          }
+        }
+      }
+    }
+  },
+  "rustExpected": {
+    "difference": "D-NP-ORPHAN",
+    "expect": {
+      "runFolders": "none exists after the call (the folder created before the failure is removed)",
+      "otherwise": "same result as TS"
+    }
+  }
+}

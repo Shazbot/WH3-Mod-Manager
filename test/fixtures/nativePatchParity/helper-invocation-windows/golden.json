@@ -1,0 +1,27 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "command": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+        "args": [
+          "--plan",
+          "<TMP>/app\\nativePatchRuns\\run-x\\plan.json",
+          "--status",
+          "<TMP>/app\\nativePatchRuns\\run-x\\status.json",
+          "--release",
+          "<TMP>/app\\nativePatchRuns\\run-x\\release.signal",
+          "--cancel",
+          "<TMP>/app\\nativePatchRuns\\run-x\\cancel.signal",
+          "--decision",
+          "<TMP>/app\\nativePatchRuns\\run-x\\decision.json"
+        ],
+        "helperPath": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+        "launcher": "windows"
+      },
+      "finderCalls": [],
+      "probeCalls": []
+    }
+  }
+}

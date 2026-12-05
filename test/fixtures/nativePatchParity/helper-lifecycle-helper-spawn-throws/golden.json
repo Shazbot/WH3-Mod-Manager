@@ -1,0 +1,32 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "started": false,
+        "message": "spawn EACCES",
+        "cancellationAcknowledged": true
+      },
+      "spawns": [],
+      "attemptCallbacks": 0,
+      "skipped": [],
+      "runFolders": {
+        "run-parity-0001": {
+          "removed": false,
+          "files": {
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1338
+            }
+          }
+        }
+      }
+    }
+  }
+}

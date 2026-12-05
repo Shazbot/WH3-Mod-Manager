@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
+import { protocolHooks } from "./helpers/nativePatchParity/protocolHooks";
+import { runNativePatchHelperProtocol } from "./helpers/nativePatchParity/protocol";
 import { acceptedDifferenceIds, acceptedDifferences } from "./helpers/nativePatchParity/acceptedDifferences";
 import { INDIRECT_FUNCTIONS, NOT_COVERED, REQUIRED_TAGS } from "./helpers/nativePatchParity/coverage";
 import { RustEngineMarkerError, runNativePatchDecode, runNativePatchPlanner } from "./helpers/nativePatchParity/engine";
@@ -20,15 +22,49 @@ import {
   type NativePatchGolden,
 } from "./helpers/nativePatchParity/fixtures";
 import { rustExpectedFor } from "./helpers/nativePatchParity/rustExpected";
-import { relaxDecode, relaxPlanner } from "./helpers/nativePatchParity/normalize";
-import type { DecodeInput, ParityInput, PlannerInput } from "./helpers/nativePatchParity/types";
+import { relaxDecode, relaxHelper, relaxPlanner } from "./helpers/nativePatchParity/normalize";
+import type { DecodeInput, ParityInput } from "./helpers/nativePatchParity/types";
+
+// The seams of the helper protocol harness: child_process.spawn/execFileSync and the PATH finder stay pass-through
+// unless a protocol scenario installs a hook (see helpers/nativePatchParity/protocolHooks.ts).
+vi.mock("child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("child_process")>();
+  const { protocolHooks: hooks } = await import("./helpers/nativePatchParity/protocolHooks");
+  hooks.realSpawn = actual.spawn as never;
+  return {
+    ...actual,
+    default: actual,
+    spawn: (...args: unknown[]) =>
+      hooks.spawn
+        ? hooks.spawn(...(args as [string, string[], never]))
+        : (actual.spawn as (...a: unknown[]) => unknown)(...args),
+    execFileSync: (...args: unknown[]) =>
+      hooks.execFileSync
+        ? hooks.execFileSync(...(args as [string, string[], unknown]))
+        : (actual.execFileSync as (...a: unknown[]) => unknown)(...args),
+  };
+});
+vi.mock("../src/utility/gameLaunch", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/utility/gameLaunch")>();
+  const { protocolHooks: hooks } = await import("./helpers/nativePatchParity/protocolHooks");
+  return {
+    ...actual,
+    findExecutableOnPath: (command: string, searchPath?: string) =>
+      hooks.findExecutable ? hooks.findExecutable(command) : actual.findExecutableOnPath(command, searchPath),
+  };
+});
+void protocolHooks;
 
 const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== undefined;
 const repo = (...parts: string[]) => path.join(__dirname, "..", ...parts);
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const run = (input: ParityInput, engine: "ts" | "rust") =>
-  input.kind === "planner" ? runNativePatchPlanner(engine, input) : runNativePatchDecode(engine, input);
+  input.kind === "planner"
+    ? runNativePatchPlanner(engine, input)
+    : input.kind === "decoder"
+      ? runNativePatchDecode(engine, input)
+      : runNativePatchHelperProtocol(engine, input);
 
 /**
  * Fixtures the Rust engine does not cover yet (S8-1 shrinks this to nothing). With the addon on, a covered fixture must
@@ -37,6 +73,7 @@ const run = (input: ParityInput, engine: "ts" | "rust") =>
  */
 const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = [];
 const RUST_COVERED_DECODER_FIXTURES: readonly string[] = [];
+const RUST_COVERED_HELPER_FIXTURES: readonly string[] = [];
 
 const fixtureNames = listFixtureNames();
 
@@ -83,26 +120,37 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
     const { input, golden } = readFixtureFromDisk(name);
     const skipTs = (input.requiresAddon && !isAddonOn()) || (input.windowsOnly && process.platform !== "win32");
 
-    it.skipIf(skipTs)("TS reproduces the golden", async () => {
-      expect(golden, `${name}/golden.json is missing`).toBeDefined();
-      const observation = await run(input, "ts");
-      expect(observation).toEqual(golden!.observation);
-    });
+    it.skipIf(skipTs)(
+      "TS reproduces the golden",
+      async () => {
+        expect(golden, `${name}/golden.json is missing`).toBeDefined();
+        const observation = await run(input, "ts");
+        expect(observation).toEqual(golden!.observation);
+      },
+      60_000,
+    );
 
     it.skipIf(!isAddonOn())("Rust engine (addon on)", async () => {
-      const covered = input.kind === "planner" ? RUST_COVERED_PLANNER_FIXTURES : RUST_COVERED_DECODER_FIXTURES;
+      const covered =
+        input.kind === "planner"
+          ? RUST_COVERED_PLANNER_FIXTURES
+          : input.kind === "decoder"
+            ? RUST_COVERED_DECODER_FIXTURES
+            : RUST_COVERED_HELPER_FIXTURES;
       if (!covered.includes(name)) {
         const message =
           input.kind === "planner"
             ? "rust native patch planner not available yet (S8-1)"
-            : "rust native patch decoder not available yet (S8-1)";
+            : input.kind === "decoder"
+              ? "rust native patch decoder not available yet (S8-1)"
+              : "rust native patch helper protocol not available yet (S8-2)";
         await expect(run(input, "rust")).rejects.toThrow(message);
         return;
       }
       const observation = await run(input, "rust");
       expect(observation.engine).toBe("rust");
       const expected = (golden!.rustExpected ?? golden!.observation) as typeof observation;
-      const relax = input.kind === "planner" ? relaxPlanner : relaxDecode;
+      const relax = input.kind === "planner" ? relaxPlanner : input.kind === "decoder" ? relaxDecode : relaxHelper;
       expect(relax({ ...observation, engine: "ts" } as never)).toEqual(relax({ ...expected, engine: "ts" } as never));
     });
   });
@@ -121,6 +169,13 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
     expect(sha256(block("effectiveContentPacks: async () => {", "if (!nativePlan) {"))).toBe(
       "715700b839fd0fa9d17762b33a3213d4e3adb9703c7d46133b84b9c500a2d937",
     );
+  });
+
+  it("pins reportNativePatchSkip, whose text the helper messages fixture replicates", () => {
+    const source = readFileSync(repo("src", "ipcMainListeners.ts"), "utf8");
+    const start = source.indexOf("const reportNativePatchSkip = (notice");
+    const block = source.slice(start, source.indexOf("let workshopStagingResult", start)).replace(/\s+/g, " ").trim();
+    expect(sha256(block)).toBe("7c2865ff173f06b28652bfa6395280853bb4702f3367363312c110e8a55c364c");
   });
 
   it("refuses a Rust result that does not carry engine: rust", async () => {
@@ -160,7 +215,7 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
       expect(covered.has(tag), `${tag} is listed as not covered but a fixture covers it`).toBe(false);
     }
     const exported: string[] = [];
-    for (const file of ["planner.ts", "failurePolicy.ts", "messages.ts"]) {
+    for (const file of ["planner.ts", "failurePolicy.ts", "messages.ts", "launch.ts"]) {
       const source = readFileSync(repo("src", "nativePatches", file), "utf8");
       for (const match of source.matchAll(/^export (?:const|class|function|async function) (\w+)/gm))
         exported.push(match[1]);

@@ -1,0 +1,19 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "error": {
+          "class": "Error",
+          "message": "Native patch startup requires native or Flatpak Protontricks for Steam app 1142710."
+        }
+      },
+      "finderCalls": [
+        "protontricks-launch",
+        "flatpak"
+      ],
+      "probeCalls": []
+    }
+  }
+}

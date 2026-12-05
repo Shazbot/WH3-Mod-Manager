@@ -1,0 +1,74 @@
+{
+  "name": "helper-lifecycle-helper-other-run-status-then-own",
+  "description": "an ignored foreign status, then the real sequence",
+  "covers": [
+    "fn:launchNativePatchHelper",
+    "p2.life.10"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-lifecycle",
+  "driver": "helper",
+  "planner": {
+    "runId": "run-parity-0001",
+    "target": {
+      "base64": "cGFyaXR5IHRhcmdldCBleGU="
+    },
+    "packs": [
+      {
+        "id": "a",
+        "fileName": "a.pack",
+        "format": "pack",
+        "entries": [
+          {
+            "name": "whmm_patches/a.wh3patch.json",
+            "data": {
+              "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJwcm90by5hIiwidmVyc2lvbiI6IjEuMC4wIiwibmFtZSI6IlBhcml0eSBwcm90by5hIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMC4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSIsImZpeHVwcy52MSIsIndpbjY0LXVud2luZC52MSIsInN0YXJ0dXAtYWN0aXZhdGlvbi52MSIsInNpZ25hdHVyZXMudjIiXX0sInRhcmdldCI6eyJpZCI6ImdhbWUiLCJmaWxlbmFtZSI6IldhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoic3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7Inplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfQ=="
+            }
+          },
+          {
+            "name": "whmm_patches/b.wh3patch.json",
+            "data": {
+              "base64": "eyJmb3JtYXQiOiJ3aDMtbmF0aXZlLXBhdGNoIiwiZm9ybWF0X3ZlcnNpb24iOjIsInBhY2thZ2UiOnsiaWQiOiJwcm90by5iIiwidmVyc2lvbiI6IjEuMC4wIiwibmFtZSI6IlBhcml0eSBwcm90by5iIn0sInJlcXVpcmVzX2xvYWRlciI6eyJtaW5fdmVyc2lvbiI6IjIuMC4wIiwiY2FwYWJpbGl0aWVzIjpbImJsb2Nrcy52MSIsImZpeHVwcy52MSIsIndpbjY0LXVud2luZC52MSIsInN0YXJ0dXAtYWN0aXZhdGlvbi52MSIsInNpZ25hdHVyZXMudjIiXX0sInRhcmdldCI6eyJpZCI6ImdhbWUiLCJmaWxlbmFtZSI6IldhcmhhbW1lcjMuZXhlIiwibWFjaGluZSI6ImFtZDY0In0sImxpZmVjeWNsZSI6eyJhcHBseSI6InN0YXJ0dXAiLCJiZWZvcmUiOiJnYW1lX2luaXRpYWxpemF0aW9uIiwiY2hhbmdlIjoicmVzdGFydCIsImxpZmV0aW1lIjoicHJvY2VzcyJ9LCJhbGxvY2F0aW9uX3BvbGljeSI6eyJ0eXBlIjoibW9kdWxlX3dpbmRvdyIsIm1vZHVsZSI6ImdhbWUiLCJtaW5fcnZhIjoiYWZ0ZXJfaW1hZ2UiLCJtYXhfcnZhX2V4Y2x1c2l2ZSI6IjB4ODAwMDAwMDAifSwicmVxdWlyZXMiOltdLCJjb25mbGljdHMiOltdLCJjbGFpbXMiOltdLCJibG9ja3MiOlt7ImlkIjoic3RhdGUiLCJzaXplIjozMiwiYWxpZ25tZW50IjoxNiwicHJvdGVjdGlvbiI6InJ3Iiwic291cmNlIjp7Inplcm8iOnRydWV9fV0sInN5bWJvbHMiOnt9LCJndWFyZHMiOltdLCJ3cml0ZXMiOltdLCJmaXh1cHMiOltdLCJydW50aW1lX2Z1bmN0aW9ucyI6W10sInNpZ25hdHVyZXMiOltdfQ=="
+            }
+          }
+        ],
+        "priority": 0
+      }
+    ],
+    "enabled": [
+      "a"
+    ]
+  },
+  "platform": "win32",
+  "attempts": [
+    [
+      {
+        "op": "status",
+        "state": "activated",
+        "runId": "other"
+      },
+      {
+        "op": "status",
+        "state": "activated"
+      },
+      {
+        "op": "waitFor",
+        "file": "release"
+      },
+      {
+        "op": "status",
+        "state": "release_ready"
+      },
+      {
+        "op": "waitFor",
+        "file": "decision"
+      },
+      {
+        "op": "status",
+        "state": "released"
+      }
+    ]
+  ],
+  "timeoutMs": 4000,
+  "timeScale": 20
+}

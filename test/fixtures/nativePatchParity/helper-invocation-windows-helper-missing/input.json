@@ -1,0 +1,15 @@
+{
+  "name": "helper-invocation-windows-helper-missing",
+  "description": "the helper source is missing",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "win32",
+  "helperSource": "missing",
+  "finder": {},
+  "steamId": "1142710"
+}

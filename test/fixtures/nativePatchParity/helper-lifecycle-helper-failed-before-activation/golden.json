@@ -1,0 +1,60 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "started": false,
+        "message": "boom",
+        "cancellationAcknowledged": true,
+        "failedPackageIds": [
+          "proto.a"
+        ],
+        "retryable": true
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "fake-helper",
+          "args": [
+            "--fake"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 0,
+      "skipped": [],
+      "runFolders": {
+        "run-parity-0001": {
+          "removed": false,
+          "files": {
+            "cancel.signal": {
+              "size": 16,
+              "text": "run-parity-0001\n"
+            },
+            "decision.json": {
+              "size": 60,
+              "text": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"decision\":\"cancel\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1338
+            },
+            "status.json": {
+              "size": 122,
+              "text": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"state\":\"failed\",\"message\":\"boom\",\"failedPackageIds\":[\"proto.a\"],\"retryable\":true}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

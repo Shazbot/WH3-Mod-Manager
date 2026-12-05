@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-identical-no-copy",
+  "description": "an identical copy exists: nothing is written and its mtime is unchanged",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "identical",
+  "source": "present"
+}

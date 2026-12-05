@@ -1,0 +1,14 @@
+{
+  "name": "helper-invocation-linux-nothing-found",
+  "description": "neither protontricks-launch nor flatpak",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "linux",
+  "helperSource": "present",
+  "finder": {},
+  "steamId": "1142710"
+}

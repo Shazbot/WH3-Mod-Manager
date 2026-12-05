@@ -1,0 +1,23 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "error": {
+        "class": "Error",
+        "message": "Prepared block proto.a.two changed size"
+      },
+      "runFolderExists": true,
+      "folder": {
+        "payloads/p0_b0.bin": {
+          "size": 4,
+          "sha256": "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a"
+        }
+      },
+      "modes": {
+        "runDirectory": "666",
+        "payloads": "666"
+      }
+    }
+  }
+}

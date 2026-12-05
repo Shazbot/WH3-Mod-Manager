@@ -1,0 +1,11 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "outcome": "error",
+    "error": {
+      "class": "Error",
+      "message": "ENOENT: no such file or directory, open '<TMP>/decode.pack'"
+    }
+  }
+}

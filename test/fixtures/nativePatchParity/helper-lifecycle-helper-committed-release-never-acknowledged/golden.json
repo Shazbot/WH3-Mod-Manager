@@ -1,0 +1,56 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "started": false,
+        "message": "The game release decision was already committed, but the helper did not acknowledge it.",
+        "cancellationAcknowledged": false
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "fake-helper",
+          "args": [
+            "--fake"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 0,
+      "skipped": [],
+      "runFolders": {
+        "run-parity-0001": {
+          "removed": false,
+          "files": {
+            "decision.json": {
+              "size": 61,
+              "text": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"decision\":\"release\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1338
+            },
+            "release.signal": {
+              "size": 16,
+              "text": "run-parity-0001\n"
+            },
+            "status.json": {
+              "size": 64,
+              "text": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"state\":\"release_ready\"}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

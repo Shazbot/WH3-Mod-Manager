@@ -1,0 +1,121 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "files": {
+        "runDirectory": "<TMP>/app\\nativePatchRuns\\run-parity-0001",
+        "statusPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\status.json",
+        "releasePath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\release.signal",
+        "cancelPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\cancel.signal",
+        "decisionPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\decision.json",
+        "planPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\plan.json"
+      },
+      "runFolderExists": true,
+      "folder": {
+        "payloads/p0_b0.bin": {
+          "size": 32,
+          "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+        },
+        "payloads/p0_b1.bin": {
+          "size": 3,
+          "sha256": "9a13c0ca3faecea540ab71268ef29762919edec9a786a2bfc696f53b806efe94"
+        },
+        "payloads/p1_b0.bin": {
+          "size": 32,
+          "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+        },
+        "plan.json": {}
+      },
+      "modes": {
+        "runDirectory": "666",
+        "payloads": "666",
+        "plan": "666"
+      },
+      "planJsonText": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"targetPath\":\"<PLAN>/Warhammer3.exe\",\"targetWorkingDirectory\":\"<TMP>/game\",\"targetArguments\":[\"used_mod_list.txt;\"],\"sessionTimeoutMs\":120000,\"packages\":[{\"id\":\"proto.a\",\"version\":\"1.0.0\",\"allocation_policy\":{\"type\":\"module_window\",\"module\":\"game\",\"min_rva\":\"after_image\",\"max_rva_exclusive\":\"0x80000000\"},\"signatures\":[],\"symbols\":{},\"guards\":[],\"writes\":[],\"fixups\":[],\"runtime_functions\":[],\"blocks\":[{\"id\":\"state\",\"size\":32,\"alignment\":16,\"protection\":\"rw\",\"payload_path\":\"<TMP>/app\\\\nativePatchRuns\\\\run-parity-0001\\\\payloads\\\\p0_b0.bin\",\"sha256\":\"66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925\"},{\"id\":\"code\",\"size\":3,\"alignment\":4,\"protection\":\"r\",\"payload_path\":\"<TMP>/app\\\\nativePatchRuns\\\\run-parity-0001\\\\payloads\\\\p0_b1.bin\",\"sha256\":\"9a13c0ca3faecea540ab71268ef29762919edec9a786a2bfc696f53b806efe94\"}]},{\"id\":\"proto.b\",\"version\":\"1.0.0\",\"allocation_policy\":{\"type\":\"module_window\",\"module\":\"game\",\"min_rva\":\"after_image\",\"max_rva_exclusive\":\"0x80000000\"},\"signatures\":[],\"symbols\":{},\"guards\":[],\"writes\":[],\"fixups\":[],\"runtime_functions\":[],\"blocks\":[{\"id\":\"state\",\"size\":32,\"alignment\":16,\"protection\":\"rw\",\"payload_path\":\"<TMP>/app\\\\nativePatchRuns\\\\run-parity-0001\\\\payloads\\\\p1_b0.bin\",\"sha256\":\"66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925\"}]}]}",
+      "planJsonSha256": "6c5721a643dace71214c20283f664ad64e21fca7d91bf3ee2964759189d2d02d",
+      "planJsonBytes": 1343,
+      "planKeyOrder": [
+        "protocol",
+        "runId",
+        "targetPath",
+        "targetWorkingDirectory",
+        "targetArguments",
+        "sessionTimeoutMs",
+        "packages"
+      ],
+      "plan": {
+        "protocol": 1,
+        "runId": "run-parity-0001",
+        "targetPath": "<PLAN>/Warhammer3.exe",
+        "targetWorkingDirectory": "<TMP>/game",
+        "targetArguments": [
+          "used_mod_list.txt;"
+        ],
+        "sessionTimeoutMs": 120000,
+        "packages": [
+          {
+            "id": "proto.a",
+            "version": "1.0.0",
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "signatures": [],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "payload_path": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\payloads\\p0_b0.bin",
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              },
+              {
+                "id": "code",
+                "size": 3,
+                "alignment": 4,
+                "protection": "r",
+                "payload_path": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\payloads\\p0_b1.bin",
+                "sha256": "9a13c0ca3faecea540ab71268ef29762919edec9a786a2bfc696f53b806efe94"
+              }
+            ]
+          },
+          {
+            "id": "proto.b",
+            "version": "1.0.0",
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "signatures": [],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "payload_path": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\payloads\\p1_b0.bin",
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

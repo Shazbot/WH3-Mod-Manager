@@ -1,0 +1,16 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "error": {
+          "class": "Error",
+          "message": "Native patch startup is supported on Windows and Linux only (received freebsd)."
+        }
+      },
+      "finderCalls": [],
+      "probeCalls": []
+    }
+  }
+}

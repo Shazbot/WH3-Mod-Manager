@@ -1,0 +1,44 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "failed",
+        "message": "Native patch helper is missing: <TMP>/source\\WH3NativePatchHelper.exe",
+        "cancellationAcknowledged": true,
+        "packages": [
+          {
+            "packageId": "proto.a",
+            "packageName": "Parity proto.a",
+            "sourcePackPath": "<PLAN>/a.pack"
+          },
+          {
+            "packageId": "proto.b",
+            "packageName": "Parity proto.b",
+            "sourcePackPath": "<PLAN>/a.pack"
+          }
+        ]
+      },
+      "spawns": [],
+      "attemptCallbacks": 0,
+      "skipped": [],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": true,
+          "files": {
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1341
+            }
+          }
+        }
+      }
+    }
+  }
+}

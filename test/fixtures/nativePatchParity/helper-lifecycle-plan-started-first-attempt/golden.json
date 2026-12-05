@@ -1,0 +1,63 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "started"
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "args": [
+            "--plan",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\plan.json",
+            "--status",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\status.json",
+            "--release",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\release.signal",
+            "--cancel",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\cancel.signal",
+            "--decision",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\decision.json"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 1,
+      "skipped": [],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": true,
+          "files": {
+            "decision.json": {
+              "size": 58,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"decision\":\"release\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1341
+            },
+            "release.signal": {
+              "size": 13,
+              "text": "attempt-0001\n"
+            },
+            "status.json": {
+              "size": 56,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"state\":\"released\"}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

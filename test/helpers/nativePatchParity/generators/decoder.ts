@@ -646,6 +646,13 @@ dec(
   zlibStored(small),
   { expected: 99 },
 );
+dec(
+  "missing-pack-file",
+  [d(13)],
+  "the pack file does not exist: the OS error text is compared as its code and path (ENOENT <path>)",
+  small,
+  { compressed: false, missingFile: true },
+);
 dec("default-bound-text", [d(11)], "undecodable bytes with the default 512 MiB bound in the message", filler(9));
 dec("manifest-bound-text", [d(11)], "undecodable bytes with an 8 MiB bound", filler(9), { max: 8 * 1024 * 1024 });
 

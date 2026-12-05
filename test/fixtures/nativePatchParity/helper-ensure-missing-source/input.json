@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-missing-source",
+  "description": "the source file does not exist",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "none",
+  "source": "missing"
+}

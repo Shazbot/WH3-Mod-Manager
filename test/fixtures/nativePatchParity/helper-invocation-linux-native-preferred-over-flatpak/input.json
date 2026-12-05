@@ -1,0 +1,17 @@
+{
+  "name": "helper-invocation-linux-native-preferred-over-flatpak",
+  "description": "both found: flatpak is never looked up",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "linux",
+  "helperSource": "present",
+  "finder": {
+    "protontricks-launch": "/usr/bin/protontricks-launch",
+    "flatpak": "/usr/bin/flatpak"
+  },
+  "steamId": "1142710"
+}

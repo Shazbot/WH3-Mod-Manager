@@ -204,5 +204,60 @@ export const INDIRECT_FUNCTIONS: Record<string, string> = {
   NativePatchPackageError: "covered through the class, packageIds and packages recorded for every package error",
   skipFailedNativePatches:
     "covered through the retry fixtures (planner retry loop); its direct launch-loop use is step 2",
-  nativePatchUserMessage: "the message table golden is step 2 of S8-0",
 };
+
+// ---- step 2 (helper protocol) ----------------------------------------------------------------------------------------
+Object.assign(REQUIRED_TAGS, {
+  "fn:writeNativePatchLaunchFiles": "writeNativePatchLaunchFiles",
+  "fn:resolveNativePatchLaunchInvocation": "resolveNativePatchLaunchInvocation",
+  "fn:ensureHelperInAppData": "ensureHelperInAppData (through the invocation resolver)",
+  "fn:launchNativePatchHelper": "launchNativePatchHelper",
+  "fn:launchNativePatchPlan": "launchNativePatchPlan",
+  "fn:nativePatchUserMessage": "nativePatchUserMessage",
+  "p2.plan-json": "plan.json exact bytes (keys, order, numbers)",
+  "p2.plan-json-dropped-keys": "undefined targetSha256 keys dropped, signatures default []",
+  "p2.plan-json-hash": "target hash present in plan and package",
+  "p2.plan-json-key-order": "integer-like object keys first",
+  "p2.plan-json-mutations": "lower-cased hashes, normalized RVA, defaulted scope",
+  "p2.plan-json-unicode": "non-ASCII strings and a lone surrogate",
+  "p2.to-helper-path": "toHelperPath win32 identity and the linux Z: form",
+  "p2.block-size-changed": "Prepared block changed size",
+  "p2.run-folder-orphan": "a failed write leaves the run folder (D-NP-ORPHAN)",
+  "p2.run-folder-exists": "EEXIST for an existing run folder",
+  "p2.payload-names": "payload file names and hashes",
+  "p2.invocation": "argv for Windows, protontricks, flatpak and the error texts",
+  "p2.ensure-helper": "ensureHelperInAppData cases",
+  "p2.life.1": "activated, release_ready, released",
+  "p2.life.2": "failure before activation, warn package skipped, second attempt",
+  "p2.life.3": "failed with empty failedPackageIds",
+  "p2.life.4": "retryable false",
+  "p2.life.5": "terminationConfirmed false and failed statuses",
+  "p2.life.6": "timeout before activation, cancel acknowledged",
+  "p2.life.7": "timeout with no cancel answer (child running or exited)",
+  "p2.life.8": "committed release",
+  "p2.life.9": "released during the plain cancel wait (D-NP-CANCEL-RELEASED)",
+  "p2.life.10": "foreign and empty runId statuses",
+  "p2.life.11": "all packages skipped: unpatched",
+  "p2.life.12": "write failure midway (D-NP-ORPHAN)",
+  "p2.life.13": "missing helper with warn and abort packages",
+  "p2.life.cleanup": "the run folder is removed after a start",
+  "p2.life.folder-kept": "the run folder is kept when not acknowledged",
+  "p2.life.linux-exit": "non-windows launcher exit (D-NP-LINUX-EXIT)",
+  "p2.life.cancel-released": "D-NP-CANCEL-RELEASED",
+  "p2.life.spawn-error": "a synchronous spawn failure",
+  "p2.retry.second-attempt": "a retry in a new run folder",
+  "p2.messages": "message tables",
+  "p2.file-modes": "file modes of the run folder and payloads",
+});
+Object.assign(NOT_COVERED, {
+  "p2.file-modes":
+    "file and folder modes (0o700/0o600) are not observable on Windows: the golden records what stat reports there, and the mode bits are not compared",
+});
+Object.assign(INDIRECT_FUNCTIONS, {
+  cleanupNativePatchLaunchFiles:
+    "covered through the run-folder removal of the launchNativePatchPlan fixtures (helper-lifecycle-plan-*)",
+  toWinePath:
+    "covered through the linux platform plan.json and invocation fixtures (win32-host form: Z: + the resolved Windows path)",
+  nativePatchHelperResourcePath:
+    "reads process.resourcesPath (Electron) and the repo tools folder; the resource path is injected by every fixture, the packaged lookup is S8-3",
+});

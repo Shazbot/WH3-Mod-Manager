@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-first-copy",
+  "description": "no copy yet: the file is copied",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "none",
+  "source": "present"
+}

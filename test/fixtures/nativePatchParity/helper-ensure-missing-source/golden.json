@@ -1,0 +1,12 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "error": {
+        "class": "Error",
+        "message": "Native patch helper is missing: <TMP>/source\\WH3NativePatchHelper.exe"
+      }
+    }
+  }
+}

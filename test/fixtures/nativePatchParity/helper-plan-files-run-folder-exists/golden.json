@@ -1,0 +1,17 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "error": {
+        "class": "Error",
+        "message": "EEXIST: file already exists, mkdir '<TMP>/app\\nativePatchRuns\\run-parity-0001'"
+      },
+      "runFolderExists": true,
+      "folder": {},
+      "modes": {
+        "runDirectory": "666"
+      }
+    }
+  }
+}

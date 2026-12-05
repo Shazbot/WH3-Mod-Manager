@@ -1,0 +1,133 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "failed",
+        "message": "cancelled",
+        "cancellationAcknowledged": true,
+        "packages": [
+          {
+            "packageId": "proto.a",
+            "packageName": "Parity proto.a",
+            "sourcePackPath": "<PLAN>/a.pack"
+          }
+        ]
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "args": [
+            "--plan",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\plan.json",
+            "--status",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\status.json",
+            "--release",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\release.signal",
+            "--cancel",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\cancel.signal",
+            "--decision",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\decision.json"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        },
+        {
+          "index": 1,
+          "command": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "args": [
+            "--plan",
+            "<TMP>/app\\nativePatchRuns\\attempt-0002\\plan.json",
+            "--status",
+            "<TMP>/app\\nativePatchRuns\\attempt-0002\\status.json",
+            "--release",
+            "<TMP>/app\\nativePatchRuns\\attempt-0002\\release.signal",
+            "--cancel",
+            "<TMP>/app\\nativePatchRuns\\attempt-0002\\cancel.signal",
+            "--decision",
+            "<TMP>/app\\nativePatchRuns\\attempt-0002\\decision.json"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 2,
+      "skipped": [
+        {
+          "packageId": "proto.s",
+          "packageName": "Parity proto.s",
+          "sourcePackPath": "<PLAN>/a.pack",
+          "policy": "silent",
+          "message": "cancelled"
+        },
+        {
+          "packageId": "proto.w",
+          "packageName": "Parity proto.w",
+          "sourcePackPath": "<PLAN>/a.pack",
+          "policy": "warn",
+          "message": "cancelled"
+        }
+      ],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": true,
+          "files": {
+            "cancel.signal": {
+              "size": 13,
+              "text": "attempt-0001\n"
+            },
+            "decision.json": {
+              "size": 57,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"decision\":\"cancel\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "payloads/p1_b0.bin": {
+              "size": 32
+            },
+            "payloads/p2_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 1863
+            },
+            "status.json": {
+              "size": 126,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"state\":\"failed\",\"message\":\"cancelled\",\"failedPackageIds\":[],\"terminationConfirmed\":true}"
+            }
+          }
+        },
+        "attempt-0002": {
+          "removed": true,
+          "files": {
+            "cancel.signal": {
+              "size": 13,
+              "text": "attempt-0002\n"
+            },
+            "decision.json": {
+              "size": 57,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0002\",\"decision\":\"cancel\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 819
+            },
+            "status.json": {
+              "size": 126,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0002\",\"state\":\"failed\",\"message\":\"cancelled\",\"failedPackageIds\":[],\"terminationConfirmed\":true}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

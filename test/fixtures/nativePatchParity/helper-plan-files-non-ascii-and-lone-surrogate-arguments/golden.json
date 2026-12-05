@@ -1,0 +1,82 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "files": {
+        "runDirectory": "<TMP>/app\\nativePatchRuns\\run-parity-0001",
+        "statusPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\status.json",
+        "releasePath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\release.signal",
+        "cancelPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\cancel.signal",
+        "decisionPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\decision.json",
+        "planPath": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\plan.json"
+      },
+      "runFolderExists": true,
+      "folder": {
+        "payloads/p0_b0.bin": {
+          "size": 32,
+          "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+        },
+        "plan.json": {}
+      },
+      "modes": {
+        "runDirectory": "666",
+        "payloads": "666",
+        "plan": "666"
+      },
+      "planJsonText": "{\"protocol\":1,\"runId\":\"run-parity-0001\",\"targetPath\":\"<PLAN>/Warhammer3.exe\",\"targetWorkingDirectory\":\"K:\\\\Games\\\\Wärhammer III\",\"targetArguments\":[\"Ünïcode 日本語 😀.txt\",\"lone\\ud800surrogate\",\"quote\\\"back\\\\slash\",\"\"],\"sessionTimeoutMs\":120000,\"packages\":[{\"id\":\"proto.a\",\"version\":\"1.0.0\",\"allocation_policy\":{\"type\":\"module_window\",\"module\":\"game\",\"min_rva\":\"after_image\",\"max_rva_exclusive\":\"0x80000000\"},\"signatures\":[],\"symbols\":{},\"guards\":[],\"writes\":[],\"fixups\":[],\"runtime_functions\":[],\"blocks\":[{\"id\":\"state\",\"size\":32,\"alignment\":16,\"protection\":\"rw\",\"payload_path\":\"<TMP>/app\\\\nativePatchRuns\\\\run-parity-0001\\\\payloads\\\\p0_b0.bin\",\"sha256\":\"66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925\"}]}]}",
+      "planJsonSha256": "57e61038983f8ea434b65d897c3201f8a4909b17e3858c0c4bcd9139da4a73e1",
+      "planJsonBytes": 734,
+      "planKeyOrder": [
+        "protocol",
+        "runId",
+        "targetPath",
+        "targetWorkingDirectory",
+        "targetArguments",
+        "sessionTimeoutMs",
+        "packages"
+      ],
+      "plan": {
+        "protocol": 1,
+        "runId": "run-parity-0001",
+        "targetPath": "<PLAN>/Warhammer3.exe",
+        "targetWorkingDirectory": "K:\\Games\\Wärhammer III",
+        "targetArguments": [
+          "Ünïcode 日本語 😀.txt",
+          "lone\ud800surrogate",
+          "quote\"back\\slash",
+          ""
+        ],
+        "sessionTimeoutMs": 120000,
+        "packages": [
+          {
+            "id": "proto.a",
+            "version": "1.0.0",
+            "allocation_policy": {
+              "type": "module_window",
+              "module": "game",
+              "min_rva": "after_image",
+              "max_rva_exclusive": "0x80000000"
+            },
+            "signatures": [],
+            "symbols": {},
+            "guards": [],
+            "writes": [],
+            "fixups": [],
+            "runtime_functions": [],
+            "blocks": [
+              {
+                "id": "state",
+                "size": 32,
+                "alignment": 16,
+                "protection": "rw",
+                "payload_path": "<TMP>/app\\nativePatchRuns\\run-parity-0001\\payloads\\p0_b0.bin",
+                "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

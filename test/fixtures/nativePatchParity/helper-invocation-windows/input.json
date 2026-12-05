@@ -1,0 +1,14 @@
+{
+  "name": "helper-invocation-windows",
+  "description": "Windows: the copied helper with five path arguments",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "win32",
+  "helperSource": "present",
+  "finder": {},
+  "steamId": "1142710"
+}

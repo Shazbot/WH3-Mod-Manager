@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-different-overwritten",
+  "description": "a different copy is overwritten",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "different",
+  "source": "present"
+}

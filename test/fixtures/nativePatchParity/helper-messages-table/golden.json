@@ -1,0 +1,68 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "userMessages": [
+        "A mod: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Alpha”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Alpha”, “Beta”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Alpha”, “Beta”, “Gamma”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Alpha”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Padded”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“file.pack”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“linux.pack”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Named”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "“Only A Name”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "A mod: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "““Quoted” ‘x’”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+        "A mod: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Alpha”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Alpha”, “Beta”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Alpha”, “Beta”, “Gamma”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Alpha”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Padded”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“file.pack”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“linux.pack”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Named”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "“Only A Name”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "A mod: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "““Quoted” ‘x’”: a game patch couldn't be applied. The game wasn't started. Update or disable the mod and try again.",
+        "A mod: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Alpha”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Alpha”, “Beta”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Alpha”, “Beta”, “Gamma”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Alpha”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Padded”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“file.pack”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“linux.pack”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Named”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "“Only A Name”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "A mod: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again.",
+        "““Quoted” ‘x’”: game patching couldn't finish. Close the game if it is running, then update or disable the mod and try again."
+      ],
+      "skipNotices": [
+        {
+          "text": "Native patch 'pkg.a' from 'Alpha' was skipped: it broke",
+          "userMessage": "“Alpha”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+          "channel": "reportGameLaunchError"
+        },
+        {
+          "text": "Native patch 'pkg.b' from 'C:\\b.pack' was skipped: no mod name",
+          "userMessage": "“b.pack”: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+          "channel": "reportGameLaunchError"
+        },
+        {
+          "text": "Native patch 'pkg.c' from 'unknown mod' was skipped: nothing known",
+          "userMessage": null,
+          "channel": "console.log"
+        },
+        {
+          "text": "Native patch 'pkg.d' from 'unknown mod' was skipped: ",
+          "userMessage": "A mod: a game patch couldn't be applied. Continuing without this patch. Try updating the mod.",
+          "channel": "reportGameLaunchError"
+        }
+      ]
+    }
+  }
+}

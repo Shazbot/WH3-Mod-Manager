@@ -1,0 +1,398 @@
+{
+  "name": "helper-messages-table",
+  "description": "nativePatchUserMessage for every outcome with 0, 1, 2 and 3 names, trimmed and basename fallbacks, duplicates and curly quotes; reportNativePatchSkip texts",
+  "covers": [
+    "fn:nativePatchUserMessage",
+    "p2.messages"
+  ],
+  "kind": "helper-messages",
+  "userMessages": [
+    {
+      "outcome": "skipped",
+      "packages": []
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        },
+        {
+          "packageId": "c",
+          "sourceModName": "Gamma"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "  Padded  "
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "   ",
+          "sourcePackPath": "C:\\mods\\folder\\file.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "/home/user/mods/linux.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "trailing\\",
+          "packageName": " Named "
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "packageName": " Only A Name "
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a"
+        }
+      ]
+    },
+    {
+      "outcome": "skipped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "“Quoted” ‘x’"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": []
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        },
+        {
+          "packageId": "c",
+          "sourceModName": "Gamma"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "  Padded  "
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "   ",
+          "sourcePackPath": "C:\\mods\\folder\\file.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "/home/user/mods/linux.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "trailing\\",
+          "packageName": " Named "
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "packageName": " Only A Name "
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a"
+        }
+      ]
+    },
+    {
+      "outcome": "stopped",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "“Quoted” ‘x’"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": []
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Beta"
+        },
+        {
+          "packageId": "c",
+          "sourceModName": "Gamma"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "Alpha"
+        },
+        {
+          "packageId": "b",
+          "sourceModName": "Alpha"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "  Padded  "
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "   ",
+          "sourcePackPath": "C:\\mods\\folder\\file.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "/home/user/mods/linux.pack"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourcePackPath": "trailing\\",
+          "packageName": " Named "
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "packageName": " Only A Name "
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a"
+        }
+      ]
+    },
+    {
+      "outcome": "unknown",
+      "packages": [
+        {
+          "packageId": "a",
+          "sourceModName": "“Quoted” ‘x’"
+        }
+      ]
+    }
+  ],
+  "skipNotices": [
+    {
+      "packageId": "pkg.a",
+      "sourceModName": "Alpha",
+      "sourcePackPath": "C:\\a.pack",
+      "policy": "warn",
+      "message": "it broke"
+    },
+    {
+      "packageId": "pkg.b",
+      "sourcePackPath": "C:\\b.pack",
+      "policy": "warn",
+      "message": "no mod name"
+    },
+    {
+      "packageId": "pkg.c",
+      "policy": "silent",
+      "message": "nothing known"
+    },
+    {
+      "packageId": "pkg.d",
+      "sourceModName": "",
+      "sourcePackPath": "",
+      "policy": "warn",
+      "message": ""
+    }
+  ]
+}

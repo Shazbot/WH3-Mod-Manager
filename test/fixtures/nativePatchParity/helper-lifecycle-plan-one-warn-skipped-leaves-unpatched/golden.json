@@ -1,0 +1,68 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "kind": "unpatched"
+      },
+      "spawns": [
+        {
+          "index": 0,
+          "command": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "args": [
+            "--plan",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\plan.json",
+            "--status",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\status.json",
+            "--release",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\release.signal",
+            "--cancel",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\cancel.signal",
+            "--decision",
+            "<TMP>/app\\nativePatchRuns\\attempt-0001\\decision.json"
+          ],
+          "cwd": "<TMP>/game",
+          "detached": true,
+          "stdio": "ignore",
+          "windowsHide": true
+        }
+      ],
+      "attemptCallbacks": 1,
+      "skipped": [
+        {
+          "packageId": "proto.w",
+          "packageName": "Parity proto.w",
+          "sourcePackPath": "<PLAN>/a.pack",
+          "policy": "warn",
+          "message": "w failed"
+        }
+      ],
+      "runFolders": {
+        "attempt-0001": {
+          "removed": true,
+          "files": {
+            "cancel.signal": {
+              "size": 13,
+              "text": "attempt-0001\n"
+            },
+            "decision.json": {
+              "size": 57,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"decision\":\"cancel\"}"
+            },
+            "payloads/p0_b0.bin": {
+              "size": 32
+            },
+            "plan.json": {
+              "size": 819
+            },
+            "status.json": {
+              "size": 106,
+              "text": "{\"protocol\":1,\"runId\":\"attempt-0001\",\"state\":\"failed\",\"message\":\"w failed\",\"failedPackageIds\":[\"proto.w\"]}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "helper-invocation-linux-helper-missing-before-finder",
+  "description": "the helper copy happens before the finder runs",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "linux",
+  "helperSource": "missing",
+  "finder": {
+    "protontricks-launch": "/usr/bin/protontricks-launch"
+  },
+  "steamId": "1142710"
+}

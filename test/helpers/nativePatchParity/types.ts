@@ -84,7 +84,119 @@ export interface DecodeInput extends ParityFixtureBase {
   shortRead?: boolean;
 }
 
-export type ParityInput = PlannerInput | DecodeInput;
+/** One step of the scripted fake helper (a Node process that stands in for WH3NativePatchHelper.exe). */
+export type HelperStep =
+  | {
+      op: "status";
+      state: "starting" | "prepared" | "activated" | "release_ready" | "released" | "failed";
+      message?: string;
+      failedPackageIds?: string[];
+      terminationConfirmed?: boolean;
+      retryable?: boolean;
+      /** Whose runId the status carries: this run's (default), another run's, or an empty one (the helper's early failure). */
+      runId?: "own" | "other" | "empty";
+    }
+  | { op: "waitFor"; file: "release" | "cancel" | "decision"; maxMs?: number }
+  | { op: "sleep"; ms: number }
+  | { op: "exit"; code: number }
+  /** Stay alive (until the harness kills it or a safety timeout ends it). */
+  | { op: "hang" };
+
+export interface HelperPlanSpec {
+  runId: string;
+  target?: Bytes;
+  packs: PackSpec[];
+  enabled: string[];
+  effective?: Array<{ pack: string; priority: number }>;
+}
+
+/** `plan.json`, the payload files and the run folder from `writeNativePatchLaunchFiles`. */
+export interface HelperPlanFilesInput extends ParityFixtureBase {
+  kind: "helper-plan-files";
+  planner: HelperPlanSpec;
+  platform: "win32" | "linux";
+  gameArguments: string[];
+  gameWorkingDirectory: string;
+  /** Make a prepared block's bytes differ from its size (index of package and block). */
+  corruptBlock?: { package: number; block: number };
+  /** Create the run folder first (EEXIST). */
+  preexistingRunFolder?: boolean;
+  /** Names of payload files to create first in the payload folder (wx collisions): not used for plan.json. */
+  preexistingPayload?: string;
+}
+
+/** `resolveNativePatchLaunchInvocation` for a platform with injected finder and flatpak probe. */
+export interface HelperInvocationInput extends ParityFixtureBase {
+  kind: "helper-invocation";
+  platform: string;
+  /** The helper source file that exists (bytes) or is missing. */
+  helperSource: "present" | "missing";
+  /** What the PATH finder returns for each command (`null`: not found). */
+  finder: Record<string, string | null>;
+  /** The `flatpak info` probe: succeeds or throws. */
+  flatpakProbe?: "ok" | "throws";
+  steamId: string;
+}
+
+export interface HelperEnsureInput extends ParityFixtureBase {
+  kind: "helper-ensure";
+  /** State of the app-data copy before the call. */
+  existing: "none" | "identical" | "different" | "directory";
+  source: "present" | "missing" | "directory";
+}
+
+export interface HelperLifecycleInput extends ParityFixtureBase {
+  kind: "helper-lifecycle";
+  driver: "plan" | "helper";
+  planner: HelperPlanSpec;
+  /** Plan driver: platform of the launch (linux makes the launcher protontricks and ignores helper exits). */
+  platform: "win32" | "linux";
+  /** One script per spawned helper (the last one repeats). */
+  attempts: HelperStep[][];
+  /** Helper driver only: activation timeout in virtual milliseconds. */
+  timeoutMs?: number;
+  /** Plan driver: the helper resource does not exist (ensureHelperInAppData fails). */
+  helperMissing?: boolean;
+  corruptBlock?: { package: number; block: number };
+  /** Virtual-time factor (real time runs this many times faster for the launch code). */
+  timeScale: number;
+  /** Helper driver: the spawn call itself throws synchronously. */
+  spawnThrows?: boolean;
+  /** Helper driver: report the launcher as this kind. */
+  launcher?: "windows" | "protontricks";
+}
+
+export interface MessagesInput extends ParityFixtureBase {
+  kind: "helper-messages";
+  /** nativePatchUserMessage cases and reportNativePatchSkip cases. */
+  userMessages: Array<{
+    outcome: "skipped" | "stopped" | "unknown";
+    packages: Array<{ packageId: string; packageName?: string; sourcePackPath?: string; sourceModName?: string }>;
+  }>;
+  skipNotices: Array<{
+    packageId: string;
+    packageName?: string;
+    sourcePackPath?: string;
+    sourceModName?: string;
+    policy: "warn" | "silent";
+    message: string;
+  }>;
+}
+
+export type HelperInput =
+  | HelperPlanFilesInput
+  | HelperInvocationInput
+  | HelperEnsureInput
+  | HelperLifecycleInput
+  | MessagesInput;
+
+export type ParityInput = PlannerInput | DecodeInput | HelperInput;
+
+export interface HelperObservation {
+  engine: "ts" | "rust";
+  /** Everything recorded for the scenario; paths and run ids normalized. */
+  result: unknown;
+}
 
 export interface ParityNotice {
   packageId: string;
@@ -157,6 +269,9 @@ export type EngineName = "ts" | "rust";
 
 /** The command functions the Rust planner is reached through (injectable, like the flows harness). */
 export interface RustNativePatchCommands {
+  native_patches_helper_protocol?: (
+    request: Record<string, unknown>,
+  ) => Promise<{ engine?: string } & Record<string, unknown>>;
   native_patches_plan: (request: Record<string, unknown>) => Promise<{ engine?: string } & Record<string, unknown>>;
   native_patches_decode: (request: Record<string, unknown>) => Promise<{ engine?: string } & Record<string, unknown>>;
 }

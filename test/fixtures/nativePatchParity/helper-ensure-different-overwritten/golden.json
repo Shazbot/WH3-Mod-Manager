@@ -1,0 +1,12 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "helperPath": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+      "copySha256": "acb80490a83e4d823948b9b53eac1d2aa4534eaf152d1993e1ff1470f83adfab",
+      "mtimeUnchanged": false,
+      "expectedSourceSha256": "acb80490a83e4d823948b9b53eac1d2aa4534eaf152d1993e1ff1470f83adfab"
+    }
+  }
+}

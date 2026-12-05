@@ -1,0 +1,51 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "result": {
+        "command": "/usr/bin/flatpak",
+        "args": [
+          "run",
+          "--filesystem=<TMP>/app\\nativePatchHelper:rw",
+          "--filesystem=<TMP>/app\\nativePatchRuns\\run-x:rw",
+          "--command=protontricks-launch",
+          "com.github.Matoking.protontricks",
+          "--cwd-app",
+          "--appid",
+          "1142710",
+          "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+          "--plan",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\plan.json",
+          "--status",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\status.json",
+          "--release",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\release.signal",
+          "--cancel",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\cancel.signal",
+          "--decision",
+          "Z:<TMP>/app\\nativePatchRuns\\run-x\\decision.json"
+        ],
+        "helperPath": "<TMP>/app\\nativePatchHelper\\WH3NativePatchHelper.exe",
+        "launcher": "flatpak-protontricks"
+      },
+      "finderCalls": [
+        "protontricks-launch",
+        "flatpak"
+      ],
+      "probeCalls": [
+        {
+          "file": "/usr/bin/flatpak",
+          "args": [
+            "info",
+            "com.github.Matoking.protontricks"
+          ],
+          "options": {
+            "stdio": "ignore",
+            "timeout": 3000
+          }
+        }
+      ]
+    }
+  }
+}

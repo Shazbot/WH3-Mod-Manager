@@ -1,0 +1,12 @@
+{
+  "name": "helper-ensure-existing-copy-is-directory",
+  "description": "the copy path is a directory: the hash read fails with an OS error",
+  "covers": [
+    "fn:ensureHelperInAppData",
+    "p2.ensure-helper"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-ensure",
+  "existing": "directory",
+  "source": "present"
+}

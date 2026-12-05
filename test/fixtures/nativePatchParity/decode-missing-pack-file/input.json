@@ -1,0 +1,19 @@
+{
+  "kind": "decoder",
+  "name": "decode-missing-pack-file",
+  "description": "the pack file does not exist: the OS error text is compared as its code and path (ENOENT <path>)",
+  "covers": [
+    "fn:readNativePatchPackEntry",
+    "s2.diff-13"
+  ],
+  "file": {
+    "base64": "aGVsbG8gZGVjb2Rlcg=="
+  },
+  "entry": {
+    "name": "whmm_patches/payload.wh3patch.json",
+    "file_size": 13,
+    "start_pos": 0,
+    "is_compressed": false
+  },
+  "missingFile": true
+}

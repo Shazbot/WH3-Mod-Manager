@@ -6,6 +6,7 @@ import { NativePatchPackageError } from "../../../src/nativePatches/failurePolic
 import {
   buildNativePatchLaunchPlan,
   readNativePatchPackEntry,
+  type NativePatchLaunchPlan,
   type NativePatchPack,
 } from "../../../src/nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "../../../src/nativePatches/flowTemplate";
@@ -48,6 +49,8 @@ export const defaultRustNativePatchCommands: RustNativePatchCommands = {
 
 export interface RunOptions {
   rustCommands?: RustNativePatchCommands;
+  /** TS planner only: receives the raw plan (before normalization) and the temp root spellings, before the folder is removed. */
+  capture?: (raw: { plan: NativePatchLaunchPlan | undefined; rootVariants: string[] }) => void;
 }
 
 /**
@@ -242,6 +245,7 @@ export const runNativePatchPlanner = async (
           }
         },
       });
+      options.capture?.({ plan, rootVariants: folder.variants });
       const packsRead = watch.opened.map((opened) => normalize.text(opened));
       if (!plan)
         return { engine: "ts", outcome: "undefined", skipped, packsRead, effectiveContentCalls: effectiveCalls };

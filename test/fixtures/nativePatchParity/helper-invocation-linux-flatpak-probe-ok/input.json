@@ -1,0 +1,17 @@
+{
+  "name": "helper-invocation-linux-flatpak-probe-ok",
+  "description": "flatpak with the protontricks app installed (the probe succeeds)",
+  "covers": [
+    "fn:resolveNativePatchLaunchInvocation",
+    "p2.invocation"
+  ],
+  "windowsOnly": true,
+  "kind": "helper-invocation",
+  "platform": "linux",
+  "helperSource": "present",
+  "finder": {
+    "flatpak": "/usr/bin/flatpak"
+  },
+  "steamId": "1142710",
+  "flatpakProbe": "ok"
+}

@@ -1,0 +1,13 @@
+{
+  "engine": "ts",
+  "observation": {
+    "engine": "ts",
+    "result": {
+      "error": {
+        "class": "Error",
+        "message": "EISDIR: illegal operation on a directory, read"
+      },
+      "expectedSourceSha256": "acb80490a83e4d823948b9b53eac1d2aa4534eaf152d1993e1ff1470f83adfab"
+    }
+  }
+}
