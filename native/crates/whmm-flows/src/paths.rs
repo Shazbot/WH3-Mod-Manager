@@ -40,6 +40,24 @@ pub fn join(left: &str, right: &str) -> String {
     normalize(&joined)
 }
 
+/// `path.resolve(path)`: absolute, normalised, no trailing separator (a relative path is taken from the working folder).
+pub fn resolve(path: &str) -> String {
+    let normalized = normalize(path);
+    let absolute = split_root(&normalized).0.ends_with(SEP);
+    let full = if absolute {
+        normalized
+    } else {
+        let cwd = std::env::current_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default();
+        join(&cwd, &normalized)
+    };
+    let root_len = split_root(&full).0.len();
+    if full.len() > root_len && full.ends_with(SEP) {
+        full[..full.len() - 1].to_string()
+    } else {
+        full
+    }
+}
+
 fn normalize(path: &str) -> String {
     let unified: String = path.chars().map(|ch| if is_sep(ch) { SEP } else { ch }).collect();
     // The root: `\\server\share\`, `C:\`, `C:` or `\` (win32); `/` (posix).

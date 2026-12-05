@@ -3,7 +3,7 @@ import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
-import { flowsNative } from "../../../src/utility/flowsNative";
+import { flowsNative, modLoadOrderPaths } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
@@ -158,6 +158,11 @@ export const runFlowEngine = async (
           moddersPrefix: input.environment.moddersPrefix ?? "",
         },
         schemas: input.environment.schemas,
+        modLoadOrder: modLoadOrderPaths(
+          modsOf(
+            input.environment.enabledMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])],
+          ),
+        ),
         ...(defaultTableVersions ? { defaultTableVersions } : {}),
         deterministic: determinism,
         utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),

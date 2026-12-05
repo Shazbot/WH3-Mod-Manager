@@ -77,15 +77,15 @@ fn flow_output_pack_base_name(flow_execution_id: &str) -> String {
     format!("dbflow_{}", flow_execution_id.replace(['-', ':'], ""))
 }
 
-fn save_result(saved_to: &str, message: String, replaced: bool) -> Json {
+fn save_result(saved_to: &str, message: String, replaced: Option<&[String]>) -> Json {
     let mut pairs = vec![
         ("type", Json::Str("SaveResult".into())),
         ("savedTo", Json::Str(saved_to.to_string())),
         ("format", Json::Str("pack".into())),
         ("message", Json::Str(message)),
     ];
-    if replaced {
-        pairs.push(("replacedPackPaths", Json::Arr(Vec::new())));
+    if let Some(paths) = replaced {
+        pairs.push(("replacedPackPaths", Json::Arr(paths.iter().map(|path| Json::Str(path.clone())).collect())));
     }
     obj_of(pairs)
 }
@@ -272,7 +272,7 @@ fn save_changed(
     let files = merge_output_pack_files(ctx, &pack_path, to_save)?;
     write_pack(ctx, &pack_path, &files, save_as_movie)?;
     ask_to_open(ctx, &pack_path, open_in_viewer, open_in_windows);
-    Ok(NodeResult::ok(Some(FlowData::Json(save_result(&pack_path, format!("Successfully saved to {pack_path}"), false)))))
+    Ok(NodeResult::ok(Some(FlowData::Json(save_result(&pack_path, format!("Successfully saved to {pack_path}"), None)))))
 }
 
 /// The TableSelection branch of `executeSaveChangesNode`.
@@ -294,8 +294,8 @@ fn save_tables(
         .map(|table| SinkTableEntry {
             name: Some(table.name.clone()),
             file_name: Some(table.file_name.clone()),
-            output_file_name: None,
-            raw: false,
+            output_file_name: table.output.as_ref().and_then(|output| output.file_name.clone()),
+            raw: table.output.as_ref().is_some_and(|output| output.file_name.as_ref().is_some_and(|name| !name.is_empty())) && table.table.raw.is_some(),
             source_pack: Some(table.source_path.clone()).filter(|path| !path.is_empty()),
             packed_file_name: Some(table.table.name.clone()),
         })
@@ -308,8 +308,26 @@ fn save_tables(
         table_name: String,
         table: Arc<PackedTable>,
     }
-    let mut pending: Vec<Pending> = Vec::new();
+    enum Item {
+        /// A raw payload whose path the game cares about, written verbatim.
+        Raw(String, Arc<Vec<u8>>),
+        Table(Pending),
+    }
+    let mut pending: Vec<Item> = Vec::new();
+    // `replacedPackPaths`: a Set, in the order the entries reach the output.
+    let mut replaced: Vec<String> = Vec::new();
     for table in &input.tables {
+        if let (Some(output), Some(raw)) = (&table.output, &table.table.raw) {
+            if let Some(name) = output.file_name.as_ref().filter(|name| !name.is_empty()) {
+                pending.push(Item::Raw(name.clone(), Arc::clone(raw)));
+                if let Some(path) = output.replaces_source_pack_path.as_ref().filter(|path| !path.is_empty()) {
+                    if !replaced.contains(path) {
+                        replaced.push(path.clone());
+                    }
+                }
+                continue;
+            }
+        }
         if table.table.read_only || table.table.parse_error.is_some() {
             let from = if table.source_path.is_empty() { String::new() } else { format!(" from {}", table.source_path) };
             let reason = table.table.parse_error.clone().filter(|text| !text.is_empty()).unwrap_or_else(|| "table is read-only".to_string());
@@ -318,7 +336,7 @@ fn save_tables(
         if !table.table.has_schema_rows() {
             continue;
         }
-        pending.push(Pending { table_name: table.name.clone(), table: Arc::clone(&table.table) });
+        pending.push(Item::Table(Pending { table_name: table.name.clone(), table: Arc::clone(&table.table) }));
     }
 
     // Empty output is a valid outcome for guarded edits.
@@ -326,10 +344,27 @@ fn save_tables(
         if let Err(refused) = call.scope.assert_empty_save_is_not_partial("Save Changes") {
             return Ok(refusal(refused.message));
         }
-        return Ok(NodeResult::ok(Some(FlowData::Json(save_result("", "No changes to save".to_string(), true)))));
+        return Ok(NodeResult::ok(Some(FlowData::Json(save_result("", "No changes to save".to_string(), Some(&[]))))));
     }
 
-    let pack_base_name = if !pack_name.is_empty() {
+    // A replacement keeps the original's file name: the launcher drops the original path and loads this output in its
+    // place, so a configured name would make it a differently named mod. Several different names fall back to the rest.
+    let mut replacement_names: Vec<(String, String)> = Vec::new();
+    for path in &replaced {
+        let file_name = path.rsplit(['\\', '/']).next().unwrap_or(path.as_str());
+        let base = if file_name.len() >= 5 && file_name[file_name.len() - 5..].eq_ignore_ascii_case(".pack") { &file_name[..file_name.len() - 5] } else { file_name };
+        if base.is_empty() {
+            continue;
+        }
+        let key = whmm_core::js::lower(base);
+        match replacement_names.iter_mut().find(|(existing, _)| *existing == key) {
+            Some(slot) => slot.1 = base.to_string(),
+            None => replacement_names.push((key, base.to_string())),
+        }
+    }
+    let pack_base_name = if replacement_names.len() == 1 {
+        replacement_names[0].1.clone()
+    } else if !pack_name.is_empty() {
         pack_name.to_string()
     } else if !flow_execution_id.is_empty() {
         format!("node_graph_output_{flow_execution_id}")
@@ -338,18 +373,29 @@ fn save_tables(
         format!("node_graph_output_{year:04}-{month:02}-{day:02}_{hour:02}-{minute:02}-{second:02}")
     };
 
-    // `db\<table>\<pack>_<suffix>`: one `Math.random()` per file, in order.
+    // `db\<table>\<pack>_<suffix>`: one `Math.random()` per generated name, in order (a raw payload is named already).
     let mut to_save: Vec<OutFile> = Vec::new();
     for item in pending {
-        let suffix = random_suffix(ctx.determinism.rng.next_f64());
-        let table_name = if item.table_name.is_empty() { "unknown_table" } else { item.table_name.strip_prefix("db\\").unwrap_or(&item.table_name) };
-        let field_count = item.table.table_schema.as_ref().map_or(0, |schema| schema.parsed.fields.len());
-        let version = item.table.version;
-        to_save.push(OutFile::Table { name: format!("db\\{table_name}\\{pack_base_name}_{suffix}"), table: item.table, version, field_count });
+        match item {
+            Item::Raw(name, bytes) => to_save.push(OutFile::Raw { name, bytes }),
+            Item::Table(item) => {
+                let suffix = random_suffix(ctx.determinism.rng.next_f64());
+                let table_name = if item.table_name.is_empty() { "unknown_table" } else { item.table_name.strip_prefix("db\\").unwrap_or(&item.table_name) };
+                let field_count = item.table.table_schema.as_ref().map_or(0, |schema| schema.parsed.fields.len());
+                let version = item.table.version;
+                to_save.push(OutFile::Table { name: format!("db\\{table_name}\\{pack_base_name}_{suffix}"), table: item.table, version, field_count });
+            }
+        }
     }
 
     let output_dir = join(&ctx.env.game_path, if flow_execution_id.is_empty() { "data" } else { "whmm_flows" });
     let pack_file_path = join(&output_dir, &format!("{pack_base_name}.pack"));
+    let comparable = |path: &str| crate::paths::resolve(path).replace('/', "\\").to_lowercase();
+    if replaced.iter().any(|source| comparable(source) == comparable(&pack_file_path)) {
+        return Ok(NodeResult::failure(format!(
+            "Cannot write the replacement to {pack_file_path} because that would overwrite its source pack. Run the flow when starting the game or move the original pack out of data first."
+        )));
+    }
     ensure_dir(&output_dir)?;
 
     let attempt = (|| -> Result<usize, String> {
@@ -360,9 +406,25 @@ fn save_tables(
     match attempt {
         Ok(count) => {
             ask_to_open(ctx, &pack_file_path, open_in_viewer, open_in_windows);
-            Ok(NodeResult::ok(Some(FlowData::Json(save_result(&pack_file_path, format!("Successfully saved {count} table(s) to {pack_file_path}"), true)))))
+            let mut message = format!("Successfully saved {count} table(s) to {pack_file_path}");
+            if !replaced.is_empty() {
+                // At game start the mod list drops these automatically; a manual run has no mod list, so say it.
+                let names: Vec<&str> = replaced.iter().map(|path| crate::paths::basename(path)).collect();
+                message.push_str(&format!(". Replaces {}", names.join(", ")));
+                if flow_execution_id.is_empty() {
+                    message.push_str(" - disable the original when loading this pack manually");
+                }
+            }
+            Ok(NodeResult::ok(Some(FlowData::Json(save_result(&pack_file_path, message, Some(&replaced))))))
         }
-        Err(message) => Ok(NodeResult::failure(format!("Failed to save pack file: {message}"))),
+        Err(message) => {
+            let mut failure = NodeResult::failure(format!("Failed to save pack file: {message}"));
+            // The merge and the in-place write may already have left a truncated file under the original's name.
+            if !replaced.is_empty() {
+                failure.failed_replacement_save = Some(crate::model::FailedReplacementSave { output_path: pack_file_path, replaced_pack_paths: replaced });
+            }
+            Ok(failure)
+        }
     }
 }
 
@@ -549,6 +611,7 @@ mod tests {
             source_name: "m.pack".into(),
             source_path: "M\\m.pack".into(),
             adjusted: None,
+            output: None,
             table: Arc::new(PackedTable {
                 name: "db\\units_tables\\data__".into(),
                 file_size: 1,
@@ -564,6 +627,7 @@ mod tests {
                 tail: Vec::new(),
             hand_built: false,
                 payload: None,
+                raw: None,
             }),
         })
     }
@@ -577,6 +641,7 @@ mod tests {
             app_data: AppData { current_game: "wh3".into(), enabled_mods: vec![], all_mods: vec![], all_vanilla_pack_names: vec![], modders_prefix: String::new() },
             schemas: Json::Null,
             default_table_versions: Json::Null,
+            mod_load_order: Vec::new(),
             vanilla_db_cache_path: None,
             vanilla_pack_index_path: None,
         });
@@ -629,7 +694,7 @@ mod tests {
                 let mut table = entry.table.with_rows(entry.table.rows.clone());
                 table.read_only = true;
                 table.parse_error = Some("cut off".into());
-                Arc::new(TableEntry { table: Arc::new(table), name: entry.name.clone(), file_name: entry.file_name.clone(), source_name: "m.pack".into(), source_path: "M\\m.pack".into(), adjusted: None })
+                Arc::new(TableEntry { table: Arc::new(table), name: entry.name.clone(), file_name: entry.file_name.clone(), source_name: "m.pack".into(), source_path: "M\\m.pack".into(), adjusted: None, output: None })
             }],
             source_files: vec![],
         });
@@ -639,5 +704,77 @@ mod tests {
         let result = save_changes(&mut ctx, &mut call).unwrap();
         assert!(result.partial_save_refusal);
         assert_eq!(result.error.as_deref(), Some("Cannot save partial table 'db\\units_tables\\data__' from M\\m.pack: cut off"));
+    }
+
+    fn raw_entry(name: &str, replaces: Option<&str>) -> Arc<TableEntry> {
+        let bytes = Arc::new(vec![1u8, 2, 3]);
+        let mut table = table_entry().table.with_rows(None);
+        table.raw = Some(bytes);
+        table.hand_built = true;
+        Arc::new(TableEntry {
+            name: name.into(),
+            file_name: name.into(),
+            source_name: "m.pack".into(),
+            source_path: "M\\m.pack".into(),
+            adjusted: None,
+            output: Some(crate::tables::EntryOutput { file_name: Some(name.into()), replaces_source_pack_path: replaces.map(str::to_string) }),
+            table: Arc::new(table),
+        })
+    }
+
+    fn save_entries(ctx: &mut FlowContext, entries: Vec<Arc<TableEntry>>, config: &str) -> NodeResult<FlowData> {
+        let input = InputData::One(FlowData::Tables(Arc::new(TableSelectionData { tables: entries, source_files: vec![] })));
+        let config = Json::parse(config).unwrap();
+        let mut scope = TaintScope::new(InputTaint::default());
+        let mut call = NodeCall { node_id: "s", node_type: "savechanges", text_value: "", input: &input, config: Some(&config), scope: &mut scope };
+        save_changes(ctx, &mut call).unwrap()
+    }
+
+    #[test]
+    fn a_replacement_is_named_after_the_replaced_pack_and_says_so() {
+        let game = std::env::temp_dir().join(format!("whmm-replace-test-{}", std::process::id()));
+        std::fs::create_dir_all(&game).unwrap();
+        let game_text = game.to_string_lossy().to_string();
+        let mut ctx = context(&game_text, RunKind::Manual);
+        // One replaced pack: its name wins over the configured one; no flow id: data folder and the manual-load hint.
+        let one = save_entries(&mut ctx, vec![raw_entry("a\\x.lua", Some("D:\\mods\\Orig.PACK")), raw_entry("a\\y.lua", Some("d:/mods/orig.pack"))], r#"{"packName":"ignored"}"#);
+        assert!(one.success, "{:?}", one.error);
+        let data = one.data.unwrap().to_node_data_json();
+        // `Map.set` on the same lower-cased key keeps the later spelling.
+        let path = join(&join(&game_text, "data"), "orig.pack");
+        assert_eq!(data.get("savedTo").and_then(Json::as_str), Some(path.as_str()));
+        assert_eq!(
+            data.get("message").and_then(Json::as_str),
+            Some(format!("Successfully saved 2 table(s) to {path}. Replaces Orig.PACK, orig.pack - disable the original when loading this pack manually").as_str())
+        );
+        assert_eq!(data.get("replacedPackPaths").map(Json::to_json_string).as_deref(), Some(r#"["D:\\mods\\Orig.PACK","d:/mods/orig.pack"]"#));
+        // Two different replaced packs: the configured name, and a flow execution id drops the hint.
+        let two = save_entries(&mut ctx, vec![raw_entry("a.lua", Some("C:\\m\\one.pack")), raw_entry("b.lua", Some("C:\\m\\two.pack"))], r#"{"packName":"both","flowExecutionId":"f"}"#);
+        let data = two.data.unwrap().to_node_data_json();
+        assert_eq!(data.get("savedTo").and_then(Json::as_str), Some(join(&join(&game_text, "whmm_flows"), "both.pack").as_str()));
+        assert!(data.get("message").and_then(Json::as_str).unwrap().ends_with(". Replaces one.pack, two.pack"));
+        std::fs::remove_dir_all(&game).unwrap();
+    }
+
+    #[test]
+    fn a_replacement_never_overwrites_its_own_source_and_a_failed_write_is_noted() {
+        let game = std::env::temp_dir().join(format!("whmm-replace-fail-{}", std::process::id()));
+        std::fs::create_dir_all(&game).unwrap();
+        let game_text = game.to_string_lossy().to_string();
+        let mut ctx = context(&game_text, RunKind::Manual);
+        let source = join(&join(&game_text, "data"), "orig.pack");
+        let refused = save_entries(&mut ctx, vec![raw_entry("a.lua", Some(&source.to_uppercase().replace('\\', "/")))], "{}");
+        assert!(!refused.success && !refused.partial_save_refusal && refused.failed_replacement_save.is_none());
+        assert!(refused.error.unwrap().starts_with("Cannot write the replacement to "));
+        assert!(!game.join("data").exists(), "nothing is created before the refusal");
+        // The output path is a folder: the write fails after the save started.
+        std::fs::create_dir_all(game.join("whmm_flows").join("orig.pack")).unwrap();
+        let failed = save_entries(&mut ctx, vec![raw_entry("a.lua", Some("C:\\m\\orig.pack"))], r#"{"flowExecutionId":"f"}"#);
+        assert!(!failed.success);
+        assert!(failed.error.unwrap().starts_with("Failed to save pack file: "));
+        let noted = failed.failed_replacement_save.unwrap();
+        assert_eq!(noted.output_path, join(&join(&game_text, "whmm_flows"), "orig.pack"));
+        assert_eq!(noted.replaced_pack_paths, vec!["C:\\m\\orig.pack".to_string()]);
+        std::fs::remove_dir_all(&game).unwrap();
     }
 }

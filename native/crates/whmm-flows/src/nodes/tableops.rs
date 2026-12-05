@@ -153,6 +153,7 @@ fn built_entry(source: &TableEntry, name: &str, schema: Option<Arc<SchemaVersion
         source_path: source.source_path.clone(),
         table: Arc::new(table),
         adjusted: None,
+        output: None,
     })
 }
 
@@ -914,6 +915,7 @@ pub fn group_by(call: &mut NodeCall<'_, FlowData>) -> Outcome {
             source_path: entry.source_path.clone(),
             table: Arc::new(built),
             adjusted: None,
+            output: None,
         }));
     }
     Ok(tables_result(out, input.source_files.clone()))
@@ -1012,6 +1014,7 @@ pub fn combine_same_tables(call: &mut NodeCall<'_, FlowData>) -> Outcome {
                 source_path: entry.source_path.clone(),
                 table: Arc::new(entry.table.with_rows(Some(rows))),
                 adjusted: None,
+                output: None,
             });
         }
     }

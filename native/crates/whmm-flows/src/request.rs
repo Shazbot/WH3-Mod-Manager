@@ -68,6 +68,10 @@ pub struct ExecuteGraphRequest {
     /// `getDefaultTableVersions()`: table name to its default version (Generate Rows picks the schema version with it).
     #[serde(default)]
     pub default_table_versions: Json,
+    /// `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first (Pack File Operations ranks packs
+    /// with it); absent: the order of `appData.enabledMods`.
+    #[serde(default)]
+    pub mod_load_order: Option<Vec<String>>,
     /// The pinned clock and random stream (tests); the real clock and a clock-seeded stream when absent.
     #[serde(default)]
     pub deterministic: Option<DeterminismSpec>,
@@ -103,6 +107,8 @@ pub struct NodeReport {
     pub taint: ResultTaint,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial_save_refusal: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed_replacement_save: Option<crate::model::FailedReplacementSave>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -188,6 +194,7 @@ fn report<P: FlowPayload>(result: &NodeResult<P>, include_node_data: bool) -> No
         warnings: result.warnings.clone().filter(|warnings| !warnings.is_empty()),
         taint: result.taint.clone().unwrap_or_else(crate::taint::unverified_result),
         partial_save_refusal: result.partial_save_refusal.then_some(true),
+        failed_replacement_save: result.failed_replacement_save.clone(),
         data: include_node_data.then(|| result.data.as_ref().map(P::to_node_data_json)).flatten(),
         else_data: include_node_data.then(|| result.else_data.as_ref().map(P::to_node_data_json)).flatten(),
         multi_outputs: include_node_data
@@ -214,6 +221,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         return Err(FlowsError::UnsupportedNodeTypes(uncovered));
     }
     let determinism = Determinism::from_spec(request.deterministic.as_ref(), request.utc_offset_minutes as i32).map_err(FlowsError::Invalid)?;
+    let mod_load_order = request.mod_load_order.unwrap_or_else(|| request.app_data.enabled_mods.iter().map(|item| item.path.clone()).collect());
     let env = Arc::new(FlowEnvironment {
         kind: request.context,
         game_path: request.game_path,
@@ -222,6 +230,7 @@ pub fn execute_request<P: FlowPayload, A: NodeActions<P>>(
         app_data: request.app_data,
         schemas: request.schemas,
         default_table_versions: request.default_table_versions,
+        mod_load_order,
         vanilla_db_cache_path: request.vanilla_db_cache_path,
         vanilla_pack_index_path: request.vanilla_pack_index_path,
     });
@@ -321,13 +330,13 @@ mod tests {
     fn the_real_engine_refuses_every_node_type_it_does_not_cover_and_lists_them_sorted() {
         let runs = format!(
             r#"[{{"nodes":[{ONE_NODE},{{"id":"b","type":"deepclone","data":{{}}}},{{"id":"c","type":"deepclone","data":{{}}}}],"connections":[]}},
-            {{"nodes":[{{"id":"d","type":"packfileoperations","data":{{}}}}],"connections":[]}}]"#
+            {{"nodes":[{{"id":"d","type":"nativepatch","data":{{}}}}],"connections":[]}}]"#
         );
         let error = execute_request(request(&runs, ""), COVERED_NODE_TYPES, &mut EngineNodes, &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deepclone".into(), "packfileoperations".into(), "probe".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["deepclone".into(), "nativepatch".into(), "probe".into()]));
         // A type the caller declares covered is let through.
         let error = execute_request(request(&runs, ""), &["probe", "deepclone"], &mut Probe::default(), &|| false).unwrap_err();
-        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["packfileoperations".into()]));
+        assert_eq!(error, FlowsError::UnsupportedNodeTypes(vec!["nativepatch".into()]));
     }
 
     #[test]

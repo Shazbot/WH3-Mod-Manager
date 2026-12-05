@@ -263,6 +263,7 @@ mod tests {
                 },
                 schemas: Json::Null,
             default_table_versions: Json::Null,
+            mod_load_order: Vec::new(),
         vanilla_db_cache_path: None,
         vanilla_pack_index_path: None,
             }),

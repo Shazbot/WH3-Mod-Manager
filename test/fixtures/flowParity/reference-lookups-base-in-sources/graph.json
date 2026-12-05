@@ -1,0 +1,503 @@
+{
+  "description": "Reference Lookup and Reverse Reference Lookup when the base game pack is itself one of the loaded packs: its path is already among the input's source files, so `includeBaseGame: false` still reads its tables and `includeBaseGame: true` adds nothing twice.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "base_mod.pack"
+    ],
+    "dataPacks": [
+      "db.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    },
+    "vanillaPackNames": [
+      "db.pack"
+    ]
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "packs",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "packs",
+            "type": "packedfiles",
+            "textValue": "base_mod.pack\ndb.pack"
+          }
+        },
+        {
+          "id": "main",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "main",
+            "type": "tableselectiondropdown",
+            "selectedTable": "main_units_tables"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "ref_nobase",
+          "type": "referencelookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "ref_nobase",
+            "type": "referencelookup",
+            "selectedReferenceTable": "land_units_tables",
+            "includeBaseGame": false
+          }
+        },
+        {
+          "id": "ref_base",
+          "type": "referencelookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "ref_base",
+            "type": "referencelookup",
+            "selectedReferenceTable": "land_units_tables",
+            "includeBaseGame": true
+          }
+        },
+        {
+          "id": "rev_nobase",
+          "type": "reversereferencelookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rev_nobase",
+            "type": "reversereferencelookup",
+            "selectedReverseTable": "main_units_tables",
+            "includeBaseGame": false
+          }
+        },
+        {
+          "id": "rev_base",
+          "type": "reversereferencelookup",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "rev_base",
+            "type": "reversereferencelookup",
+            "selectedReverseTable": "main_units_tables",
+            "includeBaseGame": true
+          }
+        },
+        {
+          "id": "save_ref_nobase",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_ref_nobase",
+            "type": "savechanges",
+            "packName": "ref_nobase_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_ref_base",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_ref_base",
+            "type": "savechanges",
+            "packName": "ref_base_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_rev_nobase",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_rev_nobase",
+            "type": "savechanges",
+            "packName": "rev_nobase_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_rev_base",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_rev_base",
+            "type": "savechanges",
+            "packName": "rev_base_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "packs:->main:",
+          "sourceId": "packs",
+          "targetId": "main"
+        },
+        {
+          "id": "packs:->land:",
+          "sourceId": "packs",
+          "targetId": "land"
+        },
+        {
+          "id": "main:->ref_nobase:",
+          "sourceId": "main",
+          "targetId": "ref_nobase"
+        },
+        {
+          "id": "main:->ref_base:",
+          "sourceId": "main",
+          "targetId": "ref_base"
+        },
+        {
+          "id": "land:->rev_nobase:",
+          "sourceId": "land",
+          "targetId": "rev_nobase"
+        },
+        {
+          "id": "land:->rev_base:",
+          "sourceId": "land",
+          "targetId": "rev_base"
+        },
+        {
+          "id": "ref_nobase:->save_ref_nobase:",
+          "sourceId": "ref_nobase",
+          "targetId": "save_ref_nobase"
+        },
+        {
+          "id": "ref_base:->save_ref_base:",
+          "sourceId": "ref_base",
+          "targetId": "save_ref_base"
+        },
+        {
+          "id": "rev_nobase:->save_rev_nobase:",
+          "sourceId": "rev_nobase",
+          "targetId": "save_rev_nobase"
+        },
+        {
+          "id": "rev_base:->save_rev_base:",
+          "sourceId": "rev_base",
+          "targetId": "save_rev_base"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "packedfiles",
+      "tableselectiondropdown",
+      "referencelookup",
+      "reversereferencelookup",
+      "savechanges"
+    ],
+    "rules": [
+      "E1"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-SLIM"
+  ]
+}

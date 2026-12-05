@@ -280,6 +280,7 @@
             "success": true,
             "warnings": [
               "Left 'ui\\icons\\unit_renamed.png' as it was",
+              "Rule targeting 'alpha.lua' matched nothing",
               "Rule targeting 'nothing_like_this.txt' matched nothing",
               "Rule targeting 'nothing_either.txt' matched nothing"
             ],

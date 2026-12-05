@@ -75,9 +75,14 @@ const RUST_COVERED_FIXTURES: readonly string[] = [
   "generate-rows-counters",
   "generate-rows-schema",
   "generate-types-and-chains",
+  "merge-alias-downstream",
   "numeric-adjustment",
+  "pack-file-operations",
+  "pack-file-operations-replacement-saves",
+  "pack-file-operations-hazards",
   "prepare-flow-options",
   "reference-lookups",
+  "reference-lookups-base-in-sources",
   "save-changed-merge-launch",
   "save-dump-misc",
   "save-manual-ignores-existing",
@@ -197,6 +202,38 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
     ]);
   });
 
+  it.skipIf(!isAddonOn())(
+    "D-NODEDATA-ALIAS: what a later Merge Changes does to earlier results never reaches an output or a downstream node",
+    async () => {
+      const { fixture, golden } = readFixtureFromDisk("merge-alias-downstream");
+      // Every save of the run matches the TypeScript golden byte for byte.
+      expect(findMismatch(await runFlowEngine("rust", fixture), golden!.observation)).toBeUndefined();
+      // The recorded node results differ in nothing but the `data` text of the last entry of a column.
+      const differences: string[] = [];
+      const collect = (left: unknown, right: unknown, at: string) => {
+        if (left === right) return;
+        if (left && right && typeof left === "object" && typeof right === "object") {
+          for (const key of new Set([...Object.keys(left), ...Object.keys(right)]))
+            collect((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key], `${at}.${key}`);
+          return;
+        }
+        differences.push(at);
+      };
+      for (const comparison of await compareNodeDataLive(fixture)) {
+        collect(comparison.unrelaxed.rust, comparison.unrelaxed.ts, "$");
+        const remaining: string[] = [];
+        const keep = differences.splice(0);
+        collect(comparison.rust, comparison.ts, "$");
+        remaining.push(...differences.splice(0));
+        differences.push(...keep);
+        expect(remaining).toEqual([]);
+      }
+      expect(differences.length, "TypeScript's results do change after the merge").toBeGreaterThan(0);
+      for (const path of differences) expect(path, path).toMatch(/\.columns\.\d+\.data\.\d+\.data$/);
+    },
+    60_000,
+  );
+
   it("is deterministic: running a fixture twice gives the same observation", async () => {
     for (const name of ["generate-rows-counters", "numeric-adjustment", "deep-clone", "save-dump-misc"]) {
       const { fixture } = readFixtureFromDisk(name);
@@ -238,6 +275,22 @@ describe.skipIf(isWritingGoldens() || !isAddonOn())(
                 .filter(([, node]) => node.error?.includes("is outside the game folder"))
                 .map(([id]) => id)
             : [];
+          // D-B2: a manual run also reports the optional rule that matched nothing. Those lines are taken out of the
+          // Rust side when the TypeScript side lacks them (the rustObservation of the golden pins the exact list).
+          if (fixture.input.acceptedDifferences?.includes("D-B2")) {
+            for (const [id, node] of Object.entries(rust.nodes)) {
+              const remaining = [...(comparison.ts.nodes[id]?.warnings ?? [])];
+              const kept = (node.warnings ?? []).filter((warning) => {
+                const at = remaining.indexOf(warning);
+                if (at >= 0) {
+                  remaining.splice(at, 1);
+                  return true;
+                }
+                return !/^Rule targeting '.*' matched nothing$/.test(String(warning));
+              });
+              rust.nodes[id] = { ...node, warnings: kept.length > 0 ? kept : undefined };
+            }
+          }
           const [rustCompared, tsCompared] =
             escaped.length === 0
               ? [rust, comparison.ts]

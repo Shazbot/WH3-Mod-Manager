@@ -140,6 +140,7 @@ pub fn custom_rows_input(call: &NodeCall<'_, FlowData>) -> Outcome {
         source_path: String::new(),
         table: Arc::new(table),
         adjusted: None,
+        output: None,
     };
     Ok(NodeResult::ok(Some(FlowData::Tables(Arc::new(TableSelectionData { tables: vec![Arc::new(entry)], source_files: Vec::new() })))))
 }
@@ -239,6 +240,7 @@ pub fn read_tsv_from_pack(ctx: &mut FlowContext, call: &NodeCall<'_, FlowData>) 
         source_path: pack_path,
         table: Arc::new(table),
         adjusted: None,
+        output: None,
     };
     Ok(NodeResult::ok(Some(FlowData::Tables(Arc::new(TableSelectionData { tables: vec![Arc::new(entry)], source_files: Vec::new() })))))
 }
@@ -330,6 +332,7 @@ pub fn edit_loc_text(call: &mut NodeCall<'_, FlowData>) -> Outcome {
             source_path: entry.source_path.clone(),
             table: Arc::new(table.with_rows(Some(updated))),
             adjusted: None,
+            output: None,
         }));
     }
     let groups: Vec<Vec<usize>> = (0..tables.len()).map(|index| vec![index]).collect();

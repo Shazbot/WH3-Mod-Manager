@@ -50,6 +50,9 @@ pub struct FlowEnvironment {
     pub default_table_versions: Json,
     /// The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`), when it got a reader.
     pub vanilla_db_cache_path: Option<String>,
+    /// `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first: the order the game loads the mods
+    /// (TypeScript hands it over; the name sort, pinned positions and load order rules are not recomputed here).
+    pub mod_load_order: Vec<String>,
     /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
     pub vanilla_pack_index_path: Option<String>,
 }

@@ -527,13 +527,14 @@
     "differences": [
       "D-B2"
     ],
-    "note": "A manual run also reports the optional rule that matched nothing.",
+    "note": "A manual run also reports every optional rule that matched nothing: the two that find no file, and o5, which only ever declined to overwrite.",
     "edits": [
       {
         "op": "set",
         "path": "runs/0/nodes/ops/warnings",
         "value": [
           "Left 'ui\\icons\\unit_renamed.png' as it was",
+          "Rule targeting 'alpha.lua' matched nothing",
           "Rule targeting 'nothing_like_this.txt' matched nothing",
           "Rule targeting 'nothing_either.txt' matched nothing"
         ]

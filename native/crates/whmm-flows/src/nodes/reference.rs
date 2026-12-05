@@ -133,6 +133,7 @@ pub fn reference_lookup(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>
                 source_path: source_path.clone(),
                 table,
                 adjusted: None,
+                output: None,
             }));
         }
     }
@@ -156,6 +157,7 @@ pub fn reference_lookup(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>
                 source_path: entry.source_path.clone(),
                 table: Arc::new(table.with_rows(Some(matched))),
                 adjusted: None,
+                output: None,
             }));
         }
     }
@@ -265,6 +267,7 @@ pub fn reverse_reference_lookup(ctx: &mut FlowContext, call: &mut NodeCall<'_, F
                 source_path: source_path.clone(),
                 table,
                 adjusted: None,
+                output: None,
             }));
         }
     }
@@ -292,6 +295,7 @@ pub fn reverse_reference_lookup(ctx: &mut FlowContext, call: &mut NodeCall<'_, F
                 source_path: entry.source_path.clone(),
                 table: Arc::new(table.with_rows(Some(matched))),
                 adjusted: None,
+                output: None,
             }));
         }
     }

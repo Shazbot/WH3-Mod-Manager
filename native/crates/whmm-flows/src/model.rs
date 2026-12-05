@@ -201,6 +201,16 @@ pub struct NodeResult<P> {
     pub taint: Option<ResultTaint>,
     /// The failure was a partial-save refusal.
     pub partial_save_refusal: bool,
+    /// `noteFailedReplacementSave`: a Save Changes that failed after it started writing a replacement pack.
+    pub failed_replacement_save: Option<FailedReplacementSave>,
+}
+
+/// What `getFailedReplacementSave(result)` returns.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailedReplacementSave {
+    pub output_path: String,
+    pub replaced_pack_paths: Vec<String>,
 }
 
 impl<P> NodeResult<P> {
@@ -215,6 +225,7 @@ impl<P> NodeResult<P> {
             warnings: None,
             taint: None,
             partial_save_refusal: false,
+            failed_replacement_save: None,
         }
     }
     pub fn failure(message: impl Into<String>) -> Self {

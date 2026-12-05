@@ -71,6 +71,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(type = Unknown)]
     pub default_table_versions: Json,
+    /// `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first.
+    #[serde(default)]
+    #[specta(optional)]
+    pub mod_load_order: Option<Vec<String>>,
     #[serde(default)]
     #[specta(optional)]
     pub deterministic: Option<FlowDeterminismArgs>,
@@ -120,6 +124,7 @@ impl FlowsExecuteGraphArgs {
             },
             schemas: self.schemas,
             default_table_versions: self.default_table_versions,
+            mod_load_order: self.mod_load_order,
             deterministic: self.deterministic.map(|spec| DeterminismSpec {
                 now_iso: spec.now_iso,
                 random_seed: spec.random_seed,

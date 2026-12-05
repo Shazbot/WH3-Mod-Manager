@@ -1,0 +1,206 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": true,
+        "totalExecuted": 9,
+        "successCount": 9,
+        "failureCount": 0,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "third",
+          "fourth",
+          "both",
+          "ops",
+          "ops_fourth",
+          "ops_both",
+          "save_failed",
+          "save_fourth",
+          "save_both"
+        ],
+        "nodes": {
+          "both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "fourth": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops_both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "ops_fourth": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_both": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_failed": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_fourth": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "third": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/data/fourth_mod.pack",
+        "change": "added",
+        "size": 58,
+        "sha256": "3cfa5bb5c7193347e941d6a706c618c99f5101772c0a0659ecf156aa2c15b67b",
+        "pack": {
+          "entries": [
+            {
+              "name": "c\\f1.lua",
+              "size": 2,
+              "sha256": "3f524cdc07a11d7c6220bdb049fe8dd41b27483c96cc59b581e022d547290d69",
+              "text": "f1"
+            },
+            {
+              "name": "f1.lua",
+              "size": 2,
+              "sha256": "3f524cdc07a11d7c6220bdb049fe8dd41b27483c96cc59b581e022d547290d69",
+              "text": "f1"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/both_out.pack",
+        "change": "added",
+        "size": 70,
+        "sha256": "21f039988f35a23876c3d762964b33509292f8fa104a1d021f2fdccb592b6b43",
+        "pack": {
+          "entries": [
+            {
+              "name": "f1.txt",
+              "size": 2,
+              "sha256": "3f524cdc07a11d7c6220bdb049fe8dd41b27483c96cc59b581e022d547290d69",
+              "text": "f1"
+            },
+            {
+              "name": "t1.txt",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            },
+            {
+              "name": "t2.txt",
+              "size": 2,
+              "sha256": "c44474038d459e40e4714afefa7bf8dae9f9834b22f5e8ec1dd434ecb62b512e",
+              "text": "t2"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/third_mod.pack",
+        "change": "changed",
+        "size": 72,
+        "sha256": "9fcff4198e6396a9df08db2088743541fdf2809952a3accb7ba253481245f16b",
+        "pack": {
+          "entries": [
+            {
+              "name": "c\\t1.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            },
+            {
+              "name": "t1.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            },
+            {
+              "name": "t2.lua",
+              "size": 2,
+              "sha256": "c44474038d459e40e4714afefa7bf8dae9f9834b22f5e8ec1dd434ecb62b512e",
+              "text": "t2"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
+import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";
 import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import { parseDbTable, parseLocTable, readDbTablePreamble, readPackIndex, readPayload } from "../../../src/packCore";
 import { DBNameToDBVersions } from "../../../src/schema";
@@ -170,6 +171,8 @@ export const normalizeTsRunResult = (
       node.warnings = result.warnings.map((warning: string) => normalizer.normalizeText(warning));
     node.taint = normalizer.normalizeJson(getResultTaint(result));
     if (isPartialSaveRefusal(result)) node.partialSaveRefusal = true;
+    const failedReplacement = getFailedReplacementSave(result);
+    if (failedReplacement) node.failedReplacementSave = normalizer.normalizeJson(failedReplacement);
     nodes[id] = node;
   }
   const run: FlowRunResult = {

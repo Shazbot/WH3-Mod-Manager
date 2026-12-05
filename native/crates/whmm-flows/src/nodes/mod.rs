@@ -7,6 +7,7 @@ pub mod custom;
 pub mod filters;
 pub mod generate;
 pub mod numeric;
+pub mod packops;
 pub mod reference;
 pub mod tableops;
 pub mod tables;

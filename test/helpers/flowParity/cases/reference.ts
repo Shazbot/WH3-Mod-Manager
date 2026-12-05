@@ -142,4 +142,59 @@ export const referenceCases = async () => [
     rules: ["E1"],
     acceptedDifferences: ["D-ATOMIC"],
   }),
+  await buildFixture({
+    name: "reference-lookups-base-in-sources",
+    description:
+      "Reference Lookup and Reverse Reference Lookup when the base game pack is itself one of the loaded packs: its path is already among the input's source files, so `includeBaseGame: false` still reads its tables and `includeBaseGame: true` adds nothing twice.",
+    packs: { "base_mod.pack": baseModEntries() },
+    dataPacks: {
+      "db.pack": [
+        dbEntry(landUnits, "land_units_tables", "data__", [["vanilla_x", "infantry", 10, 1, 1, false, 1]]),
+        dbEntry(unitCategories, "unit_categories_tables", "data__", CATEGORY_ROWS),
+        dbEntry(mainUnits, "main_units_tables", "data__", [["u_vanilla", "vanilla_x", "melee_infantry", 10, 1]]),
+      ],
+    },
+    environment: { schemas: standardSchemas(), vanillaPackNames: ["db.pack"] },
+    runs: [
+      run(
+        [
+          node("packs", "packedfiles", { textValue: "base_mod.pack\ndb.pack" }),
+          node("main", "tableselectiondropdown", { selectedTable: "main_units_tables" }),
+          node("land", "tableselectiondropdown", { selectedTable: "land_units_tables" }),
+          node("ref_nobase", "referencelookup", {
+            selectedReferenceTable: "land_units_tables",
+            includeBaseGame: false,
+          }),
+          node("ref_base", "referencelookup", { selectedReferenceTable: "land_units_tables", includeBaseGame: true }),
+          node("rev_nobase", "reversereferencelookup", {
+            selectedReverseTable: "main_units_tables",
+            includeBaseGame: false,
+          }),
+          node("rev_base", "reversereferencelookup", {
+            selectedReverseTable: "main_units_tables",
+            includeBaseGame: true,
+          }),
+          saveNode("save_ref_nobase", "ref_nobase_out"),
+          saveNode("save_ref_base", "ref_base_out"),
+          saveNode("save_rev_nobase", "rev_nobase_out"),
+          saveNode("save_rev_base", "rev_base_out"),
+        ],
+        [
+          edge("packs", "main"),
+          edge("packs", "land"),
+          edge("main", "ref_nobase"),
+          edge("main", "ref_base"),
+          edge("land", "rev_nobase"),
+          edge("land", "rev_base"),
+          edge("ref_nobase", "save_ref_nobase"),
+          edge("ref_base", "save_ref_base"),
+          edge("rev_nobase", "save_rev_nobase"),
+          edge("rev_base", "save_rev_base"),
+        ],
+      ),
+    ],
+    nodes: ["packedfiles", "tableselectiondropdown", "referencelookup", "reversereferencelookup", "savechanges"],
+    rules: ["E1"],
+    acceptedDifferences: ["D-ATOMIC"],
+  }),
 ];

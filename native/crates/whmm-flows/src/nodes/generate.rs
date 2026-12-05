@@ -512,6 +512,7 @@ pub fn generate_rows(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) -
                     source_path: source.source_path.clone(),
                     table: Arc::new(table),
                     adjusted: None,
+                    output: None,
                 }
             }
             None => {
@@ -524,6 +525,7 @@ pub fn generate_rows(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) -
                     source_path: String::new(),
                     table: Arc::new(table),
                     adjusted: None,
+                    output: None,
                 }
             }
         };
@@ -862,6 +864,7 @@ pub fn add_new_column(call: &mut NodeCall<'_, FlowData>) -> Outcome {
             source_path: entry.source_path.clone(),
             table: Arc::new(built),
             adjusted: None,
+            output: None,
         }));
     }
     Ok(NodeResult::ok(Some(FlowData::Tables(Arc::new(TableSelectionData { tables, source_files: input.source_files.clone() })))))
@@ -970,6 +973,7 @@ pub fn get_counter_column(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowDat
         source_path,
         table: Arc::new(table),
         adjusted: None,
+        output: None,
     };
     Ok(NodeResult::ok(Some(FlowData::Tables(Arc::new(TableSelectionData { tables: vec![Arc::new(entry)], source_files: files })))))
 }

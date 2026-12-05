@@ -103,6 +103,7 @@ fn rebind(entries: &mut [Arc<TableEntry>], old: &SourceTable, new: &Arc<crate::c
                 source_path: entry.source_path.clone(),
                 table: Arc::clone(&entry.table),
                 adjusted: Some(Arc::clone(new)),
+                output: entry.output.clone(),
             });
         }
     }
@@ -426,6 +427,7 @@ mod tests {
             source_name: "m.pack".into(),
             source_path: "M\\m.pack".into(),
             adjusted: None,
+            output: None,
             table: Arc::new(PackedTable {
                 name: "db\\units_tables\\data__".into(),
                 file_size: 1,
@@ -441,6 +443,7 @@ mod tests {
                 tail: Vec::new(),
             hand_built: false,
                 payload: None,
+                raw: None,
             }),
         })
     }

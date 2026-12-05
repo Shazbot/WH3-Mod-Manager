@@ -1259,6 +1259,8 @@ export type FlowsExecuteGraphArgs = {
 	schemas?: unknown,
 	/**  `getDefaultTableVersions()`: table name to its default version. */
 	defaultTableVersions?: unknown,
+	/**  `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first. */
+	modLoadOrder?: string[] | null,
 	deterministic?: FlowDeterminismArgs | null,
 	/**
 	 *  One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,

@@ -1,0 +1,1132 @@
+{
+  "description": "Move Or Copy Files: the same file in two packs and a vanilla pack (priority order, vanilla skipped, two replaced packs named by the save), regex captures ($0, $1, an absent $3, $$1) and an invalid regex, rules sharing an id or without one, overlapping copies and moves (overwrite default and false, a rename that keeps the folder, a delete of a produced file), targetMatch input, a TableSelection input (renames and deletes of table entries and of raw ones, a copy of a table that is saved under its new name), a target that is not a string (a skipped pack on PackFiles, a failed node on a TableSelection), fileOperations that is not a list, no rules, a pack that is not loaded.",
+  "context": "manual",
+  "environment": {
+    "modPacks": [
+      "main_mod.pack",
+      "second_mod.pack",
+      "third_mod.pack"
+    ],
+    "dataPacks": [
+      "db.pack"
+    ],
+    "schemas": {
+      "land_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "unit_categories_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "hit_points",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "damage",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "speed",
+              "field_type": "F32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "is_ranged",
+              "field_type": "Boolean",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 5,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 6,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "main_units_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "unit",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "land_unit",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ],
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 2,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "recruitment_cost",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 3,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "tier",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 4,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "unit_categories_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "label",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "loc_like_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_key": true,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "text",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ],
+      "keyless_tables": [
+        {
+          "version": 1,
+          "fields": [
+            {
+              "name": "a",
+              "field_type": "StringU8",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 0,
+              "is_bitwise": 0,
+              "enum_values": {}
+            },
+            {
+              "name": "b",
+              "field_type": "I32",
+              "is_key": false,
+              "default_value": "",
+              "is_filename": false,
+              "is_reference": null,
+              "description": "",
+              "ca_order": 1,
+              "is_bitwise": 0,
+              "enum_values": {}
+            }
+          ]
+        }
+      ]
+    },
+    "vanillaPackNames": [
+      "db.pack"
+    ],
+    "enabledMods": [
+      "main_mod.pack",
+      "second_mod.pack",
+      "third_mod.pack"
+    ]
+  },
+  "runs": [
+    {
+      "nodes": [
+        {
+          "id": "all",
+          "type": "allenabledmods",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "all",
+            "type": "allenabledmods"
+          }
+        },
+        {
+          "id": "main",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "main",
+            "type": "packedfiles",
+            "textValue": "main_mod.pack"
+          }
+        },
+        {
+          "id": "second",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "second",
+            "type": "packedfiles",
+            "textValue": "second_mod.pack"
+          }
+        },
+        {
+          "id": "third",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "third",
+            "type": "packedfiles",
+            "textValue": "third_mod.pack"
+          }
+        },
+        {
+          "id": "missing",
+          "type": "packedfiles",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "missing",
+            "type": "packedfiles",
+            "textValue": "ghost_mod.pack\nmain_mod.pack"
+          }
+        },
+        {
+          "id": "land",
+          "type": "tableselectiondropdown",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "land",
+            "type": "tableselectiondropdown",
+            "selectedTable": "land_units_tables"
+          }
+        },
+        {
+          "id": "priority",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "priority",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "p1",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "a.lua",
+                "destination": "out\\{name}"
+              },
+              {
+                "id": "p2",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "v.txt",
+                "destination": "out\\{name}"
+              }
+            ]
+          }
+        },
+        {
+          "id": "regex",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "regex",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "r1",
+                "operation": "copy",
+                "targetMatch": "regex",
+                "target": "^(\\w+)\\.(lua)$",
+                "destination": "re\\$2\\$1_$3_$0_$$1"
+              },
+              {
+                "id": "r2",
+                "operation": "copy",
+                "targetMatch": "regex",
+                "target": "(",
+                "destination": "never\\{name}",
+                "required": true
+              },
+              {
+                "id": "r3",
+                "operation": "move",
+                "targetMatch": "regex",
+                "target": "DIR\\\\SUB\\\\(.*)",
+                "destination": "moved\\$1"
+              }
+            ]
+          }
+        },
+        {
+          "id": "shared_ids",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "shared_ids",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "same",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "a.lua",
+                "destination": "s1\\{name}"
+              },
+              {
+                "id": "same",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "nothing.lua",
+                "destination": "s2\\{name}"
+              },
+              {
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "nothing2.lua",
+                "destination": "s3\\{name}"
+              },
+              {
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "nothing3.lua",
+                "destination": "s4\\{name}"
+              },
+              {
+                "id": "no_target",
+                "operation": "delete",
+                "target": ""
+              },
+              null,
+              {
+                "id": "blank",
+                "operation": "delete",
+                "targetMatch": "name",
+                "target": "   "
+              }
+            ]
+          }
+        },
+        {
+          "id": "overlap",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "overlap",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "o1",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "a.lua",
+                "destination": "x.lua"
+              },
+              {
+                "id": "o2",
+                "operation": "move",
+                "targetMatch": "path",
+                "target": "x.lua",
+                "destination": "y.lua"
+              },
+              {
+                "id": "o3",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "b.lua",
+                "destination": "x.lua"
+              },
+              {
+                "id": "o4",
+                "operation": "move",
+                "targetMatch": "path",
+                "target": "a.lua",
+                "destination": "b.lua"
+              },
+              {
+                "id": "o5",
+                "operation": "rename",
+                "targetMatch": "path",
+                "target": "dir\\c.lua",
+                "destination": "e.lua"
+              },
+              {
+                "id": "o6",
+                "operation": "rename",
+                "targetMatch": "path",
+                "target": "dir\\sub\\d.txt",
+                "destination": "d2.txt",
+                "overwrite": false
+              },
+              {
+                "id": "o7",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "readme.txt",
+                "destination": "b.lua",
+                "overwrite": false
+              },
+              {
+                "id": "o8",
+                "operation": "unknown",
+                "targetMatch": "path",
+                "target": "readme.txt",
+                "destination": "viaunknown.txt"
+              },
+              {
+                "id": "o9",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "a.lua",
+                "destination": "a.lua"
+              },
+              {
+                "id": "o10",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "a.lua"
+              }
+            ]
+          }
+        },
+        {
+          "id": "deletes",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "deletes",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "d1",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "a.lua",
+                "destination": "tmp\\{name}"
+              },
+              {
+                "id": "d2",
+                "operation": "delete",
+                "targetMatch": "path",
+                "target": "tmp\\a.lua"
+              },
+              {
+                "id": "d3",
+                "operation": "delete",
+                "targetMatch": "name",
+                "target": "readme.txt"
+              },
+              {
+                "id": "d4",
+                "operation": "move",
+                "targetMatch": "name",
+                "target": "b.lua",
+                "destination": "gone.lua"
+              },
+              {
+                "id": "d4b",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "readme.txt",
+                "destination": "b.lua",
+                "overwrite": false
+              },
+              {
+                "id": "d5",
+                "operation": "delete",
+                "targetMatch": "path",
+                "target": "GONE.LUA"
+              },
+              {
+                "id": "d6",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "a.lua",
+                "destination": "b.lua"
+              }
+            ]
+          }
+        },
+        {
+          "id": "input_all",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "input_all",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "i1",
+                "operation": "copy",
+                "targetMatch": "input",
+                "target": "*",
+                "destination": "{dir}\\copy_{name}"
+              }
+            ]
+          }
+        },
+        {
+          "id": "bad_target_packs",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "bad_target_packs",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "b1",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": 5,
+                "destination": "x"
+              }
+            ]
+          }
+        },
+        {
+          "id": "not_a_list",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "not_a_list",
+            "type": "packfileoperations",
+            "fileOperations": "oops"
+          }
+        },
+        {
+          "id": "no_rules",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_rules",
+            "type": "packfileoperations",
+            "fileOperations": []
+          }
+        },
+        {
+          "id": "no_config",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "no_config",
+            "type": "packfileoperations"
+          }
+        },
+        {
+          "id": "unloaded",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "unloaded",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "u1",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "a.lua",
+                "destination": "u\\{name}"
+              }
+            ]
+          }
+        },
+        {
+          "id": "table_ops",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "table_ops",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "t1",
+                "operation": "copy",
+                "targetMatch": "regex",
+                "target": "land_units",
+                "destination": "copy_of_{name}"
+              },
+              {
+                "id": "t2",
+                "operation": "rename",
+                "targetMatch": "regex",
+                "target": "land_units",
+                "destination": "moved_{name}"
+              },
+              {
+                "id": "t3",
+                "operation": "delete",
+                "targetMatch": "name",
+                "target": "nothing"
+              }
+            ]
+          }
+        },
+        {
+          "id": "table_delete",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "table_delete",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "t4",
+                "operation": "delete",
+                "targetMatch": "input",
+                "target": "*"
+              }
+            ]
+          }
+        },
+        {
+          "id": "chain_rename",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "chain_rename",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "k1",
+                "operation": "rename",
+                "targetMatch": "name",
+                "target": "t1.lua",
+                "destination": "t1_renamed.lua"
+              },
+              {
+                "id": "k2",
+                "operation": "delete",
+                "targetMatch": "path",
+                "target": "t2.lua"
+              },
+              {
+                "id": "k3",
+                "operation": "copy",
+                "targetMatch": "path",
+                "target": "t1.lua",
+                "destination": "kept\\t1.lua"
+              }
+            ]
+          }
+        },
+        {
+          "id": "chain_bad_target",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "chain_bad_target",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "k4",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": {
+                  "not": "text"
+                },
+                "destination": "x"
+              }
+            ]
+          }
+        },
+        {
+          "id": "chain_bad_destination",
+          "type": "packfileoperations",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "chain_bad_destination",
+            "type": "packfileoperations",
+            "fileOperations": [
+              {
+                "id": "k5",
+                "operation": "copy",
+                "targetMatch": "name",
+                "target": "t1.lua",
+                "destination": 7
+              }
+            ]
+          }
+        },
+        {
+          "id": "save_priority",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_priority",
+            "type": "savechanges",
+            "packName": "priority_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_overlap",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_overlap",
+            "type": "savechanges",
+            "packName": "overlap_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_chain",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_chain",
+            "type": "savechanges",
+            "packName": "chain_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_table_ops",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_table_ops",
+            "type": "savechanges",
+            "packName": "table_ops_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_deletes",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_deletes",
+            "type": "savechanges",
+            "packName": "deletes_out",
+            "flowExecutionId": "",
+            "openInWindows": false
+          }
+        },
+        {
+          "id": "save_table_delete",
+          "type": "savechanges",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "save_table_delete",
+            "type": "savechanges",
+            "packName": "table_delete_out",
+            "flowExecutionId": "parity",
+            "openInWindows": false
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "all:->priority:",
+          "sourceId": "all",
+          "targetId": "priority"
+        },
+        {
+          "id": "main:->regex:",
+          "sourceId": "main",
+          "targetId": "regex"
+        },
+        {
+          "id": "main:->shared_ids:",
+          "sourceId": "main",
+          "targetId": "shared_ids"
+        },
+        {
+          "id": "main:->overlap:",
+          "sourceId": "main",
+          "targetId": "overlap"
+        },
+        {
+          "id": "main:->deletes:",
+          "sourceId": "main",
+          "targetId": "deletes"
+        },
+        {
+          "id": "second:->input_all:",
+          "sourceId": "second",
+          "targetId": "input_all"
+        },
+        {
+          "id": "main:->bad_target_packs:",
+          "sourceId": "main",
+          "targetId": "bad_target_packs"
+        },
+        {
+          "id": "main:->not_a_list:",
+          "sourceId": "main",
+          "targetId": "not_a_list"
+        },
+        {
+          "id": "main:->no_rules:",
+          "sourceId": "main",
+          "targetId": "no_rules"
+        },
+        {
+          "id": "main:->no_config:",
+          "sourceId": "main",
+          "targetId": "no_config"
+        },
+        {
+          "id": "missing:->unloaded:",
+          "sourceId": "missing",
+          "targetId": "unloaded"
+        },
+        {
+          "id": "main:->land:",
+          "sourceId": "main",
+          "targetId": "land"
+        },
+        {
+          "id": "land:->table_ops:",
+          "sourceId": "land",
+          "targetId": "table_ops"
+        },
+        {
+          "id": "land:->table_delete:",
+          "sourceId": "land",
+          "targetId": "table_delete"
+        },
+        {
+          "id": "third:->chain_rename:",
+          "sourceId": "third",
+          "targetId": "chain_rename"
+        },
+        {
+          "id": "chain_rename:->chain_bad_target:",
+          "sourceId": "chain_rename",
+          "targetId": "chain_bad_target"
+        },
+        {
+          "id": "chain_rename:->chain_bad_destination:",
+          "sourceId": "chain_rename",
+          "targetId": "chain_bad_destination"
+        },
+        {
+          "id": "priority:->save_priority:",
+          "sourceId": "priority",
+          "targetId": "save_priority"
+        },
+        {
+          "id": "overlap:->save_overlap:",
+          "sourceId": "overlap",
+          "targetId": "save_overlap"
+        },
+        {
+          "id": "chain_rename:->save_chain:",
+          "sourceId": "chain_rename",
+          "targetId": "save_chain"
+        },
+        {
+          "id": "table_ops:->save_table_ops:",
+          "sourceId": "table_ops",
+          "targetId": "save_table_ops"
+        },
+        {
+          "id": "deletes:->save_deletes:",
+          "sourceId": "deletes",
+          "targetId": "save_deletes"
+        },
+        {
+          "id": "table_delete:->save_table_delete:",
+          "sourceId": "table_delete",
+          "targetId": "save_table_delete"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "nodes": [
+      "packfileoperations",
+      "packedfiles",
+      "allenabledmods",
+      "tableselectiondropdown",
+      "savechanges"
+    ],
+    "rules": [
+      "E10"
+    ]
+  },
+  "acceptedDifferences": [
+    "D-ATOMIC",
+    "D-B2",
+    "D-SLIM"
+  ],
+  "rustExpected": {
+    "differences": [
+      "D-B2"
+    ],
+    "note": "A manual run also reports every optional rule that matched nothing (rules sharing an id share one count; a rule without an id counts under `undefined`).",
+    "edits": [
+      {
+        "op": "set",
+        "path": "runs/0/nodes/bad_target_packs/warnings",
+        "value": [
+          "Rule targeting '5' matched nothing"
+        ]
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/overlap/warnings",
+        "value": [
+          "Left 'b.lua' as it was",
+          "Rule targeting 'x.lua' matched nothing",
+          "Rule targeting 'readme.txt' matched nothing",
+          "Rule targeting 'a.lua' matched nothing",
+          "Rule targeting 'a.lua' matched nothing"
+        ]
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/priority/warnings",
+        "value": [
+          "Rule targeting 'v.txt' matched nothing"
+        ]
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/regex/warnings",
+        "value": [
+          "Rule targeting '(' matched nothing"
+        ]
+      },
+      {
+        "op": "set",
+        "path": "runs/0/nodes/shared_ids/warnings",
+        "value": [
+          "Rule targeting 'nothing2.lua' matched nothing",
+          "Rule targeting 'nothing3.lua' matched nothing",
+          "Rule targeting '   ' matched nothing"
+        ]
+      }
+    ]
+  }
+}

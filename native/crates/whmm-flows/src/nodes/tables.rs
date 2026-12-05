@@ -54,6 +54,7 @@ fn select_tables(
                     source_path: source_path.clone(),
                     table: Arc::clone(table),
                     adjusted: None,
+                    output: None,
                 }));
             }
         }

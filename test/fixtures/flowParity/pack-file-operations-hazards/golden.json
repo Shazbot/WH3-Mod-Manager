@@ -1,0 +1,1316 @@
+{
+  "engine": "ts",
+  "observation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 28,
+        "successCount": 25,
+        "failureCount": 3,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "all",
+          "main",
+          "second",
+          "third",
+          "missing",
+          "priority",
+          "regex",
+          "shared_ids",
+          "overlap",
+          "deletes",
+          "bad_target_packs",
+          "not_a_list",
+          "no_rules",
+          "no_config",
+          "land",
+          "input_all",
+          "chain_rename",
+          "unloaded",
+          "save_priority",
+          "save_overlap",
+          "save_deletes",
+          "table_ops",
+          "table_delete",
+          "chain_bad_target",
+          "chain_bad_destination",
+          "save_chain",
+          "save_table_ops",
+          "save_table_delete"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_target_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chain_bad_destination": {
+            "success": false,
+            "error": "(rule.destination ?? \"\").trim is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chain_bad_target": {
+            "success": false,
+            "error": "(rule.target || \"\").trim is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chain_rename": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "deletes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "input_all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_config": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "not_a_list": {
+            "success": false,
+            "error": "(parsed.fileOperations || []).filter is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "overlap": {
+            "success": true,
+            "warnings": [
+              "Left 'b.lua' as it was"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "priority": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "regex": {
+            "success": true,
+            "warnings": [
+              "Rule targeting '(' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_deletes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_overlap": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_priority": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_table_delete": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_table_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "second": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "shared_ids": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "table_delete": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "table_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "third": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "unloaded": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/data/main_mod.pack",
+        "change": "added",
+        "size": 244,
+        "sha256": "2125f567d7c17ecfbb86ec31c9c92eb087c8b6dc443edae3afad76f0abb2f423",
+        "pack": {
+          "entries": [
+            {
+              "name": "a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\sub\\d.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/main_mod.pack",
+        "change": "added",
+        "size": 293,
+        "sha256": "cc755f64a4cd2e58de458d1c2376ec8d9bed520d5c1978406b26700009a9eff1",
+        "pack": {
+          "entries": [
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\e.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\sub\\d2.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "readme.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            },
+            {
+              "name": "viaunknown.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "x.lua",
+              "size": 6,
+              "sha256": "427de7f7612e46a7210ce6574f676617bb1ad2184183ee040c40d575998290c3",
+              "text": "main b"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/priority_out.pack",
+        "change": "added",
+        "size": 364,
+        "sha256": "c718062d298f14c347529b5ebaa03a6c7c19222101f0d767dcf88454420c40b6",
+        "pack": {
+          "entries": [
+            {
+              "name": "a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "a.lua",
+              "size": 8,
+              "sha256": "d33812a13135d318c910f9c0ea0b79fb53ad1cc5f7be23e596abfad777a5a3c5",
+              "text": "second a"
+            },
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "427de7f7612e46a7210ce6574f676617bb1ad2184183ee040c40d575998290c3",
+              "text": "main b"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 8,
+              "sha256": "f7499e50bdb5f7fc130c595dfa437565d05db64ff5064aca3490b882e3ec6aa3",
+              "text": "second c"
+            },
+            {
+              "name": "dir\\sub\\d.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "out\\a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "out\\a.lua",
+              "size": 8,
+              "sha256": "d33812a13135d318c910f9c0ea0b79fb53ad1cc5f7be23e596abfad777a5a3c5",
+              "text": "second a"
+            },
+            {
+              "name": "readme.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            },
+            {
+              "name": "z.txt",
+              "size": 1,
+              "sha256": "594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06",
+              "text": "z"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/table_ops_out.pack",
+        "change": "added",
+        "size": 308,
+        "sha256": "eca043877beae7433710ff550e6fd1c017ad784c812b03eb1d0cec526ef0952d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\copy_of_land_units_tables\\table_ops_out_pk7964",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "decodeError": "no schema version 1 for copy_of_land_units_tables"
+            },
+            {
+              "name": "db\\moved_land_units_tables\\table_ops_out_ab3bm6",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "decodeError": "no schema version 1 for moved_land_units_tables"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/third_mod.pack",
+        "change": "added",
+        "size": 69,
+        "sha256": "3d4247f65d2ed6fdd2d9a1e35fd3e5c7576d1ce713cff37d27252d631ccadf77",
+        "pack": {
+          "entries": [
+            {
+              "name": "kept\\t1.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            },
+            {
+              "name": "t1_renamed.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rustObservation": {
+    "runs": [
+      {
+        "success": false,
+        "totalExecuted": 28,
+        "successCount": 25,
+        "failureCount": 3,
+        "skippedNodeIds": [],
+        "executionOrder": [
+          "all",
+          "main",
+          "second",
+          "third",
+          "missing",
+          "priority",
+          "regex",
+          "shared_ids",
+          "overlap",
+          "deletes",
+          "bad_target_packs",
+          "not_a_list",
+          "no_rules",
+          "no_config",
+          "land",
+          "input_all",
+          "chain_rename",
+          "unloaded",
+          "save_priority",
+          "save_overlap",
+          "save_deletes",
+          "table_ops",
+          "table_delete",
+          "chain_bad_target",
+          "chain_bad_destination",
+          "save_chain",
+          "save_table_ops",
+          "save_table_delete"
+        ],
+        "nodes": {
+          "all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "bad_target_packs": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            },
+            "warnings": [
+              "Rule targeting '5' matched nothing"
+            ]
+          },
+          "chain_bad_destination": {
+            "success": false,
+            "error": "(rule.destination ?? \"\").trim is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chain_bad_target": {
+            "success": false,
+            "error": "(rule.target || \"\").trim is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "chain_rename": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "deletes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "input_all": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "land": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": [],
+                "tables": [
+                  []
+                ]
+              }
+            }
+          },
+          "main": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "missing": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_config": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "no_rules": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "not_a_list": {
+            "success": false,
+            "error": "(parsed.fileOperations || []).filter is not a function",
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "overlap": {
+            "success": true,
+            "warnings": [
+              "Left 'b.lua' as it was",
+              "Rule targeting 'x.lua' matched nothing",
+              "Rule targeting 'readme.txt' matched nothing",
+              "Rule targeting 'a.lua' matched nothing",
+              "Rule targeting 'a.lua' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "priority": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            },
+            "warnings": [
+              "Rule targeting 'v.txt' matched nothing"
+            ]
+          },
+          "regex": {
+            "success": true,
+            "warnings": [
+              "Rule targeting '(' matched nothing"
+            ],
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_chain": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_deletes": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_overlap": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_priority": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_table_delete": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "save_table_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "second": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "shared_ids": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            },
+            "warnings": [
+              "Rule targeting 'nothing2.lua' matched nothing",
+              "Rule targeting 'nothing3.lua' matched nothing",
+              "Rule targeting '   ' matched nothing"
+            ]
+          },
+          "table_delete": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "table_ops": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "third": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          },
+          "unloaded": {
+            "success": true,
+            "taint": {
+              "data": {
+                "base": []
+              },
+              "else": {
+                "base": []
+              }
+            }
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "game/data/main_mod.pack",
+        "change": "added",
+        "size": 244,
+        "sha256": "2125f567d7c17ecfbb86ec31c9c92eb087c8b6dc443edae3afad76f0abb2f423",
+        "pack": {
+          "entries": [
+            {
+              "name": "a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\sub\\d.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/main_mod.pack",
+        "change": "added",
+        "size": 293,
+        "sha256": "cc755f64a4cd2e58de458d1c2376ec8d9bed520d5c1978406b26700009a9eff1",
+        "pack": {
+          "entries": [
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\e.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\sub\\d2.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "readme.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            },
+            {
+              "name": "viaunknown.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "x.lua",
+              "size": 6,
+              "sha256": "427de7f7612e46a7210ce6574f676617bb1ad2184183ee040c40d575998290c3",
+              "text": "main b"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/priority_out.pack",
+        "change": "added",
+        "size": 364,
+        "sha256": "c718062d298f14c347529b5ebaa03a6c7c19222101f0d767dcf88454420c40b6",
+        "pack": {
+          "entries": [
+            {
+              "name": "a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "a.lua",
+              "size": 8,
+              "sha256": "d33812a13135d318c910f9c0ea0b79fb53ad1cc5f7be23e596abfad777a5a3c5",
+              "text": "second a"
+            },
+            {
+              "name": "b.lua",
+              "size": 6,
+              "sha256": "427de7f7612e46a7210ce6574f676617bb1ad2184183ee040c40d575998290c3",
+              "text": "main b"
+            },
+            {
+              "name": "db\\land_units_tables\\data__",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "rows": [
+                [
+                  "wh_inf_a",
+                  "infantry",
+                  100,
+                  20,
+                  5.5,
+                  0,
+                  500
+                ],
+                [
+                  "wh_cav_b",
+                  "cavalry",
+                  200,
+                  35,
+                  9.25,
+                  0,
+                  900
+                ]
+              ]
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 6,
+              "sha256": "763ed18b62bccf0cfd7143758c3127d09cb8ce2c248e8ac0c6e468d3e5c79296",
+              "text": "main c"
+            },
+            {
+              "name": "dir\\c.lua",
+              "size": 8,
+              "sha256": "f7499e50bdb5f7fc130c595dfa437565d05db64ff5064aca3490b882e3ec6aa3",
+              "text": "second c"
+            },
+            {
+              "name": "dir\\sub\\d.txt",
+              "size": 6,
+              "sha256": "ff82d050a6aa33c3d7eff13be7c2f2a9dac655751c77df8964317f2192decc22",
+              "text": "main d"
+            },
+            {
+              "name": "out\\a.lua",
+              "size": 6,
+              "sha256": "4f5cba1c2f2fda568400c31a83119208e9f2503cf19cd70145f727b3e6e49eae",
+              "text": "main a"
+            },
+            {
+              "name": "out\\a.lua",
+              "size": 8,
+              "sha256": "d33812a13135d318c910f9c0ea0b79fb53ad1cc5f7be23e596abfad777a5a3c5",
+              "text": "second a"
+            },
+            {
+              "name": "readme.txt",
+              "size": 6,
+              "sha256": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe",
+              "text": "readme"
+            },
+            {
+              "name": "ui\\x.png",
+              "size": 3,
+              "sha256": "06df4f7e1394f1c57cc6583fba4d8060a5a66f4f4771c14aeff6b9af8a28c9b3",
+              "text": "\t\b\u0007"
+            },
+            {
+              "name": "z.txt",
+              "size": 1,
+              "sha256": "594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06",
+              "text": "z"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/table_ops_out.pack",
+        "change": "added",
+        "size": 308,
+        "sha256": "eca043877beae7433710ff550e6fd1c017ad784c812b03eb1d0cec526ef0952d",
+        "pack": {
+          "entries": [
+            {
+              "name": "db\\copy_of_land_units_tables\\table_ops_out_pk7964",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "decodeError": "no schema version 1 for copy_of_land_units_tables"
+            },
+            {
+              "name": "db\\moved_land_units_tables\\table_ops_out_ab3bm6",
+              "size": 86,
+              "sha256": "f8acedb1fb79f42d65b46f70c4b1d60aec549334c79e2d624aefc088d493c2db",
+              "decodeError": "no schema version 1 for moved_land_units_tables"
+            }
+          ]
+        }
+      },
+      {
+        "path": "game/whmm_flows/third_mod.pack",
+        "change": "added",
+        "size": 69,
+        "sha256": "3d4247f65d2ed6fdd2d9a1e35fd3e5c7576d1ce713cff37d27252d631ccadf77",
+        "pack": {
+          "entries": [
+            {
+              "name": "kept\\t1.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            },
+            {
+              "name": "t1_renamed.lua",
+              "size": 2,
+              "sha256": "628b49d96dcde97a430dd4f597705899e09a968f793491e4b704cae33a40dc02",
+              "text": "t1"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

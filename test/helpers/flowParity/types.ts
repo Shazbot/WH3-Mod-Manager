@@ -229,6 +229,8 @@ export interface FlowNodeResult {
   taint?: unknown;
   /** The failure was a partial-save refusal. */
   partialSaveRefusal?: boolean;
+  /** `noteFailedReplacementSave`: a Save Changes failed after it started writing a replacement pack. */
+  failedReplacementSave?: { outputPath: string; replacedPackPaths: string[] };
 }
 
 /** Request the Rust command receives. S7-1 maps it to `flows_execute_graph`; the shape is the harness contract. */
@@ -247,6 +249,8 @@ export interface RustExecuteGraphRequest {
   };
   nodeDataIds?: string[];
   defaultTableVersions?: Record<string, number>;
+  /** The enabled mods' paths in load order, lowest priority first (`sortByNameAndLoadOrder`). */
+  modLoadOrder?: string[];
   schemas: Record<string, DBVersion[]>;
   deterministic: FlowDeterminism;
   /** `-new Date(now).getTimezoneOffset()` of the pinned clock under its zone (0 under UTC); Rust formats local time with it. */

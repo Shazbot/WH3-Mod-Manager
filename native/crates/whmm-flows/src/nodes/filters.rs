@@ -148,6 +148,7 @@ fn with_rows(entry: &Arc<TableEntry>, rows: Vec<Vec<RowCell>>) -> Arc<TableEntry
         source_path: entry.source_path.clone(),
         table: Arc::new(entry.table.with_rows(Some(rows))),
         adjusted: None,
+        output: None,
     })
 }
 
@@ -463,6 +464,7 @@ mod tests {
             tail: Vec::new(),
             hand_built: false,
             payload: None,
+            raw: None,
         });
         (table, row)
     }

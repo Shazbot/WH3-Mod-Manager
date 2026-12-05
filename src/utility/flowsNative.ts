@@ -9,6 +9,7 @@ import type { FlowsExecuteGraphArgs } from "../backend/bindings";
 import { getNativeBinding } from "../native/loader";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
 import { DBNameToDBVersions } from "../schema";
+import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
 export type FlowsCommands = Pick<Commands, "flowsExecuteGraph" | "flowsCoveredNodeTypes">;
 
@@ -125,6 +126,7 @@ export const RUST_FLOW_NODE_TYPES: ReadonlySet<string> = new Set<string>([
   "getcountercolumn",
   "referencelookup",
   "reversereferencelookup",
+  "packfileoperations",
 ]);
 
 /**
@@ -174,6 +176,10 @@ export interface ManualGraphResult {
   error?: string;
 }
 
+/** The enabled mods' paths in the order the game loads them, lowest priority first (`buildFlowPackPriority`'s mod half). */
+export const modLoadOrderPaths = (mods: ReadonlyArray<{ name: string; path: string; loadOrder?: number }>): string[] =>
+  sortByNameAndLoadOrder([...mods]).map((mod) => mod.path);
+
 /** The request `flows_execute_graph` takes for one manual run. Exported for tests. */
 export const buildManualGraphArgs = (
   request: ManualGraphRequest,
@@ -196,6 +202,7 @@ export const buildManualGraphArgs = (
       moddersPrefix: appData.moddersPrefix,
     },
     schemas: DBNameToDBVersions[game] ?? {},
+    modLoadOrder: modLoadOrderPaths(appData.enabledMods),
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
     ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),

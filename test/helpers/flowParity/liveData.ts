@@ -6,9 +6,10 @@ import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
 import { prepareFlow } from "../../../src/launchFlows";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
+import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";
 import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
-import { flowsNative, RUST_FLOW_NODE_TYPES } from "../../../src/utility/flowsNative";
+import { flowsNative, modLoadOrderPaths, RUST_FLOW_NODE_TYPES } from "../../../src/utility/flowsNative";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, sha256Hex } from "./normalize";
@@ -99,6 +100,7 @@ export interface LiveNode {
   activeOutputHandles?: unknown;
   taint: unknown;
   partialSaveRefusal?: boolean;
+  failedReplacementSave?: unknown;
 }
 
 export interface LiveObservation {
@@ -175,6 +177,7 @@ export const runTsLive = async (
           activeOutputHandles: node.activeOutputHandles,
           taint: normalizeValue(getResultTaint(node)),
           partialSaveRefusal: isPartialSaveRefusal(node) ? true : undefined,
+          failedReplacementSave: getFailedReplacementSave(node),
         }),
       ),
     );
@@ -203,42 +206,51 @@ export const runRustLive = async (
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
   const defaultTableVersions = await flowsNative.defaultTableVersions();
-  const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
   const all = [...environment.modPacks, ...(environment.dataModPacks ?? [])];
-  const buildRequest = (gamePath: string, nodeDataIds: string[]): RustExecuteGraphRequest => ({
-    context,
-    gamePath,
-    dataFolder: roots.dataFolder,
-    modsFolder: roots.modsFolder,
-    appData: {
-      currentGame: "wh3",
-      enabledMods: modsOf(environment.enabledMods ?? all),
-      allMods: modsOf(environment.allMods ?? all),
-      allVanillaPackNames: environment.vanillaPackNames ?? [],
-      moddersPrefix: environment.moddersPrefix ?? "",
-    },
-    schemas: environment.schemas,
-    deterministic: determinism,
-    utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
-    includeNodeData: true,
-    nodeDataIds,
-    ...(defaultTableVersions ? { defaultTableVersions } : {}),
-    ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
-    ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
-    runs: [
-      {
-        nodes: structuredClone(graph.nodes),
-        connections: structuredClone(graph.connections),
-        nodeConfigs: graph.nodeConfigs ? structuredClone(graph.nodeConfigs) : undefined,
-        resetCounters: context === "manual",
-        freshContext: true,
-        ...(graph.prepare ? { prepare: structuredClone(graph.prepare) } : {}),
-        flowFileName: graph.flowFileName ?? (context === "manual" ? "manual-flow" : "flow"),
-        flowSourcePackPath: graph.flowSourcePackName ? roots.modPath(graph.flowSourcePackName) : undefined,
-        flowSourcePackName: graph.flowSourcePackName,
+  const buildRequest = (gamePath: string, nodeDataIds: string[]): RustExecuteGraphRequest => {
+    // A scratch copy of the game folder takes its data folder and the packs inside it with it, so a save that would
+    // overwrite a pack in `data` still meets that pack (the copy is what the engine reads and writes).
+    const rebase = (location: string) =>
+      gamePath !== roots.gamePath && location.startsWith(roots.gamePath)
+        ? gamePath + location.slice(roots.gamePath.length)
+        : location;
+    const modsOf = (names: string[]) => names.map((name) => ({ name, path: rebase(roots.modPath(name)) }));
+    return {
+      context,
+      gamePath,
+      dataFolder: rebase(roots.dataFolder),
+      modsFolder: rebase(roots.modsFolder),
+      appData: {
+        currentGame: "wh3",
+        enabledMods: modsOf(environment.enabledMods ?? all),
+        allMods: modsOf(environment.allMods ?? all),
+        allVanillaPackNames: environment.vanillaPackNames ?? [],
+        moddersPrefix: environment.moddersPrefix ?? "",
       },
-    ],
-  });
+      schemas: environment.schemas,
+      modLoadOrder: modLoadOrderPaths(modsOf(environment.enabledMods ?? all)),
+      deterministic: determinism,
+      utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
+      includeNodeData: true,
+      nodeDataIds,
+      ...(defaultTableVersions ? { defaultTableVersions } : {}),
+      ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
+      ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
+      runs: [
+        {
+          nodes: structuredClone(graph.nodes),
+          connections: structuredClone(graph.connections),
+          nodeConfigs: graph.nodeConfigs ? structuredClone(graph.nodeConfigs) : undefined,
+          resetCounters: context === "manual",
+          freshContext: true,
+          ...(graph.prepare ? { prepare: structuredClone(graph.prepare) } : {}),
+          flowFileName: graph.flowFileName ?? (context === "manual" ? "manual-flow" : "flow"),
+          flowSourcePackPath: graph.flowSourcePackName ? rebase(roots.modPath(graph.flowSourcePackName)) : undefined,
+          flowSourcePackName: graph.flowSourcePackName,
+        },
+      ],
+    };
+  };
   // The run that does the work (and writes its files into the real temp folder) returns no node data: a real corpus flow
   // holds more table data than one response string can carry. The data is then collected by running the same graph again
   // in throwaway game folders, for as many nodes at a time as one response holds.
@@ -305,6 +317,7 @@ export const runRustLive = async (
         activeOutputHandles: node.activeOutputHandles,
         taint: node.taint,
         partialSaveRefusal: node.partialSaveRefusal,
+        failedReplacementSave: node.failedReplacementSave,
       }),
     );
   }
@@ -328,9 +341,10 @@ const ENGINE_TEXT_PREFIX = /^((?:Invalid formula: )?Formula evaluation failed: )
 
 /**
  * Accepted difference D-NODEDATA-ALIAS: Merge Changes pushes the data entries of its inputs into the merged selection by
- * reference and later assigns to the last entry of a column, so in TypeScript the last `data` entry of a column of an
- * earlier node's recorded result changes after that node ran. Nothing reads these entries (saves and dumps read the source
- * table), Rust results are snapshots, so the text of the last entry of every column is left out of the comparison.
+ * reference and later assigns to the `data` text of entries (`existingData.data = newData.data`, and the last entry of a
+ * column), so in TypeScript the `data` entries of a column of an earlier node's recorded result change after that node
+ * ran. Nothing reads these entries (saves and dumps read the source table; fixture merge-alias-downstream proves it),
+ * Rust results are snapshots, so the text of every `data` entry of a column is left out of the comparison.
  */
 const relaxChangedData = (data: unknown): unknown => {
   if (!data || typeof data !== "object" || (data as { type?: unknown }).type !== "ChangedColumnSelection") return data;
@@ -342,9 +356,7 @@ const relaxChangedData = (data: unknown): unknown => {
             Array.isArray(column.data) && column.data.length > 0
               ? {
                   ...column,
-                  data: column.data.map((entry: any, index: number) =>
-                    index === column.data.length - 1 ? { ...entry, data: undefined } : entry,
-                  ),
+                  data: column.data.map((entry: any) => ({ ...entry, data: undefined })),
                 }
               : column,
           ),
@@ -358,7 +370,7 @@ const relaxChangedData = (data: unknown): unknown => {
   };
 };
 
-export const relaxEngineText = (observation: LiveObservation): LiveObservation => ({
+export const relaxEngineText = (observation: LiveObservation, relaxAlias = true): LiveObservation => ({
   ...observation,
   nodes: Object.fromEntries(
     Object.entries(observation.nodes).map(([id, node]) => [
@@ -366,7 +378,7 @@ export const relaxEngineText = (observation: LiveObservation): LiveObservation =
       {
         ...node,
         ...(node.error === undefined ? {} : { error: node.error.replace(ENGINE_TEXT_PREFIX, "$1") }),
-        ...(node.data === undefined ? {} : { data: relaxChangedData(node.data) }),
+        ...(node.data === undefined || !relaxAlias ? {} : { data: relaxChangedData(node.data) }),
       },
     ]),
   ),
@@ -376,6 +388,8 @@ export interface LiveComparison {
   pruned: PrunedGraph;
   ts: LiveObservation;
   rust: LiveObservation;
+  /** The same two observations with only the engine texts relaxed (D-NODEDATA-ALIAS not applied). */
+  unrelaxed: { ts: LiveObservation; rust: LiveObservation };
 }
 
 /** Runs one pruned graph on both engines, each in its own temp root. */
@@ -405,7 +419,12 @@ export const compareGraphLive = async (
     } finally {
       await rustRoots.dispose();
     }
-    return { pruned, ts: relaxEngineText(ts), rust: relaxEngineText(rust) };
+    return {
+      pruned,
+      ts: relaxEngineText(ts),
+      rust: relaxEngineText(rust),
+      unrelaxed: { ts: relaxEngineText(ts, false), rust: relaxEngineText(rust, false) },
+    };
   } finally {
     restore();
   }

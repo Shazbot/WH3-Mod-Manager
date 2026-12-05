@@ -61,7 +61,11 @@ pub struct PackIndexEntry {
 impl PackIndexEntry {
     /// The decompressed bytes of the entry called `name` (`readPackedFileBuffersFromIndex`).
     pub fn payload_of(&self, name: &str) -> Result<Vec<u8>, String> {
-        let position = self.files.iter().position(|file| file.name == name).ok_or_else(|| "raw payload is unavailable".to_string())?;
+        // The files are sorted by name (JS order): a binary search, then back to the first of equal names.
+        let mut position = self.files.binary_search_by(|file| cmp_utf16(&file.name, name)).map_err(|_| "raw payload is unavailable".to_string())?;
+        while position > 0 && self.files[position - 1].name == name {
+            position -= 1;
+        }
         self.reader.read_payload(self.entry_of[position], whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES).map_err(|error| error.0)
     }
 }
@@ -165,6 +169,8 @@ pub struct PackedTable {
     pub hand_built: bool,
     /// The decompressed payload the cells' ranges point into.
     pub payload: Option<Arc<Vec<u8>>>,
+    /// `buffer` of a raw file (`{name, file_size, start_pos: 0, buffer}`, what Pack File Operations hands on): no rows.
+    pub raw: Option<Arc<Vec<u8>>>,
 }
 
 impl PackedTable {
@@ -194,6 +200,7 @@ impl PackedTable {
             tail: Vec::new(),
             hand_built: self.hand_built,
             payload: self.payload.clone(),
+            raw: self.raw.clone(),
         }
     }
 
@@ -255,6 +262,7 @@ impl PackedTable {
             tail: Vec::new(),
             hand_built: true,
             payload: None,
+            raw: None,
         };
         blank.with_synthetic_cells(schema, cells)
     }
@@ -385,6 +393,9 @@ impl Serialize for PackedTable {
         if !self.hand_built {
             map.serialize_entry("is_compressed", &self.is_compressed)?;
         }
+        if let Some(raw) = &self.raw {
+            map.serialize_entry("buffer", &Bytes(raw))?;
+        }
         if let Some(guid) = &self.guid {
             map.serialize_entry("guid", guid)?;
         }
@@ -422,6 +433,15 @@ pub struct TableEntry {
     /// An adjusted copy of `table` that shares its identity in TypeScript (`structuredClone` keeps a table reached
     /// from a column and from `sourceTables` as one object, so adjusting the column shows in `sourceTables` too).
     pub adjusted: Option<Arc<crate::changed::AdjTable>>,
+    /// `outputFileName` and `replacesSourcePackPath` (raw files: Pack File Operations).
+    pub output: Option<EntryOutput>,
+}
+
+/// The two keys a raw entry carries for Save Changes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EntryOutput {
+    pub file_name: Option<String>,
+    pub replaces_source_pack_path: Option<String>,
 }
 
 impl Serialize for TableEntry {
@@ -436,6 +456,14 @@ impl Serialize for TableEntry {
         match &self.adjusted {
             Some(adjusted) => map.serialize_entry("table", &**adjusted)?,
             None => map.serialize_entry("table", &*self.table)?,
+        }
+        if let Some(output) = &self.output {
+            if let Some(name) = &output.file_name {
+                map.serialize_entry("outputFileName", name)?;
+            }
+            if let Some(path) = &output.replaces_source_pack_path {
+                map.serialize_entry("replacesSourcePackPath", path)?;
+            }
         }
         map.end()
     }
@@ -534,6 +562,7 @@ fn blank_table(index: &PackIndexEntry, position: usize) -> PackedTable {
         tail: Vec::new(),
         hand_built: false,
         payload: None,
+        raw: None,
     }
 }
 
@@ -1181,6 +1210,7 @@ fn clone_entry(entry: &TableEntry, table: PackedTable) -> Arc<TableEntry> {
         source_path: entry.source_path.clone(),
         table: Arc::new(table),
         adjusted: None,
+        output: None,
     })
 }
 
@@ -1220,6 +1250,7 @@ mod tests {
             source_name: "m.pack".into(),
             source_path: "M\\m.pack".into(),
             adjusted: None,
+            output: None,
             table: Arc::new(PackedTable {
                 name: file.into(),
                 file_size: 1,
@@ -1235,6 +1266,7 @@ mod tests {
                 tail: Vec::new(),
                 hand_built: false,
                 payload: None,
+                raw: None,
             }),
         })
     }
