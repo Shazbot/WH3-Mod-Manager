@@ -307,12 +307,14 @@ import {
 import { DEGRADED_RETRY_MS, degradedStateOf, needsDegradedRebuild, type DegradedState } from "./utility/degradedHandle";
 import type { VanillaPackIndexArg } from "./backend/bindings";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
+import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
   getCurrentVanillaPackFilesCacheEntry,
   getCachedVanillaPackIndexFromEntry,
   releasePackFileCachesAfterLaunch,
   saveVanillaPackFilesCache,
+  shouldUseVanillaPackFilesCacheWriter,
 } from "./vanillaPackFilesCache";
 import { addRecentPackPath, recentPackPathsEqual, sanitizeRecentPackPaths } from "./utility/recentPackPaths";
 import {
@@ -3255,7 +3257,27 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           }
         }
         if (!run.isCurrent()) return;
-        await saveVanillaPackFilesCache();
+        const manifestPackNames = [...appData.allVanillaPackNames];
+        const manifestNamesLower = new Set(manifestPackNames.map((name) => name.toLowerCase()));
+        const dataPackNames = gameToVanillaPacksData[game]
+          .map(({ name }) => name)
+          .filter((name) => manifestNamesLower.has(name.toLowerCase()));
+        const nativeCache =
+          dataFolder && !shouldUseVanillaPackFilesCacheWriter()
+            ? await ensureNativeVanillaPackFilesCache({
+                game,
+                dataFolder,
+                packNames: manifestPackNames,
+                packPaths: dataPackNames
+                  .map((name) => nodePath.join(dataFolder, name))
+                  .filter((packPath) => fs.existsSync(packPath)),
+                shouldCancel: () => !run.isCurrent(),
+              })
+            : undefined;
+        if (!nativeCache) await saveVanillaPackFilesCache();
+        else if (nativeCache.result.status === "failed") {
+          console.warn("Could not ensure vanilla data pack files cache:", nativeCache.result.detail);
+        }
         if (!run.isCurrent()) return;
         appData.vanillaPacksDBFileNames.sort((a, b) => collator.compare(a, b));
         // A network fetch: don't hold the Workshop update check and the folder watchers behind it.

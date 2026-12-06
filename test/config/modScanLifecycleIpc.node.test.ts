@@ -173,6 +173,19 @@ vi.mock("../../src/vanillaPackFilesCache", async (importOriginal) => {
     },
   };
 });
+vi.mock("../../src/vanillaCacheNative", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/vanillaCacheNative")>();
+  return {
+    ...actual,
+    ensureNativeVanillaPackFilesCache: async () => {
+      await h.onVanillaSave?.();
+      return {
+        path: h.root,
+        result: { status: "written", path: h.root, refreshed: 0, kept: 0, skipped: [], detail: null },
+      };
+    },
+  };
+});
 vi.mock("../../src/packsDataLoader", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/packsDataLoader")>();
   return {

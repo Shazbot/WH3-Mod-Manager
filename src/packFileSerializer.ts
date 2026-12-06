@@ -60,7 +60,11 @@ import {
   serializeSchemaFieldToBuffer as serializeSchemaFieldToBufferCore,
   writeRawPack,
 } from "./packCore";
-import { getCurrentVanillaPackIndex, rememberVanillaPackIndex } from "./vanillaPackFilesCache";
+import {
+  getCurrentVanillaPackIndex,
+  rememberVanillaPackIndex,
+  shouldUseVanillaPackFilesCacheWriter,
+} from "./vanillaPackFilesCache";
 // console.log(DBNameToDBVersions.land_units_officers_tables);
 const string_schema = `{
     "units_custom_battle_permissions_tables": {
@@ -2733,7 +2737,7 @@ export const readPack = async (
           ...(entry.file_name_hash === undefined ? {} : { file_name_hash: entry.file_name_hash }),
         });
       }
-      if (!packReadingOptions.skipVanillaIndexCache) {
+      if (!packReadingOptions.skipVanillaIndexCache && shouldUseVanillaPackFilesCacheWriter()) {
         rememberVanillaPackIndex(modPath, size, lastChangedLocal, pack_files, packHeader, dependencyPacks);
       }
     }

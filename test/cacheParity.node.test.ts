@@ -1,17 +1,19 @@
 import * as fs from "node:fs/promises";
+import * as fsSync from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding } from "../src/native/loader";
-import { writeRawPack } from "../src/packCore/packFile";
-import { compress } from "../src/native/zstd";
+import { readPackIndex, writeRawPack } from "../src/packCore/packFile";
+import { compress, decompress } from "../src/native/zstd";
 import {
   buildVanillaPackIndex,
   encodeVanillaPackIndex,
   type VanillaPackIndexIdentity,
 } from "../src/vanillaPackIndex/format";
 import {
+  decodeVanillaPackFilesCache,
   encodeVanillaPackFilesCache,
   VANILLA_PACK_FILES_CACHE_VERSION,
   type VanillaPackFilesCache,
@@ -191,6 +193,123 @@ describe("S9 cache reader parity fixtures", () => {
     const rust = await dumpRustFilesCache(file);
     expect(rust.status).toBe("ready");
     expect(rust).toEqual(ts);
+  });
+
+  it("cross-reads a Rust WVFC write and recognizes a TS-written cache as a no-write hit", async () => {
+    if (!addonEnabled) return;
+    const root = await makeTemp();
+    const dataFolder = path.join(root, "data");
+    const userData = path.join(root, "userData");
+    await Promise.all([fs.mkdir(dataFolder), fs.mkdir(userData)]);
+    const packA = path.join(dataFolder, "a.pack");
+    const packB = path.join(dataFolder, "b.pack");
+    const cachePath = path.join(userData, "vanilla-pack-files-cache.bin");
+    const packEntries = [
+      { name: "db\\example_tables\\entry-a", buffer: Buffer.from([1, 2, 3]) },
+      { name: "db\\example_tables\\entry-b", buffer: Buffer.from([4, 5, 6]) },
+    ];
+    await Promise.all([
+      writeRawPack(packA, [packEntries[0]!], metadata),
+      writeRawPack(packB, [packEntries[1]!], metadata),
+    ]);
+    const { default: appData } = await import("../src/appData");
+    const previousUserData = electronState.userData;
+    const previousGame = appData.currentGame;
+    const previousGamePaths = appData.gamesToGameFolderPaths.wh3;
+    const previousVanillaNames = appData.allVanillaPackNames;
+    electronState.userData = userData;
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3 = { ...previousGamePaths, dataFolder };
+    appData.allVanillaPackNames = new Set(["a.pack", "b.pack"]);
+    const makeEntry = async (packPath: string) => {
+      const stats = await fs.stat(packPath);
+      const indexed = readPackIndex(packPath, { game: "wh3" });
+      return {
+        size: stats.size,
+        lastChangedLocal: stats.mtimeMs,
+        packedFiles: indexed.entries.map((entry) => ({
+          name: entry.name,
+          file_size: entry.file_size,
+          start_pos: entry.start_pos,
+          is_compressed: entry.is_compressed,
+        })),
+        packHeader: {
+          header: Buffer.from(indexed.header.signature),
+          byteMask: indexed.header.byteMask,
+          refFileCount: indexed.header.refFileCount,
+          pack_file_index_size: indexed.header.dependencyIndexSize,
+          pack_file_count: indexed.header.fileCount,
+          header_buffer: Buffer.from(indexed.header.headerBuffer),
+        },
+        dependencyPacks: indexed.dependencies,
+      };
+    };
+    const entryA = await makeEntry(packA);
+    const entryB = await makeEntry(packB);
+    const priorCache: VanillaPackFilesCache = {
+      version: VANILLA_PACK_FILES_CACHE_VERSION,
+      entries: { [path.resolve(packA)]: entryA },
+    };
+    const expectedCache: VanillaPackFilesCache = {
+      version: VANILLA_PACK_FILES_CACHE_VERSION,
+      entries: { [path.resolve(packA)]: entryA, [path.resolve(packB)]: entryB },
+    };
+    const serializer = await import("../src/packFileSerializer");
+    const priorCompressed = await compress(Buffer.from(encodeVanillaPackFilesCache(priorCache)), 1);
+    await fs.writeFile(cachePath, priorCompressed);
+    try {
+      const priorRead = await serializer.readPack(packA, { skipParsingTables: true });
+      expect(priorRead.packedFiles.map(({ name }) => name)).toEqual([packEntries[0]!.name]);
+
+      const args = {
+        game: "wh3",
+        dataFolder,
+        packNames: ["a.pack", "b.pack"],
+        packPaths: [packB],
+        userDataPath: userData,
+        generation: 1,
+      };
+      const c = commands();
+      await confirmNativeCommand("vanilla_pack_files_cache_ensure");
+
+      const written = await c.vanillaPackFilesCacheEnsure(args);
+      expect(written.status).toBe("written");
+      expect(written.refreshed).toBe(1);
+      const rustRaw = Buffer.from(await decompress(await fs.readFile(cachePath)));
+      expect(Buffer.from(encodeVanillaPackFilesCache(expectedCache))).toEqual(rustRaw);
+      expect(decodeVanillaPackFilesCache(rustRaw)).toEqual(expectedCache);
+      const rustFile = await fs.readFile(cachePath);
+
+      const renameSpy = vi.spyOn(fsSync.promises, "rename");
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      try {
+        const rustRead = await serializer.readPack(packB, { skipParsingTables: true });
+        expect(rustRead.packedFiles.map(({ name }) => name)).toEqual([packEntries[1]!.name]);
+        expect(logSpy).toHaveBeenCalledWith(`[readPack] vanilla index cache hit: b.pack`);
+        await (await import("../src/vanillaPackFilesCache")).saveVanillaPackFilesCache();
+        expect(await fs.readFile(cachePath)).toEqual(rustFile);
+        expect(renameSpy).not.toHaveBeenCalled();
+      } finally {
+        logSpy.mockRestore();
+        renameSpy.mockRestore();
+      }
+
+      const tsBytes = await compress(Buffer.from(encodeVanillaPackFilesCache(expectedCache)), 1);
+      await fs.writeFile(cachePath, tsBytes);
+      const before = await fs.readFile(cachePath);
+      const beforeStat = await fs.stat(cachePath);
+      const hit = await c.vanillaPackFilesCacheEnsure({ ...args, packPaths: undefined });
+      const after = await fs.readFile(cachePath);
+      const afterStat = await fs.stat(cachePath);
+      expect(hit.status).toBe("hit");
+      expect(after).toEqual(before);
+      expect(afterStat.mtimeMs).toBe(beforeStat.mtimeMs);
+    } finally {
+      electronState.userData = previousUserData;
+      appData.currentGame = previousGame;
+      appData.gamesToGameFolderPaths.wh3 = previousGamePaths;
+      appData.allVanillaPackNames = previousVanillaNames;
+    }
   });
 
   it("opens a TS-written WDBC file with Rust and preserves field/row metadata", async () => {

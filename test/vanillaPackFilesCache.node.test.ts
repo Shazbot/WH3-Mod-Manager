@@ -20,6 +20,7 @@ const electronState = vi.hoisted(() => ({
   decompressCount: 0,
   decompressGate: undefined as Promise<void> | undefined,
   onDecompressStart: undefined as (() => void) | undefined,
+  nativeEnabled: false,
 }));
 
 vi.mock("electron", () => ({
@@ -38,21 +39,26 @@ vi.mock("../src/native/zstd", () => ({
     return value;
   },
 }));
+vi.mock("../src/native/loader", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/native/loader")>();
+  return { ...actual, getNativeBinding: () => (electronState.nativeEnabled ? {} : undefined) };
+});
 
 describe("vanilla pack files cache", () => {
   let cacheApi: typeof import("../src/vanillaPackFilesCache");
   let appData: typeof import("../src/appData").default;
-  let originalDataFolder: string;
+  let originalDataFolder: string | undefined;
   let originalVanillaPackNames: Set<string>;
   let root = "";
 
   beforeEach(async () => {
     vi.resetModules();
     appData = (await import("../src/appData")).default;
-    originalDataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
+    originalDataFolder = appData.gamesToGameFolderPaths.wh3?.dataFolder;
     originalVanillaPackNames = appData.allVanillaPackNames;
     cacheApi = await import("../src/vanillaPackFilesCache");
     electronState.decompressCount = 0;
+    electronState.nativeEnabled = false;
     electronState.decompressGate = undefined;
     electronState.onDecompressStart = undefined;
     root = await mkdtemp(path.join(tmpdir(), "whmm-vanilla-files-cache-"));
@@ -65,10 +71,15 @@ describe("vanilla pack files cache", () => {
     await cacheApi.saveVanillaPackFilesCache();
     electronState.decompressGate = undefined;
     electronState.onDecompressStart = undefined;
-    appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
+    const wh3FolderPaths = appData.gamesToGameFolderPaths.wh3;
+    if (wh3FolderPaths) {
+      if (originalDataFolder === undefined) delete wh3FolderPaths.dataFolder;
+      else wh3FolderPaths.dataFolder = originalDataFolder;
+    }
     appData.allVanillaPackNames = originalVanillaPackNames;
     if (root) await rm(root, { recursive: true, force: true });
     electronState.userDataPath = "";
+    electronState.nativeEnabled = false;
   });
 
   const expandedEntry = (size: number, lastChangedLocal: number, name: string) => ({
@@ -141,6 +152,35 @@ describe("vanilla pack files cache", () => {
     // A save with no mutation is intentionally a no-op and keeps the lazy view.
     await cacheApi.saveVanillaPackFilesCache();
     expect(electronState.decompressCount).toBe(1);
+  });
+
+  it("reloads the lazy TS view after Rust atomically replaces WVFC", async () => {
+    const packPath = path.join(root, "vanilla.pack");
+    await writeFile(packPath, Buffer.from("vanilla"));
+    const packStats = await stat(packPath);
+    await writeCache({
+      version: 4,
+      entries: { [packPath]: expandedEntry(packStats.size, packStats.mtimeMs, "before-rust.anim") },
+    });
+
+    await expect(cacheApi.getCurrentVanillaPackIndex(packPath)).resolves.toMatchObject({
+      packedFiles: [{ name: "before-rust.anim" }],
+    });
+    const cacheFile = path.join(root, "vanilla-pack-files-cache.bin");
+    const replacement = encodeVanillaPackFilesCache({
+      version: 4,
+      entries: { [packPath]: expandedEntry(packStats.size, packStats.mtimeMs, "after-rust.anim") },
+    });
+    await writeFile(cacheFile, replacement);
+    const changedTime = new Date(Date.now() + 10_000);
+    await utimes(cacheFile, changedTime, changedTime);
+    electronState.nativeEnabled = true;
+
+    await expect(cacheApi.getCurrentVanillaPackIndex(packPath)).resolves.toMatchObject({
+      packedFiles: [{ name: "after-rust.anim" }],
+    });
+    await cacheApi.saveVanillaPackFilesCache();
+    expect(await readFile(cacheFile)).toEqual(replacement);
   });
 
   it("rejects a malformed legacy names-only record without affecting valid vanilla records", async () => {

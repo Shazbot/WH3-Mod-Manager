@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPackIndex, writeRawPack } from "../src/packCore";
 import { collator } from "../src/utility/packFileSorting";
 
-const cacheState = vi.hoisted(() => ({ userDataPath: "", decompressCount: 0 }));
+const cacheState = vi.hoisted(() => ({ userDataPath: "", decompressCount: 0, nativeEnabled: false }));
 
 vi.mock("electron", () => ({ app: { getPath: () => cacheState.userDataPath }, shell: {} }));
 vi.mock("../src/native/zstd", () => ({
@@ -16,6 +17,10 @@ vi.mock("../src/native/zstd", () => ({
     return Buffer.from(value);
   },
 }));
+vi.mock("../src/native/loader", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/native/loader")>();
+  return { ...actual, getNativeBinding: () => (cacheState.nativeEnabled ? {} : undefined) };
+});
 
 const metadata = {
   game: "wh3" as const,
@@ -37,6 +42,7 @@ let serializer: typeof import("../src/packFileSerializer");
 const loadRuntimeModules = async () => {
   vi.resetModules();
   cacheState.decompressCount = 0;
+  cacheState.nativeEnabled = false;
   appData = (await import("../src/appData")).default;
   appData.currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
@@ -104,6 +110,7 @@ afterEach(async () => {
   await cacheApi?.saveVanillaPackFilesCache();
   await rm(root, { recursive: true, force: true });
   cacheState.userDataPath = "";
+  cacheState.nativeEnabled = false;
 });
 
 describe("readPack skipVanillaIndexCache policy", () => {
@@ -170,5 +177,20 @@ describe("readPack skipVanillaIndexCache policy", () => {
     expect(cacheState.decompressCount).toBe(1);
     expect(cachedRead.packedFiles.map((file) => file.name)).toEqual(liveRead.packedFiles.map((file) => file.name));
     expect(cachedRead.dependencyPacks).toEqual(liveRead.dependencyPacks);
+  });
+
+  it("does not remember or flush a cold read when the native addon is enabled", async () => {
+    cacheState.nativeEnabled = true;
+    const renameSpy = vi.spyOn(fs.promises, "rename");
+    expect(cacheApi.shouldUseVanillaPackFilesCacheWriter()).toBe(false);
+    try {
+      const pack = await serializer.readPack(packPath, { skipParsingTables: true });
+      expectLiveIndexShape(pack);
+      await cacheApi.saveVanillaPackFilesCache();
+      await expect(readFile(cachePath())).rejects.toMatchObject({ code: "ENOENT" });
+      expect(renameSpy).not.toHaveBeenCalled();
+    } finally {
+      renameSpy.mockRestore();
+    }
   });
 });

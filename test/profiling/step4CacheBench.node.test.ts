@@ -10,6 +10,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
+import { computeVanillaPackPaths } from "../../src/utility/vanillaPackPaths";
 
 const state = vi.hoisted(() => ({ userData: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => state.userData } }));
@@ -33,7 +34,7 @@ vi.mock("electron-log/main", () => {
 
 const enabled = process.env.WHMM_S9_BENCH === "1";
 const scenario = process.env.WHMM_S9_BENCH_CASE ?? "";
-const tempBenchRoot = path.resolve(os.tmpdir(), "s9bench");
+const tempBenchRoot = path.resolve(os.tmpdir(), "s9-5-wvfc");
 const isUnderBenchRoot = (candidate: string) => {
   const relative = path.relative(tempBenchRoot, path.resolve(candidate));
   return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
@@ -43,10 +44,13 @@ if (enabled && !isUnderBenchRoot(benchRoot)) throw new Error("WHMM_S9_BENCH_ROOT
 const samplePath = process.env.WHMM_S9_BENCH_SAMPLE ?? "";
 if (enabled && !isUnderBenchRoot(samplePath)) throw new Error("WHMM_S9_BENCH_SAMPLE must be beneath %TEMP%\\s9bench");
 let userData = "";
+let preservedWvfcPath: string | undefined;
+const keepBenchUserData = process.env.WHMM_S9_BENCH_KEEP_USER_DATA === "1";
 const dataFolder = path.join(GAME_DIR, "data");
 const corpusFixture = path.join(process.cwd(), "test/fixtures/cacheParity/headers/real-corpus/golden.json");
 let allVanillaPackNames: string[] = [];
 let vanillaPackPaths: string[] = [];
+let existingManifestPackPaths: string[] = [];
 let modPaths: string[] = [];
 const readCorpus = () =>
   JSON.parse(fsSync.readFileSync(corpusFixture, "utf8")) as Array<{
@@ -64,10 +68,43 @@ const customizableTableNames = [
   "faction_agent_permitted_subtypes_tables",
   "campaign_group_unique_agents_tables",
 ];
+const fingerprintCacheEntries = (
+  entries: Record<string, import("../../src/vanillaPackFilesCacheFormat").VanillaPackFilesCacheEntry>,
+) =>
+  Object.fromEntries(
+    Object.entries(entries)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([packPath, entry]) => {
+        const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+        const header = entry.packHeader;
+        return [
+          packPath,
+          {
+            size: entry.size,
+            lastChangedLocal: entry.lastChangedLocal,
+            packedFilesCount: entry.packedFiles?.length ?? null,
+            packedFilesSha256: entry.packedFiles ? digest(entry.packedFiles) : null,
+            packedFileNamesSha256: entry.packedFileNames ? digest(entry.packedFileNames) : null,
+            dependencyPacksSha256: entry.dependencyPacks ? digest(entry.dependencyPacks) : null,
+            packHeader: header
+              ? {
+                  headerSha256: createHash("sha256").update(header.header).digest("hex"),
+                  headerBufferSha256: createHash("sha256").update(header.header_buffer).digest("hex"),
+                  byteMask: header.byteMask,
+                  refFileCount: header.refFileCount,
+                  pack_file_index_size: header.pack_file_index_size,
+                  pack_file_count: header.pack_file_count,
+                }
+              : null,
+          },
+        ];
+      }),
+  );
 const prepareInputs = () => {
   const vanilla = resolveCompatPackPaths();
   allVanillaPackNames = vanilla.allVanillaPackNames;
   vanillaPackPaths = vanilla.vanillaPackPaths;
+  existingManifestPackPaths = computeVanillaPackPaths(dataFolder, allVanillaPackNames);
   const vanillaNames = new Set(allVanillaPackNames.map((name) => name.toLowerCase()));
   modPaths = readCorpus().flatMap((group) =>
     group.records
@@ -454,15 +491,68 @@ const runScenario = async () => {
       return sample;
     }
     case "wvfc-empty":
-    case "wvfc-full": {
+    case "wvfc-full":
+    case "wvfc-data-packs": {
       const { ensureWh3AssetHostVanillaCache } = await import("../../src/wh3AssetHostVanillaCache");
       const packFilesCache = await import("../../src/vanillaPackFilesCache");
+      if (scenario === "wvfc-data-packs") {
+        const appData = (await import("../../src/appData")).default;
+        const { gameToVanillaPacksData } = await import("../../src/supportedGames");
+        const { ensureNativeVanillaPackFilesCache } = await import("../../src/vanillaCacheNative");
+        const { readPack } = await import("../../src/packFileSerializer");
+        const manifestNames = [...appData.allVanillaPackNames];
+        const manifestLower = new Set(manifestNames.map((name) => name.toLowerCase()));
+        const packPaths = gameToVanillaPacksData.wh3
+          .map(({ name }) => name)
+          .filter((name) => manifestLower.has(name.toLowerCase()))
+          .map((name) => path.join(dataFolder, name))
+          .filter((packPath) => fsSync.existsSync(packPath));
+        const measured = await measure(async () => {
+          for (const packPath of packPaths) {
+            await readPack(packPath, { skipParsingTables: true });
+          }
+          if (packFilesCache.shouldUseVanillaPackFilesCacheWriter()) {
+            await packFilesCache.saveVanillaPackFilesCache();
+            return { engine: "typescript", refreshedPacks: packPaths.length };
+          }
+          const ensured = await ensureNativeVanillaPackFilesCache({
+            game: "wh3",
+            dataFolder,
+            packNames: manifestNames,
+            packPaths,
+          });
+          expect(ensured?.result.status).toMatch(/^(hit|written)$/);
+          return { engine: "rust", refreshedPacks: ensured?.result.refreshed ?? 0 };
+        });
+        const cachePath = packFilesCache.getVanillaPackFilesCachePath();
+        expect(cachePath).toBeTruthy();
+        if (keepBenchUserData) preservedWvfcPath = cachePath;
+        const compressed = await fs.readFile(cachePath!);
+        const { decompress } = await import("../../src/native/zstd");
+        const decodedBytes = Buffer.from(await decompress(compressed));
+        const { decodeVanillaPackFilesCache } = await import("../../src/vanillaPackFilesCacheFormat");
+        const decoded = decodeVanillaPackFilesCache(decodedBytes);
+        expect(decoded).toBeTruthy();
+        const cacheRecordCount = Object.keys(decoded!.entries).length;
+        if (process.env.WHMM_FIDELITY === "1") expect(cacheRecordCount).toBe(packPaths.length);
+        return {
+          ...measured,
+          measuredPath: "runModScan vanilla data-pack reads and flush",
+          expectedCacheRecordCount: packPaths.length,
+          cacheRecordCount,
+          cacheCompressedSha256: createHash("sha256").update(compressed).digest("hex"),
+          cacheDecodedSha256: createHash("sha256").update(decodedBytes).digest("hex"),
+          cacheRecordFingerprints: fingerprintCacheEntries(decoded!.entries),
+          cacheRecordOrder: Object.keys(decoded!.entries),
+        };
+      }
       if (scenario === "wvfc-full") {
         const primed = await ensureWh3AssetHostVanillaCache();
         expect(primed.rebuiltPacks).toBeGreaterThan(0);
         await packFilesCache.saveVanillaPackFilesCache();
         packFilesCache.releasePackFileCachesAfterLaunch();
       }
+      if (scenario === "wvfc-empty") expect(allVanillaPackNames).toHaveLength(271);
       const cachePath = packFilesCache.getVanillaPackFilesCachePath();
       const before = scenario === "wvfc-full" && cachePath ? await fs.stat(cachePath) : undefined;
       const measured = await measure(async () => {
@@ -479,7 +569,28 @@ const runScenario = async () => {
         expect(after.mtimeMs).toBe(before.mtimeMs);
         expect(measured.netCacheGrowthBytes).toBe(0);
       }
-      return measured;
+      expect(cachePath).toBeTruthy();
+      if (keepBenchUserData) preservedWvfcPath = cachePath;
+      const compressed = await fs.readFile(cachePath!);
+      const { decompress } = await import("../../src/native/zstd");
+      const decodedBytes = Buffer.from(await decompress(compressed));
+      const { decodeVanillaPackFilesCache } = await import("../../src/vanillaPackFilesCacheFormat");
+      const decoded = decodeVanillaPackFilesCache(decodedBytes);
+      expect(decoded).toBeTruthy();
+      const cacheRecordCount = Object.keys(decoded!.entries).length;
+      const expectedCacheRecordCount = allVanillaPackNames.length;
+      if (process.env.WHMM_FIDELITY === "1") expect(cacheRecordCount).toBe(expectedCacheRecordCount);
+      return {
+        ...measured,
+        expectedCacheRecordCount,
+        manifestPackCount: allVanillaPackNames.length,
+        existingManifestPackCount: existingManifestPackPaths.length,
+        cacheRecordCount,
+        cacheCompressedSha256: createHash("sha256").update(compressed).digest("hex"),
+        cacheDecodedSha256: createHash("sha256").update(decodedBytes).digest("hex"),
+        cacheRecordFingerprints: fingerprintCacheEntries(decoded!.entries),
+        cacheRecordOrder: Object.keys(decoded!.entries),
+      };
     }
     case "default-versions-cold":
     case "default-versions-disk": {
@@ -539,7 +650,7 @@ afterEach(async () => {
     const cache = await import("../../src/vanillaPackFilesCache");
     await cache.saveVanillaPackFilesCache();
   } finally {
-    await fs.rm(userData, { recursive: true, force: true });
+    if (!keepBenchUserData) await fs.rm(userData, { recursive: true, force: true });
   }
 });
 
@@ -573,6 +684,7 @@ benchIt(
             "four renderer tables plus whmmflows; all installed non-vanilla mod paths are used as a stress corpus",
           userData: "temporary",
           preservedWvpiPath,
+          preservedWvfcPath,
           engine: "typescript-store-path; WLCC and WDBC delegate payload construction to the existing native builder",
           privateClosures: ["header-scan-cold/warm", "customizable-cold/warm"],
           coldDiskCaveat: "Cold means an empty temporary cache; Windows OS file cache may be warm.",

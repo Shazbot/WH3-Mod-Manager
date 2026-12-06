@@ -2,6 +2,7 @@ import { compress as zstdCompress, decompress as zstdDecompress } from "./native
 import { app } from "electron";
 import * as fs from "fs";
 import * as nodePath from "path";
+import { getNativeBinding } from "./native/loader";
 
 import type { PackHeader, PackedFile } from "./packFileTypes";
 import {
@@ -47,6 +48,40 @@ let cacheWriteTimer: ReturnType<typeof setTimeout> | undefined;
 let cacheWritePromise: Promise<void> = Promise.resolve();
 let dirtyRevision = 0;
 let pendingHydratedUpdates = 0;
+type CacheFileStamp = { size: number; mtimeMs: number };
+let loadedCacheFileStamp: CacheFileStamp | null | undefined;
+
+/** Benchmark-only override keeps the pre-Rust writer measurable with the real addon and zstd loaded. */
+const forceTypeScriptWriterForBenchmark = (): boolean =>
+  process.env.NODE_ENV === "test" && process.env.WHMM_S9_BENCH_WVFC_ENGINE === "typescript";
+
+export const shouldUseVanillaPackFilesCacheWriter = (): boolean =>
+  !getNativeBinding() || forceTypeScriptWriterForBenchmark();
+
+const getCacheFileStamp = async (): Promise<CacheFileStamp | null> => {
+  const cacheFilePath = getCacheFilePath();
+  if (!cacheFilePath) return null;
+  try {
+    const stat = await fs.promises.stat(cacheFilePath);
+    return { size: stat.size, mtimeMs: stat.mtimeMs };
+  } catch {
+    return null;
+  }
+};
+
+const sameCacheFileStamp = (a: CacheFileStamp | null | undefined, b: CacheFileStamp | null): boolean =>
+  a === b || (!!a && !!b && a.size === b.size && a.mtimeMs === b.mtimeMs);
+
+/** Rust may atomically replace WVFC while this process holds a decoded copy. */
+const refreshNativeCacheMemory = async (): Promise<void> => {
+  if (shouldUseVanillaPackFilesCacheWriter() || loadedCacheFileStamp === undefined) return;
+  const currentStamp = await getCacheFileStamp();
+  if (sameCacheFileStamp(loadedCacheFileStamp, currentStamp)) return;
+  vanillaPackFilesCache = null;
+  vanillaPackFilesCacheMetadata = null;
+  vanillaPackFilesCacheIndex = undefined;
+  loadedCacheFileStamp = currentStamp;
+};
 
 const emptyCache = (): VanillaPackFilesCache => ({ version: CACHE_VERSION, entries: {} });
 
@@ -95,26 +130,44 @@ const loadVanillaPackFilesCacheIndex = async (): Promise<LazyVanillaPackFilesCac
   const loadPromise = (async (): Promise<LazyVanillaPackFilesCache | null> => {
     const cacheFilePath = getCacheFilePath();
     if (!cacheFilePath) return null;
+    const nativeWriter = !shouldUseVanillaPackFilesCacheWriter();
 
-    try {
-      const compressed = await fs.promises.readFile(cacheFilePath);
-      const bytes = Buffer.from(await zstdDecompress(compressed));
-      const records = indexVanillaPackFilesCache(bytes);
-      if (!records) return null;
-      const recordsByNormalizedPath = new Map<string, VanillaPackFilesCacheRecord>();
-      for (const record of records.values()) {
-        const normalizedPath = normalizeCachePath(record.packPath);
-        if (!recordsByNormalizedPath.has(normalizedPath)) recordsByNormalizedPath.set(normalizedPath, record);
+    for (let attempt = 0; attempt < (nativeWriter ? 2 : 1); attempt++) {
+      const before = nativeWriter ? await getCacheFileStamp() : null;
+      try {
+        const compressed = await fs.promises.readFile(cacheFilePath);
+        const bytes = Buffer.from(await zstdDecompress(compressed));
+        const records = indexVanillaPackFilesCache(bytes);
+        const after = nativeWriter ? await getCacheFileStamp() : null;
+        if (nativeWriter && !sameCacheFileStamp(before, after)) continue;
+        loadedCacheFileStamp = nativeWriter ? after : null;
+        if (!records) return null;
+        const recordsByNormalizedPath = new Map<string, VanillaPackFilesCacheRecord>();
+        for (const record of records.values()) {
+          const normalizedPath = normalizeCachePath(record.packPath);
+          if (!recordsByNormalizedPath.has(normalizedPath)) recordsByNormalizedPath.set(normalizedPath, record);
+        }
+        return { bytes, records, recordsByNormalizedPath, decodedEntries: new Map() };
+      } catch {
+        const after = nativeWriter ? await getCacheFileStamp() : null;
+        if (nativeWriter && !sameCacheFileStamp(before, after)) continue;
+        loadedCacheFileStamp = nativeWriter ? after : null;
+        return null;
       }
-      return { bytes, records, recordsByNormalizedPath, decodedEntries: new Map() };
-    } catch {
-      return null;
     }
+    // The cache changed during both reads. Do not retain bytes that might belong to the replaced file.
+    loadedCacheFileStamp = undefined;
+    return null;
   })();
   cacheIndexLoadPromise = loadPromise;
   try {
-    vanillaPackFilesCacheIndex = await loadPromise;
-    return vanillaPackFilesCacheIndex;
+    const loaded = await loadPromise;
+    if (loadedCacheFileStamp === undefined) {
+      vanillaPackFilesCacheIndex = undefined;
+      return null;
+    }
+    vanillaPackFilesCacheIndex = loaded;
+    return loaded;
   } finally {
     if (cacheIndexLoadPromise === loadPromise) cacheIndexLoadPromise = undefined;
   }
@@ -180,14 +233,19 @@ const isCacheEntry = (value: unknown): value is VanillaPackFilesCacheEntry => {
 
 /** Loads the versioned cache. A pre-versioned cache is deliberately treated as empty. */
 export const loadVanillaPackFilesCache = async (): Promise<VanillaPackFilesCache> => {
+  if (!shouldUseVanillaPackFilesCacheWriter()) await refreshNativeCacheMemory();
   if (vanillaPackFilesCache) return vanillaPackFilesCache;
   if (cacheLoadPromise) return cacheLoadPromise;
 
   cacheLoadPromise = (async () => {
     const index = await loadVanillaPackFilesCacheIndex();
     if (!index) {
-      vanillaPackFilesCache = emptyCache();
-      return vanillaPackFilesCache;
+      const empty = emptyCache();
+      if (loadedCacheFileStamp !== undefined) {
+        vanillaPackFilesCache = empty;
+        vanillaPackFilesCacheMetadata = metadataFromCache(empty);
+      }
+      return vanillaPackFilesCache ?? empty;
     }
 
     try {
@@ -258,6 +316,7 @@ const queueCacheWrite = (): void => {
 
 /** Flushes pending cache updates. Most pack reads use the debounced write path. */
 export const saveVanillaPackFilesCache = async (): Promise<void> => {
+  if (!shouldUseVanillaPackFilesCacheWriter()) return;
   // If a vanilla index update is still hydrating the cache, let it apply before
   // the write is queued. With only lazy reads, this remains a no-op.
   if (cacheLoadPromise) await cacheLoadPromise;
@@ -364,6 +423,7 @@ export const getCurrentVanillaPackFilesCacheEntry = async (
   packPath: string,
 ): Promise<VanillaPackFilesCacheEntry | undefined> => {
   if (!isCurrentGameVanillaPackPath(packPath)) return undefined;
+  await refreshNativeCacheMemory();
 
   let stat: fs.Stats;
   try {
@@ -402,6 +462,7 @@ const getCacheEntryForPack = async (packPath: string): Promise<VanillaPackFilesC
  */
 export const hasCurrentVanillaPackIndex = async (packPath: string): Promise<boolean> => {
   if (!isCurrentGameVanillaPackPath(packPath)) return false;
+  await refreshNativeCacheMemory();
 
   let stat: fs.Stats;
   try {
@@ -448,6 +509,7 @@ export const rememberVanillaPackIndex = (
   packHeader: PackHeader,
   dependencyPacks: readonly string[],
 ): void => {
+  if (!shouldUseVanillaPackFilesCacheWriter()) return;
   if (!isCurrentGameVanillaPackPath(packPath)) return;
   const cacheEntry = createCacheEntry(size, lastChangedLocal, packedFiles, packHeader, dependencyPacks);
   const cacheKey = nodePath.resolve(packPath);

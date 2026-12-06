@@ -1,5 +1,11 @@
 import { readPack } from "./packFileSerializer";
-import { hasCurrentVanillaPackIndex, saveVanillaPackFilesCache } from "./vanillaPackFilesCache";
+import appData from "./appData";
+import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
+import {
+  hasCurrentVanillaPackIndex,
+  saveVanillaPackFilesCache,
+  shouldUseVanillaPackFilesCacheWriter,
+} from "./vanillaPackFilesCache";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 
 export interface Wh3AssetHostVanillaCacheWarmResult {
@@ -19,6 +25,28 @@ export interface Wh3AssetHostVanillaCacheWarmResult {
  */
 export const ensureWh3AssetHostVanillaCache = async (): Promise<Wh3AssetHostVanillaCacheWarmResult> => {
   const vanillaPackPaths = getVanillaPackPathsInLoadOrder();
+  const game = appData.currentGame;
+  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+  if (dataFolder && !shouldUseVanillaPackFilesCacheWriter()) {
+    const native = await ensureNativeVanillaPackFilesCache({
+      game,
+      dataFolder,
+      packNames: [...appData.allVanillaPackNames],
+    });
+    if (native) {
+      if (!native.path || (native.result.status !== "hit" && native.result.status !== "written")) {
+        throw new Error(native.result.detail ?? `Native vanilla pack files cache ensure ${native.result.status}.`);
+      }
+      const skippedCurrentManifestPacks = native.result.skipped.filter((item) =>
+        vanillaPackPaths.some((packPath) => packPath.toLowerCase() === item.path.toLowerCase()),
+      ).length;
+      return {
+        totalPacks: vanillaPackPaths.length,
+        cacheHits: Math.max(0, vanillaPackPaths.length - native.result.refreshed - skippedCurrentManifestPacks),
+        rebuiltPacks: native.result.refreshed,
+      };
+    }
+  }
   let cacheHits = 0;
   let rebuiltPacks = 0;
 

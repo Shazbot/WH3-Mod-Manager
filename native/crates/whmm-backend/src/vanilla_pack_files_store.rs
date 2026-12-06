@@ -239,6 +239,7 @@ fn ensure_inner(
             let manifest_keys: std::collections::HashSet<_> =
                 manifest.iter().map(|item| item.key.clone()).collect();
             let mut selected = std::collections::HashSet::new();
+            let mut ordered = Vec::new();
             for path in paths {
                 let key = node_resolve(path).to_lowercase().replace('/', "\\");
                 if !manifest_keys.contains(&key) {
@@ -247,9 +248,11 @@ fn ensure_inner(
                         format!("pack path is not in the manifest: {path}"),
                     );
                 }
-                selected.insert(key);
+                if selected.insert(key.clone()) {
+                    ordered.push(key);
+                }
             }
-            Some(selected)
+            Some(ordered)
         }
         None => None,
     };
@@ -274,16 +277,19 @@ fn ensure_inner(
         }
     };
 
-    let work: Vec<_> = manifest
-        .iter()
-        .filter(|item| {
-            selected_keys
-                .as_ref()
-                .is_none_or(|selected| selected.contains(&item.key))
-                && (args.pack_paths.is_some() || item.stamp.is_some())
-        })
-        .cloned()
-        .collect();
+    let work: Vec<_> = if let Some(selected) = selected_keys {
+        selected
+            .iter()
+            .filter_map(|key| manifest.iter().find(|item| &item.key == key))
+            .cloned()
+            .collect()
+    } else {
+        manifest
+            .iter()
+            .filter(|item| item.stamp.is_some())
+            .cloned()
+            .collect()
+    };
     let mut pending = Vec::new();
     for item in work.iter().cloned() {
         if let (Some((size, mtime)), Some(cache)) = (item.stamp, cache_reader.as_ref()) {
@@ -769,6 +775,45 @@ mod tests {
                 expanded.packed_files.len()
             );
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn explicit_subset_order_is_preserved_in_the_written_cache() {
+        let root = temp_dir("subset-order");
+        let data = root.join("data");
+        let user_data = root.join("userData");
+        std::fs::create_dir(&data).unwrap();
+        std::fs::create_dir(&user_data).unwrap();
+        let one = copy_fixture_pack(&data, "one.pack", "pfh5-two-tables.pack");
+        let two = copy_fixture_pack(&data, "two.pack", "pfh5-several-operations-one-table.pack");
+        let backend = crate::Backend::new("test", Arc::new(crate::NullSink));
+        let args = command_args(
+            &data,
+            &user_data,
+            &["one.pack", "two.pack"],
+            Some(vec![two.clone(), one.clone(), two.clone()]),
+            42,
+        );
+        let result: VanillaPackFilesCacheEnsureResult = serde_json::from_str(
+            &backend
+                .call(
+                    "vanilla_pack_files_cache_ensure",
+                    &args,
+                    Some("subset-order"),
+                )
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(result.status, "written");
+        let cache =
+            VanillaPackFilesCache::open_path(&user_data.join("vanilla-pack-files-cache.bin"))
+                .unwrap();
+        let entries = cache.decode_all().unwrap();
+        let expected = [node_resolve(&two), node_resolve(&one)];
+        let actual: Vec<_> = entries.iter().map(|(path, _)| path.clone()).collect();
+        assert_eq!(actual, expected);
         std::fs::remove_dir_all(root).unwrap();
     }
 

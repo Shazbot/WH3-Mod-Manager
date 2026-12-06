@@ -12,6 +12,8 @@ import type {
   VanillaCachesDiscardCorruptResult,
   VanillaDbCacheEnsureResult,
   VanillaLocCacheEnsureResult,
+  VanillaPackFilesCacheEnsureArgs,
+  VanillaPackFilesCacheEnsureResult,
 } from "./backend/bindings";
 import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
 import { getNativeBinding } from "./native/loader";
@@ -136,6 +138,41 @@ export interface NativeLocCacheRequest {
   order?: LocFileOrder;
   shouldCancel?: () => boolean;
 }
+
+export interface NativeVanillaPackFilesCacheRequest {
+  game: SupportedGames;
+  dataFolder: string;
+  /** Complete manifest names in load order, even when only `packPaths` will be refreshed. */
+  packNames: string[];
+  /** Optional subset of existing manifest pack paths to refresh. */
+  packPaths?: string[];
+  shouldCancel?: () => boolean;
+}
+
+/** Ensures WVFC through its main-only Rust writer. Undefined means the addon or game folder is unavailable. */
+export const ensureNativeVanillaPackFilesCache = async (
+  request: NativeVanillaPackFilesCacheRequest,
+): Promise<{ path: string | undefined; result: VanillaPackFilesCacheEnsureResult } | undefined> => {
+  if (!getNativeBinding()) return undefined;
+  const generation = vanillaCacheGeneration.capture();
+  const args: VanillaPackFilesCacheEnsureArgs = {
+    game: request.game,
+    dataFolder: request.dataFolder,
+    packNames: request.packNames,
+    packPaths: request.packPaths,
+    userDataPath: app.getPath("userData"),
+    generation,
+  };
+  const result = await runCancellable(
+    (requestId) => createMainCommands().vanillaPackFilesCacheEnsure(args, requestId),
+    request.shouldCancel,
+  );
+  const isCurrent = vanillaCacheGeneration.isCurrent(generation) && appData.currentGame === request.game;
+  return {
+    path: isCurrent && result.status !== "cancelled" && result.status !== "failed" ? result.path : undefined,
+    result,
+  };
+};
 
 /**
  * Ensures the localisation cache of an explicit pack set and returns its confirmed path. Throws like the TS
