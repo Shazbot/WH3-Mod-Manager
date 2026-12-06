@@ -764,6 +764,32 @@ export type Culture = {
 	name: string,
 };
 
+export type CustomizableModsCacheCurrent = {
+	path: string,
+	current: boolean,
+};
+
+export type CustomizableModsCacheCurrentArgs = {
+	userDataPath: string,
+	paths: string[],
+};
+
+export type CustomizableModsMatch = {
+	path: string,
+	tables: string[],
+};
+
+export type CustomizableModsPack = {
+	path: string,
+};
+
+export type CustomizableModsScanArgs = {
+	game: string,
+	userDataPath: string,
+	tables: string[],
+	packs: CustomizableModsPack[],
+};
+
 /**  A `DBCell` (`[table, column, value]`). */
 export type DbCloneCellRef = {
 	tableName: string,
@@ -1957,6 +1983,47 @@ export type PackFilesListArgs = {
 	game: string,
 };
 
+export type PackHeaderData = {
+	path: string,
+	isMovie: boolean,
+	hasStartpos: boolean,
+	hasLoadOrderRules: boolean,
+	hasNativePatches: boolean,
+	hasFlows: boolean,
+	loadOrderRulesFileName?: string | null,
+	dependencyPacks: string[],
+};
+
+export type PackHeaderLoadOrderRule = {
+	before: string,
+	after: string,
+	sourcePackName: string,
+	subjectPackName: string,
+};
+
+export type PackHeaderLoadOrderRules = {
+	path: string,
+	rules: PackHeaderLoadOrderRule[],
+};
+
+export type PackHeadersInvalidateArgs = {
+	userDataPath: string,
+	paths: string[],
+};
+
+export type PackHeadersScanArgs = {
+	game: string,
+	userDataPath: string,
+	paths: string[],
+};
+
+export type PackHeadersScanResult = {
+	headers: PackHeaderData[],
+	loadOrderRules: PackHeaderLoadOrderRules[],
+	scanned: number,
+	cacheHits: number,
+};
+
 export type PackIndexIdentityArgs = {
 	game: string,
 	dataFolder: string,
@@ -2048,6 +2115,16 @@ dbFolder?: string | null } |
 { kind: "file"; fileName: string } |
 /**  Bounded exact-file batch used by the viewer's TSV export. */
 { kind: "files"; fileNames: string[] };
+
+export type PackSignatureStat = {
+	path: string,
+	size: number | null,
+	lastChangedLocal: number | null,
+};
+
+export type PackSignatureStatArgs = {
+	paths: string[],
+};
 
 export type PackStageArgs = {
 	path: string,
@@ -4038,6 +4115,9 @@ export const COMMAND_NAMES = [
   "config_copy_if_absent",
   "config_read_file",
   "config_write_file",
+  "customizable_mods_cache_current",
+  "customizable_mods_invalidate",
+  "customizable_mods_scan",
   "db_clone_execute",
   "db_clone_indirect_refs",
   "db_clone_tree",
@@ -4083,11 +4163,14 @@ export const COMMAND_NAMES = [
   "pack_create_empty",
   "pack_discard",
   "pack_files_list",
+  "pack_headers_invalidate",
+  "pack_headers_scan",
   "pack_invalidate",
   "pack_open",
   "pack_read_file",
   "pack_rows_for_save",
   "pack_save",
+  "pack_signature_stat",
   "pack_stage",
   "pack_staging",
   "pack_view",
@@ -4171,6 +4254,9 @@ export interface Commands {
   configCopyIfAbsent(args: ConfigCopyArgs, requestId?: string): Promise<boolean>;
   configReadFile(args: ConfigPathArgs, requestId?: string): Promise<ConfigReadResult>;
   configWriteFile(args: ConfigWriteArgs, requestId?: string): Promise<ConfigWriteResult>;
+  customizableModsCacheCurrent(args: CustomizableModsCacheCurrentArgs, requestId?: string): Promise<CustomizableModsCacheCurrent[]>;
+  customizableModsInvalidate(args: CustomizableModsCacheCurrentArgs, requestId?: string): Promise<number>;
+  customizableModsScan(args: CustomizableModsScanArgs, requestId?: string): Promise<CustomizableModsMatch[]>;
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
   dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
@@ -4216,11 +4302,14 @@ export interface Commands {
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
   packDiscard(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
+  packHeadersInvalidate(args: PackHeadersInvalidateArgs, requestId?: string): Promise<number>;
+  packHeadersScan(args: PackHeadersScanArgs, requestId?: string): Promise<PackHeadersScanResult>;
   packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packOpen(args: PackOpenArgs, requestId?: string): Promise<PackOpenResult>;
   packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
   packRowsForSave(args: PackRowsForSaveArgs, requestId?: string): Promise<PackRowsForSave>;
   packSave(args: PackSaveArgs, requestId?: string): Promise<PackSaveResult>;
+  packSignatureStat(args: PackSignatureStatArgs, requestId?: string): Promise<PackSignatureStat[]>;
   packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
   packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
@@ -4317,6 +4406,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("config_read_file", JSON.stringify(args), requestId)) as ConfigReadResult,
   configWriteFile: async (args, requestId) =>
     JSON.parse(await transport("config_write_file", JSON.stringify(args), requestId)) as ConfigWriteResult,
+  customizableModsCacheCurrent: async (args, requestId) =>
+    JSON.parse(await transport("customizable_mods_cache_current", JSON.stringify(args), requestId)) as CustomizableModsCacheCurrent[],
+  customizableModsInvalidate: async (args, requestId) =>
+    JSON.parse(await transport("customizable_mods_invalidate", JSON.stringify(args), requestId)) as number,
+  customizableModsScan: async (args, requestId) =>
+    JSON.parse(await transport("customizable_mods_scan", JSON.stringify(args), requestId)) as CustomizableModsMatch[],
   dbCloneExecute: async (args, requestId) =>
     JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
   dbCloneIndirectRefs: async (args, requestId) =>
@@ -4407,6 +4502,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_discard", JSON.stringify(args), requestId)) as StagedPackState,
   packFilesList: async (args, requestId) =>
     JSON.parse(await transport("pack_files_list", JSON.stringify(args), requestId)) as string[],
+  packHeadersInvalidate: async (args, requestId) =>
+    JSON.parse(await transport("pack_headers_invalidate", JSON.stringify(args), requestId)) as number,
+  packHeadersScan: async (args, requestId) =>
+    JSON.parse(await transport("pack_headers_scan", JSON.stringify(args), requestId)) as PackHeadersScanResult,
   packInvalidate: async (args, requestId) =>
     JSON.parse(await transport("pack_invalidate", JSON.stringify(args), requestId)) as PackClosed,
   packOpen: async (args, requestId) =>
@@ -4417,6 +4516,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_rows_for_save", JSON.stringify(args), requestId)) as PackRowsForSave,
   packSave: async (args, requestId) =>
     JSON.parse(await transport("pack_save", JSON.stringify(args), requestId)) as PackSaveResult,
+  packSignatureStat: async (args, requestId) =>
+    JSON.parse(await transport("pack_signature_stat", JSON.stringify(args), requestId)) as PackSignatureStat[],
   packStage: async (args, requestId) =>
     JSON.parse(await transport("pack_stage", JSON.stringify(args), requestId)) as StagedPackState,
   packStaging: async (args, requestId) =>

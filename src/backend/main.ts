@@ -42,6 +42,12 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "vanilla_loc_cache_ensure",
   "vanilla_pack_files_cache_ensure",
   "vanilla_caches_discard_corrupt",
+  "pack_headers_scan",
+  "pack_headers_invalidate",
+  "pack_signature_stat",
+  "customizable_mods_scan",
+  "customizable_mods_cache_current",
+  "customizable_mods_invalidate",
 ]);
 
 let backend: NativeBackendHandle | undefined;

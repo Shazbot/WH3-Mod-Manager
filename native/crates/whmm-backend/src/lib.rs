@@ -23,6 +23,8 @@ mod native_patch_handles;
 mod native_patch_templates;
 mod native_patches;
 mod native_patches_protocol;
+mod pack_headers;
+mod customizable_mods;
 pub mod mod_files;
 pub mod mod_scan;
 mod pack_view;

@@ -1,0 +1,850 @@
+//! Batched, main-process pack header scans and the compatible zstd JSON cache.
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use whmm_core::fs_safe::write_file_safely;
+use whmm_core::js::node_mtime_ms;
+use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
+
+use crate::backend::CommandContext;
+use crate::collect_commands;
+use crate::error::CommandError;
+use crate::registry::Command;
+
+const CACHE_FILE: &str = "pack-headers-cache.bin";
+const HEADER_SIZE: u64 = 28;
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeadersScanArgs {
+    pub game: String,
+    pub user_data_path: String,
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeaderData {
+    pub path: String,
+    pub is_movie: bool,
+    pub has_startpos: bool,
+    pub has_load_order_rules: bool,
+    pub has_native_patches: bool,
+    pub has_flows: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub load_order_rules_file_name: Option<String>,
+    pub dependency_packs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeadersScanResult {
+    pub headers: Vec<PackHeaderData>,
+    pub load_order_rules: Vec<PackHeaderLoadOrderRules>,
+    pub scanned: u32,
+    pub cache_hits: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeaderLoadOrderRules {
+    pub path: String,
+    pub rules: Vec<PackHeaderLoadOrderRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeaderLoadOrderRule {
+    pub before: String,
+    pub after: String,
+    pub source_pack_name: String,
+    pub subject_pack_name: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackHeadersInvalidateArgs {
+    pub user_data_path: String,
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackSignatureStatArgs {
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackSignatureStat {
+    pub path: String,
+    pub size: Option<f64>,
+    pub last_changed_local: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+#[serde(rename_all = "camelCase")]
+struct HeaderCacheEntry {
+    size: Option<f64>,
+    last_changed_local: Option<f64>,
+    is_movie: bool,
+    has_startpos: Option<bool>,
+    dependency_packs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    has_load_order_rules: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    has_native_patches: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    has_flows: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    load_order_rules_file_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    load_order_rules: Option<Value>,
+    #[serde(flatten)]
+    extra: HashMap<String, Value>,
+}
+
+#[derive(Default)]
+struct CacheState {
+    initialized: bool,
+    dirty: bool,
+    entries: HashMap<String, HeaderCacheEntry>,
+    by_normalized_path: HashMap<String, String>,
+}
+
+static CACHE_STATE: OnceLock<Mutex<HashMap<String, CacheState>>> = OnceLock::new();
+
+fn state() -> &'static Mutex<HashMap<String, CacheState>> {
+    CACHE_STATE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn normalized_path(path: &str) -> String {
+    let resolved = crate::file_identity::node_resolve(path);
+    if cfg!(windows) {
+        resolved.to_lowercase()
+    } else {
+        resolved
+    }
+}
+
+fn cache_file(user_data_path: &str) -> PathBuf {
+    Path::new(user_data_path).join(CACHE_FILE)
+}
+
+fn ensure_loaded(state: &mut CacheState, path: &Path) {
+    if state.initialized {
+        return;
+    }
+    let entries = fs::read(path)
+        .ok()
+        .and_then(|bytes| whmm_core::zstd_codec::decompress(&bytes).ok())
+        .and_then(|bytes| serde_json::from_slice::<HashMap<String, HeaderCacheEntry>>(&bytes).ok())
+        .unwrap_or_default();
+    state.by_normalized_path = entries
+        .keys()
+        .map(|raw| (normalized_path(raw), raw.clone()))
+        .collect();
+    state.entries = entries;
+    state.initialized = true;
+}
+
+fn persist(state: &CacheState, path: &Path) -> Result<(), CommandError> {
+    let json = serde_json::to_vec(&state.entries)
+        .map_err(|error| CommandError::internal(error.to_string()))?;
+    let compressed = whmm_core::zstd_codec::compress(&json, 1).map_err(CommandError::internal)?;
+    write_file_safely(path, &compressed).map_err(|error| CommandError::internal(error.to_string()))
+}
+
+fn read_i32(file: &mut File, offset: u64) -> std::io::Result<i32> {
+    file.seek(SeekFrom::Start(offset))?;
+    let mut bytes = [0; 4];
+    file.read_exact(&mut bytes)?;
+    Ok(i32::from_le_bytes(bytes))
+}
+
+fn index_name(
+    index: &[u8],
+    position: usize,
+    has_compression: bool,
+    has_hash: bool,
+) -> Option<(String, usize)> {
+    let mut next = position.checked_add(4)?;
+    if next > index.len() {
+        return None;
+    }
+    if has_hash {
+        next = next.checked_add(4)?;
+        if next > index.len() {
+            return None;
+        }
+    }
+    if has_compression {
+        if next >= index.len() {
+            return None;
+        }
+        next += 1;
+    }
+    let name_end = index.get(next..)?.iter().position(|byte| *byte == 0)? + next;
+    Some((
+        String::from_utf8_lossy(&index[next..name_end]).into_owned(),
+        name_end + 1,
+    ))
+}
+
+fn is_startpos(name: &str) -> bool {
+    let normalized = name.replace('/', "\\").to_lowercase();
+    normalized == "startpos.esf" || normalized.ends_with("\\startpos.esf")
+}
+
+fn is_load_order_rules(name: &str) -> bool {
+    js_trim(name).replace('/', "\\").to_lowercase() == "whmm\\load_order.whmm"
+}
+
+fn is_native_patch(name: &str) -> bool {
+    whmm_native_patches::discovery::is_native_patch_manifest_packed_file(name)
+        || whmm_native_patches::discovery::is_native_patch_contribution_packed_file(name)
+}
+
+fn is_flow(name: &str) -> bool {
+    let normalized = js_trim(name).replace('/', "\\").to_lowercase();
+    normalized.starts_with("whmmflows\\")
+}
+
+fn read_header(path: &str, game: PackGame) -> PackHeaderData {
+    let mut result = PackHeaderData {
+        path: path.into(),
+        is_movie: false,
+        has_startpos: false,
+        has_load_order_rules: false,
+        has_native_patches: false,
+        has_flows: false,
+        load_order_rules_file_name: None,
+        dependency_packs: Vec::new(),
+    };
+    let Ok(mut file) = File::open(path) else {
+        return result;
+    };
+    let Ok(file_size) = file.metadata().map(|metadata| metadata.len()) else {
+        return result;
+    };
+    let Ok(byte_mask) = read_i32(&mut file, 4) else {
+        return result;
+    };
+    result.is_movie = byte_mask == 4;
+    let Ok(dependency_size) = read_i32(&mut file, 12) else {
+        return result;
+    };
+    let Ok(file_count) = read_i32(&mut file, 16) else {
+        return result;
+    };
+    let Ok(index_size) = read_i32(&mut file, 20) else {
+        return result;
+    };
+    if dependency_size > 0 {
+        if HEADER_SIZE.saturating_add(dependency_size as u64) > file_size {
+            return result;
+        }
+        let mut bytes = vec![0; dependency_size as usize];
+        if file.seek(SeekFrom::Start(HEADER_SIZE)).is_ok() && file.read_exact(&mut bytes).is_ok() {
+            let mut start = 0;
+            for (i, byte) in bytes.iter().enumerate() {
+                if *byte == 0 {
+                    result
+                        .dependency_packs
+                        .push(String::from_utf8_lossy(&bytes[start..i]).into_owned());
+                    start = i + 1;
+                }
+            }
+        } else {
+            return result;
+        }
+    }
+    if file_count <= 0 || index_size <= 0 {
+        return result;
+    }
+    let index_start = HEADER_SIZE.saturating_add(dependency_size.max(0) as u64);
+    if index_start.saturating_add(index_size as u64) > file_size {
+        return result;
+    }
+    let mut index = vec![0; index_size as usize];
+    if file.seek(SeekFrom::Start(index_start)).is_err() || file.read_exact(&mut index).is_err() {
+        return result;
+    }
+    let has_compression = game.supports_compression();
+    let has_hash = byte_mask & 0x40 != 0;
+    let mut position = 0;
+    for _ in 0..file_count {
+        let Some((name, next)) = index_name(&index, position, has_compression, has_hash) else {
+            break;
+        };
+        if !result.has_startpos && is_startpos(&name) {
+            result.has_startpos = true;
+        }
+        if !result.has_load_order_rules && is_load_order_rules(&name) {
+            result.has_load_order_rules = true;
+            result.load_order_rules_file_name = Some(name.clone());
+        }
+        if !result.has_native_patches && is_native_patch(&name) {
+            result.has_native_patches = true;
+        }
+        if !result.has_flows && is_flow(&name) {
+            result.has_flows = true;
+        }
+        if result.has_startpos
+            && result.has_load_order_rules
+            && result.has_native_patches
+            && result.has_flows
+        {
+            break;
+        }
+        position = next;
+    }
+    result
+}
+
+fn cache_hit(entry: &HeaderCacheEntry, size: u64, mtime: f64) -> bool {
+    entry.size == Some(size as f64)
+        && entry.last_changed_local == Some(mtime)
+        && entry.has_startpos.is_some()
+        && entry.has_load_order_rules.is_some()
+        && entry.has_native_patches.is_some()
+        && entry.has_flows.is_some()
+}
+
+fn normalize_rule_pack_name(name: &str) -> String {
+    let basename = js_trim(name).rsplit(['/', '\\']).next().unwrap_or("");
+    if basename.is_empty() || basename.to_lowercase().ends_with(".pack") {
+        basename.into()
+    } else {
+        format!("{basename}.pack")
+    }
+}
+
+fn is_js_trim_space(c: char) -> bool {
+    let mut units = [0u16; 2];
+    let encoded = c.encode_utf16(&mut units);
+    encoded
+        .iter()
+        .all(|unit| whmm_core::js::is_js_whitespace(*unit))
+}
+
+fn js_trim(text: &str) -> &str {
+    let start = text
+        .char_indices()
+        .find(|(_, c)| !is_js_trim_space(*c))
+        .map(|(i, _)| i)
+        .unwrap_or(text.len());
+    let end = text
+        .char_indices()
+        .rev()
+        .find(|(_, c)| !is_js_trim_space(*c))
+        .map(|(i, c)| i + c.len_utf8())
+        .unwrap_or(start);
+    &text[start..end]
+}
+
+fn split_rule_columns(line: &str) -> Vec<&str> {
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let mut columns = Vec::new();
+    let mut token_start = 0;
+    let mut i = 0;
+    while i < chars.len() {
+        if !is_js_trim_space(chars[i].1) {
+            i += 1;
+            continue;
+        }
+        let run_start = i;
+        while i < chars.len() && is_js_trim_space(chars[i].1) {
+            i += 1;
+        }
+        let split = i - run_start >= 2
+            || chars[run_start..i]
+                .iter()
+                .any(|(_, c)| *c == ' ' || *c == '\t');
+        if split {
+            let start_byte = chars[run_start].0;
+            if token_start < start_byte {
+                columns.push(&line[token_start..start_byte]);
+            }
+            token_start = chars.get(i).map_or(line.len(), |(byte, _)| *byte);
+        }
+    }
+    if token_start < line.len() {
+        columns.push(&line[token_start..]);
+    }
+    columns
+}
+
+fn decode_rules_payload(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[0xff, 0xfe]) {
+        let units: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
+fn parse_load_order_rules(
+    text: &str,
+    own_pack_name: &str,
+    path: &str,
+) -> Vec<PackHeaderLoadOrderRule> {
+    let own = normalize_rule_pack_name(own_pack_name);
+    let mut rules = Vec::new();
+    for (line_number, raw) in text.lines().enumerate() {
+        let line = js_trim(raw);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let columns = split_rule_columns(line);
+        if columns.len() != 2 {
+            log::warn!(
+                "Invalid load-order rule row in {path} line {}: expected two columns",
+                line_number + 1
+            );
+            continue;
+        }
+        let relation = columns[0].to_uppercase();
+        if relation != "BEFORE" && relation != "AFTER" {
+            log::warn!(
+                "Invalid load-order rule row in {path} line {}: unknown relation",
+                line_number + 1
+            );
+            continue;
+        }
+        let target = normalize_rule_pack_name(columns[1]);
+        if target.is_empty() {
+            log::warn!(
+                "Invalid load-order rule row in {path} line {}: missing pack name",
+                line_number + 1
+            );
+            continue;
+        }
+        if target.to_lowercase() == own.to_lowercase() {
+            continue;
+        }
+        let (before, after) = if relation == "BEFORE" {
+            (own.clone(), target)
+        } else {
+            (target, own.clone())
+        };
+        rules.push(PackHeaderLoadOrderRule {
+            before,
+            after,
+            source_pack_name: own.clone(),
+            subject_pack_name: own.clone(),
+        });
+    }
+    rules
+}
+
+fn read_rules(path: &str, game: PackGame, file_name: &str) -> Vec<PackHeaderLoadOrderRule> {
+    let Ok(reader) = PackReader::open(path, game, DEFAULT_MAX_INDEX_BYTES) else {
+        return Vec::new();
+    };
+    let wanted = js_trim(file_name).replace('/', "\\").to_lowercase();
+    let Some((index, _)) = reader
+        .index()
+        .entries
+        .iter()
+        .enumerate()
+        .find(|(_, entry)| js_trim(&entry.name).replace('/', "\\").to_lowercase() == wanted)
+    else {
+        return Vec::new();
+    };
+    let Ok(payload) = reader.read_payload(index, 16 * 1024 * 1024) else {
+        return Vec::new();
+    };
+    let own_name = Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path);
+    parse_load_order_rules(&decode_rules_payload(&payload), own_name, path)
+}
+
+fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, CommandError> {
+    let game = PackGame::from_id(&args.game)
+        .ok_or_else(|| CommandError::invalid_args("unknown pack game"))?;
+    let path = cache_file(&args.user_data_path);
+    let mut caches = state()
+        .lock()
+        .map_err(|_| CommandError::internal("pack header cache lock poisoned"))?;
+    let cache_key = normalized_path(&path.to_string_lossy());
+    let cache = caches.entry(cache_key).or_default();
+    ensure_loaded(cache, &path);
+    let mut dirty = false;
+    let mut scanned = 0;
+    let mut cache_hits = 0;
+    let mut headers = Vec::with_capacity(args.paths.len());
+    let mut load_order_rules = Vec::new();
+    for raw_path in args.paths {
+        let Ok(metadata) = fs::metadata(&raw_path) else {
+            headers.push(PackHeaderData {
+                path: raw_path,
+                is_movie: false,
+                has_startpos: false,
+                has_load_order_rules: false,
+                has_native_patches: false,
+                has_flows: false,
+                load_order_rules_file_name: None,
+                dependency_packs: Vec::new(),
+            });
+            continue;
+        };
+        let size = metadata.len();
+        let Some(mtime) = metadata.modified().ok().and_then(node_mtime_ms) else {
+            headers.push(PackHeaderData {
+                path: raw_path,
+                is_movie: false,
+                has_startpos: false,
+                has_load_order_rules: false,
+                has_native_patches: false,
+                has_flows: false,
+                load_order_rules_file_name: None,
+                dependency_packs: Vec::new(),
+            });
+            continue;
+        };
+        let normalized = normalized_path(&raw_path);
+        let old_key = if cache.entries.contains_key(&raw_path) {
+            Some(raw_path.clone())
+        } else {
+            cache.by_normalized_path.get(&normalized).cloned()
+        };
+        let old = old_key.as_ref().and_then(|key| cache.entries.get(key));
+        if let Some(entry) = old.filter(|entry| cache_hit(entry, size, mtime)) {
+            cache_hits += 1;
+            let header = PackHeaderData {
+                path: raw_path,
+                is_movie: entry.is_movie,
+                has_startpos: entry.has_startpos.unwrap_or(false),
+                has_load_order_rules: entry.has_load_order_rules.unwrap_or(false),
+                has_native_patches: entry.has_native_patches.unwrap_or(false),
+                has_flows: entry.has_flows.unwrap_or(false),
+                load_order_rules_file_name: entry.load_order_rules_file_name.clone(),
+                dependency_packs: entry.dependency_packs.clone(),
+            };
+            if header.has_load_order_rules {
+                let cached_rules = entry.load_order_rules.as_ref().and_then(|value| {
+                    serde_json::from_value::<Vec<PackHeaderLoadOrderRule>>(value.clone()).ok()
+                });
+                if let Some(rules) = cached_rules {
+                    if !rules.is_empty() {
+                        load_order_rules.push(PackHeaderLoadOrderRules {
+                            path: header.path.clone(),
+                            rules,
+                        });
+                    }
+                } else {
+                    let name = header
+                        .load_order_rules_file_name
+                        .as_deref()
+                        .unwrap_or("whmm\\load_order.whmm");
+                    let rules = read_rules(&header.path, game, name);
+                    if !rules.is_empty() {
+                        load_order_rules.push(PackHeaderLoadOrderRules {
+                            path: header.path.clone(),
+                            rules: rules.clone(),
+                        });
+                    }
+                    let entry = cache
+                        .entries
+                        .get_mut(old_key.as_ref().unwrap())
+                        .expect("cache hit has an entry");
+                    entry.load_order_rules =
+                        Some(serde_json::to_value(rules).unwrap_or(Value::Null));
+                    dirty = true;
+                }
+            }
+            headers.push(header);
+            continue;
+        }
+        let header = read_header(&raw_path, game);
+        let reusable_rules = old
+            .filter(|entry| {
+                entry.size == Some(size as f64) && entry.last_changed_local == Some(mtime)
+            })
+            .and_then(|entry| entry.load_order_rules.clone());
+        let mut entry = HeaderCacheEntry {
+            size: Some(size as f64),
+            last_changed_local: Some(mtime),
+            is_movie: header.is_movie,
+            has_startpos: Some(header.has_startpos),
+            dependency_packs: header.dependency_packs.clone(),
+            has_load_order_rules: Some(header.has_load_order_rules),
+            has_native_patches: Some(header.has_native_patches),
+            has_flows: Some(header.has_flows),
+            load_order_rules_file_name: header.load_order_rules_file_name.clone(),
+            load_order_rules: reusable_rules,
+            extra: old.map(|entry| entry.extra.clone()).unwrap_or_default(),
+        };
+        if header.has_load_order_rules {
+            {
+                let name = header
+                    .load_order_rules_file_name
+                    .as_deref()
+                    .unwrap_or("whmm\\load_order.whmm");
+                let rules = read_rules(&raw_path, game, name);
+                if !rules.is_empty() {
+                    load_order_rules.push(PackHeaderLoadOrderRules {
+                        path: raw_path.clone(),
+                        rules: rules.clone(),
+                    });
+                }
+                entry.load_order_rules = Some(serde_json::to_value(rules).unwrap_or(Value::Null));
+            }
+        }
+        let key = old_key.unwrap_or_else(|| raw_path.clone());
+        cache.entries.insert(key.clone(), entry);
+        cache.by_normalized_path.insert(normalized, key);
+        headers.push(header);
+        scanned += 1;
+        dirty = true;
+    }
+    cache.dirty |= dirty;
+    if cache.dirty {
+        match persist(cache, &path) {
+            Ok(()) => cache.dirty = false,
+            Err(error) => log::error!("Failed to save pack header cache: {error}"),
+        }
+    }
+    Ok(PackHeadersScanResult {
+        headers,
+        load_order_rules,
+        scanned,
+        cache_hits,
+    })
+}
+
+fn invalidate(args: PackHeadersInvalidateArgs) -> Result<u32, CommandError> {
+    let path = cache_file(&args.user_data_path);
+    let mut caches = state()
+        .lock()
+        .map_err(|_| CommandError::internal("pack header cache lock poisoned"))?;
+    let cache_key = normalized_path(&path.to_string_lossy());
+    let cache = caches.entry(cache_key).or_default();
+    ensure_loaded(cache, &path);
+    let mut removed = 0;
+    for raw in args.paths {
+        let normalized = normalized_path(&raw);
+        cache.by_normalized_path.remove(&normalized);
+        let keys: Vec<String> = cache
+            .entries
+            .keys()
+            .filter(|key| normalized_path(key) == normalized)
+            .cloned()
+            .collect();
+        for key in keys {
+            removed += u32::from(cache.entries.remove(&key).is_some());
+        }
+    }
+    if removed > 0 {
+        cache.dirty = true;
+    }
+    if cache.dirty {
+        persist(cache, &path)?;
+        cache.dirty = false;
+    }
+    Ok(removed)
+}
+
+fn stat_paths(args: PackSignatureStatArgs) -> Vec<PackSignatureStat> {
+    args.paths
+        .into_iter()
+        .map(|path| {
+            let stamp = fs::metadata(&path).ok().and_then(|metadata| {
+                let mtime = metadata.modified().ok().and_then(node_mtime_ms)?;
+                Some((metadata.len() as f64, mtime))
+            });
+            PackSignatureStat {
+                path,
+                size: stamp.map(|stamp| stamp.0),
+                last_changed_local: stamp.map(|stamp| stamp.1),
+            }
+        })
+        .collect()
+}
+
+#[specta::specta]
+pub async fn pack_headers_scan(
+    ctx: CommandContext,
+    args: PackHeadersScanArgs,
+) -> Result<PackHeadersScanResult, CommandError> {
+    ctx.backend().spawn_cpu(move || scan(args)).await?
+}
+
+#[specta::specta]
+pub async fn pack_headers_invalidate(
+    ctx: CommandContext,
+    args: PackHeadersInvalidateArgs,
+) -> Result<u32, CommandError> {
+    ctx.backend().spawn_cpu(move || invalidate(args)).await?
+}
+
+#[specta::specta]
+pub async fn pack_signature_stat(
+    ctx: CommandContext,
+    args: PackSignatureStatArgs,
+) -> Result<Vec<PackSignatureStat>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || Ok(stat_paths(args)))
+        .await?
+}
+
+pub fn commands() -> Vec<Command> {
+    collect_commands![
+        pack_headers_scan,
+        pack_headers_invalidate,
+        pack_signature_stat
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "whmm-pack-headers-{label}-{}-{nonce}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn make_pack(entries: &[(&str, &[u8])], deps: &[u8], byte_mask: i32) -> Vec<u8> {
+        let mut index = Vec::new();
+        for (name, payload) in entries {
+            index.extend_from_slice(&(payload.len() as i32).to_le_bytes());
+            if byte_mask & 0x40 != 0 {
+                index.extend_from_slice(&0x1234u32.to_le_bytes());
+            }
+            index.push(0); // WH3 compression flag
+            index.extend_from_slice(name.as_bytes());
+            index.push(0);
+        }
+        let mut bytes = b"PFH5".to_vec();
+        bytes.extend_from_slice(&byte_mask.to_le_bytes());
+        bytes.extend_from_slice(&0i32.to_le_bytes());
+        bytes.extend_from_slice(&(deps.len() as i32).to_le_bytes());
+        bytes.extend_from_slice(&(entries.len() as i32).to_le_bytes());
+        bytes.extend_from_slice(&(index.len() as i32).to_le_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(deps);
+        bytes.extend_from_slice(&index);
+        for (_, payload) in entries {
+            bytes.extend_from_slice(payload);
+        }
+        bytes
+    }
+
+    #[test]
+    fn header_scan_keeps_empty_dependencies_and_movie_mask_is_exact() {
+        let dir = temp_dir("empty-dependencies");
+        let path = dir.join("mod.pack");
+        fs::write(
+            &path,
+            make_pack(
+                &[("startpos.esf", b"x"), ("whmm/load_order.whmm", b"x")],
+                b"\0base.pack\0\0",
+                0x44,
+            ),
+        )
+        .unwrap();
+        let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+        assert!(!header.is_movie);
+        assert!(header.has_startpos);
+        assert!(header.has_load_order_rules);
+        assert_eq!(
+            header.load_order_rules_file_name.as_deref(),
+            Some("whmm/load_order.whmm")
+        );
+        assert_eq!(header.dependency_packs, vec!["", "base.pack", ""]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn malformed_index_stops_scanning_with_partial_header() {
+        let dir = temp_dir("malformed");
+        let path = dir.join("partial.pack");
+        let mut bytes = make_pack(&[("startpos.esf", b"x")], b"", 4);
+        bytes[16..20].copy_from_slice(&2i32.to_le_bytes());
+        fs::write(&path, bytes).unwrap();
+        let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+        assert!(header.is_movie);
+        assert!(header.has_startpos);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn cache_warm_hits_restat_without_rescanning_pack_content() {
+        let dir = temp_dir("cache");
+        let user_data = dir.join("userData");
+        fs::create_dir_all(&user_data).unwrap();
+        let pack = dir.join("mod.pack");
+        fs::write(&pack, make_pack(&[("whmmflows\\x.json", b"{}")], b"", 0)).unwrap();
+        let args = PackHeadersScanArgs {
+            game: "wh3".into(),
+            user_data_path: user_data.to_string_lossy().into_owned(),
+            paths: vec![pack.to_string_lossy().into_owned()],
+        };
+        assert_eq!(scan(args.clone()).unwrap().scanned, 1);
+        let warm = scan(args).unwrap();
+        assert_eq!(warm.cache_hits, 1);
+        assert_eq!(warm.scanned, 0);
+        assert!(warm.headers[0].has_flows);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rules_parser_normalizes_valid_rows_and_skips_self() {
+        let rules = parse_load_order_rules("# comment\r\nBEFORE\tOther\r\nafter  own.PACK\r\nwrong relation\r\nAFTER   folder\\Another\r\nBEFORE\u{00a0}single\r\nBEFORE\u{00a0}\u{00a0}Double", "own.pack", "rules.pack");
+        assert_eq!(rules.len(), 3);
+        assert_eq!(rules[0].before, "own.pack");
+        assert_eq!(rules[0].after, "Other.pack");
+        assert_eq!(rules[1].before, "Another.pack");
+        assert_eq!(rules[1].after, "own.pack");
+        assert_eq!(rules[2].after, "Double.pack");
+    }
+
+    #[test]
+    fn failed_cache_publish_keeps_scan_results_and_retries_on_warm_call() {
+        let dir = temp_dir("publish-retry");
+        let user_data = dir.join("userData");
+        fs::create_dir_all(&user_data).unwrap();
+        let cache_dir = user_data.join(CACHE_FILE);
+        fs::create_dir(&cache_dir).unwrap();
+        let pack = dir.join("mod.pack");
+        fs::write(&pack, make_pack(&[("startpos.esf", b"x")], b"", 4)).unwrap();
+        let args = PackHeadersScanArgs {
+            game: "wh3".into(),
+            user_data_path: user_data.to_string_lossy().into_owned(),
+            paths: vec![pack.to_string_lossy().into_owned()],
+        };
+        let first = scan(args.clone()).unwrap();
+        assert!(first.headers[0].has_startpos);
+        assert!(cache_dir.is_dir());
+        fs::remove_dir(&cache_dir).unwrap();
+        let warm = scan(args).unwrap();
+        assert_eq!(warm.cache_hits, 1);
+        assert!(cache_dir.is_file());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
