@@ -65,7 +65,11 @@ const confirmNativeCommand = async (command: string) => {
 
 describe("S9 cache reader parity fixtures", () => {
   it("registers the accepted differences exercised by cache fixtures", () => {
-    expect(acceptedDifferences.map(({ id }) => id)).toEqual(["D-CACHE-BYTES", "D-VANILLA-PATHS-MEMO"]);
+    expect(acceptedDifferences.map(({ id }) => id)).toEqual([
+      "D-CACHE-BYTES",
+      "D-VANILLA-PATHS-MEMO",
+      "D-DEFAULT-VERSIONS-RACE",
+    ]);
     expect(acceptedDifferences.flatMap(({ fixtures }) => fixtures)).toEqual(
       expect.arrayContaining([
         "wdbc/synthetic",
@@ -73,6 +77,7 @@ describe("S9 cache reader parity fixtures", () => {
         "wvpi/store-build",
         "wvfc/records",
         "wvpi/path-memo",
+        "default-versions/race",
       ]),
     );
   });

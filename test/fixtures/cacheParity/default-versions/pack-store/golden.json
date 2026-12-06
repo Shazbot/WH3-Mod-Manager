@@ -1,0 +1,22 @@
+{
+  "versions": {
+    "header_only_tables": 0,
+    "repeated_tables": 7,
+    "unversioned_tables": 0,
+    "versioned_tables": 4
+  },
+  "cacheKey": {
+    "dbPackSize": 393,
+    "dbPackMtimeMs": 1700000000000
+  },
+  "diskEntry": {
+    "dbPackSize": 393,
+    "dbPackMtimeMs": 1700000000000,
+    "tableNameToVersion": {
+      "header_only_tables": 0,
+      "repeated_tables": 7,
+      "unversioned_tables": 0,
+      "versioned_tables": 4
+    }
+  }
+}

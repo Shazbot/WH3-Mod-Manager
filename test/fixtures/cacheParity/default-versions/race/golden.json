@@ -1,0 +1,31 @@
+{
+  "differenceId": "D-DEFAULT-VERSIONS-RACE",
+  "dbPack": {
+    "size": 393,
+    "mtimeMs": 1700000000000
+  },
+  "tsBeforeSchema": {
+    "header_only_tables": 0,
+    "repeated_tables": 0,
+    "unversioned_tables": 0,
+    "versioned_tables": 0
+  },
+  "tsAfterSchemaInitialization": {
+    "header_only_tables": 0,
+    "repeated_tables": 0,
+    "unversioned_tables": 0,
+    "versioned_tables": 0
+  },
+  "persistedTsMap": {
+    "header_only_tables": 0,
+    "repeated_tables": 0,
+    "unversioned_tables": 0,
+    "versioned_tables": 0
+  },
+  "expectedRustHeaderMap": {
+    "versioned_tables": 4,
+    "unversioned_tables": 0,
+    "header_only_tables": 0,
+    "repeated_tables": 7
+  }
+}

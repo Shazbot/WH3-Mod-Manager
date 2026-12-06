@@ -1,0 +1,8 @@
+{
+  "games": ["wh3", "wh2"],
+  "sampleTables": {
+    "wh3": ["main_units_tables", "unit_abilities_tables", "abilities_tables"],
+    "wh2": ["main_units_tables", "unit_abilities_tables", "abilities_tables"]
+  },
+  "deepCloneSampleTables": ["unit_abilities_tables", "agent_ability_categories_tables", "main_units_tables"]
+}

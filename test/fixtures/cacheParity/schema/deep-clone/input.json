@@ -1,0 +1,5 @@
+{
+  "game": "wh3",
+  "requestKeysInOrder": ["referencedColumnsByTable", "reverseReferencesByTable", "numericIdFieldByTable"],
+  "rustGap": "Rust RefGraph is crate-private and does not expose a JSON Deep Clone request producer."
+}

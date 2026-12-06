@@ -1,0 +1,2818 @@
+{
+  "wh3": {
+    "versionMap": {
+      "sha256": "c8f9ef0f42b92c3f6c746245686353f5c295179530b8f27daa8fba2f6e883875",
+      "tableCount": 1745
+    },
+    "samples": {
+      "main_units_tables": [
+        {
+          "version": 36,
+          "fieldCount": 50,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 35,
+          "fieldCount": 49,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 33,
+          "fieldCount": 46,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 7,
+          "fieldCount": 45,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 6,
+          "fieldCount": 46,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 4,
+          "fieldCount": 44,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      "unit_abilities_tables": [
+        {
+          "version": 17,
+          "fieldCount": 12,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "superseded_abilities_set",
+              "is_reference": [
+                "unit_ability_superseded_abilities_sets_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 16,
+          "fieldCount": 12,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "superseded_abilities_set",
+              "is_reference": [
+                "unit_ability_superseded_abilities_sets_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 15,
+          "fieldCount": 11,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "superseded_abilities_set",
+              "is_reference": [
+                "unit_ability_superseded_abilities_sets_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 14,
+          "fieldCount": 11,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "supersedes_ability",
+              "field_type": "OptionalStringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 13,
+          "fieldCount": 10,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "supersedes_ability",
+              "field_type": "OptionalStringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            }
+          ]
+        }
+      ],
+      "abilities_tables": [
+        {
+          "version": 4,
+          "fieldCount": 2,
+          "fields": [
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_reference": [
+                "agent_ability_categories_tables",
+                "category"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "category",
+              "is_reference": [
+                "agent_ability_categories_tables",
+                "category"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 3,
+          "fieldCount": 1,
+          "fields": [
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_reference": null
+            }
+          ],
+          "references": []
+        }
+      ]
+    },
+    "push": {
+      "versions": {
+        "sha256": "c8f9ef0f42b92c3f6c746245686353f5c295179530b8f27daa8fba2f6e883875",
+        "tableCount": 1745
+      },
+      "thatReference": {
+        "sha256": "945b2e3d1e0226c92801fd680f269517e80131f1cdb41cb6d38c23ad6fc278ae",
+        "samples": {
+          "main_units_tables": {
+            "additional_building_requirement": [
+              "building_levels_tables",
+              "level_name"
+            ],
+            "caste": [
+              "unit_castes_tables",
+              "caste"
+            ],
+            "land_unit": [
+              "land_units_tables",
+              "key"
+            ],
+            "naval_unit": [
+              "naval_units_tables",
+              "key"
+            ],
+            "weight": [
+              "unit_weights_tables",
+              "key"
+            ],
+            "resource_requirement": [
+              "resources_tables",
+              "key"
+            ],
+            "ui_unit_group_land": [
+              "ui_unit_groupings_tables",
+              "key"
+            ],
+            "porthole_camera": [
+              "unit_porthole_camera_settings_tables",
+              "key"
+            ],
+            "mount": [
+              "campaign_mounts_tables",
+              "model"
+            ],
+            "audio_voiceover_actor_group": [
+              "audio_vo_actor_groups_tables",
+              "name"
+            ],
+            "religion_requirement": [
+              "religions_tables",
+              "religion_key"
+            ],
+            "region_unit_resource_requirement": [
+              "region_unit_resources_tables",
+              "key"
+            ],
+            "ui_unit_group_naval": [
+              "ui_unit_groupings_tables",
+              "key"
+            ]
+          },
+          "unit_abilities_tables": {
+            "overpower_option": [
+              "unit_abilities_tables",
+              "key"
+            ],
+            "type": [
+              "unit_ability_types_tables",
+              "key"
+            ],
+            "video": [
+              "videos_tables",
+              "video_name"
+            ],
+            "uniqueness": [
+              "ancillary_uniqueness_groupings_tables",
+              "group_key"
+            ],
+            "source_type": [
+              "unit_ability_source_types_tables",
+              "key"
+            ],
+            "superseded_abilities_set": [
+              "unit_ability_superseded_abilities_sets_tables",
+              "key"
+            ]
+          },
+          "abilities_tables": {
+            "category": [
+              "agent_ability_categories_tables",
+              "category"
+            ]
+          }
+        }
+      },
+      "references": {
+        "sha256": "24d4b4e76ff1a369f1561bdac9df430545fa43c41042de6e098f0ce9e89d89e6",
+        "samples": {
+          "unit_abilities_tables": [
+            "key"
+          ],
+          "agent_ability_categories_tables": [
+            "category"
+          ],
+          "main_units_tables": [
+            "unit"
+          ]
+        }
+      }
+    },
+    "reverseReferences": {
+      "sha256": "d49bb134a918445ae9cd57636c144b65450dd691131185a7a83e94cc32515a3d",
+      "samples": {
+        "unit_abilities_tables": {
+          "key": [
+            [
+              "ability_to_ui_collection_junctions_tables",
+              "ability"
+            ],
+            [
+              "battle_context_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "effect_bonus_value_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "land_units_to_unit_abilites_junctions_tables",
+              "ability"
+            ],
+            [
+              "unit_abilities_tables",
+              "overpower_option"
+            ],
+            [
+              "unit_abilities_to_additional_ui_effects_juncs_tables",
+              "ability"
+            ],
+            [
+              "unit_ability_superseded_abilities_set_elements_tables",
+              "superseded_ability_key"
+            ],
+            [
+              "unit_set_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "unit_special_abilities_tables",
+              "key"
+            ]
+          ]
+        },
+        "agent_ability_categories_tables": {
+          "category": [
+            [
+              "abilities_tables",
+              "category"
+            ]
+          ]
+        },
+        "main_units_tables": {
+          "unit": [
+            [
+              "agent_culture_details_tables",
+              "associated_unit"
+            ],
+            [
+              "agent_subtype_subculture_overrides_tables",
+              "associated_unit_override"
+            ],
+            [
+              "agent_subtypes_tables",
+              "associated_unit_override"
+            ],
+            [
+              "allied_recruitment_core_units_tables",
+              "unit"
+            ],
+            [
+              "allied_recruitment_unit_permissions_tables",
+              "unit"
+            ],
+            [
+              "ancillaries_tables",
+              "provided_bodyguard_unit"
+            ],
+            [
+              "armed_citizenry_units_to_unit_groups_junctions_tables",
+              "unit"
+            ],
+            [
+              "autoresolver_unit_record_usage_flags_tables",
+              "main_unit_record"
+            ],
+            [
+              "battle_currency_units_cost_values_tables",
+              "item_type"
+            ],
+            [
+              "battle_set_piece_armies_characters_tables",
+              "unit_type"
+            ],
+            [
+              "battle_set_piece_armies_units_tables",
+              "unit_type"
+            ],
+            [
+              "building_allied_units_tables",
+              "unit"
+            ],
+            [
+              "building_units_allowed_tables",
+              "unit"
+            ],
+            [
+              "campaign_map_attrition_unit_immunities_tables",
+              "unit"
+            ],
+            [
+              "campaign_mercenary_unit_character_level_restrictions_tables",
+              "unit"
+            ],
+            [
+              "campaign_mount_animation_set_overrides_tables",
+              "mount_unit"
+            ],
+            [
+              "campaign_payload_unit_components_tables",
+              "unit"
+            ],
+            [
+              "campaign_rogue_army_group_units_tables",
+              "unit"
+            ],
+            [
+              "cdir_military_generator_unit_qualities_tables",
+              "unit_key"
+            ],
+            [
+              "commander_unit_permissions_tables",
+              "unit_key"
+            ],
+            [
+              "core_mercenary_units_tables",
+              "unit"
+            ],
+            [
+              "effect_bonus_value_unit_record_junctions_tables",
+              "unit_record_key"
+            ],
+            [
+              "elector_counts_tables",
+              "unit_reward"
+            ],
+            [
+              "faction_rebellion_units_junctions_tables",
+              "unit_key"
+            ],
+            [
+              "factions_tables",
+              "waaagh_general_unit"
+            ],
+            [
+              "factionwide_recruitment_unit_exclusions_units_sets_junctions_tables",
+              "unit"
+            ],
+            [
+              "frontend_faction_top_units_tables",
+              "unit"
+            ],
+            [
+              "loading_screen_quotes_to_units_tables",
+              "unit"
+            ],
+            [
+              "main_unit_faction_overrides_tables",
+              "unit"
+            ],
+            [
+              "main_unit_ownership_content_pack_junctions_tables",
+              "main_unit"
+            ],
+            [
+              "main_unit_resource_costs_junctions_tables",
+              "unit"
+            ],
+            [
+              "mercenary_unit_groups_tables",
+              "unit_record"
+            ],
+            [
+              "mountable_artillery_units_tables",
+              "unit_key"
+            ],
+            [
+              "override_main_unit_character_tints_tables",
+              "main_unit"
+            ],
+            [
+              "reign_of_chaos_units_to_god_types_tables",
+              "unit"
+            ],
+            [
+              "ritual_payload_change_unit_capacities_tables",
+              "unit_record"
+            ],
+            [
+              "ritual_payload_spawn_mercenaries_tables",
+              "spawnable_unit"
+            ],
+            [
+              "special_ability_groups_to_units_junctions_tables",
+              "unit"
+            ],
+            [
+              "start_pos_characters_tables",
+              "override_general_unit"
+            ],
+            [
+              "start_pos_land_units_tables",
+              "unit_type"
+            ],
+            [
+              "start_pos_naval_units_tables",
+              "unit_type"
+            ],
+            [
+              "start_pos_settlement_garrisons_tables",
+              "unit"
+            ],
+            [
+              "technology_unit_upgrades_tables",
+              "target_unit"
+            ],
+            [
+              "technology_unit_upgrades_tables",
+              "unit"
+            ],
+            [
+              "transported_military_force_unit_pool_entries_tables",
+              "unit"
+            ],
+            [
+              "ui_effect_excluded_units_and_sets_tables",
+              "unit"
+            ],
+            [
+              "ui_unit_bullet_point_unit_overrides_tables",
+              "unit_key"
+            ],
+            [
+              "unit_banner_unit_height_offsets_tables",
+              "unit_record"
+            ],
+            [
+              "unit_conditions_tables",
+              "unit_key"
+            ],
+            [
+              "unit_experience_threshold_modifiers_tables",
+              "key"
+            ],
+            [
+              "unit_general_details_tables",
+              "unit"
+            ],
+            [
+              "unit_list_display_to_unit_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_missile_weapon_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_purchasable_effect_sets_tables",
+              "unit"
+            ],
+            [
+              "unit_recruitment_source_overrides_tables",
+              "unit"
+            ],
+            [
+              "unit_required_technology_junctions_tables",
+              "unit_key"
+            ],
+            [
+              "unit_set_to_unit_junctions_tables",
+              "unit_record"
+            ],
+            [
+              "unit_to_unit_group_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_to_unit_list_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_variant_upgrades_tables",
+              "main_unit_key"
+            ],
+            [
+              "units_custom_battle_mounts_tables",
+              "base_unit"
+            ],
+            [
+              "units_custom_battle_mounts_tables",
+              "mounted_unit"
+            ],
+            [
+              "units_custom_battle_permissions_tables",
+              "unit"
+            ],
+            [
+              "units_custom_battle_types_tables",
+              "alternate_unit"
+            ],
+            [
+              "units_custom_battle_types_tables",
+              "base_unit"
+            ],
+            [
+              "units_to_exclusive_faction_permissions_tables",
+              "key"
+            ],
+            [
+              "units_to_groupings_military_permissions_tables",
+              "unit"
+            ],
+            [
+              "workshop_categories_progress_levels_tables",
+              "unit_reward"
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "wh2": {
+    "versionMap": {
+      "sha256": "f6e9331c74d2246f2878cd85acc0d6e569d02fb3c20311a144b2b418420dde77",
+      "tableCount": 1092
+    },
+    "samples": {
+      "main_units_tables": [
+        {
+          "version": 36,
+          "fieldCount": 50,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 35,
+          "fieldCount": 49,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 33,
+          "fieldCount": 46,
+          "fields": [
+            {
+              "name": "additional_building_requirement",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "campaign_cap",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "caste",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "create_time",
+              "field_type": "I32",
+              "is_reference": null
+            },
+            {
+              "name": "is_naval",
+              "field_type": "Boolean",
+              "is_reference": null
+            }
+          ],
+          "references": [
+            {
+              "name": "additional_building_requirement",
+              "is_reference": [
+                "building_levels_tables",
+                "level_name"
+              ]
+            },
+            {
+              "name": "caste",
+              "is_reference": [
+                "unit_castes_tables",
+                "caste"
+              ]
+            },
+            {
+              "name": "land_unit",
+              "is_reference": [
+                "land_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "naval_unit",
+              "is_reference": [
+                "naval_units_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "religion_requirement",
+              "is_reference": [
+                "religions_tables",
+                "religion_key"
+              ]
+            },
+            {
+              "name": "weight",
+              "is_reference": [
+                "unit_weights_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "resource_requirement",
+              "is_reference": [
+                "resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "region_unit_resource_requirement",
+              "is_reference": [
+                "region_unit_resources_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "ui_unit_group_land",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "ui_unit_group_naval",
+              "is_reference": [
+                "ui_unit_groupings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "porthole_camera",
+              "is_reference": [
+                "unit_porthole_camera_settings_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "mount",
+              "is_reference": [
+                "campaign_mounts_tables",
+                "model"
+              ]
+            },
+            {
+              "name": "audio_voiceover_culture_override",
+              "is_reference": [
+                "audio_voiceover_cultures_tables",
+                "name"
+              ]
+            },
+            {
+              "name": "audio_voiceover_actor_group",
+              "is_reference": [
+                "audio_vo_actor_groups_tables",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      "unit_abilities_tables": [
+        {
+          "version": 16,
+          "fieldCount": 12,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "superseded_abilities_set",
+              "is_reference": [
+                "unit_ability_superseded_abilities_sets_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 15,
+          "fieldCount": 11,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "field_type": "StringU8",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "superseded_abilities_set",
+              "is_reference": [
+                "unit_ability_superseded_abilities_sets_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 14,
+          "fieldCount": 11,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "supersedes_ability",
+              "field_type": "OptionalStringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            },
+            {
+              "name": "source_type",
+              "is_reference": [
+                "unit_ability_source_types_tables",
+                "key"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 13,
+          "fieldCount": 10,
+          "fields": [
+            {
+              "name": "key",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "supersedes_ability",
+              "field_type": "OptionalStringU8",
+              "is_reference": null
+            },
+            {
+              "name": "requires_effect_enabling",
+              "field_type": "Boolean",
+              "is_reference": null
+            },
+            {
+              "name": "icon_name",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "overpower_option",
+              "field_type": "OptionalStringU8",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "overpower_option",
+              "is_reference": [
+                "unit_abilities_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "type",
+              "is_reference": [
+                "unit_ability_types_tables",
+                "key"
+              ]
+            },
+            {
+              "name": "video",
+              "is_reference": [
+                "videos_tables",
+                "video_name"
+              ]
+            },
+            {
+              "name": "uniqueness",
+              "is_reference": [
+                "ancillary_uniqueness_groupings_tables",
+                "group_key"
+              ]
+            }
+          ]
+        }
+      ],
+      "abilities_tables": [
+        {
+          "version": 4,
+          "fieldCount": 2,
+          "fields": [
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_reference": null
+            },
+            {
+              "name": "category",
+              "field_type": "StringU8",
+              "is_reference": [
+                "agent_ability_categories_tables",
+                "category"
+              ]
+            }
+          ],
+          "references": [
+            {
+              "name": "category",
+              "is_reference": [
+                "agent_ability_categories_tables",
+                "category"
+              ]
+            }
+          ]
+        },
+        {
+          "version": 3,
+          "fieldCount": 1,
+          "fields": [
+            {
+              "name": "ability",
+              "field_type": "StringU8",
+              "is_reference": null
+            }
+          ],
+          "references": []
+        }
+      ]
+    },
+    "push": {
+      "versions": {
+        "sha256": "f6e9331c74d2246f2878cd85acc0d6e569d02fb3c20311a144b2b418420dde77",
+        "tableCount": 1092
+      },
+      "thatReference": {
+        "sha256": "aeadc6cce26d9aa57a90c4f2d86973d32d003c530739bce6bcd454fc438bf2ca",
+        "samples": {
+          "main_units_tables": {
+            "additional_building_requirement": [
+              "building_levels_tables",
+              "level_name"
+            ],
+            "caste": [
+              "unit_castes_tables",
+              "caste"
+            ],
+            "land_unit": [
+              "land_units_tables",
+              "key"
+            ],
+            "naval_unit": [
+              "naval_units_tables",
+              "key"
+            ],
+            "religion_requirement": [
+              "religions_tables",
+              "religion_key"
+            ],
+            "weight": [
+              "unit_weights_tables",
+              "key"
+            ],
+            "resource_requirement": [
+              "resources_tables",
+              "key"
+            ],
+            "region_unit_resource_requirement": [
+              "region_unit_resources_tables",
+              "key"
+            ],
+            "ui_unit_group_land": [
+              "ui_unit_groupings_tables",
+              "key"
+            ],
+            "ui_unit_group_naval": [
+              "ui_unit_groupings_tables",
+              "key"
+            ],
+            "porthole_camera": [
+              "unit_porthole_camera_settings_tables",
+              "key"
+            ],
+            "mount": [
+              "campaign_mounts_tables",
+              "model"
+            ],
+            "audio_voiceover_actor_group": [
+              "audio_vo_actor_groups_tables",
+              "name"
+            ]
+          },
+          "unit_abilities_tables": {
+            "overpower_option": [
+              "unit_abilities_tables",
+              "key"
+            ],
+            "type": [
+              "unit_ability_types_tables",
+              "key"
+            ],
+            "video": [
+              "videos_tables",
+              "video_name"
+            ],
+            "uniqueness": [
+              "ancillary_uniqueness_groupings_tables",
+              "group_key"
+            ],
+            "source_type": [
+              "unit_ability_source_types_tables",
+              "key"
+            ],
+            "superseded_abilities_set": [
+              "unit_ability_superseded_abilities_sets_tables",
+              "key"
+            ]
+          },
+          "abilities_tables": {
+            "category": [
+              "agent_ability_categories_tables",
+              "category"
+            ]
+          }
+        }
+      },
+      "references": {
+        "sha256": "7f0c9a5b6812a76296c0ba24c4ec389afe214cb0ad84951532609312bbec09a7",
+        "samples": {
+          "unit_abilities_tables": [
+            "key"
+          ],
+          "agent_ability_categories_tables": [
+            "category"
+          ],
+          "main_units_tables": [
+            "unit"
+          ]
+        }
+      }
+    },
+    "reverseReferences": {
+      "sha256": "c0a4aa21529d31746c9a5455a6d62a495e35c271dd6794c4c4510a183cac5512",
+      "samples": {
+        "unit_abilities_tables": {
+          "key": [
+            [
+              "battle_context_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "effect_bonus_value_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "land_units_to_unit_abilites_junctions_tables",
+              "ability"
+            ],
+            [
+              "unit_abilities_tables",
+              "overpower_option"
+            ],
+            [
+              "unit_abilities_to_additional_ui_effects_juncs_tables",
+              "ability"
+            ],
+            [
+              "unit_ability_superseded_abilities_set_elements_tables",
+              "superseded_ability_key"
+            ],
+            [
+              "unit_set_unit_ability_junctions_tables",
+              "unit_ability"
+            ],
+            [
+              "unit_special_abilities_tables",
+              "key"
+            ]
+          ]
+        },
+        "agent_ability_categories_tables": {
+          "category": [
+            [
+              "abilities_tables",
+              "category"
+            ]
+          ]
+        },
+        "main_units_tables": {
+          "unit": [
+            [
+              "agent_culture_details_tables",
+              "associated_unit"
+            ],
+            [
+              "agent_subtype_subculture_overrides_tables",
+              "associated_unit_override"
+            ],
+            [
+              "agent_subtypes_tables",
+              "associated_unit_override"
+            ],
+            [
+              "ancillaries_tables",
+              "provided_bodyguard_unit"
+            ],
+            [
+              "armed_citizenry_units_to_unit_groups_junctions_tables",
+              "unit"
+            ],
+            [
+              "autoresolver_unit_record_usage_flags_tables",
+              "main_unit_record"
+            ],
+            [
+              "battle_set_piece_armies_characters_tables",
+              "unit_type"
+            ],
+            [
+              "battle_set_piece_armies_units_tables",
+              "unit_type"
+            ],
+            [
+              "building_units_allowed_tables",
+              "unit"
+            ],
+            [
+              "campaign_map_attrition_unit_immunities_tables",
+              "unit"
+            ],
+            [
+              "campaign_mercenary_unit_character_level_restrictions_tables",
+              "unit"
+            ],
+            [
+              "campaign_mount_animation_set_overrides_tables",
+              "mount_unit"
+            ],
+            [
+              "campaign_rogue_army_group_units_tables",
+              "unit"
+            ],
+            [
+              "cdir_military_generator_unit_qualities_tables",
+              "unit_key"
+            ],
+            [
+              "commander_unit_permissions_tables",
+              "unit_key"
+            ],
+            [
+              "effect_bonus_value_unit_record_junctions_tables",
+              "unit_record_key"
+            ],
+            [
+              "elector_counts_tables",
+              "unit_reward"
+            ],
+            [
+              "faction_rebellion_units_junctions_tables",
+              "unit_key"
+            ],
+            [
+              "factions_tables",
+              "waaagh_general_unit"
+            ],
+            [
+              "factionwide_recruitment_unit_exclusions_units_sets_junctions_tables",
+              "unit"
+            ],
+            [
+              "frontend_faction_top_units_tables",
+              "unit"
+            ],
+            [
+              "loading_screen_quotes_to_units_tables",
+              "unit"
+            ],
+            [
+              "mercenary_unit_groups_tables",
+              "unit_record"
+            ],
+            [
+              "ritual_payload_change_unit_capacities_tables",
+              "unit_record"
+            ],
+            [
+              "ritual_payload_spawn_mercenaries_tables",
+              "spawnable_unit"
+            ],
+            [
+              "special_ability_groups_to_units_junctions_tables",
+              "unit"
+            ],
+            [
+              "start_pos_characters_tables",
+              "override_general_unit"
+            ],
+            [
+              "start_pos_land_units_tables",
+              "unit_type"
+            ],
+            [
+              "start_pos_naval_units_tables",
+              "unit_type"
+            ],
+            [
+              "start_pos_settlement_garrisons_tables",
+              "unit"
+            ],
+            [
+              "start_pos_starting_general_option_additional_units_tables",
+              "unit"
+            ],
+            [
+              "technology_unit_upgrades_tables",
+              "target_unit"
+            ],
+            [
+              "technology_unit_upgrades_tables",
+              "unit"
+            ],
+            [
+              "transported_military_force_unit_pool_entries_tables",
+              "unit"
+            ],
+            [
+              "ui_unit_bullet_point_unit_overrides_tables",
+              "unit_key"
+            ],
+            [
+              "unit_banner_unit_height_offsets_tables",
+              "unit_record"
+            ],
+            [
+              "unit_experience_threshold_modifiers_tables",
+              "key"
+            ],
+            [
+              "unit_missile_weapon_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_purchasable_effect_sets_tables",
+              "unit"
+            ],
+            [
+              "unit_required_technology_junctions_tables",
+              "unit_key"
+            ],
+            [
+              "unit_set_to_unit_junctions_tables",
+              "unit_record"
+            ],
+            [
+              "unit_to_unit_list_junctions_tables",
+              "unit"
+            ],
+            [
+              "unit_variant_upgrades_tables",
+              "main_unit_key"
+            ],
+            [
+              "units_custom_battle_mounts_tables",
+              "base_unit"
+            ],
+            [
+              "units_custom_battle_mounts_tables",
+              "mounted_unit"
+            ],
+            [
+              "units_custom_battle_permissions_tables",
+              "unit"
+            ],
+            [
+              "units_to_exclusive_faction_permissions_tables",
+              "key"
+            ],
+            [
+              "units_to_groupings_military_permissions_tables",
+              "unit"
+            ],
+            [
+              "workshop_categories_progress_levels_tables",
+              "unit_reward"
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

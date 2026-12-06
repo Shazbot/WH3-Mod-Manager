@@ -1,0 +1,15 @@
+{
+  "cacheVersion": 17,
+  "defaultTableVersionsHash": "0a0688c2246b0eaed09107ead2ea21cc43976f43ac7187527ad33bfe488cdda7",
+  "schema": {
+    "mtimeMs": 1700000000000.0,
+    "path": "fixture/schema-stamp.bin",
+    "size": 24.0
+  },
+  "signatureHashes": {
+    "changed-version": "f1a99c729404e55e133ce45a0dbd3bd41faa6b73dbb02d1666e9a7e8527395e5",
+    "empty-map": "b685dccf65c054fc4ca30ea84d011d6a6082a8b56d28072220650c3f8348fc10",
+    "missing-map": "96ad66d2f914eb6983c345be284776e7a67419271e9b25becd79dab37ce95570",
+    "ts-default-map": "026e28da1e1018b847a649ac46d7873c975869d41fd529fb28ccfc6455f65bd7"
+  }
+}

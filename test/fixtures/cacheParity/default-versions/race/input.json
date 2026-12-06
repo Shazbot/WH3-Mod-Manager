@@ -1,0 +1,4 @@
+{
+  "differenceId": "D-DEFAULT-VERSIONS-RACE",
+  "description": "The first TypeScript lookup runs before schema initialization, caches an all-zero map, and retains it after schema initialization; Rust reads table versions from pack headers."
+}

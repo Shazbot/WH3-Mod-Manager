@@ -1,0 +1,12 @@
+{
+  "pack": "db.pack",
+  "records": [
+    { "name": "db\\versioned_tables\\data__", "version": 4 },
+    { "name": "db\\unversioned_tables\\data__", "version": 0 },
+    { "name": "db\\header_only_tables\\data__", "version": null },
+    { "name": "db\\repeated_tables\\data__", "version": 1 },
+    { "name": "db\\repeated_tables\\other", "version": 7 },
+    { "name": "db\\broken", "version": 9 },
+    { "name": "unusedtables\\ignored_tables\\data__", "version": 6 }
+  ]
+}

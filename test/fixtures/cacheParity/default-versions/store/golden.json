@@ -1,0 +1,36 @@
+{
+  "versions": {
+    "versioned_tables": 4,
+    "unversioned_tables": 0,
+    "header_only_tables": 0,
+    "repeated_tables": 7
+  },
+  "cachePath": "<TMP>\\userData\\default-table-versions-cache.bin",
+  "cache": {
+    "dbPackSize": 17,
+    "dbPackMtimeMs": 1700000000000,
+    "tableNameToVersion": {
+      "versioned_tables": 4,
+      "unversioned_tables": 0,
+      "header_only_tables": 0,
+      "repeated_tables": 7
+    }
+  },
+  "diskJson": {
+    "wh3": {
+      "dbPackSize": 17,
+      "dbPackMtimeMs": 1700000000000,
+      "tableNameToVersion": {
+        "versioned_tables": 4,
+        "unversioned_tables": 0,
+        "header_only_tables": 0,
+        "repeated_tables": 7
+      }
+    }
+  },
+  "rules": [
+    "missing header version becomes 0",
+    "last file for a table wins",
+    "only parseable live db\\ table paths are included"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "pack": "synthetic db.pack written with writePack and parsed by readPack",
+  "cases": [
+    "versioned table header",
+    "unversioned table without header marker becomes 0",
+    "table with header version missing from schema becomes 0",
+    "last sorted file for a table wins",
+    "malformed db path is ignored",
+    "unusedtables root is ignored"
+  ]
+}

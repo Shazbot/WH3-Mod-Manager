@@ -1,0 +1,14 @@
+{
+  "input": {
+    "size": 8680190,
+    "mtimeMs": 1793714821080.3572,
+    "sha256": "73fe248f0983720d20638d5dfe6ba20e5207229a1a4d67c9b86a3bfe1b7d7626"
+  },
+  "map": {
+    "sha256": "f264b68595b1034656b8457de44b999a5bea344dc4715760574c662134026946",
+    "tableCount": 1604,
+    "nonzeroVersionCount": 568,
+    "rawHeaderVersionCount": 569
+  },
+  "note": "One raw header-versioned table is absent from the bundled schema, so TS stores its version as 0."
+}

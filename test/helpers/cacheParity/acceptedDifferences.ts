@@ -32,4 +32,13 @@ export const acceptedDifferences: AcceptedDifference[] = [
     comparison: "expect-different",
     treatment: "Keep the stale TypeScript path list as its golden; the Rust store is expected to return the new names.",
   },
+  {
+    id: "D-DEFAULT-VERSIONS-RACE",
+    description:
+      "A TypeScript request before schema initialization caches a zero-version map; initializing schema afterward does not refresh the in-memory result.",
+    fixtures: ["default-versions/race"],
+    comparison: "expect-different",
+    treatment:
+      "Pin the stale TypeScript zero map and compare it with versions read from the synthetic pack headers, including a table absent from schema.",
+  },
 ];

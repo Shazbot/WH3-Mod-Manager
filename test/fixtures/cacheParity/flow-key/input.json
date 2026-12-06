@@ -1,0 +1,13 @@
+{
+  "engine": "whmm-flows launch_cache::key v17",
+  "defaultVersionsFixture": "default-versions/store/golden.json",
+  "schemaPath": "fixture/schema-stamp.bin",
+  "vanillaPackNames": [],
+  "cases": ["ts-default-map", "empty-map", "missing-map", "changed-version"],
+  "bundledSchema": {
+    "path": "schema/schema_wh3.json.zst",
+    "size": 209697,
+    "sha256": "5a3039b3f1af2c832f4c5e1176ed0adc15b2239fcc697702ecc490e0ee9d01f0"
+  },
+  "normalization": "The manifest and all vanilla pack-name lists are empty, avoiding platform-dependent joined vanilla paths. Remaining signature inputs use stable relative fixture paths and fixed mtimes. The tiny synthetic schema stamp keeps the v17 signature portable; the TS test separately verifies the bundled schema path and content hash."
+}

@@ -606,6 +606,134 @@ mod tests {
     }
 
     #[test]
+    fn schema_default_versions_and_v17_key_match_the_ts_fixture() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .unwrap();
+        if std::env::var("WHMM_FLOW_KEY_FIXTURE_CHILD").as_deref() != Ok("1") {
+            let temp = Temp::new();
+            let fixture = temp.0.join("fixture");
+            for relative in [
+                "mods/one.pack",
+                "mods/two.pack",
+                "mods/other.pack",
+                "mods/unused.pack",
+                "data/manifest.txt",
+                "onnxruntime.dll",
+                "schema-stamp.bin",
+            ] {
+                let source = repo
+                    .join("test/fixtures/cacheParity/flow-key")
+                    .join(relative);
+                let target = fixture.join(relative);
+                fs::create_dir_all(target.parent().unwrap()).unwrap();
+                fs::copy(source, &target).unwrap();
+                fs::File::options()
+                    .write(true)
+                    .open(target)
+                    .unwrap()
+                    .set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_000))
+                    .unwrap();
+            }
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .arg("--exact")
+                .arg(
+                    "launch_cache::tests::schema_default_versions_and_v17_key_match_the_ts_fixture",
+                )
+                .arg("--nocapture")
+                .current_dir(&temp.0)
+                .env("WHMM_FLOW_KEY_FIXTURE_CHILD", "1")
+                .env(
+                    "WHMM_WRITE_CACHE_GOLDENS",
+                    std::env::var("WHMM_WRITE_CACHE_GOLDENS").unwrap_or_default(),
+                )
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "isolated flow-key fixture failed:\n{stdout}\n{stderr}");
+            assert!(
+                stdout.contains("running 1 test")
+                    && stdout.contains("launch_cache::tests::schema_default_versions_and_v17_key_match_the_ts_fixture ... ok"),
+                "child did not select the expected test:\n{stdout}\n{stderr}"
+            );
+            return;
+        }
+
+        let mut f = Fixture::new();
+        let path = |relative: &str| format!("fixture/{relative}");
+        f.mods = vec![
+            ModRef {
+                name: "one.pack".into(),
+                path: path("mods/one.pack"),
+            },
+            ModRef {
+                name: "two.pack".into(),
+                path: path("mods/two.pack"),
+            },
+        ];
+        f.env.app_data.enabled_mods = f.mods.clone();
+        f.env.app_data.all_mods = vec![
+            ModRef {
+                name: "other.pack".into(),
+                path: path("mods/other.pack"),
+            },
+            ModRef {
+                name: "unused.pack".into(),
+                path: path("mods/unused.pack"),
+            },
+        ];
+        f.env.mod_load_order = f.mods.iter().map(|item| item.path.clone()).collect();
+        f.env.game_path = "fixture/game".into();
+        f.env.data_folder = "fixture/data".into();
+        f.env.mods_folder = "fixture/mods".into();
+        f.env.app_data.all_vanilla_pack_names.clear();
+        f.config.legacy_vanilla_names.clear();
+        f.env.onnx_runtime_path = Some(path("onnxruntime.dll"));
+        f.config.schema_path = path("schema-stamp.bin");
+
+        let version_fixture: Value = serde_json::from_slice(
+            &fs::read(repo.join("test/fixtures/cacheParity/default-versions/store/golden.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let versions = version_fixture["versions"].clone();
+        let changed = {
+            let mut value = versions.clone();
+            value["versioned_tables"] = json!(5);
+            value
+        };
+        let cases = [
+            ("ts-default-map", Some(versions.clone())),
+            ("empty-map", Some(json!({}))),
+            ("missing-map", None),
+            ("changed-version", Some(changed)),
+        ];
+        let mut keys = serde_json::Map::new();
+        for (name, value) in cases {
+            f.env.default_table_versions =
+                Json::parse(&value.unwrap_or(Value::Null).to_string()).unwrap();
+            keys.insert(name.into(), json!(f.key()));
+        }
+        let schema_stamp = stamped_path(&f.config.schema_path).unwrap();
+        let version_hash = canonical_hash(versions);
+        let actual = json!({
+            "cacheVersion": VERSION,
+            "signatureHashes": keys,
+            "schema": schema_stamp,
+            "defaultTableVersionsHash": version_hash,
+        });
+        let golden_path = repo.join("test/fixtures/cacheParity/flow-key/golden.json");
+        if std::env::var("WHMM_WRITE_CACHE_GOLDENS").as_deref() == Ok("1") {
+            fs::write(&golden_path, serde_json::to_vec_pretty(&actual).unwrap()).unwrap();
+        } else {
+            let expected: Value = serde_json::from_slice(&fs::read(golden_path).unwrap()).unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+
+    #[test]
     fn launch_options_schema_order_and_runtime_identity_invalidate_the_key() {
         let f = Fixture::new();
         let original = f.key();
