@@ -7,7 +7,7 @@ import path from "node:path";
 
 import appData from "../../../src/appData";
 import { getDefaultTableVersions } from "../../../src/packsDataLoader";
-import { DBNameToDBVersions, getSchemaForGame } from "../../../src/schema";
+import { DBNameToDBVersions, getSchemaFilePath, getSchemaForGame } from "../../../src/schema";
 import { getVanillaPackIndex } from "../../../src/vanillaPackIndex/store";
 import { readPackIndex, readPayload } from "../../../src/packCore";
 import { flowsNative, modLoadOrderPaths } from "../../../src/utility/flowsNative";
@@ -276,12 +276,11 @@ export const runCorpusCase = async (
           allVanillaPackNames: [...appData.allVanillaPackNames],
           moddersPrefix: appData.moddersPrefix ?? "",
         },
-        schemas,
+        schemaPath: getSchemaFilePath("wh3"),
+        userDataPath: root,
         modLoadOrder: modLoadOrderPaths(corpusCase.mods),
-        defaultTableVersions,
         vanillaDbCachePath: caches.dbCachePath,
         vanillaPackIndex: caches.vanillaPackIndex,
-        deepCloneReferences: await flowsNative.deepCloneReferences(),
         onnxRuntimePath: flowsNative.onnxRuntimePath(),
         nativePatchPacks: corpusCase.mods,
         deterministic: DEFAULT_DETERMINISM,
@@ -596,7 +595,8 @@ export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promi
           allVanillaPackNames: vanillaNames,
           moddersPrefix: "",
         },
-        schemas: DBNameToDBVersions.wh3,
+        schemaPath: getSchemaFilePath("wh3"),
+        userDataPath: root,
         deterministic: DEFAULT_DETERMINISM,
         includeNodeData: true,
         ...(dbCachePath ? { vanillaDbCachePath: dbCachePath } : {}),

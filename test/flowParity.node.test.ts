@@ -1,5 +1,5 @@
 import { appendFile, readFile } from "node:fs/promises";
-import { zstdDecompressSync } from "node:zlib";
+import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { subscribeBackendEvents } from "../src/backend/main";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -29,6 +29,7 @@ import {
 import { type FlowParityFixture, type FlowParityObservation, type RustFlowCommands } from "./helpers/flowParity/types";
 
 vi.mock("../src/native/zstd", () => ({
+  compress: vi.fn(async (input: Uint8Array) => Buffer.from(zstdCompressSync(input))),
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 // The global setup mocks packsDataLoader without `getLocsTrie`, which Deep Clone reads the locs of a pack with: the real one

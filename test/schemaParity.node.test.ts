@@ -17,8 +17,8 @@ import {
   initializeAllSchemaForGame,
   gameToTablesWithNumericIds,
 } from "../src/schema";
-import { flowsNative } from "../src/utility/flowsNative";
 import { assertOrRegenerateGolden, verifyFixtureManifest } from "./helpers/cacheParity/manifest";
+import { tsDeepCloneReferences } from "./helpers/cacheParity/deepCloneRequest";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: async (bytes: Buffer) => zlib.zstdDecompressSync(bytes),
@@ -89,12 +89,12 @@ describe("S9 schema and deep-clone parity fixtures", () => {
     assertOrRegenerateGolden(path.join(root, "schema/renderer/golden.json"), games);
   });
 
-  it("pins the exact Deep Clone request object from flowsNative in TS key order", async () => {
+  it("pins the exact TypeScript Deep Clone request object in key order", async () => {
     await initializeAllSchemaForGame("wh3");
     const priorGame = (await import("../src/appData")).default.currentGame;
     (await import("../src/appData")).default.currentGame = "wh3";
     try {
-      const request = await flowsNative.deepCloneReferences();
+      const request = await tsDeepCloneReferences("wh3");
       const rust = {
         referencedColumnsByTable: {
           sha256: hashJson(request.referencedColumnsByTable),

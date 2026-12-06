@@ -2,6 +2,7 @@
 // deprecated TypeScript executor. A native failure is rethrown and never falls back to TypeScript. Tests replace
 // `flowsNative.commands`.
 import { randomUUID } from "node:crypto";
+import { app } from "electron";
 import appData from "../appData";
 import { createMainCommands, subscribeBackendEvents } from "../backend/main";
 import type { Commands } from "../backend/client";
@@ -11,14 +12,7 @@ import { getNativeBinding } from "../native/loader";
 import { discardNativePatchHandle } from "./nativePatchesNative";
 import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
-import {
-  DBNameToDBVersions,
-  gameToTablesWithNumericIds,
-  getDBFieldsReferencedByForGame,
-  getReferencesForGame,
-  getSchemaForGame,
-  getSchemaFilePath,
-} from "../schema";
+import { getSchemaFilePath } from "../schema";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
 export type FlowsCommands = Pick<
@@ -30,13 +24,6 @@ export type FlowsCommands = Pick<
   | "flowsInvalidateLaunchCache"
 >;
 
-/** The cache files the Rust engine reads, as TS ensured them (`undefined`: none, Rust reads the packs). */
-export interface DeepCloneReferences {
-  referencedColumnsByTable: Record<string, string[]>;
-  reverseReferencesByTable: Record<string, Record<string, string[][]>>;
-  numericIdFieldByTable: Record<string, string>;
-}
-
 /** The packs a selected Native Patch template pack is looked up in: `appData.packsData`, then the live `appData.allMods`. */
 export const nativePatchPacks = (): Array<{ name: string; path: string }> => [
   ...appData.packsData.map((pack) => ({ name: pack.name, path: pack.path })),
@@ -46,27 +33,15 @@ export const nativePatchPacks = (): Array<{ name: string; path: string }> => [
 export interface VanillaCaches {
   dbCachePath?: string;
   vanillaPackIndex?: FlowsExecuteGraphArgs["vanillaPackIndex"];
-  /** `getDefaultTableVersions()`, for the nodes that pick a schema version (Generate Rows). */
-  defaultTableVersions?: Record<string, number>;
-  /** Deep Clone's reference data (`getReferencesForGame` and friends), for a graph with a Deep Clone node. */
-  deepCloneReferences?: DeepCloneReferences;
   /** The ONNX Runtime library of `onnxruntime-node`, for a graph with an ONNX node. */
   onnxRuntimePath?: string;
 }
 
-/**
- * Tests replace `commands` to inject failures into the native path or to prove it ran. `ensureVanillaCaches` is where TS
- * builds a missing or stale vanilla DB cache and pack index (the build trigger and the rebuild policy stay in TS) and
- * hands Rust the DB path and identity-confirmed WVPI argument; `discardCorruptCache` is TS's own discard (close, delete,
- * count against the rebuild policy).
- */
+/** Tests replace `commands` to inject failures into the native path or to prove it ran. */
 export const flowsNative: {
   commands: () => FlowsCommands | undefined;
   subscribeEvents: typeof subscribeBackendEvents;
-  launchSchema: typeof getSchemaForGame;
-  ensureVanillaCaches: () => Promise<VanillaCaches>;
-  defaultTableVersions: () => Promise<Record<string, number> | undefined>;
-  deepCloneReferences: () => Promise<DeepCloneReferences>;
+  ensureVanillaCaches: (game?: typeof appData.currentGame) => Promise<VanillaCaches>;
   discardCorruptCache: (reason: string) => Promise<void>;
   openSavedFile: (open: SavedFileOpen) => Promise<void>;
   /** The absolute path of the `onnxruntime` library `onnxruntime-node` ships (the Rust ONNX node loads that file), if found. */
@@ -74,28 +49,18 @@ export const flowsNative: {
 } = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
   subscribeEvents: subscribeBackendEvents,
-  launchSchema: getSchemaForGame,
   onnxRuntimePath: () => resolveOnnxRuntimeLibrary(__dirname),
-  ensureVanillaCaches: async () => {
+  ensureVanillaCaches: async (requestedGame = appData.currentGame) => {
+    if (appData.currentGame !== requestedGame) throw new Error("The game changed before flow caches were prepared.");
     const dbCache = await import("../vanillaDbCache/store");
     const packIndex = await import("../vanillaPackIndex/store");
-    const game = appData.currentGame;
     const indexRequest = packIndex.captureVanillaPackIndexRequest();
     const reader = await dbCache.getVanillaDbCacheReader();
     const index = await packIndex.resolveVanillaPackIndex(indexRequest);
+    if (appData.currentGame !== requestedGame) throw new Error("The game changed while preparing vanilla flow caches.");
     return {
-      dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(game) : undefined,
+      dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(requestedGame) : undefined,
       vanillaPackIndex: index.arg,
-    };
-  },
-  defaultTableVersions: async () => (await import("../packsDataLoader")).getDefaultTableVersions(),
-  // What `executeDeepCloneNode` hands the engine: the reference graph is built lazily and cached per process in schema.ts.
-  deepCloneReferences: async () => {
-    const game = appData.currentGame;
-    return {
-      referencedColumnsByTable: await getReferencesForGame(game),
-      reverseReferencesByTable: await getDBFieldsReferencedByForGame(game),
-      numericIdFieldByTable: gameToTablesWithNumericIds[game] || {},
     };
   },
   discardCorruptCache: async (reason) => {
@@ -192,13 +157,17 @@ export const modLoadOrderPaths = (mods: ReadonlyArray<{ name: string; path: stri
 export const buildManualGraphArgs = (
   request: ManualGraphRequest,
   caches: VanillaCaches = {},
+  game = appData.currentGame,
 ): FlowsExecuteGraphArgs => {
-  const game = appData.currentGame;
   const folders = appData.gamesToGameFolderPaths[game];
   const mods = (list: ReadonlyArray<{ name: string; path: string }>) =>
     list.map((mod) => ({ name: mod.name, path: mod.path }));
   return {
     context: "manual",
+    schemaPath: getSchemaFilePath(game),
+    userDataPath: app.getPath("userData"),
+    includeDefaultTableVersions: graphPicksSchemaVersions(request),
+    includeDeepCloneReferences: graphClones(request),
     gamePath: folders?.gamePath ?? "",
     dataFolder: folders?.dataFolder ?? "",
     modsFolder: folders?.contentFolder ?? "",
@@ -209,12 +178,9 @@ export const buildManualGraphArgs = (
       allVanillaPackNames: [...appData.allVanillaPackNames],
       moddersPrefix: appData.moddersPrefix,
     },
-    schemas: DBNameToDBVersions[game] ?? {},
     modLoadOrder: modLoadOrderPaths(appData.enabledMods),
     ...(graphPatches(request) || graphUsesOnnx(request) ? { nativePatchPacks: nativePatchPacks() } : {}),
     utcOffsetMinutes: -new Date().getTimezoneOffset(),
-    ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
-    ...(caches.deepCloneReferences ? { deepCloneReferences: caches.deepCloneReferences } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
     ...(caches.vanillaPackIndex !== undefined ? { vanillaPackIndex: caches.vanillaPackIndex } : {}),
     ...(caches.onnxRuntimePath ? { onnxRuntimePath: caches.onnxRuntimePath } : {}),
@@ -270,11 +236,11 @@ export const executeManualGraphNatively = async (
 ): Promise<ManualGraphResult | undefined> => {
   const commands = flowsNative.commands();
   if (!commands) return undefined;
-  const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches() : {};
+  const game = appData.currentGame;
+  const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches(game) : {};
+  if (appData.currentGame !== game) throw new Error("The game changed while preparing the manual flow request.");
   if (graphUsesOnnx(request)) caches.onnxRuntimePath = flowsNative.onnxRuntimePath();
-  if (graphPicksSchemaVersions(request)) caches.defaultTableVersions = await flowsNative.defaultTableVersions();
-  if (graphClones(request)) caches.deepCloneReferences = await flowsNative.deepCloneReferences();
-  const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches), randomUUID());
+  const response = await commands.flowsExecuteGraph(buildManualGraphArgs(request, caches, game), randomUUID());
   // Rust found a corrupt block: run TS's discard, so the next run behaves as it would have on TS.
   if (response.vanillaDbCacheCorrupt)
     await flowsNative.discardCorruptCache(response.vanillaDbCacheCorruptReason ?? "corrupt");
@@ -289,13 +255,13 @@ export async function inspectOnnxPackNatively(request: Parameters<OnnxInspector>
   const commands = flowsNative.commands();
   if (!commands) return undefined;
   const game = appData.currentGame;
-  const schemas = await getSchemaForGame(game);
-  const defaultTableVersions = await flowsNative.defaultTableVersions();
+  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder ?? "";
   const result = (await commands.flowsInspectOnnxPack({
     ...request,
     game,
-    schemas,
-    defaultTableVersions,
+    dataFolder,
+    schemaPath: getSchemaFilePath(game),
+    userDataPath: app.getPath("userData"),
     runtimePath: request.mode === "standalone" ? flowsNative.onnxRuntimePath() : undefined,
   })) as Awaited<ReturnType<OnnxInspector>>;
   // Use the same Node ICU collation as the TypeScript inspector, including non-ASCII labels.
@@ -375,12 +341,7 @@ export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<La
       return undefined;
     }
   };
-  const [schemas, defaultTableVersions, caches, deepCloneReferences] = await Promise.all([
-    flowsNative.launchSchema(game),
-    optional("default table versions", flowsNative.defaultTableVersions()),
-    optional("vanilla caches", flowsNative.ensureVanillaCaches()),
-    optional("Deep Clone references", flowsNative.deepCloneReferences()),
-  ]);
+  const caches = await optional("vanilla caches", flowsNative.ensureVanillaCaches(game));
   if (appData.currentGame !== game) throw new Error("The game changed while preparing launch flows.");
   const requestId = randomUUID();
   const announced = new Set<string>();
@@ -402,11 +363,12 @@ export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<La
       {
         environment: {
           ...environment,
-          schemas,
-          defaultTableVersions,
+          schemaPath: getSchemaFilePath(game),
+          userDataPath: request.userDataPath,
+          includeDefaultTableVersions: true,
+          includeDeepCloneReferences: true,
           vanillaDbCachePath: caches?.dbCachePath,
           vanillaPackIndex: caches?.vanillaPackIndex,
-          deepCloneReferences,
         },
         mods,
         nativePatchContributionsAsHandle: request.nativePatchContributionsAsHandle,

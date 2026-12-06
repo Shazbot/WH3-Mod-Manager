@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use specta_typescript::Unknown;
 use whmm_flows::context::{AppData, ModRef, RunKind};
 use whmm_flows::determinism::DeterminismSpec;
-use whmm_flows::json::Json;
 use whmm_flows::request::{execute_request, ExecuteGraphRequest, FlowsError, RunRequest, RunResult, UNSUPPORTED_NODE_TYPES};
 use whmm_flows::{EngineNodes, COVERED_NODE_TYPES};
 
@@ -64,14 +63,20 @@ pub struct FlowsExecuteGraphArgs {
     pub data_folder: String,
     pub mods_folder: String,
     pub app_data: FlowAppDataArgs,
-    /// `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions.
+    /// Path to the bundled schema for `appData.currentGame`; Rust materializes the flow schema and reference maps.
     #[serde(default)]
-    #[specta(type = Unknown)]
-    pub schemas: Json,
-    /// `getDefaultTableVersions()`: table name to its default version.
+    #[specta(optional)]
+    pub schema_path: Option<String>,
+    /// User data directory for the compatible default table versions cache.
     #[serde(default)]
-    #[specta(type = Unknown)]
-    pub default_table_versions: Json,
+    #[specta(optional)]
+    pub user_data_path: Option<String>,
+    /// Manual graphs load defaults only when a schema-version node is present. Launch always includes them in v17 keys.
+    #[serde(default)]
+    pub include_default_table_versions: bool,
+    /// Materialize Deep Clone references only for requests that need them.
+    #[serde(default)]
+    pub include_deep_clone_references: bool,
     /// `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first.
     #[serde(default)]
     #[specta(optional)]
@@ -79,10 +84,6 @@ pub struct FlowsExecuteGraphArgs {
     /// The packs a selected Native Patch template pack is looked up in.
     #[serde(default)]
     pub native_patch_packs: Vec<FlowModRefArgs>,
-    /// Deep Clone's reference data as TypeScript computes it.
-    #[serde(default)]
-    #[specta(type = Unknown)]
-    pub deep_clone_references: Json,
     #[serde(default)]
     #[specta(optional)]
     pub deterministic: Option<FlowDeterminismArgs>,
@@ -117,9 +118,19 @@ pub struct FlowsExecuteGraphArgs {
 }
 
 impl FlowsExecuteGraphArgs {
-    fn into_request(self) -> ExecuteGraphRequest {
+    fn into_request(self) -> Result<ExecuteGraphRequest, CommandError> {
+        let is_launch = matches!(self.context, FlowRunContext::Launch);
+        let schema_data = crate::schema_cache::prepare_flow_schema_data(
+            &self.app_data.current_game,
+            self.schema_path.as_deref(),
+            &self.data_folder,
+            self.user_data_path.as_deref(),
+            self.include_default_table_versions || is_launch,
+            self.include_deep_clone_references || is_launch,
+            is_launch,
+        )?;
         let mods = |list: Vec<FlowModRefArgs>| list.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
-        ExecuteGraphRequest {
+        Ok(ExecuteGraphRequest {
             context: match self.context {
                 FlowRunContext::Manual => RunKind::Manual,
                 FlowRunContext::Launch => RunKind::Launch,
@@ -134,11 +145,11 @@ impl FlowsExecuteGraphArgs {
                 all_vanilla_pack_names: self.app_data.all_vanilla_pack_names,
                 modders_prefix: self.app_data.modders_prefix,
             },
-            schemas: self.schemas,
-            default_table_versions: self.default_table_versions,
+            schemas: schema_data.schemas,
+            default_table_versions: schema_data.default_table_versions,
             mod_load_order: self.mod_load_order,
             native_patch_packs: mods(self.native_patch_packs),
-            deep_clone_references: self.deep_clone_references,
+            deep_clone_references: schema_data.deep_clone_references,
             deterministic: self.deterministic.map(|spec| DeterminismSpec {
                 now_iso: spec.now_iso,
                 random_seed: spec.random_seed,
@@ -154,7 +165,7 @@ impl FlowsExecuteGraphArgs {
             onnx_runtime_path: self.onnx_runtime_path,
             include_node_data: self.include_node_data.unwrap_or(false),
             node_data_ids: self.node_data_ids,
-        }
+        })
     }
 }
 
@@ -180,7 +191,10 @@ pub struct FlowsExecuteGraphResult {
 /// types) when a node type is not covered, `CANCELLED` when the request id was cancelled between two nodes.
 #[specta::specta]
 pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArgs) -> Result<FlowsExecuteGraphResult, CommandError> {
-    let request = args.into_request();
+    let request = ctx
+        .backend()
+        .spawn_cpu(move || args.into_request())
+        .await??;
     let cancel = ctx.clone();
     let outcome = ctx
         .backend()
@@ -255,6 +269,9 @@ pub async fn flows_onnx_probe(_ctx: CommandContext, args: FlowsOnnxProbeArgs) ->
 pub struct FlowsInspectOnnxPackArgs {
     pub pack_path: String,
     pub game: String,
+    pub data_folder: String,
+    pub schema_path: String,
+    pub user_data_path: Option<String>,
     pub mode: String,
     pub root_table_name: String,
     #[specta(optional)]
@@ -269,11 +286,6 @@ pub struct FlowsInspectOnnxPackArgs {
     pub standalone_model_path: Option<String>,
     #[specta(optional)]
     pub runtime_path: Option<String>,
-    #[specta(type = Unknown)]
-    pub schemas: Json,
-    #[serde(default)]
-    #[specta(type = Unknown)]
-    pub default_table_versions: Json,
 }
 
 #[derive(Debug, Serialize, specta::Type)]
@@ -286,31 +298,57 @@ pub async fn flows_inspect_onnx_pack(ctx: CommandContext, args: FlowsInspectOnnx
     use whmm_flows::nodes::onnx_flow::{BundlePaths, Schema};
     use whmm_flows::nodes::onnx_inspect::{inspect_pack, InspectMode};
 
-    let result = ctx.backend().spawn_cpu(move || {
-        fn nonempty(value: Option<String>, fallback: &str) -> String {
-            value.filter(|text| !text.is_empty()).unwrap_or_else(|| fallback.to_string())
-        }
-
-        let schema = Schema::build(&args.schemas, &args.default_table_versions);
-        let root = nonempty(Some(args.root_table_name), "main_units_tables");
-        let paths;
-        let mode = if args.mode == "standalone" {
-            InspectMode::Standalone {
-                model_path: args.standalone_model_path.as_deref().unwrap_or(""),
-                runtime_path: args.runtime_path.as_deref(),
+    let result = ctx
+        .backend()
+        .spawn_cpu(move || {
+            fn nonempty(value: Option<String>, fallback: &str) -> String {
+                value
+                    .filter(|text| !text.is_empty())
+                    .unwrap_or_else(|| fallback.to_string())
             }
-        } else {
-            paths = BundlePaths {
-                models_directory: nonempty(args.models_directory, "onnx_models"),
-                models_manifest_path: nonempty(args.models_manifest_path, "onnx_models/models.json"),
-                preprocessor_manifest_path: nonempty(args.preprocessor_manifest_path, "onnx_models/preprocessor.json"),
-                preprocessor_model_path: nonempty(args.preprocessor_model_path, "onnx_models/preprocessor.onnx"),
+
+            let schema_data = crate::schema_cache::prepare_flow_schema_data(
+                &args.game,
+                Some(&args.schema_path),
+                &args.data_folder,
+                args.user_data_path.as_deref(),
+                true,
+                false,
+                false,
+            )
+            .map_err(|error| error.to_string())?;
+            let schema = Schema::build(&schema_data.schemas, &schema_data.default_table_versions);
+            let root = nonempty(Some(args.root_table_name), "main_units_tables");
+            let paths;
+            let mode = if args.mode == "standalone" {
+                InspectMode::Standalone {
+                    model_path: args.standalone_model_path.as_deref().unwrap_or(""),
+                    runtime_path: args.runtime_path.as_deref(),
+                }
+            } else {
+                paths = BundlePaths {
+                    models_directory: nonempty(args.models_directory, "onnx_models"),
+                    models_manifest_path: nonempty(
+                        args.models_manifest_path,
+                        "onnx_models/models.json",
+                    ),
+                    preprocessor_manifest_path: nonempty(
+                        args.preprocessor_manifest_path,
+                        "onnx_models/preprocessor.json",
+                    ),
+                    preprocessor_model_path: nonempty(
+                        args.preprocessor_model_path,
+                        "onnx_models/preprocessor.onnx",
+                    ),
+                };
+                InspectMode::Bundle(&paths)
             };
-            InspectMode::Bundle(&paths)
-        };
-        inspect_pack(&args.pack_path, &args.game, &schema, &root, mode)
-    }).await?;
-    result.map(FlowsInspectOnnxPackResult).map_err(|message| CommandError::new("ONNX_INSPECTION", message))
+            inspect_pack(&args.pack_path, &args.game, &schema, &root, mode)
+        })
+        .await?;
+    result
+        .map(FlowsInspectOnnxPackResult)
+        .map_err(|message| CommandError::new("ONNX_INSPECTION", message))
 }
 
 #[derive(Deserialize, specta::Type)]
@@ -371,25 +409,49 @@ impl crate::events::BackendEvent for FlowsLaunchProgress {
 /// Runs the flow section of a launch, with the version 17 cache when supplied.
 #[specta::specta]
 pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
-    let flow_ctx = args.environment.into_request().into_context().map_err(|error| match error {
-        FlowsError::Invalid(message) => CommandError::invalid_args(message),
-        _ => CommandError::internal("Could not build the flow launch context"),
-    })?;
-    let mods: Vec<_> = args.mods.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
+    let FlowsRunLaunchArgs {
+        environment,
+        mods,
+        launch,
+        test_failures,
+        native_patch_contributions_as_handle,
+    } = args;
+    let flow_ctx = ctx
+        .backend()
+        .spawn_cpu(move || {
+            environment
+                .into_request()?
+                .into_context()
+                .map_err(|error| match error {
+                    FlowsError::Invalid(message) => CommandError::invalid_args(message),
+                    _ => CommandError::internal("Could not build the flow launch context"),
+                })
+        })
+        .await??;
+    let mods: Vec<_> = mods.into_iter().map(|item| ModRef { name: item.name, path: item.path }).collect();
     let task_ctx = ctx.clone();
-    let as_handle = args.native_patch_contributions_as_handle;
-    let outcome = ctx.backend().spawn_cpu(move || {
-        whmm_flows::launch::run_launch(
-            flow_ctx, &mods, args.launch, &args.test_failures,
-            &|| task_ctx.is_cancelled(),
-            |message, name, completed, total| task_ctx.emit(&FlowsLaunchProgress {
-                request_id: task_ctx.request_id().map(str::to_owned),
-                mod_name: name.map(str::to_owned),
-                message: message.map(str::to_owned),
-                completed: completed as u32, total: total as u32,
-            }),
-        )
-    }).await?;
+    let as_handle = native_patch_contributions_as_handle;
+    let outcome = ctx
+        .backend()
+        .spawn_cpu(move || {
+            whmm_flows::launch::run_launch(
+                flow_ctx,
+                &mods,
+                launch,
+                &test_failures,
+                &|| task_ctx.is_cancelled(),
+                |message, name, completed, total| {
+                    task_ctx.emit(&FlowsLaunchProgress {
+                        request_id: task_ctx.request_id().map(str::to_owned),
+                        mod_name: name.map(str::to_owned),
+                        message: message.map(str::to_owned),
+                        completed: completed as u32,
+                        total: total as u32,
+                    })
+                },
+            )
+        })
+        .await?;
     match outcome {
         Ok((launch, mut native_patch_contributions)) => {
             let mut handle = None;

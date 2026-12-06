@@ -15,8 +15,11 @@ import { isPackedFlowName } from "../../../src/nodeGraph/flowPackOperations";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { readPackIndex, readPayload } from "../../../src/packCore";
 import { gameToVanillaPacksData } from "../../../src/supportedGames";
+import { getDefaultTableVersions } from "../../../src/packsDataLoader";
+import { getSchemaForGame } from "../../../src/schema";
 import { executeManualGraphNatively, flowsNative, runLaunchFlows } from "../../../src/utility/flowsNative";
 import { CORPUS_CASES, DATA_FOLDER, listWatchedFolders, readVanillaPackNames } from "./corpus";
+import { tsDeepCloneReferences } from "../cacheParity/deepCloneRequest";
 import { runLaunchSection } from "./launchDriver";
 
 const resolutionMs = 5;
@@ -115,10 +118,10 @@ export async function benchmarkLaunchFlows(userDataPath: string, caseName = "cor
     await Promise.all([tsGame, rustGame, tsCache, rustCache].map((dir) => mkdir(dir)));
     // Both sides use the same installed packs and the same prebuilt vanilla cache files.
     folders.gamePath = tsGame;
-    await flowsNative.launchSchema("wh3");
+    await getSchemaForGame("wh3");
     await flowsNative.ensureVanillaCaches();
-    await flowsNative.defaultTableVersions();
-    await flowsNative.deepCloneReferences();
+    await getDefaultTableVersions();
+    await tsDeepCloneReferences("wh3");
 
     const signature = async (userFlowOptions: UserFlowOptions) => {
       const stamp = async (file: string) => {

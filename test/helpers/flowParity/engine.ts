@@ -12,6 +12,7 @@ import { flowsNative, modLoadOrderPaths, nativePatchPacks } from "../../../src/u
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, describeOutputFiles, normalizeTsRunResult, snapshotFolder } from "./normalize";
+import { writeRustSchemaFixture } from "./rustSchema";
 import {
   type FlowDeterminism,
   type FlowEngineName,
@@ -81,12 +82,13 @@ export const runFlowEngine = async (
   const roots = await createFlowRoots(input.environment, fixture.files);
   const restoreDeterminism = installDeterminism(determinism);
   let cacheRoot: string | undefined;
+  let rustSchemaPath: string | undefined;
   try {
     let cache: RustRunLaunchRequest["cache"];
-    if (engine === "rust" && input.launch) {
+    if (engine === "rust") {
       cacheRoot = await mkdtemp(path.join(tmpdir(), "whmm-flow-cache-"));
-      const schemaPath = path.join(cacheRoot, "schema.json");
-      await writeFile(schemaPath, JSON.stringify(input.environment.schemas));
+      rustSchemaPath = path.join(cacheRoot, "schema.json.zst");
+      await writeRustSchemaFixture(rustSchemaPath, input.environment.schemas);
       await writeFile(
         path.join(roots.dataFolder, "manifest.txt"),
         (input.environment.vanillaPackNames ?? []).join("\n"),
@@ -94,7 +96,14 @@ export const runFlowEngine = async (
       ).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "EEXIST") throw error;
       });
-      cache = { userDataPath: cacheRoot, appVersion: "0.0.0-parity", schemaPath, diagnostics: true };
+      if (input.launch) {
+        cache = {
+          userDataPath: cacheRoot,
+          appVersion: "0.0.0-parity",
+          schemaPath: rustSchemaPath,
+          diagnostics: true,
+        };
+      }
     }
     const normalizer = createPathNormalizer(roots);
     const before = await snapshotFolder(roots.root);
@@ -125,9 +134,11 @@ export const runFlowEngine = async (
             allVanillaPackNames: input.environment.vanillaPackNames ?? [],
             moddersPrefix: input.environment.moddersPrefix ?? "",
           },
-          schemas: input.environment.schemas,
+          schemaPath: rustSchemaPath!,
+          userDataPath: cacheRoot!,
+          includeDefaultTableVersions: true,
+          includeDeepCloneReferences: true,
           modLoadOrder: modLoadOrderPaths(mods),
-          defaultTableVersions: await flowsNative.defaultTableVersions(),
           onnxRuntimePath: flowsNative.onnxRuntimePath(),
           nativePatchPacks: nativePatchPacks(),
           deterministic: determinism,
@@ -193,12 +204,6 @@ export const runFlowEngine = async (
       }
     } else {
       const commands = options.rustCommands ?? defaultRustFlowCommands;
-      const defaultTableVersions = await flowsNative.defaultTableVersions();
-      const deepCloneReferences = input.runs.some((run) =>
-        run.nodes.some((graphNode) => graphNode.type === "deepclone"),
-      )
-        ? await flowsNative.deepCloneReferences()
-        : undefined;
       const modsOf = (names: string[]) => names.map((name) => ({ name, path: roots.modPath(name) }));
       const request: RustExecuteGraphRequest = {
         context: input.context,
@@ -216,14 +221,19 @@ export const runFlowEngine = async (
           allVanillaPackNames: input.environment.vanillaPackNames ?? [],
           moddersPrefix: input.environment.moddersPrefix ?? "",
         },
-        schemas: input.environment.schemas,
+        schemaPath: rustSchemaPath!,
+        userDataPath: cacheRoot!,
+        includeDefaultTableVersions: input.runs.some((run) =>
+          run.nodes.some((graphNode) => ["generaterows", "generaterowsschema", "onnx"].includes(graphNode.type)),
+        ),
+        includeDeepCloneReferences: input.runs.some((run) =>
+          run.nodes.some((graphNode) => graphNode.type === "deepclone"),
+        ),
         modLoadOrder: modLoadOrderPaths(
           modsOf(
             input.environment.enabledMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])],
           ),
         ),
-        ...(defaultTableVersions ? { defaultTableVersions } : {}),
-        ...(deepCloneReferences ? { deepCloneReferences } : {}),
         ...(input.runs.some((run) => run.nodes.some((graphNode) => graphNode.type === "onnx"))
           ? { onnxRuntimePath: flowsNative.onnxRuntimePath() }
           : {}),

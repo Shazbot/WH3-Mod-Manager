@@ -2,10 +2,19 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("electron", () => ({
+  app: { getPath: vi.fn(() => "C:/userData") },
+  shell: {
+    openExternal: vi.fn(async () => undefined),
+    openPath: vi.fn(async () => ""),
+    showItemInFolder: vi.fn(),
+  },
+}));
+
 import appData from "../src/appData";
 import { BackendCommandError } from "../src/backend/client";
 import { getNativeBinding, resetNativeBindingForTests } from "../src/native/loader";
-import { DBNameToDBVersions } from "../src/schema";
+import { DBNameToDBVersions, getSchemaFilePath } from "../src/schema";
 import { RUST_FLOW_NODE_TYPES } from "./helpers/flowParity/coveredNodeTypes";
 import {
   VANILLA_CACHE_NODE_TYPES,
@@ -196,15 +205,13 @@ describe("the vanilla caches", () => {
   it("ensures the caches only for a graph that reads tables, and hands Rust their paths", async () => {
     const run = vi.fn(async () => slim());
     vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
-    const ensure = vi
-      .spyOn(flowsNative, "ensureVanillaCaches")
-      .mockResolvedValue({
-        dbCachePath: "C:\\u\\db.bin",
-        vanillaPackIndex: {
-          identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
-          path: "C:\\u\\idx.bin",
-        },
-      });
+    const ensure = vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({
+      dbCachePath: "C:\\u\\db.bin",
+      vanillaPackIndex: {
+        identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+        path: "C:\\u\\idx.bin",
+      },
+    });
     await executeManualGraphNatively(graph());
     expect(ensure).not.toHaveBeenCalled();
     expect((run.mock.calls[0] as unknown as [Record<string, unknown>])[0].vanillaDbCachePath).toBeUndefined();
@@ -281,7 +288,7 @@ describe("buildManualGraphArgs", () => {
     else delete DBNameToDBVersions.wh3.flows_native_test_tables;
   });
 
-  it("hands over the appData the flows read and one fresh manual run", () => {
+  it("hands over the appData and schema inputs for one fresh manual run", () => {
     const request = {
       ...graph("x"),
       flowExecution: { flowFileName: "f", flowSourcePackPath: "C\\a.pack", flowSourcePackName: "a.pack" },
@@ -289,6 +296,10 @@ describe("buildManualGraphArgs", () => {
     const args = buildManualGraphArgs(request);
     expect(args).toMatchObject({
       context: "manual",
+      schemaPath: getSchemaFilePath("wh3"),
+      userDataPath: expect.any(String),
+      includeDefaultTableVersions: false,
+      includeDeepCloneReferences: false,
       gamePath: "G",
       dataFolder: "G\\data",
       modsFolder: "C",
@@ -304,7 +315,9 @@ describe("buildManualGraphArgs", () => {
       },
     });
     expect(args.deterministic).toBeUndefined();
-    expect((args.schemas as Record<string, unknown>).flows_native_test_tables).toEqual([]);
+    expect(args).not.toHaveProperty("schemas");
+    expect(args).not.toHaveProperty("defaultTableVersions");
+    expect(args).not.toHaveProperty("deepCloneReferences");
     expect(args.runs).toEqual([
       {
         nodes: request.nodes,
@@ -369,9 +382,7 @@ describe("runLaunchFlows", () => {
 
   it("uses the legacy launch path when the addon is disabled", async () => {
     vi.spyOn(flowsNative, "commands").mockReturnValue(undefined);
-    const schema = vi.spyOn(flowsNative, "launchSchema");
     await expect(runLaunchFlows(request())).resolves.toBeUndefined();
-    expect(schema).not.toHaveBeenCalled();
   });
 
   it("rethrows a native refusal to the launch handler, which reports it as the launch error", async () => {
@@ -381,14 +392,7 @@ describe("runLaunchFlows", () => {
     );
     const unsubscribe = vi.fn();
     vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(unsubscribe);
-    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
     vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({});
-    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
-      referencedColumnsByTable: {},
-      reverseReferencesByTable: {},
-      numericIdFieldByTable: {},
-    });
     vi.spyOn(flowsNative, "commands").mockReturnValue({
       ...fakeCommands(vi.fn() as never),
       flowsRunLaunch: async () => {
@@ -413,19 +417,12 @@ describe("runLaunchFlows", () => {
       listener = callback;
       return unsubscribe;
     });
-    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
     vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({
       dbCachePath: "G:/user/vanilla.bin",
       vanillaPackIndex: {
         identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
         path: "G:/user/vanilla.wvpi",
       },
-    });
-    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({ units_tables: 2 });
-    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
-      referencedColumnsByTable: {},
-      reverseReferencesByTable: {},
-      numericIdFieldByTable: {},
     });
     const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async (_args, requestId) => {
       listener?.("flows_launch_progress", JSON.stringify({ requestId: "another-request", message: "Other" }));
@@ -476,7 +473,10 @@ describe("runLaunchFlows", () => {
             identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
             path: "G:/user/vanilla.wvpi",
           },
-          defaultTableVersions: { units_tables: 2 },
+          schemaPath: getSchemaFilePath("wh3"),
+          userDataPath: launchRequest.userDataPath,
+          includeDefaultTableVersions: true,
+          includeDeepCloneReferences: true,
         }),
         launch: expect.objectContaining({
           packPathSubstitutes: { "M:/original.pack": "G:/game/whmm_overwrites/original.pack" },
@@ -492,10 +492,7 @@ describe("runLaunchFlows", () => {
 
   it("returns the launch error and no outputs when the Rust launch stops", async () => {
     vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
-    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
     vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue(undefined);
-    vi.spyOn(flowsNative, "deepCloneReferences").mockRejectedValue(new Error("no references"));
     const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => ({
       engine: "rust",
       launch: {
@@ -517,14 +514,7 @@ describe("runLaunchFlows", () => {
 
   it("lets a failing native launch command reject so startGame reports a launch error", async () => {
     vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
-    vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
     vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue(undefined);
-    vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
-      referencedColumnsByTable: {},
-      reverseReferencesByTable: {},
-      numericIdFieldByTable: {},
-    });
     const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => {
       throw new Error("pipe closed");
     });

@@ -1,4 +1,3 @@
-import type { DBVersion } from "../../../src/packFileTypes";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
 import type { FlowsExecuteGraphArgs } from "../../../src/backend/bindings";
 
@@ -234,7 +233,7 @@ export interface FlowNodeResult {
   failedReplacementSave?: { outputPath: string; replacedPackPaths: string[] };
 }
 
-/** Request the Rust command receives. S7-1 maps it to `flows_execute_graph`; the shape is the harness contract. */
+/** Request the Rust command receives. The harness writes each fixture schema to a temporary zstd schema file. */
 export interface RustExecuteGraphRequest {
   context: FlowRunContext;
   gamePath: string;
@@ -249,14 +248,14 @@ export interface RustExecuteGraphRequest {
     moddersPrefix: string;
   };
   nodeDataIds?: string[];
-  defaultTableVersions?: Record<string, number>;
+  schemaPath: string;
+  userDataPath: string;
+  includeDefaultTableVersions?: boolean;
+  includeDeepCloneReferences?: boolean;
   /** The enabled mods' paths in load order, lowest priority first (`sortByNameAndLoadOrder`). */
   modLoadOrder?: string[];
   /** The packs a selected Native Patch template pack is looked up in. */
   nativePatchPacks?: Array<{ name: string; path: string }>;
-  /** Deep Clone's reference data as TypeScript computes it (only for a graph with a Deep Clone node). */
-  deepCloneReferences?: unknown;
-  schemas: Record<string, DBVersion[]>;
   deterministic: FlowDeterminism;
   /** `-new Date(now).getTimezoneOffset()` of the pinned clock under its zone (0 under UTC); Rust formats local time with it. */
   utcOffsetMinutes?: number;

@@ -1275,16 +1275,18 @@ export type FlowsExecuteGraphArgs = {
 	dataFolder: string,
 	modsFolder: string,
 	appData: FlowAppDataArgs,
-	/**  `DBNameToDBVersions[appData.currentGame]`: table name to its schema versions. */
-	schemas?: unknown,
-	/**  `getDefaultTableVersions()`: table name to its default version. */
-	defaultTableVersions?: unknown,
+	/**  Path to the bundled schema for `appData.currentGame`; Rust materializes the flow schema and reference maps. */
+	schemaPath?: string | null,
+	/**  User data directory for the compatible default table versions cache. */
+	userDataPath?: string | null,
+	/**  Manual graphs load defaults only when a schema-version node is present. Launch always includes them in v17 keys. */
+	includeDefaultTableVersions?: boolean,
+	/**  Materialize Deep Clone references only for requests that need them. */
+	includeDeepCloneReferences?: boolean,
 	/**  `sortByNameAndLoadOrder(appData.enabledMods)` as paths, lowest priority first. */
 	modLoadOrder?: string[] | null,
 	/**  The packs a selected Native Patch template pack is looked up in. */
 	nativePatchPacks?: FlowModRefArgs[],
-	/**  Deep Clone's reference data as TypeScript computes it. */
-	deepCloneReferences?: unknown,
 	deterministic?: FlowDeterminismArgs | null,
 	/**
 	 *  One entry per flow run: `{ nodes, connections, nodeConfigs?, resetCounters?, freshContext?, prepare?,
@@ -1321,6 +1323,9 @@ export type FlowsExecuteGraphResult = {
 export type FlowsInspectOnnxPackArgs = {
 	packPath: string,
 	game: string,
+	dataFolder: string,
+	schemaPath: string,
+	userDataPath: string | null,
 	mode: string,
 	rootTableName: string,
 	modelsDirectory?: string | null,
@@ -1329,8 +1334,6 @@ export type FlowsInspectOnnxPackArgs = {
 	preprocessorModelPath?: string | null,
 	standaloneModelPath?: string | null,
 	runtimePath?: string | null,
-	schemas: unknown,
-	defaultTableVersions?: unknown,
 };
 
 export type FlowsInspectOnnxPackResult = unknown;

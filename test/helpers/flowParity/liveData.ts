@@ -14,6 +14,7 @@ import { RUST_FLOW_NODE_TYPES } from "./coveredNodeTypes";
 import { DEFAULT_DETERMINISM, installDeterminism } from "./determinism";
 import { createFlowRoots } from "./env";
 import { createPathNormalizer, sha256Hex } from "./normalize";
+import { writeRustSchemaFixture } from "./rustSchema";
 import type {
   FlowDeterminism,
   FlowParityEnvironment,
@@ -202,15 +203,18 @@ export const runRustLive = async (
   roots: { gamePath: string; dataFolder: string; modsFolder: string; modPath: (name: string) => string },
   determinism: FlowDeterminism,
   normalizeText: (text: string) => string,
-  caches: { dbCachePath?: string; vanillaPackIndex?: import("../../../src/backend/bindings").FlowsExecuteGraphArgs["vanillaPackIndex"] } = {},
+  caches: {
+    dbCachePath?: string;
+    vanillaPackIndex?: import("../../../src/backend/bindings").FlowsExecuteGraphArgs["vanillaPackIndex"];
+  } = {},
 ): Promise<LiveObservation> => {
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
-  const defaultTableVersions = await flowsNative.defaultTableVersions();
-  const deepCloneReferences = graph.nodes.some((graphNode) => graphNode.type === "deepclone")
-    ? await flowsNative.deepCloneReferences()
-    : undefined;
   const all = [...environment.modPacks, ...(environment.dataModPacks ?? [])];
+  const template = await mkdtemp(path.join(tmpdir(), "whmm-flowdata-template-"));
+  await cp(roots.gamePath, template, { recursive: true });
+  const schemaPath = path.join(template, "schema.json.zst");
+  await writeRustSchemaFixture(schemaPath, environment.schemas);
   const buildRequest = (gamePath: string, nodeDataIds: string[]): RustExecuteGraphRequest => {
     // A scratch copy of the game folder takes its data folder and the packs inside it with it, so a save that would
     // overwrite a pack in `data` still meets that pack (the copy is what the engine reads and writes).
@@ -231,14 +235,17 @@ export const runRustLive = async (
         allVanillaPackNames: environment.vanillaPackNames ?? [],
         moddersPrefix: environment.moddersPrefix ?? "",
       },
-      schemas: environment.schemas,
+      schemaPath,
+      userDataPath: template,
+      includeDefaultTableVersions: graph.nodes.some((graphNode) =>
+        ["generaterows", "generaterowsschema", "onnx"].includes(graphNode.type),
+      ),
+      includeDeepCloneReferences: graph.nodes.some((graphNode) => graphNode.type === "deepclone"),
       modLoadOrder: modLoadOrderPaths(modsOf(environment.enabledMods ?? all)),
       deterministic: determinism,
       utcOffsetMinutes: -new Date(determinism.nowIso).getTimezoneOffset(),
       includeNodeData: true,
       nodeDataIds,
-      ...(defaultTableVersions ? { defaultTableVersions } : {}),
-      ...(deepCloneReferences ? { deepCloneReferences } : {}),
       ...(graph.nodes.some((graphNode) => graphNode.type === "onnx")
         ? { onnxRuntimePath: flowsNative.onnxRuntimePath() }
         : {}),
@@ -265,8 +272,6 @@ export const runRustLive = async (
   // The run that does the work (and writes its files into the real temp folder) returns no node data: a real corpus flow
   // holds more table data than one response string can carry. The data is then collected by running the same graph again
   // in throwaway game folders, for as many nodes at a time as one response holds.
-  const template = await mkdtemp(path.join(tmpdir(), "whmm-flowdata-template-"));
-  await cp(roots.gamePath, template, { recursive: true });
   const response = await commands.flowsExecuteGraph(buildRequest(roots.gamePath, []));
   const run = JSON.parse(normalizeText(JSON.stringify(response.runs[0]))) as LiveObservation & {
     nodes: Record<string, LiveNode>;

@@ -49,12 +49,18 @@ pub struct SchemaDbVersionsResult {
     pub deep_clone_references: DeepCloneReferences,
 }
 
+pub(crate) struct FlowSchemaData {
+    pub(crate) schemas: Json,
+    pub(crate) default_table_versions: Json,
+    pub(crate) deep_clone_references: Json,
+}
+
 fn object(entries: impl IntoIterator<Item = (String, Json)>) -> Json {
     Json::Obj(entries.into_iter().collect())
 }
 
-fn schema_payload(schema: &ViewSchema, game: &str) -> SchemaDbVersionsResult {
-    let versions = object(schema.table_names.iter().filter_map(|table| {
+fn renderer_versions(schema: &ViewSchema) -> Json {
+    object(schema.table_names.iter().filter_map(|table| {
         schema.tables.get(table).map(|items| {
             let json = items
                 .iter()
@@ -62,26 +68,11 @@ fn schema_payload(schema: &ViewSchema, game: &str) -> SchemaDbVersionsResult {
                 .collect();
             (table.clone(), Json::Arr(json))
         })
-    }));
+    }))
+}
+
+fn deep_clone_payload(schema: &ViewSchema, game: &str) -> DeepCloneReferences {
     let refs = schema.refs();
-    let that_reference = object(refs.that_reference().iter().map(|(table, fields)| {
-        (
-            table.to_string(),
-            object(
-                fields
-                    .iter()
-                    .map(|(field, (referenced_table, referenced_field))| {
-                        (
-                            field.to_string(),
-                            Json::Arr(vec![
-                                Json::from(referenced_table.clone()),
-                                Json::from(referenced_field.clone()),
-                            ]),
-                        )
-                    }),
-            ),
-        )
-    }));
     let referenced_columns = object(refs.references().iter().map(|(table, fields)| {
         (
             table.to_string(),
@@ -115,16 +106,130 @@ fn schema_payload(schema: &ViewSchema, game: &str) -> SchemaDbVersionsResult {
             .map(|(table, field)| ((*table).to_string(), Json::from((*field).to_string())))
             .filter(|_| game == "wh3"),
     );
-    SchemaDbVersionsResult {
-        versions,
-        that_reference,
-        references: referenced_columns.clone(),
-        deep_clone_references: DeepCloneReferences {
-            referenced_columns_by_table: referenced_columns,
-            reverse_references_by_table: reverse_references,
-            numeric_id_field_by_table: numeric_ids,
-        },
+    DeepCloneReferences {
+        referenced_columns_by_table: referenced_columns,
+        reverse_references_by_table: reverse_references,
+        numeric_id_field_by_table: numeric_ids,
     }
+}
+
+fn schema_payload(schema: &ViewSchema, game: &str) -> SchemaDbVersionsResult {
+    let refs = schema.refs();
+    let that_reference = object(refs.that_reference().iter().map(|(table, fields)| {
+        (
+            table.to_string(),
+            object(
+                fields
+                    .iter()
+                    .map(|(field, (referenced_table, referenced_field))| {
+                        (
+                            field.to_string(),
+                            Json::Arr(vec![
+                                Json::from(referenced_table.clone()),
+                                Json::from(referenced_field.clone()),
+                            ]),
+                        )
+                    }),
+            ),
+        )
+    }));
+    let deep_clone_references = deep_clone_payload(schema, game);
+    SchemaDbVersionsResult {
+        versions: renderer_versions(schema),
+        that_reference,
+        references: deep_clone_references.referenced_columns_by_table.clone(),
+        deep_clone_references,
+    }
+}
+
+pub(crate) fn db_pack_path(data_folder: &str, game: &str) -> Option<String> {
+    if data_folder.is_empty() {
+        return None;
+    }
+    Some(
+        Path::new(data_folder)
+            .join(whmm_flows::nodes::sources::base_pack_name(game)?)
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// Builds the schema, default versions and Deep Clone payloads used by one Rust flow request. A missing path keeps the
+/// historical `null` values for requests that cannot have schema/default data.
+pub(crate) fn prepare_flow_schema_data(
+    game: &str,
+    schema_path: Option<&str>,
+    data_folder: &str,
+    user_data_path: Option<&str>,
+    include_default_versions: bool,
+    include_deep_clone_references: bool,
+    defaults_optional: bool,
+) -> Result<FlowSchemaData, CommandError> {
+    let Some(schema_path) = schema_path.filter(|path| !path.is_empty()) else {
+        return Ok(FlowSchemaData {
+            schemas: Json::Null,
+            default_table_versions: Json::Null,
+            deep_clone_references: Json::Null,
+        });
+    };
+    let schema = crate::packs::view_schema(schema_path)?;
+    let defaults: Result<Option<Json>, CommandError> = (|| {
+        if !include_default_versions {
+            return Ok(None);
+        }
+        let Some(pack_path) = db_pack_path(data_folder, game) else {
+            return Ok(None);
+        };
+        let args = DefaultTableVersionsArgs {
+            game: game.to_string(),
+            db_pack_path: Some(pack_path.clone()),
+            schema_path: schema_path.to_string(),
+            user_data_path: user_data_path.unwrap_or("").to_string(),
+        };
+        match user_data_path.filter(|path| !path.is_empty()) {
+            Some(_) => Ok(default_table_versions_inner(args)?.map(|record| record.versions)),
+            None => {
+                let pack_game = PackGame::from_id(game).ok_or_else(|| {
+                    CommandError::invalid_args(format!("Unsupported game {game}"))
+                })?;
+                Ok(Some(build_default_versions(
+                    &pack_path, pack_game, &schema,
+                )?))
+            }
+        }
+    })();
+    let defaults = match defaults {
+        Ok(result) => result,
+        Err(error) if defaults_optional => {
+            log::warn!("Could not prepare launch-flow default table versions: {error}");
+            None
+        }
+        Err(error) => return Err(error),
+    };
+    let deep_clone_references = if include_deep_clone_references {
+        let references = deep_clone_payload(&schema, game);
+        let mut object = JsonObject::new();
+        object.insert(
+            "referencedColumnsByTable",
+            references.referenced_columns_by_table,
+        );
+        object.insert(
+            "reverseReferencesByTable",
+            references.reverse_references_by_table,
+        );
+        object.insert(
+            "numericIdFieldByTable",
+            references.numeric_id_field_by_table,
+        );
+        Json::Obj(object)
+    } else {
+        Json::Null
+    };
+    Ok(FlowSchemaData {
+        schemas: renderer_versions(&schema),
+        default_table_versions: defaults.unwrap_or(Json::Null),
+        deep_clone_references,
+    })
 }
 
 /// Full, ordered schema versions and the reference payloads used by the renderer and Deep Clone.
@@ -294,7 +399,9 @@ fn default_table_versions_inner(
         .get_or_init(|| Mutex::new(()))
         .lock()
         .map_err(|_| CommandError::internal("Default versions cache lock poisoned"))?;
-    let (size, mtime) = db_pack_stamp(Path::new(&pack_path))?;
+    let Ok((size, mtime)) = db_pack_stamp(Path::new(&pack_path)) else {
+        return Ok(None);
+    };
     let mut store = load_store(&store_path);
     if let Some(record) = store
         .as_obj()
@@ -430,6 +537,98 @@ mod tests {
             build_default_versions(pack.to_str().unwrap(), PackGame::Wh3, &schema).unwrap();
         let expected = serde_json::from_str::<Json>(r#"{"header_only_tables":0,"repeated_tables":7,"unversioned_tables":0,"versioned_tables":4}"#).unwrap();
         assert_eq!(actual, expected);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn flow_schema_materialization_matches_ts_schema_defaults_and_reference_fixtures() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../");
+        let dir = temp_dir("flow-materialization");
+        let data = dir.join("data");
+        let user_data = dir.join("userData");
+        std::fs::create_dir_all(&data).unwrap();
+        let pack_path = data.join("db.pack");
+        let metadata = PackWriteMetadata {
+            game: PackGame::Wh3,
+            byte_mask: 3,
+            ref_file_count: 0,
+            header_buffer: [0xff, 0xff, 0xff, 0x7f],
+            dependencies: vec![],
+            dependency_bytes: None,
+            trailing_bytes: None,
+            pack_type: None,
+        };
+        write_raw_pack(
+            pack_path.to_str().unwrap(),
+            &[PackWriteEntry::buffer(
+                "db\\main_units_tables\\data__",
+                db_payload(Some(2)),
+                false,
+            )],
+            &metadata,
+        )
+        .unwrap();
+        let schema_path = root.join("schema/schema_wh3.json.zst");
+        let data_path = data.to_string_lossy();
+        let user_data_path = user_data.to_string_lossy();
+        let materialized = prepare_flow_schema_data(
+            "wh3",
+            Some(schema_path.to_str().unwrap()),
+            &data_path,
+            Some(&user_data_path),
+            true,
+            true,
+            false,
+        )
+        .unwrap();
+
+        let renderer: Json = serde_json::from_slice(
+            &std::fs::read(root.join("test/fixtures/cacheParity/schema/renderer/golden.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let version_hash = renderer
+            .get("wh3")
+            .unwrap()
+            .get("versionMap")
+            .unwrap()
+            .get("sha256")
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert_eq!(
+            whmm_native_patches::hashing::sha256_hex(
+                materialized.schemas.to_json_string().as_bytes()
+            ),
+            version_hash
+        );
+        assert_eq!(
+            materialized.default_table_versions,
+            serde_json::from_str::<Json>(r#"{"main_units_tables":2}"#).unwrap()
+        );
+
+        let deep_clone: Json = serde_json::from_slice(
+            &std::fs::read(root.join("test/fixtures/cacheParity/schema/deep-clone/golden.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            materialized.deep_clone_references,
+            *deep_clone.get("request").unwrap(),
+            "flow materialization must preserve the complete Deep Clone request"
+        );
+        let lazy = prepare_flow_schema_data(
+            "wh3",
+            Some(schema_path.to_str().unwrap()),
+            &data_path,
+            Some(&user_data_path),
+            false,
+            false,
+            false,
+        )
+        .unwrap();
+        assert_eq!(lazy.default_table_versions, Json::Null);
+        assert_eq!(lazy.deep_clone_references, Json::Null);
         let _ = std::fs::remove_dir_all(dir);
     }
 

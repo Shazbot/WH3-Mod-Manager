@@ -226,7 +226,7 @@ import { setOpenModInViewer, windows } from "./mainWindows";
 import {
   appendCollisions,
   appendPacksData,
-  getDefaultTableVersions,
+  getDefaultTableVersions as getDefaultTableVersionsTs,
   packReads,
   readModsByPath,
   readPackRegistered,
@@ -270,6 +270,7 @@ import {
   getSchemaForGame,
   initializeAllSchemaForGame,
 } from "./schema";
+import { schemaNative } from "./utility/schemaNative";
 import { normalizeSkillIconPath } from "./skills";
 import { loadIconsFromPacks } from "./skillsData/cache";
 import {
@@ -612,6 +613,25 @@ type UnitViewerSession = {
 };
 const unitViewerSessions = new Map<string, UnitViewerSession>();
 const UNIT_VIEWER_ASSET_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+
+const getDefaultTableVersionsForGame = async (game: SupportedGames = appData.currentGame) => {
+  const commands = schemaNative.commands();
+  const versions = commands
+    ? ((await schemaNative.defaultTableVersions(game, commands))?.versions as Record<string, number> | undefined)
+    : await getDefaultTableVersionsTs();
+  if (appData.currentGame !== game) throw new Error("The game changed while reading default table versions.");
+  return versions;
+};
+
+const getSchemaPayloadForGame = async (game: SupportedGames) => {
+  const commands = schemaNative.commands();
+  if (commands) return commands.schemaDbVersions({ game, schemaPath: getSchemaFilePath(game) });
+  return {
+    versions: DBNameToDBVersions[game],
+    thatReference: gameToDBFieldsThatReference[game],
+    references: gameToReferences[game],
+  };
+};
 /** The Buildings model in the backend: what main needs to ask it again and to serve its icons (S3d-2). */
 type BuildingsHandle = {
   key: string;
@@ -2480,7 +2500,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    * carries, fall back to the newest the schema knows.
    */
   const getBuildingsTableSchemas = async (): Promise<Record<string, DBVersion>> => {
-    const defaultTableVersions = await getDefaultTableVersions();
+    const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
     const schemas: Record<string, DBVersion> = {};
     for (const tableName of BUILDINGS_TABLES) {
       const versions = DBNameToDBVersions[appData.currentGame][tableName];
@@ -2655,7 +2675,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    * own table uses makes the pack unreadable.
    */
   const getAncillariesTableSchemas = async (): Promise<Record<string, DBVersion>> => {
-    const defaultTableVersions = await getDefaultTableVersions();
+    const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
     const schemas: Record<string, DBVersion> = {};
     for (const tableName of ANCILLARIES_TABLE_NAMES) {
       const versions = DBNameToDBVersions[appData.currentGame][tableName];
@@ -5235,7 +5255,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const rootTableName = request.rootTableName || "main_units_tables";
         const schema = selectOnnxSchemaVersions(
           await getSchemaForGame(appData.currentGame),
-          await getDefaultTableVersions(),
+          await getDefaultTableVersionsForGame(appData.currentGame),
         );
         const index = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
         const entryByPath = new Map(
@@ -6970,7 +6990,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         return Buffer.concat(parts);
       };
-      const defaultTableVersions = await getDefaultTableVersions();
+      const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
       const getPreferredSchema = (tableName: string) => {
         const versions = DBNameToDBVersions[appData.currentGame][tableName];
         if (!versions || versions.length === 0) throw new Error(`No schema found for ${tableName}`);
@@ -7229,7 +7249,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         return Buffer.concat(parts);
       };
-      const defaultTableVersions = await getDefaultTableVersions();
+      const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
       const getPreferredSchema = (tableName: string) => {
         const versions = DBNameToDBVersions[appData.currentGame][tableName];
         if (!versions || versions.length === 0) throw new Error(`No schema found for ${tableName}`);
@@ -7580,7 +7600,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         return Buffer.concat(parts);
       };
-      const defaultTableVersions = await getDefaultTableVersions();
+      const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
       const getPreferredSchema = (tableNameToResolve: string) => {
         const versions = DBNameToDBVersions[appData.currentGame][tableNameToResolve];
         if (!versions || versions.length === 0) throw new Error(`No schema found for ${tableNameToResolve}`);
@@ -8175,7 +8195,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         return Buffer.concat(parts);
       };
-      const defaultTableVersions = await getDefaultTableVersions();
+      const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
       const getPreferredSchema = (tableNameToResolve: string) => {
         const versions = DBNameToDBVersions[appData.currentGame][tableNameToResolve];
         if (!versions || versions.length === 0) throw new Error(`No schema found for ${tableNameToResolve}`);
@@ -9332,8 +9352,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("viewerIsReady", async () => {
     console.log("VIEWER IS NOW READY");
     appData.isViewerReady = true;
-    await initializeAllSchemaForGame(appData.currentGame);
-    console.log("viewerIsReady appData.currentGame", appData.currentGame);
+    const schemaGame = appData.currentGame;
+    await initializeAllSchemaForGame(schemaGame);
+    const schemaPayload = await getSchemaPayloadForGame(schemaGame);
+    if (appData.currentGame !== schemaGame) return;
+    console.log("viewerIsReady appData.currentGame", schemaGame);
     if (isDev) {
       setTimeout(() => {
         windows.viewerWindow?.webContents.openDevTools({ mode: "right" });
@@ -9341,9 +9364,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     windows.viewerWindow?.webContents.send(
       "setDBNameToDBVersions",
-      DBNameToDBVersions[appData.currentGame],
-      gameToDBFieldsThatReference[appData.currentGame],
-      gameToReferences[appData.currentGame],
+      schemaPayload.versions,
+      schemaPayload.thatReference,
+      schemaPayload.references,
     );
     windows.viewerWindow?.webContents.send("setStartArgs", appData.startArgs);
     windows.viewerWindow?.webContents.send("setCurrentLanguage", appData.currentLanguage);
@@ -10305,10 +10328,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       buildDBIndirectReferences(packPath, selectedNode, existingRefs),
   );
   ipcMain.handle("getDBNameToDBVersions", async (event) => {
-    return DBNameToDBVersions[appData.currentGame];
+    const game = appData.currentGame;
+    return schemaNative.commands() ? (await getSchemaPayloadForGame(game)).versions : DBNameToDBVersions[game];
   });
   ipcMain.handle("getDefaultTableVersions", async (event) => {
-    return await getDefaultTableVersions();
+    return await getDefaultTableVersionsForGame(appData.currentGame);
   });
   /** The current game's data folder, so windows other than the main one can offer it as a default. */
   ipcMain.handle("getDataFolder", async (event) => {

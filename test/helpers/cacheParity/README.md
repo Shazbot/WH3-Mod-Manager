@@ -30,7 +30,7 @@ Step 2 schema and version coverage:
 
 - `test/schemaParity.node.test.ts` hashes the complete ordered renderer schema version maps for WH3 and WH2, samples
   table fields after the `_tables` reference rewrite, records the three IPC push maps, and snapshots the complete
-  `flowsNative.deepCloneReferences()` request object in TypeScript key order. The Rust `RefGraph` is crate-private and
+  test-only `tsDeepCloneReferences()` request object in TypeScript key order. The Rust `RefGraph` is crate-private and
   does not expose that request shape; this test records that parity gap instead of claiming a Rust comparison.
 - `test/defaultTableVersionsPackParity.node.test.ts` builds an actual synthetic binary `db.pack` and drives
   `getDefaultTableVersions()` through `readPack`, covering versioned/unversioned headers, the missing-schema rule,
