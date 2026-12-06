@@ -19,12 +19,6 @@ import {
   type VanillaPackFilesCacheRecord,
 } from "./vanillaPackFilesCacheFormat";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
-import {
-  flushModPackFileNamesCache,
-  getModPackFileNamesCacheEntry,
-  releaseModPackFileNamesCache,
-  rememberModPackFileNamesCacheEntry,
-} from "./modPackFileNamesCache";
 
 export type {
   CachedVanillaPackIndex,
@@ -264,7 +258,6 @@ const queueCacheWrite = (): void => {
 
 /** Flushes pending cache updates. Most pack reads use the debounced write path. */
 export const saveVanillaPackFilesCache = async (): Promise<void> => {
-  await flushModPackFileNamesCache();
   // If a vanilla index update is still hydrating the cache, let it apply before
   // the write is queued. With only lazy reads, this remains a no-op.
   if (cacheLoadPromise) await cacheLoadPromise;
@@ -278,7 +271,6 @@ export const saveVanillaPackFilesCache = async (): Promise<void> => {
 
 /** Drop clean cache-owned references without invalidating readers or forcing a disk write. */
 export const releasePackFileCachesAfterLaunch = (): void => {
-  releaseModPackFileNamesCache();
   if (dirtyRevision || pendingHydratedUpdates || cacheLoadPromise || cacheIndexLoadPromise) return;
   vanillaPackFilesCache = null;
   vanillaPackFilesCacheIndex = undefined;
@@ -423,30 +415,6 @@ export const hasCurrentVanillaPackIndex = async (packPath: string): Promise<bool
   return !!entry && entry.size === stat.size && entry.lastChangedLocal === stat.mtimeMs && entry.hasExpandedIndex;
 };
 
-/** Returns a current names-only entry for callers that also inspect non-vanilla packs. */
-export const getCurrentPackFilesCacheEntry = async (
-  packPath: string,
-): Promise<VanillaPackFilesCacheEntry | undefined> => {
-  let stat: fs.Stats;
-  try {
-    stat = await fs.promises.stat(packPath);
-  } catch {
-    return undefined;
-  }
-
-  if (!isCurrentGameVanillaPackPath(packPath)) {
-    const userDataPath = getUserDataPath();
-    if (!userDataPath) return undefined;
-    const packedFileNames = await getModPackFileNamesCacheEntry(userDataPath, packPath, stat.size, stat.mtimeMs);
-    return packedFileNames ? { size: stat.size, lastChangedLocal: stat.mtimeMs, packedFileNames } : undefined;
-  }
-
-  const entry = await getCacheEntryForPack(packPath);
-  if (!entry || entry.size !== stat.size || entry.lastChangedLocal !== stat.mtimeMs || !isCacheEntry(entry))
-    return undefined;
-  return entry;
-};
-
 export const getCurrentVanillaPackIndex = async (packPath: string): Promise<CachedVanillaPackIndex | undefined> => {
   const entry = await getCurrentVanillaPackFilesCacheEntry(packPath);
   return getCachedVanillaPackIndexFromEntry(entry);
@@ -510,20 +478,3 @@ export const rememberVanillaPackIndex = (
       pendingHydratedUpdates--;
     });
 };
-
-/** Remembers non-vanilla names separately so mod lookups never hydrate the vanilla cache. */
-export const rememberPackFileNames = (
-  packPath: string,
-  size: number,
-  lastChangedLocal: number,
-  packedFileNames: readonly string[],
-): void => {
-  if (isCurrentGameVanillaPackPath(packPath)) return;
-  const userDataPath = getUserDataPath();
-  if (!userDataPath) return;
-  rememberModPackFileNamesCacheEntry(userDataPath, packPath, size, lastChangedLocal, packedFileNames);
-};
-
-/** Returns names from the expanded cache for callers that only need a list. */
-export const getPackedFileNamesFromCacheEntry = (entry: VanillaPackFilesCacheEntry | undefined): string[] =>
-  entry?.packedFiles?.map((packedFile) => packedFile.name) ?? entry?.packedFileNames ?? [];
