@@ -6,7 +6,7 @@ pub mod cache;
 pub mod dds;
 pub mod geometry;
 pub mod loader;
-pub mod sha256;
+pub use whmm_core::sha256;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_world;

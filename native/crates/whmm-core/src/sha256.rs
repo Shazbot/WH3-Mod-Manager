@@ -1,5 +1,5 @@
-//! SHA-256 (FIPS 180-4) for the content-addressed map image files (`esf-map-images/<sha256>.png`). Written out here
-//! because the app already names the files this way and no hash crate is a dependency of this workspace.
+//! SHA-256 (FIPS 180-4), written out here because no hash crate is a dependency of this workspace. Used for the
+//! content-addressed map image files (`esf-map-images/<sha256>.png`) and the vanilla loc cache stamp (`contentSha256`).
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,

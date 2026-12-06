@@ -13,6 +13,7 @@ pub mod pack;
 pub mod pack_write;
 pub mod search_text;
 pub mod sha1;
+pub mod sha256;
 pub mod vanilla_db_cache;
 pub mod vanilla_loc_cache;
 pub mod vanilla_pack_files_cache;

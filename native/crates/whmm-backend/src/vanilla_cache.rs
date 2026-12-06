@@ -874,9 +874,9 @@ struct Flight {
 }
 
 #[derive(Default)]
-struct WdbcState {
+pub(crate) struct WdbcState {
     /// Highest generation seen per userData root (`buildGeneration`: older work is superseded).
-    latest: HashMap<String, u64>,
+    pub(crate) latest: HashMap<String, u64>,
     /// `readerByGame`: the confirmed pair per `userData\ngame`, valid until the generation moves.
     confirmed: HashMap<String, Confirmed>,
     /// `rebuildPolicy`: identity keys given up on for the session, and the failures counted per key.
@@ -888,12 +888,12 @@ struct WdbcState {
 
 /// `MAX_RETRIES_AFTER_FAILURE`: one retry after a recoverable failure.
 const MAX_RETRIES_AFTER_FAILURE: u32 = 1;
-const CANCEL_POLL: std::time::Duration = std::time::Duration::from_millis(100);
+pub(crate) const CANCEL_POLL: std::time::Duration = std::time::Duration::from_millis(100);
 
 static WDBC_STATE: OnceLock<Mutex<WdbcState>> = OnceLock::new();
 static NEXT_BUILD_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-fn wdbc_state() -> std::sync::MutexGuard<'static, WdbcState> {
+pub(crate) fn wdbc_state() -> std::sync::MutexGuard<'static, WdbcState> {
     WDBC_STATE.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -908,7 +908,7 @@ pub(crate) fn wdbc_register_generation(user_data: &str, generation: u64) {
     *latest = (*latest).max(generation);
 }
 
-fn wdbc_generation_current(user_data: &str, generation: u64) -> bool {
+pub(crate) fn wdbc_generation_current(user_data: &str, generation: u64) -> bool {
     wdbc_state().latest.get(user_data).is_none_or(|latest| *latest <= generation)
 }
 
@@ -1184,7 +1184,7 @@ fn build_db_cache_file(
 
 /// A `SafeFs` whose rename is one guarded step: the registry handle of the cache path is closed, the build must still
 /// be current (checked under the state lock, so a newer generation cannot slip in), then the temp file is renamed.
-struct GuardedRename<F: FnMut(&Path, &Path) -> std::io::Result<()>>(F);
+pub(crate) struct GuardedRename<F: FnMut(&Path, &Path) -> std::io::Result<()>>(pub(crate) F);
 
 impl<F: FnMut(&Path, &Path) -> std::io::Result<()>> SafeFs for GuardedRename<F> {
     fn create_temp(&mut self, target: &Path) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {

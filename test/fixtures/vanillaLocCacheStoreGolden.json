@@ -1,0 +1,157 @@
+{
+  "packNames": [
+    {
+      "language": null,
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    },
+    {
+      "language": "",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    },
+    {
+      "language": "en",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    },
+    {
+      "language": "de",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_ge.pack"
+      ]
+    },
+    {
+      "language": "es",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_sp.pack"
+      ]
+    },
+    {
+      "language": "ko",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_kr.pack"
+      ]
+    },
+    {
+      "language": "pt",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_br.pack"
+      ]
+    },
+    {
+      "language": "ja",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_ja.pack",
+        "local_jp.pack"
+      ]
+    },
+    {
+      "language": "fr",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_fr.pack"
+      ]
+    },
+    {
+      "language": "ru",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack",
+        "local_ru.pack",
+        "local_ru2.pack"
+      ]
+    },
+    {
+      "language": "pl",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    },
+    {
+      "language": "zh",
+      "useEnglish": false,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    },
+    {
+      "language": "de",
+      "useEnglish": true,
+      "names": [
+        "local_en.pack",
+        "local_en_b.pack"
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "packPaths": [
+        "C:\\game\\data\\local_en.pack"
+      ],
+      "key": "42839baf37b3ff452ed3c4b2051cfb156be61ee4",
+      "fileName": "vanilla-loc-cache-wh3-42839baf37b3ff45.bin"
+    },
+    {
+      "packPaths": [
+        "C:\\game\\data\\local_en.pack",
+        "C:\\game\\data\\local_ge.pack"
+      ],
+      "key": "0d422d4bcecfae37718d369af126c60187df462c",
+      "fileName": "vanilla-loc-cache-wh3-0d422d4bcecfae37.bin"
+    },
+    {
+      "packPaths": [
+        "C:\\game\\data\\local_ge.pack",
+        "C:\\game\\data\\local_en.pack"
+      ],
+      "key": "8ec13c18fb07ad326965b64d477d309ba49cbbcf",
+      "fileName": "vanilla-loc-cache-wh3-8ec13c18fb07ad32.bin"
+    },
+    {
+      "packPaths": [
+        "c:/other/../x/local_de.pack",
+        "D:\\Mods\\..\\Data\\local_en.pack"
+      ],
+      "key": "902252413c039613e758f9d3046a8287c4d61253",
+      "fileName": "vanilla-loc-cache-wh3-902252413c039613.bin"
+    },
+    {
+      "packPaths": [],
+      "key": "8a5790001a0530f4971222acef027c027319d9e9",
+      "fileName": "vanilla-loc-cache-wh3-8a5790001a0530f4.bin"
+    }
+  ],
+  "missingIdentity": "b9018457cf9c799448e9a7d5be3edd2939b9b60e",
+  "stamp": "{\"identity\":\"0123456789abcdef0123456789abcdef01234567\",\"contentSha256\":\"abababababababababababababababababababababababababababababababab\",\"sourceFormat\":\"packCore-exact-loc\",\"decoderRevision\":\"packCore-loc-v2\",\"orderFingerprint\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"}"
+}

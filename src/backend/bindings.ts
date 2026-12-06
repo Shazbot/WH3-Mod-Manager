@@ -1608,6 +1608,8 @@ export type ListResult = {
 	names: string[],
 };
 
+export type LocFileOrder = "gui" | "packIndex";
+
 export type LocResult = {
 	packPath: string,
 	packLabel: string,
@@ -3541,6 +3543,40 @@ export type VanillaDbCacheTypedRows = {
 	rows: { [key in string]: TypedValue }[],
 };
 
+export type VanillaLocCacheEnsureArgs = {
+	game: string,
+	dataFolder: string,
+	/**  The game's vanilla pack names (`allVanillaPackNames`); the localisation packs are chosen from them. */
+	packNames: string[],
+	/**  The app's language code; absent or empty means English. */
+	language?: string | null,
+	/**  Read the English strings whatever the language is (`isUsingEnglishLocalizations`). */
+	useEnglishLocalizations?: boolean | null,
+	/**  Explicit pack paths in load order, instead of choosing from `packNames` (the path-taking callers). */
+	packPaths?: string[] | null,
+	order: LocFileOrder,
+	userDataPath: string,
+	/**  The captured app request generation (`buildGeneration`): a newer call supersedes older ones per userData root. */
+	generation: number | null,
+};
+
+export type VanillaLocCacheEnsureResult = {
+	status: VanillaLocCacheEnsureStatus,
+	path?: string | null,
+	/**  `getVanillaLocCacheIdentity` of the pack set. */
+	identity?: string | null,
+	orderFingerprint?: string | null,
+	detail?: string | null,
+};
+
+export type VanillaLocCacheEnsureStatus =
+/**  An existing current file (or the one confirmed earlier for this identity). */
+"opened" | "built" |
+/**  No data folder to take the localisation packs from. */
+"unavailable" |
+/**  A failed build or a rejected file blocked this identity for the session. */
+"abandoned" | "cancelled" | "failed";
+
 export type VanillaLocCacheEntries = {
 	count: number,
 	entries: VanillaLocCacheEntry[],
@@ -4054,6 +4090,7 @@ export const COMMAND_NAMES = [
   "vanilla_db_cache_table_meta",
   "vanilla_db_cache_table_paths",
   "vanilla_db_cache_typed_rows",
+  "vanilla_loc_cache_ensure",
   "vanilla_loc_cache_entries",
   "vanilla_loc_cache_get",
   "vanilla_loc_cache_open",
@@ -4185,6 +4222,7 @@ export interface Commands {
   vanillaDbCacheTableMeta(args: VanillaDbCacheTableArgs, requestId?: string): Promise<VanillaDbCacheTableInfo | null>;
   vanillaDbCacheTablePaths(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaDbCacheTablePaths>;
   vanillaDbCacheTypedRows(args: VanillaDbCacheTableArgs, requestId?: string): Promise<VanillaDbCacheTypedRows | null>;
+  vanillaLocCacheEnsure(args: VanillaLocCacheEnsureArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
   vanillaLocCacheEntries(args: VanillaLocCacheEntriesArgs, requestId?: string): Promise<VanillaLocCacheEntries>;
   vanillaLocCacheGet(args: VanillaLocCacheGetArgs, requestId?: string): Promise<VanillaLocCacheValues>;
   vanillaLocCacheOpen(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaLocCacheOpenResult>;
@@ -4412,6 +4450,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_db_cache_table_paths", JSON.stringify(args), requestId)) as VanillaDbCacheTablePaths,
   vanillaDbCacheTypedRows: async (args, requestId) =>
     JSON.parse(await transport("vanilla_db_cache_typed_rows", JSON.stringify(args), requestId)) as VanillaDbCacheTypedRows | null,
+  vanillaLocCacheEnsure: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
   vanillaLocCacheEntries: async (args, requestId) =>
     JSON.parse(await transport("vanilla_loc_cache_entries", JSON.stringify(args), requestId)) as VanillaLocCacheEntries,
   vanillaLocCacheGet: async (args, requestId) =>

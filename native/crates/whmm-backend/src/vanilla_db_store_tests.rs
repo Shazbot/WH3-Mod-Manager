@@ -36,7 +36,7 @@ fn db_table(rows: &[(&str, i32)]) -> Vec<u8> {
     out
 }
 
-fn pack_bytes(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn pack_bytes(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut index = Vec::new();
     for (name, payload) in entries {
         index.extend_from_slice(&(payload.len() as i32).to_le_bytes());

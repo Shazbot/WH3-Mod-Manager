@@ -37,6 +37,7 @@ mod tech;
 mod unit_viewer;
 mod visuals;
 mod vanilla_cache;
+mod vanilla_loc_store;
 mod vanilla_pack_cache;
 
 pub use backend::{Backend, CancelToken, CommandContext};
@@ -53,6 +54,8 @@ mod index_test_support;
 mod index_tests;
 #[cfg(test)]
 mod vanilla_db_store_tests;
+#[cfg(test)]
+mod vanilla_loc_store_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
