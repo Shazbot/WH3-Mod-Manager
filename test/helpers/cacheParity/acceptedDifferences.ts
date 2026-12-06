@@ -25,14 +25,6 @@ export const acceptedDifferences: AcceptedDifference[] = [
     treatment: "Compare decoded records, full stamps and normalized raw hashes; do not compare gzip output bytes.",
   },
   {
-    id: "D-VANILLA-PATHS-MEMO",
-    description:
-      "The TypeScript vanilla-pack path memo reuses paths when the pack-name set changes without changing its count.",
-    fixtures: ["wvpi/path-memo"],
-    comparison: "expect-different",
-    treatment: "Keep the stale TypeScript path list as its golden; the Rust store is expected to return the new names.",
-  },
-  {
     id: "D-DEFAULT-VERSIONS-RACE",
     description:
       "A TypeScript request before schema initialization caches a zero-version map; initializing schema afterward does not refresh the in-memory result.",

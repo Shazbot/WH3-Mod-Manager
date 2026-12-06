@@ -1,5 +1,6 @@
 {
   "firstPackNames": ["a.pack", "b.pack"],
   "secondPackNames": ["a.pack", "c.pack"],
+  "reorderedPackNames": ["b.pack", "a.pack"],
   "expectedRustPackNames": ["a.pack", "c.pack"]
 }

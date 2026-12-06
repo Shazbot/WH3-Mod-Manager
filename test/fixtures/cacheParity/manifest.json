@@ -48,8 +48,8 @@
     "wvfc/records/input.json": "205ff2b3fb9ade8dff4e4d9e0850002ea43c90ef3b870a7fd587e67a11f92d63",
     "wvfc/writer-merge/golden.json": "9c8040be604cbbdabf0ee6457bf315c90ed1ce151d855373927c7800e3d276df",
     "wvfc/writer-merge/input.json": "e38556ba6c761184ca9390ae1ed6296d3cb3c2876b45505d643c654941a8e7fb",
-    "wvpi/path-memo/golden.json": "d158c54fa0383d51e83ecbb442981075922e98e97ed8c9a50714826284636355",
-    "wvpi/path-memo/input.json": "19c36cc3f0b78632ebf3af18c936df9de4e063be1873ad91c2a2d50d4662b3e3",
+    "wvpi/path-memo/golden.json": "b4c569b143bc93baf5683937f86f289b9589b66fbe6f5e31f5deea568a4b895e",
+    "wvpi/path-memo/input.json": "0a105fa49dd8068fcb1dff5a5cbeeb11ab51cee874a23fdee78bc99c31f476b8",
     "wvpi/store-build/golden.json": "eb7f314483a4ef8870fb6194c705bc430e76f24be90117acfe2dd02950be9cb7",
     "wvpi/store-build/input.json": "eb5b320000b2e75f60a52b1d055a08aba9456e40f227b8e78bba8130e0fbb11f"
   }

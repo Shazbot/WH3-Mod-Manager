@@ -32,8 +32,7 @@ export const getVanillaPackPathsFor = (
 ): string[] => {
   if (!dataFolder) return [];
 
-  const count = Array.isArray(packNames) ? new Set(packNames).size : (packNames as ReadonlySet<string>).size;
-  const key = `${game}|${dataFolder}|${count}`;
+  const key = JSON.stringify([game, dataFolder, [...packNames]]);
   if (key === cachedKey) return cachedPaths;
 
   cachedPaths = computeVanillaPackPaths(dataFolder, packNames);

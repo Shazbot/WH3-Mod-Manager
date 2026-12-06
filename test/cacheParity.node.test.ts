@@ -71,7 +71,6 @@ describe("S9 cache reader parity fixtures", () => {
     expect(acceptedDifferences.map(({ id }) => id)).toEqual(
       expect.arrayContaining([
         "D-CACHE-BYTES",
-        "D-VANILLA-PATHS-MEMO",
         "D-DEFAULT-VERSIONS-RACE",
         "D-COMPAT-STAT",
         "D-CUSTOMIZABLE-CACHE",
@@ -83,7 +82,6 @@ describe("S9 cache reader parity fixtures", () => {
         "wlcc/ordered-overrides",
         "wvpi/store-build",
         "wvfc/records",
-        "wvpi/path-memo",
         "default-versions/race",
         "headers/cache-startup",
         "customizable/tables-list-change",
@@ -524,9 +522,13 @@ describe("S9 cache reader parity fixtures", () => {
     expect(await dumpRustLoc(file, { getKeys: Object.keys(ts.gets ?? {}) })).toEqual(ts);
   });
 
-  it("records the accepted TS stale-path behavior when vanilla names change at the same count", async () => {
+  it("refreshes vanilla paths when ordered manifest names change at the same count", async () => {
     const root = await makeTemp();
-    for (const name of new Set([...pathMemoInput.firstPackNames, ...pathMemoInput.secondPackNames])) {
+    for (const name of new Set([
+      ...pathMemoInput.firstPackNames,
+      ...pathMemoInput.secondPackNames,
+      ...pathMemoInput.reorderedPackNames,
+    ])) {
       await fs.writeFile(path.join(root, name), Buffer.alloc(0));
     }
     const { getVanillaPackPathsFor } = await import("../src/utility/vanillaPackPaths");
@@ -534,10 +536,29 @@ describe("S9 cache reader parity fixtures", () => {
     const second = getVanillaPackPathsFor("wh3", root, pathMemoInput.secondPackNames).map((file) =>
       path.basename(file),
     );
+    expect(first).toEqual(pathMemoInput.firstPackNames);
+    expect(second).toEqual(pathMemoInput.expectedRustPackNames);
+    const reordered = getVanillaPackPathsFor("wh3", root, pathMemoInput.reorderedPackNames).map((file) =>
+      path.basename(file),
+    );
+    expect(reordered).toEqual(pathMemoInput.reorderedPackNames);
+
+    await fs.rm(path.join(root, "b.pack"));
+    const otherGame = getVanillaPackPathsFor("wh2", root, pathMemoInput.firstPackNames).map((file) => path.basename(file));
+    expect(otherGame).toEqual(["a.pack"]);
+
+    const otherRoot = path.join(root, "other");
+    await fs.mkdir(otherRoot);
+    await fs.writeFile(path.join(otherRoot, "a.pack"), Buffer.alloc(0));
+    const otherPath = getVanillaPackPathsFor("wh3", otherRoot, pathMemoInput.firstPackNames);
+    expect(otherPath).toEqual([path.join(otherRoot, "a.pack")]);
+
     assertOrRegenerateGolden(path.join(process.cwd(), "test/fixtures/cacheParity/wvpi/path-memo/golden.json"), {
       tsFirstPackNames: first,
       tsSecondPackNames: second,
-      rustPackNames: pathMemoInput.expectedRustPackNames,
+      tsReorderedPackNames: reordered,
+      tsOtherGamePackNames: otherGame,
+      tsOtherPathPackNames: otherPath.map((file) => path.basename(file)),
     });
   });
 });
