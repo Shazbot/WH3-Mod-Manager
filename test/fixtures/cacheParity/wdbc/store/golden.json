@@ -1,0 +1,34 @@
+{
+  "identityFields": [
+    "game",
+    "dbPackPath",
+    "dbPackSize",
+    "dbPackMtimeMs",
+    "dbPackMtimeNs",
+    "dbPackCtimeNs",
+    "dbPackDev",
+    "dbPackIno",
+    "schemaHash",
+    "sourceFormat",
+    "decoderRevision"
+  ],
+  "tablePath": "db\\names_groups_tables\\data__",
+  "table": {
+    "rowCount": 1,
+    "schemaVersion": 1,
+    "packedFileVersion": 1,
+    "guid": null,
+    "columns": [
+      {
+        "name": "key",
+        "fieldType": "I32",
+        "isKey": true
+      }
+    ]
+  },
+  "rows": [
+    {
+      "key": 42
+    }
+  ]
+}

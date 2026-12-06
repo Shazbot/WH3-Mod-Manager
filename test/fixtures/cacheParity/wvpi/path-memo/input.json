@@ -1,0 +1,5 @@
+{
+  "firstPackNames": ["a.pack", "b.pack"],
+  "secondPackNames": ["a.pack", "c.pack"],
+  "expectedRustPackNames": ["a.pack", "c.pack"]
+}

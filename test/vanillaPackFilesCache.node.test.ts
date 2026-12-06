@@ -12,6 +12,8 @@ import {
   indexVanillaPackFilesCache,
   type VanillaPackFilesCache,
 } from "../src/vanillaPackFilesCacheFormat";
+import { assertOrRegenerateGolden, verifyFixtureManifest } from "./helpers/cacheParity/manifest";
+import writerInput from "./fixtures/cacheParity/wvfc/writer-merge/input.json";
 
 const electronState = vi.hoisted(() => ({
   userDataPath: "",
@@ -382,23 +384,34 @@ describe("vanilla pack files cache", () => {
   });
 
   it("keeps legacy mod rows when a vanilla mutation rewrites the shared cache", async () => {
-    const existingPath = path.join(root, "vanilla.pack");
-    const newVanillaPath = path.join(root, "new-vanilla.pack");
-    const existingModPath = path.join(root, "existing-mod.pack");
+    verifyFixtureManifest(path.join(process.cwd(), "test/fixtures/cacheParity/manifest.json"));
+    const existingPath = path.join(root, writerInput.currentVanilla);
+    const newVanillaPath = path.join(root, writerInput.newVanilla);
+    const existingModPath = path.join(root, writerInput.legacyNamesOnly);
     const newModPath = path.join(root, "new-mod.pack");
+    const otherGamePath = path.join(root, ...writerInput.otherGameRecord);
+    await fs.promises.mkdir(path.dirname(otherGamePath), { recursive: true });
     await Promise.all(
-      [existingPath, newVanillaPath, existingModPath, newModPath].map((packPath) =>
+      [existingPath, newVanillaPath, existingModPath, newModPath, otherGamePath].map((packPath) =>
         writeFile(packPath, Buffer.from(path.basename(packPath))),
+      ),
+    );
+    const fixedTime = new Date(writerInput.mtimeSeconds * 1000);
+    await Promise.all(
+      [existingPath, newVanillaPath, existingModPath, newModPath, otherGamePath].map((packPath) =>
+        utimes(packPath, fixedTime, fixedTime),
       ),
     );
     const existingStats = await stat(existingPath);
     const newVanillaStats = await stat(newVanillaPath);
     const existingModStats = await stat(existingModPath);
     const newModStats = await stat(newModPath);
+    const otherGameStats = await stat(otherGamePath);
     await writeCache({
       version: 4,
       entries: {
         [existingPath]: expandedEntry(existingStats.size, existingStats.mtimeMs, "existing.anim"),
+        [otherGamePath]: expandedEntry(otherGameStats.size, otherGameStats.mtimeMs, "foreign.anim"),
         [existingModPath]: {
           size: existingModStats.size,
           lastChangedLocal: existingModStats.mtimeMs,
@@ -426,7 +439,7 @@ describe("vanilla pack files cache", () => {
       newVanillaPath,
       newVanillaStats.size,
       newVanillaStats.mtimeMs,
-      [{ name: "new.anim", file_size: 12, start_pos: 36, is_compressed: false }],
+      writerInput.newVanillaFiles,
       packHeader,
       [],
     );
@@ -435,9 +448,10 @@ describe("vanilla pack files cache", () => {
 
     const full = await cacheApi.loadVanillaPackFilesCache();
     expect(Object.keys(full.entries).sort()).toEqual(
-      [existingPath, existingModPath, newVanillaPath].map((value) => path.resolve(value)).sort(),
+      [existingPath, otherGamePath, existingModPath, newVanillaPath].map((value) => path.resolve(value)).sort(),
     );
     expect(full.entries[existingPath]).toMatchObject({ packedFiles: [{ name: "existing.anim" }] });
+    expect(full.entries[otherGamePath]).toMatchObject({ packedFiles: [{ name: "foreign.anim" }] });
     expect(full.entries[existingModPath]).toMatchObject({ packedFileNames: ["existing.bin"] });
     expect(full.entries[newVanillaPath]).toMatchObject({ packedFiles: [{ name: "new.anim" }] });
     expect(electronState.decompressCount).toBe(1);
@@ -445,6 +459,36 @@ describe("vanilla pack files cache", () => {
 
     const written = decodeVanillaPackFilesCache(await readFile(vanillaCachePath));
     expect(Object.keys(written?.entries ?? {}).sort()).toEqual(Object.keys(full.entries).sort());
+    const records = Object.entries(written?.entries ?? {})
+      .map(([packPath, entry]) => {
+        const relativePath = path.relative(root, packPath).replaceAll("\\", "/");
+        if (entry.packHeader && entry.packedFiles) {
+          return {
+            path: relativePath,
+            kind: "expanded",
+            size: entry.size,
+            lastChangedLocal: entry.lastChangedLocal,
+            dependencyPacks: entry.dependencyPacks,
+            packedFiles: entry.packedFiles.map((packedFile) => ({
+              name: packedFile.name,
+              file_size: packedFile.file_size,
+              start_pos: packedFile.start_pos,
+              is_compressed: packedFile.is_compressed,
+            })),
+          };
+        }
+        return {
+          path: relativePath,
+          kind: "namesOnly",
+          size: entry.size,
+          lastChangedLocal: entry.lastChangedLocal,
+          packedFileNames: entry.packedFileNames,
+        };
+      })
+      .sort((a, b) => a.path.localeCompare(b.path));
+    assertOrRegenerateGolden(path.join(process.cwd(), "test/fixtures/cacheParity/wvfc/writer-merge/golden.json"), {
+      records,
+    });
     expect(electronState.decompressCount).toBe(2); // The released mod sidecar was read from disk.
   });
 });

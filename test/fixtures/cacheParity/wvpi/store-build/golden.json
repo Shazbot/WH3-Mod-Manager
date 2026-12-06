@@ -1,0 +1,40 @@
+{
+  "identity": {
+    "game": "wh3",
+    "dataFolder": "<TMP>",
+    "manifestSize": 62,
+    "manifestMtimeMs": 1700000000000,
+    "packCount": 4
+  },
+  "packNames": [
+    "z-first.pack",
+    "a-later.pack",
+    "empty.pack"
+  ],
+  "entries": [
+    {
+      "filePath": "db\\alpha.bin",
+      "packId": 0,
+      "packName": "z-first.pack"
+    },
+    {
+      "filePath": "db\\shared.bin",
+      "packId": 1,
+      "packName": "a-later.pack"
+    },
+    {
+      "filePath": "db\\😀.bin",
+      "packId": 0,
+      "packName": "z-first.pack"
+    },
+    {
+      "filePath": "db\\￿.bin",
+      "packId": 1,
+      "packName": "a-later.pack"
+    }
+  ],
+  "checkpoints": [
+    0
+  ],
+  "normalizedRawSha256": "2a4329ce80d51732b0ed8a67041c947c3e0f9b058ab7bbd1b411d0d61524d9a8"
+}

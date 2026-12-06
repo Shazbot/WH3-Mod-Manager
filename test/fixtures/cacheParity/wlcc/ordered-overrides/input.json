@@ -1,0 +1,8 @@
+{
+  "entries": [
+    ["shared_key", "base", "base.pack", 0],
+    ["base_only", "base value", "base.pack", 1],
+    ["shared_key", "override", "later.pack", 2],
+    ["later_only", "later value", "later.pack", 3]
+  ]
+}

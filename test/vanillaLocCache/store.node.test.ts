@@ -3,6 +3,12 @@ import * as fs from "fs";
 import * as nodePath from "path";
 import * as os from "os";
 import * as crypto from "crypto";
+import { getNativeBinding } from "../../src/native/loader";
+import { dumpRustLoc, dumpTsLoc, commands } from "../helpers/vanillaCacheParity";
+import { buildVanillaLocCacheBytes, type VanillaLocCacheEntry } from "../helpers/tsVanillaCacheBuilders";
+import { getVanillaLocCacheFilePath } from "../../src/vanillaLocCache/identity";
+import { assertOrRegenerateGolden, verifyFixtureManifest } from "../helpers/cacheParity/manifest";
+import storeInput from "../fixtures/cacheParity/wlcc/store/input.json";
 
 import {
   closeVanillaLocCaches,
@@ -18,9 +24,8 @@ vi.mock("../../src/vanillaLocCache/nativeBuild", () => ({
     packSet: { readEntries: () => unknown },
     runtime: { isCancelled: () => boolean },
   ) => {
-    const entries = (await packSet.readEntries()) as Iterable<readonly [string, string]>;
+    const entries = (await packSet.readEntries()) as Iterable<VanillaLocCacheEntry>;
     if (runtime.isCancelled()) return undefined;
-    const { buildVanillaLocCacheBytes } = await import("../helpers/tsVanillaCacheBuilders");
     return buildVanillaLocCacheBytes(entries);
   },
 }));
@@ -37,6 +42,63 @@ const makeWorkspace = () => {
 afterEach(() => closeVanillaLocCaches());
 
 describe("vanilla loc cache store", () => {
+  it("writes a TS-built WLCC and identity sidecar to isolated userData with an ordered override", async () => {
+    verifyFixtureManifest(nodePath.join(process.cwd(), "test/fixtures/cacheParity/manifest.json"));
+    const { userDataPath, packPath: basePackPath } = makeWorkspace();
+    const laterPackPath = nodePath.join(userDataPath, "later.pack");
+    fs.writeFileSync(laterPackPath, "later localisation pack");
+    const mtime = new Date(1_700_000_000_000);
+    fs.utimesSync(basePackPath, mtime, mtime);
+    fs.utimesSync(laterPackPath, mtime, mtime);
+    const packPaths = [basePackPath, laterPackPath];
+    const entries = storeInput.entries as unknown as VanillaLocCacheEntry[];
+    const request = {
+      userDataPath,
+      game: storeInput.game,
+      packPaths,
+      packSet: fakePackSet(() => entries),
+      sourceFormat: storeInput.sourceFormat,
+      decoderRevision: storeInput.decoderRevision,
+      orderFingerprint: storeInput.orderFingerprint,
+    };
+
+    const reader = await openOrBuildVanillaLocCache(request);
+    expect(reader).toBeDefined();
+    expect(reader!.get("shared_key")).toBe("override");
+    const cachePath = getVanillaLocCacheFilePath(userDataPath, storeInput.game, packPaths);
+    const stampPath = `${cachePath}.id`;
+    const stamp = JSON.parse(fs.readFileSync(stampPath, "utf8")) as Record<string, unknown>;
+    const ts = dumpTsLoc(cachePath);
+    expect(ts.status).toBe("ready");
+    const entriesGolden = ts.entries?.map((entry) => [
+      entry.key,
+      entry.value,
+      entry.rank,
+      entry.sourceLabel,
+      entry.rowIndex,
+    ]);
+    assertOrRegenerateGolden(nodePath.join(process.cwd(), "test/fixtures/cacheParity/wlcc/store/golden.json"), {
+      entryCount: ts.count,
+      stampFields: Object.keys(stamp).sort(),
+      contentSha256: stamp.contentSha256,
+      entries: entriesGolden,
+    });
+    expect(stamp.identity).toBeTruthy();
+    expect(stamp.identity).toBe(getVanillaLocCacheIdentity(storeInput.game, packPaths));
+    expect(stamp.sourceFormat).toBe(storeInput.sourceFormat);
+    expect(stamp.decoderRevision).toBe(storeInput.decoderRevision);
+    expect(stamp.orderFingerprint).toBe(storeInput.orderFingerprint);
+
+    if (process.env.WHMM_NATIVE === "off") {
+      console.info("Skipping Rust WLCC reader because WHMM_NATIVE=off; TS store output and sidecar were checked.");
+      return;
+    }
+    expect(getNativeBinding()).toBeTruthy();
+    const status = await commands().nativeStatus({});
+    expect(status.commands).toContain("vanilla_loc_cache_open");
+    expect(await dumpRustLoc(cachePath, { getKeys: Object.keys(ts.gets ?? {}) })).toEqual(ts);
+  });
+
   it("builds once, then serves later sessions from the file without re-reading the packs", async () => {
     const { userDataPath, packPath } = makeWorkspace();
     const readEntries = vi.fn(() => [["land_units_onscreen_name_alpha", "Alpha"] as const]);

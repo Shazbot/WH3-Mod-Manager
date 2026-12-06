@@ -1,0 +1,34 @@
+{
+  "entryCount": 3,
+  "stampFields": [
+    "contentSha256",
+    "decoderRevision",
+    "identity",
+    "orderFingerprint",
+    "sourceFormat"
+  ],
+  "contentSha256": "2888e3668ca6764c1119393eff25f0b63e358a0c7bd645ddbb1423d89703f9c1",
+  "entries": [
+    [
+      "base_only",
+      "base value",
+      0,
+      "base.pack",
+      1
+    ],
+    [
+      "later_only",
+      "later value",
+      1,
+      "later.pack",
+      3
+    ],
+    [
+      "shared_key",
+      "override",
+      2,
+      "later.pack",
+      2
+    ]
+  ]
+}

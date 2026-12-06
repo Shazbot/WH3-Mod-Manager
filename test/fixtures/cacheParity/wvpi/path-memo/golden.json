@@ -1,0 +1,14 @@
+{
+  "tsFirstPackNames": [
+    "a.pack",
+    "b.pack"
+  ],
+  "tsSecondPackNames": [
+    "a.pack",
+    "b.pack"
+  ],
+  "rustPackNames": [
+    "a.pack",
+    "c.pack"
+  ]
+}

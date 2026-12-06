@@ -1,0 +1,28 @@
+{
+  "records": [
+    {
+      "relativePath": "expanded.pack",
+      "size": 4096,
+      "lastChangedLocal": 1700000000123.5,
+      "packedFiles": [
+        { "name": "db\\first_tables", "file_size": 73, "start_pos": 128, "is_compressed": true },
+        { "name": "text\\strings.loc", "file_size": 21, "start_pos": 201, "is_compressed": false }
+      ],
+      "packHeader": {
+        "header": "PFH5",
+        "byteMask": 65,
+        "refFileCount": 1,
+        "pack_file_index_size": 88,
+        "pack_file_count": 2,
+        "header_buffer": [1, 2, 3, 4]
+      },
+      "dependencyPacks": ["base.pack", "second.pack"]
+    },
+    {
+      "relativePath": "legacy.pack",
+      "size": 15,
+      "lastChangedLocal": 1700000001,
+      "packedFileNames": ["one.bin", "two.bin"]
+    }
+  ]
+}

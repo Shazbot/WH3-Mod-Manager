@@ -1,0 +1,9 @@
+{
+  "game": "wh3",
+  "dbName": "names_groups_tables",
+  "tablePath": "db\\names_groups_tables\\data__",
+  "schemaVersion": 1,
+  "fieldType": "I32",
+  "rowValue": 42,
+  "dbPackMtimeSeconds": 1700000000
+}

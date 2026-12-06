@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "files": {
+    "wvpi/store-build/input.json": "eb5b320000b2e75f60a52b1d055a08aba9456e40f227b8e78bba8130e0fbb11f",
+    "wvpi/store-build/golden.json": "eb7f314483a4ef8870fb6194c705bc430e76f24be90117acfe2dd02950be9cb7",
+    "wvfc/records/input.json": "205ff2b3fb9ade8dff4e4d9e0850002ea43c90ef3b870a7fd587e67a11f92d63",
+    "wvfc/records/golden.json": "6b6781f7c049dfc57bc2df0d4a5b5d551ceecaa54659c055f70ed49fe5d4de35",
+    "wvfc/writer-merge/input.json": "e38556ba6c761184ca9390ae1ed6296d3cb3c2876b45505d643c654941a8e7fb",
+    "wvfc/writer-merge/golden.json": "9c8040be604cbbdabf0ee6457bf315c90ed1ce151d855373927c7800e3d276df",
+    "wdbc/synthetic/input.json": "df18a6885e1e57209c27118c47ee0438f7990cd0e0511107ea0dc56d76cbb237",
+    "wdbc/synthetic/golden.json": "6fd04a2ff9824a7a7a0f6b1cbed8d838f6d58684f051e8122f5fc60ba514f95e",
+    "wdbc/store/input.json": "e2fd02e11cfda81f4d28f52c3a2b22d387fe4b3765b70fdd6a92baf247782e43",
+    "wdbc/store/golden.json": "31a332c17568c2a81b2b3c0de3790cd774f37665d5deb5bf4e6be0d2542ca7a1",
+    "wlcc/ordered-overrides/input.json": "085b1704d1518c3333424b378d5900fe2cfe0b5fa67fb5b7485e86a51e923c45",
+    "wlcc/ordered-overrides/golden.json": "65c94c269ab3aad548c6ca373c8615b700970b9bb17848874da005a290ac8f98",
+    "wlcc/store/input.json": "41112e0eadea482b2b339956979ab71d5e61bd890657012d35b6f18a2933d45c",
+    "wlcc/store/golden.json": "7e73e11cc1bd8fa7b573e3c68162274de93f40b1220e99243c3536df900c3d5a",
+    "wvpi/path-memo/input.json": "19c36cc3f0b78632ebf3af18c936df9de4e063be1873ad91c2a2d50d4662b3e3",
+    "wvpi/path-memo/golden.json": "d158c54fa0383d51e83ecbb442981075922e98e97ed8c9a50714826284636355"
+  }
+}

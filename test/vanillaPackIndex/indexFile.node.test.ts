@@ -4,9 +4,12 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as fsSync from "node:fs";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { writeRawPack } from "../../src/packCore/packFile";
+import storeBuildInput from "../fixtures/cacheParity/wvpi/store-build/input.json";
+import { assertOrRegenerateGolden, verifyFixtureManifest } from "../helpers/cacheParity/manifest";
 
 const hooks = vi.hoisted(() => ({
   userData: "",
@@ -180,6 +183,59 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
     expect(await second).toBe(file);
     expect(hooks.compressCalls).toBe(1); // one write for both
     await fs.access(file);
+  });
+
+  it("builds one TS index from real synthetic packs with load order, UTF-16 sort, skipped and missing packs", async () => {
+    verifyFixtureManifest(path.join(process.cwd(), "test/fixtures/cacheParity/manifest.json"));
+    const { store, file } = await load();
+    const packNames = storeBuildInput.manifestOrder;
+    for (const pack of storeBuildInput.packs) {
+      const packPath = path.join(dir, pack.packName);
+      if ("malformed" in pack && pack.malformed) {
+        await fs.writeFile(packPath, Buffer.from("not a pack"));
+      } else {
+        await writeRawPack(
+          packPath,
+          (pack.fileNames ?? []).map((name, index) => ({ name, buffer: Buffer.from([index + 1]) })),
+          metadata,
+        );
+      }
+    }
+    const manifestText = `${packNames.join("\n")}\n`;
+    await fs.writeFile(path.join(dir, "manifest.txt"), manifestText);
+    await fs.utimes(
+      path.join(dir, "manifest.txt"),
+      storeBuildInput.manifestMtimeSeconds,
+      storeBuildInput.manifestMtimeSeconds,
+    );
+
+    const { default: appData } = await import("../../src/appData");
+    appData.allVanillaPackNames = new Set(packNames);
+    const resolved = await store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest());
+    expect(resolved.arg?.path).toBe(file);
+
+    const { decompress } = await import("../../src/native/zstd");
+    const { collectVanillaFilesUnderPrefix, decodeVanillaPackIndex, encodeVanillaPackIndex } =
+      await import("../../src/vanillaPackIndex/format");
+    const raw = Buffer.from(await decompress(await fs.readFile(file)));
+    const index = decodeVanillaPackIndex(raw)!;
+    const entries = [...collectVanillaFilesUnderPrefix(index, "")];
+    const entriesWithIds = entries.map(([filePath, packName], rank) => ({
+      filePath,
+      packId: index.packIdByRank[rank],
+      packName,
+    }));
+    const normalizedRaw = encodeVanillaPackIndex({
+      ...index,
+      identity: { ...index.identity, dataFolder: "<TMP>" },
+    });
+    assertOrRegenerateGolden(path.join(process.cwd(), "test/fixtures/cacheParity/wvpi/store-build/golden.json"), {
+      identity: { ...index.identity, dataFolder: "<TMP>" },
+      packNames: index.packNames,
+      entries: entriesWithIds,
+      checkpoints: Array.from(index.block.checkpoints),
+      normalizedRawSha256: createHash("sha256").update(normalizedRaw).digest("hex"),
+    });
   });
 
   it("never returns an old file of another identity before its replacement is written", async () => {

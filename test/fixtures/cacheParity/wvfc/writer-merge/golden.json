@@ -1,0 +1,62 @@
+{
+  "records": [
+    {
+      "path": "another-game/foreign.pack",
+      "kind": "expanded",
+      "size": 12,
+      "lastChangedLocal": 1700000000000,
+      "dependencyPacks": [
+        "dependency.pack"
+      ],
+      "packedFiles": [
+        {
+          "name": "foreign.anim",
+          "file_size": 12,
+          "start_pos": 36,
+          "is_compressed": false
+        }
+      ]
+    },
+    {
+      "path": "existing-mod.pack",
+      "kind": "namesOnly",
+      "size": 17,
+      "lastChangedLocal": 1700000000000,
+      "packedFileNames": [
+        "existing.bin"
+      ]
+    },
+    {
+      "path": "new-vanilla.pack",
+      "kind": "expanded",
+      "size": 16,
+      "lastChangedLocal": 1700000000000,
+      "dependencyPacks": [],
+      "packedFiles": [
+        {
+          "name": "new.anim",
+          "file_size": 12,
+          "start_pos": 36,
+          "is_compressed": false
+        }
+      ]
+    },
+    {
+      "path": "vanilla.pack",
+      "kind": "expanded",
+      "size": 12,
+      "lastChangedLocal": 1700000000000,
+      "dependencyPacks": [
+        "dependency.pack"
+      ],
+      "packedFiles": [
+        {
+          "name": "existing.anim",
+          "file_size": 12,
+          "start_pos": 36,
+          "is_compressed": false
+        }
+      ]
+    }
+  ]
+}

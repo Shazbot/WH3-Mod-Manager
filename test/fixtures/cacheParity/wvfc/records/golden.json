@@ -1,0 +1,37 @@
+{
+  "validation": {
+    "valid": true,
+    "entryCount": 2,
+    "fileCount": 4
+  },
+  "recordKinds": [
+    "expanded",
+    "namesOnly"
+  ],
+  "expanded": {
+    "size": 4096,
+    "lastChangedLocal": 1700000000123.5,
+    "dependencyPacks": [
+      "base.pack",
+      "second.pack"
+    ],
+    "packedFiles": [
+      {
+        "name": "db\\first_tables",
+        "fileSize": 73,
+        "startPos": 128,
+        "isCompressed": true
+      },
+      {
+        "name": "text\\strings.loc",
+        "fileSize": 21,
+        "startPos": 201,
+        "isCompressed": false
+      }
+    ]
+  },
+  "legacyNames": [
+    "one.bin",
+    "two.bin"
+  ]
+}

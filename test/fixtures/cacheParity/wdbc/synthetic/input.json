@@ -1,0 +1,10 @@
+{
+  "tablePath": "db\\synthetic_tables\\data__",
+  "version": 3,
+  "packedFileVersion": 7,
+  "guid": "synthetic-guid",
+  "rows": [
+    { "id": 11, "name": "first" },
+    { "id": 22, "name": "second" }
+  ]
+}

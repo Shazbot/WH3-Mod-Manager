@@ -1,0 +1,16 @@
+{
+  "manifestOrder": ["z-first.pack", "a-later.pack", "broken.pack", "empty.pack", "missing.pack"],
+  "manifestMtimeSeconds": 1700000000,
+  "packs": [
+    {
+      "packName": "z-first.pack",
+      "fileNames": ["DB/alpha.bin", "db/😀.bin", "db/shared.bin"]
+    },
+    {
+      "packName": "a-later.pack",
+      "fileNames": ["db/￿.bin", "db/shared.bin"]
+    },
+    { "packName": "broken.pack", "malformed": true },
+    { "packName": "empty.pack", "fileNames": [] }
+  ]
+}

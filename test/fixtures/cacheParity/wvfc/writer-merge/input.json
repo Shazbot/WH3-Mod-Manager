@@ -1,0 +1,13 @@
+{
+  "currentVanilla": "vanilla.pack",
+  "newVanilla": "new-vanilla.pack",
+  "legacyNamesOnly": "existing-mod.pack",
+  "otherGameRecord": ["another-game", "foreign.pack"],
+  "mtimeSeconds": 1700000000,
+  "newVanillaFiles": [
+    { "name": "new.anim", "file_size": 12, "start_pos": 36, "is_compressed": false }
+  ],
+  "otherGameFiles": [
+    { "name": "foreign.anim", "file_size": 12, "start_pos": 36, "is_compressed": false }
+  ]
+}
