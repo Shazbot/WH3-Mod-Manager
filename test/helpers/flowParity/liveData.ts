@@ -202,7 +202,7 @@ export const runRustLive = async (
   roots: { gamePath: string; dataFolder: string; modsFolder: string; modPath: (name: string) => string },
   determinism: FlowDeterminism,
   normalizeText: (text: string) => string,
-  caches: { dbCachePath?: string; packIndexPath?: string } = {},
+  caches: { dbCachePath?: string; vanillaPackIndex?: import("../../../src/backend/bindings").FlowsExecuteGraphArgs["vanillaPackIndex"] } = {},
 ): Promise<LiveObservation> => {
   const commands = flowsNative.commands();
   if (!commands) throw new Error("The Rust flow engine needs the WHMM native addon");
@@ -246,7 +246,7 @@ export const runRustLive = async (
         ? { nativePatchPacks: nativePatchPacks() }
         : {}),
       ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
-      ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
+      ...(caches.vanillaPackIndex !== undefined ? { vanillaPackIndex: caches.vanillaPackIndex } : {}),
       runs: [
         {
           nodes: structuredClone(graph.nodes),

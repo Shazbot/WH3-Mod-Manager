@@ -24,7 +24,8 @@ pub const FORMAT_VERSION: u32 = 2;
 pub const HEADER_BYTES: usize = 32;
 
 /// `VanillaPackIndexIdentity`, as asked for by `isVanillaPackIndexCurrent`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PackIndexIdentity {
     pub game: String,
     pub data_folder: String,

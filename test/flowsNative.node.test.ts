@@ -198,7 +198,13 @@ describe("the vanilla caches", () => {
     vi.spyOn(flowsNative, "commands").mockReturnValue(fakeCommands(run as never));
     const ensure = vi
       .spyOn(flowsNative, "ensureVanillaCaches")
-      .mockResolvedValue({ dbCachePath: "C:\\u\\db.bin", packIndexPath: "C:\\u\\idx.bin" });
+      .mockResolvedValue({
+        dbCachePath: "C:\\u\\db.bin",
+        vanillaPackIndex: {
+          identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+          path: "C:\\u\\idx.bin",
+        },
+      });
     await executeManualGraphNatively(graph());
     expect(ensure).not.toHaveBeenCalled();
     expect((run.mock.calls[0] as unknown as [Record<string, unknown>])[0].vanillaDbCachePath).toBeUndefined();
@@ -206,7 +212,21 @@ describe("the vanilla caches", () => {
     expect(ensure).toHaveBeenCalledTimes(1);
     const args = (run.mock.calls[1] as unknown as [Record<string, unknown>])[0];
     expect(args.vanillaDbCachePath).toBe("C:\\u\\db.bin");
-    expect(args.vanillaPackIndexPath).toBe("C:\\u\\idx.bin");
+    expect(args.vanillaPackIndex).toEqual({
+      identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+      path: "C:\\u\\idx.bin",
+    });
+    ensure.mockResolvedValueOnce({
+      vanillaPackIndex: {
+        identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+        path: null,
+      },
+    });
+    await executeManualGraphNatively(graph(...[...VANILLA_CACHE_NODE_TYPES].slice(0, 1)));
+    expect((run.mock.calls[2] as unknown as [Record<string, unknown>])[0].vanillaPackIndex).toEqual({
+      identity: { game: "wh3", dataFolder: "C:\\game\\data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+      path: null,
+    });
   });
 
   it("runs TS's discard when Rust reports a corrupt cache, and not otherwise", async () => {
@@ -394,7 +414,13 @@ describe("runLaunchFlows", () => {
       return unsubscribe;
     });
     vi.spyOn(flowsNative, "launchSchema").mockResolvedValue({});
-    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({ dbCachePath: "G:/user/vanilla.bin" });
+    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({
+      dbCachePath: "G:/user/vanilla.bin",
+      vanillaPackIndex: {
+        identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+        path: "G:/user/vanilla.wvpi",
+      },
+    });
     vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({ units_tables: 2 });
     vi.spyOn(flowsNative, "deepCloneReferences").mockResolvedValue({
       referencedColumnsByTable: {},
@@ -446,6 +472,10 @@ describe("runLaunchFlows", () => {
         environment: expect.objectContaining({
           context: "launch",
           vanillaDbCachePath: "G:/user/vanilla.bin",
+          vanillaPackIndex: {
+            identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
+            path: "G:/user/vanilla.wvpi",
+          },
           defaultTableVersions: { units_tables: 2 },
         }),
         launch: expect.objectContaining({

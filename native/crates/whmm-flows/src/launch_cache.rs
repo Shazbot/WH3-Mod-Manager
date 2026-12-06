@@ -563,7 +563,7 @@ mod tests {
                 mod_load_order: mods.iter().map(|item| item.path.clone()).collect(),
                 native_patch_packs: Vec::new(),
                 deep_clone_references: Json::Null,
-                vanilla_pack_index_path: None,
+                vanilla_pack_index: None,
                 onnx_runtime_path: Some(temp.file("onnxruntime.dll", b"runtime")),
             };
             let config = CacheOptions {

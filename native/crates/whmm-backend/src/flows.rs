@@ -16,6 +16,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
+use crate::vanilla_pack_cache::VanillaPackIndexArg;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
@@ -93,10 +94,10 @@ pub struct FlowsExecuteGraphArgs {
     #[serde(default)]
     #[specta(optional)]
     pub vanilla_db_cache_path: Option<String>,
-    /// The app's cached vanilla pack index file (`getVanillaPackIndex`); absent: built from the vanilla pack folders.
+    /// TS-confirmed WVPI and identity; absent or a null path falls back to vanilla pack files.
     #[serde(default)]
     #[specta(optional)]
-    pub vanilla_pack_index_path: Option<String>,
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// The absolute path of the ONNX Runtime library `onnxruntime-node` ships, for a graph with an ONNX node.
     #[serde(default)]
     #[specta(optional)]
@@ -146,7 +147,10 @@ impl FlowsExecuteGraphArgs {
             runs: self.runs,
             utc_offset_minutes: self.utc_offset_minutes.unwrap_or(0.0),
             vanilla_db_cache_path: self.vanilla_db_cache_path,
-            vanilla_pack_index_path: self.vanilla_pack_index_path,
+            vanilla_pack_index: self.vanilla_pack_index.map(|arg| whmm_flows::context::VanillaPackIndexArg {
+                identity: arg.identity.to_identity(),
+                path: arg.path,
+            }),
             onnx_runtime_path: self.onnx_runtime_path,
             include_node_data: self.include_node_data.unwrap_or(false),
             node_data_ids: self.node_data_ids,

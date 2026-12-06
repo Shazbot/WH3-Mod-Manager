@@ -1,5 +1,6 @@
 import type { DBVersion } from "../../../src/packFileTypes";
 import type { SerializedConnection, SerializedNode } from "../../../src/nodeGraph/types";
+import type { FlowsExecuteGraphArgs } from "../../../src/backend/bindings";
 
 /**
  * Flow parity harness types. The same input is run by today's TypeScript flow engine (`"ts"`, the golden source)
@@ -263,7 +264,7 @@ export interface RustExecuteGraphRequest {
   includeNodeData?: boolean;
   /** The vanilla DB cache file and the cached vanilla pack index file TS ensured (absent: Rust reads the packs). */
   vanillaDbCachePath?: string;
-  vanillaPackIndexPath?: string;
+  vanillaPackIndex?: FlowsExecuteGraphArgs["vanillaPackIndex"];
   onnxRuntimePath?: string;
   runs: Array<{
     nodes: SerializedNode[];

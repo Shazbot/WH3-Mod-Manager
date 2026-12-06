@@ -280,7 +280,7 @@ export const runCorpusCase = async (
         modLoadOrder: modLoadOrderPaths(corpusCase.mods),
         defaultTableVersions,
         vanillaDbCachePath: caches.dbCachePath,
-        vanillaPackIndexPath: caches.packIndexPath,
+        vanillaPackIndex: caches.vanillaPackIndex,
         deepCloneReferences: await flowsNative.deepCloneReferences(),
         onnxRuntimePath: flowsNative.onnxRuntimePath(),
         nativePatchPacks: corpusCase.mods,

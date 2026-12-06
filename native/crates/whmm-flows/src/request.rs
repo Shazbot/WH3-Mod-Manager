@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use whmm_core::js::cmp_utf16;
 
-use crate::context::{AppData, FlowContext, FlowEnvironment, ModRef, RunKind};
+use crate::context::{AppData, FlowContext, FlowEnvironment, ModRef, RunKind, VanillaPackIndexArg};
 use crate::determinism::{Determinism, DeterminismSpec};
 use crate::executor::{execute_graph, Cancelled, GraphRun, NodeActions};
 use crate::json::{Json, JsonObject};
@@ -85,9 +85,9 @@ pub struct ExecuteGraphRequest {
     /// The vanilla DB cache file TS ensured; `None`: no cache, tables are read from the packs.
     #[serde(default)]
     pub vanilla_db_cache_path: Option<String>,
-    /// The app's cached vanilla pack index file; `None`: the index is built from the vanilla pack directories.
+    /// TS's confirmed index plus its expected identity; absent or null path falls back to actual vanilla pack files.
     #[serde(default)]
-    pub vanilla_pack_index_path: Option<String>,
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// See `FlowEnvironment::onnx_runtime_path`.
     #[serde(default)]
     pub onnx_runtime_path: Option<String>,
@@ -234,7 +234,7 @@ impl ExecuteGraphRequest {
             native_patch_packs: self.native_patch_packs,
             deep_clone_references: self.deep_clone_references,
             vanilla_db_cache_path: self.vanilla_db_cache_path,
-            vanilla_pack_index_path: self.vanilla_pack_index_path,
+            vanilla_pack_index: self.vanilla_pack_index,
             onnx_runtime_path: self.onnx_runtime_path,
         });
         Ok(FlowContext::new(env, determinism))

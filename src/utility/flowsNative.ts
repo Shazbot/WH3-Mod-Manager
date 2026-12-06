@@ -45,7 +45,7 @@ export const nativePatchPacks = (): Array<{ name: string; path: string }> => [
 
 export interface VanillaCaches {
   dbCachePath?: string;
-  packIndexPath?: string;
+  vanillaPackIndex?: FlowsExecuteGraphArgs["vanillaPackIndex"];
   /** `getDefaultTableVersions()`, for the nodes that pick a schema version (Generate Rows). */
   defaultTableVersions?: Record<string, number>;
   /** Deep Clone's reference data (`getReferencesForGame` and friends), for a graph with a Deep Clone node. */
@@ -57,7 +57,8 @@ export interface VanillaCaches {
 /**
  * Tests replace `commands` to inject failures into the native path or to prove it ran. `ensureVanillaCaches` is where TS
  * builds a missing or stale vanilla DB cache and pack index (the build trigger and the rebuild policy stay in TS) and
- * hands Rust their paths; `discardCorruptCache` is TS's own discard (close, delete, count against the rebuild policy).
+ * hands Rust the DB path and identity-confirmed WVPI argument; `discardCorruptCache` is TS's own discard (close, delete,
+ * count against the rebuild policy).
  */
 export const flowsNative: {
   commands: () => FlowsCommands | undefined;
@@ -79,11 +80,12 @@ export const flowsNative: {
     const dbCache = await import("../vanillaDbCache/store");
     const packIndex = await import("../vanillaPackIndex/store");
     const game = appData.currentGame;
+    const indexRequest = packIndex.captureVanillaPackIndexRequest();
     const reader = await dbCache.getVanillaDbCacheReader();
-    const index = await packIndex.getVanillaPackIndex();
+    const index = await packIndex.resolveVanillaPackIndex(indexRequest);
     return {
       dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(game) : undefined,
-      packIndexPath: index ? packIndex.getVanillaPackIndexFilePath(game) : undefined,
+      vanillaPackIndex: index.arg,
     };
   },
   defaultTableVersions: async () => (await import("../packsDataLoader")).getDefaultTableVersions(),
@@ -214,7 +216,7 @@ export const buildManualGraphArgs = (
     ...(caches.defaultTableVersions ? { defaultTableVersions: caches.defaultTableVersions } : {}),
     ...(caches.deepCloneReferences ? { deepCloneReferences: caches.deepCloneReferences } : {}),
     ...(caches.dbCachePath ? { vanillaDbCachePath: caches.dbCachePath } : {}),
-    ...(caches.packIndexPath ? { vanillaPackIndexPath: caches.packIndexPath } : {}),
+    ...(caches.vanillaPackIndex !== undefined ? { vanillaPackIndex: caches.vanillaPackIndex } : {}),
     ...(caches.onnxRuntimePath ? { onnxRuntimePath: caches.onnxRuntimePath } : {}),
     runs: [
       {
@@ -403,7 +405,7 @@ export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<La
           schemas,
           defaultTableVersions,
           vanillaDbCachePath: caches?.dbCachePath,
-          vanillaPackIndexPath: caches?.packIndexPath,
+          vanillaPackIndex: caches?.vanillaPackIndex,
           deepCloneReferences,
         },
         mods,

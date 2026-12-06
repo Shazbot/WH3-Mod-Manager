@@ -1273,8 +1273,8 @@ export type FlowsExecuteGraphArgs = {
 	runs: unknown[],
 	/**  The vanilla DB cache file TS ensured (`getVanillaDbCacheReader`); absent: tables are read from the packs. */
 	vanillaDbCachePath?: string | null,
-	/**  The app's cached vanilla pack index file (`getVanillaPackIndex`); absent: built from the vanilla pack folders. */
-	vanillaPackIndexPath?: string | null,
+	/**  TS-confirmed WVPI and identity; absent or a null path falls back to vanilla pack files. */
+	vanillaPackIndex?: VanillaPackIndexArg | null,
 	/**  The absolute path of the ONNX Runtime library `onnxruntime-node` ships, for a graph with an ONNX node. */
 	onnxRuntimePath?: string | null,
 	/**  `-new Date(now).getTimezoneOffset()`: local time minus UTC in minutes at the run's "now". */

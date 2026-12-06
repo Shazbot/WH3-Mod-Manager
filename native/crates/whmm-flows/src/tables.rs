@@ -923,9 +923,17 @@ pub(crate) fn pack_index_file(ctx: &mut FlowContext) -> Option<Arc<VanillaPackIn
     if let Some(found) = &ctx.caches.pack_index_file {
         return found.clone();
     }
-    let opened = ctx.env.vanilla_pack_index_path.clone().and_then(|path| VanillaPackIndexFile::open_path(std::path::Path::new(&path)).ok().map(Arc::new));
+    let opened = ctx.env.vanilla_pack_index.as_ref().and_then(|arg| {
+        let path = arg.path.as_deref()?;
+        let index = VanillaPackIndexFile::open_path(std::path::Path::new(path)).ok()?;
+        confirmed_index(&index, arg).then(|| Arc::new(index))
+    });
     ctx.caches.pack_index_file = Some(opened.clone());
     opened
+}
+
+fn confirmed_index(index: &VanillaPackIndexFile, arg: &crate::context::VanillaPackIndexArg) -> bool {
+    index.is_current(&arg.identity)
 }
 
 /// `collectVanillaFilesUnderPrefix`: `(normalised path, winning pack)` in rank order, from the F2b index file when TypeScript
@@ -1295,7 +1303,98 @@ pub fn narrow_table_selection_taint(scope: &mut TaintScope, provenance: &Effecti
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::{AppData, FlowEnvironment, ModRef, RunKind, VanillaPackIndexArg};
+    use crate::determinism::Determinism;
     use whmm_core::db::CellValue;
+    use whmm_core::pack::PackGame;
+    use whmm_core::pack_write::{write_pack_sorted, PackType, PackWriteEntry};
+    use whmm_core::vanilla_pack_index::PackIndexIdentity;
+
+    fn test_index_bytes(identity: &str) -> Vec<u8> {
+        // A structurally valid one-entry WVPI, matching the core reader fixture layout.
+        let mut bytes = Vec::new();
+        let path = b"ui\\icons\\fixture.png";
+        let mut block = vec![0, path.len() as u8];
+        block.extend(path);
+        let name = "old.pack";
+        for word in [0x5756_5049u32, 2, identity.len() as u32, 1, block.len() as u32, 4, 2, name.len() as u32] {
+            bytes.extend(word.to_le_bytes());
+        }
+        bytes.extend(identity.as_bytes());
+        bytes.extend(block);
+        bytes.extend(0u32.to_le_bytes());
+        bytes.extend(0u16.to_le_bytes());
+        bytes.extend(name.as_bytes());
+        bytes
+    }
+
+    fn index_arg_for_data(path: Option<&str>, manifest_mtime_ms: f64, data_folder: &str) -> VanillaPackIndexArg {
+        VanillaPackIndexArg {
+            identity: PackIndexIdentity {
+                game: "wh3".into(),
+                data_folder: data_folder.into(),
+                manifest_size: 10.0,
+                manifest_mtime_ms,
+                pack_count: 1.0,
+            },
+            path: path.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn flow_lookup_uses_matching_wvpi_but_stale_and_unconfirmed_files_scan_actual_vanilla_packs() {
+        let root = std::env::temp_dir().join(format!("whmm-flow-wvpi-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&root).unwrap();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        let actual_pack = data.join("actual.pack");
+        write_pack_sorted(
+            actual_pack.to_str().unwrap(),
+            PackGame::Wh3,
+            vec![PackWriteEntry::buffer("ui\\icons\\fixture.png", vec![1], false)],
+            &[],
+            PackType::Mod,
+        )
+        .unwrap();
+        let data_folder = data.to_string_lossy().to_string();
+        let stored_identity = format!(r#"{{"game":"wh3","dataFolder":{},"manifestSize":10,"manifestMtimeMs":1.5,"packCount":1}}"#, serde_json::to_string(&data_folder).unwrap());
+        let index_path = root.join("vanilla.wvpi");
+        let compressed = whmm_core::zstd_codec::compress(&test_index_bytes(&stored_identity), 1).unwrap();
+        std::fs::write(&index_path, compressed).unwrap();
+
+        let run = |arg: Option<VanillaPackIndexArg>| {
+            let env = FlowEnvironment {
+                kind: RunKind::Manual,
+                game_path: root.to_string_lossy().to_string(),
+                data_folder: data_folder.clone(),
+                mods_folder: String::new(),
+                app_data: AppData {
+                    current_game: "wh3".into(),
+                    enabled_mods: Vec::new(),
+                    all_mods: Vec::new(),
+                    all_vanilla_pack_names: vec!["actual.pack".into()],
+                    modders_prefix: String::new(),
+                },
+                schemas: Json::Obj(Default::default()),
+                default_table_versions: Json::Obj(Default::default()),
+                mod_load_order: Vec::new(),
+                native_patch_packs: Vec::<ModRef>::new(),
+                deep_clone_references: Json::Obj(Default::default()),
+                vanilla_db_cache_path: None,
+                vanilla_pack_index: arg,
+                onnx_runtime_path: None,
+            };
+            let mut ctx = FlowContext::new(Arc::new(env), Determinism::from_spec(None, 0).unwrap());
+            vanilla_files_under_prefix(&mut ctx, "ui\\icons")
+        };
+
+        let path = index_path.to_string_lossy().to_string();
+        assert_eq!(run(Some(index_arg_for_data(Some(&path), 1.5, &data_folder))), [("ui\\icons\\fixture.png".into(), "old.pack".into())]);
+        assert_eq!(run(Some(index_arg_for_data(Some(&path), 2.5, &data_folder))), [("ui\\icons\\fixture.png".into(), "actual.pack".into())]);
+        assert_eq!(run(Some(index_arg_for_data(None, 1.5, &data_folder))), [("ui\\icons\\fixture.png".into(), "actual.pack".into())]);
+        assert_eq!(run(None), [("ui\\icons\\fixture.png".into(), "actual.pack".into())]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     fn schema() -> Arc<SchemaVersion> {
         let json = Json::parse(

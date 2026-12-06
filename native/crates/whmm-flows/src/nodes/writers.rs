@@ -658,7 +658,7 @@ mod tests {
             native_patch_packs: Vec::new(),
             deep_clone_references: Json::Null,
             vanilla_db_cache_path: None,
-            vanilla_pack_index_path: None,
+            vanilla_pack_index: None,
             onnx_runtime_path: None,
         });
         FlowContext::new(env, Determinism::from_spec(None, 0).unwrap())

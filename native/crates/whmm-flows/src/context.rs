@@ -9,6 +9,16 @@ use serde::Deserialize;
 use crate::determinism::Determinism;
 use crate::json::Json;
 use crate::taint::CounterTaint;
+use whmm_core::vanilla_pack_index::PackIndexIdentity;
+
+/// Identity TS captured while resolving WVPI. A `None` path means an index was built or requested but its file was
+/// not confirmed; Rust must then use the vanilla packs in `app_data`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackIndexArg {
+    pub identity: PackIndexIdentity,
+    pub path: Option<String>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -59,8 +69,8 @@ pub struct FlowEnvironment {
     /// Deep Clone's reference data as TypeScript computed it (`getReferencesForGame`, `getDBFieldsReferencedByForGame`,
     /// `gameToTablesWithNumericIds`): `{referencedColumnsByTable, reverseReferencesByTable, numericIdFieldByTable}`.
     pub deep_clone_references: Json,
-    /// The app's cached vanilla pack index file (`getVanillaPackIndex`), when TS has one.
-    pub vanilla_pack_index_path: Option<String>,
+    /// TS's confirmed vanilla pack index file and the identity it must match.
+    pub vanilla_pack_index: Option<VanillaPackIndexArg>,
     /// The absolute path of the ONNX Runtime library `onnxruntime-node` ships (the ONNX node loads it; set for a graph with an ONNX node).
     pub onnx_runtime_path: Option<String>,
 }
