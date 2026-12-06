@@ -75,6 +75,19 @@ impl BackendEvent for VanillaDbCacheBuildProgress {
     const NAME: &'static str = "vanilla_db_cache_build_progress";
 }
 
+/// Progress from a batched WVFC build. `phase` is `reading-packs`, `writing`, or `complete`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackFilesCacheProgress {
+    pub request_id: Option<String>,
+    pub phase: String,
+    pub done: u32,
+    pub total: u32,
+}
+impl BackendEvent for VanillaPackFilesCacheProgress {
+    const NAME: &'static str = "vanilla_pack_files_cache_progress";
+}
+
 /// Type description of one event, for the bindings.
 pub struct EventInfo {
     pub name: &'static str,
@@ -96,6 +109,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<WorkshopStagingCopyProgress>(),
         info::<VanillaPackIndexBuildProgress>(),
         info::<VanillaDbCacheBuildProgress>(),
+        info::<VanillaPackFilesCacheProgress>(),
         info::<crate::compat::CompatProgress>(),
         info::<crate::search::GlobalSearchProgressEvent>(),
         info::<crate::search::GlobalSearchResultsEvent>(),

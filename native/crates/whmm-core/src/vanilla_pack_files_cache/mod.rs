@@ -2,8 +2,8 @@
 //! `src/vanillaPackFilesCacheFormat.ts`: `indexVanillaPackFilesCache` (the record directory),
 //! `inspectVanillaPackFilesCache`, `decodeVanillaPackFilesCacheRecord` and `decodeVanillaPackFilesCache`.
 //!
-//! The encoder stays TypeScript and **the format does not change**: `WH3AssetHost.exe` reads this file too
-//! (`docs/WH3_ASSET_HOST.md`). Like the TypeScript store the whole (decompressed) file is held in memory, the
+//! The writer in `whmm-backend` emits the same v4 format; **the format does not change**: `WH3AssetHost.exe` reads
+//! this file too (`docs/WH3_ASSET_HOST.md`). Like the TypeScript store the whole (decompressed) file is held in memory, the
 //! directory is read once and a pack's record is decoded only when asked for, so no file handle stays open.
 //!
 //! Every failure inside the TypeScript `try` blocks (a `BinaryReader` that runs out of bytes, a count over its
@@ -139,11 +139,466 @@ pub struct VanillaPackFilesCache {
     total_file_count: u64,
 }
 
+/// Encodes decoded entries in JavaScript object insertion order, matching `encodeVanillaPackFilesCache`.
+/// The returned bytes are the uncompressed WVFC v4 stream; callers apply zstd level 1.
+pub fn encode(entries: &[(String, Entry)]) -> Result<Vec<u8>, String> {
+    if entries.len() > MAX_ENTRY_COUNT as usize {
+        return Err("cache contains too many entries".to_string());
+    }
+    let mut writer = Writer::default();
+    writer.bytes(MAGIC);
+    writer.u32(FORMAT_VERSION);
+    writer.u32(entries.len() as u32);
+    let mut total_files = 0u64;
+    for (path, entry) in entries {
+        let (kind, size, mtime, body) = match entry {
+            Entry::Expanded(e) => (
+                ENTRY_EXPANDED,
+                e.size,
+                e.last_changed_local,
+                EntryBody::Expanded(e),
+            ),
+            Entry::NamesOnly(e) => (
+                ENTRY_NAMES_ONLY,
+                e.size,
+                e.last_changed_local,
+                EntryBody::NamesOnly(e),
+            ),
+        };
+        writer.u8(kind);
+        let length_offset = writer.len();
+        writer.u32(0);
+        let record_offset = writer.len();
+        writer.string(path)?;
+        writer.u64(as_safe_u64(size, "entry size")?);
+        writer.double(mtime)?;
+        match body {
+            EntryBody::NamesOnly(e) => {
+                writer.u32(checked_count(e.packed_file_names.len(), "name count")?);
+                total_files += e.packed_file_names.len() as u64;
+                if total_files > MAX_TOTAL_FILE_COUNT {
+                    return Err("cache contains too many files".to_string());
+                }
+                let mut previous = "";
+                for name in &e.packed_file_names {
+                    write_front_coded(&mut writer, previous, name)?;
+                    previous = name;
+                }
+            }
+            EntryBody::Expanded(e) => encode_expanded(&mut writer, e, &mut total_files)?,
+        }
+        let length = writer.len() - record_offset;
+        writer.patch_u32(length_offset, checked_count(length, "record length")?);
+    }
+    Ok(writer.bytes)
+}
+
+/// Applies refreshed entries like assigning properties on the hydrated JS `entries` object: an existing exact key
+/// keeps its position, while a new key is appended. Entries not refreshed (including foreign games and legacy
+/// names-only records) are retained verbatim.
+pub fn merge(
+    existing: Vec<(String, Entry)>,
+    refreshed: Vec<(String, Entry)>,
+) -> Vec<(String, Entry)> {
+    let order: Vec<String> = existing.iter().map(|(path, _)| path.clone()).collect();
+    merge_with_order(order, existing, refreshed)
+}
+
+/// Like [`merge`], while retaining directory positions for malformed records that could not be decoded. A refreshed
+/// entry fills its original slot; an unrefreshed malformed record is omitted from the resulting cache.
+pub fn merge_with_order(
+    existing_order: Vec<String>,
+    existing: Vec<(String, Entry)>,
+    refreshed: Vec<(String, Entry)>,
+) -> Vec<(String, Entry)> {
+    let mut decoded: HashMap<String, Entry> = existing.into_iter().collect();
+    let mut entries: Vec<(String, Option<Entry>)> = existing_order
+        .into_iter()
+        .map(|path| {
+            let entry = decoded.remove(&path);
+            (path, entry)
+        })
+        .collect();
+    let mut positions = HashMap::with_capacity(entries.len() + refreshed.len());
+    for (index, (path, _)) in entries.iter().enumerate() {
+        positions.entry(path.clone()).or_insert(index);
+    }
+    for (path, entry) in refreshed {
+        if let Some(&index) = positions.get(&path) {
+            entries[index].1 = Some(entry);
+        } else {
+            positions.insert(path.clone(), entries.len());
+            entries.push((path, Some(entry)));
+        }
+    }
+    entries
+        .into_iter()
+        .filter_map(|(path, entry)| entry.map(|entry| (path, entry)))
+        .collect()
+}
+
+/// Checks the one record-level condition that `encodeVanillaPackFilesCache` derives from `readPack` rather than
+/// validating while parsing: payload offsets must be contiguous. It is used to skip only a bad pack in a batch.
+pub fn validate_entry(entry: &Entry) -> Result<(), String> {
+    let Entry::Expanded(e) = entry else {
+        return Ok(());
+    };
+    if e.pack_file_count as usize != e.packed_files.len() {
+        return Err("pack file count mismatch".into());
+    }
+    let mut expected = e.packed_files.first().map_or(0.0, |f| f.start_pos);
+    as_safe_u64(expected, "first start position")?;
+    for file in &e.packed_files {
+        if as_safe_u64(file.start_pos, "start position")? as f64 != expected {
+            return Err(format!(
+                "non-contiguous packed-file offsets for {}",
+                file.name
+            ));
+        }
+        expected += f64::from(file.file_size);
+        as_safe_u64(expected, "packed-file start position")?;
+    }
+    Ok(())
+}
+
+enum EntryBody<'a> {
+    Expanded(&'a ExpandedEntry),
+    NamesOnly(&'a NamesOnlyEntry),
+}
+
+#[derive(Default)]
+struct Writer {
+    bytes: Vec<u8>,
+}
+
+impl Writer {
+    fn len(&self) -> usize {
+        self.bytes.len()
+    }
+    fn patch_u32(&mut self, offset: usize, value: u32) {
+        self.bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    fn bytes(&mut self, value: &[u8]) {
+        self.bytes.extend_from_slice(value);
+    }
+    fn u8(&mut self, value: u8) {
+        self.bytes.push(value);
+    }
+    fn u32(&mut self, value: u32) {
+        self.bytes(&value.to_le_bytes());
+    }
+    fn i32(&mut self, value: i32) {
+        self.bytes(&value.to_le_bytes());
+    }
+    fn u64(&mut self, value: u64) {
+        self.bytes(&value.to_le_bytes());
+    }
+    fn double(&mut self, value: f64) -> Result<(), String> {
+        if !value.is_finite() {
+            return Err("non-finite double".to_string());
+        }
+        self.bytes(&value.to_le_bytes());
+        Ok(())
+    }
+    fn string(&mut self, value: &str) -> Result<(), String> {
+        if value.len() > MAX_STRING_BYTES as usize {
+            return Err("cache string too large".to_string());
+        }
+        self.u32(value.len() as u32);
+        self.bytes(value.as_bytes());
+        Ok(())
+    }
+}
+
+fn checked_count(value: usize, what: &str) -> Result<u32, String> {
+    u32::try_from(value).map_err(|_| format!("{what} out of range"))
+}
+
+fn as_safe_u64(value: f64, what: &str) -> Result<u64, String> {
+    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 || value > MAX_SAFE_INTEGER as f64
+    {
+        return Err(format!("{what} is not a safe unsigned integer"));
+    }
+    Ok(value as u64)
+}
+
+fn write_front_coded(writer: &mut Writer, previous: &str, value: &str) -> Result<(), String> {
+    let mut shared_bytes = previous
+        .as_bytes()
+        .iter()
+        .zip(value.as_bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while shared_bytes > 0
+        && (!previous.is_char_boundary(shared_bytes) || !value.is_char_boundary(shared_bytes))
+    {
+        shared_bytes -= 1;
+    }
+    let prefix = previous[..shared_bytes].encode_utf16().count();
+    writer.u32(checked_count(prefix, "front-coded prefix")?);
+    writer.string(&value[shared_bytes..])
+}
+
+fn encode_expanded(
+    writer: &mut Writer,
+    entry: &ExpandedEntry,
+    total_files: &mut u64,
+) -> Result<(), String> {
+    if entry.header.len() > 1024 {
+        return Err("invalid pack header length".to_string());
+    }
+    if entry.header_buffer.len() > 1024 * 1024 {
+        return Err("invalid pack header buffer length".to_string());
+    }
+    if entry.dependency_packs.len() > 100_000 {
+        return Err("invalid dependency count".to_string());
+    }
+    writer.u32(checked_count(entry.header.len(), "header length")?);
+    writer.bytes(&entry.header);
+    writer.i32(entry.byte_mask);
+    writer.u32(entry.ref_file_count);
+    writer.u32(entry.pack_file_index_size);
+    writer.u32(entry.pack_file_count);
+    writer.u32(checked_count(
+        entry.header_buffer.len(),
+        "header buffer length",
+    )?);
+    writer.bytes(&entry.header_buffer);
+    writer.u32(checked_count(
+        entry.dependency_packs.len(),
+        "dependency count",
+    )?);
+    for dependency in &entry.dependency_packs {
+        writer.string(dependency)?;
+    }
+    writer.u32(checked_count(entry.packed_files.len(), "file count")?);
+    let non_wem = entry
+        .packed_files
+        .iter()
+        .filter(|f| {
+            !f.name
+                .as_bytes()
+                .get(f.name.len().saturating_sub(4)..)
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case(b".wem"))
+        })
+        .count();
+    writer.u32(checked_count(non_wem, "non-WEM count")?);
+    if entry.pack_file_count as usize != entry.packed_files.len() {
+        return Err("pack file count mismatch".to_string());
+    }
+    *total_files += entry.packed_files.len() as u64;
+    if *total_files > MAX_TOTAL_FILE_COUNT {
+        return Err("cache contains too many files".to_string());
+    }
+    let first = entry.packed_files.first().map_or(0.0, |f| f.start_pos);
+    let mut expected = as_safe_u64(first, "first start position")?;
+    writer.u64(expected);
+    let mut previous = "";
+    for file in &entry.packed_files {
+        if as_safe_u64(file.start_pos, "start position")? != expected {
+            return Err(format!(
+                "non-contiguous packed-file offsets for {}",
+                file.name
+            ));
+        }
+        write_front_coded(writer, previous, &file.name)?;
+        writer.u32(file.file_size);
+        writer.u8(u8::from(file.is_compressed));
+        expected = expected
+            .checked_add(u64::from(file.file_size))
+            .filter(|n| *n <= MAX_SAFE_INTEGER)
+            .ok_or_else(|| {
+                "packed-file start position is not a safe unsigned integer".to_string()
+            })?;
+        previous = &file.name;
+    }
+    Ok(())
+}
+
 /// `.wem` test of `isWemPath` (`path.toLowerCase().endsWith(".wem")`): the lower-casing can only matter for
 /// ASCII letters here, no other character lower-cases to `w`, `e`, `m` or `.`.
 fn is_wem(units: &[u16]) -> bool {
     let n = units.len();
     n >= 4 && units[n - 4] == 0x2e && [(units[n - 3], b'w'), (units[n - 2], b'e'), (units[n - 1], b'm')].iter().all(|&(u, c)| u == u16::from(c) || u == u16::from(c - 32))
+}
+
+#[cfg(test)]
+mod writer_tests {
+    use super::*;
+
+    fn expanded(files: Vec<PackedFile>) -> Entry {
+        Entry::Expanded(ExpandedEntry {
+            size: 12.0,
+            last_changed_local: 1700000000123.5,
+            header: b"PFH5header".to_vec(),
+            byte_mask: 65,
+            ref_file_count: 2,
+            pack_file_index_size: 24,
+            pack_file_count: files.len() as u32,
+            header_buffer: vec![1, 2, 3, 4],
+            dependency_packs: vec!["base.pack".into()],
+            packed_files: files,
+        })
+    }
+
+    fn file(name: &str, size: u32, start_pos: u64, compressed: bool) -> PackedFile {
+        PackedFile {
+            name: name.into(),
+            file_size: size,
+            start_pos: start_pos as f64,
+            is_compressed: compressed,
+        }
+    }
+
+    #[test]
+    fn encoder_round_trips_with_existing_reader_and_handles_surrogate_prefix_and_wem() {
+        let record = expanded(vec![
+            file("😀.wem", 5, 128, true),
+            file("😁.wem", 7, 133, false),
+            file("😁/data.bin", 2, 140, true),
+        ]);
+        let bytes = encode(&[("C:/game/😀.pack".into(), record.clone())]).unwrap();
+        let cache = VanillaPackFilesCache::open_bytes(bytes).unwrap();
+        let decoded = cache.decode_all().unwrap();
+        assert_eq!(decoded, [("C:/game/😀.pack".into(), record)]);
+        let Entry::Expanded(e) = &decoded[0].1 else {
+            panic!("expanded")
+        };
+        assert_eq!(
+            e.packed_files
+                .iter()
+                .filter(|f| !is_wem(&f.name.encode_utf16().collect::<Vec<_>>()))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn encoder_rejects_non_contiguous_offsets() {
+        let record = expanded(vec![
+            file("first", 5, 128, false),
+            file("second", 7, 134, false),
+        ]);
+        let error = encode(&[("p".into(), record)]).unwrap_err();
+        assert!(error.contains("non-contiguous packed-file offsets for second"));
+    }
+
+    #[test]
+    fn encoder_and_zstd_bytes_match_typescript_golden() {
+        // Generated with src/vanillaPackFilesCacheFormat.ts and @mongodb-js/zstd 1. The adjacent two
+        // astral names share a UTF-16 high surrogate; TS backs the prefix up rather than splitting the pair.
+        let expanded = Entry::Expanded(ExpandedEntry {
+            size: 512.0,
+            last_changed_local: 1700000000123.5,
+            header: b"PFH5".to_vec(),
+            byte_mask: 65,
+            ref_file_count: 2,
+            pack_file_index_size: 24,
+            pack_file_count: 3,
+            header_buffer: vec![1, 2, 3, 4],
+            dependency_packs: vec!["base.pack".into()],
+            packed_files: vec![
+                file("audio/😀.wem", 13, 256, true),
+                file("audio/😁.wem", 7, 269, false),
+                file("db\\foo", 3, 276, true),
+            ],
+        });
+        let legacy = Entry::NamesOnly(NamesOnlyEntry {
+            size: 17.0,
+            last_changed_local: 1700000000000.0,
+            packed_file_names: vec!["legacy/a".into(), "legacy/b".into()],
+        });
+        let records = vec![
+            ("C:/WH3/😀.pack".into(), expanded),
+            ("legacy.pack".into(), legacy),
+        ];
+        let raw = encode(&records).unwrap();
+        assert_eq!(
+            raw.as_slice(),
+            include_bytes!("../../testdata/wvfc-ts-golden.raw")
+        );
+        assert_eq!(
+            crate::zstd_codec::compress(&raw, 1).unwrap().as_slice(),
+            include_bytes!("../../testdata/wvfc-ts-golden.zst"),
+        );
+    }
+
+    #[test]
+    fn merge_keeps_unknown_entries_and_order_and_replaces_in_place() {
+        let old = vec![
+            (
+                "foreign/one.pack".into(),
+                expanded(vec![file("a", 1, 0, false)]),
+            ),
+            (
+                "legacy.pack".into(),
+                Entry::NamesOnly(NamesOnlyEntry {
+                    size: 7.0,
+                    last_changed_local: 1.0,
+                    packed_file_names: vec!["legacy".into()],
+                }),
+            ),
+            (
+                "vanilla.pack".into(),
+                expanded(vec![file("old", 1, 0, false)]),
+            ),
+        ];
+        let refreshed = vec![
+            (
+                "vanilla.pack".into(),
+                expanded(vec![file("new", 1, 0, false)]),
+            ),
+            ("new.pack".into(), expanded(vec![file("new", 1, 0, false)])),
+        ];
+        let merged = merge(old, refreshed);
+        assert_eq!(
+            merged
+                .iter()
+                .map(|(path, _)| path.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "foreign/one.pack",
+                "legacy.pack",
+                "vanilla.pack",
+                "new.pack"
+            ]
+        );
+        assert!(matches!(merged[1].1, Entry::NamesOnly(_)));
+        let Entry::Expanded(e) = &merged[2].1 else {
+            panic!("expanded")
+        };
+        assert_eq!(e.packed_files[0].name, "new");
+    }
+
+    #[test]
+    fn ts_wvfc_fixtures_keep_record_order_and_merge_shape() {
+        let fixture_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../test/fixtures/cacheParity/wvfc");
+        let records: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(fixture_root.join("records/golden.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(records["recordKinds"][0], "expanded");
+        assert_eq!(records["recordKinds"][1], "namesOnly");
+        let merge_fixture: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(fixture_root.join("writer-merge/golden.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            merge_fixture["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["path"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "another-game/foreign.pack",
+                "existing-mod.pack",
+                "new-vanilla.pack",
+                "vanilla.pack",
+            ]
+        );
+    }
 }
 
 /// `readFrontCodedString`: the prefix length counts UTF-16 code units of the previous name.

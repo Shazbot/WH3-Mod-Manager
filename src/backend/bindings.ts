@@ -3609,6 +3609,24 @@ export type VanillaLocCacheValues = {
 	values: (string | null)[],
 };
 
+export type VanillaPackFilesCacheEnsureArgs = {
+	game: string,
+	dataFolder: string,
+	packNames: string[],
+	packPaths?: string[] | null,
+	userDataPath: string,
+	generation: number | null,
+};
+
+export type VanillaPackFilesCacheEnsureResult = {
+	status: string,
+	path: string,
+	refreshed: number,
+	kept: number,
+	skipped: VanillaPackFilesCacheSkipped[],
+	detail: string | null,
+};
+
 export type VanillaPackFilesCacheInspect = {
 	/**  `inspectVanillaPackFilesCache`, in directory order. */
 	packs: VanillaPackFilesCachePack[],
@@ -3635,11 +3653,24 @@ export type VanillaPackFilesCachePathArgs = {
 	path: string,
 };
 
+/**  Progress from a batched WVFC build. `phase` is `reading-packs`, `writing`, or `complete`. */
+export type VanillaPackFilesCacheProgress = {
+	requestId: string | null,
+	phase: string,
+	done: number,
+	total: number,
+};
+
 /**
  *  The decoded record (`VanillaPackFilesCacheEntry`): expanded with header and file index, or legacy names only.
  *  `header` and `headerBuffer` are byte arrays (the `Buffer`s of `VanillaCachedPackHeader`).
  */
 export type VanillaPackFilesCacheRecord = { kind: "expanded"; packPath: string; size: number | null; lastChangedLocal: number | null; header: number[]; byteMask: number; refFileCount: number; packFileIndexSize: number; packFileCount: number; headerBuffer: number[]; dependencyPacks: string[]; packedFiles: VanillaCachedPackedFile[] } | { kind: "namesOnly"; packPath: string; size: number | null; lastChangedLocal: number | null; packedFileNames: string[] };
+
+export type VanillaPackFilesCacheSkipped = {
+	path: string,
+	reason: string,
+};
 
 export type VanillaPackFilesCacheValidation = {
 	/**  `decodeVanillaPackFilesCache` returned a cache (every record decodes, shared file-count limit holds). */
@@ -4094,6 +4125,7 @@ export const COMMAND_NAMES = [
   "vanilla_loc_cache_entries",
   "vanilla_loc_cache_get",
   "vanilla_loc_cache_open",
+  "vanilla_pack_files_cache_ensure",
   "vanilla_pack_files_cache_inspect",
   "vanilla_pack_files_cache_open",
   "vanilla_pack_files_cache_pack",
@@ -4226,6 +4258,7 @@ export interface Commands {
   vanillaLocCacheEntries(args: VanillaLocCacheEntriesArgs, requestId?: string): Promise<VanillaLocCacheEntries>;
   vanillaLocCacheGet(args: VanillaLocCacheGetArgs, requestId?: string): Promise<VanillaLocCacheValues>;
   vanillaLocCacheOpen(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaLocCacheOpenResult>;
+  vanillaPackFilesCacheEnsure(args: VanillaPackFilesCacheEnsureArgs, requestId?: string): Promise<VanillaPackFilesCacheEnsureResult>;
   vanillaPackFilesCacheInspect(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheInspect>;
   vanillaPackFilesCacheOpen(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheOpenResult>;
   vanillaPackFilesCachePack(args: VanillaPackFilesCachePackArgs, requestId?: string): Promise<VanillaPackFilesCacheRecord>;
@@ -4458,6 +4491,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_loc_cache_get", JSON.stringify(args), requestId)) as VanillaLocCacheValues,
   vanillaLocCacheOpen: async (args, requestId) =>
     JSON.parse(await transport("vanilla_loc_cache_open", JSON.stringify(args), requestId)) as VanillaLocCacheOpenResult,
+  vanillaPackFilesCacheEnsure: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_files_cache_ensure", JSON.stringify(args), requestId)) as VanillaPackFilesCacheEnsureResult,
   vanillaPackFilesCacheInspect: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_files_cache_inspect", JSON.stringify(args), requestId)) as VanillaPackFilesCacheInspect,
   vanillaPackFilesCacheOpen: async (args, requestId) =>
@@ -4528,6 +4563,7 @@ export const EVENT_NAMES = [
   "native_patches_attempt",
   "native_patches_skipped",
   "vanilla_db_cache_build_progress",
+  "vanilla_pack_files_cache_progress",
   "vanilla_pack_index_build_progress",
   "workshop_staging_copy_progress",
 ] as const;
@@ -4542,6 +4578,7 @@ export interface BackendEvents {
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
   vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
+  vanilla_pack_files_cache_progress: VanillaPackFilesCacheProgress;
   vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }
