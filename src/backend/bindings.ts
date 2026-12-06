@@ -1690,6 +1690,16 @@ export type NativePatchEntryArgs = {
 	is_compressed: boolean,
 };
 
+export type NativePatchTemplatesArgs = {
+	packPath: string,
+	game: string,
+};
+
+export type NativePatchTemplatesResult = {
+	engine: string,
+	result: unknown,
+};
+
 /**  A helper start attempt (`onAttempt`): the command and arguments about to be spawned. */
 export type NativePatchesAttempt = {
 	requestId: string | null,
@@ -3859,6 +3869,7 @@ export const COMMAND_NAMES = [
   "native_patches_discard",
   "native_patches_inspect_plan",
   "native_patches_launch",
+  "native_patches_list_flow_templates",
   "native_patches_prepare",
   "native_patches_protocol_run",
   "native_status",
@@ -3984,6 +3995,7 @@ export interface Commands {
   nativePatchesDiscard(args: NativePatchesDiscardArgs, requestId?: string): Promise<NativePatchesDiscardResult>;
   nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
   nativePatchesLaunch(args: NativePatchesLaunchArgs, requestId?: string): Promise<NativePatchesLaunchResult>;
+  nativePatchesListFlowTemplates(args: NativePatchTemplatesArgs, requestId?: string): Promise<NativePatchTemplatesResult>;
   nativePatchesPrepare(args: NativePatchesPrepareArgs, requestId?: string): Promise<NativePatchesPrepareResult>;
   nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
@@ -4158,6 +4170,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_patches_inspect_plan", JSON.stringify(args), requestId)) as NativePatchesInspectPlanResult,
   nativePatchesLaunch: async (args, requestId) =>
     JSON.parse(await transport("native_patches_launch", JSON.stringify(args), requestId)) as NativePatchesLaunchResult,
+  nativePatchesListFlowTemplates: async (args, requestId) =>
+    JSON.parse(await transport("native_patches_list_flow_templates", JSON.stringify(args), requestId)) as NativePatchTemplatesResult,
   nativePatchesPrepare: async (args, requestId) =>
     JSON.parse(await transport("native_patches_prepare", JSON.stringify(args), requestId)) as NativePatchesPrepareResult,
   nativePatchesProtocolRun: async (args, requestId) =>

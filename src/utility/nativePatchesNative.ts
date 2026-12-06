@@ -20,6 +20,7 @@ export type NativePatchesCommands = Pick<
   | "nativePatchesPrepare"
   | "nativePatchesLaunch"
   | "nativePatchesDiscard"
+  | "nativePatchesListFlowTemplates"
 >;
 
 export const nativePatchesNative: {
@@ -70,4 +71,8 @@ export function launchNativePatches(request: NativePatchesLaunchArgs, events: Pa
 
 export function discardNativePatchHandle(handle: string) {
   return requireNativePatchesCommands().nativePatchesDiscard({ handle });
+}
+
+export function listNativePatchFlowTemplatesNatively(packPath: string, game: string) {
+  return nativePatchesNative.commands()?.nativePatchesListFlowTemplates({ packPath, game });
 }

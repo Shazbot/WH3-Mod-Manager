@@ -17,6 +17,7 @@ use whmm_native_patches::plan::{build_native_patch_launch_plan, manifest_json_st
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
+use crate::native_patch_templates::native_patches_list_flow_templates;
 use crate::registry::Command;
 
 /// A `PackedFile` of the planner's index. The numbers are `f64` because a hand-made index can hold what JavaScript holds.
@@ -669,5 +670,5 @@ pub async fn native_patches_discard(_ctx: CommandContext, args: NativePatchesDis
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_prepare, native_patches_launch, native_patches_discard]
+    collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_prepare, native_patches_launch, native_patches_discard, native_patches_list_flow_templates]
 }

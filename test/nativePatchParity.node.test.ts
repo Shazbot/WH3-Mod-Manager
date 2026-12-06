@@ -87,7 +87,7 @@ const RUST_COVERED_PLANNER_FIXTURES: readonly string[] = fixtureNames;
 const RUST_COVERED_DECODER_FIXTURES: readonly string[] = fixtureNames;
 /** S8-2 step 1: every helper protocol fixture runs on Rust. */
 const RUST_COVERED_HELPER_FIXTURES: readonly string[] = fixtureNames;
-const RUST_COVERED_TEMPLATE_FIXTURES: readonly string[] = [];
+const RUST_COVERED_TEMPLATE_FIXTURES = fixtureNames.filter((name) => name.startsWith("templates-"));
 
 describe.skipIf(!isWritingGoldens())("native patch parity: writing goldens (WHMM_WRITE_NATIVE_PATCH_GOLDENS=1)", () => {
   it("regenerates every fixture file, golden and the manifest", async () => {
@@ -259,8 +259,13 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
     const start = source.indexOf('ipcMain.handle("listNativePatchFlowTemplates"');
     const block = source
       .slice(start, source.indexOf('ipcMain.handle("readFileFromPack"', start))
+      .replace(
+        /const native = await listNativePatchFlowTemplatesNatively\(packPath, appData.currentGame\);\s*if \(native\) return native.result;/,
+        "",
+      )
       .replace(/\s+/g, " ")
       .trim();
+    expect(source).toContain("if (native) return native.result;");
     expect(sha256(block)).toBe("e44ae06e406548590ff3671bf629ffacbb487b022c12151fdd3e304c3dd537d5");
   });
 

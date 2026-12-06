@@ -261,7 +261,7 @@ A launch where any flow failed does not update the cache. That includes a flow w
 The `nativepatch` node turns a template from `whmm_patch_templates/**/*.wh3patchtemplate.json`, plus option and table inputs, into a validated contribution. There are two ways out:
 
 - **Wired into Save Changes:** the contribution is written as a file under `whmm_patch_contributions/v1/` in the output pack.
-- **Output left unconnected ("terminal"):** a successful launch run hands it straight to the launch planner. Nothing is written to disk, and the flow runs again on every launch.
+- **Output left unconnected ("terminal"):** a successful launch run hands it straight to the launch planner. Rust keeps the bytes in backend memory and gives the main process a one-use handle. The flow runs again on every launch.
 
 If an enabled launch flow that contains a Native Patch node fails anywhere upstream of, at, or downstream of that node, **the launch is aborted** with "Native Patch flow failed: …".
 

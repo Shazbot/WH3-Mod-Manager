@@ -12,7 +12,10 @@ import {
 import type { NativePatchFlowRuntimeContribution } from "../../../src/nativePatches/flowTemplate";
 import type { PackedFile } from "../../../src/packFileTypes";
 import { readPack } from "../../../src/packFileSerializer";
-import { requireNativePatchesCommands } from "../../../src/utility/nativePatchesNative";
+import {
+  listNativePatchFlowTemplatesNatively,
+  requireNativePatchesCommands,
+} from "../../../src/utility/nativePatchesNative";
 import { buildPackFolder, disposeRoot, handLayout, type BuiltPack } from "./build";
 import { resolveBytes, sha256Hex } from "./bytes";
 import { blockBytesSummary, createPathNormalizer } from "./normalize";
@@ -119,6 +122,12 @@ export const defaultRustNativePatchCommands: RustNativePatchCommands = {
     };
     return { engine: result.engine, observation };
   },
+  native_patches_list_flow_templates: async ({ packPath }) => {
+    const response = await listNativePatchFlowTemplatesNatively(String(packPath), "wh3");
+    if (!response) throw new Error("The Rust native patch code needs the WHMM native addon");
+    return response;
+  },
+
   // One step of the helper protocol through `native_patches_protocol_run`; `runNativePatchHelperProtocol` builds the observation.
   native_patches_helper_protocol: async (request) => {
     const result = await requireNativePatchesCommands().nativePatchesProtocolRun(request as never);

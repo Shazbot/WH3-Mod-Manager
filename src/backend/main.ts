@@ -36,6 +36,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "native_patches_prepare",
   "native_patches_launch",
   "native_patches_discard",
+  "native_patches_list_flow_templates",
 ]);
 
 let backend: NativeBackendHandle | undefined;

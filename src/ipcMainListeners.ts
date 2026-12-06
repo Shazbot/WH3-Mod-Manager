@@ -369,11 +369,19 @@ import {
   writeModListFile,
 } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
+import type { InspectIdentity, NativePatchesAttempt, NativePatchesSkipped } from "./backend/bindings";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
 import { parseNativePatchFlowTemplate } from "./nativePatches/flowTemplate";
 import { createFlowExecutionContext } from "./flowExecutionSupport";
-import { launchNativePatchPlan } from "./nativePatches/launch";
+import { launchNativePatchPlan, nativePatchHelperResourcePath } from "./nativePatches/launch";
+import {
+  discardNativePatchHandle,
+  launchNativePatches,
+  listNativePatchFlowTemplatesNatively,
+  nativePatchesNative,
+  prepareNativePatches,
+} from "./utility/nativePatchesNative";
 import type { NativePatchSkippedPackage } from "./nativePatches/manifest";
 import { NativePatchPackageError } from "./nativePatches/failurePolicy";
 import { nativePatchUserMessage } from "./nativePatches/messages";
@@ -5336,6 +5344,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle("listNativePatchFlowTemplates", async (_event, packPath: string) => {
     try {
+      const native = await listNativePatchFlowTemplatesNatively(packPath, appData.currentGame);
+      if (native) return native.result;
       const pack = await readPack(packPath, {
         skipParsingTables: true,
         skipSorting: true,
@@ -10551,6 +10561,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       };
       let workshopStagingResult: WorkshopStagingResult | undefined;
       let stagedGamePath: string | undefined;
+      let nativePatchContributionsHandle: string | undefined;
+      let nativePatchPlanHandle: string | undefined;
       let isPreparingNativePatches = false;
       let nativeHelperMayBeRunning = false;
       const cleanStagingAfterFailedLaunch = async () => {
@@ -10976,6 +10988,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         let createdFlowPacks: string[] = [];
         const runtimeNativePatchContributions: NativePatchFlowRuntimeContribution[] = [];
         const { runLaunchFlows } = await import("./utility/flowsNative");
+        const nativePatchLaunch = appData.currentGame === "wh3" && !!nativePatchesNative.commands();
         let nativeFlows;
         try {
           nativeFlows = await runLaunchFlows({
@@ -10988,6 +11001,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             userFlowOptions: startGameOptions.userFlowOptions,
             packDataOverwrites: startGameOptions.packDataOverwrites,
             packPathSubstitutes,
+            nativePatchContributionsAsHandle: nativePatchLaunch,
             onProgress: ({ message, modName, completed, total }) => {
               if (message) {
                 mainWindow?.webContents.send("addToast", {
@@ -11005,6 +11019,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           return;
         }
         if (nativeFlows) {
+          nativePatchContributionsHandle = nativeFlows.nativePatchContributionsHandle;
           if (nativeFlows.launchError) {
             if (nativeFlows.launchError.startsWith("Native Patch flow failed: ")) {
               isPreparingNativePatches = true;
@@ -11380,115 +11395,108 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             modPackPaths.map((packPath, index) => [pathIdentity(packPath), getModSortName(enabledModsToLoad[index])]),
           );
           const modNamesByFileName = new Map(mods.map((mod) => [mod.name.toLowerCase(), getModSortName(mod)]));
-          const indexedPacks = new Map<string, NativePatchPack>();
-          const indexNativePatchPack = async (packPath: string, priority: number): Promise<NativePatchPack> => {
-            const key = pathIdentity(packPath);
-            const existing = indexedPacks.get(key);
-            if (existing) {
-              existing.priority = Math.max(existing.priority, priority);
-              return existing;
+          if (nativePatchLaunch) {
+            const sourcePathsByPack = new Map<string, string[]>();
+            const addSourcePaths = (packPath: string, ...paths: string[]) => {
+              const key = pathIdentity(packPath);
+              sourcePathsByPack.set(key, [...(sourcePathsByPack.get(key) ?? []), ...paths]);
+            };
+            for (const [index, packPath] of modPackPaths.entries()) {
+              addSourcePaths(packPath, enabledModsToLoad[index].path);
             }
-            if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
-              throw new Error(`Final WH3 pack is missing: ${packPath}`);
-            }
-            const packIndex = await readPack(packPath, {
-              skipParsingTables: true,
-              skipSorting: true,
-            });
-            const stats = fs.statSync(packPath);
-            if (!packIndex.packHeader || packIndex.packHeader.pack_file_count !== packIndex.packedFiles.length) {
-              throw new Error(`Could not read the complete pack index for ${packPath}`);
-            }
-            for (const entry of packIndex.packedFiles) {
-              if (
-                !Number.isSafeInteger(entry.file_size) ||
-                entry.file_size < 0 ||
-                !Number.isSafeInteger(entry.start_pos) ||
-                entry.start_pos < 0 ||
-                entry.start_pos + entry.file_size > stats.size
-              ) {
-                throw new Error(`Invalid packed-file index range for ${entry.name} in ${packPath}`);
-              }
-            }
-            const displayName =
-              modNamesByPath.get(key) ?? modNamesByFileName.get(nodePath.basename(packPath).toLowerCase());
-            const indexed = { path: packPath, pack: packIndex, priority, displayName };
-            indexedPacks.set(key, indexed);
-            return indexed;
-          };
-          const enabledPacks: NativePatchPack[] = [];
-          // Only packs that may carry native patch manifests or flow contributions need a full index;
-          // the cached header scan tells us cheaply. Runtime flow contributions keep their source
-          // pack's priority, so those source packs are indexed too.
-          const runtimeContributionPackKeys = new Set(
-            runtimeNativePatchContributions.map((contribution) => pathIdentity(contribution.sourcePackPath)),
-          );
-          for (const [priority, packPath] of enabledPackPaths.entries()) {
-            if (!runtimeContributionPackKeys.has(pathIdentity(packPath))) {
-              if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
-                throw new Error(`Final WH3 pack is missing: ${packPath}`);
-              }
-              let mayHaveNativePatches = true;
-              try {
-                mayHaveNativePatches = (await readPackHeaderCached(packPath)).hasNativePatches !== false;
-              } catch {
-                // fall back to a full index
-              }
-              if (!mayHaveNativePatches) continue;
-            }
-            const indexed = await indexNativePatchPack(packPath, priority);
-            if (!enabledPacks.includes(indexed)) enabledPacks.push(indexed);
-          }
-          void savePackHeaderCache();
-          const nativePlan = await buildNativePatchLaunchPlan({
-            runId: randomUUID(),
-            targetPath: gameExecutablePath,
-            enabledPacks,
-            runtimeContributions: runtimeNativePatchContributions,
-            onSkippedPackage: reportNativePatchSkip,
-            effectiveContentPacks: async () => {
-              const vanillaPaths = getVanillaPackPathsInLoadOrder().filter(
-                (packPath) => nodePath.extname(packPath).toLowerCase() === ".pack",
+            for (const entry of afterReplacements.overwriteEntries) {
+              if (!overwritesDirPath) continue;
+              const substitute = packPathSubstitutes.get(entry.sourcePath);
+              addSourcePaths(
+                nodePath.join(overwritesDirPath, entry.name),
+                entry.sourcePath,
+                ...(substitute ? [substitute] : []),
               );
-              const contentPacks: NativePatchPack[] = [];
-              for (const [priority, packPath] of vanillaPaths.entries()) {
-                contentPacks.push(await indexNativePatchPack(packPath, priority - vanillaPaths.length));
-              }
-              for (const [priority, packPath] of enabledPackPaths.entries()) {
-                contentPacks.push(await indexNativePatchPack(packPath, vanillaPaths.length + priority));
-              }
-              return contentPacks;
-            },
-          });
-          if (!nativePlan) {
-            isPreparingNativePatches = false;
-            const launchResult = await launchNormally();
-            launched = launchResult.started;
-            if (!launchResult.started) launchFailureMessage = launchResult.message;
-          } else {
-            for (const prepared of nativePlan.packages) {
-              const message = `Native patch ${prepared.manifest.package.id}@${prepared.manifest.package.version}: ${prepared.sourcePackPath} (${prepared.manifestPath})`;
-              log(message);
-              mainWindow?.webContents.send("handleLog", message);
             }
-            nativeHelperMayBeRunning = true;
-            const nativeLaunchResult = await launchNativePatchPlan({
-              plan: nativePlan,
-              appDataPath,
-              platform: process.platform,
-              steamId: gameToSteamId.wh3,
-              gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
-              gameWorkingDirectory: gamePath,
-              onSkippedPackage: reportNativePatchSkip,
-              onAttempt: (invocation) => {
-                const description = [invocation.command, ...invocation.args]
-                  .map((arg) => JSON.stringify(arg))
-                  .join(" ");
+            const packs = enabledPackPaths.map((packPath, priority) => ({
+              path: packPath,
+              priority,
+              displayName:
+                modNamesByPath.get(pathIdentity(packPath)) ??
+                modNamesByFileName.get(nodePath.basename(packPath).toLowerCase()),
+              sourcePaths: sourcePathsByPack.get(pathIdentity(packPath)),
+            }));
+            const vanillaPaths = getVanillaPackPathsInLoadOrder().filter(
+              (packPath) => nodePath.extname(packPath).toLowerCase() === ".pack",
+            );
+            const patchIdentity = (identity: InspectIdentity) => ({
+              packageId: identity.packageId,
+              packageName: identity.packageName ?? undefined,
+              sourcePackPath: identity.sourcePackPath ?? undefined,
+              sourceModName: identity.sourceModName ?? undefined,
+            });
+            const events = {
+              onSkipped: (notice: NativePatchesSkipped) => {
+                if (notice.policy === "warn" || notice.policy === "silent") {
+                  reportNativePatchSkip({ ...patchIdentity(notice), policy: notice.policy, message: notice.message });
+                }
+              },
+              onAttempt: ({ command, args }: NativePatchesAttempt) => {
+                const description = [command, ...args].map((arg) => JSON.stringify(arg)).join(" ");
                 console.log("Native patch helper launch:", description);
                 mainWindow?.webContents.send("handleLog", "Preparing native patch startup activation.");
               },
-            });
-            if (nativeLaunchResult.kind === "unpatched") {
+            };
+            const prepared = await prepareNativePatches(
+              {
+                runId: randomUUID(),
+                targetPath: gameExecutablePath,
+                packs,
+                effective: [
+                  ...vanillaPaths.map((packPath, priority) => ({
+                    path: packPath,
+                    priority: priority - vanillaPaths.length,
+                  })),
+                  ...packs.map((pack) => ({ ...pack, priority: vanillaPaths.length + pack.priority })),
+                ],
+                contributionsHandle: nativePatchContributionsHandle,
+              },
+              events,
+            );
+            nativePatchContributionsHandle = undefined;
+            if (prepared.error?.kind === "pack") {
+              reportGameLaunchError(
+                prepared.error.message,
+                undefined,
+                `The game wasn't started because a pack couldn't be read. ${prepared.error.message}`,
+              );
+              await cleanStagingAfterFailedLaunch();
+              return;
+            }
+            if (prepared.error) {
+              throw new NativePatchPackageError(
+                prepared.error.message,
+                prepared.error.packageIds,
+                prepared.error.packages.map(patchIdentity),
+              );
+            }
+            nativePatchPlanHandle = prepared.planHandle ?? undefined;
+            let nativeLaunchResult;
+            if (nativePatchPlanHandle) {
+              for (const preparedPackage of prepared.packages) {
+                const message = `Native patch ${preparedPackage.id}@${preparedPackage.version}: ${preparedPackage.sourcePackPath} (${preparedPackage.manifestPath})`;
+                log(message);
+                mainWindow?.webContents.send("handleLog", message);
+              }
+              const args = {
+                planHandle: nativePatchPlanHandle,
+                appDataPath,
+                platform: process.platform,
+                steamId: gameToSteamId.wh3,
+                gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
+                gameWorkingDirectory: gamePath,
+                helperResourcePath: nativePatchHelperResourcePath(),
+              };
+              nativeHelperMayBeRunning = true;
+              nativeLaunchResult = await launchNativePatches(args, events);
+              nativePatchPlanHandle = undefined;
+            }
+            if (!nativeLaunchResult || nativeLaunchResult.kind === "unpatched") {
               nativeHelperMayBeRunning = false;
               isPreparingNativePatches = false;
               const launchResult = await launchNormally();
@@ -11497,14 +11505,144 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             } else if (nativeLaunchResult.kind === "started") {
               launched = true;
             } else {
-              nativeHelperMayBeRunning = !nativeLaunchResult.cancellationAcknowledged;
-              launchFailureMessage = nativeLaunchResult.cancellationAcknowledged
-                ? nativeLaunchResult.message
-                : `${nativeLaunchResult.message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
+              const acknowledged = nativeLaunchResult.cancellationAcknowledged === true;
+              nativeHelperMayBeRunning = !acknowledged;
+              const message = nativeLaunchResult.message ?? "Native patch helper launch failed.";
+              launchFailureMessage = acknowledged
+                ? message
+                : `${message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
               launchFailureUserMessage = nativePatchUserMessage(
-                nativeLaunchResult.packages,
-                nativeLaunchResult.cancellationAcknowledged ? "stopped" : "unknown",
+                nativeLaunchResult.packages.map(patchIdentity),
+                acknowledged ? "stopped" : "unknown",
               );
+            }
+          } else {
+            const indexedPacks = new Map<string, NativePatchPack>();
+            const indexNativePatchPack = async (packPath: string, priority: number): Promise<NativePatchPack> => {
+              const key = pathIdentity(packPath);
+              const existing = indexedPacks.get(key);
+              if (existing) {
+                existing.priority = Math.max(existing.priority, priority);
+                return existing;
+              }
+              if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
+                throw new Error(`Final WH3 pack is missing: ${packPath}`);
+              }
+              const packIndex = await readPack(packPath, {
+                skipParsingTables: true,
+                skipSorting: true,
+              });
+              const stats = fs.statSync(packPath);
+              if (!packIndex.packHeader || packIndex.packHeader.pack_file_count !== packIndex.packedFiles.length) {
+                throw new Error(`Could not read the complete pack index for ${packPath}`);
+              }
+              for (const entry of packIndex.packedFiles) {
+                if (
+                  !Number.isSafeInteger(entry.file_size) ||
+                  entry.file_size < 0 ||
+                  !Number.isSafeInteger(entry.start_pos) ||
+                  entry.start_pos < 0 ||
+                  entry.start_pos + entry.file_size > stats.size
+                ) {
+                  throw new Error(`Invalid packed-file index range for ${entry.name} in ${packPath}`);
+                }
+              }
+              const displayName =
+                modNamesByPath.get(key) ?? modNamesByFileName.get(nodePath.basename(packPath).toLowerCase());
+              const indexed = { path: packPath, pack: packIndex, priority, displayName };
+              indexedPacks.set(key, indexed);
+              return indexed;
+            };
+            const enabledPacks: NativePatchPack[] = [];
+            // Only packs that may carry native patch manifests or flow contributions need a full index;
+            // the cached header scan tells us cheaply. Runtime flow contributions keep their source
+            // pack's priority, so those source packs are indexed too.
+            const runtimeContributionPackKeys = new Set(
+              runtimeNativePatchContributions.map((contribution) => pathIdentity(contribution.sourcePackPath)),
+            );
+            for (const [priority, packPath] of enabledPackPaths.entries()) {
+              if (!runtimeContributionPackKeys.has(pathIdentity(packPath))) {
+                if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
+                  throw new Error(`Final WH3 pack is missing: ${packPath}`);
+                }
+                let mayHaveNativePatches = true;
+                try {
+                  mayHaveNativePatches = (await readPackHeaderCached(packPath)).hasNativePatches !== false;
+                } catch {
+                  // fall back to a full index
+                }
+                if (!mayHaveNativePatches) continue;
+              }
+              const indexed = await indexNativePatchPack(packPath, priority);
+              if (!enabledPacks.includes(indexed)) enabledPacks.push(indexed);
+            }
+            void savePackHeaderCache();
+            const nativePlan = await buildNativePatchLaunchPlan({
+              runId: randomUUID(),
+              targetPath: gameExecutablePath,
+              enabledPacks,
+              runtimeContributions: runtimeNativePatchContributions,
+              onSkippedPackage: reportNativePatchSkip,
+              effectiveContentPacks: async () => {
+                const vanillaPaths = getVanillaPackPathsInLoadOrder().filter(
+                  (packPath) => nodePath.extname(packPath).toLowerCase() === ".pack",
+                );
+                const contentPacks: NativePatchPack[] = [];
+                for (const [priority, packPath] of vanillaPaths.entries()) {
+                  contentPacks.push(await indexNativePatchPack(packPath, priority - vanillaPaths.length));
+                }
+                for (const [priority, packPath] of enabledPackPaths.entries()) {
+                  contentPacks.push(await indexNativePatchPack(packPath, vanillaPaths.length + priority));
+                }
+                return contentPacks;
+              },
+            });
+            if (!nativePlan) {
+              isPreparingNativePatches = false;
+              const launchResult = await launchNormally();
+              launched = launchResult.started;
+              if (!launchResult.started) launchFailureMessage = launchResult.message;
+            } else {
+              for (const prepared of nativePlan.packages) {
+                const message = `Native patch ${prepared.manifest.package.id}@${prepared.manifest.package.version}: ${prepared.sourcePackPath} (${prepared.manifestPath})`;
+                log(message);
+                mainWindow?.webContents.send("handleLog", message);
+              }
+              nativeHelperMayBeRunning = true;
+              const nativeLaunchResult = await launchNativePatchPlan({
+                plan: nativePlan,
+                appDataPath,
+                platform: process.platform,
+                steamId: gameToSteamId.wh3,
+                gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
+                gameWorkingDirectory: gamePath,
+                onSkippedPackage: reportNativePatchSkip,
+                onAttempt: (invocation) => {
+                  const description = [invocation.command, ...invocation.args]
+                    .map((arg) => JSON.stringify(arg))
+                    .join(" ");
+                  console.log("Native patch helper launch:", description);
+                  mainWindow?.webContents.send("handleLog", "Preparing native patch startup activation.");
+                },
+              });
+              if (nativeLaunchResult.kind === "unpatched") {
+                nativeHelperMayBeRunning = false;
+                isPreparingNativePatches = false;
+                const launchResult = await launchNormally();
+                launched = launchResult.started;
+                if (!launchResult.started) launchFailureMessage = launchResult.message;
+              } else if (nativeLaunchResult.kind === "started") {
+                launched = true;
+              } else {
+                nativeHelperMayBeRunning = !nativeLaunchResult.cancellationAcknowledged;
+                launchFailureMessage = nativeLaunchResult.cancellationAcknowledged
+                  ? nativeLaunchResult.message
+                  : `${nativeLaunchResult.message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
+                launchFailureUserMessage = nativePatchUserMessage(
+                  nativeLaunchResult.packages,
+                  nativeLaunchResult.cancellationAcknowledged ? "stopped" : "unknown",
+                );
+              }
             }
           }
         } else {
@@ -11580,6 +11718,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           } else console.log(e);
         }
       } finally {
+        for (const handle of [nativePatchContributionsHandle, nativePatchPlanHandle]) {
+          if (!handle) continue;
+          try {
+            await discardNativePatchHandle(handle);
+          } catch (error) {
+            console.warn("Could not discard native patch handle:", error);
+          }
+        }
         // No-op after a successful launch; otherwise covers every early return and failure.
         reportLaunchOutcome({
           started: false,

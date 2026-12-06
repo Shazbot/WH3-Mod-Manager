@@ -566,3 +566,25 @@ Information only; performance was not a goal. One Windows machine, release addon
 | Manual run, largest corpus flow |  462 ms |    963 ms |   412 ms |      16 ms |   1,531 MiB |     1,781 MiB |
 
 Rust is slower in wall time (about 1.4x on the seven-mod launch, about 5x on the single small one, where the fixed cost is dominant) and uses more memory, but the main thread no longer stalls (TS blocks it for 0.4 to 5.9 s). Outputs matched by name between engines in every run.
+
+## S8-3 native patch preparation
+
+Windows with the release addon loaded, 2026-12-06. Each engine and input ran in
+its own Vitest process with one warmup and seven measured preparations. Each
+preparation indexed the listed packs, merged a two-row contribution, and built
+one plan against a temporary target file. The contribution was stored in a
+temporary pack for both engines. The corpus run also indexed the installed
+`target_test_flow.pack` in place. The docs run used the template from
+`docs/examples/target-unit-sets` in its temporary pack.
+
+| Input                                            | Engine     | Median prepare (ms) | Max main-thread timer gap (ms) | Peak process RSS (MiB) |
+| ------------------------------------------------ | ---------- | ------------------: | -----------------------------: | ---------------------: |
+| `target_test_flow.pack` and two-row contribution | TypeScript |                49.3 |                           72.9 |                  674.9 |
+| `target_test_flow.pack` and two-row contribution | Rust       |                53.7 |                           16.1 |                  292.7 |
+| Docs template and two-row contribution           | TypeScript |                45.1 |                           62.1 |                  674.3 |
+| Docs template and two-row contribution           | Rust       |                55.2 |                           16.1 |                  293.9 |
+
+Timer gaps come from a 1 ms polling interval and include Windows timer
+scheduling. Peak RSS includes the Vitest worker and fixture setup. These are
+prepare-only measurements. They exclude launch flow execution, staging, helper
+activation and Steam.

@@ -19,6 +19,7 @@ pub mod log_bridge;
 mod launch_io;
 mod launch_packs;
 mod native_patch_handles;
+mod native_patch_templates;
 mod native_patches;
 mod native_patches_protocol;
 pub mod mod_files;

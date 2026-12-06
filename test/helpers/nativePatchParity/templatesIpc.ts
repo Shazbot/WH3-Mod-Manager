@@ -105,7 +105,7 @@ export const runNativePatchTemplatesList = async (
         });
       const response = await call({ packPath });
       if (response.engine !== "rust") throw new RustEngineMarkerError();
-      return { engine: "rust", result: response.result };
+      return { engine: "rust", result: normalize.deep(response.result) };
     }
     void built;
     void fs;

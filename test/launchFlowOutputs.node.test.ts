@@ -526,7 +526,8 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     expect(block).toContain("packPathSubstitutes,");
     expect(block).toContain("createdFlowPacks = nativeFlows.createdFlowPacks;");
     expect(block).toContain("replacedPackPaths.add(replacedPath)");
-    expect(block).toContain("runtimeNativePatchContributions.push(...nativeFlows.nativePatchContributions);");
+    expect(block).toContain("nativePatchContributionsAsHandle: nativePatchLaunch");
+    expect(block).toContain("nativePatchContributionsHandle = nativeFlows.nativePatchContributionsHandle;");
     expect(block).toContain("messages: nativeFlows.notices");
     expect(block).toMatch(
       /reportGameLaunchError\(nativeFlows\.launchError\);\s*await cleanStagingAfterFailedLaunch\(\);\s*return;/,
@@ -534,6 +535,22 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     expect(block).toContain('nativeFlows.launchError.startsWith("Native Patch flow failed: ")');
     expect(block).toContain("} else {");
     expect(fallback).toBeLessThan(handler.indexOf("applyFlowReplacements(enabledModsToLoad", start));
+  });
+
+  it("uses Rust patch prepare and launch with the addon and keeps the TS planner on the fallback branch", () => {
+    const start = handler.indexOf("if (nativePatchLaunch) {");
+    const fallback = handler.indexOf("const indexedPacks = new Map<string, NativePatchPack>();", start);
+    const native = handler.slice(start, fallback);
+    expect(start).toBeGreaterThan(0);
+    expect(native).toContain("await prepareNativePatches(");
+    expect(native).toContain("sourcePaths: sourcePathsByPack.get(pathIdentity(packPath))");
+    expect(native).toContain("addSourcePaths(packPath, enabledModsToLoad[index].path)");
+    expect(native).toContain("contributionsHandle: nativePatchContributionsHandle");
+    expect(native).toContain('prepared.error?.kind === "pack"');
+    expect(native).toContain("await launchNativePatches(");
+    expect(native).not.toContain("readPackHeaderCached");
+    expect(handler.slice(fallback)).toMatch(/readPackHeaderCached\(packPath\)[\s\S]*?buildNativePatchLaunchPlan\(/);
+    expect(handler).toContain("await discardNativePatchHandle(handle)");
   });
 
   it("invalidates the launch cache through the addon first and keeps the TypeScript cache as the addon-off path", () => {

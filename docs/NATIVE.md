@@ -1250,10 +1250,25 @@ With the addon loaded every flow, manual or launch, runs on the Rust flow engine
 
 **Pre-Tauri follow-ups found during S7** (also in the list below): the vanilla DB cache and pack index builders and the corrupt-block policy stay in TypeScript (`ensureVanillaCaches`, `discardCorruptCache`); the schema, default table versions and Deep Clone reference graph are built in TypeScript and sent to Rust per request (`getSchemaForGame`, `getDefaultTableVersions`, `getReferencesForGame`), as is the Native Patch pack list (`appData`); the ONNX Runtime library is located by `src/utility/onnxRuntimePath.ts` from the webpack bundle layout and is a dependency of the TypeScript `onnxruntime-node`; `openSavedFile` (viewer and shell) and the `startGame` handler's overwrite preparation, toasts, staging cleanup and mod-list lines stay in the main process; the launch no longer updates the TypeScript pack header cache (`readPackHeaderCached`, `savePackHeaderCache`) because Rust reads the packs itself; the TypeScript flow executor, `launchFlows.ts` and `launchFlowOutputs.ts` remain until the fallback is dropped.
 
+## S8: native patch planning and launch
+
+With the addon loaded, WH3 startup uses the planner and helper protocol in `whmm-native-patches`. The main process supplies the final pack order and game paths, displays notices, chooses when to launch normally, and manages staging cleanup and the launch outcome. The backend keeps contributions and plans behind one-use handles. Template listing also runs in Rust. `WHMM_NATIVE=off` uses the TypeScript planner, protocol and template reader.
+
+- **D-NP-INDEX-ERROR** reports a pack-read failure directly in the launch UI.
+- **D-NP-SOURCE-PATH** assigns terminal contributions the path and priority of the final staged or substituted pack.
+- **D-NP-ORPHAN** removes a newly created run folder if a run file fails to write.
+- **D-NP-LINUX-EXIT** stops waiting for a launcher that exited before reporting any state after the 10-second grace or the activation deadline, whichever comes first.
+- **D-NP-CANCEL-RELEASED** treats a release acknowledged during cancellation as a successful start.
+
+For malformed input, Rust omits a non-string package name from the error identity and rejects lone surrogates at the JSON boundary. Decoder and operating-system diagnostics can differ in wording, as covered by the parity harness.
+
+The source locations, command lifetimes, and helper timing rules are in [Native patches](NATIVE_PATCHES.md#helper-protocol-in-rust-s8-2). Preparation timings, main-thread timer gaps, and peak process RSS are in [the benchmark](../native/BENCHMARKS.md#s8-3-native-patch-preparation).
+
 ## Pre-Tauri follow-ups after S6
 
 - The vanilla DB cache and the vanilla pack index are still built by TypeScript: the build trigger (`getVanillaDbCacheReader`, `getVanillaPackIndex`), the rebuild policy and the discard of a corrupt cache stay in `src/vanillaDbCache/store.ts` and `src/vanillaPackIndex/store.ts`; the Rust flow engine (S7-1 step 2c) only reads the files they ensured and reports a corrupt block. Port the builder and the policy before the TypeScript main process goes.
 - Port the remaining Steam HTTP calls in `resolveLegacyPackName`, `getSteamCollectionName`, and `importSteamCollection`. Port the GitHub update checks as well.
 - Move the Workshop optimizer's WH3AssetHost runner, the TypeScript staging orchestration, and the synchronous path helpers in `src/steamPaths.ts`. Staging still gets free-space information from Node's `statfs`.
 - Flows (S7): drop the deprecated TypeScript flow executor and launch code (`nodeGraphExecutor.ts`, `nodeExecutor.ts`, `launchFlows.ts`, `launchFlowOutputs.ts`, the v16 cache) with the TypeScript main process, then `onnxruntime-node` can be replaced by a bundled ONNX Runtime that Rust loads; move the vanilla DB cache and pack index builders, the schema, default table versions and Deep Clone reference graph, and the launch overwrite and mod-list steps of `startGame` behind Rust commands. See "S7-7" above.
-- Resolve the earlier synchronous `removeDataLinkPointingAt` path and native patch helper launch in `src/nativePatches/launch.ts`. Cover the remaining Node-only `writeCopyPack` inputs and review the Windows `SW_HIDE` and Linux `setsid` launch differences.
+- Resolve the earlier synchronous `removeDataLinkPointingAt` path. Cover the remaining Node-only `writeCopyPack` inputs and review the Windows `SW_HIDE` and Linux `setsid` launch differences.
+- Remove the deprecated TypeScript native patch planner, helper protocol and template reader with the addon-off path. Move remaining launch orchestration and helper resource resolution out of the Electron main process during the Tauri migration.

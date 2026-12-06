@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,6 +24,7 @@ describe("nativePatchesNative adapter", () => {
       nativePatchesPrepare: async () => ({ planHandle: null, packages: [] }),
       nativePatchesLaunch: async () => ({ kind: "unpatched", packages: [] }),
       nativePatchesDiscard: async () => ({ discarded: false }),
+      nativePatchesListFlowTemplates: async () => ({ engine: "rust", result: {} }),
       nativePatchesDecodeEntry: async () => ({ engine: "rust", ok: false, error: "boom" }),
       nativePatchesInspectPlan: async () => {
         throw new Error("not used");
@@ -75,6 +76,18 @@ describe("nativePatchesNative adapter", () => {
     try {
       const targetPath = path.join(root, "Warhammer3.exe");
       writeFileSync(targetPath, FAKE_TARGET);
+      const missingPack = path.join(root, "missing.pack");
+      await expect(
+        prepareNativePatches({
+          runId: "test-prepare",
+          targetPath,
+          packs: [{ path: missingPack, priority: 0 }],
+          effective: [],
+        }),
+      ).resolves.toMatchObject({
+        planHandle: null,
+        error: { kind: "pack", message: `Final WH3 pack is missing: ${missingPack}` },
+      });
       for (const policy of ["abort", "warn"]) {
         const { built } = await buildPackFolder(
           [{ ...pk(policy, [mf(policy, ok(`parity.${policy}`, { on_failure: policy }))]), priority: 0 }],
@@ -189,7 +202,14 @@ describe("nativePatchesNative adapter", () => {
         );
         const targetPath = path.join(root, "Warhammer3.exe");
         writeFileSync(targetPath, FAKE_TARGET);
-        const planner = { runId: "test-flow", targetPath, packs: [{ path: pack.path, priority: 0 }], effective: [] };
+        const finalPath = path.join(root, "staged.pack");
+        copyFileSync(pack.path, finalPath);
+        const planner = {
+          runId: "test-flow",
+          targetPath,
+          packs: [{ path: finalPath, priority: 0, sourcePaths: [pack.path], displayName: "Staged mod" }],
+          effective: [],
+        };
         const diagnostic = await commands.nativePatchesInspectPlan({
           ...planner,
           runtimeContributions: contributions.map(({ bytes, ...metadata }) => ({
@@ -200,7 +220,7 @@ describe("nativePatchesNative adapter", () => {
         const prepared = await prepareNativePatches({ ...planner, contributionsHandle });
         planHandle = prepared.planHandle;
         expect(prepared.error).toBeUndefined();
-        expect(prepared.packages).toHaveLength(1);
+        expect(prepared.packages).toMatchObject([{ sourcePackPath: finalPath }]);
         expect(prepared.packages).toEqual(
           diagnostic.plan?.packages.map(({ manifestJson, sourcePackPath, manifestPath }) => {
             const { id, version } = JSON.parse(manifestJson).package;

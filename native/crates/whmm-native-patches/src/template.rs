@@ -31,6 +31,7 @@ pub struct TableInput {
 pub struct Template {
     pub id: String,
     pub version: String,
+    pub name: String,
     pub native_patch: Json,
     pub scalars: Vec<(String, String)>,
     pub tables: Vec<TableInput>,
@@ -313,7 +314,7 @@ pub fn parse_template(raw: &[u8]) -> Res<Template> {
     if declared.iter().collect::<HashSet<_>>().len() != declared.len() {
         return Err("template.inputs: a native parameter cannot be bound more than once".into());
     }
-    let template = Template { id: template_id, version: template_version, native_patch, scalars, tables, fingerprint: String::new(), raw: raw.to_vec() };
+    let template = Template { id: template_id, version: template_version, name: template_name, native_patch, scalars, tables, fingerprint: String::new(), raw: raw.to_vec() };
     for (id, parameter) in &template.scalars {
         match template.parameter(parameter) {
             Some(found) if found.get("type") != Some(&Json::Str("table".into())) => {}
@@ -335,7 +336,7 @@ pub fn parse_template(raw: &[u8]) -> Res<Template> {
     let canonical_template = whmm_core::json::obj([
         ("format", Json::Str(FORMAT.into())),
         ("format_version", Json::Num(1.0)),
-        ("template", whmm_core::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("name", Json::Str(template_name))])),
+        ("template", whmm_core::json::obj([("id", Json::Str(template.id.clone())), ("version", Json::Str(template.version.clone())), ("name", Json::Str(template.name.clone()))])),
         ("native_patch", template.native_patch.clone()),
         (
             "inputs",
