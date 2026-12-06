@@ -28,6 +28,18 @@ const state = vi.hoisted(() => {
   return { handlers, listeners, rendererListeners, sent, webContents, event, userData: "", schemaPath: "" };
 });
 
+/** The vanilla DB and loc cache ensure commands (Rust-owned since S9-4) answer with a confirmed stub path. */
+const cacheEnsureStub = (name: string, argsJson: string): string | undefined => {
+  if (name !== "vanilla_db_cache_ensure" && name !== "vanilla_loc_cache_ensure") return undefined;
+  const args = JSON.parse(argsJson) as { game: string; userDataPath: string };
+  return JSON.stringify({
+    status: "opened",
+    path: `${args.userDataPath}\\${name === "vanilla_db_cache_ensure" ? `vanilla-db-cache-${args.game}.bin` : `vanilla-loc-cache-${args.game}-stub.bin`}`,
+    identity:
+      name === "vanilla_db_cache_ensure" ? { game: args.game, dbPackPath: "db.pack", schemaHash: "stub" } : "stub",
+  });
+};
+
 vi.mock("electron", () => {
   const stub = () =>
     new Proxy(function () {}, {
@@ -577,6 +589,8 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
           queriedModels.push(captured);
           return name === "tech_node_sets" ? "[]" : "{}";
         }
+        const ensured = cacheEnsureStub(name, args);
+        if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name} with ${args}`);
       });
       vi.doMock("../../src/backend/native", () => ({
@@ -589,9 +603,9 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
           inputs: { sortedMods: [], vanillaPackPaths: [], vanillaPackIndex: null },
         }),
       }));
-      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-        getConfirmedVanillaPackIndexNumber: () => confirmation,
+      vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+        getConfirmedMainVanillaPackIndexNumber: () => confirmation,
       }));
       const fx = await makeFixture();
       try {
@@ -616,7 +630,7 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
       } finally {
         releaseFirstRead();
         await cleanup(fx.dir);
-        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/vanillaPackIndex/main");
         vi.doUnmock("../../src/backend/featureInputs");
         vi.doUnmock("../../src/backend/native");
       }
@@ -654,15 +668,17 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
           }
           return JSON.stringify({ payloadJson: "{}" });
         }
+        const ensured = cacheEnsureStub(name, args);
+        if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name}`);
       });
       vi.doMock("../../src/backend/native", () => ({
         createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
         logToConsole: () => undefined,
       }));
-      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-        resolveVanillaPackIndex: resolveIndex,
+      vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+        resolveMainVanillaPackIndex: resolveIndex,
       }));
       const fx = await makeFixture();
       try {
@@ -710,7 +726,7 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
           path: null,
         });
         await cleanup(fx.dir);
-        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/vanillaPackIndex/main");
         vi.doUnmock("../../src/backend/native");
       }
     },
@@ -772,16 +788,18 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
           signatures.push(arg.signature);
           return name === "tech_node_sets" ? "[]" : "{}";
         }
+        const ensured = cacheEnsureStub(name, argsJson);
+        if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name}`);
       });
       vi.doMock("../../src/backend/native", () => ({
         createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
         logToConsole: () => undefined,
       }));
-      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-        getConfirmedVanillaPackIndexNumber: () => confirmation,
-        resolveVanillaPackIndex: resolveIndex,
+      vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+        getConfirmedMainVanillaPackIndexNumber: () => confirmation,
+        resolveMainVanillaPackIndex: resolveIndex,
       }));
       const fx = await makeFixture();
       const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
@@ -857,7 +875,7 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
         restoreGame();
         now.mockRestore();
         await cleanup(fx.dir);
-        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/vanillaPackIndex/main");
         vi.doUnmock("../../src/backend/native");
       }
     },
@@ -886,15 +904,17 @@ describe.skipIf(!getNativeBinding())("degraded Skills handle through Electron IP
         return "{}";
       }
       if (name === "skills_query") return JSON.stringify({ setKey: "selected" });
+      const ensured = cacheEnsureStub(name, args);
+      if (ensured) return ensured;
       throw new Error(`Unexpected backend command ${name}`);
     });
     vi.doMock("../../src/backend/native", () => ({
       createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
       logToConsole: () => undefined,
     }));
-    vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-      getConfirmedVanillaPackIndexNumber: () => confirmation,
+    vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+      getConfirmedMainVanillaPackIndexNumber: () => confirmation,
     }));
     const fx = await makeFixture();
     const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
@@ -930,7 +950,7 @@ describe.skipIf(!getNativeBinding())("degraded Skills handle through Electron IP
     } finally {
       now.mockRestore();
       await cleanup(fx.dir);
-      vi.doUnmock("../../src/vanillaPackIndex/store");
+      vi.doUnmock("../../src/vanillaPackIndex/main");
       vi.doUnmock("../../src/backend/native");
     }
   });
@@ -944,16 +964,18 @@ describe.skipIf(!getNativeBinding())("global search index capture through Electr
       await indexWait;
       return { arg: null };
     });
-    const command = vi.fn(async (name: string) => {
+    const command = vi.fn(async (name: string, argsJson: string) => {
+      const ensured = cacheEnsureStub(name, argsJson);
+      if (ensured) return ensured;
       throw new Error(`Unexpected backend command ${name}`);
     });
     vi.doMock("../../src/backend/native", () => ({
       createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
       logToConsole: () => undefined,
     }));
-    vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-      resolveVanillaPackIndex: resolveIndex,
+    vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+      resolveMainVanillaPackIndex: resolveIndex,
     }));
     const fx = await makeFixture();
     try {
@@ -977,7 +999,7 @@ describe.skipIf(!getNativeBinding())("global search index capture through Electr
     } finally {
       finishIndex();
       await cleanup(fx.dir);
-      vi.doUnmock("../../src/vanillaPackIndex/store");
+      vi.doUnmock("../../src/vanillaPackIndex/main");
       vi.doUnmock("../../src/backend/native");
     }
   });

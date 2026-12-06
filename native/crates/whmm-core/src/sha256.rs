@@ -1,5 +1,7 @@
 //! SHA-256 (FIPS 180-4), written out here because no hash crate is a dependency of this workspace. Used for the
 //! content-addressed map image files (`esf-map-images/<sha256>.png`) and the vanilla loc cache stamp (`contentSha256`).
+//! On x86-64 CPUs with the SHA extensions (`is_x86_feature_detected!("sha")`) the blocks go through `sha256rnds2`;
+//! everywhere else the portable code below runs. Both give the same digest.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
@@ -42,40 +44,177 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
     }
 }
 
-/// The lowercase hex SHA-256 of `data`.
-pub fn sha256_hex(data: &[u8]) -> String {
+/// Runs `blocks` (a multiple of 64 bytes) through the compression function, hardware assisted when the CPU has it.
+fn compress_blocks(state: &mut [u32; 8], blocks: &[u8], hardware: bool) {
+    #[cfg(target_arch = "x86_64")]
+    if hardware {
+        shani::compress_blocks(state, blocks);
+        return;
+    }
+    let _ = hardware;
+    for block in blocks.as_chunks::<64>().0 {
+        compress(state, block);
+    }
+}
+
+fn hardware_available() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        shani::available()
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
+}
+
+fn digest_hex(data: &[u8], hardware: bool) -> String {
     let mut state: [u32; 8] =
         [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    let mut blocks = data.chunks_exact(64);
-    for block in &mut blocks {
-        compress(&mut state, block);
-    }
-    let rest = blocks.remainder();
-    let mut tail = rest.to_vec();
+    let whole = data.len() - data.len() % 64;
+    compress_blocks(&mut state, &data[..whole], hardware);
+    let mut tail = data[whole..].to_vec();
     tail.push(0x80);
     while tail.len() % 64 != 56 {
         tail.push(0);
     }
     tail.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
-    for block in tail.chunks_exact(64) {
-        compress(&mut state, block);
-    }
+    compress_blocks(&mut state, &tail, hardware);
     state.iter().map(|word| format!("{word:08x}")).collect()
+}
+
+/// The lowercase hex SHA-256 of `data`.
+pub fn sha256_hex(data: &[u8]) -> String {
+    digest_hex(data, hardware_available())
+}
+
+/// The x86-64 SHA extensions path (`sha256rnds2`, `sha256msg1`, `sha256msg2`), the layout of Intel's reference code.
+#[cfg(target_arch = "x86_64")]
+#[allow(unsafe_code)]
+mod shani {
+    use super::K;
+    use std::arch::x86_64::*;
+
+    pub fn available() -> bool {
+        is_x86_feature_detected!("sha")
+            && is_x86_feature_detected!("sse2")
+            && is_x86_feature_detected!("ssse3")
+            && is_x86_feature_detected!("sse4.1")
+    }
+
+    /// Callers check [`available`] first.
+    pub fn compress_blocks(state: &mut [u32; 8], blocks: &[u8]) {
+        debug_assert!(blocks.len().is_multiple_of(64) && available());
+        // SAFETY: `available()` confirmed the `sha`, `sse2`, `ssse3` and `sse4.1` features this function needs.
+        unsafe { compress_blocks_shani(state, blocks) }
+    }
+
+    #[target_feature(enable = "sha,sse2,ssse3,sse4.1")]
+    unsafe fn compress_blocks_shani(state: &mut [u32; 8], blocks: &[u8]) {
+        unsafe {
+            let mask = _mm_set_epi64x(0x0c0d0e0f08090a0b_u64 as i64, 0x0405060700010203_u64 as i64);
+            // state = a..h; the instructions want ABEF and CDGH.
+            let mut tmp = _mm_loadu_si128(state.as_ptr().cast());
+            let mut state1 = _mm_loadu_si128(state.as_ptr().add(4).cast());
+            tmp = _mm_shuffle_epi32(tmp, 0xB1); // CDAB
+            state1 = _mm_shuffle_epi32(state1, 0x1B); // EFGH
+            let mut state0 = _mm_alignr_epi8(tmp, state1, 8); // ABEF
+            state1 = _mm_blend_epi16(state1, tmp, 0xF0); // CDGH
+
+            for block in blocks.as_chunks::<64>().0 {
+                let (save0, save1) = (state0, state1);
+                let mut w = [_mm_setzero_si128(); 4];
+                for (i, slot) in w.iter_mut().enumerate() {
+                    *slot = _mm_shuffle_epi8(_mm_loadu_si128(block.as_ptr().add(i * 16).cast()), mask);
+                }
+                for group in 0..16 {
+                    let current = if group < 4 {
+                        w[group]
+                    } else {
+                        // W[g] = msg2(msg1(W[g-4], W[g-3]) + alignr(W[g-1], W[g-2], 4), W[g-1])
+                        let (w4, w3, w2, w1) = (w[group & 3], w[(group + 1) & 3], w[(group + 2) & 3], w[(group + 3) & 3]);
+                        let sum = _mm_add_epi32(_mm_sha256msg1_epu32(w4, w3), _mm_alignr_epi8(w1, w2, 4));
+                        let next = _mm_sha256msg2_epu32(sum, w1);
+                        w[group & 3] = next;
+                        next
+                    };
+                    let mut msg = _mm_add_epi32(current, _mm_loadu_si128(K.as_ptr().add(group * 4).cast()));
+                    state1 = _mm_sha256rnds2_epu32(state1, state0, msg);
+                    msg = _mm_shuffle_epi32(msg, 0x0E);
+                    state0 = _mm_sha256rnds2_epu32(state0, state1, msg);
+                }
+                state0 = _mm_add_epi32(state0, save0);
+                state1 = _mm_add_epi32(state1, save1);
+            }
+
+            tmp = _mm_shuffle_epi32(state0, 0x1B); // FEBA
+            state1 = _mm_shuffle_epi32(state1, 0xB1); // DCHG
+            state0 = _mm_blend_epi16(tmp, state1, 0xF0); // DCBA
+            state1 = _mm_alignr_epi8(state1, tmp, 8); // HGFE
+            _mm_storeu_si128(state.as_mut_ptr().cast(), state0);
+            _mm_storeu_si128(state.as_mut_ptr().add(4).cast(), state1);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::sha256_hex;
+    use super::{digest_hex, hardware_available, sha256_hex};
+
+    /// Both the portable code and (when this CPU has it) the SHA extensions path must give the same digest.
+    fn paths(data: &[u8]) -> Vec<String> {
+        let mut digests = vec![digest_hex(data, false)];
+        if hardware_available() {
+            digests.push(digest_hex(data, true));
+        }
+        assert_eq!(*digests.last().unwrap(), sha256_hex(data));
+        digests
+    }
+
+    fn check(data: &[u8], expected: &str) {
+        for digest in paths(data) {
+            assert_eq!(digest, expected);
+        }
+    }
 
     #[test]
     fn matches_the_published_vectors() {
-        assert_eq!(sha256_hex(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        assert_eq!(sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-        assert_eq!(
-            sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
-            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        check(b"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        check(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        check(
+            b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
         );
         let million_a = vec![b'a'; 1_000_000];
-        assert_eq!(sha256_hex(&million_a), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+        check(&million_a, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    }
+
+    /// xorshift32 bytes `(x >>> 11) & 255` from `x = seed | 1` (13, 17, 5 shifts), generated identically in Node for the fixture.
+    fn stream(seed: u32, len: usize) -> Vec<u8> {
+        let mut x = seed | 1;
+        (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                (x >> 11) as u8
+            })
+            .collect()
+    }
+
+    /// Node `crypto.createHash("sha256")` over xorshift32 inputs of every padding-relevant length, on both paths.
+    #[test]
+    fn matches_node_crypto_on_random_inputs() {
+        let fixture = include_str!("sha256_node_fixture.txt");
+        let mut checked = 0;
+        for line in fixture.lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+            let mut parts = line.split(' ');
+            let seed: u32 = parts.next().unwrap().parse().unwrap();
+            let len: usize = parts.next().unwrap().parse().unwrap();
+            check(&stream(seed, len), parts.next().unwrap());
+            checked += 1;
+        }
+        assert!(checked >= 200, "{checked}");
+        eprintln!("sha256 paths checked: {} (hardware: {})", checked, hardware_available());
     }
 }

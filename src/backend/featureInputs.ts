@@ -6,22 +6,15 @@
 // the game is switched, still uses its own game, language, English option, mods, vanilla pack names, schema, table
 // prefixes and index request. `prepareFeatureInputs` then works only from that capture: the table packs, the index
 // argument and the confirmation number all come from one resolve of the capture's index request.
-import * as fsExtra from "fs-extra";
 import { app } from "electron";
 import * as nodePath from "path";
 import appData from "../appData";
 import { getSchemaFilePath } from "../schema";
 import { gameToPackWithDBTablesName, type SupportedGames, type SupportedLanguage } from "../supportedGames";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
-import { getVanillaDbCacheFilePath, getVanillaDbCacheReader } from "../vanillaDbCache/store";
-import {
-  EXACT_VANILLA_LOC_DECODER_REVISION,
-  EXACT_VANILLA_LOC_SOURCE_FORMAT,
-  indexExactVanillaLocPackSet,
-} from "../vanillaLocCache/exactSource";
-import { getVanillaLocCacheFilePath } from "../vanillaLocCache/identity";
+import { getMainVanillaDbCachePath } from "../vanillaDbCache/main";
+import { ensureMainVanillaLocCachePath } from "../vanillaLocCache/main";
 import { getVanillaLocalisationPackPaths } from "../vanillaLocCache/packs";
-import { openOrBuildVanillaLocCache } from "../vanillaLocCache/store";
 import type { VanillaPackIndexRequest } from "../vanillaPackIndex/store";
 import {
   getConfirmedMainVanillaPackIndexNumber,
@@ -88,22 +81,7 @@ export const getFeatureLocCachePath = async (capture: FeatureCapture): Promise<s
     capture.dataFolder,
     capture.isUsingEnglishLocalizations,
   );
-  try {
-    const exactPackSet = indexExactVanillaLocPackSet(localPackPaths, capture.game, "gui");
-    const locReader = await openOrBuildVanillaLocCache({
-      userDataPath: capture.userDataPath,
-      game: capture.game,
-      packPaths: localPackPaths,
-      sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-      decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-      orderFingerprint: exactPackSet.orderFingerprint,
-      packSet: exactPackSet,
-    });
-    return locReader ? getVanillaLocCacheFilePath(capture.userDataPath, capture.game, localPackPaths) : undefined;
-  } catch (error) {
-    console.log("vanilla loc cache: exact source unavailable", error);
-    return undefined;
-  }
+  return ensureMainVanillaLocCachePath({ game: capture.game, packPaths: localPackPaths });
 };
 
 /**
@@ -112,10 +90,8 @@ export const getFeatureLocCachePath = async (capture: FeatureCapture): Promise<s
  */
 export const getFeatureDbCachePath = async (game: SupportedGames): Promise<string | undefined> => {
   if (appData.currentGame !== game) return undefined;
-  const reader = await getVanillaDbCacheReader();
-  if (!reader || appData.currentGame !== game) return undefined;
-  const filePath = getVanillaDbCacheFilePath(game);
-  return fsExtra.existsSync(filePath) ? filePath : undefined;
+  const filePath = await getMainVanillaDbCachePath(game);
+  return filePath && appData.currentGame === game ? filePath : undefined;
 };
 
 export interface PreparedFeatureInputs {
@@ -203,7 +179,7 @@ export const ensureFeatureHandle = async <H extends FeatureHandle>(
     appData.gamesToGameFolderPaths[capture.game]?.dataFolder === capture.dataFolder;
   const checkCapturedConfirmation = (capture: FeatureCapture) => () =>
     isCapturedGameCurrent(capture)
-      ? options.confirmedNow?.() ?? getConfirmedMainVanillaPackIndexNumber(capture.request)
+      ? (options.confirmedNow?.() ?? getConfirmedMainVanillaPackIndexNumber(capture.request))
       : undefined;
   const hit = usable(
     options.current(),

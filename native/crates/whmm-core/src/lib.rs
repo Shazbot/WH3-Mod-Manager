@@ -1,5 +1,5 @@
 //! Pure Rust core for WHMM. No Node/napi dependency so it stays unit-testable on its own.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)] // the SHA extensions module in `sha256` is the one allowed exception
 
 pub mod codec_bench;
 pub mod collation;

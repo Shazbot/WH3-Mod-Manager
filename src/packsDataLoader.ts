@@ -19,13 +19,7 @@ import { readJsonDiskCache, writeJsonDiskCache } from "./utility/jsonDiskCache";
 import { parseLiveDBTablePath } from "./utility/packFileHelpers";
 import { createPackReadRegistry } from "./utility/packReadRegistry";
 import Trie, { type KeyedLookup } from "./utility/trie";
-import {
-  EXACT_VANILLA_LOC_DECODER_REVISION,
-  EXACT_VANILLA_LOC_SOURCE_FORMAT,
-  indexExactVanillaLocPackSet,
-} from "./vanillaLocCache/exactSource";
-import { getVanillaLocCacheFilePath } from "./vanillaLocCache/identity";
-import { openOrBuildVanillaLocCache } from "./vanillaLocCache/store";
+import { openMainVanillaLocReader } from "./vanillaLocCache/main";
 
 export const appendCollisions = async (newPack: Pack) => {
   while (!appData.compatData) {
@@ -132,25 +126,8 @@ export const appendPacksData = (newPack: Pack, mod?: Mod, emitToMainWindow = tru
   }
 };
 
-export const getVanillaLocCache = async (vanillaPackPaths: string[]) => {
-  const game = appData.currentGame;
-  try {
-    const userDataPath = app.getPath("userData");
-    const exactPackSet = indexExactVanillaLocPackSet(vanillaPackPaths, game, "gui");
-    const reader = await openOrBuildVanillaLocCache({
-      userDataPath,
-      game,
-      packPaths: vanillaPackPaths,
-      sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-      decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-      orderFingerprint: exactPackSet.orderFingerprint,
-      packSet: exactPackSet,
-    });
-    if (reader) return { reader, path: getVanillaLocCacheFilePath(userDataPath, game, vanillaPackPaths) };
-  } catch (error) {
-    console.log("vanilla loc cache: exact source unavailable", error);
-  }
-};
+export const getVanillaLocCache = (vanillaPackPaths: string[]) =>
+  openMainVanillaLocReader({ game: appData.currentGame, packPaths: vanillaPackPaths });
 
 /**
  * The game's own locs, as an entry for the `locs` record consumers look keys up in.

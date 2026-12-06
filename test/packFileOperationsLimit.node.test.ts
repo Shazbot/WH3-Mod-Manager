@@ -7,7 +7,8 @@ import { buildFixture, edge, node, textEntry } from "./helpers/flowParity/cases/
 import { run } from "./helpers/flowParity/cases/data";
 import { runFlowEngine } from "./helpers/flowParity/engine";
 
-vi.mock("../src/native/zstd", () => ({
+vi.mock("../src/native/zstd", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/native/zstd")>()),
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
 vi.mock("../src/vanillaPackIndex/store", async () => ({

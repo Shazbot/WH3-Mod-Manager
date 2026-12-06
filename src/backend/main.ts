@@ -38,6 +38,9 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "native_patches_discard",
   "native_patches_list_flow_templates",
   "vanilla_pack_index_ensure",
+  "vanilla_db_cache_ensure",
+  "vanilla_loc_cache_ensure",
+  "vanilla_caches_discard_corrupt",
 ]);
 
 let backend: NativeBackendHandle | undefined;
@@ -57,6 +60,7 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "native_patches_skipped",
   "native_patches_attempt",
   "vanilla_pack_index_build_progress",
+  "vanilla_db_cache_build_progress",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

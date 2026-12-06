@@ -25,8 +25,8 @@ vi.mock("../../src/backend/native", () => ({
   logToConsole: () => undefined,
 }));
 vi.mock("../../src/packsDataLoader", () => ({ getVanillaLocCache: () => h.locCache() }));
-vi.mock("../../src/vanillaPackIndex/store", () => ({
-  captureVanillaPackIndexRequest: () => ({
+vi.mock("../../src/vanillaPackIndex/main", () => ({
+  captureMainVanillaPackIndexRequest: () => ({
     identity: {
       game: appData.currentGame,
       dataFolder: "C:\\game\\data",
@@ -35,9 +35,9 @@ vi.mock("../../src/vanillaPackIndex/store", () => ({
       packCount: 3,
     },
   }),
-  resolveVanillaPackIndex: async (request: { identity: object }) => {
+  resolveMainVanillaPackIndex: async (request: { identity: object }) => {
     const path = await h.index();
-    return { arg: path === undefined ? null : { identity: request.identity, path } };
+    return { arg: path === undefined ? null : { identity: request.identity, path }, confirmation: undefined };
   },
 }));
 vi.mock("node:fs", async (importOriginal) => {

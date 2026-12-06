@@ -54,12 +54,12 @@ export const flowsNative: {
   ensureVanillaCaches: async (requestedGame = appData.currentGame) => {
     if (appData.currentGame !== requestedGame) throw new Error("The game changed before flow caches were prepared.");
     const indexRequest = captureMainVanillaPackIndexRequest();
-    const dbCache = await import("../vanillaDbCache/store");
-    const reader = await dbCache.getVanillaDbCacheReader();
+    const { getMainVanillaDbCachePath } = await import("../vanillaDbCache/main");
+    const dbCachePath = await getMainVanillaDbCachePath(requestedGame);
     const index = await resolveMainVanillaPackIndex(indexRequest);
     if (appData.currentGame !== requestedGame) throw new Error("The game changed while preparing vanilla flow caches.");
     return {
-      dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(requestedGame) : undefined,
+      dbCachePath,
       vanillaPackIndex: index.arg,
     };
   },

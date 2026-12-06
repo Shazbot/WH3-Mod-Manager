@@ -126,12 +126,25 @@ const measure = async (operation: () => Promise<unknown>) => {
     lastTick = now;
     peakRss = Math.max(peakRss, process.memoryUsage().rss);
   }, 10);
+  // `setInterval` and `monitorEventLoopDelay` never fire during a synchronous stall that ends before the first tick, so a
+  // `setImmediate` chain also records the longest gap between two turns of the loop (the real main-thread stall).
+  let immediateGap = 0;
+  let lastImmediate = performance.now();
+  let chasing = true;
+  const chase = () => {
+    const now = performance.now();
+    immediateGap = Math.max(immediateGap, now - lastImmediate);
+    lastImmediate = now;
+    if (chasing) setImmediate(chase);
+  };
+  setImmediate(chase);
   const started = performance.now();
   let result: unknown;
   try {
     result = await operation();
     await new Promise<void>((resolve) => setImmediate(resolve));
   } finally {
+    chasing = false;
     clearInterval(sampleTimer);
     delay.disable();
   }
@@ -155,6 +168,7 @@ const measure = async (operation: () => Promise<unknown>) => {
     result: resultSummary(result),
     ms,
     timerMaxGapMs: timerGap,
+    immediateGapMs: immediateGap,
     monitorEventLoopDelayMaxMs: Number.isFinite(eventLoopMaxMs) ? eventLoopMaxMs : 0,
     monitorEventLoopDelayP99Ms: Number(delay.percentile(99)) / 1e6,
     maxMainThreadGapMs: Math.max(timerGap, Number.isFinite(eventLoopMaxMs) ? eventLoopMaxMs : 0),
@@ -358,7 +372,26 @@ const runScenario = async () => {
     }
     case "wdbc-cold":
     case "wdbc-warm": {
-      const store = await import("../../src/vanillaDbCache/store");
+      // `WHMM_S9_BENCH_IMPL=ts` times the TypeScript store through a copy of the pre-S9-4 module (the path in
+      // `WHMM_S9_BENCH_TS_DB_STORE`), `rust` (the default) times the adapter the app uses now.
+      const rust = process.env.WHMM_S9_BENCH_IMPL !== "ts";
+      if (rust) {
+        const main = await import("../../src/vanillaDbCache/main");
+        const native = await import("../../src/vanillaCacheNative");
+        if (scenario.endsWith("warm")) {
+          expect(await main.getMainVanillaDbCachePath("wh3")).toBeTruthy();
+          native.vanillaCacheGeneration.invalidate(); // a disk hit: the confirmed pair is dropped
+        }
+        const sample = await measure(async () => {
+          const filePath = await main.getMainVanillaDbCachePath("wh3");
+          expect(filePath).toBeTruthy();
+          return { diskHit: scenario.endsWith("warm"), readerOpened: !!filePath };
+        });
+        return sample;
+      }
+      const store = (await import(
+        process.env.WHMM_S9_BENCH_TS_DB_STORE!
+      )) as typeof import("../../src/vanillaDbCache/store");
       if (scenario.endsWith("warm")) {
         expect(await store.getVanillaDbCacheReader()).toBeTruthy();
         expect(fsSync.existsSync(store.getVanillaDbCacheFilePath("wh3"))).toBe(true);
@@ -375,31 +408,49 @@ const runScenario = async () => {
     case "wlcc-cold":
     case "wlcc-warm": {
       const packs = await import("../../src/vanillaLocCache/packs");
-      const identity = await import("../../src/vanillaLocCache/identity");
+      const packPaths = packs.getVanillaLocalisationPackPaths(allVanillaPackNames, "en", dataFolder);
+      if (process.env.WHMM_S9_BENCH_IMPL !== "ts") {
+        const main = await import("../../src/vanillaLocCache/main");
+        const native = await import("../../src/vanillaCacheNative");
+        const request = { game: "wh3", packPaths } as const;
+        if (scenario.endsWith("warm")) {
+          const warmed = await main.ensureMainVanillaLocCachePath(request);
+          expect(warmed).toBeTruthy();
+          // A disk hit: the confirmed pair and Rust's open handle are dropped, so the `.id` and the whole-file hash run.
+          native.vanillaCacheGeneration.invalidate();
+          await (await import("../../src/backend/main")).createMainCommands().vanillaCacheClose({ path: warmed! });
+        }
+        return measure(async () => {
+          const filePath = await main.ensureMainVanillaLocCachePath(request);
+          expect(filePath).toBeTruthy();
+          return { diskHit: scenario.endsWith("warm"), readerOpened: !!filePath };
+        });
+      }
       const source = await import("../../src/vanillaLocCache/exactSource");
       const store = await import("../../src/vanillaLocCache/store");
-      const packPaths = packs.getVanillaLocalisationPackPaths(allVanillaPackNames, "en", dataFolder);
-      const packSet = source.indexExactVanillaLocPackSet(packPaths, "wh3", "gui");
-      const request = {
-        userDataPath: userData,
-        game: "wh3",
-        packPaths,
-        sourceFormat: source.VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT,
-        decoderRevision: source.VANILLA_LOC_CACHE_DECODER_REVISION,
-        orderFingerprint: packSet.orderFingerprint,
-        packSet,
-      } as const;
+      // The pack set is indexed inside the timing: the Rust ensure indexes it too.
+      const open = async () => {
+        const packSet = source.indexExactVanillaLocPackSet(packPaths, "wh3", "gui");
+        return store.openOrBuildVanillaLocCache({
+          userDataPath: userData,
+          game: "wh3",
+          packPaths,
+          sourceFormat: source.VANILLA_LOC_CACHE_EXACT_SOURCE_FORMAT,
+          decoderRevision: source.VANILLA_LOC_CACHE_DECODER_REVISION,
+          orderFingerprint: packSet.orderFingerprint,
+          packSet,
+        });
+      };
       if (scenario.endsWith("warm")) {
-        expect(await store.openOrBuildVanillaLocCache(request)).toBeTruthy();
+        expect(await open()).toBeTruthy();
         store.closeVanillaLocCaches();
       }
       const sample = await measure(async () => {
-        const reader = await store.openOrBuildVanillaLocCache(request);
+        const reader = await open();
         expect(reader).toBeTruthy();
         return { diskHit: scenario.endsWith("warm"), readerOpened: !!reader };
       });
       store.closeVanillaLocCaches();
-      void identity;
       return sample;
     }
     case "wvfc-empty":

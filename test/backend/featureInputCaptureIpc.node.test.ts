@@ -201,10 +201,32 @@ const mockPackIndexCommand = (
       fsSync.mkdirSync(path.dirname(cachePath), { recursive: true });
       fsSync.writeFileSync(cachePath, "confirmed mock WVPI");
     }
-    return JSON.stringify({ identity, path: confirmation === undefined ? null : cachePath, confirmation: confirmation ?? null });
+    return JSON.stringify({
+      identity,
+      path: confirmation === undefined ? null : cachePath,
+      confirmation: confirmation ?? null,
+    });
+  }
+  if (name === "vanilla_db_cache_ensure") {
+    return JSON.stringify({
+      status: "opened",
+      path: path.join(String(args.userDataPath), `vanilla-db-cache-${args.game}.bin`),
+      identity: { game: args.game, dbPackPath: "db.pack", schemaHash: "mock" },
+    });
+  }
+  if (name === "vanilla_loc_cache_ensure") {
+    return JSON.stringify({
+      status: "opened",
+      path: path.join(String(args.userDataPath), `vanilla-loc-cache-${args.game}-mock.bin`),
+      identity: "mock",
+      orderFingerprint: "mock",
+    });
   }
   if (name === "vanilla_pack_index_open") return JSON.stringify({ status: "ready" });
-  if (name === "vanilla_pack_index_select_packs_holding_tables" || name === "vanilla_pack_index_select_pack_paths_to_search") {
+  if (
+    name === "vanilla_pack_index_select_packs_holding_tables" ||
+    name === "vanilla_pack_index_select_pack_paths_to_search"
+  ) {
     return JSON.stringify({ packPaths: [] });
   }
   if (name === "vanilla_pack_index_files_under_prefix") return JSON.stringify({ files: [] });
@@ -267,12 +289,12 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
         throw new Error(`Unexpected backend command ${name} with ${args}`);
       });
       vi.doMock("../../src/backend/native", () => ({
-      createNativeBackend: () => ({
-        command: async (name: string, args: string, requestId: string | null) =>
-          mockPackIndexCommand(name, args, confirmation) ?? command(name, args),
-        cancel: () => undefined,
-        commandNames: () => [],
-      }),
+        createNativeBackend: () => ({
+          command: async (name: string, args: string, requestId: string | null) =>
+            mockPackIndexCommand(name, args, confirmation) ?? command(name, args),
+          cancel: () => undefined,
+          commandNames: () => [],
+        }),
         logToConsole: () => undefined,
       }));
       vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
@@ -537,7 +559,8 @@ const withScenario = async <T>(
             game: captured.game,
             dataFolder: captured.dataFolder,
             packNames,
-            packPaths: packNames.filter((packName) => fsSync.existsSync(path.join(String(captured.dataFolder), packName)))
+            packPaths: packNames
+              .filter((packName) => fsSync.existsSync(path.join(String(captured.dataFolder), packName)))
               .map((packName) => path.join(String(captured.dataFolder), packName)),
           });
           hook("index");
@@ -551,7 +574,9 @@ const withScenario = async <T>(
     const original = await importOriginal<typeof import("../../src/vanillaPackIndex/main")>();
     return {
       ...original,
-      getConfirmedMainVanillaPackIndexNumber: (...args: Parameters<typeof original.getConfirmedMainVanillaPackIndexNumber>) => {
+      getConfirmedMainVanillaPackIndexNumber: (
+        ...args: Parameters<typeof original.getConfirmedMainVanillaPackIndexNumber>
+      ) => {
         ctx.counts.confirmed++;
         return original.getConfirmedMainVanillaPackIndexNumber(...args);
       },
@@ -617,6 +642,24 @@ const withScenario = async <T>(
       return {} as never;
     },
   }));
+  // Addon-on, the caches come from the Rust ensure through this adapter; the same stubs and hooks apply.
+  vi.doMock("../../src/vanillaCacheNative", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../src/vanillaCacheNative")>()),
+    ensureNativeVanillaDbCache: async () => {
+      ctx.dbReaderCalls++;
+      hook("dbCache");
+      return { path: ctx.dbCachePath, result: { status: "opened" } } as never;
+    },
+    ensureNativeVanillaLocCache: async (options: { game: string; packPaths: string[] }) => {
+      ctx.locOpens.push({ game: options.game, userDataPath: state.userData, packPaths: options.packPaths });
+      hook("locCache");
+      const { getVanillaLocCacheFilePath } = await import("../../src/vanillaLocCache/identity");
+      return {
+        status: "opened",
+        path: getVanillaLocCacheFilePath(state.userData, options.game, options.packPaths),
+      } as never;
+    },
+  }));
   vi.doMock("../../src/packsDataLoader", async (importOriginal) => {
     const original = await importOriginal<typeof import("../../src/packsDataLoader")>();
     return {
@@ -661,6 +704,7 @@ const withScenario = async <T>(
       "vanillaPackIndex/store",
       "vanillaDbCache/store",
       "vanillaLocCache/store",
+      "vanillaCacheNative",
       "packsDataLoader",
     ]) {
       vi.doUnmock(`../../src/${module}`);

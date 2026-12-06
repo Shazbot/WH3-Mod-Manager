@@ -266,10 +266,9 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
         );
         const cachePath = path.join(dir, "vanilla-pack-index-wh3.bin");
         await fs.writeFile(cachePath, Buffer.from(await compress(encodeVanillaPackIndex(index), 1)));
-        vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-          ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-          resolveVanillaPackIndex: async () => ({
-            index,
+        vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+          ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+          resolveMainVanillaPackIndex: async () => ({
             arg: { identity: index.identity, path: cachePath },
             confirmation: 1,
           }),
@@ -308,7 +307,7 @@ describe.skipIf(!getNativeBinding())("viewer pack commands through Electron IPC"
           truncated: false,
         });
       } finally {
-        vi.doUnmock("../../src/vanillaPackIndex/store");
+        vi.doUnmock("../../src/vanillaPackIndex/main");
         const { getMainBackend } = await import("../../src/backend/main");
         getMainBackend().releaseMemory?.();
         await fs.rm(dir, { recursive: true, force: true });

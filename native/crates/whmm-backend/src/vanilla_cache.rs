@@ -1237,7 +1237,8 @@ fn publish_db_cache(
         drop(state);
         renamed
     });
-    match whmm_core::fs_safe::write_file_streaming_with(&mut fs, Path::new(cache_path), |sink| sink(bytes)) {
+    // As the TypeScript store: no fsync. A torn file fails validation on open and is rebuilt.
+    match whmm_core::fs_safe::write_file_streaming_opt_with(&mut fs, Path::new(cache_path), false, |sink| sink(bytes)) {
         Ok(()) => Ok(true),
         Err(_) if declined.get() => Ok(false),
         Err(error) => Err(BuildFailure::Failed(format!("Cannot publish {cache_path}: {error}"))),

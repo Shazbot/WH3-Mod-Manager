@@ -439,12 +439,17 @@ fn build_and_publish(
         drop(state);
         renamed
     });
-    match whmm_core::fs_safe::write_file_streaming_with(&mut fs, Path::new(bin), |sink| sink(&bytes)) {
+    // As the TypeScript store: no fsync. A torn file fails the whole-file hash and is rebuilt.
+    match whmm_core::fs_safe::write_file_streaming_opt_with(&mut fs, Path::new(bin), false, |sink| sink(&bytes)) {
         Ok(()) => {}
         Err(_) if declined.get() => return Built::Cancelled,
         Err(error) => return Built::Failed(format!("Cannot publish {bin}: {error}")),
     }
-    if let Err(error) = whmm_core::fs_safe::write_file_safely(Path::new(stamp), stamp_bytes.as_bytes()) {
+    if let Err(error) =
+        whmm_core::fs_safe::write_file_streaming_opt_with(&mut whmm_core::fs_safe::RealFs, Path::new(stamp), false, |sink| {
+            sink(stamp_bytes.as_bytes())
+        })
+    {
         return Built::Failed(format!("Cannot publish {stamp}: {error}"));
     }
     match VanillaLocCache::open_path(Path::new(bin)) {

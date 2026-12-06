@@ -14,7 +14,13 @@ import { readPackIndex } from "../packCore";
 import { releaseBackendCacheHandle } from "../backend/cacheHandles";
 import { publishCacheFiles } from "../vanillaCacheFiles";
 import { buildVanillaDbCacheExact, selectVanillaDbTableEntries } from "./exactBuild";
-import { createCacheBuildGeneration } from "./buildGeneration";
+import {
+  cancelNativeVanillaCacheEnsures,
+  discardNativeVanillaCache,
+  ensureNativeVanillaDbCache,
+  vanillaCacheGeneration,
+} from "../vanillaCacheNative";
+import { getNativeBinding } from "../native/loader";
 import {
   VANILLA_DB_CACHE_DECODER_REVISION,
   VANILLA_DB_CACHE_EXACT_SOURCE_FORMAT,
@@ -55,7 +61,7 @@ const buildsInFlight = new Map<SupportedGames, Promise<VanillaDbCacheReader | un
 /** Stops a cache that keeps coming back broken from being rebuilt on every request. */
 const rebuildPolicy = createCacheRebuildPolicy();
 /** Invalidates work that was started before a game or folder change. */
-const buildGeneration = createCacheBuildGeneration();
+const buildGeneration = vanillaCacheGeneration;
 let nextBuildId = 0;
 
 /**
@@ -236,6 +242,7 @@ const recordRecoverableFailure = (identityKey: string, message: string, error?: 
  */
 export const getVanillaDbCacheReader = async (): Promise<VanillaDbCacheReader | undefined> => {
   const game = appData.currentGame;
+  if (getNativeBinding()) return getNativeBackedReader(game);
   const generation = buildGeneration.capture();
 
   const existingReader = readerByGame.get(game);
@@ -335,8 +342,62 @@ export const getVanillaDbCacheReader = async (): Promise<VanillaDbCacheReader | 
   }
 };
 
+/** The identity JSON each addon-on reader was opened for: Rust re-confirms the cache on every call. */
+const nativeReaderIdentity = new WeakMap<VanillaDbCacheReader, string>();
+const nativeReadersInFlight = new Map<SupportedGames, Promise<VanillaDbCacheReader | undefined>>();
+
+/**
+ * The addon-on reader: Rust owns the file (identity, build, publish, rebuild policy), so this only opens the path Rust
+ * confirmed, and reopens it when Rust published a different identity. Rust renames over the file while a reader is
+ * open; Node opens files with FILE_SHARE_DELETE.
+ */
+const getNativeBackedReader = (game: SupportedGames): Promise<VanillaDbCacheReader | undefined> => {
+  const inFlight = nativeReadersInFlight.get(game);
+  if (inFlight) return inFlight;
+  const attempt = (async () => {
+    const { path: cachePath, result } = await ensureNativeVanillaDbCache(game);
+    if (!cachePath) return undefined;
+    const identityText = JSON.stringify(result.identity ?? null);
+    const existing = readerByGame.get(game);
+    if (existing && nativeReaderIdentity.get(existing) === identityText) return existing;
+    let reader: VanillaDbCacheReader | undefined;
+    try {
+      reader = openVanillaDbCache(createFileSource(cachePath));
+    } catch (error) {
+      console.log("vanilla db cache: could not open the native cache", error);
+    }
+    if (!reader) return undefined;
+    if (appData.currentGame !== game) {
+      reader.close();
+      return undefined;
+    }
+    existing?.close();
+    nativeReaderIdentity.set(reader, identityText);
+    readerByGame.set(game, reader);
+    return reader;
+  })();
+  nativeReadersInFlight.set(game, attempt);
+  return attempt.finally(() => {
+    if (nativeReadersInFlight.get(game) === attempt) nativeReadersInFlight.delete(game);
+  });
+};
+
 const discardCorruptReader = async (reader: VanillaDbCacheReader, error: unknown): Promise<void> => {
   const game = reader.meta.game as SupportedGames;
+  if (getNativeBinding()) {
+    if (readerByGame.get(game) === reader) readerByGame.delete(game);
+    try {
+      reader.close();
+    } catch {
+      // Already closed by a concurrent failure or game switch.
+    }
+    try {
+      await discardNativeVanillaCache("db", game, getVanillaDbCacheFilePath(game), String(error));
+    } catch (discardError) {
+      console.log("vanilla db cache: could not discard the corrupt cache", discardError);
+    }
+    return;
+  }
   const { abandoned, failureCount } = rebuildPolicy.recordRecoverableFailure(buildCacheIdentityKey(reader.meta));
   console.log(
     `vanilla db cache: corrupt payload (${failureCount} failure(s) this session), discarding the cache` +
@@ -708,6 +769,7 @@ export const readVanillaPackFromCache = async (
 /** Drops open readers, so the next request revalidates against the pack and schema on disk. */
 export const closeVanillaDbCacheReaders = (): void => {
   buildGeneration.invalidate();
+  cancelNativeVanillaCacheEnsures();
   for (const reader of readerByGame.values()) reader.close();
   readerByGame.clear();
 };
@@ -717,6 +779,20 @@ export const closeVanillaDbCacheReaders = (): void => {
  * reader would have run, so the next request rebuilds the cache or gives up per the rebuild policy.
  */
 export const discardVanillaDbCacheAfterNativeCorruption = async (reason: string): Promise<void> => {
+  if (getNativeBinding()) {
+    const game = appData.currentGame;
+    const held = readerByGame.get(game);
+    if (held) {
+      readerByGame.delete(game);
+      try {
+        held.close();
+      } catch {
+        // Already closed.
+      }
+    }
+    await discardNativeVanillaCache("db", game, getVanillaDbCacheFilePath(game), reason);
+    return;
+  }
   const reader = readerByGame.get(appData.currentGame);
   if (reader) await discardCorruptReader(reader, new Error(reason));
 };

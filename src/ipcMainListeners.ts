@@ -78,12 +78,7 @@ import {
   startposSlotTemplatesCachePath,
 } from "./backend/esfMap";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
-import { openOrBuildVanillaLocCache } from "./vanillaLocCache/store";
-import {
-  EXACT_VANILLA_LOC_DECODER_REVISION,
-  EXACT_VANILLA_LOC_SOURCE_FORMAT,
-  indexExactVanillaLocPackSet,
-} from "./vanillaLocCache/exactSource";
+import { ensureMainVanillaLocCachePath } from "./vanillaLocCache/main";
 import { resolveSearchTargets } from "./globalSearch/plan";
 import { createProgressThrottle } from "./globalSearch/progressThrottle";
 import type {
@@ -92,7 +87,6 @@ import type {
   GlobalSearchResponse,
   GlobalSearchResultBatch,
 } from "./globalSearch/types";
-import { getVanillaLocCacheFilePath } from "./vanillaLocCache/identity";
 import {
   clearVisualsMemoryCache,
   createEmptyVisualsDataCache,
@@ -125,12 +119,8 @@ import {
   getVisualMaterialFactionTextures,
   type VisualDependencyClosure,
 } from "./visuals/dependencies";
-import {
-  canUseVanillaDbCacheForPack,
-  closeVanillaDbCacheReaders,
-  getVanillaDbCacheFilePath,
-  getVanillaDbCacheReader,
-} from "./vanillaDbCache/store";
+import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
+import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
@@ -2410,7 +2400,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const quick = await prepareFeatureInputs(capture, true);
     // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
     let result = await createMainCommands().buildingsBuild(
-      buildBuildingsBuildArgs({ ...quick.inputs, vanillaPackPaths: getMainVanillaPackPaths(capture.request) }, startpos, true),
+      buildBuildingsBuildArgs(
+        { ...quick.inputs, vanillaPackPaths: getMainVanillaPackPaths(capture.request) },
+        startpos,
+        true,
+      ),
     );
     let confirmation: number | undefined;
     if (!result.ready) {
@@ -4824,24 +4818,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
       // The unit list (tables and locs) is built by the Rust `visuals_units` command from the vanilla caches below,
       // which are made current here and passed by path; it keeps its own per-pack contribution cache.
-      const vanillaDbCacheReader = await getVanillaDbCacheReader();
-      const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
-      let vanillaLocCachePath: string | undefined;
-      try {
-        const exactPackSet = indexExactVanillaLocPackSet(localPackPaths, game, "gui");
-        const locReader = await openOrBuildVanillaLocCache({
-          userDataPath,
-          game,
-          packPaths: localPackPaths,
-          sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-          decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-          orderFingerprint: exactPackSet.orderFingerprint,
-          packSet: exactPackSet,
-        });
-        if (locReader) vanillaLocCachePath = getVanillaLocCacheFilePath(userDataPath, game, localPackPaths);
-      } catch (error) {
-        console.log("vanilla loc cache: exact source unavailable", error);
-      }
+      const vanillaDbCachePath = await getMainVanillaDbCachePath(game);
+      const vanillaLocCachePath = await ensureMainVanillaLocCachePath({ game, packPaths: localPackPaths });
       if (!vanillaLocCachePath) {
         return { success: false, error: "The vanilla localisation cache could not be built for the visuals tab" };
       }
@@ -4852,8 +4830,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             game,
             schemaPath: getSchemaFilePath(game),
             dbPackPath,
-            vanillaDbCachePath:
-              vanillaDbCacheReader && fsExtra.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+            vanillaDbCachePath,
             vanillaLocCachePath,
             sortedMods: sortedEnabledMods,
             cachePath: nodePath.join(userDataPath, VISUALS_CACHE_DIR, visualsUnitsCacheFileName(game)),
@@ -5912,7 +5889,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           )
         : [];
       const searchSchemaPath = getSchemaFilePath(game);
-      const searchUserDataPath = app.getPath("userData");
 
       // The vanilla caches the Rust search reads are made current here, in TypeScript, and passed by path. A cache
       // that is unavailable is left out; Rust then reports the usual warning for it.
@@ -5923,26 +5899,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       let vanillaLocCachePath: string | undefined;
       if (needed.loc && !cancelState.canceled) {
-        if (searchDataFolder) {
-          const packPaths = searchLocPackPaths;
-          try {
-            const exactPackSet = indexExactVanillaLocPackSet(packPaths, game, "gui");
-            const reader = cancelState.canceled
-              ? undefined
-              : await openOrBuildVanillaLocCache({
-                  userDataPath: searchUserDataPath,
-                  game,
-                  packPaths,
-                  sourceFormat: EXACT_VANILLA_LOC_SOURCE_FORMAT,
-                  decoderRevision: EXACT_VANILLA_LOC_DECODER_REVISION,
-                  orderFingerprint: exactPackSet.orderFingerprint,
-                  shouldCancel: () => cancelState.canceled,
-                  packSet: exactPackSet,
-                });
-            if (reader) vanillaLocCachePath = getVanillaLocCacheFilePath(searchUserDataPath, game, packPaths);
-          } catch (error) {
-            if (!cancelState.canceled) console.log("vanilla loc cache: exact source unavailable", error);
-          }
+        if (searchDataFolder && !cancelState.canceled) {
+          vanillaLocCachePath = await ensureMainVanillaLocCachePath({
+            game,
+            packPaths: searchLocPackPaths,
+            shouldCancel: () => cancelState.canceled,
+          });
         }
       }
       // The index is resolved once, and only when a vanilla files target needs it; otherwise Rust is given null.
@@ -6370,16 +6332,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       // Opens (or builds) the vanilla DB cache and checks it against the current db.pack, so the engine never
       // reads a stale one.
-      const vanillaDbCacheReader = await getVanillaDbCacheReader();
-      const vanillaDbCachePath = getVanillaDbCacheFilePath(game);
+      const vanillaDbCachePath = await getMainVanillaDbCachePath(game);
       const { loadWarnings, ...packCollisions } = await createMainCommands().compatCheck(
         buildCompatCheckArgs({
           mods,
           vanillaPackPaths,
           game,
           schemaPath: getSchemaFilePath(game),
-          vanillaDbCachePath:
-            vanillaDbCacheReader && fs.existsSync(vanillaDbCachePath) ? vanillaDbCachePath : undefined,
+          vanillaDbCachePath,
           isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
           allVanillaPackNames: appData.allVanillaPackNames,
           analysisCachePath: nodePath.join(app.getPath("userData"), compatAnalysisCacheFileName(game)),
@@ -8954,7 +8914,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const openVanillaViewerIndex = async (game: string, dataFolder: string | undefined): Promise<string | undefined> => {
     if (!dataFolder || appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
       return undefined;
-    const resolved = await resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest(), { retryFailedSave: false });
+    const resolved = await resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest(), {
+      retryFailedSave: false,
+    });
     const identity = resolved.arg?.identity;
     const indexPath = resolved.arg?.path;
     if (
@@ -9070,9 +9032,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       let vanillaDbCachePath: string | undefined;
       if (table && !getLocs && canUseVanillaDbCacheForPack(resolvedPackPath)) {
         try {
-          const reader = await getVanillaDbCacheReader();
-          const cachePath = getVanillaDbCacheFilePath(game);
-          if (reader && fsExtra.existsSync(cachePath)) vanillaDbCachePath = cachePath;
+          vanillaDbCachePath = await getMainVanillaDbCachePath(game);
         } catch (error) {
           console.warn("Could not prepare vanilla DB cache for pack viewer:", error);
         }
