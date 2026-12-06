@@ -11,6 +11,7 @@ pub mod config_io;
 mod db_clone;
 mod error;
 mod esf_map;
+mod file_identity;
 mod flows;
 pub mod game_paths;
 pub mod game_logs;
@@ -50,6 +51,8 @@ pub use registry::{Command, CommandSignature};
 mod index_test_support;
 #[cfg(test)]
 mod index_tests;
+#[cfg(test)]
+mod vanilla_db_store_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -3377,6 +3377,8 @@ export type VanillaCacheCloseResult = {
 	closed: boolean,
 };
 
+export type VanillaCacheKind = "db" | "loc";
+
 export type VanillaCachePathArgs = {
 	path: string,
 };
@@ -3387,6 +3389,34 @@ export type VanillaCachedPackedFile = {
 	/**  Offset of the file in the pack (a JS number: contiguous from the first file's start). */
 	startPos: number | null,
 	isCompressed: boolean,
+};
+
+export type VanillaCachesDiscardCorruptArgs = {
+	kind: VanillaCacheKind,
+	game: string,
+	path: string,
+	reason: string,
+};
+
+export type VanillaCachesDiscardCorruptResult = {
+	/**  The file existed and was deleted (ENOENT is not an error). */
+	removed: boolean,
+	/**  The rebuild policy now gives up on the identity the file was built from (db only). */
+	abandoned: boolean,
+};
+
+/**
+ *  Progress from a native vanilla DB cache (`WDBC`) build; `kind` is absent as in the TypeScript channel
+ *  (`vanillaDbCacheBuildProgress`), and `build_id` is `<game>-<n>`. Disk or memory hits emit nothing.
+ */
+export type VanillaDbCacheBuildProgress = {
+	requestId: string | null,
+	buildId: string,
+	game: string,
+	phase: string,
+	percent: number | null,
+	status: string,
+	detail: string | null,
 };
 
 /**
@@ -3406,6 +3436,53 @@ export type VanillaDbCacheColumnInfo = {
 	name: string,
 	fieldType: string,
 	isKey: boolean,
+};
+
+export type VanillaDbCacheEnsureArgs = {
+	game: string,
+	dataFolder: string,
+	dbPackName: string,
+	/**  The bundled `schema_<game>.json.zst`; its file bytes are hashed for the identity. */
+	schemaPath: string,
+	userDataPath: string,
+	/**  The captured app request generation (`buildGeneration`): a newer call supersedes older ones per userData root. */
+	generation: number | null,
+};
+
+/**
+ *  `path` and `identity` are present for `opened` and `built` (the confirmed pair); `identity` also tells a caller what
+ *  a `failed`/`cancelled`/`empty`/`abandoned` result was about.
+ */
+export type VanillaDbCacheEnsureResult = {
+	status: VanillaDbCacheEnsureStatus,
+	path?: string | null,
+	identity?: VanillaDbCacheIdentityInfo | null,
+	detail?: string | null,
+};
+
+export type VanillaDbCacheEnsureStatus =
+/**  An existing current file (or the one confirmed earlier at this generation). */
+"opened" | "built" |
+/**  No data folder, readable schema or regular `db.pack`. */
+"unavailable" |
+/**  The rebuild policy gave up on this identity for the session. */
+"abandoned" | "cancelled" |
+/**  `db.pack` has no DB tables; not recorded as a failure. */
+"empty" | "failed";
+
+/**  `VanillaDbCacheIdentity`: what the cache was built from. */
+export type VanillaDbCacheIdentityInfo = {
+	game: string,
+	dbPackPath: string,
+	dbPackSize: number | null,
+	dbPackMtimeMs: number | null,
+	dbPackMtimeNs?: string | null,
+	dbPackCtimeNs?: string | null,
+	dbPackDev?: string | null,
+	dbPackIno?: string | null,
+	schemaHash: string,
+	sourceFormat?: string | null,
+	decoderRevision?: string | null,
 };
 
 export type VanillaDbCacheOpenArgs = {
@@ -3970,7 +4047,9 @@ export const COMMAND_NAMES = [
   "unit_viewer_details",
   "unit_viewer_parts",
   "vanilla_cache_close",
+  "vanilla_caches_discard_corrupt",
   "vanilla_db_cache_column",
+  "vanilla_db_cache_ensure",
   "vanilla_db_cache_open",
   "vanilla_db_cache_table_meta",
   "vanilla_db_cache_table_paths",
@@ -4099,7 +4178,9 @@ export interface Commands {
   unitViewerDetails(args: UnitViewerDetailsArgs, requestId?: string): Promise<UnitViewerDetails | null>;
   unitViewerParts(args: UnitViewerSignatureArgs, requestId?: string): Promise<UnitViewerParts>;
   vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
+  vanillaCachesDiscardCorrupt(args: VanillaCachesDiscardCorruptArgs, requestId?: string): Promise<VanillaCachesDiscardCorruptResult>;
   vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
+  vanillaDbCacheEnsure(args: VanillaDbCacheEnsureArgs, requestId?: string): Promise<VanillaDbCacheEnsureResult>;
   vanillaDbCacheOpen(args: VanillaDbCacheOpenArgs, requestId?: string): Promise<VanillaDbCacheOpenResult>;
   vanillaDbCacheTableMeta(args: VanillaDbCacheTableArgs, requestId?: string): Promise<VanillaDbCacheTableInfo | null>;
   vanillaDbCacheTablePaths(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaDbCacheTablePaths>;
@@ -4317,8 +4398,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("unit_viewer_parts", JSON.stringify(args), requestId)) as UnitViewerParts,
   vanillaCacheClose: async (args, requestId) =>
     JSON.parse(await transport("vanilla_cache_close", JSON.stringify(args), requestId)) as VanillaCacheCloseResult,
+  vanillaCachesDiscardCorrupt: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_caches_discard_corrupt", JSON.stringify(args), requestId)) as VanillaCachesDiscardCorruptResult,
   vanillaDbCacheColumn: async (args, requestId) =>
     JSON.parse(await transport("vanilla_db_cache_column", JSON.stringify(args), requestId)) as VanillaDbCacheColumn | null,
+  vanillaDbCacheEnsure: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_db_cache_ensure", JSON.stringify(args), requestId)) as VanillaDbCacheEnsureResult,
   vanillaDbCacheOpen: async (args, requestId) =>
     JSON.parse(await transport("vanilla_db_cache_open", JSON.stringify(args), requestId)) as VanillaDbCacheOpenResult,
   vanillaDbCacheTableMeta: async (args, requestId) =>
@@ -4402,6 +4487,7 @@ export const EVENT_NAMES = [
   "global_search_results",
   "native_patches_attempt",
   "native_patches_skipped",
+  "vanilla_db_cache_build_progress",
   "vanilla_pack_index_build_progress",
   "workshop_staging_copy_progress",
 ] as const;
@@ -4415,6 +4501,7 @@ export interface BackendEvents {
   global_search_results: GlobalSearchResultsEvent;
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
+  vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
   vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }

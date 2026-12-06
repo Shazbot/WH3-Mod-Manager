@@ -1,0 +1,208 @@
+{
+  "cases": [
+    {
+      "name": "full identity with a fractional mtime",
+      "identity": {
+        "game": "wh3",
+        "dbPackPath": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\db.pack",
+        "dbPackSize": 123456789,
+        "dbPackMtimeMs": 1700000000123.4568,
+        "dbPackMtimeNs": "1700000000123456789",
+        "dbPackCtimeNs": "1700000001000000000",
+        "dbPackDev": "2882400001",
+        "dbPackIno": "281474976710656",
+        "schemaHash": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+        "sourceFormat": "packCore-exact",
+        "decoderRevision": "packCore-db-v2"
+      },
+      "built": {
+        "payloadBytes": 105,
+        "pool": {
+          "offset": 0,
+          "length": 40,
+          "count": 7,
+          "checkpointsOffset": 40,
+          "checkpointsLength": 4,
+          "checksum": 305419896,
+          "checkpointsChecksum": 2166136261,
+          "chunkChecksums": [1, 2, 3]
+        },
+        "tables": [
+          {
+            "packedFilePath": "db\\main_units_tables\\data__",
+            "dbName": "main_units_tables",
+            "rowCount": 3,
+            "schemaVersion": 7,
+            "packedFileVersion": 1,
+            "guid": "ab\"c\\d\u0001é ",
+            "columns": [
+              {
+                "name": "key",
+                "fieldType": "StringU8",
+                "isKey": true,
+                "offset": 44,
+                "length": 10,
+                "checksum": 11,
+                "probeChecksum": 12
+              },
+              {
+                "name": "count",
+                "fieldType": "I32",
+                "offset": 54,
+                "length": 9,
+                "checksum": 13
+              },
+              {
+                "name": "opt",
+                "fieldType": "OptionalStringU8",
+                "offset": 63,
+                "length": 8,
+                "checksum": 14,
+                "probeChecksum": 15,
+                "presentOffset": 71,
+                "presentLength": 5,
+                "presentChecksum": 16
+              },
+              {
+                "name": "flag",
+                "fieldType": "OptionalStringU8",
+                "offset": 76,
+                "length": 8,
+                "checksum": 17,
+                "presentOffset": 84,
+                "presentLength": 6,
+                "presentChecksum": 18
+              }
+            ]
+          },
+          {
+            "packedFilePath": "unusedtables\\copy_tables\\data__",
+            "dbName": "copy_tables",
+            "rowCount": 0,
+            "schemaVersion": 0,
+            "columns": [
+              {
+                "name": "big",
+                "fieldType": "I64",
+                "offset": 90,
+                "length": 4,
+                "checksum": 4294967295
+              },
+              {
+                "name": "text",
+                "fieldType": "StringU16",
+                "offset": 94,
+                "length": 6,
+                "checksum": 19,
+                "probeChecksum": 20
+              },
+              {
+                "name": "real",
+                "fieldType": "F32",
+                "isKey": true,
+                "offset": 100,
+                "length": 5,
+                "checksum": 21
+              }
+            ]
+          },
+          {
+            "packedFilePath": "text\\db\\mod.loc",
+            "dbName": "db",
+            "rowCount": 2,
+            "schemaVersion": 1,
+            "columns": []
+          }
+        ]
+      },
+      "compactJson": "{\"game\":\"wh3\",\"dbPackPath\":\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\db.pack\",\"dbPackSize\":123456789,\"dbPackMtimeMs\":1700000000123.4568,\"dbPackMtimeNs\":\"1700000000123456789\",\"dbPackCtimeNs\":\"1700000001000000000\",\"dbPackDev\":\"2882400001\",\"dbPackIno\":\"281474976710656\",\"schemaHash\":\"da39a3ee5e6b4b0d3255bfef95601890afd80709\",\"sourceFormat\":\"packCore-exact\",\"decoderRevision\":\"packCore-db-v2\",\"payloadBytes\":105,\"fieldTypes\":[\"StringU8\",\"I32\",\"OptionalStringU8\",\"I64\",\"StringU16\",\"F32\"],\"pool\":[40,7,4,305419896,2166136261,[1,2,3]],\"tables\":[[\"db\\\\main_units_tables\\\\data__\",3,7,1,\"ab\\\"c\\\\d\\u0001é \",[[\"key\",0,10,11,1,null,null,12],[\"count\",1,9,13,0],[\"opt\",2,8,14,2,5,16,15],[\"flag\",2,8,17,2,6,18]]],[\"unusedtables\\\\copy_tables\\\\data__\",0,0,null,null,[[\"big\",3,4,4294967295,0],[\"text\",4,6,19,0,null,null,20],[\"real\",5,5,21,1]]],[\"text\\\\db\\\\mod.loc\",2,1,null,null,[]]]}",
+      "identityKey": "[\"wh3\",\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\db.pack\",123456789,1700000000123.4568,\"1700000000123456789\",\"1700000001000000000\",\"2882400001\",\"281474976710656\",\"da39a3ee5e6b4b0d3255bfef95601890afd80709\",\"packCore-exact\",\"packCore-db-v2\"]"
+    },
+    {
+      "name": "minimal identity",
+      "identity": {
+        "game": "wh2",
+        "dbPackPath": "/x/db.pack",
+        "dbPackSize": 1,
+        "dbPackMtimeMs": 2,
+        "schemaHash": "ff"
+      },
+      "built": {
+        "payloadBytes": 44,
+        "pool": {
+          "offset": 0,
+          "length": 40,
+          "count": 7,
+          "checkpointsOffset": 40,
+          "checkpointsLength": 4,
+          "checksum": 305419896,
+          "checkpointsChecksum": 2166136261,
+          "chunkChecksums": []
+        },
+        "tables": []
+      },
+      "compactJson": "{\"game\":\"wh2\",\"dbPackPath\":\"/x/db.pack\",\"dbPackSize\":1,\"dbPackMtimeMs\":2,\"schemaHash\":\"ff\",\"payloadBytes\":44,\"fieldTypes\":[],\"pool\":[40,7,4,305419896,2166136261,[]],\"tables\":[]}",
+      "identityKey": "[\"wh2\",\"/x/db.pack\",1,2,null,null,null,null,\"ff\",null,null]"
+    },
+    {
+      "name": "whole-number and large mtime",
+      "identity": {
+        "game": "wh3",
+        "dbPackPath": "C:\\d\\db.pack",
+        "dbPackSize": 9007199254740991,
+        "dbPackMtimeMs": 1.5e21,
+        "dbPackMtimeNs": "0",
+        "schemaHash": "00",
+        "sourceFormat": "packCore-exact"
+      },
+      "built": {
+        "payloadBytes": 59,
+        "pool": {
+          "offset": 0,
+          "length": 40,
+          "count": 7,
+          "checkpointsOffset": 40,
+          "checkpointsLength": 4,
+          "checksum": 305419896,
+          "checkpointsChecksum": 2166136261,
+          "chunkChecksums": [4294967295]
+        },
+        "tables": [
+          {
+            "packedFilePath": "unusedtables\\copy_tables\\data__",
+            "dbName": "copy_tables",
+            "rowCount": 0,
+            "schemaVersion": 0,
+            "columns": [
+              {
+                "name": "big",
+                "fieldType": "I64",
+                "offset": 90,
+                "length": 4,
+                "checksum": 4294967295
+              },
+              {
+                "name": "text",
+                "fieldType": "StringU16",
+                "offset": 94,
+                "length": 6,
+                "checksum": 19,
+                "probeChecksum": 20
+              },
+              {
+                "name": "real",
+                "fieldType": "F32",
+                "isKey": true,
+                "offset": 100,
+                "length": 5,
+                "checksum": 21
+              }
+            ]
+          }
+        ]
+      },
+      "compactJson": "{\"game\":\"wh3\",\"dbPackPath\":\"C:\\\\d\\\\db.pack\",\"dbPackSize\":9007199254740991,\"dbPackMtimeMs\":1.5e+21,\"dbPackMtimeNs\":\"0\",\"schemaHash\":\"00\",\"sourceFormat\":\"packCore-exact\",\"payloadBytes\":59,\"fieldTypes\":[\"I64\",\"StringU16\",\"F32\"],\"pool\":[40,7,4,305419896,2166136261,[4294967295]],\"tables\":[[\"unusedtables\\\\copy_tables\\\\data__\",0,0,null,null,[[\"big\",0,4,4294967295,0],[\"text\",1,6,19,0,null,null,20],[\"real\",2,5,21,1]]]]}",
+      "identityKey": "[\"wh3\",\"C:\\\\d\\\\db.pack\",9007199254740991,1.5e+21,\"0\",null,null,null,\"00\",\"packCore-exact\",null]"
+    }
+  ]
+}

@@ -58,6 +58,23 @@ impl BackendEvent for VanillaPackIndexBuildProgress {
     const NAME: &'static str = "vanilla_pack_index_build_progress";
 }
 
+/// Progress from a native vanilla DB cache (`WDBC`) build; `kind` is absent as in the TypeScript channel
+/// (`vanillaDbCacheBuildProgress`), and `build_id` is `<game>-<n>`. Disk or memory hits emit nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaDbCacheBuildProgress {
+    pub request_id: Option<String>,
+    pub build_id: String,
+    pub game: String,
+    pub phase: String,
+    pub percent: f64,
+    pub status: String,
+    pub detail: Option<String>,
+}
+impl BackendEvent for VanillaDbCacheBuildProgress {
+    const NAME: &'static str = "vanilla_db_cache_build_progress";
+}
+
 /// Type description of one event, for the bindings.
 pub struct EventInfo {
     pub name: &'static str,
@@ -78,6 +95,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::flows::FlowsLaunchProgress>(),
         info::<WorkshopStagingCopyProgress>(),
         info::<VanillaPackIndexBuildProgress>(),
+        info::<VanillaDbCacheBuildProgress>(),
         info::<crate::compat::CompatProgress>(),
         info::<crate::search::GlobalSearchProgressEvent>(),
         info::<crate::search::GlobalSearchResultsEvent>(),

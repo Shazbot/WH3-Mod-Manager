@@ -485,7 +485,7 @@ fn js_number(value: f64) -> String {
 
 /// `zlib.gunzipSync` + `toString("utf8")`: concatenated members continue, trailing bytes that do not start another
 /// member are ignored (as Node does).
-fn gunzip(block: &[u8]) -> Option<String> {
+pub(super) fn gunzip(block: &[u8]) -> Option<String> {
     let mut json = Vec::new();
     let mut input = block;
     loop {

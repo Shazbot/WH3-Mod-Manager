@@ -6,6 +6,7 @@
 //! merges the identity, encodes the metadata block and header, and concatenates. Entry order (ICU
 //! collation) is decided by TypeScript and passed in.
 mod codec;
+pub mod frame;
 pub mod decode;
 pub mod reader;
 #[cfg(test)]
