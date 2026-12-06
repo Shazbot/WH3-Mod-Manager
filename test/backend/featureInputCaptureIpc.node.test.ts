@@ -1,5 +1,6 @@
 // Model reads and index-work rules of the feature builds, driven through the real handlers with a stubbed backend.
 import * as fs from "node:fs/promises";
+import * as fsSync from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { deserialize, serialize } from "node:v8";
@@ -124,6 +125,8 @@ const stringField = (name: string) => ({
 const makeFixture = async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-feature-capture-ipc-"));
   state.userData = dir;
+  await fs.writeFile(path.join(dir, "manifest.txt"), "");
+  await fs.utimes(path.join(dir, "manifest.txt"), new Date(0), new Date(0));
   state.schemaPath = path.join(dir, "schema_wh3.json.zst");
   const definitions = {
     // The only table a Skills pack save without nodes writes.
@@ -170,7 +173,51 @@ const cleanup = async (dir: string) => {
   await fs.rm(dir, { recursive: true, force: true });
 };
 
+/** The fake addon models S9's ensure/open/selection commands while keeping fixture bytes and timing in this TS suite. */
+const mockPackIndexCommand = (
+  name: string,
+  argsJson: string,
+  confirmation: number | undefined,
+  onEnsure?: (args: Record<string, unknown>, identity: Record<string, unknown>) => void,
+): string | undefined => {
+  const args = JSON.parse(argsJson) as Record<string, unknown>;
+  if (name === "vanilla_pack_index_ensure") {
+    const dataFolder = String(args.dataFolder);
+    const packNames = args.packNames as string[];
+    fsSync.mkdirSync(dataFolder, { recursive: true });
+    const manifestPath = path.join(dataFolder, "manifest.txt");
+    if (!fsSync.existsSync(manifestPath)) fsSync.writeFileSync(manifestPath, "");
+    const manifest = fsSync.statSync(manifestPath);
+    const identity = {
+      game: args.game,
+      dataFolder,
+      manifestSize: manifest.size,
+      manifestMtimeMs: manifest.mtimeMs,
+      packCount: packNames.filter((packName) => fsSync.existsSync(path.join(dataFolder, packName))).length,
+    };
+    onEnsure?.(args, identity);
+    const cachePath = path.join(String(args.userDataPath), `vanilla-pack-index-${args.game}.bin`);
+    if (confirmation !== undefined && !fsSync.existsSync(cachePath)) {
+      fsSync.mkdirSync(path.dirname(cachePath), { recursive: true });
+      fsSync.writeFileSync(cachePath, "confirmed mock WVPI");
+    }
+    return JSON.stringify({ identity, path: confirmation === undefined ? null : cachePath, confirmation: confirmation ?? null });
+  }
+  if (name === "vanilla_pack_index_open") return JSON.stringify({ status: "ready" });
+  if (name === "vanilla_pack_index_select_packs_holding_tables" || name === "vanilla_pack_index_select_pack_paths_to_search") {
+    return JSON.stringify({ packPaths: [] });
+  }
+  if (name === "vanilla_pack_index_files_under_prefix") return JSON.stringify({ files: [] });
+  if (name === "vanilla_cache_close") return "null";
+  if (name === "default_table_versions") return "{}";
+  return undefined;
+};
+
 afterEach(async () => {
+  vi.doUnmock("../../src/backend/native");
+  vi.doUnmock("../../src/vanillaPackIndex/main");
+  vi.doUnmock("../../src/vanillaPackIndex/store");
+  vi.doUnmock("../../src/vanillaDbCache/store");
   vi.resetModules();
   for (const map of [state.handlers, state.listeners, state.rendererListeners, state.sent]) map.clear();
 });
@@ -220,12 +267,17 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
         throw new Error(`Unexpected backend command ${name} with ${args}`);
       });
       vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+      createNativeBackend: () => ({
+        command: async (name: string, args: string, requestId: string | null) =>
+          mockPackIndexCommand(name, args, confirmation) ?? command(name, args),
+        cancel: () => undefined,
+        commandNames: () => [],
+      }),
         logToConsole: () => undefined,
       }));
-      vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => ({
-        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/store")>()),
-        getConfirmedVanillaPackIndexNumber: () => confirmation,
+      vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
+        getConfirmedMainVanillaPackIndexNumber: () => confirmation,
       }));
       const fx = await makeFixture();
       try {
@@ -310,7 +362,12 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
         throw new Error(`Unexpected backend command ${name} with ${args}`);
       });
       vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        createNativeBackend: () => ({
+          command: async (name: string, args: string, requestId: string | null) =>
+            mockPackIndexCommand(name, args, undefined) ?? command(name, args),
+          cancel: () => undefined,
+          commandNames: () => [],
+        }),
         logToConsole: () => undefined,
       }));
       const fx = await makeFixture();
@@ -471,9 +528,35 @@ const withScenario = async <T>(
     throw new Error(`Unexpected backend command ${name} with ${args}`);
   });
   vi.doMock("../../src/backend/native", () => ({
-    createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+    createNativeBackend: () => ({
+      command: async (name: string, args: string, requestId: string | null) =>
+        mockPackIndexCommand(name, args, ctx.confirmation, (captured) => {
+          ctx.counts.resolve++;
+          const packNames = captured.packNames as string[];
+          ctx.indexRequests.push({
+            game: captured.game,
+            dataFolder: captured.dataFolder,
+            packNames,
+            packPaths: packNames.filter((packName) => fsSync.existsSync(path.join(String(captured.dataFolder), packName)))
+              .map((packName) => path.join(String(captured.dataFolder), packName)),
+          });
+          hook("index");
+        }) ?? command(name, args),
+      cancel: () => undefined,
+      commandNames: () => [],
+    }),
     logToConsole: () => undefined,
   }));
+  vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => {
+    const original = await importOriginal<typeof import("../../src/vanillaPackIndex/main")>();
+    return {
+      ...original,
+      getConfirmedMainVanillaPackIndexNumber: (...args: Parameters<typeof original.getConfirmedMainVanillaPackIndexNumber>) => {
+        ctx.counts.confirmed++;
+        return original.getConfirmedMainVanillaPackIndexNumber(...args);
+      },
+    };
+  });
   vi.doMock("../../src/vanillaPackIndex/store", async (importOriginal) => {
     const original = await importOriginal<typeof import("../../src/vanillaPackIndex/store")>();
     return {
@@ -556,6 +639,7 @@ const withScenario = async <T>(
     ctx.dbCachePath = dbStore.getVanillaDbCacheFilePath("wh3");
     await fs.writeFile(ctx.dbCachePath, "");
     await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nlocal_en.pack\n");
+    await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));
     const folderA = appData.gamesToGameFolderPaths.wh3;
     const english = !!appData.isUsingEnglishLocalizations;
     appData.allVanillaPackNames = new Set(["db.pack", "local_en.pack"]);
@@ -815,7 +899,7 @@ describe.skipIf(!getNativeBinding())("index work of the feature builds through E
             expect(work(ctx)).toEqual({ identity: 0, resolve: 0, confirmed: 0, trees: 0 });
           } else {
             // Skills and Technology have no cacheOnly call; this proves the counters see a build's index work.
-            expect(work(ctx)).toMatchObject({ identity: 1, resolve: 1, confirmed: 0 });
+            expect(work(ctx)).toMatchObject({ identity: 0, resolve: 1, confirmed: 0 });
           }
           const before = work(ctx);
           await startFeature(ctx, c, mods);
@@ -837,7 +921,7 @@ describe.skipIf(!getNativeBinding())("index work of the feature builds through E
         async (ctx) => {
           const mods = [modOf(ctx.dir, "original.pack", 1)];
           await startFeature(ctx, c, mods);
-          expect(work(ctx)).toMatchObject({ identity: 1, resolve: 1 });
+          expect(work(ctx)).toMatchObject({ identity: 0, resolve: 1 });
           const before = work(ctx);
           // Not confirmed now: nothing to rebuild for, so the call reuses the handle after one cheap check.
           await startFeature(ctx, c, mods);
@@ -977,6 +1061,7 @@ describe.skipIf(!getNativeBinding())("campaign map index confirmation through El
         appData.allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
         appData.currentLanguage = "en";
         await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
+        await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));
         await writeRawPack(
           path.join(fx.dir, "extra.pack"),
           [{ name: "campaign_maps\\wh3_main_combi\\map_data.esf", buffer: Buffer.from("not an esf file") }],

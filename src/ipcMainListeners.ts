@@ -299,14 +299,14 @@ import {
   type AssetBytes,
 } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
-import { collectVanillaFilesUnderPrefix } from "./vanillaPackIndex/format";
-import { selectPackPathsToSearch } from "./vanillaPackIndex/select";
 import {
-  captureVanillaPackIndexRequest,
-  getConfirmedVanillaPackIndexNumber,
-  getVanillaPackIndex,
-  resolveVanillaPackIndex,
-} from "./vanillaPackIndex/store";
+  captureMainVanillaPackIndexRequest,
+  filesUnderPrefixMainVanillaPackIndex,
+  getConfirmedMainVanillaPackIndexNumber,
+  getMainVanillaPackPaths,
+  resolveMainVanillaPackIndex,
+  selectMainVanillaPackPathsToSearch,
+} from "./vanillaPackIndex/main";
 import {
   captureFeatureInputs,
   ensureFeatureHandle,
@@ -1429,7 +1429,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       (appData.currentGame !== capture.game ||
         appData.gamesToGameFolderPaths[capture.game]?.dataFolder !== capture.dataFolder)
         ? undefined
-        : getConfirmedVanillaPackIndexNumber();
+        : getConfirmedMainVanillaPackIndexNumber(capture?.request);
     return !!handle && !needsDegradedRebuild(handle.degraded, performance.now(), confirmedNow);
   };
   /**
@@ -1614,16 +1614,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    */
   const narrowUnitViewerAssetPackPaths = async (session: UnitViewerSession, normalizedPaths: readonly string[]) => {
     const packPathsByPriority = session.assetPackPaths.toReversed();
-    const vanillaIndex = await getVanillaPackIndex();
-    if (!vanillaIndex) return packPathsByPriority;
-    return selectPackPathsToSearch(
-      vanillaIndex,
+    const request = captureMainVanillaPackIndexRequest();
+    const resolution = await resolveMainVanillaPackIndex(request);
+    return selectMainVanillaPackPathsToSearch(
+      request,
       // Every spelling the walk itself would try, so a pack is kept if it wins any of them.
       normalizedPaths.flatMap((normalizedPath) => getUnitViewerAssetCandidates(normalizedPath)),
       packPathsByPriority,
       // The session's paths were built by joining these very names onto the data folder, so this
       // tells its vanilla packs from its mods exactly the way the list was assembled.
-      new Set([...appData.allVanillaPackNames].map((packName) => packName.toLowerCase())),
+      [...appData.allVanillaPackNames].map((packName) => packName.toLowerCase()),
+      resolution,
     );
   };
 
@@ -2021,19 +2022,20 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       let asset = await getUnitViewerAsset(session, normalizedPath);
       if (!asset && /\\tech\\[^\\]+\.anim$/i.test(normalizedPath)) {
         const folder = normalizedPath.slice(0, normalizedPath.lastIndexOf("\\") + 1);
-        const vanillaIndex = await getVanillaPackIndex();
+        const request = captureMainVanillaPackIndexRequest();
         const availablePaths = new Set<string>();
         const sessionPackNames = new Set(
           session.assetPackPaths.map((packPath) => nodePath.basename(packPath).toLowerCase()),
         );
-        if (vanillaIndex) {
-          for (const [filePath, packName] of collectVanillaFilesUnderPrefix(vanillaIndex, folder)) {
+        const vanillaFiles = await filesUnderPrefixMainVanillaPackIndex(request, folder);
+        if (vanillaFiles !== undefined) {
+          for (const { path: filePath, packName } of vanillaFiles) {
             if (sessionPackNames.has(packName.toLowerCase())) availablePaths.add(filePath);
           }
         }
         const vanillaNames = new Set([...appData.allVanillaPackNames].map((name) => name.toLowerCase()));
         for (const packPath of session.assetPackPaths) {
-          if (vanillaIndex && vanillaNames.has(nodePath.basename(packPath).toLowerCase())) continue;
+          if (vanillaFiles !== undefined && vanillaNames.has(nodePath.basename(packPath).toLowerCase())) continue;
           const pack = await getOrLoadPackFromAppData(packPath);
           for (const file of pack?.packedFiles ?? []) {
             if (file.name.toLowerCase().startsWith(folder.toLowerCase())) availablePaths.add(file.name);
@@ -2290,7 +2292,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       );
       if (!capture) throw new Error("The Warhammer 3 data folder is not configured.");
       const { game, dataFolder, request: indexRequest } = capture;
-      const vanillaPackPaths = [...indexRequest.packPaths()];
+      const vanillaPackPaths = getMainVanillaPackPaths(indexRequest);
       const englishLocalizationPackPaths = getVanillaLocalisationPackPathsFor(
         indexRequest.packNames,
         capture.currentLanguage,
@@ -2300,7 +2302,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const sortedMods = capture.sortedMods;
       const cacheKey = getUnitViewerHandleKey(enabledMods);
       const { appVersion, userDataPath } = capture;
-      const { arg: vanillaPackIndex } = await resolveVanillaPackIndex(indexRequest);
+      const { arg: vanillaPackIndex } = await resolveMainVanillaPackIndex(indexRequest);
       const { payloadJson } = await runBuildingsCall(
         enabledMods,
         (handle) =>
@@ -2408,7 +2410,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const quick = await prepareFeatureInputs(capture, true);
     // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
     let result = await createMainCommands().buildingsBuild(
-      buildBuildingsBuildArgs({ ...quick.inputs, vanillaPackPaths: [...capture.request.packPaths()] }, startpos, true),
+      buildBuildingsBuildArgs({ ...quick.inputs, vanillaPackPaths: getMainVanillaPackPaths(capture.request) }, startpos, true),
     );
     let confirmation: number | undefined;
     if (!result.ready) {
@@ -5900,7 +5902,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Everything the search reads of the app is read here, in the tick `game` is, before the awaits below: the
       // folder, the vanilla pack names (so the localisation packs and the pack paths), the schema and the index request.
       const searchDataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-      const indexRequest = captureVanillaPackIndexRequest();
+      const indexRequest = captureMainVanillaPackIndexRequest();
       const searchLocPackPaths = searchDataFolder
         ? getVanillaLocalisationPackPathsFor(
             indexRequest.packNames,
@@ -5946,7 +5948,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // The index is resolved once, and only when a vanilla files target needs it; otherwise Rust is given null.
       let vanillaPackIndex: VanillaPackIndexArg | null = null;
       if (needed.files && !cancelState.canceled) {
-        vanillaPackIndex = (await resolveVanillaPackIndex(indexRequest)).arg;
+        vanillaPackIndex = (await resolveMainVanillaPackIndex(indexRequest)).arg;
       }
 
       if (cancelState.canceled) {
@@ -5971,7 +5973,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           vanillaDbCachePath,
           vanillaLocCachePath,
           vanillaPackIndex,
-          vanillaPackPathsInLoadOrder: [...indexRequest.packPaths()],
+          vanillaPackPathsInLoadOrder: getMainVanillaPackPaths(indexRequest),
         }),
         cancelState.requestId,
       );
@@ -8952,7 +8954,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const openVanillaViewerIndex = async (game: string, dataFolder: string | undefined): Promise<string | undefined> => {
     if (!dataFolder || appData.currentGame !== game || appData.gamesToGameFolderPaths[game]?.dataFolder !== dataFolder)
       return undefined;
-    const resolved = await resolveVanillaPackIndex(captureVanillaPackIndexRequest(), { retryFailedSave: false });
+    const resolved = await resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest(), { retryFailedSave: false });
     const identity = resolved.arg?.identity;
     const indexPath = resolved.arg?.path;
     if (

@@ -22,13 +22,14 @@ import {
 import { getVanillaLocCacheFilePath } from "../vanillaLocCache/identity";
 import { getVanillaLocalisationPackPaths } from "../vanillaLocCache/packs";
 import { openOrBuildVanillaLocCache } from "../vanillaLocCache/store";
-import { selectVanillaPacksHoldingTables } from "../vanillaPackIndex/select";
+import type { VanillaPackIndexRequest } from "../vanillaPackIndex/store";
 import {
-  captureVanillaPackIndexRequest,
-  getConfirmedVanillaPackIndexNumber,
-  resolveVanillaPackIndex,
-  type VanillaPackIndexRequest,
-} from "../vanillaPackIndex/store";
+  getConfirmedMainVanillaPackIndexNumber,
+  captureMainVanillaPackIndexRequest,
+  getMainVanillaPackPaths,
+  resolveMainVanillaPackIndex,
+  selectMainVanillaPacksHoldingTables,
+} from "../vanillaPackIndex/main";
 import { DEGRADED_RETRY_MS, type DegradedState, needsDegradedRebuild } from "../utility/degradedHandle";
 import { getMainBackend } from "./main";
 import type { SkillsBuildInputs } from "./skills";
@@ -75,7 +76,7 @@ export const captureFeatureInputs = (
     schemaPath: getSchemaFilePath(game),
     userDataPath,
     appVersion: app.getVersion(),
-    request: captureVanillaPackIndexRequest(),
+    request: captureMainVanillaPackIndexRequest(),
   };
 };
 
@@ -136,8 +137,8 @@ export const prepareFeatureInputs = async (
   const dbPackPath = nodePath.join(capture.dataFolder, gameToPackWithDBTablesName[capture.game]);
   const vanillaDbCachePath = cacheOnly ? undefined : await getFeatureDbCachePath(capture.game);
   const vanillaLocCachePath = await getFeatureLocCachePath(capture);
-  const resolved = cacheOnly ? undefined : await resolveVanillaPackIndex(capture.request);
-  const vanillaPackPaths = cacheOnly ? [] : [...capture.request.packPaths()];
+  const resolved = cacheOnly ? undefined : await resolveMainVanillaPackIndex(capture.request);
+  const vanillaPackPaths = cacheOnly ? [] : getMainVanillaPackPaths(capture.request);
   return {
     inputs: {
       game: capture.game,
@@ -145,8 +146,8 @@ export const prepareFeatureInputs = async (
       schemaPath: capture.schemaPath,
       dbPackPath,
       // The packs the SAME index says hold the tables (`readVanillaTablePacks`); empty reads `db.pack` alone.
-      vanillaTablePackPaths: resolved?.index
-        ? selectVanillaPacksHoldingTables(resolved.index, capture.tablePrefixes, vanillaPackPaths)
+      vanillaTablePackPaths: resolved
+        ? await selectMainVanillaPacksHoldingTables(capture.request, capture.tablePrefixes, vanillaPackPaths, resolved)
         : [],
       vanillaDbCachePath,
       vanillaLocCachePath,
@@ -190,7 +191,7 @@ export interface EnsureFeatureHandleOptions<H extends FeatureHandle> {
 export const ensureFeatureHandle = async <H extends FeatureHandle>(
   options: EnsureFeatureHandleOptions<H>,
 ): Promise<H | undefined> => {
-  const confirmedNow = options.confirmedNow ?? getConfirmedVanillaPackIndexNumber;
+  const confirmedNow = options.confirmedNow ?? (() => getConfirmedMainVanillaPackIndexNumber());
   const now = options.now ?? (() => performance.now());
   const usable = (handle: H | undefined, checkConfirmed = confirmedNow): H | undefined =>
     handle && handle.key === options.key && !needsDegradedRebuild(handle.degraded, now(), checkConfirmed)
@@ -201,7 +202,9 @@ export const ensureFeatureHandle = async <H extends FeatureHandle>(
     appData.currentGame === capture.game &&
     appData.gamesToGameFolderPaths[capture.game]?.dataFolder === capture.dataFolder;
   const checkCapturedConfirmation = (capture: FeatureCapture) => () =>
-    isCapturedGameCurrent(capture) ? confirmedNow() : undefined;
+    isCapturedGameCurrent(capture)
+      ? options.confirmedNow?.() ?? getConfirmedMainVanillaPackIndexNumber(capture.request)
+      : undefined;
   const hit = usable(
     options.current(),
     options.preCaptured ? checkCapturedConfirmation(options.preCaptured) : confirmedNow,

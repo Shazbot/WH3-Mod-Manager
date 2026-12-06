@@ -8,7 +8,7 @@ import * as nodePath from "path";
 import { randomUUID } from "node:crypto";
 import { isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
 import type { VanillaPackIndexArg } from "./backend/bindings";
-import { captureVanillaPackIndexRequest, resolveVanillaPackIndex } from "./vanillaPackIndex/store";
+import { captureMainVanillaPackIndexRequest, resolveMainVanillaPackIndex } from "./vanillaPackIndex/main";
 import { describeDBCloneSaveError } from "./utility/dbCloneSave";
 import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
 import {
@@ -40,7 +40,7 @@ interface DBCloneExecutionContext {
  * rejects, so an unused (shared) lookup cannot cause an unhandled rejection.
  */
 const startVanillaPackIndexLookup = (): Promise<VanillaPackIndexArg | null> =>
-  resolveVanillaPackIndex(captureVanillaPackIndexRequest()).then((resolved) => resolved.arg);
+  resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest()).then((resolved) => resolved.arg);
 
 /**
  * A renderer can ask for the same tree more than once while its modal is mounting (React StrictMode

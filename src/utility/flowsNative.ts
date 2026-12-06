@@ -14,6 +14,7 @@ import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
 import { getSchemaFilePath } from "../schema";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
+import { captureMainVanillaPackIndexRequest, resolveMainVanillaPackIndex } from "../vanillaPackIndex/main";
 
 export type FlowsCommands = Pick<
   Commands,
@@ -52,11 +53,10 @@ export const flowsNative: {
   onnxRuntimePath: () => resolveOnnxRuntimeLibrary(__dirname),
   ensureVanillaCaches: async (requestedGame = appData.currentGame) => {
     if (appData.currentGame !== requestedGame) throw new Error("The game changed before flow caches were prepared.");
+    const indexRequest = captureMainVanillaPackIndexRequest();
     const dbCache = await import("../vanillaDbCache/store");
-    const packIndex = await import("../vanillaPackIndex/store");
-    const indexRequest = packIndex.captureVanillaPackIndexRequest();
     const reader = await dbCache.getVanillaDbCacheReader();
-    const index = await packIndex.resolveVanillaPackIndex(indexRequest);
+    const index = await resolveMainVanillaPackIndex(indexRequest);
     if (appData.currentGame !== requestedGame) throw new Error("The game changed while preparing vanilla flow caches.");
     return {
       dbCachePath: reader ? dbCache.getVanillaDbCacheFilePath(requestedGame) : undefined,

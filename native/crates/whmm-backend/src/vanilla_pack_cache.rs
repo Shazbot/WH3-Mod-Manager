@@ -767,6 +767,23 @@ fn summary(index: &VanillaPackIndex) -> VanillaPackIndexSummary {
 // ---------------------------------------------------------------------------------------------------------------
 // WVPI commands
 
+fn promote_feature_index(
+    registry: &CacheRegistry,
+    key: &str,
+    stamp: Option<(u64, Option<std::time::SystemTime>)>,
+    identity: &PackIndexIdentity,
+) -> Option<Arc<VanillaPackIndex>> {
+    let stamp = stamp?;
+    let feature = registry.feature_index(key)?;
+    if feature.stamp != Some(stamp) || !feature.reader.is_current(identity) { return None; }
+    let reader = feature.reader.clone();
+    registry.insert(key.to_string(), Entry {
+        reader: Reader::PackIndex(reader.clone()), stamp: Some(stamp), identity: None,
+        index_identity: Some(identity.clone()),
+    });
+    Some(reader)
+}
+
 /// Opens (or reuses) the vanilla pack index at `path` (the zstd file the store writes) and keeps it open. Reuse
 /// requires the same file stamp and identity. `{ status: "miss" }` for any file `decodeVanillaPackIndex` rejects or
 /// whose identity is not current (`isVanillaPackIndexCurrent`), and for a file that does not exist.
@@ -783,6 +800,13 @@ pub async fn vanilla_pack_index_open(
         let stamp = file_stamp(Path::new(&args.path));
         if let Some(Entry { reader: Reader::PackIndex(reader), stamp: opened, index_identity, .. }) = registry.get(&key) {
             if opened == stamp && index_identity == identity {
+                return Ok(VanillaPackIndexOpenResult::Ready(Box::new(summary(&reader))));
+            }
+        }
+        // Ensure already opened and validated this exact file for feature/DB Clone reads. Promote that same reader
+        // into the viewer slot rather than decompressing the WVPI a second time on the first viewer query.
+        if let Some(identity) = identity.as_ref() {
+            if let Some(reader) = promote_feature_index(registry, &key, stamp, identity) {
                 return Ok(VanillaPackIndexOpenResult::Ready(Box::new(summary(&reader))));
             }
         }
@@ -1356,6 +1380,27 @@ mod ensure_tests {
         assert_eq!(result.path.as_deref(), cache_path.to_str());
         assert!(result.confirmation.is_some());
         assert_eq!(pack_stamp(cache_path.to_str().unwrap()).unwrap(), before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn ensured_feature_reader_is_reused_by_first_viewer_open() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let registry = CacheRegistry::default();
+        let ensured = ensure_pack_index_inner(args(&root, vec!["vanilla.pack"], 25), &registry, |_, _, _, _| {}, || false).unwrap();
+        let path = ensured.path.unwrap();
+        let identity = ensured.identity.unwrap().to_identity();
+        let key = registry_key(&path);
+        let feature_reader = registry.feature_index(&key).expect("ensure retains feature reader").reader;
+        let promoted = promote_feature_index(&registry, &key, pack_stamp(&path), &identity).expect("viewer promotion");
+        assert!(Arc::ptr_eq(&feature_reader, &promoted));
+        let viewer = registry.get(&key).expect("viewer registry entry");
+        let Reader::PackIndex(viewer_reader) = viewer.reader else { panic!("expected WVPI reader") };
+        assert!(Arc::ptr_eq(&feature_reader, &viewer_reader));
         std::fs::remove_dir_all(root).unwrap();
     }
 
