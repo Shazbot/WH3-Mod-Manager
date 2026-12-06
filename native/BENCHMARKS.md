@@ -588,3 +588,29 @@ Timer gaps come from a 1 ms polling interval and include Windows timer
 scheduling. Peak RSS includes the Vitest worker and fixture setup. These are
 prepare-only measurements. They exclude launch flow execution, staging, helper
 activation and Steam.
+
+## S9 cache ownership
+
+Windows release-addon measurements with temporary `userData`. Values are medians, in milliseconds for wall time and maximum main-thread gap, and decimal MB for peak RSS. Cold means an empty application cache. These runs did not flush the Windows file cache. Each row uses separate benchmark processes. WVPI uses separate TypeScript and Rust harness runs, so its timings include their respective adapter and setup costs. The other rows compare alternating processes, five samples per engine for WDBC and WLCC and three for WVFC and mod metadata.
+
+| Path                         | TypeScript wall / gap / RSS | Rust wall / gap / RSS |
+| ---------------------------- | --------------------------: | --------------------: |
+| WVPI cold                    |         7,092 / 1,512 / 752 |      1,712 / 22 / 268 |
+| WVPI warm                    |             34.6 / 14 / 608 |        32.2 / 22 / 57 |
+| WDBC cold                    |           1,813 / 228 / 521 |      1,652 / 12 / 533 |
+| WDBC warm                    |             11.2 / 0* / 228 |       18.7 / 10 / 186 |
+| WLCC cold                    |            1,164 / 51 / 300 |      1,096 / 10 / 303 |
+| WLCC warm                    |             65.1 / 0* / 127 |       28.7 / 10 / 120 |
+| WVFC cold host warm-up       |           6,346 / 414 / 444 |        392 / 12 / 314 |
+| WVFC full-cache hit          |              141 / 15 / 428 |         64 / 10 / 209 |
+| WVFC startup reads and flush |               71 / 36 / 190 |         68 / 20 / 179 |
+| Header scan cold             |           1,977 / 410 / 283 |        714 / 16 / 261 |
+| Header scan warm             |             35.8 / 17 / 284 |       14.0 / 17 / 246 |
+| Customizable scan cold       |             742 / 138 / 294 |      1,082 / 16 / 269 |
+| Customizable scan warm       |             41.9 / 17 / 258 |       13.4 / 17 / 248 |
+
+\* Zero means the gap sampler did not observe a turn during the measured operation. The mod metadata harness reports the event-loop monitor maximum. The harnesses use different timing scopes, so compare implementations within each row.
+
+The user accepted the warm WDBC increase of about 8 ms and the cold customizable scan increase of 46%. The customizable corpus contains 537 WH3 data packs with indexes that the TypeScript baseline can read. The WVFC runs matched compressed and decoded bytes across both implementations on the 271-pack manifest and three-pack startup subset. WH3AssetHost loaded the temporary Rust-written 271-pack WVFC. Installed-game header parity also matched all 271 manifest packs.
+
+Harnesses are `test/profiling/step4NativeWvpiBench.cjs`, `test/profiling/step4CacheBenchRunner.cjs`, `test/profiling/step4CacheBench.node.test.ts`, and `test/backend/packMetadataBenchmark.node.test.ts`. The latter two have their own opt-in environment variables. The WDBC measurements precede the per-hit `db.pack` stamp recheck in `aceb101e`; the installed-data parity run after that change passed separately.
