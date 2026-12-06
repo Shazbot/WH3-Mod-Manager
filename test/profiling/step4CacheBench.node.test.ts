@@ -501,6 +501,13 @@ benchIt(
     const sample = await runScenario();
     const output = samplePath;
     await fs.mkdir(path.dirname(output), { recursive: true });
+    let preservedWvpiPath: string | undefined;
+    if (scenario === "wvpi-cold" && process.env.WHMM_S9_BENCH_PRESERVE_WVPI === "1") {
+      const store = await import("../../src/vanillaPackIndex/store");
+      const cachePath = store.getVanillaPackIndexFilePath("wh3");
+      preservedWvpiPath = `${output}.wvpi`;
+      await fs.copyFile(cachePath, preservedWvpiPath);
+    }
     await fs.writeFile(
       output,
       JSON.stringify(
@@ -514,6 +521,7 @@ benchIt(
           customizableInput:
             "four renderer tables plus whmmflows; all installed non-vanilla mod paths are used as a stress corpus",
           userData: "temporary",
+          preservedWvpiPath,
           engine: "typescript-store-path; WLCC and WDBC delegate payload construction to the existing native builder",
           privateClosures: ["header-scan-cold/warm", "customizable-cold/warm"],
           coldDiskCaveat: "Cold means an empty temporary cache; Windows OS file cache may be warm.",

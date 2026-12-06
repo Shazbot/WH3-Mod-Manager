@@ -1,6 +1,6 @@
 //! Reader for the vanilla pack index (`WVPI`): which vanilla pack wins for each vanilla file path. Port of the read
 //! half of `src/vanillaPackIndex/format.ts` (`decodeVanillaPackIndex`, `isVanillaPackIndexCurrent` and the queries)
-//! and of the pure helpers in `select.ts`. The builder and encoder stay TypeScript.
+//! and of the pure helpers in `select.ts`. The builder and encoder preserve the same v2 wire format.
 //!
 //! The decoded layout stays resident the way TypeScript holds it: one front-coded byte block (binary searchable,
 //! never expanded), the checkpoint array, one `u16` pack id per rank and the pack names. Paths are UTF-16 code unit
@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::vanilla_db_cache::reader::OpenFailure;
 
 pub mod block;
+pub mod build;
 pub mod query;
 #[cfg(test)]
 mod tests;
@@ -24,7 +25,7 @@ pub const FORMAT_VERSION: u32 = 2;
 pub const HEADER_BYTES: usize = 32;
 
 /// `VanillaPackIndexIdentity`, as asked for by `isVanillaPackIndexCurrent`.
-#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackIndexIdentity {
     pub game: String,

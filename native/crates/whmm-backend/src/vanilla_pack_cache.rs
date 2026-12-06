@@ -10,14 +10,15 @@
 //! Predicates of the TypeScript queries (`includeFile`, `includeBranch`, `matches`) are closures there; here they are
 //! declarative lists (see `PathFilter`, `FilesMatching`). Arbitrary predicates (`parseDBTablePath`, regular
 //! expressions) stay with the TypeScript queries.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use whmm_core::vanilla_db_cache::reader::OpenFailure;
 use whmm_core::vanilla_pack_files_cache::{Entry as PackEntry, VanillaPackFilesCache};
+use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::vanilla_pack_index::{self as pack_index, PackIndexIdentity, VanillaPackIndex};
 
 use crate::backend::CommandContext;
@@ -81,7 +82,7 @@ fn open_index(path: &str, identity: Option<&PackIndexIdentity>) -> Result<Result
 
 /// What main hands a feature or DB Clone command about the vanilla pack index (`vanillaPackIndex`; `null` when no index
 /// can exist): the identity the index must have been built from and, when main confirmed the file, its path.
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexArg {
     pub identity: PackIndexIdentityArgs,
@@ -266,7 +267,7 @@ async fn on_pool<T: Send + 'static>(
 // ---------------------------------------------------------------------------------------------------------------
 // WVPI wire types
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackIndexIdentityArgs {
     pub game: String,
@@ -274,6 +275,226 @@ pub struct PackIndexIdentityArgs {
     pub manifest_size: f64,
     pub manifest_mtime_ms: f64,
     pub pack_count: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackIndexEnsureArgs {
+    pub game: String,
+    pub data_folder: String,
+    pub pack_names: Vec<String>,
+    pub user_data_path: String,
+    #[specta(type = f64)]
+    pub generation: u64,
+    #[serde(default = "retry_pack_index_save")]
+    pub retry_failed_save: bool,
+}
+
+fn retry_pack_index_save() -> bool { true }
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackIndexEnsureResult {
+    pub identity: Option<PackIndexIdentityArgs>,
+    pub path: Option<String>,
+    #[specta(type = f64)]
+    pub confirmation: Option<u64>,
+}
+
+static PACK_INDEX_STORE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static PACK_INDEX_GENERATIONS: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+static PACK_INDEX_CONFIRMATIONS: OnceLock<Mutex<HashMap<String, (String, u64, Option<SystemTime>, u64)>>> = OnceLock::new();
+static PACK_INDEX_FAILED_SAVES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+static NEXT_PACK_INDEX_CONFIRMATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn pack_index_identity(args: &VanillaPackIndexEnsureArgs, existing: &[String]) -> Option<PackIndexIdentity> {
+    if existing.is_empty() { return None; }
+    let manifest = Path::new(&args.data_folder).join("manifest.txt");
+    let metadata = std::fs::metadata(manifest).ok()?;
+    let modified = metadata.modified().ok()?;
+    Some(PackIndexIdentity {
+        game: args.game.clone(),
+        data_folder: args.data_folder.clone(),
+        manifest_size: metadata.len() as f64,
+        manifest_mtime_ms: whmm_core::js::node_mtime_ms(modified)?,
+        pack_count: existing.len() as f64,
+    })
+}
+
+fn pack_stamp(path: &str) -> Option<(u64, Option<SystemTime>)> {
+    let metadata = std::fs::metadata(path).ok()?;
+    Some((metadata.len(), metadata.modified().ok()))
+}
+
+fn pack_index_confirm(path: &str, identity: &PackIndexIdentity) -> Option<u64> {
+    let stamp = pack_stamp(path)?;
+    let key = format!("{}\n{}", path, identity.game);
+    let identity_key = serde_json::to_string(identity).ok()?;
+    let mut records = PACK_INDEX_CONFIRMATIONS.get_or_init(|| Mutex::new(HashMap::new())).lock().ok()?;
+    if let Some((known_identity, size, modified, confirmation)) = records.get(&key) {
+        if known_identity == &identity_key && *size == stamp.0 && *modified == stamp.1 {
+            return Some(*confirmation);
+        }
+    }
+    let confirmation = NEXT_PACK_INDEX_CONFIRMATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    records.insert(key, (identity_key, stamp.0, stamp.1, confirmation));
+    Some(confirmation)
+}
+
+fn ensure_pack_index_inner(
+    args: VanillaPackIndexEnsureArgs,
+    registry: &CacheRegistry,
+    mut report: impl FnMut(&str, f64, &str, Option<String>),
+    mut cancelled: impl FnMut() -> bool,
+) -> Result<VanillaPackIndexEnsureResult, CommandError> {
+    let game = PackGame::from_id(&args.game).ok_or_else(|| CommandError::invalid_args(format!("Unsupported game {}", args.game)))?;
+    let data = Path::new(&args.data_folder);
+    let existing: Vec<String> = args.pack_names.iter().map(|name| data.join(name)).filter(|path| path.exists())
+        .map(|path| path.to_string_lossy().into_owned()).collect();
+    let Some(identity) = pack_index_identity(&args, &existing) else {
+        return Ok(VanillaPackIndexEnsureResult { identity: None, path: None, confirmation: None });
+    };
+    let identity_args = PackIndexIdentityArgs {
+        game: identity.game.clone(), data_folder: identity.data_folder.clone(), manifest_size: identity.manifest_size,
+        manifest_mtime_ms: identity.manifest_mtime_ms, pack_count: identity.pack_count,
+    };
+    let cache_path = Path::new(&args.user_data_path).join(format!("vanilla-pack-index-{}.bin", args.game));
+    let cache_path_string = cache_path.to_string_lossy().into_owned();
+    let cache_arg = VanillaPackIndexArg { identity: identity_args.clone(), path: Some(cache_path_string.clone()) };
+
+    // Explicit generations reject work that became stale while it waited for the global writer.
+    // One captured app request generation spans all games under this userData root.
+    let generation_key = args.user_data_path.clone();
+    {
+        let mut generations = PACK_INDEX_GENERATIONS.get_or_init(|| Mutex::new(HashMap::new())).lock()
+            .map_err(|_| CommandError::internal("WVPI generation lock poisoned"))?;
+        let latest = generations.entry(generation_key.clone()).or_default();
+        *latest = (*latest).max(args.generation);
+    }
+    let _writer = PACK_INDEX_STORE_LOCK.get_or_init(|| Mutex::new(())).lock()
+        .map_err(|_| CommandError::internal("WVPI store lock poisoned"))?;
+    let latest_generation = || PACK_INDEX_GENERATIONS.get_or_init(|| Mutex::new(HashMap::new())).lock()
+        .ok().and_then(|generations| generations.get(&generation_key).copied()).unwrap_or(args.generation);
+    if latest_generation() > args.generation {
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    if resolve_index(registry, Some(&cache_arg)).index().is_some() {
+        let confirmation = pack_index_confirm(&cache_path_string, &identity);
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: confirmation.map(|_| cache_path_string), confirmation });
+    }
+    let identity_key = format!("{}\n{}", cache_path_string, serde_json::to_string(&identity).map_err(|error| CommandError::internal(error.to_string()))?);
+    let failed_before = PACK_INDEX_FAILED_SAVES.get_or_init(|| Mutex::new(HashSet::new())).lock()
+        .map_err(|_| CommandError::internal("WVPI save-failure lock poisoned"))?.contains(&identity_key);
+    if latest_generation() > args.generation || (failed_before && !args.retry_failed_save) {
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+
+    let source_stamps: Vec<_> = existing.iter().map(|path| pack_stamp(path)).collect();
+    let mut packs = Vec::new();
+    report("reading-packs", 5.0, "running", None);
+    for (index, path) in existing.iter().enumerate() {
+        if cancelled() {
+            report("complete", 0.0, "cancelled", Some("WVPI build cancelled".into()));
+            return Err(CommandError::cancelled());
+        }
+        if let Ok(reader) = PackReader::open(path, game, DEFAULT_MAX_INDEX_BYTES) {
+            let name = Path::new(path).file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+            packs.push((name, reader.index().entries.iter().map(|entry| entry.name.clone()).collect()));
+        }
+        report("reading-packs", 5.0 + ((index + 1) as f64 / existing.len() as f64) * 65.0, "running", Path::new(path).file_name().map(|name| name.to_string_lossy().into_owned()));
+    }
+    if latest_generation() > args.generation
+        || cancelled()
+        || pack_index_identity(&args, &existing).as_ref() != Some(&identity)
+        || source_stamps.iter().zip(&existing).any(|(before, path)| *before != pack_stamp(path))
+    {
+        let is_cancelled = cancelled();
+        report("complete", 0.0, if is_cancelled { "cancelled" } else { "failed" }, Some(if is_cancelled { "WVPI build cancelled" } else { "WVPI inputs changed during the build" }.into()));
+        if is_cancelled { return Err(CommandError::cancelled()); }
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    report("encoding", 70.0, "running", None);
+    let bytes = match whmm_core::vanilla_pack_index::build::build_bytes(&identity, &packs) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            report("complete", 0.0, "failed", Some(error.clone()));
+            return Err(CommandError::internal(error));
+        }
+    };
+    let compressed = match whmm_core::zstd_codec::compress(&bytes, 1) {
+        Ok(compressed) => compressed,
+        Err(error) => {
+            report("complete", 0.0, "failed", Some(error.clone()));
+            return Err(CommandError::internal(error));
+        }
+    };
+    if latest_generation() > args.generation
+        || cancelled()
+        || pack_index_identity(&args, &existing).as_ref() != Some(&identity)
+        || source_stamps.iter().zip(&existing).any(|(before, path)| *before != pack_stamp(path))
+    {
+        let is_cancelled = cancelled();
+        report("complete", 0.0, if is_cancelled { "cancelled" } else { "failed" }, Some(if is_cancelled { "WVPI build cancelled" } else { "WVPI inputs changed before publish" }.into()));
+        if is_cancelled { return Err(CommandError::cancelled()); }
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    if let Err(error) = std::fs::create_dir_all(&args.user_data_path) {
+        PACK_INDEX_FAILED_SAVES.get_or_init(|| Mutex::new(HashSet::new())).lock()
+            .map_err(|_| CommandError::internal("WVPI save-failure lock poisoned"))?.insert(identity_key);
+        log::warn!("Cannot create WVPI cache directory {}: {error}", args.user_data_path);
+        report("complete", 0.0, "failed", Some(error.to_string()));
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    report("writing", 90.0, "running", None);
+    let generations = PACK_INDEX_GENERATIONS.get_or_init(|| Mutex::new(HashMap::new())).lock()
+        .map_err(|_| CommandError::internal("WVPI generation lock poisoned"))?;
+    let cancelled_now = cancelled();
+    if cancelled_now || generations.get(&generation_key).copied().unwrap_or(args.generation) > args.generation
+        || pack_index_identity(&args, &existing).as_ref() != Some(&identity)
+        || source_stamps.iter().zip(&existing).any(|(before, path)| *before != pack_stamp(path))
+    {
+        report("complete", 0.0, if cancelled_now { "cancelled" } else { "failed" }, Some(if cancelled_now { "WVPI build cancelled" } else { "WVPI inputs changed before publish" }.into()));
+        if cancelled_now { return Err(CommandError::cancelled()); }
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    if let Err(error) = whmm_core::fs_safe::write_file_safely(&cache_path, &compressed) {
+        drop(generations);
+        PACK_INDEX_FAILED_SAVES.get_or_init(|| Mutex::new(HashSet::new())).lock()
+            .map_err(|_| CommandError::internal("WVPI save-failure lock poisoned"))?.insert(identity_key);
+        log::warn!("Cannot publish WVPI {}: {error}", cache_path.display());
+        report("complete", 0.0, "failed", Some(error.to_string()));
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    PACK_INDEX_FAILED_SAVES.get_or_init(|| Mutex::new(HashSet::new())).lock()
+        .map_err(|_| CommandError::internal("WVPI save-failure lock poisoned"))?.remove(&identity_key);
+    drop(generations);
+    if latest_generation() > args.generation || resolve_index(registry, Some(&cache_arg)).index().is_none() {
+        report("complete", 0.0, "failed", Some("Published WVPI did not confirm the requested identity".into()));
+        return Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: None, confirmation: None });
+    }
+    report("complete", 100.0, "complete", None);
+    let confirmation = pack_index_confirm(&cache_path_string, &identity);
+    Ok(VanillaPackIndexEnsureResult { identity: Some(identity_args), path: confirmation.map(|_| cache_path_string), confirmation })
+}
+
+/// Ensures a compatible WVPI v2 file for one captured game/data/manifest snapshot. Every filesystem operation runs on
+/// the backend CPU pool; an existing current TypeScript or Rust file is returned without rewriting it.
+#[specta::specta]
+pub async fn vanilla_pack_index_ensure(
+    ctx: CommandContext,
+    args: VanillaPackIndexEnsureArgs,
+) -> Result<VanillaPackIndexEnsureResult, CommandError> {
+    let backend = ctx.backend().clone();
+    let state = backend.clone();
+    let game = args.game.clone();
+    let build_id = ctx.request_id().map(str::to_string).unwrap_or_else(|| format!("{}-packIndex-{}", game, args.generation));
+    let request_id = ctx.request_id().map(str::to_string);
+    backend.spawn_cpu(move || ensure_pack_index_inner(args, &state.shared.caches, |phase, percent, status, detail| {
+        ctx.emit(&crate::events::VanillaPackIndexBuildProgress {
+            request_id: request_id.clone(), build_id: build_id.clone(), game: game.clone(), phase: phase.into(), percent,
+            status: status.into(), detail,
+        });
+    }, || ctx.is_cancelled())).await?
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -996,6 +1217,7 @@ pub async fn vanilla_pack_files_cache_validate(
 
 pub fn commands() -> Vec<Command> {
     collect_commands![
+        vanilla_pack_index_ensure,
         vanilla_pack_index_open,
         vanilla_pack_index_find,
         vanilla_pack_index_files_under_prefix,
@@ -1037,5 +1259,178 @@ mod viewer_filter_tests {
         assert!(!include_branch(&units("db")));
         assert!(!include_branch(&units("unusedtables")));
         assert!(include_branch(&units("other")));
+    }
+}
+
+#[cfg(test)]
+mod ensure_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
+
+    static NEXT_DIR: AtomicU64 = AtomicU64::new(1);
+
+    fn temp_dir() -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("whmm-wvpi-store-{}-{}", std::process::id(), NEXT_DIR.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn write_pack(path: &Path, names: &[&str]) {
+        let metadata = PackWriteMetadata {
+            game: PackGame::Wh3,
+            byte_mask: 3,
+            ref_file_count: 0,
+            header_buffer: [0; 4],
+            dependencies: vec![],
+            dependency_bytes: None,
+            trailing_bytes: None,
+            pack_type: None,
+        };
+        let entries = names.iter().map(|name| PackWriteEntry::buffer(*name, vec![1, 2, 3], false)).collect::<Vec<_>>();
+        write_raw_pack(path.to_str().unwrap(), &entries, &metadata).unwrap();
+    }
+
+    fn args(root: &Path, names: Vec<&str>, generation: u64) -> VanillaPackIndexEnsureArgs {
+        VanillaPackIndexEnsureArgs {
+            game: "wh3".into(),
+            data_folder: root.join("data").to_string_lossy().into_owned(),
+            pack_names: names.into_iter().map(str::to_string).collect(),
+            user_data_path: root.join("userData").to_string_lossy().into_owned(),
+            generation,
+            retry_failed_save: true,
+        }
+    }
+
+    #[test]
+    fn cold_build_skips_bad_and_missing_packs_and_warm_hit_does_not_rewrite() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"first.pack\nsecond.pack\nbroken.pack\nempty.pack\nmissing.pack\n").unwrap();
+        write_pack(&data.join("first.pack"), &["DB/alpha.bin", "db/shared.bin"]);
+        write_pack(&data.join("second.pack"), &["db/shared.bin"]);
+        std::fs::write(data.join("broken.pack"), b"malformed").unwrap();
+        write_pack(&data.join("empty.pack"), &[]);
+
+        let registry = CacheRegistry::default();
+        let cold = ensure_pack_index_inner(args(&root, vec!["first.pack", "second.pack", "broken.pack", "empty.pack", "missing.pack"], 10), &registry, |_, _, _, _| {}, || false).unwrap();
+        let path = cold.path.expect("confirmed output path");
+        let identity = cold.identity.unwrap().to_identity();
+        assert_eq!(identity.pack_count, 4.0);
+        let index = VanillaPackIndex::open_path(Path::new(&path)).unwrap();
+        assert_eq!(index.pack_names(), ["first.pack", "second.pack", "empty.pack"]);
+        assert_eq!(pack_index::find_pack_containing(&index, "db/alpha.bin"), Some("first.pack"));
+        assert_eq!(pack_index::find_pack_containing(&index, "db/shared.bin"), Some("second.pack"));
+        let before = pack_stamp(&path).unwrap();
+        let warm = ensure_pack_index_inner(args(&root, vec!["first.pack", "second.pack", "broken.pack", "empty.pack", "missing.pack"], 10), &registry, |_, _, _, _| {}, || false).unwrap();
+        assert_eq!(warm.path.as_deref(), Some(path.as_str()));
+        assert_eq!(warm.confirmation, cold.confirmation);
+        assert_eq!(pack_stamp(&path).unwrap(), before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn existing_v2_cache_is_accepted_without_rewrite() {
+        let root = temp_dir();
+        let data = root.join("data");
+        let user_data = root.join("userData");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::create_dir_all(&user_data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let input = args(&root, vec!["vanilla.pack"], 20);
+        let existing = vec![data.join("vanilla.pack").to_string_lossy().into_owned()];
+        let identity = pack_index_identity(&input, &existing).unwrap();
+        let encoded = whmm_core::vanilla_pack_index::build::build_bytes(
+            &identity,
+            &[("vanilla.pack".into(), vec!["db/example.bin".into()])],
+        )
+        .unwrap();
+        let compressed = whmm_core::zstd_codec::compress(&encoded, 1).unwrap();
+        let cache_path = user_data.join("vanilla-pack-index-wh3.bin");
+        std::fs::write(&cache_path, compressed).unwrap();
+        let before = pack_stamp(cache_path.to_str().unwrap()).unwrap();
+
+        let result = ensure_pack_index_inner(input, &CacheRegistry::default(), |_, _, _, _| {}, || false).unwrap();
+        assert_eq!(result.path.as_deref(), cache_path.to_str());
+        assert!(result.confirmation.is_some());
+        assert_eq!(pack_stamp(cache_path.to_str().unwrap()).unwrap(), before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn retry_flag_only_suppresses_retry_after_a_failed_cold_save() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let mut input = args(&root, vec!["vanilla.pack"], 30);
+        input.retry_failed_save = false;
+        let first = ensure_pack_index_inner(input.clone(), &CacheRegistry::default(), |_, _, _, _| {}, || false).unwrap();
+        assert!(first.path.is_some(), "retryFailedSave=false must allow an initial cold build");
+
+        input.user_data_path = root.join("blockedUserData").to_string_lossy().into_owned();
+        std::fs::write(&input.user_data_path, b"not a directory").unwrap();
+        input.retry_failed_save = true;
+        let failed = ensure_pack_index_inner(input.clone(), &CacheRegistry::default(), |_, _, _, _| {}, || false).unwrap();
+        assert!(failed.path.is_none());
+        input.retry_failed_save = false;
+        let skipped = ensure_pack_index_inner(input, &CacheRegistry::default(), |_, _, _, _| {}, || false).unwrap();
+        assert!(skipped.path.is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cancelled_build_emits_terminal_progress() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let mut events = Vec::new();
+        let result = ensure_pack_index_inner(
+            args(&root, vec!["vanilla.pack"], 40),
+            &CacheRegistry::default(),
+            |phase, percent, status, _| events.push((phase.to_string(), percent, status.to_string())),
+            || true,
+        );
+        assert_eq!(result.unwrap_err().code, crate::error::CANCELLED);
+        assert_eq!(events.first().unwrap().1, 5.0);
+        assert_eq!(events.last().unwrap().0, "complete");
+        assert_eq!(events.last().unwrap().2, "cancelled");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn concurrent_ensure_requests_share_one_build_and_confirmation() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let input = args(&root, vec!["vanilla.pack"], 50);
+        let registry = Arc::new(CacheRegistry::default());
+        let start = Arc::new(std::sync::Barrier::new(3));
+        let builds_started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tasks = (0..2).map(|_| {
+            let input = input.clone();
+            let registry = registry.clone();
+            let start = start.clone();
+            let builds_started = builds_started.clone();
+            std::thread::spawn(move || {
+                start.wait();
+                ensure_pack_index_inner(input, &registry, |phase, percent, _, _| {
+                    if phase == "reading-packs" && percent == 5.0 { builds_started.fetch_add(1, Ordering::Relaxed); }
+                }, || false).unwrap()
+            })
+        }).collect::<Vec<_>>();
+        start.wait();
+        let first = tasks.into_iter().map(|task| task.join().unwrap()).collect::<Vec<_>>();
+        assert_eq!(builds_started.load(Ordering::Relaxed), 1);
+        assert_eq!(first[0].path, first[1].path);
+        assert_eq!(first[0].confirmation, first[1].confirmation);
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

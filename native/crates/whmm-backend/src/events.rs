@@ -42,6 +42,22 @@ impl BackendEvent for WorkshopStagingCopyProgress {
     const NAME: &'static str = "workshop_staging_copy_progress";
 }
 
+/// Progress from a native vanilla pack index build; warm disk or registry hits emit no progress event.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaPackIndexBuildProgress {
+    pub request_id: Option<String>,
+    pub build_id: String,
+    pub game: String,
+    pub phase: String,
+    pub percent: f64,
+    pub status: String,
+    pub detail: Option<String>,
+}
+impl BackendEvent for VanillaPackIndexBuildProgress {
+    const NAME: &'static str = "vanilla_pack_index_build_progress";
+}
+
 /// Type description of one event, for the bindings.
 pub struct EventInfo {
     pub name: &'static str,
@@ -61,6 +77,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<DevTick>(),
         info::<crate::flows::FlowsLaunchProgress>(),
         info::<WorkshopStagingCopyProgress>(),
+        info::<VanillaPackIndexBuildProgress>(),
         info::<crate::compat::CompatProgress>(),
         info::<crate::search::GlobalSearchProgressEvent>(),
         info::<crate::search::GlobalSearchResultsEvent>(),

@@ -3545,6 +3545,32 @@ export type VanillaPackIndexArg = {
 	path: string | null,
 };
 
+/**  Progress from a native vanilla pack index build; warm disk or registry hits emit no progress event. */
+export type VanillaPackIndexBuildProgress = {
+	requestId: string | null,
+	buildId: string,
+	game: string,
+	phase: string,
+	percent: number | null,
+	status: string,
+	detail: string | null,
+};
+
+export type VanillaPackIndexEnsureArgs = {
+	game: string,
+	dataFolder: string,
+	packNames: string[],
+	userDataPath: string,
+	generation: number | null,
+	retryFailedSave?: boolean,
+};
+
+export type VanillaPackIndexEnsureResult = {
+	identity: PackIndexIdentityArgs | null,
+	path: string | null,
+	confirmation: number | null,
+};
+
 export type VanillaPackIndexFile = {
 	/**  The index path (lower case, `\` separated). */
 	path: string,
@@ -3956,6 +3982,7 @@ export const COMMAND_NAMES = [
   "vanilla_pack_files_cache_open",
   "vanilla_pack_files_cache_pack",
   "vanilla_pack_files_cache_validate",
+  "vanilla_pack_index_ensure",
   "vanilla_pack_index_files_matching",
   "vanilla_pack_index_files_under_prefix",
   "vanilla_pack_index_find",
@@ -4084,6 +4111,7 @@ export interface Commands {
   vanillaPackFilesCacheOpen(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheOpenResult>;
   vanillaPackFilesCachePack(args: VanillaPackFilesCachePackArgs, requestId?: string): Promise<VanillaPackFilesCacheRecord>;
   vanillaPackFilesCacheValidate(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheValidation>;
+  vanillaPackIndexEnsure(args: VanillaPackIndexEnsureArgs, requestId?: string): Promise<VanillaPackIndexEnsureResult>;
   vanillaPackIndexFilesMatching(args: VanillaPackIndexMatchingArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
   vanillaPackIndexFilesUnderPrefix(args: VanillaPackIndexPrefixArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
   vanillaPackIndexFind(args: VanillaPackIndexFindArgs, requestId?: string): Promise<VanillaPackIndexFound>;
@@ -4313,6 +4341,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_files_cache_pack", JSON.stringify(args), requestId)) as VanillaPackFilesCacheRecord,
   vanillaPackFilesCacheValidate: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_files_cache_validate", JSON.stringify(args), requestId)) as VanillaPackFilesCacheValidation,
+  vanillaPackIndexEnsure: async (args, requestId) =>
+    JSON.parse(await transport("vanilla_pack_index_ensure", JSON.stringify(args), requestId)) as VanillaPackIndexEnsureResult,
   vanillaPackIndexFilesMatching: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_index_files_matching", JSON.stringify(args), requestId)) as VanillaPackIndexFiles,
   vanillaPackIndexFilesUnderPrefix: async (args, requestId) =>
@@ -4372,6 +4402,7 @@ export const EVENT_NAMES = [
   "global_search_results",
   "native_patches_attempt",
   "native_patches_skipped",
+  "vanilla_pack_index_build_progress",
   "workshop_staging_copy_progress",
 ] as const;
 
@@ -4384,5 +4415,6 @@ export interface BackendEvents {
   global_search_results: GlobalSearchResultsEvent;
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
+  vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }
