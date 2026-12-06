@@ -17,12 +17,13 @@ import { buildImportedPackedFile } from "./utility/packImportStaging";
 import { compareFilesByteForByte } from "./utility/fileComparison";
 import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
 import { invalidateCustomizableModPath } from "./utility/customizableModsState";
+import { packMetadataNative } from "./utility/packMetadataNative";
 import { encodeDdsAsPng, encodeDdsMipAsPng } from "./esfMap/dds";
 import { inspectDdsLayout } from "./utility/ddsLayout";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
-import type { PackStageOperation } from "./backend/bindings";
+import type { PackHeaderData as NativePackHeaderData, PackStageOperation } from "./backend/bindings";
 import {
   isPackedFlowName,
   normalizePackedFlowName,
@@ -2917,6 +2918,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       },
     };
   };
+  const toPackHeaderData = (header: NativePackHeaderData): PackHeaderData => {
+    const { loadOrderRulesFileName, ...rest } = header;
+    return loadOrderRulesFileName == null ? rest : { ...rest, loadOrderRulesFileName };
+  };
   type EventScope = ReturnType<typeof captureScope>;
   const getMod = async (mainWindow: BrowserWindow, modPath: string, scope: EventScope) => {
     let mod: Mod | undefined;
@@ -2973,6 +2978,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (mod) {
       try {
         const packHeaderData = await readPackHeaderCached(mod.path);
+        if (!scope.isValid()) return;
         mod.isMovie = packHeaderData.isMovie;
         mod.hasStartpos = packHeaderData.hasStartpos;
         mod.dependencyPacks = packHeaderData.dependencyPacks;
@@ -3131,29 +3137,53 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!run.isCurrent()) return;
       const packHeadersToSend: PackHeaderData[] = [];
       const modLoadOrderRules: Record<string, LoadOrderRule[]> = {};
-      await forEachWithConcurrency(mods, 4, async (mod) => {
-        if (!run.isCurrent()) return;
+      const nativeCommands = packMetadataNative.commands();
+      if (nativeCommands) {
         try {
-          if (mod == null || mod.path == null) {
-            console.error("MOD OR MOD PATH IS NULL");
-            return;
+          const result = await nativeCommands.packHeadersScan({
+            game,
+            userDataPath: packMetadataNative.userDataPath(),
+            paths: mods.filter((mod) => !!mod?.path).map((mod) => mod.path),
+          });
+          if (!run.isCurrent()) return;
+          for (const header of result.headers) {
+            if (header.isMovie || header.hasStartpos || header.dependencyPacks.length > 0)
+              packHeadersToSend.push(toPackHeaderData(header));
           }
-          const packHeaderData = await readPackHeaderCached(mod.path);
-          if (packHeaderData.isMovie || packHeaderData.hasStartpos || packHeaderData.dependencyPacks.length > 0)
-            packHeadersToSend.push(packHeaderData);
-
-          // The header scan already told us whether this pack has rules, so only the few that do
-          // get opened again.
-          if (packHeaderData.hasLoadOrderRules) {
-            const rules = await readModLoadOrderRulesCached(mod.path, mod.name, packHeaderData);
-            if (rules.length > 0) modLoadOrderRules[mod.name] = rules;
+          const rulesByPath = new Map(result.loadOrderRules.map((item) => [item.path, item.rules]));
+          for (const mod of mods) {
+            const rules = rulesByPath.get(mod.path);
+            if (rules?.length) modLoadOrderRules[mod.name] = rules;
           }
-        } catch (e) {
-          if (e instanceof Error) {
-            log(e.message);
-          }
+        } catch (error) {
+          console.error("Native pack header scan failed:", error);
+          if (!run.isCurrent()) return;
         }
-      });
+      } else {
+        await forEachWithConcurrency(mods, 4, async (mod) => {
+          if (!run.isCurrent()) return;
+          try {
+            if (mod == null || mod.path == null) {
+              console.error("MOD OR MOD PATH IS NULL");
+              return;
+            }
+            const packHeaderData = await readPackHeaderCached(mod.path);
+            if (packHeaderData.isMovie || packHeaderData.hasStartpos || packHeaderData.dependencyPacks.length > 0)
+              packHeadersToSend.push(packHeaderData);
+
+            // The header scan already told us whether this pack has rules, so only the few that do
+            // get opened again.
+            if (packHeaderData.hasLoadOrderRules) {
+              const rules = await readModLoadOrderRulesCached(mod.path, mod.name, packHeaderData);
+              if (rules.length > 0) modLoadOrderRules[mod.name] = rules;
+            }
+          } catch (e) {
+            if (e instanceof Error) {
+              log(e.message);
+            }
+          }
+        });
+      }
       if (!run.isCurrent()) return;
       mainWindow?.webContents.send("setPackHeaderData", packHeadersToSend);
       appData.modLoadOrderRules = modLoadOrderRules;
@@ -3705,6 +3735,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const CACHE_FILE_NAME = "customizable-mods-cache.json";
   // In-memory cache - loaded once and kept in memory
   let customizableModsCache: CustomizableModsCache | null = null;
+  let nativeCustomizableRequestId = 0;
   /**
    * Loads the customizable mods cache from disk into memory (only called once)
    * @returns Cache object, or empty object if cache doesn't exist or is invalid
@@ -3773,6 +3804,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
   );
   const savePackHeaderCache = async (): Promise<void> => {
+    if (packMetadataNative.commands()) return;
     if (!packHeaderCache) return;
     try {
       const cacheFilePath = nodePath.join(app.getPath("userData"), PACK_HEADER_CACHE_FILE);
@@ -3784,6 +3816,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   };
   const readPackHeaderCached = async (path: string): Promise<PackHeaderData> => {
+    const nativeCommands = packMetadataNative.commands();
+    if (nativeCommands) {
+      const result = await nativeCommands.packHeadersScan({
+        game: appData.currentGame,
+        userDataPath: packMetadataNative.userDataPath(),
+        paths: [path],
+      });
+      const header = result.headers.find((item) => item.path === path);
+      if (!header) throw new Error(`Native pack header scan returned no entry for ${path}`);
+      return toPackHeaderData(header);
+    }
     const cache = await loadPackHeaderCache();
     let stat: { size: number; mtimeMs: number } | null = null;
     try {
@@ -3952,15 +3995,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return null;
     }
   };
-  const getPackSignatureCached = async (
-    packPath: string,
-    cache?: PackHeaderCache,
-  ): Promise<{ size: number; mtimeMs: number } | null> => {
-    const headerCache = cache || (await loadPackHeaderCache());
+  const getPackSignatureCached = async (packPath: string): Promise<{ size: number; mtimeMs: number } | null> => {
+    const headerCache = await loadPackHeaderCache();
     const cachedEntry = headerCache[packPath];
-    if (cachedEntry) {
-      return { size: cachedEntry.size, mtimeMs: cachedEntry.lastChangedLocal };
-    }
+    if (cachedEntry) return { size: cachedEntry.size, mtimeMs: cachedEntry.lastChangedLocal };
     try {
       const stat = await fs.promises.stat(packPath);
       return { size: stat.size, mtimeMs: stat.mtimeMs };
@@ -3987,7 +4025,25 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   }
   let compatCheckCache: CompatCheckCacheEntry | null = null;
   const buildCompatCheckSignature = async (mods: Mod[], vanillaPackPaths: string[]): Promise<string | null> => {
-    const headerCache = await loadPackHeaderCache();
+    const nativeCommands = packMetadataNative.commands();
+    const modsByPath = [...mods].toSorted((first, second) => first.path.localeCompare(second.path));
+    const allPaths = [...new Set([...modsByPath.map((mod) => mod.path), ...vanillaPackPaths])];
+    const nativeStats = nativeCommands ? await nativeCommands.packSignatureStat({ paths: allPaths }) : undefined;
+    const statsByPath = nativeStats ? new Map(nativeStats.map((item) => [item.path, item])) : undefined;
+    const statFor = async (path: string) => {
+      if (statsByPath) {
+        const stat = statsByPath.get(path);
+        return stat?.size != null && stat.lastChangedLocal != null
+          ? { size: stat.size, mtimeMs: stat.lastChangedLocal }
+          : null;
+      }
+      try {
+        const stat = await fs.promises.stat(path);
+        return { size: stat.size, mtimeMs: stat.mtimeMs };
+      } catch {
+        return null;
+      }
+    };
     const modSignatureData: Array<{
       path: string;
       name: string;
@@ -3995,9 +4051,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       size: number;
       mtimeMs: number;
     }> = [];
-    const modsByPath = [...mods].toSorted((first, second) => first.path.localeCompare(second.path));
     for (const mod of modsByPath) {
-      const packSig = await getPackSignatureCached(mod.path, headerCache);
+      const packSig = nativeCommands ? await statFor(mod.path) : await getPackSignatureCached(mod.path);
       if (!packSig) return null;
       modSignatureData.push({
         path: mod.path,
@@ -4009,7 +4064,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     const vanillaSignatureData: Array<{ path: string; size: number; mtimeMs: number }> = [];
     for (const vanillaPackPath of vanillaPackPaths) {
-      const packSig = await getPackSignatureCached(vanillaPackPath, headerCache);
+      const packSig = nativeCommands ? await statFor(vanillaPackPath) : await getPackSignatureCached(vanillaPackPath);
       if (!packSig) continue;
       vanillaSignatureData.push({
         path: vanillaPackPath,
@@ -4077,6 +4132,30 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on(
     "getCustomizableMods",
     async (event, modPaths: string[], tables: string[], customizableModsHash: string) => {
+      const nativeCommands = packMetadataNative.commands();
+      if (nativeCommands) {
+        if (modPaths.length === 0) return;
+        const requestId = ++nativeCustomizableRequestId;
+        const game = appData.currentGame;
+        const sortedPaths = [...modPaths].sort((firstPath, secondPath) => firstPath.localeCompare(secondPath));
+        try {
+          const matches = await nativeCommands.customizableModsScan({
+            game,
+            userDataPath: packMetadataNative.userDataPath(),
+            tables,
+            packs: sortedPaths.map((path) => ({ path })),
+          });
+          if (requestId !== nativeCustomizableRequestId || appData.currentGame !== game) return;
+          for (const path of sortedPaths) delete appData.customizableMods[path];
+          for (const match of matches) appData.customizableMods[match.path] = match.tables;
+          appData.lastGetCustomizableMods = sortedPaths;
+          if (hash(appData.customizableMods) !== customizableModsHash)
+            mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
+        } catch (error) {
+          console.error("Native customizable mods scan failed:", error);
+        }
+        return;
+      }
       // Load cache
       const cache = await loadCustomizableModsCache();
       const customizableMods = {} as Record<string, string[]>;
@@ -4628,14 +4707,27 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (hadCustomizableMod) {
       mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
     }
-    const customizableModsCache = await loadCustomizableModsCache();
-    if (packPath in customizableModsCache) {
-      delete customizableModsCache[packPath];
-      await saveCustomizableModsCache(customizableModsCache);
-    }
-    if (packHeaderCache) {
-      delete packHeaderCache[packPath];
-      await savePackHeaderCache();
+    const nativeMetadataCommands = packMetadataNative.commands();
+    if (nativeMetadataCommands) {
+      const userDataPath = packMetadataNative.userDataPath();
+      const outcomes = await Promise.allSettled([
+        nativeMetadataCommands.packHeadersInvalidate({ userDataPath, paths: [packPath] }),
+        nativeMetadataCommands.customizableModsInvalidate({ userDataPath, paths: [packPath] }),
+      ]);
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected")
+          console.warn("Could not invalidate native pack metadata:", packPath, outcome.reason);
+      }
+    } else {
+      const customizableModsCache = await loadCustomizableModsCache();
+      if (packPath in customizableModsCache) {
+        delete customizableModsCache[packPath];
+        await saveCustomizableModsCache(customizableModsCache);
+      }
+      if (packHeaderCache) {
+        delete packHeaderCache[packPath];
+        await savePackHeaderCache();
+      }
     }
     // The cache is lazy-loaded. Load it before invalidating so a persisted entry cannot survive a
     // save merely because this process has not needed the cache yet.
@@ -9266,18 +9358,39 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     ) => {
       let modsToRead = mods;
       if (canUseCustomizableCache) {
-        const customizableModsCache = await loadCustomizableModsCache();
-        const customizableModsCachePaths = Object.keys(customizableModsCache);
-        const modsNotInCustomizableCache = mods.filter((mod) => !customizableModsCachePaths.includes(mod.path));
-        if (modsNotInCustomizableCache.length == 0) {
-          console.log("Skipping readMods, all are already in the customizable mods cache!");
-          if (customizableModsHash != hash(appData.customizableMods)) {
-            console.log("Skipping setCustomizableMods in readMods, hash is the same!");
-            mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
+        const nativeCommands = packMetadataNative.commands();
+        if (nativeCommands) {
+          try {
+            const current = await nativeCommands.customizableModsCacheCurrent({
+              userDataPath: packMetadataNative.userDataPath(),
+              paths: mods.map((mod) => mod.path),
+            });
+            const currentByPath = new Map(current.map((item) => [item.path, item.current]));
+            modsToRead = mods.filter((mod) => currentByPath.get(mod.path) !== true);
+            if (modsToRead.length === 0) {
+              console.log("Skipping readMods, all are current in the customizable mods cache!");
+              if (customizableModsHash !== hash(appData.customizableMods))
+                mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
+              return;
+            }
+          } catch (error) {
+            console.error("Could not check native customizable mods cache freshness:", error);
+            modsToRead = mods;
           }
-          return;
+        } else {
+          const customizableModsCache = await loadCustomizableModsCache();
+          const customizableModsCachePaths = Object.keys(customizableModsCache);
+          const modsNotInCustomizableCache = mods.filter((mod) => !customizableModsCachePaths.includes(mod.path));
+          if (modsNotInCustomizableCache.length == 0) {
+            console.log("Skipping readMods, all are already in the customizable mods cache!");
+            if (customizableModsHash != hash(appData.customizableMods)) {
+              console.log("Skipping setCustomizableMods in readMods, hash is the same!");
+              mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
+            }
+            return;
+          }
+          modsToRead = modsNotInCustomizableCache;
         }
-        modsToRead = modsNotInCustomizableCache;
       }
       if (lastReadModsReceived.length != mods.length) {
         console.log(

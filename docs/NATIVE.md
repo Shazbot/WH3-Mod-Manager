@@ -352,6 +352,23 @@ An opt-in `WHMM_FIDELITY=1` comparison used alternating Windows Node processes a
 
 Real game, workshop, modding, and WHMM cache inventories were unchanged. The runModScan benchmark read 3 manifest data packs; cache count and expected count were both 3. No WVPI build used TS `readPack` to warm WVFC on the native path before this change; native WVPI uses its Rust parser. Other addon-on `readPack` callers still read WVFC hits but no longer populate the cache on misses. The measured startup warm-up and data-pack rows include those actual caller reads and the following ensure.
 
+### S9-6 Rust-owned mod metadata consumers
+
+With the addon enabled, `runModScan` batches pack headers and load-order rules through `pack_headers_scan`; watcher additions and the launch flow/native-patch fallback header checks use the same store. The startup path rechecks its scan generation after the batch before publishing to `appData` or renderer events. `pack_signature_stat` batches live size/mtime reads for compatibility signatures and does not read the header cache or pack indexes. The existing JavaScript `localeCompare` ordering remains in main.
+
+`customizable_mods_scan` owns customizable-table index scanning and caching. Main sends the full ordered path set on each request; Rust validates both the file stamp and table scope, returns warm results, and reads indexes only on misses. The request generation prevents an older response from replacing a newer one. Cache invalidation clears both native stores; `readMods` separately uses `customizable_mods_cache_current` before skipping reads. The legacy JSON record shape remains readable, with an optional scope field for arbitrary requests. Addon-off keeps the TypeScript cache implementation. These commands are main-only and do not add renderer IPC routes.
+
+Benchmark (Windows release addon, 537 valid WH3 `data` packs, three alternating separate-process runs per implementation; each run used fresh temporary `userData`). “Cold” means an empty application cache after a TypeScript index preflight; Windows' file cache was warm. Stall is the event-loop monitor maximum and RSS is the sampled process peak. The cold customizable scan is accepted at a 46% median wall-time cost; its warm path is 3.1× faster, and both header paths are faster.
+
+| Scan               |      TS wall / stall / RSS |   Rust wall / stall / RSS |
+| ------------------ | -------------------------: | ------------------------: |
+| Headers, cold      | 1,977 ms / 410 ms / 283 MB |   714 ms / 16 ms / 261 MB |
+| Headers, warm      |   35.8 ms / 17 ms / 284 MB |  14.0 ms / 17 ms / 246 MB |
+| Customizable, cold |   742 ms / 138 ms / 294 MB | 1,082 ms / 16 ms / 269 MB |
+| Customizable, warm |   41.9 ms / 17 ms / 258 MB |  13.4 ms / 17 ms / 248 MB |
+
+The corpus excluded malformed indexes that the TypeScript reader rejects and skips. Synthetic native-vs-TypeScript goldens cover headers, load-order rules, customizable table prefixes and warm freshness; `WHMM_PACK_METADATA_REAL=1` runs read-only header parity against the installed WH3 manifest packs. The benchmark harness is `test/backend/packMetadataBenchmark.node.test.ts`; it writes cache files only under a temporary directory.
+
 ## Compat check engine (S1b-1)
 
 The Rust engine for the mod compatibility check: pack loading plus every check, DB table reference resolution (S1b-2, below) included. Since S1b-3a it **is the production path of `ipcMain.on("getCompatData")`** (see "S1b-3a" below); the TypeScript compat check that served as the oracle was deleted in S1b-3b.

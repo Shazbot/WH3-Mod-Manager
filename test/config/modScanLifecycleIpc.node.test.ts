@@ -51,6 +51,10 @@ const h = await vi.hoisted(async () => {
     onFolderPaths: undefined as ((game: string) => Promise<void>) | undefined,
     onGetDataMod: undefined as (() => Promise<void>) | undefined,
     onInvalidate: undefined as (() => Promise<void>) | undefined,
+    onNativeHeaders: undefined as (() => Promise<void>) | undefined,
+    nativeMetadataCommands: undefined as
+      | Pick<import("../../src/utility/packMetadataNative").PackMetadataCommands, "packHeadersScan">
+      | undefined,
   };
 });
 
@@ -164,6 +168,12 @@ vi.mock("../../src/utility/packHeaderStartup", async (importOriginal) => {
     },
   };
 });
+vi.mock("../../src/utility/packMetadataNative", () => ({
+  packMetadataNative: {
+    commands: () => h.nativeMetadataCommands,
+    userDataPath: () => h.root,
+  },
+}));
 vi.mock("../../src/vanillaPackFilesCache", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/vanillaPackFilesCache")>();
   return {
@@ -255,6 +265,7 @@ afterEach(async () => {
     "onFolderPaths",
     "onGetDataMod",
     "onInvalidate",
+    "onNativeHeaders",
   ] as const)
     h[key] = undefined;
   // Config writes that a test started must not land in a folder that is already gone.
@@ -269,6 +280,7 @@ afterEach(async () => {
   h.scans.length = 0;
   h.hold = false;
   h.autoMods = {};
+  h.nativeMetadataCommands = undefined;
   h.getModsCalls = 0;
   h.holdFirstSubscription = false;
   h.subscribedIds = undefined;
@@ -387,14 +399,36 @@ const runWith = async (app: App, first: Mod[]) => {
 const liveWatchers = () => h.watchers.filter((watcher) => watcher.closeCalls === 0);
 
 describe("overlapping scans", () => {
-  type Stage = "subscription wait" | "headers" | "vanilla pack read" | "vanilla cache save";
-  const stages: Stage[] = ["subscription wait", "headers", "vanilla pack read", "vanilla cache save"];
+  type Stage = "subscription wait" | "headers" | "native headers" | "vanilla pack read" | "vanilla cache save";
+  const stages: Stage[] = ["subscription wait", "headers", "native headers", "vanilla pack read", "vanilla cache save"];
 
   it.each(stages)("an older scan that finishes last during the %s publishes nothing more", async (stage) => {
     const app = await boot();
     const gate = oneShot();
     if (stage === "subscription wait") h.holdFirstSubscription = true;
     if (stage === "headers") h.onHeaders = gate.hook;
+    if (stage === "native headers") {
+      h.nativeMetadataCommands = {
+        packHeadersScan: async ({ paths }: { paths: string[] }) => {
+          await h.onNativeHeaders?.();
+          return {
+            headers: paths.map((path) => ({
+              path,
+              isMovie: false,
+              hasStartpos: false,
+              hasLoadOrderRules: false,
+              hasNativePatches: false,
+              hasFlows: false,
+              dependencyPacks: [],
+            })),
+            loadOrderRules: [],
+            scanned: paths.length,
+            cacheHits: 0,
+          };
+        },
+      };
+      h.onNativeHeaders = gate.hook;
+    }
     if (stage === "vanilla pack read") h.onReadPack = gate.hook;
     if (stage === "vanilla cache save") h.onVanillaSave = gate.hook;
     h.hold = true;
@@ -429,6 +463,41 @@ describe("overlapping scans", () => {
 });
 
 describe("callers and failures", () => {
+  it("uses one native batch for startup headers and load-order rules", async () => {
+    const app = await boot();
+    const calls: string[][] = [];
+    h.nativeMetadataCommands = {
+      packHeadersScan: async ({ paths }: { paths: string[] }) => {
+        calls.push(paths);
+        await h.onNativeHeaders?.();
+        return {
+          headers: paths.map((path) => ({
+            path,
+            isMovie: false,
+            hasStartpos: false,
+            hasLoadOrderRules: false,
+            hasNativePatches: false,
+            hasFlows: false,
+            dependencyPacks: [],
+          })),
+          loadOrderRules: [],
+          scanned: paths.length,
+          cacheHits: 0,
+        };
+      },
+    };
+    h.autoMods.wh3 = [await packMod(app.folders.wh3.dataFolder, "native.pack")];
+
+    await app.switchTo("wh3");
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual([path.join(app.folders.wh3.dataFolder, "native.pack")]);
+    expect(app.sentNames("setPackHeaderData", "setModLoadOrderRules")).toEqual([
+      ["setPackHeaderData", []],
+      ["setModLoadOrderRules", {}],
+    ]);
+  });
+
   it("makes superseded callers wait for the newest scan, publishes once and keeps the event order", async () => {
     const app = await boot();
     h.hold = true;
