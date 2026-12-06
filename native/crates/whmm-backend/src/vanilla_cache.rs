@@ -865,6 +865,9 @@ struct Confirmed {
     generation: u64,
     path: String,
     identity: DbCacheIdentity,
+    /// What `db.pack` and the schema file looked like when the pair was confirmed (step 4 hit-path stamp check).
+    file: crate::file_identity::FileIdentity,
+    schema_stamp: Option<(u64, Option<SystemTime>)>,
 }
 
 #[derive(Default)]
@@ -1030,6 +1033,7 @@ fn confirm_db_cache(
     identity: &DbCacheIdentity,
     reader: VanillaDbCache,
     stamp: Option<(u64, Option<SystemTime>)>,
+    source: &DbSource,
 ) {
     registry.insert(
         registry_key(path),
@@ -1037,7 +1041,13 @@ fn confirm_db_cache(
     );
     wdbc_state().confirmed.insert(
         format!("{}\n{}", args.user_data_path, args.game),
-        Confirmed { generation: args.generation, path: path.to_string(), identity: identity.clone() },
+        Confirmed {
+            generation: args.generation,
+            path: path.to_string(),
+            identity: identity.clone(),
+            file: source.file.clone(),
+            schema_stamp: source.schema_stamp,
+        },
     );
 }
 
@@ -1284,6 +1294,53 @@ impl Drop for LeaderGuard<'_> {
     }
 }
 
+/// `db.pack` modified less than this long ago is treated as being written (a game update or a copy in progress).
+const FRESH_DB_PACK_MS: u128 = 2000;
+
+fn db_pack_is_fresh(file: &crate::file_identity::FileIdentity) -> bool {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i128);
+    // A modification time in the future (clock skew) is not "just written".
+    let age_ns = now - file.stat.mtime_ns;
+    (0..(FRESH_DB_PACK_MS as i128 * 1_000_000)).contains(&age_ns)
+}
+
+/// The confirmed pair for this generation, if `db.pack` (canonical path, size, mtime, ctime, dev, ino) and the schema
+/// file (size, mtime) are as they were. The schema is hashed again only when its stamp changed, and the pair is kept
+/// only when the hash is unchanged. A pair that no longer holds is dropped.
+fn confirmed_hit(args: &VanillaDbCacheEnsureArgs, confirmed_key: &str) -> Option<VanillaDbCacheEnsureResult> {
+    let (path, identity, file, schema_stamp) = {
+        let state = wdbc_state();
+        let confirmed = state.confirmed.get(confirmed_key)?;
+        if confirmed.generation != args.generation {
+            drop(state);
+            wdbc_state().confirmed.remove(confirmed_key);
+            return None;
+        }
+        (confirmed.path.clone(), confirmed.identity.clone(), confirmed.file.clone(), confirmed.schema_stamp)
+    };
+    let mut still = crate::file_identity::canonical_file_identity(&db_pack_path(args)).as_ref() == Some(&file);
+    let mut new_stamp = schema_stamp;
+    if still {
+        new_stamp = file_stamp(Path::new(&args.schema_path));
+        if new_stamp != schema_stamp {
+            still = new_stamp.is_some()
+                && std::fs::read(&args.schema_path)
+                    .is_ok_and(|bytes| whmm_core::sha1::sha1_hex(&bytes) == identity.schema_hash);
+        }
+    }
+    let mut state = wdbc_state();
+    if !still {
+        state.confirmed.remove(confirmed_key);
+        return None;
+    }
+    if new_stamp != schema_stamp {
+        if let Some(confirmed) = state.confirmed.get_mut(confirmed_key) {
+            confirmed.schema_stamp = new_stamp;
+        }
+    }
+    Some(VanillaDbCacheEnsureResult::confirmed(VanillaDbCacheEnsureStatus::Opened, path, &identity))
+}
+
 /// `getVanillaDbCacheReader` + `buildCacheFile`, returning the confirmed `{ path, identity }`.
 pub(crate) fn ensure_db_cache(
     args: &VanillaDbCacheEnsureArgs,
@@ -1306,23 +1363,19 @@ pub(crate) fn ensure_db_cache(
         if !wdbc_generation_current(&args.user_data_path, args.generation) {
             return Ok(superseded("A newer generation superseded this request"));
         }
-        // A confirmed cache is returned without re-checking db.pack until the generation changes (as `readerByGame`).
-        {
-            let mut state = wdbc_state();
-            if let Some(confirmed) = state.confirmed.get(&confirmed_key) {
-                if confirmed.generation == args.generation {
-                    return Ok(VanillaDbCacheEnsureResult::confirmed(
-                        Status::Opened,
-                        confirmed.path.clone(),
-                        &confirmed.identity,
-                    ));
-                }
-                state.confirmed.remove(&confirmed_key);
-            }
+        // A confirmed cache is returned only while db.pack and the schema file still have the stamps it was built from
+        // (step 4); anything else drops the confirmation and continues as a cold ensure.
+        if let Some(hit) = confirmed_hit(args, &confirmed_key) {
+            return Ok(hit);
         }
         let Some(source) = read_db_source(args) else {
             return Ok(VanillaDbCacheEnsureResult::of(Status::Unavailable, None, None));
         };
+        // Mid-update guard: a db.pack written moments ago may still be growing, so nothing is built from it yet.
+        if db_pack_is_fresh(&source.file) {
+            log::info!("vanilla db cache: {} was modified under {FRESH_DB_PACK_MS} ms ago; not building yet", source.file.path);
+            return Ok(VanillaDbCacheEnsureResult::of(Status::Unavailable, None, Some("db.pack was just modified".into())));
+        }
         let identity = &source.identity;
         let key = frame::identity_key(identity);
         if !wdbc_may_build(&key) {
@@ -1391,7 +1444,7 @@ fn lead_db_cache(
     let stamp = file_stamp(Path::new(cache_path));
     match open_existing(cache_path, identity) {
         Existing::Opened(reader) => {
-            confirm_db_cache(registry, args, cache_path, identity, *reader, stamp);
+            confirm_db_cache(registry, args, cache_path, identity, *reader, stamp, source);
             return Ok(VanillaDbCacheEnsureResult::confirmed(Status::Opened, cache_path.to_string(), identity));
         }
         Existing::IoError(error) => {
@@ -1464,7 +1517,7 @@ fn lead_db_cache(
         report("complete", 0.0, "cancelled", None);
         return Ok(VanillaDbCacheEnsureResult::of(Status::Cancelled, Some(identity), None));
     }
-    confirm_db_cache(registry, args, cache_path, identity, *reader, stamp);
+    confirm_db_cache(registry, args, cache_path, identity, *reader, stamp, source);
     report("complete", 100.0, "complete", None);
     Ok(VanillaDbCacheEnsureResult::confirmed(Status::Built, cache_path.to_string(), identity))
 }

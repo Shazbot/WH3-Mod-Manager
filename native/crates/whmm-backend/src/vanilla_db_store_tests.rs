@@ -82,6 +82,12 @@ fn default_pack() -> Vec<u8> {
     ])
 }
 
+/// Sets a file's modification time to `seconds` ago (this also moves its change time, like a real touch).
+fn set_age(path: &std::path::Path, seconds: u64) {
+    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(seconds)).unwrap();
+}
+
 fn world(tag: &str) -> World {
     let dir = std::env::temp_dir().join(format!("whmm-wdbc-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -90,6 +96,8 @@ fn world(tag: &str) -> World {
     }
     std::fs::write(dir.join("data").join("db.pack"), default_pack()).unwrap();
     std::fs::write(dir.join("schema_wh3.json.zst"), schema_zst()).unwrap();
+    // A db.pack modified within the last 2 s counts as being written (step 4), so a world's pack starts an hour old.
+    set_age(&dir.join("data").join("db.pack"), 3600);
     let text = |name: &str| dir.join(name).to_string_lossy().into_owned();
     World {
         data: text("data"),
@@ -159,6 +167,7 @@ impl World {
     }
     fn rewrite_pack(&self, entries: &[(&str, Vec<u8>)]) {
         std::fs::write(self.pack_path(), pack_bytes(entries)).unwrap();
+        set_age(&self.pack_path(), 3600);
     }
 }
 
@@ -261,24 +270,106 @@ fn entries_follow_the_collator_not_byte_order() {
 }
 
 #[test]
-fn a_confirmed_cache_is_not_rechecked_until_the_generation_moves() {
+fn an_unchanged_confirmed_cache_is_opened_silently() {
     let w = world("confirmed");
     let (first, _) = w.run(10);
     assert_eq!(status(&first), S::Built);
     let first_identity = first.unwrap().identity.unwrap();
-
-    w.rewrite_pack(&[("db\\t_tables\\data__", db_table(&[("x", 1), ("y", 2), ("z", 3)]))]);
-    // The same generation still gets the confirmed pair (TypeScript's cached reader), without a db.pack check.
     let (same, progress) = w.run(10);
     assert_eq!(status(&same), S::Opened);
     assert_eq!(same.unwrap().identity.unwrap(), first_identity);
     assert!(progress.is_empty());
+}
 
-    // A moved generation drops it and rebuilds from the new db.pack.
-    let (moved, _) = w.run(11);
-    assert_eq!(status(&moved), S::Built, "{moved:?}");
-    let moved_identity = moved.unwrap().identity.unwrap();
-    assert_ne!(moved_identity.db_pack_size, first_identity.db_pack_size);
+#[test]
+fn a_changed_db_pack_is_noticed_without_a_new_generation() {
+    let w = world("repack");
+    let (first, _) = w.run(10);
+    assert_eq!(status(&first), S::Built);
+    let first_identity = first.unwrap().identity.unwrap();
+
+    // A rewrite (the size changes) is stale at once, in the same generation.
+    w.rewrite_pack(&[("db\\t_tables\\data__", db_table(&[("x", 1), ("y", 2), ("z", 3)]))]);
+    let (second, progress) = w.run(10);
+    assert_eq!(status(&second), S::Built, "{second:?}");
+    assert!(!progress.is_empty());
+    let second_identity = second.unwrap().identity.unwrap();
+    assert_ne!(second_identity.db_pack_size, first_identity.db_pack_size);
+
+    // A touch alone (same bytes, other mtime) is a change too, with a new identity.
+    set_age(&w.pack_path(), 7200);
+    let (third, progress) = w.run(10);
+    assert_eq!(status(&third), S::Built, "{third:?}");
+    assert_eq!(phases(&progress).first(), Some(&("indexing", 5.0, "running")));
+    let third_identity = third.unwrap().identity.unwrap();
+    assert_eq!(third_identity.db_pack_size, second_identity.db_pack_size);
+    assert_ne!(third_identity.db_pack_mtime_ns, second_identity.db_pack_mtime_ns);
+    assert_ne!(third_identity.db_pack_mtime_ms, second_identity.db_pack_mtime_ms);
+    // The new file is current for the touched pack, and the next call is silent again.
+    VanillaDbCache::open_path(std::path::Path::new(&w.cache_path()), Some(&w.core_identity()), DEFAULT_DECODED_CACHE_BYTES).unwrap();
+    let (fourth, progress) = w.run(10);
+    assert_eq!(status(&fourth), S::Opened);
+    assert!(progress.is_empty());
+}
+
+#[test]
+fn a_deleted_db_pack_is_unavailable_in_the_same_generation() {
+    let w = world("vanished");
+    assert_eq!(status(&w.run(10).0), S::Built);
+    std::fs::remove_file(w.pack_path()).unwrap();
+    assert_eq!(status(&w.run(10).0), S::Unavailable);
+}
+
+#[test]
+fn a_changed_schema_rebuilds_and_a_touched_one_does_not() {
+    let w = world("schema");
+    let (first, _) = w.run(10);
+    assert_eq!(status(&first), S::Built);
+    let first_identity = first.unwrap().identity.unwrap();
+
+    // Same bytes, new mtime: re-hashed, the hash is unchanged, so the cache is still current and nothing is built.
+    let bytes = std::fs::read(&w.schema).unwrap();
+    std::fs::write(&w.schema, &bytes).unwrap();
+    set_age(std::path::Path::new(&w.schema), 600);
+    let (touched, progress) = w.run(10);
+    assert_eq!(status(&touched), S::Opened, "{touched:?}");
+    assert!(progress.is_empty());
+    assert_eq!(touched.unwrap().identity.unwrap().schema_hash, first_identity.schema_hash);
+
+    // Other bytes: a new schema hash, so a rebuild.
+    std::fs::write(&w.schema, whmm_core::zstd_codec::compress(&whmm_core::zstd_codec::decompress(&bytes).unwrap(), 5).unwrap()).unwrap();
+    let (changed, progress) = w.run(10);
+    assert_eq!(status(&changed), S::Built, "{changed:?}");
+    assert!(!progress.is_empty());
+    assert_ne!(changed.unwrap().identity.unwrap().schema_hash, first_identity.schema_hash);
+}
+
+#[test]
+fn a_db_pack_modified_a_moment_ago_is_unavailable_until_it_settles() {
+    let w = world("fresh");
+    set_age(&w.pack_path(), 0);
+    let (result, progress) = w.run(1);
+    assert_eq!(status(&result), S::Unavailable, "{result:?}");
+    assert!(progress.is_empty());
+    assert!(!std::path::Path::new(&w.cache_path()).exists());
+    assert!(wdbc_may_build(&w.identity_key()), "not a failure");
+    // Once it is older than the guard, the same generation builds.
+    set_age(&w.pack_path(), 5);
+    assert_eq!(status(&w.run(1).0), S::Built);
+}
+
+#[test]
+fn the_hit_path_costs_under_a_millisecond() {
+    let w = world("bench");
+    assert_eq!(status(&w.run(1).0), S::Built);
+    let calls = 200;
+    let started = std::time::Instant::now();
+    for _ in 0..calls {
+        assert_eq!(status(&w.run(1).0), S::Opened);
+    }
+    let per_call = started.elapsed().as_secs_f64() * 1000.0 / calls as f64;
+    println!("wdbc hit path: {per_call:.4} ms per call");
+    assert!(per_call < 1.0, "{per_call} ms per call");
 }
 
 #[test]
