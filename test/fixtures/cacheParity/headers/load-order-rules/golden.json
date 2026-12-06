@@ -1,0 +1,67 @@
+{
+  "utf8": {
+    "rules": [
+      {
+        "before": "self.pack",
+        "after": "alpha.pack",
+        "sourcePackName": "self.pack",
+        "subjectPackName": "self.pack"
+      },
+      {
+        "before": "beta.pack",
+        "after": "self.pack",
+        "sourcePackName": "self.pack",
+        "subjectPackName": "self.pack"
+      }
+    ],
+    "rows": [
+      {
+        "relation": "BEFORE",
+        "packName": "alpha.pack"
+      },
+      {
+        "relation": "AFTER",
+        "packName": "beta.pack"
+      },
+      {
+        "relation": "AFTER",
+        "packName": "self.pack"
+      }
+    ],
+    "errors": [
+      {
+        "line": 4,
+        "text": "SIDEWAYS gamma",
+        "message": "Unknown relation \"SIDEWAYS\". Expected BEFORE or AFTER."
+      },
+      {
+        "line": 5,
+        "text": "BEFORE only-one extra",
+        "message": "Expected two columns, but found more. Pack names cannot contain spaces."
+      },
+      {
+        "line": 7,
+        "text": "BEFORE",
+        "message": "Expected two columns: BEFORE or AFTER, then a pack name."
+      }
+    ]
+  },
+  "utf16": {
+    "rules": [
+      {
+        "before": "self.pack",
+        "after": "delta.pack",
+        "sourcePackName": "self.pack",
+        "subjectPackName": "self.pack"
+      }
+    ],
+    "rows": [
+      {
+        "relation": "BEFORE",
+        "packName": "delta.pack"
+      }
+    ],
+    "errors": []
+  },
+  "invalidUtf16": ""
+}

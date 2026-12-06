@@ -1,0 +1,70 @@
+{
+  "headerCache": {
+    "hitRequirements": [
+      "size",
+      "lastChangedLocal",
+      "hasStartpos",
+      "hasLoadOrderRules",
+      "hasNativePatches",
+      "hasFlows"
+    ],
+    "requiredBooleanFields": [
+      "hasStartpos",
+      "hasLoadOrderRules",
+      "hasNativePatches",
+      "hasFlows"
+    ],
+    "oldEntryBehavior": "re-read when any required boolean field is missing",
+    "rawPathKey": true,
+    "loadOrderRulesCachedOnlyWhenEntryExists": true
+  },
+  "setPackHeaderDataFilter": "isMovie || hasStartpos || dependencyPacks.length > 0",
+  "setModLoadOrderRules": "non-empty rules keyed by mod.name",
+  "invalidateKey": "exact packPath string",
+  "packHeaderCacheRecord": {
+    "rawPath": "C:\\Mods\\Example.pack",
+    "size": 23,
+    "lastChangedLocal": 1700000000000,
+    "isMovie": false,
+    "hasStartpos": true,
+    "hasLoadOrderRules": false,
+    "hasNativePatches": false,
+    "hasFlows": false,
+    "dependencyPacks": []
+  },
+  "setPackHeaderData": [
+    {
+      "path": "C:\\Mods\\Example.pack",
+      "isMovie": false,
+      "hasStartpos": true,
+      "dependencyPacks": []
+    }
+  ],
+  "setModLoadOrderRulesPayload": {
+    "Example": [
+      {
+        "before": "Example",
+        "after": "Base.pack"
+      }
+    ]
+  },
+  "compatStat": {
+    "tsCachedSignature": {
+      "size": 23,
+      "mtimeMs": 1700000000000
+    },
+    "currentFileStat": {
+      "size": 29,
+      "mtimeMs": 1700000000100
+    },
+    "expectedRust": {
+      "size": 29,
+      "mtimeMs": 1700000000100
+    }
+  },
+  "newPackCopies": [
+    "isMovie",
+    "hasStartpos",
+    "dependencyPacks"
+  ]
+}

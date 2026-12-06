@@ -1,0 +1,6 @@
+{
+  "description": "Synthetic PFH5 headers exercise exact byteMask movie semantics, hashed and combined index flags, retained empty dependency names, normalized file names, truncated indexes, and a corrupt short header.",
+  "byteMasks": [0, 4, 64, 68],
+  "indexMarkers": ["startpos.esf", "whmm\\load_order.whmm", "whmm_patches/*.wh3patch.json", "whmmflows/*.json"],
+  "dependencyBytes": "NUL-delimited strings include leading, adjacent, and trailing empty names."
+}

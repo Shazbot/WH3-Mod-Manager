@@ -1,0 +1,5 @@
+{
+  "differenceId": "D-COMPAT-STAT",
+  "description": "Source-pinned IPC closure behavior: header cache keys use raw path spelling; old entries missing boolean fields re-read; rules cache only when an entry exists; startup sends selected headers/rules; onNewPackFound copies header fields; invalidate deletes by exact path; compatibility signature uses an existing cached stamp without stat.",
+  "expectedRust": "stat pack identity before returning a compatibility signature"
+}

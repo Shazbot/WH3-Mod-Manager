@@ -1,0 +1,7 @@
+{
+  "description": "Opt-in, read-only normalized pack-header scan of installed game data, Workshop content 1142710, and the game's data\\modding folder. Data and modding packs are read directly; Workshop packs are read from each immediate child folder. The test records per-pack input size and mtime and skips inputs that change during scanning.",
+  "enabledBy": "WHMM_CACHE_PARITY_REAL=1",
+  "moddingRootOverride": "WHMM_CACHE_PARITY_MODDING",
+  "alternateRoots": ["WHMM_CACHE_PARITY_GAME_DATA", "WHMM_CACHE_PARITY_WORKSHOP"],
+  "userData": "Read-only before/after directory snapshot; never opened as a cache source"
+}

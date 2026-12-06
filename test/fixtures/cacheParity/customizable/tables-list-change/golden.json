@@ -1,0 +1,25 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "ts": {
+    "previousPaths": [
+      "old.pack"
+    ],
+    "currentPaths": [
+      "example.pack"
+    ],
+    "cachedTables": [
+      "db\\units\\"
+    ],
+    "requestedTables": [
+      "units",
+      "effects"
+    ],
+    "result": [
+      "db\\units\\"
+    ]
+  },
+  "expectedRust": [
+    "db\\units\\",
+    "db\\effects\\"
+  ]
+}

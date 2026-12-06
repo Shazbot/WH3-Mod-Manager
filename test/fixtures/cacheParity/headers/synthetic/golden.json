@@ -1,0 +1,64 @@
+{
+  "headers": [
+    {
+      "name": "movie.pack",
+      "header": {
+        "isMovie": true,
+        "hasStartpos": false,
+        "hasLoadOrderRules": false,
+        "hasNativePatches": false,
+        "hasFlows": false,
+        "dependencyPacks": [
+          "dep.pack",
+          ""
+        ]
+      }
+    },
+    {
+      "name": "hash.pack",
+      "header": {
+        "isMovie": false,
+        "hasStartpos": true,
+        "hasLoadOrderRules": false,
+        "hasNativePatches": false,
+        "hasFlows": false,
+        "dependencyPacks": []
+      }
+    },
+    {
+      "name": "combined.pack",
+      "header": {
+        "isMovie": false,
+        "hasStartpos": true,
+        "hasLoadOrderRules": true,
+        "hasNativePatches": true,
+        "hasFlows": true,
+        "loadOrderRulesFileName": "WHMM/Load_Order.WHMM",
+        "dependencyPacks": [
+          "",
+          "dep.pack",
+          ""
+        ]
+      }
+    },
+    {
+      "name": "truncated.pack",
+      "header": {
+        "isMovie": false,
+        "hasStartpos": true,
+        "hasLoadOrderRules": false,
+        "hasNativePatches": false,
+        "hasFlows": false,
+        "dependencyPacks": []
+      }
+    }
+  ],
+  "corrupt": {
+    "isMovie": true,
+    "hasStartpos": false,
+    "hasLoadOrderRules": false,
+    "hasNativePatches": false,
+    "hasFlows": false,
+    "dependencyPacks": []
+  }
+}

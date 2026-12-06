@@ -1,0 +1,5 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "description": "Source-pinned race case: a path is listed but disappears before the handler stats it for pack metadata.",
+  "expectedRust": "skip the missing mod and reply with the remaining result"
+}

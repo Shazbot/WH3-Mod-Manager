@@ -1,0 +1,5 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "description": "Source-pinned cache-key gap: the same path and pack identity is requested first for units and later for units plus effects; the cache does not include the requested table list.",
+  "expectedRust": "recompute the result for the current tables"
+}

@@ -1,0 +1,5 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "description": "Source-pinned empty result difference: a cache hit inserts an empty array in the response object; a freshly computed empty array is omitted.",
+  "expectedRust": "return the same normalized result for cache hit and fresh scan"
+}

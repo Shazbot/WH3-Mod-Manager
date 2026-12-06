@@ -35,8 +35,8 @@ Step 2 schema and version coverage:
 - `test/defaultTableVersionsPackParity.node.test.ts` builds an actual synthetic binary `db.pack` and drives
   `getDefaultTableVersions()` through `readPack`, covering versioned/unversioned headers, the missing-schema rule,
   duplicate table files, malformed paths and the inert `unusedtables` root. `test/defaultTableVersionsParity.node.test.ts`
-  pins the recipe-A identity and persisted JSON key and records D-DEFAULT-VERSIONS-RACE using controlled concurrent
-  parser results.
+  pins the recipe-A identity and persisted JSON key; the binary race fixture calls before schema initialization and pins
+  the cached all-zero TS map.
 - `test/defaultTableVersionsReal.node.test.ts` is opt-in with `WHMM_CACHE_PARITY_REAL=1`. It verifies the installed
   WH3 pack's audited SHA/size/mtime before reading it and pins the resulting map summary. The audited raw header count is
   569, while TS yields 568 nonzero map values because the one schema-less table is set to zero.
@@ -44,3 +44,17 @@ Step 2 schema and version coverage:
   function and the TypeScript default-version golden. It uses stable relative fixture paths and fixed mtimes; the schema
   fixture bytes are checked against the bundled WH3 schema by the TS test. There is no exported addon command that
   returns this key, so the focused Rust unit test is the available test seam.
+
+Step 3 header and customizable-mod coverage:
+
+- `test/headerCustomizableParity.node.test.ts` builds synthetic PFH5 files in temp folders and golden-pins each
+  `PackHeaderData` field, exact movie-mask behavior, dependencies including empty names, index markers, truncation and
+  corrupt partial output. It also pins UTF-8/UTF-16LE load-order rule decoding, normalization, malformed rows and own-pack
+  filtering.
+- Header cache, startup IPC payload, invalidation, new-pack field copying and the D-COMPAT-STAT edge are source-pinned
+  from the existing closures in `ipcMainListeners.ts`; the closures are not exported for direct invocation. The same test
+  source-pins customizable-mod matching, diff/reply behavior, and all three D-CUSTOMIZABLE-CACHE cases.
+- The real header corpus test is opt-in with `WHMM_CACHE_PARITY_REAL=1`; it reads data, Workshop and `data/modding`
+  (overridable with `WHMM_CACHE_PARITY_MODDING`), records per-pack size/mtime and normalized headers, skips packs that
+  change during scanning, and compares
+  before/after directory listings for those roots and `%APPDATA%/wh3mm`.

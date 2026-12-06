@@ -1,0 +1,13 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "ts": {
+    "cachedEmptyHit": {
+      "packPath": []
+    },
+    "freshEmptyResult": {}
+  },
+  "expectedRust": {
+    "cachedEmptyHit": {},
+    "freshEmptyResult": {}
+  }
+}

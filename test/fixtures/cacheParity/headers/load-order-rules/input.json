@@ -1,0 +1,4 @@
+{
+  "description": "Load-order rules are decoded from UTF-8 or UTF-16LE BOM bytes, parsed with malformed rows retained as errors, and normalized relative to the owning pack.",
+  "cases": ["UTF-8 CRLF, tabs and spaces", "UTF-16LE BOM", "unknown relation", "too many columns", "one column", "self rule filtered"]
+}

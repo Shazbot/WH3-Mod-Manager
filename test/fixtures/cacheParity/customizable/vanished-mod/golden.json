@@ -1,0 +1,9 @@
+{
+  "differenceId": "D-CUSTOMIZABLE-CACHE",
+  "ts": {
+    "vanishedAfterList": "unhandled fsExtra.stat rejection"
+  },
+  "expectedRust": {
+    "vanishedAfterList": "skip missing pack and send current result"
+  }
+}

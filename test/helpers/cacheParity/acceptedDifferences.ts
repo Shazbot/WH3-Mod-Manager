@@ -41,4 +41,21 @@ export const acceptedDifferences: AcceptedDifference[] = [
     treatment:
       "Pin the stale TypeScript zero map and compare it with versions read from the synthetic pack headers, including a table absent from schema.",
   },
+  {
+    id: "D-COMPAT-STAT",
+    description:
+      "TypeScript compatibility signatures trust a cached pack size and mtime without checking the current file.",
+    fixtures: ["headers/cache-startup"],
+    comparison: "expect-different",
+    treatment: "Pin the stale TypeScript signature and the fresh filesystem stat expected from Rust.",
+  },
+  {
+    id: "D-CUSTOMIZABLE-CACHE",
+    description:
+      "The TypeScript customizable-mods cache ignores the requested table list, includes empty cached results differently from fresh empty results, and rejects if a listed mod disappears before stat.",
+    fixtures: ["customizable/tables-list-change", "customizable/empty-hit", "customizable/vanished-mod"],
+    comparison: "expect-different",
+    treatment:
+      "Pin each TypeScript result and the corrected Rust expectation: recompute for the current tables, normalize empty results, and skip vanished mods.",
+  },
 ];
