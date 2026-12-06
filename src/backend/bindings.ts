@@ -988,6 +988,26 @@ export type DbVersionView = {
 	fields: DbFieldView[],
 };
 
+export type DeepCloneReferences = {
+	referencedColumnsByTable: unknown,
+	reverseReferencesByTable: unknown,
+	numericIdFieldByTable: unknown,
+};
+
+export type DefaultTableVersionsArgs = {
+	game: string,
+	/**  Full path to that game's vanilla DB pack; absent when no data folder is configured. */
+	dbPackPath: string | null,
+	schemaPath: string,
+	userDataPath: string,
+};
+
+export type DefaultTableVersionsResult = {
+	versions: unknown,
+	dbPackSize: number | null,
+	dbPackMtimeMs: number | null,
+};
+
 export type DeleteRootsArgs = {
 	gamePathUnits: number[] | null,
 	dataFolderUnits: number[] | null,
@@ -2305,6 +2325,18 @@ export type RigidModelResult = {
 	excerpt: string,
 	matchStartInExcerpt: number,
 	matchEndInExcerpt: number,
+};
+
+export type SchemaDbVersionsArgs = {
+	game: string,
+	schemaPath: string,
+};
+
+export type SchemaDbVersionsResult = {
+	versions: unknown,
+	thatReference: unknown,
+	references: unknown,
+	deepCloneReferences: DeepCloneReferences,
 };
 
 /**  `position` is the UTF-16 index of the match, a JS number. */
@@ -3836,6 +3868,7 @@ export const COMMAND_NAMES = [
   "db_clone_execute",
   "db_clone_indirect_refs",
   "db_clone_tree",
+  "default_table_versions",
   "dev_ticker",
   "esf_map",
   "esf_map_build",
@@ -3887,6 +3920,7 @@ export const COMMAND_NAMES = [
   "pack_view",
   "pack_write_committed_flow",
   "pack_write_generated",
+  "schema_db_versions",
   "skills_build",
   "skills_editor_data",
   "skills_query",
@@ -3962,6 +3996,7 @@ export interface Commands {
   dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
   dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
   dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
+  defaultTableVersions(args: DefaultTableVersionsArgs, requestId?: string): Promise<DefaultTableVersionsResult | null>;
   devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
   esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
   esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
@@ -4013,6 +4048,7 @@ export interface Commands {
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
   packWriteGenerated(args: PackWriteGeneratedArgs, requestId?: string): Promise<PackCreateEmptyResult>;
+  schemaDbVersions(args: SchemaDbVersionsArgs, requestId?: string): Promise<SchemaDbVersionsResult>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
@@ -4104,6 +4140,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("db_clone_indirect_refs", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[],
   dbCloneTree: async (args, requestId) =>
     JSON.parse(await transport("db_clone_tree", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[] | null,
+  defaultTableVersions: async (args, requestId) =>
+    JSON.parse(await transport("default_table_versions", JSON.stringify(args), requestId)) as DefaultTableVersionsResult | null,
   devTicker: async (args, requestId) =>
     JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
   esfMap: async (args, requestId) =>
@@ -4206,6 +4244,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_write_committed_flow", JSON.stringify(args), requestId)) as PackWriteCommittedFlowResult,
   packWriteGenerated: async (args, requestId) =>
     JSON.parse(await transport("pack_write_generated", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
+  schemaDbVersions: async (args, requestId) =>
+    JSON.parse(await transport("schema_db_versions", JSON.stringify(args), requestId)) as SchemaDbVersionsResult,
   skillsBuild: async (args, requestId) =>
     JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
   skillsEditorData: async (args, requestId) =>

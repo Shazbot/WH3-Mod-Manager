@@ -76,6 +76,7 @@ pub fn all_commands() -> Vec<Command> {
     let mut commands = collect_commands![native_status, dev_ticker];
     commands.extend(crate::vanilla_cache::commands());
     commands.extend(crate::vanilla_pack_cache::commands());
+    commands.extend(crate::schema_cache::commands());
     commands.extend(crate::compat::commands());
     commands.extend(crate::search::commands());
     commands.extend(crate::visuals::commands());

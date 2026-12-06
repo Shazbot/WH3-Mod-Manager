@@ -27,6 +27,7 @@ pub mod mod_scan;
 mod pack_view;
 mod packs;
 mod registry;
+mod schema_cache;
 mod search;
 mod skills;
 mod steam_workshop;
