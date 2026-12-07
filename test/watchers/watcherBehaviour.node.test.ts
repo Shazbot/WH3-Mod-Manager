@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 
 import {
+  appDriver,
   chokidarDriver,
   driverTraits,
   rustDriver,
@@ -36,8 +37,8 @@ vi.mock("electron", () => ({
     on: () => undefined,
   },
 }));
-// With the addon off (WHMM_NATIVE=off or not built) only chokidar runs.
-const drivers: WatcherDriver[] = [chokidarDriver, ...(getNativeBinding() ? [rustDriver] : [])];
+// With the addon off (WHMM_NATIVE=off or not built) the Rust core is skipped; the app adapter always runs, as chokidar when off.
+const drivers: WatcherDriver[] = [chokidarDriver, ...(getNativeBinding() ? [rustDriver] : []), appDriver];
 
 const SETTLE = { stabilityMs: 2000, pollMs: 100 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

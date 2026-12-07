@@ -1,6 +1,8 @@
 import * as fs from "fs";
 
+import { subscribeBackendEvents } from "./backend/main";
 import { gameLogsNative, toUtf16Units } from "./utility/gameLogsNative";
+import { cancelUntilSettled } from "./utility/watchNative";
 import type { GameLogsNativeCommands } from "./utility/gameLogsNative";
 
 /** Decodes as UTF-8, falling back to latin1 when the bytes are not valid UTF-8. */
@@ -13,6 +15,8 @@ export const decodeLogBytes = (buffer: Buffer): string => {
 };
 
 const splitLines = (text: string) => text.split(/\r?\n/);
+
+let tailSequence = 0;
 
 export type GameLogTailOptions = {
   onAppend: (lines: string[]) => void;
@@ -32,6 +36,7 @@ export class GameLogTail {
   private isReading = false;
   private isClosed = false;
   private readonly nativeCommands: GameLogsNativeCommands | undefined = gameLogsNative.commands();
+  private nativeRequest: { requestId: string; task: Promise<unknown>; unsubscribe: () => void } | undefined;
 
   constructor(
     private readonly filePath: string,
@@ -40,15 +45,59 @@ export class GameLogTail {
 
   /** Reads the whole file and returns its complete lines, then starts following it. */
   async open(): Promise<string[]> {
+    if (this.nativeCommands?.gameLogTailStart) return this.openNative(this.nativeCommands.gameLogTailStart);
     const lines = await this.readFrom(0);
     if (!this.isClosed) this.timer = setInterval(() => void this.poll(), this.options.intervalMs ?? 250);
     return lines;
   }
 
-  close() {
+  /** Stops following. With the Rust tail the returned promise ends once its command has. */
+  close(): Promise<void> {
     this.isClosed = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    const request = this.nativeRequest;
+    this.nativeRequest = undefined;
+    if (!request) return Promise.resolve();
+    request.unsubscribe();
+    return cancelUntilSettled([request.requestId], request.task);
+  }
+
+  /**
+   * The Rust command reads the whole file, sends it as its first event, then polls the size and sends whole lines.
+   * A failed first read rejects the command, and so this.
+   */
+  private openNative(start: NonNullable<GameLogsNativeCommands["gameLogTailStart"]>): Promise<string[]> {
+    const requestId = `game-log-tail-${(tailSequence += 1)}`;
+    return new Promise<string[]>((resolve, reject) => {
+      let isFirst = true;
+      const unsubscribe = subscribeBackendEvents((name, payloadJson) => {
+        if (name !== "game_log_tail" || this.isClosed) return;
+        const payload = JSON.parse(payloadJson) as { requestId: string; lines: string[]; isReset: boolean };
+        if (payload.requestId !== requestId) return;
+        if (isFirst) {
+          isFirst = false;
+          resolve(payload.lines);
+        } else if (payload.isReset) {
+          (this.options.onReset ?? this.options.onAppend)(payload.lines);
+        } else {
+          this.options.onAppend(payload.lines);
+        }
+      });
+      const task = start(
+        { pathUnits: toUtf16Units(this.filePath), intervalMs: this.options.intervalMs ?? 250 },
+        requestId,
+      ).then(
+        () => undefined,
+        (error: unknown) => {
+          if (isFirst) {
+            isFirst = false;
+            reject(error);
+          }
+        },
+      );
+      this.nativeRequest = { requestId, task, unsubscribe };
+    });
   }
 
   private async readFrom(start: number): Promise<string[]> {

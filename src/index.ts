@@ -17,7 +17,11 @@ import { describeMainBackend } from "./backend/main";
 import electronLog from "electron-log/main";
 import i18n, { getLocaleDirectory } from "./configs/i18next.config";
 import { globSync } from "glob";
-import { cleanupWorkshopStagingAfterGameExit, registerIpcMainListeners } from "./ipcMainListeners";
+import {
+  cleanupWorkshopStagingAfterGameExit,
+  closeWatchersForQuit,
+  registerIpcMainListeners,
+} from "./ipcMainListeners";
 import { windows } from "./mainWindows";
 import { optimizerGameRunningChanged } from "./workshopModOptimizer/backgroundRuntime";
 import * as https from "https";
@@ -836,8 +840,10 @@ exec ${quoteForShell(process.execPath)}
 
     event.preventDefault();
     isQuittingAfterConfigFlush = true;
+    // Stop the watchers (they are native tasks), but never hold the quit for more than about a second.
+    const watchersClosed = Promise.race([closeWatchersForQuit(), new Promise((resolve) => setTimeout(resolve, 1000))]);
     setTimeout(() => {
-      void flushAppConfigWrites().finally(() => app.quit());
+      void Promise.allSettled([flushAppConfigWrites(), watchersClosed]).finally(() => app.quit());
     }, 250);
   });
 

@@ -21,7 +21,7 @@ vi.mock("electron", () => ({
     removeHandler: (name: string) => control.handlers.delete(name),
   },
 }));
-vi.mock("chokidar", () => ({ watch: vi.fn() }));
+vi.mock("../src/utility/watchNative", () => ({ GAME_LOG_FILTERS: {}, watchFiles: vi.fn() }));
 vi.mock("../src/appData", () => ({
   default: {
     currentGame: "wh3",
@@ -165,6 +165,17 @@ it("cancels a pending open when its window closes", async () => {
   control.tails[0].resolve(["stale"]);
   expect(await opening).toEqual(cancelled);
   await invoke("gameLogClose");
+});
+
+it("closes the open tail and the list watcher when the app quits", async () => {
+  const { invoke, logPath } = await setup();
+  const opening = invoke("gameLogOpen", logPath);
+  const { stopGameLogWatchers } = await import("../src/gameLogIpc");
+  await stopGameLogWatchers();
+  expect(control.tails[0].closed).toBe(true);
+
+  control.tails[0].resolve(["stale"]);
+  expect(await opening).toEqual(cancelled);
 });
 
 it("leaves the active tail in place when a path is invalid", async () => {

@@ -1461,6 +1461,23 @@ export type GameLogReadTailResult = {
 	offset: number | null,
 };
 
+/**
+ *  Whole lines of a followed log. The first event of a request carries the file's initial lines (as a reset);
+ *  later ones are appends, or resets with the full contents after the file shrank.
+ */
+export type GameLogTail = {
+	requestId: string,
+	lines: string[],
+	isReset: boolean,
+};
+
+export type GameLogTailStartArgs = {
+	pathUnits: number[],
+	intervalMs: number,
+};
+
+export type GameLogTailStartResult = Record<string, never>;
+
 export type GameProcessArgs = {
 	processName: string,
 	/**  Node's `process.platform`: `win32` runs `tasklist`/`taskkill`, `linux` runs `ps`/`pkill`. */
@@ -4334,6 +4351,7 @@ export const COMMAND_NAMES = [
   "flows_run_launch",
   "game_log_count_errors",
   "game_log_read_tail",
+  "game_log_tail_start",
   "global_search",
   "launch_encode_overwrite_rows",
   "launch_find_game_processes",
@@ -4488,6 +4506,7 @@ export interface Commands {
   flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
+  gameLogTailStart(args: GameLogTailStartArgs, requestId?: string): Promise<GameLogTailStartResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
@@ -4674,6 +4693,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
   gameLogReadTail: async (args, requestId) =>
     JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
+  gameLogTailStart: async (args, requestId) =>
+    JSON.parse(await transport("game_log_tail_start", JSON.stringify(args), requestId)) as GameLogTailStartResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   launchEncodeOverwriteRows: async (args, requestId) =>
@@ -4919,6 +4940,7 @@ export const EVENT_NAMES = [
   "db_clone_progress",
   "dev_tick",
   "flows_launch_progress",
+  "game_log_tail",
   "global_search_progress",
   "global_search_results",
   "native_patches_attempt",
@@ -4937,6 +4959,7 @@ export interface BackendEvents {
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;
   flows_launch_progress: FlowsLaunchProgress;
+  game_log_tail: GameLogTail;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
   native_patches_attempt: NativePatchesAttempt;

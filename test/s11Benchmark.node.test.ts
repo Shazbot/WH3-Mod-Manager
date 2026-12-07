@@ -8,7 +8,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { writeRawPack } from "../src/packCore";
 import { getNativeBinding } from "../src/native/loader";
-import { chokidarDriver, rustDriver, type WatcherDriver, type WatchRoot, type WatchSession } from "./watchers/driver";
+import {
+  appDriver,
+  chokidarDriver,
+  rustDriver,
+  type WatcherDriver,
+  type WatchRoot,
+  type WatchSession,
+} from "./watchers/driver";
 
 /**
  * S11 benchmark harness (opt-in: WHMM_BENCH=s11). It drives the real IPC handlers (`copyToData`, `fakeUpdatePack`) and
@@ -17,7 +24,7 @@ import { chokidarDriver, rustDriver, type WatcherDriver, type WatchRoot, type Wa
  *
  * - WHMM_BENCH_OUT: where the raw samples and medians go (JSON). Must be inside os.tmpdir(); default there too.
  * - WHMM_BENCH_IMPL: a label for the run ("typescript", "rust", ...). Default "typescript"; `addonLoaded` is recorded separately.
- * - WHMM_BENCH_WATCHER: "rust" runs the watcher cases against the Rust watcher core (needs the addon); default chokidar.
+ * - WHMM_BENCH_WATCHER: "rust" runs the watcher cases against the Rust watcher core (needs the addon), "app" through the app adapter `watchFiles` (Rust with the addon, chokidar without); default chokidar.
  * - WHMM_BENCH_RUNS (default 5 per case), WHMM_BENCH_MIB (default 300), WHMM_BENCH_IDLE_SECONDS (default 60),
  *   WHMM_BENCH_IDLE_REPEATS (default 1), WHMM_BENCH_READY_RUNS (default 7), WHMM_BENCH_ONLY (comma list of case names).
  * Everything is created in temp folders under os.tmpdir() and removed afterwards; real mod folders are never touched.
@@ -30,7 +37,12 @@ const IDLE_REPEATS = Number(process.env.WHMM_BENCH_IDLE_REPEATS ?? 1);
 const READY_RUNS = Number(process.env.WHMM_BENCH_READY_RUNS ?? 7);
 const ONLY = process.env.WHMM_BENCH_ONLY?.split(",").filter(Boolean);
 const MIB = 1024 * 1024;
-const driver: WatcherDriver = process.env.WHMM_BENCH_WATCHER === "rust" ? rustDriver : chokidarDriver;
+const driver: WatcherDriver =
+  process.env.WHMM_BENCH_WATCHER === "rust"
+    ? rustDriver
+    : process.env.WHMM_BENCH_WATCHER === "app"
+      ? appDriver
+      : chokidarDriver;
 
 type Listener = (...args: unknown[]) => unknown;
 vi.setConfig({ testTimeout: 15 * 60_000, hookTimeout: 60_000 });
@@ -594,4 +606,35 @@ describe.skipIf(!enabled)("S11 benchmark (TypeScript baseline; rerun with the ad
       await dropSandbox(base);
     },
   );
+  it.skipIf(!wanted("tailIdleCpu"))("idle CPU: one open game log tail", async () => {
+    const base = await root("tail-idle");
+    const file = path.join(base, "script_log_010126_1200.txt");
+    await fs.writeFile(file, "line\n".repeat(1000));
+    const { GameLogTail } = await import("../src/gameLogTail");
+    const { getNativeBinding } = await import("../src/native/loader");
+    let appended = 0;
+    const tail = new GameLogTail(file, { onAppend: (lines) => (appended += lines.length) });
+    expect((await tail.open()).length).toBe(1000);
+    await sleep(1000);
+    const perSecond: number[] = [];
+    let last = process.cpuUsage();
+    const begin = last;
+    for (let second = 0; second < IDLE_SECONDS; second += 1) {
+      await sleep(1000);
+      const now = process.cpuUsage();
+      perSecond.push((now.user - last.user + (now.system - last.system)) / 1000);
+      last = now;
+    }
+    const total = process.cpuUsage(begin);
+    await tail.close();
+    expect(appended).toBe(0);
+    results.tailIdleCpu = {
+      tail: getNativeBinding() ? "rust game_log_tail_start" : "node timer",
+      note: "process.cpuUsage of the whole test process (includes the test runner's own idle cost)",
+      seconds: IDLE_SECONDS,
+      cpuMsTotal: Math.round((total.user + total.system) / 1000),
+      cpuMsPerSecond: summarize(perSecond),
+    };
+    await dropSandbox(base);
+  });
 });

@@ -103,9 +103,11 @@ vi.mock("electron", () => {
 vi.mock("node-fetch", () => ({ default: async () => ({ json: async () => [] }) }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
-vi.mock("chokidar", () => ({
-  watch: (paths: unknown, options: Record<string, unknown>) => {
-    const watcher = new h.FakeWatcher(paths, options);
+// The adapter is mocked, not chokidar, so the same assertions hold with the addon on and off.
+vi.mock("../../src/utility/watchNative", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/utility/watchNative")>()),
+  watchFiles: (paths: unknown, options: Record<string, unknown>, ignored: unknown) => {
+    const watcher = new h.FakeWatcher(paths, { ...options, ignored });
     h.watchers.push(watcher);
     return watcher;
   },
@@ -657,12 +659,14 @@ describe("watcher sets", () => {
       depth: 1,
       ignoreInitial: true,
       ignored: expect.any(Function),
+      filters: { ignoreSubstrings: ["whmm_backups"], fileExtensions: [".pack", "_legacy.bin"] },
       awaitWriteFinish: { stabilityThreshold: 2000, pollInterval: 100 },
     });
     expect(downloads.options).toEqual({
       depth: 1,
       ignoreInitial: true,
       awaitWriteFinish: true,
+      filters: { ignoreSubstrings: ["whmm_backups"], fileExtensions: [".pack"] },
       ignored: expect.any(Function),
     });
     expect(data.options).toEqual({
@@ -670,11 +674,22 @@ describe("watcher sets", () => {
       ignoreInitial: true,
       awaitWriteFinish: true,
       followSymlinks: false,
+      filters: { ignoreSubstrings: ["whmm_backups"], fileExtensions: [".pack"] },
       ignored: expect.any(Function),
     });
     expect(customWatcher.paths).toEqual([custom]);
     expect(customWatcher.options).toMatchObject({ depth: 1, ignoreInitial: true, followSymlinks: false });
     expect(h.watchers.slice(0, 4).every((w) => w.listenerCount("error") === 1)).toBe(true);
+  });
+
+  it("closes the installed set once when the app quits", async () => {
+    const app = await boot();
+    await app.switchTo("wh3");
+    expect(liveWatchers()).toHaveLength(3);
+    const { closeWatchersForQuit } = await import("../../src/ipcMainListeners");
+    await closeWatchersForQuit();
+    await closeWatchersForQuit();
+    expect(h.watchers.map((w) => w.closeCalls)).toEqual([1, 1, 1]);
   });
 
   it("never touches a newer set when the old one closes slowly", async () => {

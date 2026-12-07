@@ -76,7 +76,7 @@ vi.mock("../../src/steamWorker", () => ({
   terminateSteamWorker: () => undefined,
 }));
 // A scan with full folders starts the mod watchers; none of these tests needs a real one.
-vi.mock("chokidar", () => {
+vi.mock("../../src/utility/watchNative", async (importOriginal) => {
   const fake = () => {
     const watcher: Record<string, unknown> = {
       on: () => watcher,
@@ -85,7 +85,7 @@ vi.mock("chokidar", () => {
     };
     return watcher;
   };
-  return { watch: fake };
+  return { ...(await importOriginal<typeof import("../../src/utility/watchNative")>()), watchFiles: fake };
 });
 const saves = vi.hoisted(() => ({
   /** Each call of the saves setup, with the game that was current at the time. */

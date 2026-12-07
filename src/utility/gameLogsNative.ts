@@ -7,6 +7,8 @@ import type { NativeGameLogReadTailResult } from "../native/loader";
 import { rethrowNativeError, toUtf16Units } from "./launchIoNative";
 
 export type GameLogsNativeCommands = Pick<Commands, "gameLogCountErrors"> & {
+  /** The long-lived Rust tail (S11-4b); a stub without it keeps the TypeScript timer. */
+  gameLogTailStart?: Commands["gameLogTailStart"];
   gameLogReadTail: (args: { pathUnits: number[]; offset: number }) => Promise<NativeGameLogReadTailResult>;
 };
 
@@ -25,6 +27,7 @@ export const gameLogsNative: { commands: () => GameLogsNativeCommands | undefine
         }
       },
       gameLogCountErrors: commands.gameLogCountErrors,
+      gameLogTailStart: commands.gameLogTailStart,
     };
   },
 };

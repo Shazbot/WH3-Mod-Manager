@@ -1,4 +1,4 @@
-import { watch, type FSWatcher } from "chokidar";
+import { SAVES_FILTERS, watchFiles, type WatchHandle } from "./utility/watchNative";
 import { app } from "electron";
 import * as path from "path";
 import * as fs from "fs";
@@ -7,7 +7,7 @@ import appData from "./appData";
 import { findSteamAppLocationForMain } from "./gamePathDiscovery";
 import type { SteamAppLocation } from "./steamPaths";
 
-let savesWatcher: FSWatcher | undefined;
+let savesWatcher: WatchHandle | undefined;
 /** Bumped on every setup; callbacks of a replaced watcher see a stale value and do nothing. */
 let savesWatcherGeneration = 0;
 
@@ -92,6 +92,14 @@ const removeSave = function (savePath: string) {
   saves = saves.filter((iterSave) => iterSave.name !== basename);
 };
 
+/** Closes the saves watcher and makes a setup still in progress give up (app quitting). */
+export const closeSavesWatcher = async () => {
+  savesWatcherGeneration += 1;
+  const watcher = savesWatcher;
+  savesWatcher = undefined;
+  await watcher?.close();
+};
+
 export const setupSavesWatcher = async (cb: (saves: GameSave[]) => void) => {
   const generation = ++savesWatcherGeneration;
   const previous = savesWatcher;
@@ -104,11 +112,11 @@ export const setupSavesWatcher = async (cb: (saves: GameSave[]) => void) => {
   if (generation !== savesWatcherGeneration) return;
 
   const current = () => generation === savesWatcherGeneration;
-  savesWatcher = watch(folderPath, {
-    depth: 0,
-    ignoreInitial: true,
-    ignored: (path: string, stats?: fs.Stats) => !!stats && !stats.isDirectory() && !path.endsWith(".save"),
-  })
+  savesWatcher = watchFiles(
+    folderPath,
+    { depth: 0, ignoreInitial: true, filters: SAVES_FILTERS },
+    (path: string, stats?: fs.Stats) => !!stats && !stats.isDirectory() && !path.endsWith(".save"),
+  )
     .on("error", (error: unknown) => console.log("saves watcher error:", error))
     .on("add", (path: string) => {
       if (!current()) return;

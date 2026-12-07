@@ -3,7 +3,17 @@ import type * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { performance } from "node:perf_hooks";
 
+import { getNativeBinding } from "../../src/native/loader";
 import { isGameLogFileName } from "../../src/utility/logPaths";
+import {
+  CONTENT_FOLDER_FILTERS,
+  GAME_LOG_FILTERS,
+  MOD_FOLDER_FILTERS,
+  SAVES_FILTERS,
+  watchFiles,
+  type WatchFilesOptions,
+  type WatchHandle,
+} from "../../src/utility/watchNative";
 
 /**
  * A watcher driver for the behaviour suite. The suite only talks to `WatcherDriver`, so the Rust driver (S11-4) can be
@@ -48,9 +58,9 @@ export type WatcherDriver = { name: string; start(start: WatchStart): Promise<Wa
 /** What the chokidar driver does that the Rust one does not: the documented differences, used by the suite. */
 export const driverTraits = (name: string) => ({
   /** A root created two or more levels below an existing folder is followed (chokidar 6 misses it). */
-  followsDeepGap: name === "rust",
+  followsDeepGap: name === "rust" || (name === "app" && !!getNativeBinding()),
   /** The polling log watcher reports a `change` for a log that already existed (chokidar). */
-  spuriousInitialPollChange: name === "chokidar",
+  spuriousInitialPollChange: name === "chokidar" || (name === "app" && !getNativeBinding()),
 });
 
 /**
@@ -257,6 +267,64 @@ export const rustDriver: WatcherDriver = {
         await Promise.all(tasks);
         open = false;
         unsubscribe();
+      },
+    };
+  },
+};
+
+/**
+ * The app adapter (`watchFiles`, S11-4b): Rust with the addon, chokidar without. The options are the ones the app
+ * passes, so the adapter itself is held to the same contract as the cores.
+ */
+const FILTERS: Record<WatchKind, WatchFilesOptions["filters"]> = {
+  mods: MOD_FOLDER_FILTERS,
+  downloads: MOD_FOLDER_FILTERS,
+  content: CONTENT_FOLDER_FILTERS,
+  saves: SAVES_FILTERS,
+  log: GAME_LOG_FILTERS,
+};
+
+export const appDriver: WatcherDriver = {
+  name: "app",
+  async start({ roots, ignored }) {
+    const events: WatchEvent[] = [];
+    const errors: unknown[] = [];
+    const readyCounts = roots.map(() => 0);
+    let lastReadyAt: number | undefined;
+    const watchers: WatchHandle[] = [];
+    const readies = roots.map((root, rootIndex) => {
+      const options: WatchFilesOptions = {
+        depth: root.depth,
+        ignoreInitial: true,
+        ...(root.followSymlinks ? {} : { followSymlinks: false }),
+        ...(root.kind === "log" ? { backend: "polling" as const, pollingInterval: 1000 } : {}),
+        ...(root.settle
+          ? { awaitWriteFinish: { stabilityThreshold: root.settle.stabilityMs, pollInterval: root.settle.pollMs } }
+          : {}),
+        ...(ignored?.none ? {} : { filters: FILTERS[root.kind] }),
+      };
+      const watcher = watchFiles(root.path, options, ignoreFor(root, ignored));
+      watchers.push(watcher);
+      for (const kind of ["add", "change", "unlink"] as const) {
+        watcher.on(kind, (path) => events.push({ kind, path, atMs: performance.now(), rootIndex }));
+      }
+      watcher.on("error", (error) => errors.push(error));
+      return new Promise<void>((resolve) =>
+        watcher.on("ready", () => {
+          readyCounts[rootIndex] += 1;
+          lastReadyAt = performance.now();
+          resolve();
+        }),
+      );
+    });
+    return {
+      events,
+      errors,
+      ready: Promise.all(readies).then(() => undefined),
+      readyCounts,
+      readyAtMs: () => lastReadyAt,
+      close: async () => {
+        await Promise.all(watchers.map((watcher) => watcher.close()));
       },
     };
   },

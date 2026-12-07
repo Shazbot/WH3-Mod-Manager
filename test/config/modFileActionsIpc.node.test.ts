@@ -70,12 +70,12 @@ vi.mock("node-fetch", () => ({ default: async () => ({ json: async () => [] }) }
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
 // A scan with full folders starts the mod watchers; these tests only look at the files the handlers write.
-vi.mock("chokidar", () => {
+vi.mock("../../src/utility/watchNative", async (importOriginal) => {
   const fake = () => {
     const watcher: Record<string, unknown> = { on: () => watcher, once: () => watcher, close: async () => undefined };
     return watcher;
   };
-  return { watch: fake };
+  return { ...(await importOriginal<typeof import("../../src/utility/watchNative")>()), watchFiles: fake };
 });
 vi.mock("../../src/steamWorker", () => ({
   forkSteamWorker: (_file: string, args: string[]) => {

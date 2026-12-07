@@ -96,7 +96,7 @@ Each switch request is numbered when it starts. A request that finds a later one
 - **S** `readMods`, `getAllModData`, `getCustomizableMods`, `exportModsToClipboard`, `exportModNamesToClipboard`, `openPack`, `copyModToData`, `copyToData`, `copyToDataAsSymbolicLink`, `cleanData`, `cleanSymbolicLinksInData`, `deletePack`, `makePackBackup`, `fakeUpdatePack`
 - **E** `modsPopulated`, `addMod`, `removeMod`, `setModData`, `setPackHeaderData`, `setModLoadOrderRules`, `setCurrentlyReadingMod`, `setLastModThatWasRead`, `setDataModLastChangedLocal`, `setOutdatedPackFiles`, `setOverwrittenDataPackedFiles`, `setCustomizableMods`, `importModsFromUsedMods`
 
-Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and `setModLoadOrderRules`, and `getAllMods` resolves once the newest run has finished. `addMod`, `removeMod` and their toasts come from the live watcher set of the current game (and from the background check once the watchers are ready); events of another game's or a closed set are ignored, and a handler that started stops once the game or the data, content or custom folders change. `workshopUpdateCheck` messages of a scan are dropped after a switch to another game and still sent while a newer scan of the same game runs.
+Since S11-4b the watchers behind `addMod`, `removeMod` and `viewerPackChangedOnDisk` are the Rust `watch_start` command through `src/utility/watchNative.ts` (chokidar with `WHMM_NATIVE=off`); the main process closes them at quit. Only the newest `getAllMods` run sends `modsPopulated`, `setPackHeaderData` and `setModLoadOrderRules`, and `getAllMods` resolves once the newest run has finished. `addMod`, `removeMod` and their toasts come from the live watcher set of the current game (and from the background check once the watchers are ready); events of another game's or a closed set are ignored, and a handler that started stops once the game or the data, content or custom folders change. `workshopUpdateCheck` messages of a scan are dropped after a switch to another game and still sent while a newer scan of the same game runs.
 
 With the native addon enabled, `runModScan` sends the surviving mod paths to one main-only `pack_headers_scan` command. The watcher and launch fallback use that same command for individual headers; fresh compatibility file stamps come from one `pack_signature_stat` batch. `getCustomizableMods` sends its full sorted path set to the main-only `customizable_mods_scan` command, which validates both file stamps and requested table scope. `readMods` skips only entries whose real file stamps still match. These routes keep the existing renderer event names and payloads. Addon-off mode continues through the TypeScript cache implementation.
 
@@ -142,6 +142,8 @@ When the addon is available, launch data overwrites use main-only commands for e
 - **I** `getListOfPacksInSave`
 - **S** `requestSaves`, `getPacksInSave`
 - **E** `savesPopulated`, `packsInSave`
+
+`savesPopulated` also comes from the saves watcher (`watchFiles`, depth 0, `.save` files). It is set up again whenever a scan runs for a game other than the watched one, so it always follows the current game; a replaced watcher's events are ignored.
 
 ### Compatibility checks
 
@@ -252,6 +254,8 @@ Modder-only Game Log tab (`src/components/gameLog/`). Tail logic is in `src/game
 With the Rust addon loaded, tail byte reads use the direct N-API `gameLogReadTail` task and background error-count scans use the typed main-process backend command. The generic JSON `game_log_read_tail` remains registered for a Tauri host. The main process keeps polling, size/reset decisions, path validation, tail ownership, and the error-count cache; TypeScript remains the fallback when the addon is unavailable. These file-path operations are unavailable through the generic renderer `backendCommand` transport.
 
 - **I** `gameLogList`∥ (also starts the list watcher; returns cached error counts and starts the background error scan, `src/gameLogErrorCounts.ts`), `gameLogOpen`∥ (returns the whole file, then tails it; a valid open replaces the previous tail before reading, and a superseded open returns `Game log open was cancelled.`), `gameLogClose`∥ (stops the tail and cancels any pending open), `gameLogStopWatching`∥ (stops the list watcher; called when no renderer consumer needs the listing), `gameLogSearch`∥ (all logs; max 200 matches per file, 2000 total)
+With the addon loaded, `gameLogAppend` comes from the Rust `game_log_tail_start` command (a main-only long-lived command; its `game_log_tail` events are main-only; `gameLogOpen`'s superseded-tail cancel and `gameLogClose` cancel the request) and `gameLogListChanged` from a polling `watchFiles` watcher (1000 ms); the 300 ms debounce stays in the main process. `WHMM_NATIVE=off` keeps the Node timer and chokidar.
+
 - **E** `gameLogAppend` `{path, lines, isReset}` (`isReset` after truncation: replace, don't append), `gameLogListChanged` (debounced; a log was added, removed or grew), `gameLogErrorCounts` `{[path]: count}` (one per log as the background scan counts it)
 
 ### Backend commands (F1)

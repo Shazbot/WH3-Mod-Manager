@@ -1,4 +1,4 @@
-import type { FSWatcher } from "chokidar";
+import type { WatchHandle } from "./utility/watchNative";
 import type { SupportedGames } from "./supportedGames";
 
 /** Main-only: which mod scan may publish, and who owns the folder watchers. No Electron imports. */
@@ -59,7 +59,7 @@ export interface WatcherSet {
   readonly dataFolder: string;
   readonly contentFolder: string;
   readonly customFolders: readonly string[];
-  readonly watchers: FSWatcher[];
+  readonly watchers: WatchHandle[];
   /** Resolves when the set is taken out of the owner. */
   readonly retired: Promise<void>;
   closing?: Promise<void>;
@@ -112,7 +112,7 @@ export const createWatcherOwner = (matches: (set: WatcherSet) => boolean) => {
     /** True while the set is the live one and the app is still on its game and folders. */
     isLive: (set: WatcherSet) => active === set && matches(set),
     /** Resolves true once every watcher emitted `ready`, false if the set is taken first. Add it where the watchers are created. */
-    whenReady(set: WatcherSet, watchers: FSWatcher[]): Promise<boolean> {
+    whenReady(set: WatcherSet, watchers: WatchHandle[]): Promise<boolean> {
       const ready = Promise.all(
         watchers.map((watcher) => new Promise<void>((resolve) => watcher.once("ready", resolve))),
       );

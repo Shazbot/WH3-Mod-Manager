@@ -1,8 +1,22 @@
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import appData from "../src/appData";
-import { getSavesFolderPath } from "../src/gameSaves";
+import { closeSavesWatcher, getSavesFolderPath, setupSavesWatcher } from "../src/gameSaves";
 
+const watched = vi.hoisted(() => ({ opened: 0, closed: 0 }));
+vi.mock("../src/utility/watchNative", () => ({
+  SAVES_FILTERS: {},
+  watchFiles: () => {
+    watched.opened += 1;
+    const handle: Record<string, unknown> = {
+      on: () => handle,
+      close: async () => {
+        watched.closed += 1;
+      },
+    };
+    return handle;
+  },
+}));
 vi.mock("electron", () => ({
   app: { getPath: (name: string) => (name === "home" ? "/home/tester" : "/home/tester/.config") },
 }));
@@ -57,5 +71,23 @@ describe("getSavesFolderPath", () => {
         savesTail,
       ),
     );
+  });
+});
+
+describe("the saves watcher on quit", () => {
+  it("closes the watcher, and a setup that is still waiting gives up", async () => {
+    watched.opened = 0;
+    watched.closed = 0;
+    setPlatform("win32");
+    await setupSavesWatcher(() => undefined);
+    expect(watched).toEqual({ opened: 1, closed: 0 });
+    await closeSavesWatcher();
+    expect(watched).toEqual({ opened: 1, closed: 1 });
+    const pending = setupSavesWatcher(() => undefined);
+    await closeSavesWatcher();
+    await pending;
+    expect(watched.opened).toBe(1);
+    await closeSavesWatcher();
+    expect(watched.closed).toBe(1);
   });
 });

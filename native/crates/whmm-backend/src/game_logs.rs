@@ -4,6 +4,7 @@
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +12,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
+use crate::events::BackendEvent;
 use crate::game_paths::path_from_units;
 use crate::registry::Command;
 
@@ -139,7 +141,6 @@ fn decode_log_bytes(bytes: Vec<u8>) -> String {
     }
 }
 
-#[cfg(test)]
 fn split_complete_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut start = 0;
@@ -360,8 +361,96 @@ pub async fn game_log_count_errors(
         .await?
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLogTailStartArgs {
+    pub path_units: Vec<u16>,
+    pub interval_ms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLogTailStartResult {}
+
+/// Whole lines of a followed log. The first event of a request carries the file's initial lines (as a reset);
+/// later ones are appends, or resets with the full contents after the file shrank.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLogTail {
+    pub request_id: String,
+    pub lines: Vec<String>,
+    pub is_reset: bool,
+}
+impl BackendEvent for GameLogTail {
+    const NAME: &'static str = "game_log_tail";
+}
+
+async fn read_tail_async(
+    backend: &crate::backend::Backend,
+    path: std::path::PathBuf,
+    offset: u64,
+) -> Result<GameLogReadTailResult, CommandError> {
+    backend.spawn_cpu(move || read_tail(&path, offset)).await?
+}
+
+fn tail_lines(text: &str) -> Vec<String> {
+    split_complete_lines(text)
+}
+
+/// Follows one log until the request is cancelled: reads the whole file, then polls its size every `intervalMs`.
+/// A failed initial read fails the command; later errors are swallowed until the next tick (the file may be
+/// mid-rotation or locked).
+#[specta::specta]
+pub async fn game_log_tail_start(
+    ctx: CommandContext,
+    args: GameLogTailStartArgs,
+) -> Result<GameLogTailStartResult, CommandError> {
+    let Some(request_id) = ctx.request_id().map(str::to_string) else {
+        return Err(CommandError::invalid_args("game_log_tail_start needs a request id"));
+    };
+    let path = path_from_units(&args.path_units).ok_or_else(invalid_path)?;
+    let interval = Duration::from_millis(u64::from(args.interval_ms.max(1)));
+    let backend = ctx.backend();
+    let first = tokio::select! {
+        _ = ctx.cancelled() => return Err(CommandError::cancelled()),
+        result = read_tail_async(backend, path.clone(), 0) => result?,
+    };
+    let mut offset = first.offset;
+    ctx.emit(&GameLogTail { request_id: request_id.clone(), lines: tail_lines(&first.text), is_reset: true });
+    loop {
+        tokio::select! {
+            _ = ctx.cancelled() => return Err(CommandError::cancelled()),
+            _ = tokio::time::sleep(interval) => {}
+        }
+        let size = {
+            let path = path.clone();
+            match backend.spawn_cpu(move || std::fs::metadata(&path).map(|meta| meta.len())).await {
+                Ok(Ok(size)) => size,
+                _ => continue,
+            }
+        };
+        if size == offset {
+            continue;
+        }
+        let reset = size < offset;
+        if reset {
+            offset = 0;
+        }
+        let result = tokio::select! {
+            _ = ctx.cancelled() => return Err(CommandError::cancelled()),
+            result = read_tail_async(backend, path.clone(), offset) => result,
+        };
+        let Ok(result) = result else { continue };
+        offset = result.offset;
+        let lines = tail_lines(&result.text);
+        if reset || !lines.is_empty() {
+            ctx.emit(&GameLogTail { request_id: request_id.clone(), lines, is_reset: reset });
+        }
+    }
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![game_log_read_tail, game_log_count_errors]
+    collect_commands![game_log_read_tail, game_log_count_errors, game_log_tail_start]
 }
 
 #[cfg(test)]
@@ -573,4 +662,70 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
+    #[derive(Default)]
+    struct Recorder(std::sync::Mutex<Vec<String>>);
+    impl crate::EventSink for Recorder {
+        fn emit(&self, name: &str, payload_json: String) {
+            if name == "game_log_tail" {
+                self.0.lock().unwrap().push(payload_json);
+            }
+        }
+    }
+
+    async fn wait_for(recorder: &Recorder, count: usize) -> Vec<serde_json::Value> {
+        for _ in 0..400 {
+            {
+                let events = recorder.0.lock().unwrap();
+                if events.len() >= count {
+                    return events.iter().map(|json| serde_json::from_str(json).unwrap()).collect();
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("timed out waiting for {count} tail events");
+    }
+
+    #[tokio::test]
+    async fn tail_start_reads_whole_lines_appends_resets_and_stops() {
+        let directory = temp_dir("tail-start");
+        let path = directory.join("log.txt");
+        fs::write(&path, b"one\r\ntwo\npartial").unwrap();
+        let recorder = std::sync::Arc::new(Recorder::default());
+        let backend = crate::Backend::with_commands("t", recorder.clone(), commands());
+        let args = serde_json::json!({"pathUnits": path.to_string_lossy().encode_utf16().collect::<Vec<u16>>(), "intervalMs": 20}).to_string();
+        let (b, id) = (backend.clone(), "tail-test".to_string());
+        let task = tokio::spawn(async move { b.call("game_log_tail_start", &args, Some(&id)).await });
+        let events = wait_for(&recorder, 1).await;
+        assert_eq!(events[0]["lines"], serde_json::json!(["one", "two"]));
+        assert_eq!(events[0]["isReset"], true);
+        assert_eq!(events[0]["requestId"], "tail-test");
+        // The partial line is held until its newline arrives; nothing is sent for it.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(recorder.0.lock().unwrap().len(), 1);
+        OpenOptions::new().append(true).open(&path).unwrap().write_all(b" line\nthree\n").unwrap();
+        let events = wait_for(&recorder, 2).await;
+        assert_eq!(events[1]["lines"], serde_json::json!(["partial line", "three"]));
+        assert_eq!(events[1]["isReset"], false);
+        // A shrink re-reads from the start as a reset.
+        fs::write(&path, b"new\n").unwrap();
+        let events = wait_for(&recorder, 3).await;
+        assert_eq!(events[2]["lines"], serde_json::json!(["new"]));
+        assert_eq!(events[2]["isReset"], true);
+        backend.cancel("tail-test");
+        assert_eq!(task.await.unwrap().unwrap_err().code, "CANCELLED");
+        let count = recorder.0.lock().unwrap().len();
+        OpenOptions::new().append(true).open(&path).unwrap().write_all(b"after\n").unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(recorder.0.lock().unwrap().len(), count);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn tail_start_fails_for_a_missing_file() {
+        let recorder = std::sync::Arc::new(Recorder::default());
+        let backend = crate::Backend::with_commands("t", recorder, commands());
+        let path = std::env::temp_dir().join("whmm-missing-tail-log.txt");
+        let args = serde_json::json!({"pathUnits": path.to_string_lossy().encode_utf16().collect::<Vec<u16>>(), "intervalMs": 20}).to_string();
+        assert!(backend.call("game_log_tail_start", &args, Some("tail-missing")).await.is_err());
+    }
 }

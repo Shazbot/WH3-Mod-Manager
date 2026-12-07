@@ -126,7 +126,7 @@ import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progres
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import * as cheerio from "cheerio";
-import { watch } from "chokidar";
+import { CONTENT_FOLDER_FILTERS, MOD_FOLDER_FILTERS, watchFiles } from "./utility/watchNative";
 import { createScanRuns, createWatcherOwner, type ScanRun, type WatcherSet } from "./modScanLifecycle";
 import { format } from "date-fns";
 import electronLog from "electron-log/main";
@@ -156,7 +156,8 @@ import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { writeGeneratedPack } from "./backend/generatedPack";
 import i18n from "./configs/i18next.config";
 import { buildDBIndirectReferences, buildDBReferenceTree } from "./DBClone";
-import { getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
+import { closeSavesWatcher, getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
+import { stopGameLogWatchers } from "./gameLogIpc";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
 import {
@@ -549,6 +550,12 @@ const reportWorkshopCleanupFailure = (error: unknown) => {
 };
 
 /** Removes a previous launch's manager-owned staging folder after the game has stopped. */
+/** On quit: closes the installed mod watcher set, the saves watcher, the game log list watcher and the open tail. Never rejects. */
+export const closeWatchersForQuit = async (): Promise<void> => {
+  const set = watcherOwner.take();
+  await Promise.allSettled([set ? watcherOwner.close(set) : undefined, closeSavesWatcher(), stopGameLogWatchers()]);
+};
+
 export const cleanupWorkshopStagingAfterGameExit = async (): Promise<void> => {
   if (appData.isWH3Running || !appData.workshopStagingCleanupPending || !appData.workshopStagingCleanupGamePath) {
     return;
@@ -3398,15 +3405,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       console.log("content folder:", contentFolder);
       set.watchers.push(
-        watch(contentFolder, {
-          depth: 1,
-          ignoreInitial: true,
-          ignored: isIgnoredInContentFolder,
-          awaitWriteFinish: {
-            stabilityThreshold: 2000,
-            pollInterval: 100,
+        watchFiles(
+          contentFolder,
+          {
+            depth: 1,
+            ignoreInitial: true,
+            filters: CONTENT_FOLDER_FILTERS,
+            awaitWriteFinish: {
+              stabilityThreshold: 2000,
+              pollInterval: 100,
+            },
           },
-        })
+          isIgnoredInContentFolder,
+        )
           .on("error", logWatcherError("content"))
           .on("add", async (path) => {
             if (!isLive()) return;
@@ -3442,12 +3453,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         .replace("/content/", "/downloads/");
       console.log("downloads folder:", downloadsFolder);
       set.watchers.push(
-        watch(downloadsFolder, {
-          depth: 1,
-          ignoreInitial: true,
-          awaitWriteFinish: true,
-          ignored: isIgnoredInModFolder,
-        })
+        watchFiles(
+          downloadsFolder,
+          {
+            depth: 1,
+            ignoreInitial: true,
+            awaitWriteFinish: true,
+            filters: MOD_FOLDER_FILTERS,
+          },
+          isIgnoredInModFolder,
+        )
           .on("error", logWatcherError("downloads"))
           .on("add", async (path) => {
             if (!isLive()) return;
@@ -3467,13 +3482,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         appData.allVanillaPackNames.has(nodePath.basename(path)) &&
         nodePath.resolve(nodePath.dirname(path)) === resolvedDataFolder;
       set.watchers.push(
-        watch(dataFolders, {
-          depth: 0,
-          ignoreInitial: true,
-          awaitWriteFinish: true,
-          followSymlinks: false,
-          ignored: (path: string, stats?: fs.Stats) => isIgnoredInModFolder(path, stats) || isVanillaDataPack(path),
-        })
+        watchFiles(
+          dataFolders,
+          {
+            depth: 0,
+            ignoreInitial: true,
+            awaitWriteFinish: true,
+            followSymlinks: false,
+            filters: MOD_FOLDER_FILTERS,
+          },
+          (path: string, stats?: fs.Stats) => isIgnoredInModFolder(path, stats) || isVanillaDataPack(path),
+        )
           .on("error", logWatcherError("data"))
           .on("add", async (path) => {
             if (!isLive()) return;
@@ -3499,13 +3518,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (existingCustomFolders.length > 0) {
         const customFolderPaths = existingCustomFolders.map((folder) => folder.path);
         set.watchers.push(
-          watch(customFolderPaths, {
-            depth: 1,
-            ignoreInitial: true,
-            awaitWriteFinish: true,
-            followSymlinks: false,
-            ignored: isIgnoredInModFolder,
-          })
+          watchFiles(
+            customFolderPaths,
+            {
+              depth: 1,
+              ignoreInitial: true,
+              awaitWriteFinish: true,
+              followSymlinks: false,
+              filters: MOD_FOLDER_FILTERS,
+            },
+            isIgnoredInModFolder,
+          )
             .on("error", logWatcherError("custom mod folders"))
             .on("add", async (path) => {
               if (!isLive()) return;

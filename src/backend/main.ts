@@ -63,6 +63,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "customizable_mods_cache_current",
   "customizable_mods_invalidate",
   "watch_start",
+  "game_log_tail_start",
 ]);
 
 let backend: NativeBackendHandle | undefined;
@@ -84,6 +85,10 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "vanilla_pack_index_build_progress",
   "vanilla_db_cache_build_progress",
   "vanilla_pack_files_cache_progress",
+  "watch_ready",
+  "watch_events",
+  "watch_error",
+  "game_log_tail",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

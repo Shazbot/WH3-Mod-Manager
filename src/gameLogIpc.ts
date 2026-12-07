@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as nodePath from "path";
 import * as readline from "readline";
 import { BrowserWindow, ipcMain } from "electron";
-import { watch, type FSWatcher } from "chokidar";
+import { GAME_LOG_FILTERS, watchFiles, type WatchHandle } from "./utility/watchNative";
 
 import appData from "./appData";
 import { getCachedGameLogErrorCounts, scanGameLogErrorCounts } from "./gameLogErrorCounts";
@@ -41,22 +41,28 @@ const resolveLogPath = (value: unknown): string | undefined => {
 };
 
 let tail: GameLogTail | undefined;
-let listWatcher: FSWatcher | undefined;
+let listWatcher: WatchHandle | undefined;
 let listWatcherPath: string | undefined;
 let listChangedTimer: NodeJS.Timeout | undefined;
 
-const stopTail = () => {
+const stopTail = (): Promise<void> => {
   const currentTail = tail;
   tail = undefined;
-  currentTail?.close();
+  return currentTail?.close() ?? Promise.resolve();
 };
 
-const stopListWatcher = () => {
+const stopListWatcher = (): Promise<void> => {
   clearTimeout(listChangedTimer);
   listChangedTimer = undefined;
-  void listWatcher?.close();
+  const closing = listWatcher?.close() ?? Promise.resolve();
   listWatcher = undefined;
   listWatcherPath = undefined;
+  return closing;
+};
+
+/** Closes the open tail and the log list watcher (main window closed, app quitting). Never rejects. */
+export const stopGameLogWatchers = async (): Promise<void> => {
+  await Promise.allSettled([stopTail(), stopListWatcher()]);
 };
 
 const searchLogs = async (
@@ -117,19 +123,17 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
 
   const ensureListWatcher = (gamePath: string) => {
     if (listWatcher && listWatcherPath === gamePath) return;
-    stopListWatcher();
+    void stopListWatcher();
     listWatcherPath = gamePath;
     // The game holds the live log open, so native fs events are unreliable: poll.
-    listWatcher = watch(gamePath, {
-      depth: 0,
-      backend: "polling",
-      pollingInterval: 1000,
-      ignoreInitial: true,
-      ignored: (path: string, stats?: fs.Stats) => {
+    listWatcher = watchFiles(
+      gamePath,
+      { depth: 0, backend: "polling", pollingInterval: 1000, ignoreInitial: true, filters: GAME_LOG_FILTERS },
+      (path: string, stats?: fs.Stats) => {
         if (path === gamePath) return false;
         return stats ? stats.isFile() && !isGameLogFileName(nodePath.basename(path)) : false;
       },
-    })
+    )
       // Without an error listener chokidar's error event throws.
       .on("error", (error) => console.log("Game log watcher error:", error))
       .on("add", (path) => isGameLogFileName(nodePath.basename(path)) && sendListChanged())
@@ -171,7 +175,7 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
     });
     const previousTail = tail;
     tail = newTail;
-    previousTail?.close();
+    void previousTail?.close();
     try {
       const lines = await newTail.open();
       if (tail !== newTail) {
@@ -189,13 +193,13 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
 
   ipcMain.removeHandler("gameLogClose");
   ipcMain.handle("gameLogClose", async (): Promise<{ success: boolean }> => {
-    stopTail();
+    void stopTail();
     return { success: true };
   });
 
   ipcMain.removeHandler("gameLogStopWatching");
   ipcMain.handle("gameLogStopWatching", async (): Promise<{ success: boolean }> => {
-    stopListWatcher();
+    void stopListWatcher();
     return { success: true };
   });
 
@@ -218,7 +222,6 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
   );
 
   mainWindow.once("closed", () => {
-    stopTail();
-    stopListWatcher();
+    void stopGameLogWatchers();
   });
 };
