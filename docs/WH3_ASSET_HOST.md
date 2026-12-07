@@ -374,6 +374,8 @@ Texture atlas consolidation and cross-rigid merging are implemented in `Editors.
 
 Request files go in the optimizer cache's temp folder and are deleted after the run.
 
+Every one-shot run goes through `runHost` (`hostRunner.ts`). With the Rust addon loaded, the backend's `asset_host_run` command spawns the host (no console window, below-normal priority for background jobs), streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. Otherwise, or with `WHMM_ASSET_HOST_RUNNER=node`, Node's `child_process` does the same. Both feed the same classification. Serve mode is not run this way.
+
 ## Versioning
 
 There are three version signals. Each has its own rule.
