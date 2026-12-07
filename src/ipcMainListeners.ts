@@ -458,6 +458,7 @@ import { join } from "path";
 import { createLatestWinsQueue } from "./utility/latestWinsQueue";
 import { ensureLegacyWorkshopPack, isLegacyWorkshopBin } from "./utility/legacyWorkshopPack";
 import { lookupSteamCollection } from "./utility/steamCollectionLookup";
+import { fetchGithubWh3PatchHistory } from "./utility/githubWh3PatchHistory";
 
 declare const VIEWER_WEBPACK_ENTRY: string;
 declare const VIEWER_PRELOAD_WEBPACK_ENTRY: string;
@@ -2876,12 +2877,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const fetchGameUpdates = async (game: SupportedGames) => {
     try {
       if (game != "wh3") return await setLastGameUpdateTimeUsingAppManifest(game);
-      const res = await fetch(
-        `https://raw.githubusercontent.com/Shazbot/WH3-Mod-Manager/tw_updates/tw_updates/wh3.json`,
-        { signal: AbortSignal.timeout(15_000) },
-      );
       // eslint-disable-next-line prefer-const
-      let gameUpdates = (await res.json()) as GameUpdateData[];
+      let gameUpdates = await fetchGithubWh3PatchHistory();
       // if (isDev) {
       //   gameUpdates = JSON.parse(fsdumb.readFileSync("./test/wh3.json", "utf-8")) as GameUpdateData[];
       // }

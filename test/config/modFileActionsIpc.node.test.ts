@@ -66,7 +66,7 @@ vi.mock("electron", () => {
     safeStorage: stub(),
   };
 });
-vi.mock("node-fetch", () => ({ default: async () => ({ json: async () => [] }) }));
+vi.mock("../../src/utility/githubWh3PatchHistory", () => ({ fetchGithubWh3PatchHistory: async () => [] }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
 // A scan with full folders starts the mod watchers; these tests only look at the files the handlers write.

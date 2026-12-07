@@ -52,6 +52,8 @@ const h = await vi.hoisted(async () => {
     onGetDataMod: undefined as (() => Promise<void>) | undefined,
     onInvalidate: undefined as (() => Promise<void>) | undefined,
     onNativeHeaders: undefined as (() => Promise<void>) | undefined,
+    patchHistory: undefined as (() => Promise<GameUpdateData[]>) | undefined,
+    patchRequests: [] as string[],
     nativeMetadataCommands: undefined as
       | Pick<import("../../src/utility/packMetadataNative").PackMetadataCommands, "packHeadersScan">
       | undefined,
@@ -99,8 +101,6 @@ vi.mock("electron", () => {
     safeStorage: stub(),
   };
 });
-// The update list is fetched with node-fetch; no test reaches the network.
-vi.mock("node-fetch", () => ({ default: async () => ({ json: async () => [] }) }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
 // The adapter is mocked, not chokidar, so the same assertions hold with the addon on and off.
@@ -157,6 +157,10 @@ vi.mock("../../src/backend/main", async (importOriginal) => {
         await h.onInvalidate?.();
       },
       packSave: async (args: { path: string }) => ({ savedPath: args.path, replacedOriginal: true }),
+      githubWh3PatchHistory: async () => {
+        h.patchRequests.push("native");
+        return (await h.patchHistory?.()) ?? [];
+      },
     }),
   };
 });
@@ -286,6 +290,8 @@ afterEach(async () => {
   h.getModsCalls = 0;
   h.holdFirstSubscription = false;
   h.subscribedIds = undefined;
+  h.patchHistory = undefined;
+  h.patchRequests.length = 0;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetModules();
@@ -324,7 +330,10 @@ const packMod = async (folder: string, name: string, extra: Partial<Mod> = {}) =
 const boot = async (games: SupportedGames[] = ["wh3", "rome2", "attila"]) => {
   h.root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-scan-lifecycle-"));
   vi.stubGlobal("window", {});
-  vi.stubGlobal("fetch", async () => ({ json: async () => [] }));
+  vi.stubGlobal("fetch", async () => {
+    h.patchRequests.push("node");
+    return Response.json((await h.patchHistory?.()) ?? []);
+  });
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   const { default: appData } = await import("../../src/appData");
   const { default: initialState } = await import("../../src/initialAppState");
@@ -399,6 +408,65 @@ const runWith = async (app: App, first: Mod[]) => {
   return h.scans.length;
 };
 const liveWatchers = () => h.watchers.filter((watcher) => watcher.closeCalls === 0);
+
+it("keeps the WH3 patch lookup in the background and suppresses its timestamp after a game switch", async () => {
+  const app = await boot();
+  const { getNativeBinding } = await import("../../src/native/loader");
+  const pending = deferred<GameUpdateData[]>();
+  h.patchHistory = () => pending.promise;
+
+  await app.switchTo("wh3");
+  expect(app.sentNames("modsPopulated")).not.toHaveLength(0);
+  expect(h.patchRequests).toEqual([getNativeBinding() ? "native" : "node"]);
+
+  await app.switchTo("rome2");
+  pending.resolve([{ timestamp: "42" }, { timestamp: "100" }]);
+  await vi.waitFor(() => expect(app.appData.gameUpdates.map((entry) => entry.timestamp)).toEqual(["100", "42"]));
+  expect(app.sentNames("setDataModLastChangedLocal")).toEqual([]);
+});
+
+it("previews and imports a collection while preserving the ordered IDs and import flags", async () => {
+  const app = await boot();
+  const { getNativeBinding } = await import("../../src/native/loader");
+  const { steamCollectionNative } = await import("../../src/utility/steamCollectionLookup");
+  const modIds = ["9007199254740993", "2", "2"];
+  const nativeLookup = vi.fn(async () => ({ title: "Test Collection", modIds }));
+  if (getNativeBinding())
+    vi.spyOn(steamCollectionNative, "commands").mockReturnValue({ steamCollectionLookup: nativeLookup });
+  const html = `<div class="collectionHeaderContent"><div class="workshopItemTitle">Test Collection</div></div>
+    ${modIds.map((id) => `<div class="collectionItem" id="sharedfile_${id}"></div>`).join("")}`;
+  const nodeLookup = vi.fn(async () => new Response(html));
+  vi.stubGlobal("fetch", nodeLookup);
+  const url = "https://steamcommunity.com/sharedfiles/filedetails/?id=123";
+
+  expect(await h.handlers.get("getSteamCollectionName")!({}, url)).toBe("Test Collection");
+  await h.main.get("importSteamCollection")!({}, url, true, false, true, true, "Preset", false);
+  expect(app.sentNames("importSteamCollectionResponse")).toEqual([
+    [
+      "importSteamCollectionResponse",
+      {
+        name: "Test Collection",
+        modIds,
+        isImmediateImport: true,
+        doDisableOtherMods: false,
+        isLoadOrdered: true,
+        doCreatePreset: true,
+        presetName: "Preset",
+        isPresetLoadOrdered: false,
+      },
+    ],
+  ]);
+  if (getNativeBinding()) {
+    expect(nativeLookup.mock.calls).toEqual([
+      [{ collectionId: "123", includeItems: false }],
+      [{ collectionId: "123", includeItems: true }],
+    ]);
+    expect(nodeLookup).not.toHaveBeenCalled();
+  } else {
+    expect(nodeLookup).toHaveBeenCalledTimes(2);
+    expect(nativeLookup).not.toHaveBeenCalled();
+  }
+});
 
 describe("overlapping scans", () => {
   type Stage = "subscription wait" | "headers" | "native headers" | "vanilla pack read" | "vanilla cache save";

@@ -3,10 +3,8 @@ import { terminateMixerStartposWorker } from "./mixerStartpos";
 import { exec, spawn, spawnSync } from "child_process";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import installExtension, { REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS } from "electron-devtools-installer";
-import fetch from "electron-fetch";
 import electronIsDev from "electron-is-dev";
 import * as fs from "fs";
-import { updateAvailable } from "gh-release-fetch";
 import { version } from "../package.json";
 import appData from "./appData";
 import windowStateKeeper from "electron-window-state";
@@ -28,6 +26,7 @@ import * as https from "https";
 import { Extract } from "unzipper";
 import { isSupportedLanguage } from "./utility/sharedHelpers";
 import { flushAppConfigWrites } from "./appConfigFunctions";
+import { checkGithubAppUpdate } from "./utility/githubAppUpdate";
 import { registerAssetSchemeAsPrivileged } from "./assetProtocol";
 import { findGameProcessIds, setGameProcessPriority } from "./utility/gameProcess";
 import { forkSteamWorker as fork } from "./steamWorker";
@@ -375,47 +374,7 @@ if (!gotTheLock) {
         console.log(e);
       }
 
-      let modUpdatedExists = { updateExists: false } as ModUpdateExists;
-
-      const isAvailable = await updateAvailable("Shazbot/WH3-Mod-Manager", version);
-      if (!isAvailable) return modUpdatedExists;
-
-      await fetch(`https://api.github.com/repos/Shazbot/WH3-Mod-Manager/releases/latest`)
-        .then((res) => res.json())
-        .then((body) => {
-          const zipAssets = (
-            body.assets as Array<{
-              name?: string;
-              content_type: string;
-              browser_download_url: string;
-            }>
-          ).filter(
-            (asset) =>
-              asset.content_type === "application/x-zip-compressed" ||
-              asset.content_type === "application/zip" ||
-              asset.name?.toLowerCase().endsWith(".zip"),
-          );
-          const platformAssetPattern =
-            process.platform === "win32"
-              ? /(?:^|[-_.])(?:windows?|win32|win64)(?:[-_.]|$)/i
-              : process.platform === "darwin"
-                ? /(?:^|[-_.])(?:darwin|mac|osx)(?:[-_.]|$)/i
-                : /(?:^|[-_.])linux(?:[-_.]|$)/i;
-          const platformAsset =
-            [...zipAssets].reverse().find((asset) => platformAssetPattern.test(asset.name || "")) ||
-            (zipAssets.length === 1 ? zipAssets[0] : undefined);
-          if (platformAsset) {
-            modUpdatedExists = {
-              updateExists: true,
-              downloadURL: platformAsset.browser_download_url,
-            } as ModUpdateExists;
-          }
-
-          if (body.html_url) modUpdatedExists.releaseNotesURL = body.html_url;
-        })
-        .catch();
-
-      return modUpdatedExists;
+      return checkGithubAppUpdate(version, process.platform);
     });
 
     // Handle auto-update download and installation

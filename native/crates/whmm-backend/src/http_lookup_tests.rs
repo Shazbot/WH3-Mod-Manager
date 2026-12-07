@@ -16,6 +16,8 @@ struct HttpTestArgs {
     url: String,
     max_bytes: u32,
     timeout_ms: u32,
+    method: Option<String>,
+    form: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, specta::Type)]
@@ -33,9 +35,13 @@ async fn http_test_command(
         Url::parse(&args.url).map_err(|error| CommandError::invalid_args(error.to_string()))?;
     let (status, body) = http_lookup::request_body(
         &ctx,
-        Method::GET,
+        args.method
+            .as_deref()
+            .unwrap_or("GET")
+            .parse::<Method>()
+            .map_err(|error| CommandError::invalid_args(error.to_string()))?,
         url,
-        None,
+        args.form,
         args.max_bytes as usize,
         Duration::from_millis(args.timeout_ms as u64),
     )
@@ -44,6 +50,48 @@ async fn http_test_command(
         status: status.as_u16(),
         body: String::from_utf8_lossy(&body).into_owned(),
     })
+}
+
+async fn post_fixture(response: String) -> (String, tokio::sync::oneshot::Receiver<String>) {
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (request_tx, request_rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        let mut chunk = [0; 512];
+        loop {
+            let count = stream.read(&mut chunk).await.unwrap();
+            if count == 0 {
+                break;
+            }
+            request.extend_from_slice(&chunk[..count]);
+            let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n")
+            else {
+                continue;
+            };
+            let headers = String::from_utf8_lossy(&request[..header_end]);
+            let content_length = headers
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().ok())
+                        .flatten()
+                })
+                .unwrap_or(0);
+            if request.len() >= header_end + 4 + content_length {
+                break;
+            }
+        }
+        let _ = request_tx.send(String::from_utf8_lossy(&request).into_owned());
+        let _ = stream.write_all(response.as_bytes()).await;
+    });
+    (format!("http://{address}/fixture"), request_rx)
 }
 
 fn test_backend() -> Backend {
@@ -209,6 +257,35 @@ async fn loopback_http_status_body_limit_and_redirect_are_bounded() {
         .unwrap();
     let parsed: HttpTestResult = serde_json::from_str(&result).unwrap();
     assert_eq!(parsed.status, 302);
+}
+
+#[tokio::test]
+async fn loopback_form_post_emits_method_content_type_and_exact_body() {
+    let response = wire_response(200, "Content-Type: application/json\r\n", "{}");
+    let (url, request) = post_fixture(response).await;
+    let form = "itemcount=1&publishedfileids[0]=42";
+    test_backend()
+        .call(
+            "http_test",
+            &serde_json::json!({
+                "url": url,
+                "maxBytes": 32,
+                "timeoutMs": 1000,
+                "method": "POST",
+                "form": form,
+            })
+            .to_string(),
+            None,
+        )
+        .await
+        .unwrap();
+    let request = request.await.unwrap();
+    let (headers, body) = request.split_once("\r\n\r\n").unwrap();
+    assert!(headers.starts_with("POST /fixture HTTP/1.1\r\n"));
+    assert!(headers.lines().any(|line| {
+        line.eq_ignore_ascii_case("content-type: application/x-www-form-urlencoded")
+    }));
+    assert_eq!(body, form);
 }
 
 #[tokio::test]
