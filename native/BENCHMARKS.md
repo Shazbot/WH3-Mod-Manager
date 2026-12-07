@@ -619,9 +619,34 @@ Harnesses are `test/profiling/step4NativeWvpiBench.cjs`, `test/profiling/step4Ca
 
 Windows, installed WH3 packs, median of seven runs. The Rust adapter timing includes opening the reader, sending compact metadata through N-API, and reconstructing the JavaScript entries.
 
-| Pack | TypeScript index | Rust compact adapter |
-| --- | ---: | ---: |
-| `audio_en.pack` | 61.9 ms | 95.9 ms |
-| `audio_base.pack` | 49.5 ms | 79.1 ms |
+| Pack              | TypeScript index | Rust compact adapter |
+| ----------------- | ---------------: | -------------------: |
+| `audio_en.pack`   |          61.9 ms |              95.9 ms |
+| `audio_base.pack` |          49.5 ms |              79.1 ms |
 
 The user accepted these measured costs for the addon-on bulk-index cutover. These timings cover index materialization in isolation.
+
+## S11 mod file actions and watchers
+
+Windows measurements from `test/s11Benchmark.node.test.ts` (`WHMM_BENCH=s11`).
+Copy and fake-update runs used release addons. Watcher runs used fast-dev builds.
+Times are medians in milliseconds unless marked as minima.
+
+| Case                                        | TypeScript | Rust core | App adapter or Rust file action |
+| ------------------------------------------- | ---------: | --------: | ------------------------------: |
+| Copy one 300 MiB pack, fresh / overwrite    |  163 / 256 |           |                       160 / 259 |
+| Copy 50 packs, fresh / overwrite            |  104 / 109 |           |                        97 / 108 |
+| Fake update of 300 MiB, minimum             |       1920 |           |                            1926 |
+| Watcher ready, 400 packs in 400 folders     |        414 |       141 |                             131 |
+| Pack add, measured from end of copy         |       2038 |      2052 |                            2098 |
+| Pack change, measured from end of copy      |       2026 |      2072 |                            2178 |
+| Pack replacement, measured from rename      |       2121 |      2139 |                            2145 |
+| Pack unlink, measured from delete           |        104 |       115 |                             103 |
+| Six watchers, CPU time over 60 s idle       |         78 |         0 |                               0 |
+| Open game log tail, CPU time over 60 s idle |         78 |           |                               0 |
+
+Copy times varied with disk state in both modes. The fake-update pooled medians
+were 3292 ms for TypeScript and 6408 ms for Rust during noisy disk runs. Rust
+retains the durable sync introduced in C6b, and S11 changes only the replacement
+and cleanup operations. Watcher latency includes the two-second settling window
+for writes and stayed within the observed run-to-run spread.
