@@ -35,6 +35,13 @@ export interface ModFileActionCommands {
   createDirectory(folder: string): Promise<void>;
   /** `fs.stat` per path, never rejecting. */
   statKinds(paths: string[]): Promise<ModFileStat[]>;
+  /**
+   * Moves `source` over `dest` (`fsExtra.move(..., { overwrite: true })`). Native: one atomic same-volume rename, so
+   * `dest` is never missing and stays untouched on failure. Node: fs-extra's remove-then-rename (copy across volumes).
+   */
+  replace(source: string, dest: string): Promise<void>;
+  /** `fsExtra.remove` of one file. Native: a folder or a link is refused (`EISDIR` / `EPERM`); a missing file is fine. */
+  removeFile(path: string): Promise<void>;
 }
 
 /** libuv's copy of a pool of 4 threads: how many copies of a batch run at once. */
@@ -124,6 +131,17 @@ const nativeCommands = (): ModFileActionCommands => {
         size: entry.size ?? 0,
       }));
     },
+    replace: (source, dest) =>
+      run(
+        backend.modFilesReplace({
+          sourceUnits: toUtf16Units(source),
+          destUnits: toUtf16Units(dest),
+        }),
+        "rename",
+        source,
+        dest,
+      ),
+    removeFile: (path) => run(backend.modFilesRemoveFile({ pathUnits: toUtf16Units(path) }), "unlink", path),
   };
 };
 
@@ -162,6 +180,12 @@ const nodeCommands = (): ModFileActionCommands => ({
         };
       }
     }),
+  replace: async (source, dest) => {
+    await fsExtra.move(source, dest, { overwrite: true });
+  },
+  removeFile: async (path) => {
+    await fsExtra.remove(path);
+  },
 });
 
 /** Tests replace `commands` to inject failures into the native path or to prove it ran. */

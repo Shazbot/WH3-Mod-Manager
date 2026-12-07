@@ -1,8 +1,10 @@
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../src/native/loader";
 
-import { fakeUpdateModPack, readPack } from "../src/packFileSerializer";
+import { copyPackNative, fakeUpdateModPack, readPack } from "../src/packFileSerializer";
+import { modFileActionsNative, type ModFileActionCommands } from "../src/utility/modFileActionsNative";
 import {
   createEnvironment,
   restoreEnvironment,
@@ -10,14 +12,14 @@ import {
   type TestEnvironment,
 } from "./helpers/partialFlowFixtures";
 
-// fs-extra's namespace cannot be spied on, so the move is replaced through the module mock.
-const { moveMock } = vi.hoisted(() => ({ moveMock: vi.fn() }));
-vi.mock("fs-extra", async (importOriginal) => {
-  const original = await importOriginal<typeof import("fs-extra")>();
-  const realMove = original.move;
-  moveMock.mockImplementation(realMove);
-  return { ...original, move: moveMock };
-});
+// The move is injected through the adapter, so the test runs on Rust and on Node (`WHMM_NATIVE=off`).
+const moveMock = vi.fn<ModFileActionCommands["replace"]>();
+let nodeWrites: ReturnType<typeof vi.spyOn> | undefined;
+const injectMove = () => {
+  nodeWrites = vi.spyOn(copyPackNative, "writeNode");
+  const original = modFileActionsNative.commands.bind(modFileActionsNative);
+  vi.spyOn(modFileActionsNative, "commands").mockImplementation(() => ({ ...original(), replace: moveMock }));
+};
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
@@ -27,7 +29,11 @@ vi.mock("electron-is-dev", () => ({
 
 let environment: TestEnvironment | undefined;
 afterEach(async () => {
+  // With the addon on, no write may reach the Node writer.
+  if (getNativeBinding() && nodeWrites) expect(nodeWrites).not.toHaveBeenCalled();
+  nodeWrites = undefined;
   moveMock.mockReset();
+  vi.restoreAllMocks();
   await environment?.cleanup();
   environment = undefined;
   restoreEnvironment();
@@ -36,6 +42,7 @@ afterEach(async () => {
 describe("fakeUpdateModPack when the final move fails", () => {
   const setup = async () => {
     environment = await createEnvironment([]);
+    injectMove();
     const folder = path.join(environment.directory, "mods");
     await mkdir(folder, { recursive: true });
     const modPath = path.join(folder, "mod.pack");

@@ -39,6 +39,7 @@ import getPackTableData, { isSchemaFieldNumber, isSchemaFieldNumberInteger } fro
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
 import { getSavesFolderPath } from "./gameSaves";
 import { createMainCommands } from "./backend/main";
+import { modFileActionsNative, statExists } from "./utility/modFileActionsNative";
 import type { Commands } from "./backend/client";
 import { getNativeBinding, type NativeBinding, type NativeSchemaHandle } from "./native/loader";
 import * as fs from "fs";
@@ -949,7 +950,8 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
     console.log(e);
   }
   const writtenNames = new Set(written?.packedFiles.map((packedFile) => packedFile.name));
-  const writtenSize = fs.existsSync(pathTarget) ? fs.statSync(pathTarget).size : 0;
+  const [writtenStat] = await modFileActionsNative.commands().statKinds([pathTarget]);
+  const writtenSize = writtenStat?.kind === "file" ? writtenStat.size : 0;
   if (
     !written ||
     written.packedFiles.length !== expectedNames.size ||
@@ -973,14 +975,15 @@ export const fakeUpdateModPack = async (mod: { name: string; path: string }) => 
   const parsedName = nodePath.parse(mod.name);
   const backupFilePath = nodePath.join(backupFolderPath, parsedName.name + "-" + stamp + parsedName.ext);
   const uploadFilePath = nodePath.join(backupFolderPath, parsedName.name + "-NEW-" + stamp + parsedName.ext);
-  fs.mkdirSync(backupFolderPath, { recursive: true });
-  fs.copyFileSync(mod.path, backupFilePath);
+  const files = modFileActionsNative.commands();
+  await files.createDirectory(backupFolderPath);
+  await files.copy(mod.path, backupFilePath);
   try {
     await addFakeUpdate(mod.path, uploadFilePath);
-    await fsExtra.move(uploadFilePath, mod.path, { overwrite: true });
+    await files.replace(uploadFilePath, mod.path);
   } catch (e) {
-    // A failed overwrite-move can already have removed the mod. Then the verified copy is the only one left.
-    if (!fs.existsSync(mod.path)) {
+    // With the addon off, a failed overwrite-move can already have removed the mod. Then the verified copy is the only one left.
+    if (!statExists((await files.statKinds([mod.path]))[0])) {
       const reason = e instanceof Error ? e.message : String(e);
       throw new Error(
         `Replacing ${mod.path} failed and the mod is gone from its folder. The updated copy was kept at ` +
@@ -988,7 +991,7 @@ export const fakeUpdateModPack = async (mod: { name: string; path: string }) => 
         { cause: e },
       );
     }
-    await fsExtra.remove(uploadFilePath).catch(() => undefined);
+    await files.removeFile(uploadFilePath).catch(() => undefined);
     throw e;
   }
 };
@@ -1086,6 +1089,7 @@ const encodeLaunchOverwriteRows = async (
 
 /** A targeted table that got no overwrite, and why. */
 export type SkippedOverwriteTable = { table: string; reason: string };
+const LOC_OVERWRITE_REFUSED = "localisation (.loc) tables cannot be overwritten";
 /**
  * Writes the overwrite copy of a pack. A targeted table that is gone from the pack, or that cannot be rebuilt, is
  * skipped and reported in `skipped`; when no targeted table is left nothing is written (`written` is false).
@@ -1111,6 +1115,11 @@ export const createOverwritePack = async (
   }
   for (const packedFile of sourceMod.packedFiles) {
     if (tablesToRead.includes(packedFile.name)) {
+      // A .loc is never decoded here (no rows, no preamble), so a rebuilt entry would be wrong and the write corrupt.
+      if (packedFile.name.toLowerCase().endsWith(".loc")) {
+        skipped.push({ table: packedFile.name, reason: LOC_OVERWRITE_REFUSED });
+        continue;
+      }
       const packViewData = getPackViewData(sourceMod, packedFile.name);
       if (!packViewData) {
         skipped.push({
@@ -1290,17 +1299,29 @@ const headerHasCompressionByte = (header: string) =>
 type CopyPackCommands = Pick<Commands, "launchWriteCopyPack">;
 
 /** Where `writeCopyPack` writes: the Rust command when the addon is loaded, else the Node code. Tests replace it. */
-export const copyPackNative: { commands: () => CopyPackCommands | undefined } = {
+export const copyPackNative: {
+  commands: () => CopyPackCommands | undefined;
+  /** The Node writer. Only `WHMM_NATIVE=off` reaches it; tests replace it to prove the addon never does. */
+  writeNode: typeof writeCopyPackNode;
+} = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+  writeNode: (...args) => writeCopyPackNode(...args),
 };
 
 /**
- * What Rust needs for `writeCopyPack`, or undefined when the entries are something only the Node writer handles (an
- * entry without bytes, bytes that disagree with `file_size`, an entry order that is neither the index's nor sorted).
- * Throws the Node writer's error for a hash it would refuse. A replacement is its whole stored entry (rebuilt table:
+ * What Rust needs for `writeCopyPack`, or the first reason it cannot be given (an entry without bytes, bytes that
+ * disagree with `file_size`, an entry order that is neither the index's nor sorted). Only the Node writer handles
+ * those inputs, and `writeCopyPack` refuses them when the addon is on. Throws the Node writer's error for a hash it would refuse. A replacement is its whole stored entry (rebuilt table:
  * preamble, row count, rows); an appended entry is its first buffer only, as in the Node writer.
  */
-const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
+const planNativeCopy = (
+  sourceMod: Pack,
+  packFilesToAdd: PackedFile[],
+):
+  | { entries: Array<{ name: string; bytesBase64: string; fileNameHash: number | null }>; sorted: boolean }
+  | {
+      reason: string;
+    } => {
   const files = sourceMod.packedFiles;
   let sorted = true;
   let inIndexOrder = true;
@@ -1308,7 +1329,9 @@ const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
     if (comparePackedFileNames(files[i - 1].name, files[i].name) > 0) sorted = false;
     if (files[i - 1].start_pos > files[i].start_pos) inIndexOrder = false;
   }
-  if (!sorted && !inIndexOrder) return undefined;
+  if (!sorted && !inIndexOrder) {
+    return { reason: `the entries of ${sourceMod.name} are neither sorted by name nor in index order` };
+  }
   const sourceNames = new Set(files.map((file) => file.name));
   const hashed = hasPackedFileNameHash(sourceMod.packHeader.byteMask);
   const entries: Array<{
@@ -1318,9 +1341,9 @@ const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
   }> = [];
   for (const packFile of packFilesToAdd) {
     const fields = packFile.schemaFields;
-    if (!Array.isArray(fields)) return undefined;
+    if (!Array.isArray(fields)) return { reason: `entry ${packFile.name} has no data fields` };
     const data = fields[0]?.fields?.[0]?.val as unknown;
-    if (data !== undefined && !Buffer.isBuffer(data)) return undefined;
+    if (data !== undefined && !Buffer.isBuffer(data)) return { reason: `entry ${packFile.name} data is not a Buffer` };
     const parts: Buffer[] = [];
     if (sourceNames.has(packFile.name)) {
       // Only a rebuilt DB table carries a preamble; it already holds any guid/version markers and the flag byte.
@@ -1329,10 +1352,12 @@ const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
         count.writeInt32LE(packFile.entryCount ?? 0);
         parts.push(packFile.dbPreamble, count);
       }
-    } else if (!data) return undefined;
+    } else if (!data) return { reason: `appended entry ${packFile.name} has no data` };
     if (data) parts.push(data);
     const bytes = Buffer.concat(parts);
-    if (bytes.length !== packFile.file_size) return undefined;
+    if (bytes.length !== packFile.file_size) {
+      return { reason: `entry ${packFile.name} has ${bytes.length} bytes, expected ${packFile.file_size}` };
+    }
     const hash = packFile.file_name_hash;
     const validHash = Number.isInteger(hash) && hash! >= 0 && hash! <= 0xffffffff;
     if (hashed && hash != null && !validHash) {
@@ -1350,8 +1375,9 @@ const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
 /**
  * Writes the copy of `pathSource` with `packFilesToAdd` replacing the entries of the same name and the rest appended.
  * Runs in Rust when the addon is loaded (the target is published atomically, so a failure leaves the old target and
- * no partial file; a native rejection throws and never falls back to Node); else, or for entries Rust is not given
- * (`planNativeCopy`), in the Node code, which writes the target in place and removes it again on failure.
+ * no partial file; a native rejection throws and never falls back to Node, and neither do inputs Rust is not given,
+ * see `planNativeCopy`); else (`WHMM_NATIVE=off`) in the Node code, which writes the target in place and removes it
+ * again on failure.
  * `durable` (default true) syncs the copy to disk before it replaces the target; the launch overwrite packs pass false
  * (rebuilt every launch, and the sync dominates the copy time). The Node writer never syncs.
  */
@@ -1367,18 +1393,17 @@ export const writeCopyPack = async (
     sourceMod = sourceMod || (await readPack(pathSource, { skipParsingTables: true }));
     if (sourceMod.packedFiles.length < 1) throw new Error(`Cannot copy ${pathSource}: it has no files`);
     const plan = planNativeCopy(sourceMod, packFilesToAdd);
-    if (plan) {
-      await native.launchWriteCopyPack({
-        sourcePathUnits: toUtf16Units(pathSource),
-        targetPathUnits: toUtf16Units(pathTarget),
-        entries: plan.entries,
-        sorted: plan.sorted,
-        durable: options.durable ?? true,
-      });
-      return;
-    }
+    if ("reason" in plan) throw new Error(`Pack write could not run natively: ${plan.reason}`);
+    await native.launchWriteCopyPack({
+      sourcePathUnits: toUtf16Units(pathSource),
+      targetPathUnits: toUtf16Units(pathTarget),
+      entries: plan.entries,
+      sorted: plan.sorted,
+      durable: options.durable ?? true,
+    });
+    return;
   }
-  await writeCopyPackNode(pathSource, pathTarget, packFilesToAdd, sourceMod);
+  await copyPackNative.writeNode(pathSource, pathTarget, packFilesToAdd, sourceMod);
 };
 const writeCopyPackNode = async (
   pathSource: string,

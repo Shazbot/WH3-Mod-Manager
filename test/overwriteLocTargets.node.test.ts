@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../src/appData";
 import { writeRawPack } from "../src/packCore";
-import { createOverwritePack, readPack } from "../src/packFileSerializer";
+import { copyPackNative, createOverwritePack, readPack } from "../src/packFileSerializer";
+import { getNativeBinding } from "../src/native/loader";
 import { DBNameToDBVersions } from "../src/schema";
 import { field } from "./helpers/partialFlowFixtures";
 
@@ -19,8 +20,9 @@ vi.mock("electron-is-dev", () => ({
 
 /**
  * An overwrite rule whose target is a `.loc` table (a hand-edited config; the UI offers only `db\` tables).
- * Today `createOverwritePack` sends such a write to the Node writer, which puts a 4 byte longer size in the index than
- * it writes, so every entry after the `.loc` is shifted and the pack is corrupt (audit s11/audit.md section 3.3).
+ * `createOverwritePack` refuses it (a `skipped` reason). Before S11-2 such a write fell back to the Node writer, which
+ * put a 4 byte longer size in the index than it wrote, so every entry after the `.loc` was shifted and the pack was
+ * corrupt (audit s11/audit.md section 3.3).
  */
 const LOC = "text\\db\\overwrite_target.loc";
 const T1 = "db\\hdr_tables\\target";
@@ -56,7 +58,24 @@ const locBytes = (rows: Array<[string, string]>) =>
 const originalGame = appData.currentGame;
 const registered: Array<{ name: string; original: unknown }> = [];
 let directory = "";
+/** Neither writer may be reached by a `.loc` rule; with the addon on the Node writer is never reached at all. */
+let nodeWrites: ReturnType<typeof vi.spyOn>;
+let nativeWrites = 0;
 beforeEach(() => {
+  nodeWrites = vi.spyOn(copyPackNative, "writeNode");
+  nativeWrites = 0;
+  const original = copyPackNative.commands.bind(copyPackNative);
+  vi.spyOn(copyPackNative, "commands").mockImplementation(() => {
+    const commands = original();
+    return (
+      commands && {
+        launchWriteCopyPack: (args, requestId) => {
+          nativeWrites += 1;
+          return commands.launchWriteCopyPack(args, requestId);
+        },
+      }
+    );
+  });
   appData.currentGame = "wh3";
   for (const name of ["hdr_tables", "neighbour_tables"]) {
     registered.push({ name, original: DBNameToDBVersions.wh3[name] });
@@ -65,6 +84,7 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(async () => {
+  if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
   vi.restoreAllMocks();
   appData.currentGame = originalGame;
   for (const { name, original } of registered.splice(0)) {
@@ -122,20 +142,21 @@ const inspect = async (output: string) => {
 };
 
 describe("an overwrite rule that targets a .loc table", () => {
-  // S11-2: .loc targets refused
-  it.fails("is skipped with a reason and nothing is written", async () => {
+  it("is skipped with a reason and nothing is written", async () => {
     const { source, output } = await buildSource();
     const result = await createOverwritePack(source, output, [locRule()]);
     expect(result.skipped).toHaveLength(1);
     expect(result.skipped[0].table).toBe(LOC);
-    expect(result.skipped[0].reason.length).toBeGreaterThan(0);
+    expect(result.skipped[0].reason).toBe("localisation (.loc) tables cannot be overwritten");
     // Nothing is left to write for this rule.
     expect(result.written).toBe(false);
     expect(existsSync(output)).toBe(false);
+    // The rule never reaches a writer.
+    expect(nodeWrites).not.toHaveBeenCalled();
+    expect(nativeWrites).toBe(0);
   });
 
-  // S11-2: .loc targets refused
-  it.fails("next to a database table: the table is written, the .loc is skipped, nothing is shifted", async () => {
+  it("next to a database table: the table is written, the .loc is skipped, nothing is shifted", async () => {
     const { source, output } = await buildSource();
     const dbRule = {
       packFilePath: T1,
@@ -153,18 +174,33 @@ describe("an overwrite rule that targets a .loc table", () => {
     expect(written.afterIntact).toBe(true);
   });
 
-  it("today: the write corrupts the pack (entries after the .loc are shifted by 4 bytes)", async () => {
+  it("never reaches a writer, and the pack written for a database table next to it reads back in bounds", async () => {
     const { source, output } = await buildSource();
     const original = await inspect(source);
     expect(original.allInside).toBe(true);
-    expect(original.afterIntact).toBe(true);
-    const result = await createOverwritePack(source, output, [locRule()]);
-    // Evidence of the bug: a pack is written, the rule is not skipped, and the entries that follow no longer read back.
+    await createOverwritePack(source, output, [locRule()]);
+    expect(nodeWrites).not.toHaveBeenCalled();
+    expect(nativeWrites).toBe(0);
+    const dbRule = {
+      packFilePath: NEIGHBOUR,
+      columnsId: "key",
+      columnIndices: [0],
+      columnValues: ["n1"],
+      operation: "REMOVE" as const,
+    };
+    const result = await createOverwritePack(source, output, [locRule(), dbRule]);
     expect(result.written).toBe(true);
-    expect(result.skipped).toEqual([]);
-    // The index claims 4 bytes more than were written, so the last entry ends beyond the end of the file.
-    await expect(readPack(output, { skipParsingTables: true, skipVanillaIndexCache: true })).rejects.toThrow(
-      /ends at \d+, beyond file size \d+/,
+    expect(result.skipped.map((entry) => entry.table)).toEqual([LOC]);
+    expect(nativeWrites).toBe(getNativeBinding() ? 1 : 0);
+    expect(nodeWrites).toHaveBeenCalledTimes(getNativeBinding() ? 0 : 1);
+    const written = await inspect(output);
+    expect(written.allInside).toBe(true);
+    expect(written.afterIntact).toBe(true);
+    // The .loc is carried over unchanged.
+    const loc = written.packedFiles.find((file) => file.name === LOC)!;
+    const before = original.packedFiles.find((file) => file.name === LOC)!;
+    expect(written.bytes.subarray(loc.start_pos, loc.start_pos + loc.file_size)).toEqual(
+      original.bytes.subarray(before.start_pos, before.start_pos + before.file_size),
     );
   });
 });

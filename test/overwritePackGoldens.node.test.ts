@@ -294,7 +294,10 @@ const originalGame = appData.currentGame;
 /** Calls of the native copy command; with the addon on every written case must go through it, with it off none. */
 let nativeCopyCalls = 0;
 let nativeDurable: boolean[] = [];
+/** Calls of the Node writer: never with the addon on, once per written case with it off. */
+let nodeWrites: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+  nodeWrites = vi.spyOn(copyPackNative, "writeNode");
   nativeCopyCalls = 0;
   nativeDurable = [];
   const original = copyPackNative.commands.bind(copyPackNative);
@@ -505,6 +508,7 @@ describe("overwrite and fake-update pack byte goldens", () => {
       expect(sha(bytes!)).toBe(sha(golden));
       expect(bytes!.equals(golden)).toBe(true);
       expect(nativeCopyCalls).toBe(getNativeBinding() ? 1 : 0);
+      expect(nodeWrites).toHaveBeenCalledTimes(getNativeBinding() ? 0 : 1);
     });
   }
 });

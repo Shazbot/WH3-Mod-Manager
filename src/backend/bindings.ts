@@ -1708,6 +1708,15 @@ export type ModFileHardLinkArgs = {
 	linkUnits: number[],
 };
 
+export type ModFileRemoveFileArgs = {
+	pathUnits: number[],
+};
+
+export type ModFileReplaceArgs = {
+	sourceUnits: number[],
+	destUnits: number[],
+};
+
 /**  What `fs.statSync` reports (links followed): the kind, and the size of a file (0 otherwise). */
 export type ModFileStatEntry = {
 	kind: ModFileStatKind,
@@ -4272,10 +4281,12 @@ export const COMMAND_NAMES = [
   "mod_files_create_directory",
   "mod_files_hard_link",
   "mod_files_remove_data_entry",
+  "mod_files_remove_file",
   "mod_files_remove_helper_folder",
   "mod_files_remove_upload_folder",
   "mod_files_remove_user_pack",
   "mod_files_remove_workshop_folder",
+  "mod_files_replace",
   "mod_files_stat_kinds",
   "mod_files_symlink",
   "mod_scan",
@@ -4422,10 +4433,12 @@ export interface Commands {
   modFilesCreateDirectory(args: ModFileCreateDirectoryArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesHardLink(args: ModFileHardLinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesRemoveFile(args: ModFileRemoveFileArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUserPack(args: RemoveUserPackArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesReplace(args: ModFileReplaceArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesStatKinds(args: ModFileStatKindsArgs, requestId?: string): Promise<ModFileStatKindsResult>;
   modFilesSymlink(args: ModFileSymlinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
@@ -4625,6 +4638,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_hard_link", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesRemoveDataEntry: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesRemoveFile: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_remove_file", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesRemoveHelperFolder: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_helper_folder", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveUploadFolder: async (args, requestId) =>
@@ -4633,6 +4648,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_remove_user_pack", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveWorkshopFolder: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_workshop_folder", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesReplace: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_replace", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesStatKinds: async (args, requestId) =>
     JSON.parse(await transport("mod_files_stat_kinds", JSON.stringify(args), requestId)) as ModFileStatKindsResult,
   modFilesSymlink: async (args, requestId) =>

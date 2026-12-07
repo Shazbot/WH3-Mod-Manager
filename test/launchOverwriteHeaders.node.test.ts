@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding } from "../src/native/loader";
 import { writeRawPack } from "../src/packCore";
 import {
   addFakeUpdate,
+  copyPackNative,
   createOverwritePack,
   fakeUpdateModPack,
   findUnreadableOverwriteTarget,
@@ -249,6 +250,15 @@ describe("a rebuilt table without a header", () => {
 });
 
 describe("addFakeUpdate", () => {
+  // With the addon on, no write may reach the Node writer.
+  let nodeWrites: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    nodeWrites = vi.spyOn(copyPackNative, "writeNode");
+  });
+  afterEach(() => {
+    if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
+  });
+
   it("writes the same bytes as before", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     environment = await createEnvironment(standardEntries(tableBytes({ guid: false, version: undefined })));
@@ -285,6 +295,15 @@ describe("addFakeUpdate", () => {
 });
 
 describe("fakeUpdateModPack", () => {
+  // With the addon on, no write may reach the Node writer.
+  let nodeWrites: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    nodeWrites = vi.spyOn(copyPackNative, "writeNode");
+  });
+  afterEach(() => {
+    if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
+  });
+
   const modFolder = async (entries: Entry[] | undefined, brokenBytes?: Buffer) => {
     environment = await createEnvironment([]);
     const folder = path.join(environment.directory, "mods");

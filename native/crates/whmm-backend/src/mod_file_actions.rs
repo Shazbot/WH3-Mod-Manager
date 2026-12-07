@@ -13,6 +13,13 @@
 //! * **Errors** are results, not rejections, so one failed item never hides the others: `{status:"error", code,
 //!   message}` with the OS code mapped like the C5/C7 commands plus the few Windows codes libuv names differently.
 //!
+//! * **Replace** (S11-2) is `std::fs::rename` over an existing destination (`MoveFileExW` with
+//!   `MOVEFILE_REPLACE_EXISTING` on Windows): one atomic step, so unlike fs-extra's remove-then-rename there is never
+//!   a moment without the destination, and a failure leaves it untouched. Source and destination must share a volume
+//!   (`EXDEV` otherwise; fs-extra would have copied).
+//! * **Remove file** deletes one regular file (a missing one is success, as `fsExtra.remove`) and refuses folders
+//!   (`EISDIR`) and links (`EPERM`).
+//!
 //! Paths travel as UTF-16 units like the other commands. These commands are main-only (`MAIN_ONLY_COMMANDS`).
 
 use std::fs;
@@ -69,6 +76,19 @@ pub struct ModFileCreateDirectoryArgs {
 #[serde(rename_all = "camelCase")]
 pub struct ModFileStatKindsArgs {
     pub paths_units: Vec<Vec<u16>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileReplaceArgs {
+    pub source_units: Vec<u16>,
+    pub dest_units: Vec<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileRemoveFileArgs {
+    pub path_units: Vec<u16>,
 }
 
 /// `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one.
@@ -211,6 +231,31 @@ fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
     }
 }
 
+/// Atomic same-volume rename that replaces an existing destination file.
+fn replace_file(source: &Path, dest: &Path) -> io::Result<()> {
+    fs::rename(source, dest)
+}
+
+fn refusal(code: &str, message: &str) -> ModFileActionResult {
+    ModFileActionResult::Error { code: Some(code.to_owned()), message: format!("{code}: {message}") }
+}
+
+/// Removes one regular file; a folder or a link (symlink, junction) is refused and left alone.
+fn remove_regular_file(path: &Path) -> ModFileActionResult {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return ModFileActionResult::Ok,
+        Err(error) => return outcome(Err(error)),
+    };
+    if crate::mod_files::metadata_is_link(&metadata) {
+        return refusal("EPERM", "operation not permitted, the path is a link");
+    }
+    if metadata.is_dir() {
+        return refusal("EISDIR", "illegal operation on a directory");
+    }
+    outcome(fs::remove_file(path))
+}
+
 fn stat_entry(units: &[u16]) -> ModFileStatEntry {
     let metadata = match path_from_units(units) {
         Some(path) => fs::metadata(path),
@@ -275,6 +320,27 @@ pub async fn mod_files_stat_kinds(ctx: CommandContext, args: ModFileStatKindsArg
         .await
 }
 
+/// Replaces `dest` with `source` in one atomic rename (same volume). Nothing changes on failure.
+#[specta::specta]
+pub async fn mod_files_replace(ctx: CommandContext, args: ModFileReplaceArgs) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            outcome(path(&args.source_units).and_then(|source| replace_file(&source, &path(&args.dest_units)?)))
+        })
+        .await
+}
+
+/// Removes one regular file; refuses folders and links.
+#[specta::specta]
+pub async fn mod_files_remove_file(ctx: CommandContext, args: ModFileRemoveFileArgs) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || match path(&args.path_units) {
+            Ok(path) => remove_regular_file(&path),
+            Err(error) => outcome(Err(error)),
+        })
+        .await
+}
+
 pub fn commands() -> Vec<Command> {
     collect_commands![
         mod_files_copy,
@@ -282,7 +348,9 @@ pub fn commands() -> Vec<Command> {
         mod_files_symlink,
         mod_files_hard_link,
         mod_files_create_directory,
-        mod_files_stat_kinds
+        mod_files_stat_kinds,
+        mod_files_replace,
+        mod_files_remove_file
     ]
 }
 

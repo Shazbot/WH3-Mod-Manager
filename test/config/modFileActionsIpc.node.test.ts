@@ -567,6 +567,7 @@ describe("fakeUpdatePack", () => {
     expect((await fs.stat(modPath)).mtimeMs).toBeGreaterThan(FIXED_TIME.getTime());
     // Silent on success.
     expect(ipc.sent).toEqual([]);
+    expectNativeRan("createDirectory", "copy", "statKinds", "replace");
   });
 
   it("leaves the mod untouched, swallows the error and keeps only the backup when the pack cannot be read", async () => {
@@ -582,6 +583,7 @@ describe("fakeUpdatePack", () => {
     ]);
     expect(ipc.sent).toEqual([]);
     expect(app.consoleLog.mock.calls.some(([first]) => String(first).includes("Fake update failed"))).toBe(true);
+    expectNativeRan("createDirectory", "copy", "statKinds", "removeFile");
   });
 
   it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {

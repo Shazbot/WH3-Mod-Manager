@@ -214,3 +214,99 @@ fn stat_kinds_reports_kind_and_size_following_links() {
         assert_eq!(entry(&link), ModFileStatEntry { kind: ModFileStatKind::File, size: 5.0 });
     }
 }
+
+#[test]
+fn replace_swaps_in_the_new_file_over_an_existing_destination() {
+    let temp = Temp::new();
+    let source = temp.write("upload.pack", "new bytes");
+    let dest = temp.write("mod.pack", "old bytes");
+    let old_identity = identity(&dest);
+    let source_identity = identity(&source);
+    assert_eq!(outcome(replace_file(&source, &dest)), ModFileActionResult::Ok);
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "new bytes");
+    assert!(!source.exists());
+    // The destination is now the uploaded file itself, not the old one rewritten.
+    assert_eq!(identity(&dest), source_identity);
+    assert_ne!(identity(&dest), old_identity);
+    // A destination that does not exist yet is fine too.
+    let fresh = temp.write("fresh.pack", "fresh");
+    let target = temp.join("target.pack");
+    assert_eq!(outcome(replace_file(&fresh, &target)), ModFileActionResult::Ok);
+    assert_eq!(fs::read_to_string(&target).unwrap(), "fresh");
+}
+
+#[test]
+fn replace_with_a_missing_source_fails_and_keeps_the_destination() {
+    let temp = Temp::new();
+    let dest = temp.write("mod.pack", "old bytes");
+    let result = outcome(replace_file(&temp.join("missing.pack"), &dest));
+    assert_eq!(code(&result), Some("ENOENT"));
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "old bytes");
+}
+
+#[cfg(windows)]
+#[test]
+fn replace_over_a_destination_locked_without_share_delete_fails_and_keeps_it() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let temp = Temp::new();
+    let source = temp.write("upload.pack", "new bytes");
+    let dest = temp.write("mod.pack", "old bytes");
+    // Share mode 0: nobody else may open, rename or delete the file while the handle lives.
+    let handle = fs::OpenOptions::new().read(true).share_mode(0).open(&dest).unwrap();
+    let result = outcome(replace_file(&source, &dest));
+    assert!(matches!(result, ModFileActionResult::Error { .. }), "{result:?}");
+    drop(handle);
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "old bytes");
+    assert_eq!(fs::read_to_string(&source).unwrap(), "new bytes");
+}
+
+#[test]
+fn remove_file_removes_a_regular_file_and_accepts_a_missing_one() {
+    let temp = Temp::new();
+    let file = temp.write("upload.pack", "x");
+    assert_eq!(remove_regular_file(&file), ModFileActionResult::Ok);
+    assert!(!file.exists());
+    assert_eq!(remove_regular_file(&file), ModFileActionResult::Ok);
+}
+
+#[test]
+fn remove_file_refuses_a_folder_and_leaves_it() {
+    let temp = Temp::new();
+    let folder = temp.join("folder");
+    fs::create_dir(&folder).unwrap();
+    let inner = temp.write("folder/inner.txt", "x");
+    let result = remove_regular_file(&folder);
+    assert_eq!(code(&result), Some("EISDIR"));
+    assert!(folder.is_dir() && inner.exists());
+}
+
+#[test]
+fn remove_file_refuses_links_and_leaves_the_target() {
+    let temp = Temp::new();
+    let target = temp.write("target.pack", "target");
+    let link = temp.join("link.pack");
+    if create_symlink(&target, &link).is_ok() {
+        assert_eq!(code(&remove_regular_file(&link)), Some("EPERM"));
+        assert!(fs::symlink_metadata(&link).is_ok());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "target");
+    } else {
+        eprintln!("file symlinks need privilege: skipped");
+    }
+    #[cfg(windows)]
+    {
+        let folder = temp.join("linked-folder");
+        fs::create_dir(&folder).unwrap();
+        let junction = temp.join("junction");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&junction)
+            .arg(&folder)
+            .output()
+            .is_ok_and(|output| output.status.success());
+        if made {
+            assert_eq!(code(&remove_regular_file(&junction)), Some("EPERM"));
+            assert!(fs::symlink_metadata(&junction).is_ok() && folder.is_dir());
+            let _ = std::process::Command::new("cmd").args(["/C", "rmdir"]).arg(&junction).output();
+        }
+    }
+}
