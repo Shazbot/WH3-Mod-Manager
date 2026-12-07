@@ -1034,7 +1034,7 @@ const loadExistingOutputPackFiles = async (
     )
     .map((packedFile) => packedFile.name);
   if (rawEntryNames.length > 0) {
-    const buffers = await readPackedFileBuffersFromIndex(existingPack, rawEntryNames);
+    const buffers = await readPackedFileBuffersFromIndex(existingPack, rawEntryNames, appData.currentGame);
     for (const name of rawEntryNames) {
       const buffer = buffers.get(name);
       if (!buffer) throw new Error(`Cannot preserve existing packed file '${name}': raw payload is unavailable`);

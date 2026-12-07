@@ -1,6 +1,6 @@
 # Native (Rust) addon
 
-Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `nativeVersion`, `echoBuffer`, `sleepTask`/`CancelToken` and a `panicForTest` hook. Every ported slice is native-only except the M2 pack reader and the M4 DB/LOC table parsing, whose TypeScript versions are still the production paths. Without the addon, the native-only features fail with the `requireNativeBinding` error. The M5 search pre-filter is an optional optimisation in front of the TypeScript scanners.
+Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `nativeVersion`, `echoBuffer`, `sleepTask`/`CancelToken` and a `panicForTest` hook. M2's selected-payload reads serve addon-on GUI serializer paths. Its async compact metadata adapter remains an exercised probe, but full GUI index parsing stays in TypeScript because the adapter regresses on large packs after JavaScript materialization. Full DB/LOC interpretation in `readPack` also remains TypeScript, alongside addon-off fallbacks. The S4 pack-view backend already owns its own partial DB/LOC parsing. Without the addon, native-only features without a TypeScript twin fail with the `requireNativeBinding` error. The M5 search pre-filter is an optional optimisation in front of the TypeScript scanners.
 
 ## Layout
 
@@ -1319,9 +1319,17 @@ For malformed input, Rust omits a non-string package name from the error identit
 
 The source locations, command lifetimes, and helper timing rules are in [Native patches](NATIVE_PATCHES.md#helper-protocol-in-rust-s8-2). Preparation timings, main-thread timer gaps, and peak process RSS are in [the benchmark](../native/BENCHMARKS.md#s8-3-native-patch-preparation).
 
-## Pre-Tauri follow-ups after S9
+## S10: GUI read-side index and payloads
 
-- Port the remaining TypeScript `readPack` consumers and pack codecs. Addon-on `readPack` still uses the synchronous TypeScript parser on a WVFC miss and reads WVFC through the TypeScript reader. `schema.ts` still supports the TypeScript codecs, legacy flow executor, and headless tools. Audit the shared `getVanillaPackPathsFor` caller paths in this slice. Its TypeScript memo still keys by count, while native WVPI resolves the requested manifest names directly.
+`readPack` keeps TypeScript for full GUI index parsing. The compact Rust adapter took 95.9 ms versus 61.9 ms in TypeScript for `audio_en.pack` and 79.1 ms versus 49.5 ms for `audio_base.pack` in Windows median-of-seven runs, including JavaScript reconstruction. The user accepted this performance tradeoff for the Rust cutover on 2026-12-07. The cutover is pending at this checkpoint. Index-only vanilla reads can use the native WVFC v4 reader; cache hits retain the captured-manifest, current size/mtime, and filename-hash eligibility checks. Addon-off reads use the existing TypeScript cache path.
+
+`readPack`, `readFromExistingPack` and `readPackedFileBuffersFromIndex` use the Rust-owned reader for selected live payloads when the addon is available. The read identifies the entry against the native index by name, physical start offset, stored size and compression flag. It never retries a native mismatch with TypeScript offsets. A native mismatch follows the caller's existing missing/partial-result behavior; addon-off and game-unspecified callers keep their TypeScript readers. `NativePackReader.readPayloadAt` searches only the physical-index entries at the requested offset, including multiple zero-length entries that share an offset. Full DB/LOC table interpretation in the serializer remains TypeScript; S4 `pack_view` commands continue to provide native partial DB/LOC parsing for viewer routes.
+
+The WVFC v4 wire format and writer remain unchanged. The TypeScript DB/LOC parser and `readTables` behavior remain in the serializer pending a Rust adapter that preserves partial selection, existing fields and parse failures.
+
+## Pre-Tauri follow-ups after S10
+
+- Route `readPack` DB/LOC interpretation through the existing Rust partial codecs while preserving the serializer's `readTables` and parse-failure behavior. Optimize the compact whole-index adapter before enabling it for large GUI reads. `schema.ts` still supports the TypeScript codecs, legacy flow executor, and headless tools. The shared `getVanillaPackPathsFor` memo now keys by ordered manifest names, game and path.
 - Move the rest of `startGame`, including overwrite preparation, mod-list output, notices, staging cleanup, and helper resource resolution. Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
 - Port remaining mod file actions and watcher orchestration, including synchronous path and removal helpers, staging free-space checks, and Node-only `writeCopyPack` inputs. Preserve the platform launch behavior for Windows and Linux when moving the shell plumbing.
 - Port Steam collection and legacy-name HTTP lookups, GitHub update checks, and remaining Steam worker orchestration. The live Steam smoke test and real game launch remain open.

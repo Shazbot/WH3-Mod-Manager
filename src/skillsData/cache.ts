@@ -1,4 +1,5 @@
 import { readPackedFileBuffersFromIndex } from "../packFileSerializer";
+import type { PackGame } from "../packCore/gameContext";
 import { Pack } from "../packFileTypes";
 import { getPackedFileMimeType } from "../utility/packFileViewing";
 import type { AssetBytes } from "../assetUrls";
@@ -21,10 +22,10 @@ export const getLocsFromPacks = (packs: Pack[], getLocsTrie: (pack: Pack) => Tri
  * Kept as buffers rather than base64: these are served to the renderer over the asset protocol now,
  * and encoding them was both a third more memory and a string per icon that nothing could evict.
  */
-export const loadIconsFromPacks = async (packs: Pack[], iconPaths: string[]) => {
+export const loadIconsFromPacks = async (packs: Pack[], iconPaths: string[], game?: PackGame) => {
   const icons: Record<string, AssetBytes> = {};
   for (const pack of packs) {
-    const payloads = await readPackedFileBuffersFromIndex(pack, iconPaths);
+    const payloads = await readPackedFileBuffersFromIndex(pack, iconPaths, game);
     for (const iconPath of iconPaths) {
       const buffer = payloads.get(iconPath);
       if (!buffer) continue;

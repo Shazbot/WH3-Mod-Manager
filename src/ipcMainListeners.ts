@@ -311,8 +311,7 @@ import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
-  getCurrentVanillaPackFilesCacheEntry,
-  getCachedVanillaPackIndexFromEntry,
+  getCurrentVanillaPackIndex,
   releasePackFileCachesAfterLaunch,
   saveVanillaPackFilesCache,
   shouldUseVanillaPackFilesCacheWriter,
@@ -1326,10 +1325,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Pack entries are named lower case with `\`; a table row can spell the path with capitals or `/`, which the
       // pack lookup (exact) misses, so the normalised name is tried first and the path as given after.
       const byKey = new Map(paths.map((iconPath) => [iconPath.replaceAll("/", "\\").toLowerCase(), iconPath]));
-      const found = await loadIconsFromPacks([pack], [...byKey.keys()]);
+      const found = await loadIconsFromPacks([pack], [...byKey.keys()], game);
       for (const [key, iconPath] of byKey) if (found[key]) loaded[iconPath] = found[key];
       const stillMissing = paths.filter((iconPath) => !loaded[iconPath]);
-      if (stillMissing.length > 0) Object.assign(loaded, await loadIconsFromPacks([pack], stillMissing));
+      if (stillMissing.length > 0) Object.assign(loaded, await loadIconsFromPacks([pack], stillMissing, game));
     }
     return registerIconAssets(loaded);
   };
@@ -3231,15 +3230,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               // pack doesn't exist, skip
             }
             if (!run.isCurrent()) return;
-            const cacheEntry = vanillaStat ? await getCurrentVanillaPackFilesCacheEntry(dataPackPath) : undefined;
+            const cachedPackIndex = vanillaStat ? await getCurrentVanillaPackIndex(dataPackPath) : undefined;
             if (!run.isCurrent()) return;
-            const cachedPackIndex = cacheEntry ? getCachedVanillaPackIndexFromEntry(cacheEntry) : undefined;
-            const cacheHit =
-              !!cachedPackIndex &&
-              cacheEntry!.size === vanillaStat!.size &&
-              cacheEntry!.lastChangedLocal === vanillaStat!.mtimeMs;
             let packedFileNames: string[];
-            if (cacheHit) {
+            if (cachedPackIndex) {
               console.log("VANILLA PACK CACHE HIT:", dataPackPath);
               packedFileNames = cachedPackIndex.packedFiles.map((packedFile) => packedFile.name);
             } else {
@@ -3258,15 +3252,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 packedFileNames = [];
               }
             }
-            if (cacheHit) {
+            if (cachedPackIndex) {
               // Reconstruct the pack from cached index metadata without reopening or reparsing it.
               const reconstructedPack: Pack = {
                 name: baseVanillaPackName,
                 path: dataPackPath,
                 packedFiles: cachedPackIndex.packedFiles,
                 packHeader: cachedPackIndex.packHeader,
-                lastChangedLocal: vanillaStat!.mtimeMs,
-                size: vanillaStat!.size,
+                lastChangedLocal: cachedPackIndex.lastChangedLocal,
+                size: cachedPackIndex.size,
                 readTables: [],
                 dependencyPacks: cachedPackIndex.dependencyPacks,
               };

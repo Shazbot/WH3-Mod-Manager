@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
+use napi::ScopedTask;
 
 /// Run `f`, turning a panic into a JS-visible error instead of unwinding across the FFI boundary.
 fn guarded<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
@@ -349,6 +350,12 @@ impl NativePackReader {
         guarded(|| core_pack_object(env, self.get()?.index()))
     }
 
+    /// Compact binary metadata for async bulk index conversion; avoids one N-API object allocation per entry.
+    #[napi]
+    pub fn metadata_buffer_async(&self) -> Result<AsyncTask<PackIndexBufferTask>> {
+        guarded(|| Ok(AsyncTask::new(PackIndexBufferTask { reader: self.get()? })))
+    }
+
     #[napi]
     pub fn read_raw(&self, index: u32) -> Result<Buffer> {
         guarded(|| {
@@ -372,6 +379,37 @@ impl NativePackReader {
                 "maxLogicalPayloadBytes",
             )?;
             Ok(AsyncTask::new(ReadPayloadTask { reader, index: index as usize, max }))
+        })
+    }
+
+    /// Reads one selected entry using its already-known index metadata, without converting the whole index to JS.
+    #[napi]
+    pub fn read_payload_at(
+        &self,
+        name: String,
+        start_pos: f64,
+        file_size: u32,
+        is_compressed: bool,
+        max_logical_payload_bytes: Option<f64>,
+    ) -> Result<AsyncTask<ReadPayloadAtTask>> {
+        guarded(|| {
+            if !(start_pos >= 0.0 && start_pos.fract() == 0.0 && start_pos <= 9007199254740991.0) {
+                return Err(Error::new(Status::InvalidArg, "startPos must be a non-negative safe integer"));
+            }
+            let reader = self.get()?;
+            let max = limit_arg(
+                max_logical_payload_bytes,
+                DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+                "maxLogicalPayloadBytes",
+            )?;
+            Ok(AsyncTask::new(ReadPayloadAtTask {
+                reader,
+                name,
+                start_pos: start_pos as u64,
+                file_size,
+                is_compressed,
+                max,
+            }))
         })
     }
 
@@ -412,16 +450,127 @@ pub struct ReadPayloadTask {
     max: u64,
 }
 
-impl Task for ReadPayloadTask {
+pub struct ReadPayloadAtTask {
+    reader: Arc<PackReader>,
+    name: String,
+    start_pos: u64,
+    file_size: u32,
+    is_compressed: bool,
+    max: u64,
+}
+
+pub struct PackIndexBufferTask {
+    reader: Arc<PackReader>,
+}
+
+fn append_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn append_u64(out: &mut Vec<u8>, value: u64) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn append_bytes(out: &mut Vec<u8>, value: &[u8]) -> Result<()> {
+    append_u32(
+        out,
+        u32::try_from(value.len()).map_err(|_| Error::new(Status::GenericFailure, "pack index field too large"))?,
+    );
+    out.extend_from_slice(value);
+    Ok(())
+}
+
+fn pack_index_buffer(index: &PackIndex) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    out.extend_from_slice(b"WHMMIDX1");
+    append_u64(&mut out, index.file_size);
+    out.extend_from_slice(&index.header.signature);
+    out.extend_from_slice(&index.header.byte_mask.to_le_bytes());
+    out.extend_from_slice(&index.header.ref_file_count.to_le_bytes());
+    out.extend_from_slice(&index.header.dependency_index_size.to_le_bytes());
+    out.extend_from_slice(&index.header.file_count.to_le_bytes());
+    out.extend_from_slice(&index.header.file_index_size.to_le_bytes());
+    out.extend_from_slice(&index.header.header_buffer);
+    append_u32(
+        &mut out,
+        u32::try_from(index.dependencies.len()).map_err(|_| Error::new(Status::GenericFailure, "too many dependencies"))?,
+    );
+    for dependency in &index.dependencies {
+        append_bytes(&mut out, dependency.as_bytes())?;
+    }
+    append_u32(
+        &mut out,
+        u32::try_from(index.entries.len()).map_err(|_| Error::new(Status::GenericFailure, "too many pack entries"))?,
+    );
+    for entry in &index.entries {
+        append_bytes(&mut out, entry.name.as_bytes())?;
+        append_u32(&mut out, entry.file_size);
+        append_u64(&mut out, entry.start_pos);
+        out.push(u8::from(entry.is_compressed));
+        match entry.file_name_hash {
+            Some(hash) => {
+                out.push(1);
+                append_u32(&mut out, hash);
+            }
+            None => out.push(0),
+        }
+    }
+    Ok(out)
+}
+
+impl<'task> ScopedTask<'task> for PackIndexBufferTask {
     type Output = Vec<u8>;
-    type JsValue = Buffer;
+    type JsValue = BufferSlice<'task>;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        guarded(|| pack_index_buffer(self.reader.index()))
+    }
+
+    fn resolve(&mut self, env: &'task Env, output: Vec<u8>) -> Result<BufferSlice<'task>> {
+        BufferSlice::copy_from(env, &output)
+    }
+}
+
+impl<'task> ScopedTask<'task> for ReadPayloadAtTask {
+    type Output = Vec<u8>;
+    type JsValue = BufferSlice<'task>;
+
+    fn compute(&mut self) -> Result<Vec<u8>> {
+        guarded(|| {
+            let entries = &self.reader.index().entries;
+            // Index entries retain physical order and payload positions are nondecreasing. Limit the search to this
+            // position so selections don't rescan large indexes; equal positions are possible for zero-length files.
+            let first_at_position = entries.partition_point(|entry| entry.start_pos < self.start_pos);
+            let (relative_index, _) = entries[first_at_position..]
+                .iter()
+                .enumerate()
+                .take_while(|(_, entry)| entry.start_pos == self.start_pos)
+                .find(|(_, entry)| {
+                    entry.name == self.name
+                        && entry.file_size == self.file_size
+                        && entry.is_compressed == self.is_compressed
+                })
+                .ok_or_else(|| Error::new(Status::InvalidArg, format!("Pack entry metadata not found for {}", self.name)))?;
+            let index = first_at_position + relative_index;
+            self.reader.read_payload(index, self.max).map_err(pack_err)
+        })
+    }
+
+    fn resolve(&mut self, env: &'task Env, output: Vec<u8>) -> Result<BufferSlice<'task>> {
+        BufferSlice::copy_from(env, &output)
+    }
+}
+
+impl<'task> ScopedTask<'task> for ReadPayloadTask {
+    type Output = Vec<u8>;
+    type JsValue = BufferSlice<'task>;
 
     fn compute(&mut self) -> Result<Vec<u8>> {
         guarded(|| self.reader.read_payload(self.index, self.max).map_err(pack_err))
     }
 
-    fn resolve(&mut self, _env: Env, output: Vec<u8>) -> Result<Buffer> {
-        Ok(Buffer::from(output))
+    fn resolve(&mut self, env: &'task Env, output: Vec<u8>) -> Result<BufferSlice<'task>> {
+        BufferSlice::copy_from(env, &output)
     }
 }
 

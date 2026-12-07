@@ -24,8 +24,11 @@ export class NativePackReader {
   get fileSize(): number;
   /** Plain object shaped like the TypeScript `CorePack` (see src/packCore/types.ts). */
   toCorePack(): object;
+  /** Compact index metadata, built on the async worker pool. */
+  metadataBufferAsync(): Promise<Buffer>;
   readRaw(index: number): Buffer;
   readPayload(index: number, maxLogicalPayloadBytes?: number): Promise<Buffer>;
+  readPayloadAt(name: string, startPos: number, fileSize: number, isCompressed: boolean, maxLogicalPayloadBytes?: number): Promise<Buffer>;
   close(): void;
 }
 export interface BenchJobInput {

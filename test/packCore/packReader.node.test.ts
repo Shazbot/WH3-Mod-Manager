@@ -4,7 +4,7 @@ import * as path from "node:path";
 import * as zlib from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
-import { openNativePackReader, readPackIndexNative } from "../../src/packCore/nativePackReader";
+import { openNativePackReader, readPackIndexNative, readPackIndexMetadataNativeAsync } from "../../src/packCore/nativePackReader";
 import { readPackIndex, readPayload, readRawPayload } from "../../src/packCore/packFile";
 import {
   packGameSupportsCompression,
@@ -192,9 +192,30 @@ describe.skipIf(!nativeAvailable)("native pack reader vs readPackIndex", () => {
 
   it("opens asynchronously", async () => {
     const file = writePack(buildPack({ entries: [{ name: "a", payload: Buffer.from([5]) }] }));
+    const tsIndex = readPackIndex(file, { game: "wh3" });
+    const nativeIndex = await readPackIndexMetadataNativeAsync(file, { game: "wh3" });
+    expect(nativeIndex?.fileSize).toBe(tsIndex.fileSize);
+    expect(nativeIndex?.header).toMatchObject({
+      signature: tsIndex.header.signature,
+      byteMask: tsIndex.header.byteMask,
+      refFileCount: tsIndex.header.refFileCount,
+      dependencyIndexSize: tsIndex.header.dependencyIndexSize,
+      fileCount: tsIndex.header.fileCount,
+      fileIndexSize: tsIndex.header.fileIndexSize,
+      headerBuffer: tsIndex.header.headerBuffer,
+    });
+    expect(nativeIndex?.dependencies).toEqual(tsIndex.dependencies);
+    expect(nativeIndex?.entries).toEqual(tsIndex.entries);
     const reader = await getNativeBinding()!.NativePackReader.openAsync(file, "wh3");
     expect(reader.entryCount).toBe(1);
     expect(await reader.readPayload(0)).toEqual(Buffer.from([5]));
+    const entry = readPackIndex(file, { game: "wh3" }).entries[0];
+    expect(await reader.readPayloadAt(entry.name, entry.start_pos, entry.file_size, entry.is_compressed)).toEqual(
+      Buffer.from([5]),
+    );
+    await expect(reader.readPayloadAt("missing", entry.start_pos, entry.file_size, entry.is_compressed)).rejects.toThrow(
+      /Pack entry metadata not found/,
+    );
     reader.close();
     await expect(getNativeBinding()!.NativePackReader.openAsync(file, "wh2", 0)).rejects.toThrow(/index/);
   });

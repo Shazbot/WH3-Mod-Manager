@@ -22,6 +22,8 @@ export {
   openNativePackReader,
   openNativePackReaderAsync,
   readPackIndexNative,
+  readPackIndexMetadataNativeAsync,
+  readPackIndexMetadataFromReaderNativeAsync,
   type NativePackReader,
 } from "./nativePackReader";
 export { getNativeBinding } from "../native/loader";

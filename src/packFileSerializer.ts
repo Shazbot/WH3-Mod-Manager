@@ -53,6 +53,7 @@ import {
   packGames,
   packGameSupportsCompression,
   packGameToHeader,
+  openNativePackReaderAsync,
   readDbTablePreamble,
   readPackIndex,
   rewritePackFromIndex,
@@ -355,7 +356,10 @@ function parseTypeBuffer(
   type: SCHEMA_FIELD_TYPE,
   existingFields?: Field[],
 ): [Field[], number] {
-  const result = parseTypeBufferExact(buffer, pos, type, existingFields, { strict: false, legacyGuiEncoding: true });
+  const result = parseTypeBufferExact(buffer, pos, type, existingFields, {
+    strict: false,
+    legacyGuiEncoding: true,
+  });
   // The GUI historically exposes I64 cells as Numbers. The shared core retains exact decimal strings.
   const fields = result.fields.map((field) =>
     field.type === "I64" && typeof field.val === "string" ? { ...field, val: Number(field.val) } : field,
@@ -663,7 +667,11 @@ export const getPacksTableData = (packs: Pack[], tables: (DBTable | string)[], g
         }
       }
     }
-    const result = { packName: pack.name, packPath: pack.path, tables } as PackViewData;
+    const result = {
+      packName: pack.name,
+      packPath: pack.path,
+      tables,
+    } as PackViewData;
     result.packedFiles = result.packedFiles || {};
     let packedFiles: PackedFile[] = [];
     if (getLocs) {
@@ -703,7 +711,11 @@ export const getPacksTableData = (packs: Pack[], tables: (DBTable | string)[], g
               console.log("MISSING FIELD ", name);
             }
             const resolvedKeyValue = resolveKeyValue(field_type, fields);
-            amendedSchemaFields.push({ name, resolvedKeyValue, ...chunkedSchemaIntoRow[dbFieldsIndex] });
+            amendedSchemaFields.push({
+              name,
+              resolvedKeyValue,
+              ...chunkedSchemaIntoRow[dbFieldsIndex],
+            });
             // if (chunkedSchemaIntoRow == chunkedSchemaIntoRows[0]) {
             //   console.log("AMENDING ", name, resolvedKeyValue);
             // }
@@ -732,7 +744,11 @@ export const getPackViewData = (pack: Pack, table?: DBTable | string, getLocs?: 
       }
     }
   }
-  const result = { packName: pack.name, packPath: pack.path, tables } as PackViewData;
+  const result = {
+    packName: pack.name,
+    packPath: pack.path,
+    tables,
+  } as PackViewData;
   result.packedFiles = result.packedFiles || {};
   let packedFiles: PackedFile[] = [];
   if (table) {
@@ -767,7 +783,11 @@ export const getPackViewData = (pack: Pack, table?: DBTable | string, getLocs?: 
           console.log("MISSING FIELD ", name);
         }
         const resolvedKeyValue = resolveKeyValue(field_type, fields);
-        amendedSchemaFields.push({ name, resolvedKeyValue, ...chunkedSchemaIntoRow[dbFieldsIndex] });
+        amendedSchemaFields.push({
+          name,
+          resolvedKeyValue,
+          ...chunkedSchemaIntoRow[dbFieldsIndex],
+        });
         // if (chunkedSchemaIntoRow == chunkedSchemaIntoRows[0]) {
         //   console.log("AMENDING ", name, resolvedKeyValue);
         // }
@@ -812,7 +832,12 @@ const createScriptLoggingData = (pack_files: PackedFile[]) => {
     file_size: 1,
     start_pos: 0,
     is_compressed: false,
-    schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from([0x00]) }] }],
+    schemaFields: [
+      {
+        type: "Buffer",
+        fields: [{ type: "Buffer", val: Buffer.from([0x00]) }],
+      },
+    ],
   } as PackedFile);
 };
 const createMixerStartposData = (pack_files: PackedFile[], startpos: Buffer) => {
@@ -863,13 +888,21 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
       file_size: randomHexString.length,
       start_pos: 0,
       // is_compressed: 0,
-      schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }] }],
+      schemaFields: [
+        {
+          type: "Buffer",
+          fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }],
+        },
+      ],
     } as PackedFile,
   ];
   // The output is read back before the caller may trust it.
   let source: Pack;
   try {
-    source = await readPack(pathSource, { skipParsingTables: true, skipVanillaIndexCache: true });
+    source = await readPack(pathSource, {
+      skipParsingTables: true,
+      skipVanillaIndexCache: true,
+    });
   } catch (error) {
     throw new Error(`Fake update failed: ${(error as Error).message}`);
   }
@@ -879,7 +912,10 @@ export const addFakeUpdate = async (pathSource: string, pathTarget: string) => {
   await writeCopyPack(pathSource, pathTarget, toAdd, source);
   let written: Pack | undefined;
   try {
-    written = await readPack(pathTarget, { skipParsingTables: true, skipVanillaIndexCache: true });
+    written = await readPack(pathTarget, {
+      skipParsingTables: true,
+      skipVanillaIndexCache: true,
+    });
   } catch (e) {
     console.log(e);
   }
@@ -992,11 +1028,17 @@ export const createOverwritePack = async (
     if (tablesToRead.includes(packedFile.name)) {
       const packViewData = getPackViewData(sourceMod, packedFile.name);
       if (!packViewData) {
-        skipped.push({ table: packedFile.name, reason: "its table data could not be prepared" });
+        skipped.push({
+          table: packedFile.name,
+          reason: "its table data could not be prepared",
+        });
       } else {
         const packTableDatas = getPackTableData(packedFile.name, packViewData);
         if (!packTableDatas) {
-          skipped.push({ table: packedFile.name, reason: "its table data could not be prepared" });
+          skipped.push({
+            table: packedFile.name,
+            reason: "its table data could not be prepared",
+          });
           continue;
         }
         const packTableData = packTableDatas[packedFile.name];
@@ -1007,7 +1049,10 @@ export const createOverwritePack = async (
         if (currentTableOverwrites.length == 0) continue;
         const dbversion = getDBVersion(packedFile);
         if (!dbversion) {
-          skipped.push({ table: packedFile.name, reason: "its table version is unknown" });
+          skipped.push({
+            table: packedFile.name,
+            reason: "its table version is unknown",
+          });
           continue;
         }
         let clonedTableData = deepClone(packTableData) as PlainPackFileData;
@@ -1084,7 +1129,9 @@ export const createOverwritePack = async (
   //     schemaFields: [{ type: "Buffer", fields: [{ type: "Buffer", val: Buffer.from(randomHexString) }] }],
   //   } as PackedFile,
   // ];
-  await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod, { durable: false });
+  await writeCopyPack(pathSource, pathTarget, packFilesToAdd, sourceMod, {
+    durable: false,
+  });
   return { written: true, skipped };
 };
 /** The warning for one mod's skipped overwrite tables. */
@@ -1104,7 +1151,11 @@ export const prepareLaunchOverwritePacks = async (
   overwritesByPath: Record<string, PackDataOverwrite[]>,
   overwritesDirPath: string,
 ): Promise<
-  { message: string } | { packs: Array<{ sourcePath: string; name: string; targetPath: string }>; warnings: string[] }
+  | { message: string }
+  | {
+      packs: Array<{ sourcePath: string; name: string; targetPath: string }>;
+      warnings: string[];
+    }
 > => {
   for (const mod of mods) {
     const overwrites = overwritesByPath[mod.path];
@@ -1116,7 +1167,9 @@ export const prepareLaunchOverwritePacks = async (
       });
     } catch (error) {
       // A pack whose index does not fit used to read as empty and end up in the message below; keep it a message.
-      return { message: `Could not read ${mod.name} to check its data overwrites: ${(error as Error).message}` };
+      return {
+        message: `Could not read ${mod.name} to check its data overwrites: ${(error as Error).message}`,
+      };
     }
     const unreadableTarget = findUnreadableOverwriteTarget(preflightPack, overwrites);
     if (unreadableTarget) return { message: unreadableTarget };
@@ -1137,7 +1190,9 @@ export const prepareLaunchOverwritePacks = async (
       if (error instanceof UnreadableOverwriteTargetError) return { message: error.message };
       const reason = error instanceof Error ? error.message : String(error);
       console.error(error);
-      return { message: `Could not write the data overwrite pack for ${mod.name}: ${reason}` };
+      return {
+        message: `Could not write the data overwrite pack for ${mod.name}: ${reason}`,
+      };
     }
     if (outcome.skipped.length > 0)
       warnings.push(describeSkippedOverwrites(mod.name, outcome.skipped, outcome.written));
@@ -1177,7 +1232,11 @@ const planNativeCopy = (sourceMod: Pack, packFilesToAdd: PackedFile[]) => {
   if (!sorted && !inIndexOrder) return undefined;
   const sourceNames = new Set(files.map((file) => file.name));
   const hashed = hasPackedFileNameHash(sourceMod.packHeader.byteMask);
-  const entries: Array<{ name: string; bytesBase64: string; fileNameHash: number | null }> = [];
+  const entries: Array<{
+    name: string;
+    bytesBase64: string;
+    fileNameHash: number | null;
+  }> = [];
   for (const packFile of packFilesToAdd) {
     const fields = packFile.schemaFields;
     if (!Array.isArray(fields)) return undefined;
@@ -1436,7 +1495,9 @@ export const writePackStream = async (
     // Write file contents
     for (const packFile of allPackFiles) {
       if (packFile.readBuffer && existingPackToAppend) {
-        const existingPack = await readPack(existingPackToAppend.path, { filesToRead: [packFile.name] });
+        const existingPack = await readPack(existingPackToAppend.path, {
+          filesToRead: [packFile.name],
+        });
         if (existingPack) {
           const readPF = existingPack.packedFiles.find((pf) => pf.name == packFile.name);
           if (readPF) {
@@ -1509,7 +1570,9 @@ export const writePackAppendFast = async (
   ensurePackFilesReadyForWrite(packFiles);
   if (!existingPackToAppend) return writePackSorted(packFiles, path, dependencyPacks, packType ?? "mod");
 
-  const indexedPack = readPackIndex(existingPackToAppend.path, { game: appData.currentGame });
+  const indexedPack = readPackIndex(existingPackToAppend.path, {
+    game: appData.currentGame,
+  });
   const outPath = `${path}_${format(new Date(), "ddMMyy_HHmmss")}`;
   const additions = packFiles.map((packFile) => ({
     name: packFile.name,
@@ -1673,17 +1736,25 @@ export const writePackLegacy = async (
     // }
     for (const packFile of allPackFiles) {
       if (packFile.readBuffer && existingPackToAppend) {
-        const existingPack = await readPack(existingPackToAppend.path, { filesToRead: [packFile.name] });
+        const existingPack = await readPack(existingPackToAppend.path, {
+          filesToRead: [packFile.name],
+        });
         if (existingPack) {
           const readPF = existingPack.packedFiles.find((pf) => pf.name == packFile.name);
           if (readPF) {
             // console.log("READ BUFFER OF", readPF.name);
-            await writeField(outFile, { type: "Buffer", fields: [{ type: "Buffer", val: readPF.buffer }] });
+            await writeField(outFile, {
+              type: "Buffer",
+              fields: [{ type: "Buffer", val: readPF.buffer }],
+            });
             readPF.buffer = undefined;
           }
         }
       } else if (packFile.buffer) {
-        await writeField(outFile, { type: "Buffer", fields: [{ type: "Buffer", val: packFile.buffer }] });
+        await writeField(outFile, {
+          type: "Buffer",
+          fields: [{ type: "Buffer", val: packFile.buffer }],
+        });
       } else if (packFile.schemaFields && packFile.tableSchema) {
         if (packFile.name.endsWith(".loc")) {
           await outFile.write(Buffer.from([0xff, 0xfe]));
@@ -1731,7 +1802,9 @@ export const writePackLegacy = async (
 type OptionPackCommands = Pick<Commands, "launchWriteOptionPack">;
 
 /** Where the option pack is written: the Rust command when the addon is loaded, else the Node code. Tests replace it. */
-export const optionPackNative: { commands: () => OptionPackCommands | undefined } = {
+export const optionPackNative: {
+  commands: () => OptionPackCommands | undefined;
+} = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
 };
 
@@ -1929,7 +2002,10 @@ class StreamWriter {
   private batchSize: number;
   private highWaterMark: number;
   private queuedSize = 0;
-  private writePromises: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
+  private writePromises: Array<{
+    resolve: () => void;
+    reject: (error: Error) => void;
+  }> = [];
   constructor(filePath: string, batchSize: number = 1024 * 1024, highWaterMark: number = 16 * 1024) {
     this.batchSize = batchSize;
     this.highWaterMark = highWaterMark;
@@ -2162,6 +2238,7 @@ let toRead: Mod[];
 export const readPackedFileBuffersFromIndex = async (
   pack: Pick<Pack, "path" | "packedFiles">,
   fileNames: readonly string[],
+  game?: (typeof packGames)[number],
 ): Promise<Map<string, Buffer>> => {
   const buffers = new Map<string, Buffer>();
   if (fileNames.length === 0) return buffers;
@@ -2171,7 +2248,11 @@ export const readPackedFileBuffersFromIndex = async (
     // Resolve all names before opening the pack. Besides avoiding an open for all-miss requests,
     // retaining the request list separately lets disk reads run in physical order while returned
     // Map keys keep the caller's order (including repeated names).
-    const requestMatches: Array<{ fileName: string; fileIndex: number; packedFile: PackedFile }> = [];
+    const requestMatches: Array<{
+      fileName: string;
+      fileIndex: number;
+      packedFile: PackedFile;
+    }> = [];
     const uniqueMatches = new Map<number, { fileIndex: number; packedFile: PackedFile }>();
     for (const fileName of fileNames) {
       const fileIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => comparePackedFileNames(a.name, b));
@@ -2188,6 +2269,50 @@ export const readPackedFileBuffersFromIndex = async (
         first.packedFile.file_size - second.packedFile.file_size ||
         first.fileIndex - second.fileIndex,
     );
+
+    // Narrow reads use the Rust-owned reader directly. This avoids converting every entry in a large pack's index
+    // to JavaScript objects just to load a few selected payloads. Without an explicit game or the addon, retain the
+    // TypeScript path below.
+    const nativeReader = game ? await openNativePackReaderAsync(pack.path, { game }) : undefined;
+    if (nativeReader) {
+      try {
+        const decodedPayloadsByIndex = new Map<number, Buffer>();
+        for (const match of sortedMatches) {
+          const { name, start_pos: startPos, file_size: fileSize, is_compressed: isCompressed } = match.packedFile;
+          if (
+            !Number.isSafeInteger(startPos) ||
+            startPos < 0 ||
+            !Number.isSafeInteger(fileSize) ||
+            fileSize < 0 ||
+            !Number.isSafeInteger(startPos + fileSize)
+          ) {
+            throw new Error(`Invalid indexed payload range for ${name}`);
+          }
+          try {
+            decodedPayloadsByIndex.set(
+              match.fileIndex,
+              await nativeReader.readPayloadAt(name, startPos, fileSize, isCompressed ?? false),
+            );
+          } catch (error) {
+            console.log(error);
+          }
+        }
+        const returnedNamesByIndex = new Map<number, string>();
+        for (const { fileName, fileIndex } of requestMatches) {
+          const decodedPayload = decodedPayloadsByIndex.get(fileIndex);
+          if (!decodedPayload) break;
+          const hasReturnedIndex = returnedNamesByIndex.has(fileIndex);
+          const firstReturnedName = returnedNamesByIndex.get(fileIndex);
+          const buffer =
+            hasReturnedIndex && firstReturnedName !== fileName ? Buffer.from(decodedPayload) : decodedPayload;
+          if (!hasReturnedIndex) returnedNamesByIndex.set(fileIndex, fileName);
+          buffers.set(fileName, buffer);
+        }
+        return buffers;
+      } finally {
+        nativeReader.close();
+      }
+    }
     const readRuns: Array<{
       startPos: number;
       endPos: number;
@@ -2314,9 +2439,15 @@ export const readFromExistingPack = async (
   // let file: BinaryFile | undefined;
   // eslint-disable-next-line @typescript-eslint/no-inferrable-types
   let fileId: number = -1;
+  let nativeReader: Awaited<ReturnType<typeof openNativePackReaderAsync>>;
   try {
     // file = new BinaryFile(modPath, "r", true);
-    fileId = fs.openSync(modPath, "r");
+    nativeReader = packReadingOptions.filesToRead?.length || !packReadingOptions.skipParsingTables
+      ? await openNativePackReaderAsync(modPath, {
+          game: packReadingOptions.game ?? appData.currentGame,
+        })
+      : undefined;
+    if (!nativeReader) fileId = fs.openSync(modPath, "r");
     // await file.open();
     console.log(`${modPath} file opened`);
     if (packReadingOptions.tablesToRead)
@@ -2330,10 +2461,20 @@ export const readFromExistingPack = async (
         if (indexOfFileToRead >= 0) {
           // console.log("FOUND", fileToRead);
           const packedFileToRead = pack_files[indexOfFileToRead];
-          let buffer = Buffer.allocUnsafe(packedFileToRead.file_size);
-          fs.readSync(fileId, buffer, 0, buffer.length, packedFileToRead.start_pos);
-          if (packedFileToRead.is_compressed) {
-            buffer = Buffer.concat([Buffer.from(await decompressPackedPayload(buffer, packedFileToRead.name))]);
+          let buffer: Buffer;
+          if (nativeReader) {
+            buffer = await nativeReader.readPayloadAt(
+              packedFileToRead.name,
+              packedFileToRead.start_pos,
+              packedFileToRead.file_size,
+              packedFileToRead.is_compressed ?? false,
+            );
+          } else {
+            buffer = Buffer.allocUnsafe(packedFileToRead.file_size);
+            fs.readSync(fileId, buffer, 0, buffer.length, packedFileToRead.start_pos);
+            if (packedFileToRead.is_compressed) {
+              buffer = Buffer.concat([Buffer.from(await decompressPackedPayload(buffer, packedFileToRead.name))]);
+            }
           }
           packedFileToRead.buffer = buffer;
         }
@@ -2364,15 +2505,32 @@ export const readFromExistingPack = async (
     const endPos =
       (dbPackFiles.find((packFile) => packFile.start_pos === startOfLastPack)?.file_size ?? 0) + startOfLastPack;
     // console.log("endPos is ", endPos);
-    const buffer = Buffer.allocUnsafe(endPos - startPos);
-    fs.readSync(fileId, buffer, 0, buffer.length, startPos);
-    // const buffer = await file.read(endPos - startPos, startPos);
-    // console.log("len:", endPos - startPos);
-    // console.log("startPos:", startPos);
-    await readDBPackedFiles(packReadingOptions, dbPackFiles, buffer, startPos, modPath);
+    if (nativeReader) {
+      for (const packedFile of dbPackFiles) {
+        try {
+          const payload = await nativeReader.readPayloadAt(
+            packedFile.name,
+            packedFile.start_pos,
+            packedFile.file_size,
+            packedFile.is_compressed ?? false,
+          );
+          await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
+        } catch (error) {
+          markPackedFileParseFailure(packedFile, error);
+        }
+      }
+    } else {
+      const buffer = Buffer.allocUnsafe(endPos - startPos);
+      fs.readSync(fileId, buffer, 0, buffer.length, startPos);
+      // const buffer = await file.read(endPos - startPos, startPos);
+      // console.log("len:", endPos - startPos);
+      // console.log("startPos:", startPos);
+      await readDBPackedFiles(packReadingOptions, dbPackFiles, buffer, startPos, modPath);
+    }
   } catch (e) {
     console.log(e);
   } finally {
+    nativeReader?.close();
     // if (file) await file.close();
     if (fileId >= 0) fs.closeSync(fileId);
   }
@@ -2396,6 +2554,7 @@ const readDBPackedFiles = async (
   buffer: Buffer,
   startPos: number,
   modPath: string,
+  alreadyDecoded = false,
 ) => {
   let currentPos = 0;
   for (const pack_file of dbPackFiles) {
@@ -2413,7 +2572,7 @@ const readDBPackedFiles = async (
     const dbName = parsedTablePath.dbName;
     const dbversions = DBNameToDBVersions[appData.currentGame][dbName];
     if (!dbversions) continue;
-    let packBuffer = buffer.subarray(currentPos, currentPos + pack_file.file_size);
+    let packBuffer = alreadyDecoded ? buffer : buffer.subarray(currentPos, currentPos + pack_file.file_size);
     if (packBuffer.length !== pack_file.file_size) {
       markPackedFileParseFailure(
         pack_file,
@@ -2423,7 +2582,7 @@ const readDBPackedFiles = async (
       );
       continue;
     }
-    if (pack_file.is_compressed) {
+    if (pack_file.is_compressed && !alreadyDecoded) {
       try {
         packBuffer = Buffer.from(await decompressPackedPayload(packBuffer, pack_file.name));
       } catch (error) {
@@ -2668,51 +2827,73 @@ export const readPack = async (
   } catch (e) {
     console.log(e);
   }
-  const cachedVanillaPackIndex = packReadingOptions.skipVanillaIndexCache
-    ? undefined
-    : await getCurrentVanillaPackIndex(modPath);
-  const canReturnCachedIndex =
-    cachedVanillaPackIndex &&
+  const canUseVanillaIndexCache =
+    !packReadingOptions.skipVanillaIndexCache &&
     packReadingOptions.skipParsingTables &&
     !packReadingOptions.readScripts &&
     !packReadingOptions.readLocs &&
     !packReadingOptions.readFlows &&
     (!packReadingOptions.filesToRead || packReadingOptions.filesToRead.length === 0);
+  const cachedVanillaPackIndex = canUseVanillaIndexCache ? await getCurrentVanillaPackIndex(modPath) : undefined;
+  const usableCachedVanillaPackIndex =
+    cachedVanillaPackIndex && !hasPackedFileNameHash(cachedVanillaPackIndex.packHeader.byteMask)
+      ? cachedVanillaPackIndex
+      : undefined;
+  const canReturnCachedIndex =
+    usableCachedVanillaPackIndex &&
+    canUseVanillaIndexCache;
   if (canReturnCachedIndex) {
-    const packedFiles = cachedVanillaPackIndex.packedFiles;
+    const packedFiles = usableCachedVanillaPackIndex.packedFiles;
     if (!packReadingOptions.skipSorting) packedFiles.sort((a, b) => comparePackedFileNames(a.name, b.name));
     console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     return {
       name: nodePath.basename(modPath),
       path: modPath,
       packedFiles,
-      packHeader: cachedVanillaPackIndex.packHeader,
-      lastChangedLocal,
-      size,
+      packHeader: usableCachedVanillaPackIndex.packHeader,
+      lastChangedLocal: usableCachedVanillaPackIndex.lastChangedLocal,
+      size: usableCachedVanillaPackIndex.size,
       readTables: [],
-      dependencyPacks: cachedVanillaPackIndex.dependencyPacks,
+      dependencyPacks: usableCachedVanillaPackIndex.dependencyPacks,
     } as Pack;
   }
   // let file: BinaryFile | undefined;
   // eslint-disable-next-line @typescript-eslint/no-inferrable-types
   let fileId: number = -1;
+  let nativeReader: Awaited<ReturnType<typeof openNativePackReaderAsync>>;
   let badIndexError: unknown;
   try {
-    fileId = fs.openSync(modPath, "r");
+    const game = packReadingOptions.game ?? appData.currentGame;
+    const readPackedPayload = async (packedFile: PackedFile): Promise<Buffer> => {
+      if (nativeReader) {
+        return nativeReader.readPayloadAt(
+          packedFile.name,
+          packedFile.start_pos,
+          packedFile.file_size,
+          packedFile.is_compressed ?? false,
+        );
+      }
+      const buffer = Buffer.allocUnsafe(packedFile.file_size);
+      const bytesRead = readSyncUntilEof(fileId, buffer, packedFile.start_pos);
+      const raw = buffer.subarray(0, bytesRead);
+      return packedFile.is_compressed ? Buffer.from(await decompressPackedPayload(raw, packedFile.name)) : raw;
+    };
     // console.log(`${modPath} file opened`);
     // if (packReadingOptions.tablesToRead)
     //   console.log(`NUM OF TABLES TO READ:`, packReadingOptions.tablesToRead.length);
     // Append with loops, not push(...array): large packs (audio_base.pack has ~160k files)
     // exceed the engine's argument limit and throw "Maximum call stack size exceeded".
-    if (cachedVanillaPackIndex) {
-      for (const packedFile of cachedVanillaPackIndex.packedFiles) pack_files.push(packedFile);
-      packHeader = cachedVanillaPackIndex.packHeader;
-      dependencyPacks.push(...cachedVanillaPackIndex.dependencyPacks);
+    if (usableCachedVanillaPackIndex) {
+      for (const packedFile of usableCachedVanillaPackIndex.packedFiles) pack_files.push(packedFile);
+      packHeader = usableCachedVanillaPackIndex.packHeader;
+      dependencyPacks.push(...usableCachedVanillaPackIndex.dependencyPacks);
       console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     } else {
       let indexedPack: ReturnType<typeof readPackIndex>;
       try {
-        indexedPack = readPackIndex(modPath, { game: packReadingOptions.game ?? appData.currentGame });
+        // Full GUI indexes need one JS object per entry. The current compact Rust-to-JS projection is slower than
+        // the existing TS parser on large packs, so retain TS for this bulk path and use Rust for narrow payloads.
+        indexedPack = readPackIndex(modPath, { game });
       } catch (indexError) {
         // A pack whose index does not fit is not an empty pack: raise it (the catch below swallows other failures).
         badIndexError = indexError;
@@ -2729,13 +2910,7 @@ export const readPack = async (
       };
       dependencyPacks.push(...indexedPack.dependencies);
       for (const entry of indexedPack.entries) {
-        pack_files.push({
-          name: entry.name,
-          file_size: entry.file_size,
-          start_pos: entry.start_pos,
-          is_compressed: entry.is_compressed,
-          ...(entry.file_name_hash === undefined ? {} : { file_name_hash: entry.file_name_hash }),
-        });
+        pack_files.push(entry);
       }
       if (!packReadingOptions.skipVanillaIndexCache && shouldUseVanillaPackFilesCacheWriter()) {
         rememberVanillaPackIndex(modPath, size, lastChangedLocal, pack_files, packHeader, dependencyPacks);
@@ -2760,6 +2935,16 @@ export const readPack = async (
         readTables: [],
         dependencyPacks,
       } as Pack;
+    }
+    const needsPayloadReads =
+      !!packReadingOptions.readScripts ||
+      !!packReadingOptions.readLocs ||
+      !!packReadingOptions.readFlows ||
+      !!packReadingOptions.filesToRead?.length ||
+      (!packReadingOptions.skipParsingTables && pack_files.some((packedFile) => parseDBTablePath(packedFile.name)));
+    if (needsPayloadReads) {
+      nativeReader = await openNativePackReaderAsync(modPath, { game });
+      if (!nativeReader) fileId = fs.openSync(modPath, "r");
     }
     if (packReadingOptions.readScripts) {
       const scriptFiles: PackedFile[] = [];
@@ -2788,19 +2973,11 @@ export const readPack = async (
       //   );
       // });
       for (const scriptFile of scriptFiles) {
-        let buffer = Buffer.allocUnsafe(scriptFile.file_size);
-        fs.readSync(fileId, buffer, 0, buffer.length, scriptFile.start_pos);
-        if (scriptFile.is_compressed) {
-          buffer = Buffer.from(await decompressPackedPayload(buffer, scriptFile.name));
-        }
+        let buffer = await readPackedPayload(scriptFile);
         scriptFile.text = buffer.toString("utf8");
       }
       for (const scriptFile of xmlFiles) {
-        let buffer = Buffer.allocUnsafe(scriptFile.file_size);
-        fs.readSync(fileId, buffer, 0, buffer.length, scriptFile.start_pos);
-        if (scriptFile.is_compressed) {
-          buffer = Buffer.from(await decompressPackedPayload(buffer, scriptFile.name));
-        }
+        let buffer = await readPackedPayload(scriptFile);
         if (buffer.subarray(0, 2).toString("hex") == "fffe") {
           scriptFile.text = buffer.subarray(2).toString("utf16le");
         } else {
@@ -2813,17 +2990,7 @@ export const readPack = async (
       for (const locPackFile of locPackFiles) {
         // console.log("LOC file to read:", locPackFile);
         // const buffer = await file.read(locPackFile.file_size, locPackFile.start_pos);
-        let buffer = Buffer.allocUnsafe(locPackFile.file_size);
-        const bytesRead = readSyncUntilEof(fileId, buffer, locPackFile.start_pos);
-        buffer = buffer.subarray(0, bytesRead);
-        if (locPackFile.is_compressed) {
-          try {
-            buffer = Buffer.from(await decompressPackedPayload(buffer, locPackFile.name));
-          } catch (error) {
-            markPackedFileParseFailure(locPackFile, error);
-            continue;
-          }
-        }
+        let buffer = await readPackedPayload(locPackFile);
         readLoc(packReadingOptions, locPackFile, buffer, modPath);
       }
     }
@@ -2836,11 +3003,7 @@ export const readPack = async (
         if (indexOfFileToRead >= 0) {
           // console.log("FOUND", fileToRead);
           const packedFileToRead = pack_files[indexOfFileToRead];
-          let buffer = Buffer.allocUnsafe(packedFileToRead.file_size);
-          fs.readSync(fileId, buffer, 0, buffer.length, packedFileToRead.start_pos);
-          if (packedFileToRead.is_compressed) {
-            buffer = Buffer.from(await decompressPackedPayload(buffer, packedFileToRead.name));
-          }
+          const buffer = await readPackedPayload(packedFileToRead);
           packedFileToRead.buffer = buffer;
         }
       }
@@ -2848,11 +3011,7 @@ export const readPack = async (
     if (packReadingOptions.readFlows) {
       const flowFiles = pack_files.filter((packFile) => isPackedFlowName(packFile.name));
       for (const flowFile of flowFiles) {
-        let buffer = Buffer.allocUnsafe(flowFile.file_size);
-        fs.readSync(fileId, buffer, 0, buffer.length, flowFile.start_pos);
-        if (flowFile.is_compressed) {
-          buffer = Buffer.from(await decompressPackedPayload(buffer, flowFile.name));
-        }
+        const buffer = await readPackedPayload(flowFile);
         flowFile.buffer = buffer;
       }
     }
@@ -2903,9 +3062,29 @@ export const readPack = async (
     let dbBytesRead = 0;
 
     for (const run of readRuns) {
+      let readableBuffer: Buffer;
+      if (nativeReader) {
+        // Keep index offsets and payload reads on the same retained file handle. Read each selected table via
+        // Rust's exact indexed lookup; this also keeps narrow viewer reads bounded to the requested tables.
+        for (const packedFile of run.packedFiles) {
+          try {
+            const payload = await nativeReader.readPayloadAt(
+              packedFile.name,
+              packedFile.start_pos,
+              packedFile.file_size,
+              packedFile.is_compressed ?? false,
+            );
+            await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
+          } catch (error) {
+            markPackedFileParseFailure(packedFile, error);
+          }
+        }
+        dbBytesRead += run.packedFiles.reduce((sum, packedFile) => sum + packedFile.file_size, 0);
+        continue;
+      }
       const buffer = Buffer.allocUnsafe(run.endPos - run.startPos);
       const bytesRead = readSyncUntilEof(fileId, buffer, run.startPos);
-      const readableBuffer = buffer.subarray(0, bytesRead);
+      readableBuffer = buffer.subarray(0, bytesRead);
       dbBytesRead += readableBuffer.length;
       await readDBPackedFiles(packReadingOptions, run.packedFiles, readableBuffer, run.startPos, modPath);
     }
@@ -2925,6 +3104,7 @@ export const readPack = async (
     console.log(e);
   } finally {
     try {
+      nativeReader?.close();
       // if (file) await file.close();
       if (fileId >= 0) fs.closeSync(fileId);
     } catch (e) {
@@ -3016,7 +3196,11 @@ class BufferPool {
     this.pools.clear();
   }
   // Get stats for debugging
-  getStats(): { totalPools: number; totalBuffers: number; poolSizes: number[] } {
+  getStats(): {
+    totalPools: number;
+    totalBuffers: number;
+    poolSizes: number[];
+  } {
     let totalBuffers = 0;
     const poolSizes: number[] = [];
     for (const [size, pool] of this.pools) {
@@ -3048,7 +3232,10 @@ export const renamePackedFilesWithOptions = async (
     await fsExtra.copy(packPath, backupPath);
     console.log(`Created backup at: ${backupPath}`);
     // Read the original pack
-    const originalPack = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
+    const originalPack = await readPack(packPath, {
+      skipParsingTables: true,
+      skipSorting: true,
+    });
     // Find files that match the pattern and create renamed copies
     const renamedFiles: PackedFile[] = [];
     let hasChanges = false;
@@ -3196,7 +3383,11 @@ const createPackWithRenamedFilesWithOptions = async (
     const SMALL_FILE_BATCH_SIZE = 2 * 1024 * 1024; // 2MB batches for small files
     const LARGE_FILE_THRESHOLD = 1024 * 1024; // 1MB threshold
     let currentBatchSize = 0;
-    let batchBuffers: { buffer: Buffer; actualSize: number; poolBuffer: Buffer }[] = [];
+    let batchBuffers: {
+      buffer: Buffer;
+      actualSize: number;
+      poolBuffer: Buffer;
+    }[] = [];
     const flushBatch = async () => {
       if (batchBuffers.length > 0) {
         // Create array of buffer slices for concatenation

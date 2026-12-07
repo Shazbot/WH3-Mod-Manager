@@ -39,6 +39,8 @@ export interface VanillaPackFilesCache {
 }
 
 export interface CachedVanillaPackIndex {
+  size: number;
+  lastChangedLocal: number;
   packedFiles: PackedFile[];
   packHeader: PackHeader;
   dependencyPacks: string[];

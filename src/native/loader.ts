@@ -52,8 +52,16 @@ export interface NativePackReaderHandle {
   readonly entryCount: number;
   readonly fileSize: number;
   toCorePack(): CorePack;
+  metadataBufferAsync(): Promise<Buffer>;
   readRaw(index: number): Buffer;
   readPayload(index: number, maxLogicalPayloadBytes?: number): Promise<Buffer>;
+  readPayloadAt(
+    name: string,
+    startPos: number,
+    fileSize: number,
+    isCompressed: boolean,
+    maxLogicalPayloadBytes?: number,
+  ): Promise<Buffer>;
   close(): void;
 }
 
@@ -182,7 +190,10 @@ export interface NativeBinding {
     onProgress?: (completed: number, total: number, lastJobId: number) => void,
     token?: NativeCancelToken,
   ): Promise<NativeBenchResult[]>;
-  NativeSchema: { load(path: string): NativeSchemaHandle; fromJson(json: string): NativeSchemaHandle };
+  NativeSchema: {
+    load(path: string): NativeSchemaHandle;
+    fromJson(json: string): NativeSchemaHandle;
+  };
   buildVanillaDbCacheNative(
     dbPackPath: string,
     game: string,
@@ -251,7 +262,10 @@ export interface NativeBinding {
 }
 
 // Same rule as native/whmm-node-pkg/platform.cjs: whmm_node.<platform>-<arch>-<abi>.node.
-const NATIVE_ABI: Record<string, string | undefined> = { win32: "msvc", linux: "gnu" };
+const NATIVE_ABI: Record<string, string | undefined> = {
+  win32: "msvc",
+  linux: "gnu",
+};
 const NATIVE_ABI_NAME = NATIVE_ABI[process.platform];
 const FILE_NAME = NATIVE_ABI_NAME ? `whmm_node.${process.platform}-${process.arch}-${NATIVE_ABI_NAME}.node` : undefined;
 
@@ -297,7 +311,11 @@ let memo: { binding: NativeBinding | undefined; reason?: string; path?: string }
 
 const load = () => {
   if (memo) return memo;
-  if (getNativeMode() === "off") return (memo = { binding: undefined, reason: "disabled by WHMM_NATIVE=off" });
+  if (getNativeMode() === "off")
+    return (memo = {
+      binding: undefined,
+      reason: "disabled by WHMM_NATIVE=off",
+    });
   const candidates = getNativeCandidates();
   if (!candidates.length) {
     const reason = `no native addon is built for ${process.platform}-${process.arch}`;
@@ -311,7 +329,10 @@ const load = () => {
     return (memo = { binding: undefined, reason });
   }
   try {
-    return (memo = { binding: loadModule(found) as NativeBinding, path: found });
+    return (memo = {
+      binding: loadModule(found) as NativeBinding,
+      path: found,
+    });
   } catch (error) {
     const reason = `failed to load ${found}: ${error instanceof Error ? error.message : String(error)}`;
     console.warn(`[native] unavailable: ${reason}`);

@@ -4,7 +4,8 @@ import * as path from "path";
 import { deflateSync } from "zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../src/native/loader";
-import { readPackedFileBuffersFromIndex } from "../src/packFileSerializer";
+import { readPackIndex, writeRawPack } from "../src/packCore";
+import { readFromExistingPack, readPackedFileBuffersFromIndex } from "../src/packFileSerializer";
 import type { PackedFile } from "../src/packFileTypes";
 import { collator } from "../src/utility/packFileSorting";
 
@@ -124,6 +125,62 @@ describe("readPackedFileBuffersFromIndex", () => {
     const result = await readPackedFileBuffersFromIndex(pack, ["missing"]);
 
     expect(result.size).toBe(0);
+    expect(fsState.openSync).not.toHaveBeenCalled();
+  });
+
+  it.skipIf(!getNativeBinding())("reads selected payloads through Rust without converting the pack index", async () => {
+    const filePath = path.join(os.tmpdir(), `read-index-native-${Math.random().toString(16).slice(2)}.pack`);
+    temporaryPaths.push(filePath);
+    await writeRawPack(
+      filePath,
+      [
+        { name: "icon\\a", buffer: Buffer.from("first") },
+        { name: "icon\\b", buffer: Buffer.from("second") },
+      ],
+      { game: "wh3", byteMask: 3, refFileCount: 0, headerBuffer: Buffer.alloc(4), dependencies: [] },
+    );
+    const index = readPackIndex(filePath, { game: "wh3" });
+    const pack = {
+      path: filePath,
+      packedFiles: index.entries.map((entry) => ({
+        name: entry.name,
+        file_size: entry.file_size,
+        start_pos: entry.start_pos,
+        is_compressed: entry.is_compressed,
+      })) as PackedFile[],
+    };
+    fsState.openSync.mockClear();
+    fsState.readSync.mockClear();
+
+    const result = await readPackedFileBuffersFromIndex(pack, ["icon\\b", "icon\\a"], "wh3");
+
+    expect([...result.keys()]).toEqual(["icon\\b", "icon\\a"]);
+    expect(result.get("icon\\a")?.toString()).toBe("first");
+    expect(result.get("icon\\b")?.toString()).toBe("second");
+    expect(fsState.openSync).not.toHaveBeenCalled();
+
+    const existing = {
+      name: path.basename(filePath),
+      path: filePath,
+      packedFiles: pack.packedFiles,
+      packHeader: {
+        header: Buffer.alloc(4),
+        byteMask: 3,
+        refFileCount: 0,
+        pack_file_index_size: 0,
+        pack_file_count: 2,
+        header_buffer: Buffer.alloc(4),
+      },
+      lastChangedLocal: 0,
+      size: 0,
+      readTables: [],
+    };
+    const reread = await readFromExistingPack(existing, {
+      skipParsingTables: true,
+      filesToRead: ["icon\\b"],
+      game: "wh3",
+    });
+    expect(reread.packedFiles.find(({ name }) => name === "icon\\b")?.buffer?.toString()).toBe("second");
     expect(fsState.openSync).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,8 @@ import { app } from "electron";
 import * as fs from "fs";
 import * as nodePath from "path";
 import { getNativeBinding } from "./native/loader";
+import { createMainCommands } from "./backend/main";
+import type { Commands } from "./backend/client";
 
 import type { PackHeader, PackedFile } from "./packFileTypes";
 import {
@@ -100,6 +102,73 @@ const getCacheFilePath = (): string | undefined => {
 
 /** The path is passed to the out-of-process asset host so it can share this cache. */
 export const getVanillaPackFilesCachePath = (): string | undefined => getCacheFilePath();
+
+/** Rust WVFC reader used by addon-on `readPack`; cache misses fall through to the live Rust pack reader. */
+export const getCurrentVanillaPackIndexNative = async (packPath: string): Promise<CachedVanillaPackIndex | undefined> => {
+  if (shouldUseVanillaPackFilesCacheWriter() || !isCurrentGameVanillaPackPath(packPath)) return undefined;
+  const cachePath = getCacheFilePath();
+  if (!cachePath) return undefined;
+  let stat: fs.Stats;
+  try {
+    stat = await fs.promises.stat(packPath);
+  } catch {
+    return undefined;
+  }
+  try {
+    const record = await createMainCommands().vanillaPackFilesCachePack({ path: cachePath, packPath });
+    if (
+      record.kind !== "expanded" ||
+      record.size !== stat.size ||
+      record.lastChangedLocal !== stat.mtimeMs ||
+      !Number.isSafeInteger(record.size) ||
+      record.size! < 0 ||
+      !Number.isSafeInteger(record.packFileCount) ||
+      record.packFileCount < 0 ||
+      !Array.isArray(record.packedFiles) ||
+      !Array.isArray(record.dependencyPacks)
+    ) {
+      return undefined;
+    }
+    const packedFiles: VanillaCachedPackedFile[] = [];
+    for (const packedFile of record.packedFiles) {
+      if (
+        !Number.isSafeInteger(packedFile.fileSize) ||
+        packedFile.fileSize < 0 ||
+        !Number.isSafeInteger(packedFile.startPos) ||
+        packedFile.startPos! < 0 ||
+        !Number.isSafeInteger(packedFile.startPos! + packedFile.fileSize) ||
+        packedFile.startPos! + packedFile.fileSize > stat.size
+      ) {
+        return undefined;
+      }
+      packedFiles.push({
+        name: packedFile.name,
+        file_size: packedFile.fileSize,
+        start_pos: packedFile.startPos!,
+        is_compressed: packedFile.isCompressed === true,
+      });
+    }
+    if (packedFiles.length !== record.packFileCount || !areValidCachedPackedFiles(packedFiles)) return undefined;
+    const packHeader: PackHeader = {
+      header: Buffer.from(record.header),
+      byteMask: record.byteMask,
+      refFileCount: record.refFileCount,
+      pack_file_index_size: record.packFileIndexSize,
+      pack_file_count: record.packFileCount,
+      header_buffer: Buffer.from(record.headerBuffer),
+    };
+    if (!isValidCachedHeader(encodeHeader(packHeader))) return undefined;
+    return {
+      size: stat.size,
+      lastChangedLocal: stat.mtimeMs,
+      packedFiles,
+      packHeader,
+      dependencyPacks: [...record.dependencyPacks],
+    };
+  } catch {
+    return undefined;
+  }
+};
 
 const normalizeCachePath = (packPath: string): string => {
   try {
@@ -398,6 +467,8 @@ export const getCachedVanillaPackIndexFromEntry = (
   const packHeader = decodeHeader(entry.packHeader);
   if (!packedFiles || !packHeader) return undefined;
   return {
+    size: entry.size,
+    lastChangedLocal: entry.lastChangedLocal,
     packedFiles,
     packHeader,
     dependencyPacks: [...entry.dependencyPacks],
@@ -477,6 +548,7 @@ export const hasCurrentVanillaPackIndex = async (packPath: string): Promise<bool
 };
 
 export const getCurrentVanillaPackIndex = async (packPath: string): Promise<CachedVanillaPackIndex | undefined> => {
+  if (!shouldUseVanillaPackFilesCacheWriter()) return getCurrentVanillaPackIndexNative(packPath);
   const entry = await getCurrentVanillaPackFilesCacheEntry(packPath);
   return getCachedVanillaPackIndexFromEntry(entry);
 };
