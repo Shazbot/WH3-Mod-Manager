@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { writeRawPack } from "../src/packCore";
 import { getNativeBinding } from "../src/native/loader";
-import { chokidarDriver, type WatcherDriver, type WatchRoot, type WatchSession } from "./watchers/driver";
+import { chokidarDriver, rustDriver, type WatcherDriver, type WatchRoot, type WatchSession } from "./watchers/driver";
 
 /**
  * S11 benchmark harness (opt-in: WHMM_BENCH=s11). It drives the real IPC handlers (`copyToData`, `fakeUpdatePack`) and
@@ -17,6 +17,7 @@ import { chokidarDriver, type WatcherDriver, type WatchRoot, type WatchSession }
  *
  * - WHMM_BENCH_OUT: where the raw samples and medians go (JSON). Must be inside os.tmpdir(); default there too.
  * - WHMM_BENCH_IMPL: a label for the run ("typescript", "rust", ...). Default "typescript"; `addonLoaded` is recorded separately.
+ * - WHMM_BENCH_WATCHER: "rust" runs the watcher cases against the Rust watcher core (needs the addon); default chokidar.
  * - WHMM_BENCH_RUNS (default 5 per case), WHMM_BENCH_MIB (default 300), WHMM_BENCH_IDLE_SECONDS (default 60),
  *   WHMM_BENCH_IDLE_REPEATS (default 1), WHMM_BENCH_READY_RUNS (default 7), WHMM_BENCH_ONLY (comma list of case names).
  * Everything is created in temp folders under os.tmpdir() and removed afterwards; real mod folders are never touched.
@@ -29,7 +30,7 @@ const IDLE_REPEATS = Number(process.env.WHMM_BENCH_IDLE_REPEATS ?? 1);
 const READY_RUNS = Number(process.env.WHMM_BENCH_READY_RUNS ?? 7);
 const ONLY = process.env.WHMM_BENCH_ONLY?.split(",").filter(Boolean);
 const MIB = 1024 * 1024;
-const driver: WatcherDriver = chokidarDriver;
+const driver: WatcherDriver = process.env.WHMM_BENCH_WATCHER === "rust" ? rustDriver : chokidarDriver;
 
 type Listener = (...args: unknown[]) => unknown;
 vi.setConfig({ testTimeout: 15 * 60_000, hookTimeout: 60_000 });
@@ -65,7 +66,11 @@ vi.mock("electron", () => {
     },
     ipcRenderer: { on: () => undefined, send: () => undefined },
     webUtils: stub(),
-    BrowserWindow: Object.assign(stub(), { getAllWindows: () => [], getFocusedWindow: () => null }),
+    // `Object.assign` on the stub proxy is lost (its `get` trap answers every key), so name the two methods here.
+    BrowserWindow: new Proxy(stub(), {
+      get: (target, key) =>
+        key === "getAllWindows" ? () => [] : key === "getFocusedWindow" ? () => null : Reflect.get(target, key),
+    }),
     clipboard: stub(),
     dialog: stub(),
     shell: stub(),

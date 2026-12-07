@@ -22,6 +22,9 @@ specta-typescript = "=0.0.15"
 tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros"] }
 log = "0.4"
 rayon = "1"
+# File watching (S11-4a). Exact pin; default features off drops fsevent and crossbeam-channel. Windows uses
+# ReadDirectoryChangesW, Linux inotify.
+notify = { version = "=8.2.0", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Already in Cargo.lock (locked 0.2.x); `statfs` for the free-space command.

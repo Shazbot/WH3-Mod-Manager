@@ -4129,6 +4129,73 @@ export type VortexData = {
 	numVortexes?: number | null,
 };
 
+/**  A non-fatal problem (the chokidar `error` event): the watcher keeps running. */
+export type WatchError = {
+	requestId: string,
+	rootId: string,
+	code: string,
+	message: string,
+};
+
+export type WatchEventItem = {
+	kind: WatchEventKind,
+	pathUnits: number[],
+	isDirectory: boolean,
+	isFile: boolean,
+	isSymlink: boolean,
+	size: number | null,
+	mtimeMs: number | null,
+};
+
+export type WatchEventKind = "added" | "changed" | "removed" | "addedDir" | "removedDir";
+
+/**  A batch of events of one root, in the order they were decided. */
+export type WatchEvents = {
+	requestId: string,
+	rootId: string,
+	events: WatchEventItem[],
+};
+
+export type WatchPollingArgs = {
+	intervalMs: number,
+};
+
+/**  Once per root, after its initial scan (also for a root that does not exist yet). */
+export type WatchReady = {
+	requestId: string,
+	rootId: string,
+};
+
+export type WatchRootArgs = {
+	/**  Echoed on every event of the root. */
+	rootId: string,
+	pathUnits: number[],
+	/**  The root is level 0; files up to level `depth + 1` are reported. */
+	depth: number,
+	followSymlinks: boolean,
+	/**  `awaitWriteFinish`; `null` delivers events unsettled. */
+	settle: WatchSettleArgs | null,
+};
+
+export type WatchSettleArgs = {
+	stabilityMs: number,
+	pollMs: number,
+};
+
+export type WatchStartArgs = {
+	roots: WatchRootArgs[],
+	/**  How long a removal is held to see whether the path comes back (one `changed`); 0 disables. */
+	atomicMs: number,
+	/**  Polling mode (no `notify`): the root folder is re-read every interval. */
+	polling: WatchPollingArgs | null,
+	/**  Entries whose full path contains one of these (case-sensitive) are never tracked or entered. */
+	ignoreSubstrings?: string[],
+	/**  Lower-case suffixes; a file (or link) must end with one of them. Empty means every file. */
+	fileExtensions?: string[],
+};
+
+export type WatchStartResult = Record<string, never>;
+
 export type WindowsProcessArgs = {
 	imageName: string,
 };
@@ -4373,6 +4440,7 @@ export const COMMAND_NAMES = [
   "vanilla_pack_index_tree_children",
   "vanilla_pack_index_tree_children_all",
   "visuals_units",
+  "watch_start",
   "workshop_staging_cleanup_root",
   "workshop_staging_copy",
   "workshop_staging_create_directory",
@@ -4526,6 +4594,7 @@ export interface Commands {
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
+  watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
   workshopStagingCreateDirectory(args: PathArgs, requestId?: string): Promise<null>;
@@ -4817,6 +4886,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
   visualsUnits: async (args, requestId) =>
     JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
+  watchStart: async (args, requestId) =>
+    JSON.parse(await transport("watch_start", JSON.stringify(args), requestId)) as WatchStartResult,
   workshopStagingCleanupRoot: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as boolean,
   workshopStagingCopy: async (args, requestId) =>
@@ -4855,6 +4926,9 @@ export const EVENT_NAMES = [
   "vanilla_db_cache_build_progress",
   "vanilla_pack_files_cache_progress",
   "vanilla_pack_index_build_progress",
+  "watch_error",
+  "watch_events",
+  "watch_ready",
   "workshop_staging_copy_progress",
 ] as const;
 
@@ -4870,5 +4944,8 @@ export interface BackendEvents {
   vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
   vanilla_pack_files_cache_progress: VanillaPackFilesCacheProgress;
   vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
+  watch_error: WatchError;
+  watch_events: WatchEvents;
+  watch_ready: WatchReady;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
 }

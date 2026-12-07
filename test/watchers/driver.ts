@@ -45,6 +45,14 @@ export type WatchSession = {
 
 export type WatcherDriver = { name: string; start(start: WatchStart): Promise<WatchSession> };
 
+/** What the chokidar driver does that the Rust one does not: the documented differences, used by the suite. */
+export const driverTraits = (name: string) => ({
+  /** A root created two or more levels below an existing folder is followed (chokidar 6 misses it). */
+  followsDeepGap: name === "rust",
+  /** The polling log watcher reports a `change` for a log that already existed (chokidar). */
+  spuriousInitialPollChange: name === "chokidar",
+});
+
 /**
  * Ignore rules, copied from the app so the suite sees what the handlers see.
  * - `isIgnoredInModFolder`: src/ipcMainListeners.ts 3390-3391 (runModScan).
@@ -139,6 +147,116 @@ export const chokidarDriver: WatcherDriver = {
       readyAtMs: () => lastReadyAt,
       close: async () => {
         await Promise.all(watchers.map((watcher) => watcher.close()));
+      },
+    };
+  },
+};
+
+/**
+ * The Rust watcher core (`watch_start`, S11-4a) through the main-process commands. One request per root, because the
+ * traversal filters and polling are per command. The same TS `ignored` callbacks as the app run again on every event,
+ * with stats-like objects built from the event's `isDirectory`/`isFile`, as the app's handlers will (S11-4b).
+ */
+const EXTENSIONS: Record<WatchKind, string[]> = {
+  mods: [".pack"],
+  downloads: [".pack"],
+  content: [".pack", "_legacy.bin"],
+  saves: [".save"],
+  log: [".txt"],
+};
+let requestSequence = 0;
+const toUnits = (text: string) => Array.from(text, (_char, index) => text.charCodeAt(index));
+const fromUnits = (units: number[]) => String.fromCharCode(...units);
+type RustEventItem = {
+  kind: "added" | "changed" | "removed" | "addedDir" | "removedDir";
+  pathUnits: number[];
+  isDirectory: boolean;
+  isFile: boolean;
+};
+
+export const rustDriver: WatcherDriver = {
+  name: "rust",
+  async start({ roots, ignored }) {
+    const { createMainCommands, subscribeBackendEvents } = await import("../../src/backend/main");
+    const commands = createMainCommands();
+    const events: WatchEvent[] = [];
+    const errors: unknown[] = [];
+    const readyCounts = roots.map(() => 0);
+    let lastReadyAt: number | undefined;
+    let open = true;
+    const requests = roots.map((root, rootIndex) => ({
+      root,
+      rootIndex,
+      requestId: `watch-driver-${(requestSequence += 1)}`,
+      ignore: ignoreFor(root, ignored) as (path: string, stats?: fs.Stats) => boolean,
+    }));
+    const byRequest = new Map(requests.map((request) => [request.requestId, request]));
+    const unsubscribe = subscribeBackendEvents((name, payloadJson) => {
+      if (!open || !name.startsWith("watch_")) return;
+      const payload = JSON.parse(payloadJson) as { requestId: string } & Record<string, unknown>;
+      const request = byRequest.get(payload.requestId);
+      if (!request) return;
+      if (name === "watch_ready") {
+        readyCounts[request.rootIndex] += 1;
+        lastReadyAt = performance.now();
+        readyResolvers[request.rootIndex]();
+      } else if (name === "watch_error") {
+        errors.push(payload);
+      } else if (name === "watch_events") {
+        const atMs = performance.now();
+        for (const item of payload.events as RustEventItem[]) {
+          const kind = (
+            { added: "add", changed: "change", removed: "unlink" } as Record<string, WatchEvent["kind"] | undefined>
+          )[item.kind];
+          if (!kind) continue;
+          const path = fromUnits(item.pathUnits);
+          const stats = { isDirectory: () => item.isDirectory, isFile: () => item.isFile } as fs.Stats;
+          if (request.ignore(path, stats)) continue;
+          events.push({ kind, path, atMs, rootIndex: request.rootIndex });
+        }
+      }
+    });
+    const readyResolvers: Array<() => void> = [];
+    const readies = roots.map((_root, index) => new Promise<void>((resolve) => (readyResolvers[index] = resolve)));
+    const tasks = requests.map(({ root, rootIndex, requestId }) => {
+      const filtered = !ignored?.none;
+      return commands
+        .watchStart(
+          {
+            roots: [
+              {
+                rootId: String(rootIndex),
+                pathUnits: toUnits(root.path),
+                depth: root.depth,
+                followSymlinks: root.followSymlinks,
+                settle: root.settle,
+              },
+            ],
+            atomicMs: root.kind === "log" ? 0 : 100,
+            polling: root.kind === "log" ? { intervalMs: 1000 } : null,
+            ignoreSubstrings: filtered && root.kind !== "saves" && root.kind !== "log" ? ["whmm_backups"] : [],
+            fileExtensions: filtered ? EXTENSIONS[root.kind] : [],
+          },
+          requestId,
+        )
+        .catch((error: unknown) => {
+          // A cancelled request ends with CANCELLED; anything else is a failure of the watcher.
+          if (!String((error as Error)?.message ?? error).includes("CANCELLED")) errors.push(error);
+        });
+    });
+    return {
+      events,
+      errors,
+      ready: Promise.all(readies).then(() => undefined),
+      readyCounts,
+      readyAtMs: () => lastReadyAt,
+      close: async () => {
+        if (!open) return;
+        const { getMainBackend } = await import("../../src/backend/main");
+        for (const { requestId } of requests) getMainBackend().cancel(requestId);
+        await Promise.all(tasks);
+        open = false;
+        unsubscribe();
       },
     };
   },

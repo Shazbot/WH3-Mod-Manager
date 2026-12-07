@@ -43,6 +43,7 @@ mod vanilla_cache;
 mod vanilla_loc_store;
 mod vanilla_pack_cache;
 mod vanilla_pack_files_store;
+mod watch;
 
 pub use backend::{Backend, CancelToken, CommandContext};
 pub use error::{

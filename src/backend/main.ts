@@ -62,6 +62,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "customizable_mods_scan",
   "customizable_mods_cache_current",
   "customizable_mods_invalidate",
+  "watch_start",
 ]);
 
 let backend: NativeBackendHandle | undefined;

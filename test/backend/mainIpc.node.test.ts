@@ -59,6 +59,7 @@ const names = new Set([
   "native_patches_prepare",
   "native_patches_launch",
   "native_patches_discard",
+  "watch_start",
   "native_patches_list_flow_templates",
 ]);
 const target = { command: vi.fn(async () => "{}") };
@@ -131,6 +132,11 @@ describe("backendCommand validation", () => {
     for (const name of [...names].filter((candidate) => candidate.startsWith("native_patches_"))) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the watcher command main-only", async () => {
+    expect(await code(handleBackendCommand(target, names, "watch_start", "{}", "id-1"))).toBe("UNKNOWN_COMMAND");
     expect(target.command).not.toHaveBeenCalled();
   });
 

@@ -5,8 +5,12 @@ import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { getNativeBinding } from "../../src/native/loader";
+
 import {
   chokidarDriver,
+  driverTraits,
+  rustDriver,
   type WatcherDriver,
   type WatchEvent,
   type WatchIgnore,
@@ -16,12 +20,24 @@ import {
 
 /**
  * What chokidar 6 does with the options the app uses (audit s11/audit.md section 7, statements a-o), measured with
- * real file operations in temp folders. The suite is driver-agnostic: S11-4 adds the Rust driver to `drivers` and every
- * case must still pass. Only event sequences per path are asserted; timing bounds are loose (settle >= 1.8 s, <= 4 s).
+ * real file operations in temp folders. The suite is driver-agnostic: it runs against chokidar and, with the addon on,
+ * against the Rust watcher core (S11-4a); every case must pass for both, except the documented differences in
+ * `driverTraits`. Only event sequences per path are asserted; timing bounds are loose (settle >= 1.8 s, <= 4 s).
  * Cases run concurrently, each in its own temp folder; nothing outside the folders it created is touched.
  */
 vi.setConfig({ testTimeout: 60_000 });
-const drivers: WatcherDriver[] = [chokidarDriver];
+// The Rust driver talks to the main-process backend, whose module imports Electron (never used here).
+vi.mock("electron", () => ({
+  BrowserWindow: { getAllWindows: () => [] },
+  ipcMain: {
+    removeHandler: () => undefined,
+    handle: () => undefined,
+    removeAllListeners: () => undefined,
+    on: () => undefined,
+  },
+}));
+// With the addon off (WHMM_NATIVE=off or not built) only chokidar runs.
+const drivers: WatcherDriver[] = [chokidarDriver, ...(getNativeBinding() ? [rustDriver] : [])];
 
 const SETTLE = { stabilityMs: 2000, pollMs: 100 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -115,9 +131,9 @@ for (const driver of drivers) {
       expect(sequence(session, pack)).toEqual(["add"]);
     });
 
-    it("(b) a folder two levels below an existing one is ready, but its packs are never reported (chokidar 6 limit)", async () => {
-      // The nearest existing ancestor is watched for its child only; a deeper chain created later is not followed.
-      // Audit section 7 statement (b) holds for a one-level gap only. The Rust driver decides whether to match this.
+    it("(b) a folder two levels below an existing one is ready; chokidar 6 never reports its packs, the Rust watcher does", async () => {
+      // The nearest existing ancestor is watched for its child only by chokidar; a deeper chain created later is not
+      // followed. Audit section 7 statement (b) holds for a one-level gap only. The Rust core follows the chain.
       const base = await tempRoot();
       const missing = path.join(base, "missing", "downloads");
       const session = await start([root(missing, { depth: 1, followSymlinks: true, kind: "downloads" })]);
@@ -125,8 +141,14 @@ for (const driver of drivers) {
       await fs.mkdir(missing, { recursive: true });
       await sleep(1000);
       const pack = await write(path.join(missing, "x.pack"));
-      await sleep(4500);
-      expect(eventsFor(session, pack)).toEqual([]);
+      if (driverTraits(driver.name).followsDeepGap) {
+        await waitFor(() => sequence(session, pack).includes("add"), 10_000);
+        await sleep(500);
+        expect(sequence(session, pack)).toEqual(["add"]);
+      } else {
+        await sleep(4500);
+        expect(eventsFor(session, pack)).toEqual([]);
+      }
     });
 
     // (c)
@@ -463,6 +485,18 @@ for (const driver of drivers) {
       expect(sequence(session, log)[0]).toBe("add");
       expect(sequence(session, log).at(-1)).toBe("unlink");
       expect(eventsFor(session, other)).toEqual([]);
+    });
+
+    it("polling mode does not report a log that already existed (chokidar may give one spurious change)", async () => {
+      const folder = await tempRoot();
+      const log = await write(path.join(folder, "script_log_010126_1300.txt"), "line\n");
+      const session = await start([root(folder, { followSymlinks: true, settle: null, kind: "log" })]);
+      await sleep(3200);
+      const kinds = sequence(session, log);
+      if (driverTraits(driver.name).spuriousInitialPollChange)
+        expect(kinds.every((kind) => kind === "change")).toBe(true);
+      else expect(kinds).toEqual([]);
+      expect(kinds.length).toBeLessThanOrEqual(1);
     });
 
     it("the saves watcher is not settled: .save add, change and unlink arrive quickly, other files never", async () => {
