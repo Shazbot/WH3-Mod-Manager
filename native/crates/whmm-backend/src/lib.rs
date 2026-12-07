@@ -15,6 +15,7 @@ mod file_identity;
 mod flows;
 pub mod game_paths;
 pub mod game_logs;
+mod http_lookup;
 pub mod events;
 pub mod log_bridge;
 mod launch_io;
@@ -57,6 +58,8 @@ pub use registry::{Command, CommandSignature};
 mod index_test_support;
 #[cfg(test)]
 mod index_tests;
+#[cfg(test)]
+mod http_lookup_tests;
 #[cfg(test)]
 mod vanilla_db_store_tests;
 #[cfg(test)]

@@ -1494,6 +1494,30 @@ export type GeneratedPackFile = {
 	bytesBase64: string,
 };
 
+export type GithubAppUpdateCheckArgs = {
+	currentVersion: string,
+	platform: string,
+};
+
+export type GithubAppUpdateCheckResult = {
+	updateExists: boolean,
+	downloadURL?: string | null,
+	releaseNotesURL?: string | null,
+};
+
+export type GithubWh3PatchFile = {
+	regex: string,
+	reason: string,
+};
+
+export type GithubWh3PatchHistoryArgs = Record<string, never>;
+
+export type GithubWh3PatchRecord = {
+	timestamp: string,
+	version?: string | null,
+	files?: GithubWh3PatchFile[] | null,
+};
+
 export type GlobalSearchArgs = {
 	/**  Echoed on every event and in the response, so a stale run can be ignored. */
 	searchId: string,
@@ -2823,7 +2847,25 @@ export type StatIconBytes = {
 	bytesBase64: string,
 };
 
+export type SteamCollectionLookupArgs = {
+	collectionId: string,
+	includeItems: boolean,
+};
+
+export type SteamCollectionLookupResult = {
+	title: string,
+	modIds: string[],
+};
+
 export type SteamInstallPathArgs = Record<string, never>;
+
+export type SteamLegacyPackNameArgs = {
+	workshopId: string,
+};
+
+export type SteamLegacyPackNameResult = {
+	packName: string,
+};
 
 export type SteamPathArgs = {
 	/**  UTF-16 code units preserve Windows paths containing unpaired surrogates. */
@@ -4352,6 +4394,8 @@ export const COMMAND_NAMES = [
   "game_log_count_errors",
   "game_log_read_tail",
   "game_log_tail_start",
+  "github_app_update_check",
+  "github_wh3_patch_history",
   "global_search",
   "launch_encode_overwrite_rows",
   "launch_find_game_processes",
@@ -4414,8 +4458,10 @@ export const COMMAND_NAMES = [
   "skills_query",
   "skills_stage_set",
   "skills_tree",
+  "steam_collection_lookup",
   "steam_install_path",
   "steam_last_updated",
+  "steam_legacy_pack_name",
   "steam_library_folders",
   "steam_manifest_exists",
   "steam_workshop_read_subscriptions",
@@ -4507,6 +4553,8 @@ export interface Commands {
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   gameLogTailStart(args: GameLogTailStartArgs, requestId?: string): Promise<GameLogTailStartResult>;
+  githubAppUpdateCheck(args: GithubAppUpdateCheckArgs, requestId?: string): Promise<GithubAppUpdateCheckResult>;
+  githubWh3PatchHistory(args: GithubWh3PatchHistoryArgs, requestId?: string): Promise<GithubWh3PatchRecord[]>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
@@ -4569,8 +4617,10 @@ export interface Commands {
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
+  steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
   steamInstallPath(args: SteamInstallPathArgs, requestId?: string): Promise<SteamPathResult>;
   steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
+  steamLegacyPackName(args: SteamLegacyPackNameArgs, requestId?: string): Promise<SteamLegacyPackNameResult>;
   steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
   steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
   steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
@@ -4695,6 +4745,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
   gameLogTailStart: async (args, requestId) =>
     JSON.parse(await transport("game_log_tail_start", JSON.stringify(args), requestId)) as GameLogTailStartResult,
+  githubAppUpdateCheck: async (args, requestId) =>
+    JSON.parse(await transport("github_app_update_check", JSON.stringify(args), requestId)) as GithubAppUpdateCheckResult,
+  githubWh3PatchHistory: async (args, requestId) =>
+    JSON.parse(await transport("github_wh3_patch_history", JSON.stringify(args), requestId)) as GithubWh3PatchRecord[],
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
   launchEncodeOverwriteRows: async (args, requestId) =>
@@ -4819,10 +4873,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
   skillsTree: async (args, requestId) =>
     JSON.parse(await transport("skills_tree", JSON.stringify(args), requestId)) as SkillsTree,
+  steamCollectionLookup: async (args, requestId) =>
+    JSON.parse(await transport("steam_collection_lookup", JSON.stringify(args), requestId)) as SteamCollectionLookupResult,
   steamInstallPath: async (args, requestId) =>
     JSON.parse(await transport("steam_install_path", JSON.stringify(args), requestId)) as SteamPathResult,
   steamLastUpdated: async (args, requestId) =>
     JSON.parse(await transport("steam_last_updated", JSON.stringify(args), requestId)) as string,
+  steamLegacyPackName: async (args, requestId) =>
+    JSON.parse(await transport("steam_legacy_pack_name", JSON.stringify(args), requestId)) as SteamLegacyPackNameResult,
   steamLibraryFolders: async (args, requestId) =>
     JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
   steamManifestExists: async (args, requestId) =>

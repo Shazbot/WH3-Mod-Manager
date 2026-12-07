@@ -27,6 +27,10 @@ const names = new Set([
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
   "legacy_workshop_materialize",
+  "steam_collection_lookup",
+  "steam_legacy_pack_name",
+  "github_app_update_check",
+  "github_wh3_patch_history",
   "workshop_staging_inspect",
   "workshop_staging_list",
   "workshop_staging_read_text",
@@ -104,6 +108,18 @@ describe("backendCommand validation", () => {
     expect(await code(handleBackendCommand(target, names, "steam_workshop_read_subscriptions", "{}", undefined))).toBe(
       "UNKNOWN_COMMAND",
     );
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps Steam and GitHub HTTP commands main-only", async () => {
+    for (const name of [
+      "steam_collection_lookup",
+      "steam_legacy_pack_name",
+      "github_app_update_check",
+      "github_wh3_patch_history",
+    ]) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
     expect(target.command).not.toHaveBeenCalled();
   });
 

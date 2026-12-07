@@ -125,7 +125,6 @@ import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
-import * as cheerio from "cheerio";
 import { CONTENT_FOLDER_FILTERS, MOD_FOLDER_FILTERS, watchFiles } from "./utility/watchNative";
 import { createScanRuns, createWatcherOwner, type ScanRun, type WatcherSet } from "./modScanLifecycle";
 import { format } from "date-fns";
@@ -458,6 +457,7 @@ import { Md10K } from "react-icons/md";
 import { join } from "path";
 import { createLatestWinsQueue } from "./utility/latestWinsQueue";
 import { ensureLegacyWorkshopPack, isLegacyWorkshopBin } from "./utility/legacyWorkshopPack";
+import { lookupSteamCollection } from "./utility/steamCollectionLookup";
 
 declare const VIEWER_WEBPACK_ENTRY: string;
 declare const VIEWER_PRELOAD_WEBPACK_ENTRY: string;
@@ -6393,9 +6393,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getSteamCollectionName", async (event, steamCollectionURL: string) => {
     try {
       console.log("getting steamCollectionURL name:", steamCollectionURL);
-      const res = await fetch(steamCollectionURL);
-      const cheerioObj = cheerio.load(await res.text());
-      const collectionTitle = cheerioObj(".collectionHeaderContent").find(".workshopItemTitle").text();
+      const { title: collectionTitle } = await lookupSteamCollection(steamCollectionURL, false);
       console.log("collection title:", collectionTitle);
       return collectionTitle;
     } catch (e) {
@@ -9914,13 +9912,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     ) => {
       try {
         console.log("getting steamCollectionURL:", steamCollectionURL);
-        const res = await fetch(steamCollectionURL);
-        const cheerioObj = cheerio.load(await res.text());
-        const collectionTitle = cheerioObj(".collectionHeaderContent").find(".workshopItemTitle").text();
+        const { title: collectionTitle, modIds } = await lookupSteamCollection(steamCollectionURL, true);
         console.log("collection title:", collectionTitle);
-        const modIds = cheerioObj(".collectionItem")
-          .map((_, elem) => elem.attribs["id"].replace("sharedfile_", ""))
-          .toArray();
         if (!collectionTitle) return;
         mainWindow?.webContents.send("importSteamCollectionResponse", {
           name: collectionTitle,
