@@ -3,14 +3,16 @@ import { EventEmitter } from "events";
 import fs from "fs";
 import path from "path";
 
+import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
+import { toBackendCommandError, type Commands } from "./backend/client";
+import { getNativeBinding } from "./native/loader";
+
 export interface SteamWorkerChild extends EventEmitter {
   kill(signal?: NodeJS.Signals | number): boolean;
 }
 
 const intentionallyTerminatedWorkers = new WeakSet<SteamWorkerChild>();
 const STEAM_WORKER_FAILURE_LOG_WINDOW_MS = 60_000;
-const STEAM_WORKER_EXE_NAME = "whmm-steam.exe";
-const STEAM_API_DLL_NAME = "steam_api64.dll";
 
 type SteamWorkerFailureLogger = Pick<Console, "error" | "warn">;
 
@@ -83,11 +85,22 @@ export const terminateSteamWorker = (child: SteamWorkerChild, signal: NodeJS.Sig
   }
 };
 
-export const resolveSteamWorkerPaths = (mainDirectory = __dirname) => {
-  const steamworksDirectory = path.resolve(mainDirectory, "../steamworks/dist/win64");
+/** The sidecar and the Steam API library beside it, per platform; `undefined` where no sidecar is built. */
+const SIDECAR_FILES: Partial<Record<string, { folder: string; executable: string; dll: string }>> = {
+  "win32-x64": { folder: "win64", executable: "whmm-steam.exe", dll: "steam_api64.dll" },
+  "linux-x64": { folder: "linux64", executable: "whmm-steam", dll: "libsteam_api.so" },
+};
+
+export const resolveSteamWorkerPaths = (
+  mainDirectory = __dirname,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+) => {
+  const files = SIDECAR_FILES[`${platform}-${arch}`] ?? SIDECAR_FILES["win32-x64"]!;
+  const steamworksDirectory = path.resolve(mainDirectory, "../steamworks/dist", files.folder);
   return {
-    executable: path.join(steamworksDirectory, STEAM_WORKER_EXE_NAME),
-    dll: path.join(steamworksDirectory, STEAM_API_DLL_NAME),
+    executable: path.join(steamworksDirectory, files.executable),
+    dll: path.join(steamworksDirectory, files.dll),
   };
 };
 
@@ -97,7 +110,11 @@ export const shouldUseSteamSidecar = (
   arch: string,
   executableExists: boolean,
   dllExists: boolean,
-) => env.WHMM_STEAM_WORKER !== "node" && platform === "win32" && arch === "x64" && executableExists && dllExists;
+) =>
+  env.WHMM_STEAM_WORKER !== "node" &&
+  SIDECAR_FILES[`${platform}-${arch}`] !== undefined &&
+  executableExists &&
+  dllExists;
 
 const reportProtocolFailure = (
   reporter: ReturnType<typeof createSteamWorkerFailureReporter>,
@@ -164,6 +181,95 @@ export const adaptSteamSidecarChild = (
   return childLike;
 };
 
+/** What the backend-run sidecar needs; tests replace `steamWorkerNative.commands`. */
+export type SteamWorkerNativeCommands = {
+  steamWorkerRun: Commands["steamWorkerRun"];
+  subscribe: typeof subscribeBackendEvents;
+  cancel: (requestId: string) => void;
+};
+
+export const steamWorkerNative: { commands: () => SteamWorkerNativeCommands | undefined } = {
+  commands: () => {
+    if (!getNativeBinding()) return undefined;
+    return {
+      steamWorkerRun: createMainCommands().steamWorkerRun,
+      subscribe: subscribeBackendEvents,
+      cancel: (requestId) => getMainBackend().cancel(requestId),
+    };
+  },
+};
+
+let nativeRunSequence = 0;
+
+/** The backend's rejection as an Error with its `code`; a spawn failure keeps Node's errno `code` (`ENOENT`). */
+const nativeWorkerError = (error: unknown): Error & { code?: string } => {
+  const failure = toBackendCommandError(error);
+  const result = new Error(failure.message) as Error & { code?: string };
+  result.code =
+    failure.code === "SPAWN_FAILED" ? (/\b(E[A-Z]+)$/.exec(failure.message)?.[1] ?? failure.code) : failure.code;
+  return result;
+};
+
+/**
+ * Runs the sidecar through the backend's `steam_worker_run` (S13) and exposes it as the child callers know:
+ * `message` per envelope, `exit(code, signal)` after the last message, `error` when it cannot start (followed by
+ * `exit(null, null)`, as a failed spawn closed before). `kill` cancels the request; Rust kills the child and the
+ * exit reports the requested signal.
+ */
+export const createNativeSteamWorkerChild = (
+  executable: string,
+  args: string[],
+  commands: SteamWorkerNativeCommands,
+  reporter = reportSteamWorkerFailure,
+): SteamWorkerChild => {
+  const adapter = new EventEmitter();
+  const requestId = `steam-worker-${(nativeRunSequence += 1)}`;
+  let finished = false;
+  let killSignal: NodeJS.Signals | undefined;
+
+  const unsubscribe = commands.subscribe((name, payloadJson) => {
+    if (name !== "steam_worker_message" && name !== "steam_worker_protocol_error") return;
+    const payload = JSON.parse(payloadJson) as { requestId: string; msgJson?: string; line?: string; error?: string };
+    if (payload.requestId !== requestId) return;
+    if (name === "steam_worker_message") {
+      adapter.emit("message", JSON.parse(payload.msgJson ?? "null"));
+    } else {
+      reportProtocolFailure(reporter, executable, payload.line ?? "", payload.error);
+    }
+  });
+
+  const finish = (emit: () => void) => {
+    finished = true;
+    unsubscribe();
+    emit();
+  };
+
+  const units = Array.from({ length: executable.length }, (_, index) => executable.charCodeAt(index));
+  commands.steamWorkerRun({ executableUnits: units, args }, requestId).then(
+    (exit) => finish(() => adapter.emit("exit", exit.code, exit.signal)),
+    (error: unknown) => {
+      const failure = nativeWorkerError(error);
+      if (failure.code === "CANCELLED") {
+        finish(() => adapter.emit("exit", null, killSignal ?? "SIGTERM"));
+        return;
+      }
+      finish(() => {
+        adapter.emit("error", failure);
+        adapter.emit("exit", null, null);
+      });
+    },
+  );
+
+  const childLike = adapter as SteamWorkerChild;
+  childLike.kill = (signal?: NodeJS.Signals | number) => {
+    if (finished) return false;
+    killSignal = typeof signal === "string" ? signal : "SIGTERM";
+    commands.cancel(requestId);
+    return true;
+  };
+  return childLike;
+};
+
 const trackSteamWorkerFailure = (child: SteamWorkerChild, modulePath: string) => {
   let reportedStartError = false;
   child.once("error", (error) => {
@@ -183,7 +289,11 @@ const trackSteamWorkerFailure = (child: SteamWorkerChild, modulePath: string) =>
   return child;
 };
 
-/** Forks or spawns a Steam worker without changing the existing child message/exit API. */
+/**
+ * Starts a Steam worker without changing the existing child message/exit API: the sidecar through the backend when
+ * the addon is loaded, the sidecar through `spawn` when it is not, and `sub.js` where there is no sidecar or
+ * `WHMM_STEAM_WORKER=node`.
+ */
 export const forkSteamWorker = (modulePath: string, args: string[], options: ForkOptions = {}): SteamWorkerChild => {
   const paths = resolveSteamWorkerPaths();
   const useSidecar = shouldUseSteamSidecar(
@@ -196,9 +306,23 @@ export const forkSteamWorker = (modulePath: string, args: string[], options: For
 
   if (!useSidecar) return trackSteamWorkerFailure(fork(modulePath, args, options), modulePath);
 
+  const native = steamWorkerNative.commands();
+  if (native) {
+    return trackSteamWorkerFailure(createNativeSteamWorkerChild(paths.executable, args, native), paths.executable);
+  }
+
+  const env =
+    process.platform === "linux"
+      ? {
+          ...(options.env ?? process.env),
+          LD_LIBRARY_PATH: [path.dirname(paths.executable), (options.env ?? process.env).LD_LIBRARY_PATH]
+            .filter(Boolean)
+            .join(":"),
+        }
+      : options.env;
   const child = spawn(paths.executable, args, {
     cwd: options.cwd,
-    env: options.env,
+    env,
     windowsHide: true,
     stdio: ["ignore", "pipe", "inherit"],
   });
