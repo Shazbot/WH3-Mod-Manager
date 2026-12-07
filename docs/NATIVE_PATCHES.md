@@ -264,6 +264,13 @@ patch parameters do not expose live in-game controls.
 
 ### Helper protocol in Rust (S8-2)
 
+For addon-on launches, Electron supplies the packaged and development helper
+paths. Rust checks the packaged candidate first, then uses the development path
+when the packaged candidate is absent. Prepare and launch results and skip
+events carry the existing player-facing notice text separately from diagnostics.
+Electron displays the notices. The addon-off path resolves the resource and
+formats the messages in TypeScript.
+
 `whmm-native-patches/src/helper/` ports `src/nativePatches/launch.ts`: the run folder
 and `plan.json` (`files.rs`), the helper copy in app data and the launcher argv
 (`invocation.rs`), the status, signal and decision files (`status.rs`), the helper

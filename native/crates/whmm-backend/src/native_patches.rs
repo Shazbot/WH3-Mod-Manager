@@ -12,6 +12,7 @@ use whmm_native_patches::flow_merge::{EnabledPack, RuntimeContribution};
 use whmm_native_patches::hashing::{base64_decode_lenient, sha256_hex};
 use whmm_native_patches::index::{index_native_patch_pack, path_identity, NativePatchPack};
 use whmm_native_patches::helper::LaunchOutcome;
+use whmm_native_patches::messages::{native_patch_user_message, Outcome};
 use whmm_native_patches::plan::{build_native_patch_launch_plan, manifest_json_string, NativePatchLaunchPlan, PlanContext, PlanInput};
 
 use crate::backend::CommandContext;
@@ -468,6 +469,9 @@ pub struct NativePatchesPrepareResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub error: Option<InspectError>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub user_message: Option<String>,
 }
 
 /// One skipped-package notice, as `native_patches_skipped` carries it.
@@ -487,6 +491,10 @@ pub struct NativePatchesSkipped {
     pub source_mod_name: Option<String>,
     pub policy: String,
     pub message: String,
+    pub log_message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub user_message: Option<String>,
 }
 
 impl crate::events::BackendEvent for NativePatchesSkipped {
@@ -507,14 +515,34 @@ impl crate::events::BackendEvent for NativePatchesAttempt {
 }
 
 fn skipped_event(request_id: Option<&str>, notice: SkippedNotice) -> NativePatchesSkipped {
+    let identity = notice.identity;
+    let source = identity.source_mod_name.as_deref().filter(|name| !name.is_empty())
+        .or_else(|| identity.source_pack_path.as_deref().filter(|path| !path.is_empty()))
+        .unwrap_or("unknown mod");
+    let log_message = format!(
+        "Native patch '{}' from '{}' was skipped: {}", identity.package_id, source, notice.message
+    );
+    let user_message = (notice.policy == "warn").then(|| {
+        native_patch_user_message(std::slice::from_ref(&identity), Outcome::Skipped)
+    });
     NativePatchesSkipped {
         request_id: request_id.map(str::to_owned),
-        package_id: notice.identity.package_id,
-        package_name: notice.identity.package_name,
-        source_pack_path: notice.identity.source_pack_path,
-        source_mod_name: notice.identity.source_mod_name,
+        package_id: identity.package_id,
+        package_name: identity.package_name,
+        source_pack_path: identity.source_pack_path,
+        source_mod_name: identity.source_mod_name,
         policy: notice.policy,
         message: notice.message,
+        log_message,
+        user_message,
+    }
+}
+
+fn prepare_failure_user_message(error: &PlanError) -> String {
+    match error {
+        PlanError::Pack(message) => format!("The game wasn't started because a pack couldn't be read. {message}"),
+        PlanError::Package(error) => native_patch_user_message(&error.packages, Outcome::Stopped),
+        PlanError::Plain(_) => native_patch_user_message(&[], Outcome::Stopped),
     }
 }
 
@@ -538,7 +566,7 @@ pub async fn native_patches_prepare(ctx: CommandContext, args: NativePatchesPrep
         })
         .await?;
     Ok(match result {
-        Ok(None) => NativePatchesPrepareResult { plan_handle: None, packages: Vec::new(), error: None },
+        Ok(None) => NativePatchesPrepareResult { plan_handle: None, packages: Vec::new(), error: None, user_message: None },
         Ok(Some(plan)) => {
             let packages = plan.packages.iter().map(|package| {
                 let identity = package.manifest.get("package");
@@ -550,9 +578,14 @@ pub async fn native_patches_prepare(ctx: CommandContext, args: NativePatchesPrep
                 }
             }).collect();
             let handle = crate::native_patch_handles::store_plan(Arc::new(plan));
-            NativePatchesPrepareResult { plan_handle: Some(handle), packages, error: None }
+            NativePatchesPrepareResult { plan_handle: Some(handle), packages, error: None, user_message: None }
         }
-        Err(error) => NativePatchesPrepareResult { plan_handle: None, packages: Vec::new(), error: Some(error_view(error)) },
+        Err(error) => NativePatchesPrepareResult {
+            plan_handle: None,
+            packages: Vec::new(),
+            user_message: Some(prepare_failure_user_message(&error)),
+            error: Some(error_view(error)),
+        },
     })
 }
 
@@ -567,8 +600,11 @@ pub struct NativePatchesLaunchArgs {
     pub steam_id: String,
     pub game_arguments: Vec<String>,
     pub game_working_directory: String,
-    /// The bundled `WH3NativePatchHelper.exe`.
+    /// The packaged helper, or the explicit path when no development candidate is supplied.
     pub helper_resource_path: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub helper_development_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -583,6 +619,9 @@ pub struct NativePatchesLaunchResult {
     #[specta(optional)]
     pub cancellation_acknowledged: Option<bool>,
     pub packages: Vec<InspectIdentity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub user_message: Option<String>,
 }
 
 /// `launchNativePatchPlan`: starts the helper for the prepared plan, retrying with smaller package sets. Runs on its own
@@ -609,12 +648,16 @@ pub async fn native_patches_launch(ctx: CommandContext, args: NativePatchesLaunc
 
 fn launch_result_view(outcome: LaunchOutcome) -> NativePatchesLaunchResult {
     match outcome {
-        LaunchOutcome::Started => NativePatchesLaunchResult { kind: "started".into(), message: None, cancellation_acknowledged: None, packages: Vec::new() },
-        LaunchOutcome::Unpatched => NativePatchesLaunchResult { kind: "unpatched".into(), message: None, cancellation_acknowledged: None, packages: Vec::new() },
+        LaunchOutcome::Started => NativePatchesLaunchResult { kind: "started".into(), message: None, cancellation_acknowledged: None, packages: Vec::new(), user_message: None },
+        LaunchOutcome::Unpatched => NativePatchesLaunchResult { kind: "unpatched".into(), message: None, cancellation_acknowledged: None, packages: Vec::new(), user_message: None },
         LaunchOutcome::Failed { message, cancellation_acknowledged, packages } => NativePatchesLaunchResult {
             kind: "failed".into(),
             message: Some(message),
             cancellation_acknowledged: Some(cancellation_acknowledged),
+            user_message: Some(native_patch_user_message(
+                &packages,
+                if cancellation_acknowledged { Outcome::Stopped } else { Outcome::Unknown },
+            )),
             packages: packages.iter().map(identity_view).collect(),
         },
     }
@@ -630,7 +673,11 @@ pub(crate) fn launch_with_host(ctx: &CommandContext, host: &dyn whmm_native_patc
     let game_arguments: Vec<Vec<u16>> = args.game_arguments.iter().map(|item| item.encode_utf16().collect()).collect();
     let platform = Platform::parse(&args.platform);
     let app_data = std::path::PathBuf::from(&args.app_data_path);
-    let helper = std::path::PathBuf::from(&args.helper_resource_path);
+    let packaged = std::path::Path::new(&args.helper_resource_path);
+    let helper = match args.helper_development_path.as_deref() {
+        Some(development) if !packaged.exists() => std::path::Path::new(development),
+        _ => packaged,
+    };
     let input = LaunchPlanInput {
         plan,
         app_data_path: &app_data,
@@ -638,7 +685,7 @@ pub(crate) fn launch_with_host(ctx: &CommandContext, host: &dyn whmm_native_patc
         steam_id: &args.steam_id,
         game_arguments: &game_arguments,
         game_working_directory: &args.game_working_directory,
-        helper_resource_path: &helper,
+        helper_resource_path: helper,
         timings: Timings::default(),
     };
     let outcome = launch_plan(

@@ -260,6 +260,8 @@ Object.assign(INDIRECT_FUNCTIONS, {
     "covered through the linux platform plan.json and invocation fixtures (win32-host form: Z: + the resolved Windows path)",
   nativePatchHelperResourcePath:
     "reads process.resourcesPath (Electron) and the repo tools folder; the resource path is injected by every fixture, the packaged lookup is S8-3",
+  nativePatchHelperResourceCandidates:
+    "returns the Electron resource path and the repo tools path unchanged; the Rust launch selects between them (native_patches.rs tests, nativePatchesNative packaged precedence and development fallback)",
 });
 
 // ---- step 3 (templates IPC) ------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,6 +9,8 @@ import { buildPackFolder } from "./helpers/nativePatchParity/build";
 import { e, mf, ok, pk } from "./helpers/nativePatchParity/generators/plannerKit";
 import { encode, FAKE_TARGET, template } from "./helpers/nativePatchParity/manifests";
 import { getNativeBinding } from "../src/native/loader";
+import { nativePatchUserMessage } from "../src/nativePatches/messages";
+import type { InspectIdentity, NativePatchesSkipped } from "../src/backend/bindings";
 import {
   discardNativePatchHandle,
   launchNativePatches,
@@ -16,6 +18,13 @@ import {
   prepareNativePatches,
   requireNativePatchesCommands,
 } from "../src/utility/nativePatchesNative";
+
+const noticeIdentity = (identity: InspectIdentity) => ({
+  packageId: identity.packageId,
+  packageName: identity.packageName ?? undefined,
+  sourcePackPath: identity.sourcePackPath ?? undefined,
+  sourceModName: identity.sourceModName ?? undefined,
+});
 
 describe("nativePatchesNative adapter", () => {
   it("uses the replaced commands and never falls back", async () => {
@@ -87,6 +96,7 @@ describe("nativePatchesNative adapter", () => {
       ).resolves.toMatchObject({
         planHandle: null,
         error: { kind: "pack", message: `Final WH3 pack is missing: ${missingPack}` },
+        userMessage: `The game wasn't started because a pack couldn't be read. Final WH3 pack is missing: ${missingPack}`,
       });
       for (const policy of ["abort", "warn"]) {
         const { built } = await buildPackFolder(
@@ -101,6 +111,10 @@ describe("nativePatchesNative adapter", () => {
         const planHandle = prepared.planHandle!;
         expect(planHandle).toEqual(expect.any(String));
         handles.add(planHandle);
+        const packaged = path.join(root, `packaged-${policy}`);
+        const development = path.join(root, `missing-development-${policy}.exe`);
+        // A directory is enough to test packaged precedence. Neither candidate can be started.
+        if (policy === "warn") mkdirSync(packaged);
         const launch = {
           planHandle,
           appDataPath: root,
@@ -108,13 +122,27 @@ describe("nativePatchesNative adapter", () => {
           steamId: "0",
           gameArguments: [],
           gameWorkingDirectory: root,
-          helperResourcePath: path.join(root, "missing-helper.exe"),
+          helperResourcePath: packaged,
+          helperDevelopmentPath: development,
         };
-        const notices: string[] = [];
-        const result = await launchNativePatches(launch, { onSkipped: ({ packageId }) => notices.push(packageId) });
+        const notices: NativePatchesSkipped[] = [];
+        const result = await launchNativePatches(launch, { onSkipped: (notice) => notices.push(notice) });
         expect(result.kind).toBe(policy === "abort" ? "failed" : "unpatched");
-        if (policy === "abort") expect(result.cancellationAcknowledged).toBe(true);
-        expect(notices).toEqual(policy === "abort" ? [] : ["parity.warn"]);
+        if (policy === "abort") {
+          expect(result.cancellationAcknowledged).toBe(true);
+          expect(result.message).toContain(development);
+          expect(result.userMessage).toBe(nativePatchUserMessage(result.packages.map(noticeIdentity), "stopped"));
+          expect(notices).toEqual([]);
+        } else {
+          expect(notices).toHaveLength(1);
+          const notice = notices[0];
+          expect(notice.packageId).toBe("parity.warn");
+          expect(notice.message).toContain(packaged);
+          expect(notice.logMessage).toBe(
+            `Native patch '${notice.packageId}' from '${notice.sourceModName || notice.sourcePackPath || "unknown mod"}' was skipped: ${notice.message}`,
+          );
+          expect(notice.userMessage).toBe(nativePatchUserMessage([noticeIdentity(notice)], "skipped"));
+        }
         await expect(launchNativePatches(launch)).rejects.toThrow("Unknown or already used native patch plan handle");
         const discarded = (await prepareNativePatches(request)).planHandle!;
         handles.add(discarded);

@@ -366,7 +366,7 @@ import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchP
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
 import { parseNativePatchFlowTemplate } from "./nativePatches/flowTemplate";
 import { createFlowExecutionContext } from "./flowExecutionSupport";
-import { launchNativePatchPlan, nativePatchHelperResourcePath } from "./nativePatches/launch";
+import { launchNativePatchPlan, nativePatchHelperResourceCandidates } from "./nativePatches/launch";
 import {
   discardNativePatchHandle,
   launchNativePatches,
@@ -10678,6 +10678,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       let nativePatchContributionsHandle: string | undefined;
       let nativePatchPlanHandle: string | undefined;
       let isPreparingNativePatches = false;
+      let nativePatchPreparationUserMessage: string | undefined;
       let nativeHelperMayBeRunning = false;
       const cleanStagingAfterFailedLaunch = async () => {
         if (nativeHelperMayBeRunning || !workshopStagingResult || !stagedGamePath) return;
@@ -11535,8 +11536,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             });
             const events = {
               onSkipped: (notice: NativePatchesSkipped) => {
-                if (notice.policy === "warn" || notice.policy === "silent") {
-                  reportNativePatchSkip({ ...patchIdentity(notice), policy: notice.policy, message: notice.message });
+                if (notice.userMessage) {
+                  reportGameLaunchError(notice.logMessage, undefined, notice.userMessage);
+                } else {
+                  console.log(notice.logMessage);
                 }
               },
               onAttempt: ({ command, args }: NativePatchesAttempt) => {
@@ -11563,15 +11566,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             );
             nativePatchContributionsHandle = undefined;
             if (prepared.error?.kind === "pack") {
-              reportGameLaunchError(
-                prepared.error.message,
-                undefined,
-                `The game wasn't started because a pack couldn't be read. ${prepared.error.message}`,
-              );
+              reportGameLaunchError(prepared.error.message, undefined, prepared.userMessage ?? undefined);
               await cleanStagingAfterFailedLaunch();
               return;
             }
             if (prepared.error) {
+              nativePatchPreparationUserMessage = prepared.userMessage ?? undefined;
               throw new NativePatchPackageError(
                 prepared.error.message,
                 prepared.error.packageIds,
@@ -11593,7 +11593,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 steamId: gameToSteamId.wh3,
                 gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
                 gameWorkingDirectory: gamePath,
-                helperResourcePath: nativePatchHelperResourcePath(),
+                ...nativePatchHelperResourceCandidates(),
               };
               nativeHelperMayBeRunning = true;
               nativeLaunchResult = await launchNativePatches(args, events);
@@ -11614,10 +11614,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               launchFailureMessage = acknowledged
                 ? message
                 : `${message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
-              launchFailureUserMessage = nativePatchUserMessage(
-                nativeLaunchResult.packages.map(patchIdentity),
-                acknowledged ? "stopped" : "unknown",
-              );
+              launchFailureUserMessage = nativeLaunchResult.userMessage ?? undefined;
             }
           } else {
             const indexedPacks = new Map<string, NativePatchPack>();
@@ -11816,7 +11813,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               e,
               e instanceof Error && e.message.startsWith("Native Patch flow failed:")
                 ? e.message
-                : nativePatchUserMessage(e instanceof NativePatchPackageError ? e.packages : [], "stopped"),
+                : (nativePatchPreparationUserMessage ??
+                    nativePatchUserMessage(e instanceof NativePatchPackageError ? e.packages : [], "stopped")),
             );
           } else console.log(e);
         }

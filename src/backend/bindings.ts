@@ -1835,8 +1835,9 @@ export type NativePatchesLaunchArgs = {
 	steamId: string,
 	gameArguments: string[],
 	gameWorkingDirectory: string,
-	/**  The bundled `WH3NativePatchHelper.exe`. */
+	/**  The packaged helper, or the explicit path when no development candidate is supplied. */
 	helperResourcePath: string,
+	helperDevelopmentPath?: string | null,
 };
 
 export type NativePatchesLaunchResult = {
@@ -1845,6 +1846,7 @@ export type NativePatchesLaunchResult = {
 	message?: string | null,
 	cancellationAcknowledged?: boolean | null,
 	packages: InspectIdentity[],
+	userMessage?: string | null,
 };
 
 export type NativePatchesPrepareArgs = {
@@ -1866,6 +1868,7 @@ export type NativePatchesPrepareResult = {
 	planHandle: string | null,
 	packages: PreparedPackageInfo[],
 	error?: InspectError | null,
+	userMessage?: string | null,
 };
 
 export type NativePatchesProtocolRunArgs = {
@@ -1917,6 +1920,8 @@ export type NativePatchesSkipped = {
 	sourceModName?: string | null,
 	policy: string,
 	message: string,
+	logMessage: string,
+	userMessage?: string | null,
 };
 
 export type NativeStatus = {

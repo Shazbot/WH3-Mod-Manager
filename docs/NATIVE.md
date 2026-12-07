@@ -1309,7 +1309,7 @@ With the addon loaded every flow, manual or launch, runs on the Rust flow engine
 
 ## S8: native patch planning and launch
 
-With the addon loaded, WH3 startup uses the planner and helper protocol in `whmm-native-patches`. The main process supplies the final pack order and game paths, displays notices, chooses when to launch normally, and manages staging cleanup and the launch outcome. The backend keeps contributions and plans behind one-use handles. Template listing also runs in Rust. `WHMM_NATIVE=off` uses the TypeScript planner, protocol and template reader.
+With the addon loaded, WH3 startup uses the planner and helper protocol in `whmm-native-patches`. The main process supplies the final pack order, game paths, and helper resource candidates. Rust selects the packaged helper when it exists and otherwise uses the development candidate. It returns player notices separately from diagnostics. Electron displays those notices, chooses when to launch normally, and owns the launch outcome and staging lifecycle. The backend keeps contributions and plans behind one-use handles. Template listing also runs in Rust. `WHMM_NATIVE=off` uses the TypeScript planner, protocol and template reader.
 
 - **D-NP-INDEX-ERROR** reports a pack-read failure directly in the launch UI.
 - **D-NP-SOURCE-PATH** assigns terminal contributions the path and priority of the final staged or substituted pack.
@@ -1333,7 +1333,7 @@ Windows verification covered 97 focused addon-on tests, 41 addon-off tests, the 
 
 ## Pre-Tauri follow-ups after S10
 
-- Move the remaining `startGame` work, including launch notices and helper resource resolution. Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
+- Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
 - Port remaining mod file actions and watcher orchestration, including synchronous path and removal helpers, staging free-space checks, and Node-only `writeCopyPack` inputs. Preserve the platform launch behavior for Windows and Linux when moving the shell plumbing.
 - Port Steam collection and legacy-name HTTP lookups, GitHub update checks, and remaining Steam worker orchestration. The live Steam smoke test and real game launch remain open.
 - Move remaining Visuals orchestration, the Workshop optimizer and WH3AssetHost runner, and remaining compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.

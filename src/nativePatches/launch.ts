@@ -50,10 +50,14 @@ export type NativePatchLaunchResult =
       retryable?: boolean;
     };
 
+export const nativePatchHelperResourceCandidates = () => ({
+  helperResourcePath: nodePath.join(process.resourcesPath, "WH3NativePatchHelper.exe"),
+  helperDevelopmentPath: nodePath.resolve(__dirname, "../../tools/nativePatchHelper/WH3NativePatchHelper.exe"),
+});
+
 export const nativePatchHelperResourcePath = () => {
-  const packaged = nodePath.join(process.resourcesPath, "WH3NativePatchHelper.exe");
-  if (fs.existsSync(packaged)) return packaged;
-  return nodePath.resolve(__dirname, "../../tools/nativePatchHelper/WH3NativePatchHelper.exe");
+  const { helperResourcePath, helperDevelopmentPath } = nativePatchHelperResourceCandidates();
+  return fs.existsSync(helperResourcePath) ? helperResourcePath : helperDevelopmentPath;
 };
 
 const ensureHelperInAppData = (appDataPath: string, sourcePath: string): string => {
