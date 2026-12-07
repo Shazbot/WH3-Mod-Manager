@@ -39,6 +39,22 @@ export const workshopStagingNative: {
   },
 };
 
+/** Free-space seam (S11-3); tests replace it to prove Rust ran. */
+export const freeBytesNative: { commands: () => Pick<Commands, "modFilesFreeBytes"> | undefined } = {
+  commands: () => (getNativeBinding() ? createMainCommands() : undefined),
+};
+
+/** Bytes the caller can still use on the volume of `path` (what `fs.statfs` `bavail * bsize` reports); undefined without the addon. */
+export const getNativeFreeBytes = async (path: string): Promise<number | undefined> => {
+  const commands = freeBytesNative.commands();
+  if (!commands) return undefined;
+  const result = await commands.modFilesFreeBytes({ pathUnits: toUtf16Units(nodePath.resolve(path)) });
+  if (result.status === "error") {
+    throw nativeError(`${result.code ? `${result.code}: ` : ""}${result.message}, statfs '${path}'`, result.code);
+  }
+  return result.bytes ?? 0;
+};
+
 export type WorkshopStagingMetadata = Awaited<ReturnType<Commands["workshopStagingInspect"]>>;
 export type WorkshopStagingFolderInfo = Awaited<ReturnType<Commands["workshopStagingFolderInfo"]>>;
 export type WorkshopStagingPlaceResult = Awaited<ReturnType<Commands["workshopStagingPlaceCached"]>>;

@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../src/native/loader";
 import {
   findListedPack,
   findListedWorkshopMod,
@@ -439,6 +440,28 @@ describe("the data link (removeDataLinkPointingAt)", () => {
     guard(link);
     expect(removeDataLinkPointingAt(sandbox.data(), deleted.toUpperCase())).toEqual({ ok: true });
     expect(exists(link)).toBe(false);
+  });
+
+  it("runs the synchronous native export when the addon is loaded, Node otherwise", async (context) => {
+    const binding = getNativeBinding();
+    const spy = binding ? vi.spyOn(binding, "removeDataLinkPointingAt") : undefined;
+    const deleted = write(path.join(sandbox.content(), "123", "a.pack"));
+    const link = path.join(sandbox.data(), "a.pack");
+    if (!symlinkOrSkip(deleted, link, context)) return;
+    guard(link);
+    const outcome = removeDataLinkPointingAt(sandbox.data(), deleted);
+    expect(outcome).toEqual({ ok: true });
+    expect(outcome).not.toBeInstanceOf(Promise);
+    expect(exists(link)).toBe(false);
+    if (spy) {
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockRestore();
+    }
+    // a name with no link is a refusal in both modes
+    expect(removeDataLinkPointingAt(sandbox.data(), deleted)).toEqual({
+      ok: false,
+      reason: "no link of that name in data",
+    });
   });
 
   it("keeps a link that points elsewhere, and real files", async (context) => {

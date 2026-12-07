@@ -313,10 +313,11 @@ interface DriveOptions {
 const savesOf = async (): Promise<string[]> => {
   const { getSavesFolderPath } = await import("../../src/gameSaves");
   try {
+    const savesFolder = await getSavesFolderPath();
     return fs
-      .readdirSync(getSavesFolderPath(), { withFileTypes: true })
+      .readdirSync(savesFolder, { withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.save$/i.test(entry.name))
-      .map((entry) => ({ name: entry.name, size: fs.statSync(path.join(getSavesFolderPath(), entry.name)).size }))
+      .map((entry) => ({ name: entry.name, size: fs.statSync(path.join(savesFolder, entry.name)).size }))
       .sort((a, b) => a.size - b.size || byCodeUnit(a.name, b.name))
       .map((entry) => entry.name);
   } catch {

@@ -37,6 +37,7 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "mod_files_stat_kinds",
   "mod_files_replace",
   "mod_files_remove_file",
+  "mod_files_free_bytes",
   "flows_execute_graph",
   "flows_covered_node_types",
   "flows_onnx_probe",

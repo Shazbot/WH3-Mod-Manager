@@ -16,6 +16,7 @@ import {
   createWorkshopStagingDirectory,
   createWorkshopStagingSymlink,
   getWorkshopStagingFolderInfo as getNativeWorkshopStagingFolderInfo,
+  getNativeFreeBytes,
   getWorkshopStagingReclaimableSize,
   inspectWorkshopStagingPath,
   listWorkshopStagingEntries,
@@ -369,6 +370,8 @@ export interface BuildWorkshopStagingWorkingDirectoryLinesOptions {
 }
 
 const defaultGetFreeBytes: GetFreeBytes = async (path) => {
+  const native = await getNativeFreeBytes(path);
+  if (native !== undefined) return native;
   const stats = await fs.promises.statfs(path);
   const blockSize = Number(stats.bsize || 1);
   return Number(stats.bavail) * blockSize;

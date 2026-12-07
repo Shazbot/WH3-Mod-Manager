@@ -1703,6 +1703,13 @@ export type ModFileCreateDirectoryArgs = {
 	pathUnits: number[],
 };
 
+export type ModFileFreeBytesArgs = {
+	pathUnits: number[],
+};
+
+/**  Bytes the caller can still write on the volume of the path. */
+export type ModFileFreeBytesResult = { status: "ok"; bytes: number | null } | { status: "error"; code: string | null; message: string };
+
 export type ModFileHardLinkArgs = {
 	sourceUnits: number[],
 	linkUnits: number[],
@@ -4279,6 +4286,7 @@ export const COMMAND_NAMES = [
   "mod_files_copy",
   "mod_files_copy_many",
   "mod_files_create_directory",
+  "mod_files_free_bytes",
   "mod_files_hard_link",
   "mod_files_remove_data_entry",
   "mod_files_remove_file",
@@ -4431,6 +4439,7 @@ export interface Commands {
   modFilesCopy(args: ModFileCopyItem, requestId?: string): Promise<ModFileActionResult>;
   modFilesCopyMany(args: ModFileCopyManyArgs, requestId?: string): Promise<ModFileCopyManyResult>;
   modFilesCreateDirectory(args: ModFileCreateDirectoryArgs, requestId?: string): Promise<ModFileActionResult>;
+  modFilesFreeBytes(args: ModFileFreeBytesArgs, requestId?: string): Promise<ModFileFreeBytesResult>;
   modFilesHardLink(args: ModFileHardLinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveFile(args: ModFileRemoveFileArgs, requestId?: string): Promise<ModFileActionResult>;
@@ -4634,6 +4643,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_copy_many", JSON.stringify(args), requestId)) as ModFileCopyManyResult,
   modFilesCreateDirectory: async (args, requestId) =>
     JSON.parse(await transport("mod_files_create_directory", JSON.stringify(args), requestId)) as ModFileActionResult,
+  modFilesFreeBytes: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_free_bytes", JSON.stringify(args), requestId)) as ModFileFreeBytesResult,
   modFilesHardLink: async (args, requestId) =>
     JSON.parse(await transport("mod_files_hard_link", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesRemoveDataEntry: async (args, requestId) =>

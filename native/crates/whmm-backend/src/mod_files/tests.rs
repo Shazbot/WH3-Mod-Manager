@@ -596,3 +596,120 @@ mod windows_links {
         assert!(!exists(&helper));
     }
 }
+
+// ---- the synchronous data link removal (S11-3) ----
+
+fn link_outcome(data: &Path, deleted: &Path) -> DataLinkOutcome {
+    remove_data_link_pointing_at(&pu(data), &pu(deleted))
+}
+
+#[test]
+fn data_link_missing_name_and_plain_file_are_refused() {
+    let sb = Sandbox::new("dl-plain");
+    let pack = sb.write("ws/content/1142710/123/a.pack", "x");
+    let data = sb.p("game/data");
+    assert_eq!(link_outcome(&data, &pack), DataLinkOutcome::Refused("no link of that name in data"));
+    let plain = sb.write("game/data/a.pack", "keep");
+    assert_eq!(link_outcome(&data, &pack), DataLinkOutcome::Refused("no link of that name in data"));
+    assert_eq!(fs::read_to_string(plain).unwrap(), "keep");
+}
+
+#[test]
+fn data_link_relative_data_folder_fails_without_touching_anything() {
+    let sb = Sandbox::new("dl-rel");
+    let pack = sb.write("ws/a.pack", "x");
+    assert!(matches!(remove_data_link_pointing_at(&u("data"), &pu(&pack)), DataLinkOutcome::Failed { .. }));
+}
+
+#[cfg(windows)]
+mod data_links {
+    use super::*;
+    use std::os::windows::fs::symlink_file;
+
+    /// File symlinks need the symlink privilege or developer mode; `None` means the machine cannot create one.
+    fn file_link(target: &Path, link: &Path) -> Option<()> {
+        symlink_file(target, link).ok()
+    }
+
+    #[test]
+    fn a_file_link_to_the_pack_is_removed_and_the_pack_stays() {
+        let sb = Sandbox::new("dl-file");
+        let pack = sb.write("ws/content/1142710/123/a.pack", "mod");
+        let link = sb.p("game/data/a.pack");
+        if file_link(&pack, &link).is_none() {
+            eprintln!("skipped: cannot create file symlinks here");
+            return;
+        }
+        assert_eq!(link_outcome(&sb.p("game/data"), &pack), DataLinkOutcome::Removed);
+        assert!(!exists(&link));
+        assert_eq!(fs::read_to_string(&pack).unwrap(), "mod");
+    }
+
+    #[test]
+    fn the_comparison_is_case_and_form_insensitive_and_follows_relative_targets() {
+        let sb = Sandbox::new("dl-forms");
+        let pack = sb.write("ws/content/1142710/123/a.pack", "mod");
+        let data = sb.p("game/data");
+        // a relative target is resolved against the data folder
+        let relative = Path::new("..\\..\\ws\\content\\1142710\\123\\a.pack");
+        let link = sb.p("game/data/a.pack");
+        if file_link(relative, &link).is_none() {
+            eprintln!("skipped: cannot create file symlinks here");
+            return;
+        }
+        assert_eq!(link_outcome(&data, &pack), DataLinkOutcome::Removed);
+        // a `\\?\` target (what the OS stores for an absolute symlink) with other letter case and forward slashes
+        let verbatim = format!("\\\\?\\{}", pack.to_string_lossy().to_uppercase().replace('\\', "/"));
+        assert!(file_link(Path::new(&verbatim), &link).is_some());
+        assert_eq!(link_outcome(&data, &PathBuf::from(pack.to_string_lossy().to_lowercase())), DataLinkOutcome::Removed);
+        assert!(!exists(&link));
+    }
+
+    #[test]
+    fn a_link_to_another_pack_is_refused_and_kept() {
+        let sb = Sandbox::new("dl-other");
+        let pack = sb.write("ws/content/1142710/123/a.pack", "mod");
+        let other = sb.write("ws/content/1142710/456/a.pack", "other");
+        let link = sb.p("game/data/a.pack");
+        if file_link(&other, &link).is_none() {
+            eprintln!("skipped: cannot create file symlinks here");
+            return;
+        }
+        assert_eq!(link_outcome(&sb.p("game/data"), &pack), DataLinkOutcome::Refused("the link in data points at a different pack"));
+        assert!(exists(&link));
+        assert_eq!(link_outcome(&sb.p("game/data"), &other), DataLinkOutcome::Removed);
+        assert!(!exists(&link));
+    }
+
+    #[test]
+    fn a_junction_pointing_at_the_deleted_folder_is_removed_as_a_link() {
+        let mut sb = Sandbox::new("dl-junction");
+        let target = sb.p("ws/content/1142710/123/b.pack");
+        fs::create_dir_all(&target).unwrap();
+        sb.write("ws/content/1142710/123/b.pack/inner.txt", "keep");
+        let link = sb.p("game/data/b.pack");
+        sb.junction(&target, &link);
+        assert_eq!(link_outcome(&sb.p("game/data"), &target), DataLinkOutcome::Removed);
+        assert!(!exists(&link));
+        assert_eq!(fs::read_to_string(target.join("inner.txt")).unwrap(), "keep");
+        // and a junction at another folder is refused
+        let elsewhere = sb.p("other/c.pack");
+        fs::create_dir_all(&elsewhere).unwrap();
+        let second = sb.p("game/data/c.pack");
+        sb.junction(&elsewhere, &second);
+        assert_eq!(link_outcome(&sb.p("game/data"), &target.with_file_name("c.pack")), DataLinkOutcome::Refused("the link in data points at a different pack"));
+        assert!(exists(&second));
+    }
+}
+
+#[test]
+fn resolve_against_matches_node_resolve() {
+    let r = |base: &str, target: &str| resolve_against(&u(base), &u(target)).map(|p| text(&p));
+    assert_eq!(r("C:\\g\\data", "..\\x\\a.pack").as_deref(), Some("C:\\g\\x\\a.pack"));
+    assert_eq!(r("C:\\g\\data", "D:\\x").as_deref(), Some("D:\\x"));
+    assert_eq!(r("C:\\g\\data", "\\x").as_deref(), Some("C:\\x"));
+    assert_eq!(r("C:\\g\\data", "c:y").as_deref(), Some("C:\\g\\data\\y"));
+    assert_eq!(r("C:\\g\\data", "D:y"), None);
+    assert_eq!(r("C:\\g\\data", "").as_deref(), Some("C:\\g\\data"));
+    assert_eq!(r("\\\\s\\h\\data", "\\x").as_deref(), Some("\\\\s\\h\\x"));
+}

@@ -23,6 +23,30 @@ fn guarded<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
     }
 }
 
+/// `removeDataLinkPointingAt` result: `ok`, else `reason` (a refusal) or `code`/`message` (the unlink failed).
+#[napi(object)]
+pub struct NativeDataLinkOutcome {
+    pub ok: bool,
+    pub reason: Option<String>,
+    pub code: Option<String>,
+    pub message: Option<String>,
+}
+
+/// Removes `<dataFolder>\<basename(deleted)>` when it is a link to the deleted pack. Synchronous on purpose: the
+/// caller's scope check and this unlink must have no await between them (C3).
+#[napi]
+pub fn remove_data_link_pointing_at(data_folder_units: Vec<u16>, deleted_pack_path_units: Vec<u16>) -> Result<NativeDataLinkOutcome> {
+    use whmm_backend::mod_files::DataLinkOutcome;
+    guarded(|| {
+        let out = |ok, reason: Option<&str>, code, message| NativeDataLinkOutcome { ok, reason: reason.map(str::to_owned), code, message };
+        Ok(match whmm_backend::mod_files::remove_data_link_pointing_at(&data_folder_units, &deleted_pack_path_units) {
+            DataLinkOutcome::Removed => out(true, None, None, None),
+            DataLinkOutcome::Refused(reason) => out(false, Some(reason), None, None),
+            DataLinkOutcome::Failed { code, message } => out(false, None, code, Some(message)),
+        })
+    })
+}
+
 #[napi]
 pub fn native_version() -> String {
     whmm_core::version().to_string()

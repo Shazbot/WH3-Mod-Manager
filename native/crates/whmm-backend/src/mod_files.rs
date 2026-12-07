@@ -6,7 +6,8 @@
 //! (`normalizePathForCompare`): users junction `data` and libraries onto other drives, so no root is ever
 //! canonicalised. Only the final entry is examined with `symlink_metadata` and never followed. Every reparse point is
 //! a link (junction, symlink, cloud placeholder, any tag) and is removed as a link; the recursive walk never
-//! descends into one. `removeDataLinkPointingAt` stays in TypeScript (it must be synchronous, see docs/NATIVE.md).
+//! descends into one. `removeDataLinkPointingAt` is the one synchronous entry here ([`remove_data_link_pointing_at`], a
+//! plain function the Node addon exports as a sync call, S11-3: it must have no await between it and the scope check).
 //! Paths travel as UTF-16 units like the other commands. A relative path or root is a command error (Node resolves
 //! it against the cwd).
 
@@ -491,7 +492,7 @@ fn with_readonly_retry(path: &std::path::Path, op: impl Fn(&std::path::Path) -> 
 
 /// A symlink or junction (any reparse point) goes as a link and its target is untouched: `remove_dir` when it has the
 /// directory attribute, `remove_file` otherwise. Never recursive.
-fn remove_link(path: &std::path::Path, dir: bool) -> io::Result<()> {
+pub(crate) fn remove_link(path: &std::path::Path, dir: bool) -> io::Result<()> {
     if dir {
         fs::remove_dir(path)
     } else {
@@ -714,6 +715,80 @@ pub async fn mod_files_remove_upload_folder(
     args: RemoveFolderArgs,
 ) -> Result<ModFilesResult, CommandError> {
     ctx.backend().spawn_cpu(move || remove_upload_folder(&args).map_err(io_error)).await?
+}
+
+/// Result of [`remove_data_link_pointing_at`]; mirrors `removeDataLinkPointingAt`'s `DeleteOutcome`, plus the failure
+/// `unlinkSync` would have thrown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DataLinkOutcome {
+    Removed,
+    Refused(&'static str),
+    /// The unlink (or a relative / invalid input) failed; `code` is the Node-style OS code when there is one.
+    Failed { code: Option<String>, message: String },
+}
+
+/// `path.win32.resolve(base, target)` for an absolute `base`; `None` when the answer would depend on a drive's cwd.
+fn resolve_against(base: &[u16], target: &[u16]) -> Option<Vec<u16>> {
+    let (device, _, rooted) = parse_root(target);
+    if !device.is_empty() && rooted {
+        return resolve_absolute(target);
+    }
+    let (base_device, _, _) = parse_root(base);
+    let mut text = Vec::new();
+    if !device.is_empty() {
+        // `C:foo`: relative to that drive's cwd, which is only known when it is the base's own drive.
+        if js_lower(&device) != js_lower(&base_device) {
+            return None;
+        }
+        text.extend_from_slice(base);
+        text.push(SEP);
+        text.extend_from_slice(&target[device.len()..]);
+    } else if rooted {
+        // a rooted path without a drive: the base's drive (or share) with a new root.
+        text.extend_from_slice(&base_device);
+        text.extend_from_slice(target);
+    } else {
+        text.extend_from_slice(base);
+        text.push(SEP);
+        text.extend_from_slice(target);
+    }
+    resolve_absolute(&text)
+}
+
+/// `removeDataLinkPointingAt(dataFolder, deletedPackPath)`: removes `<dataFolder>\<basename>` only when it is a link
+/// whose target, resolved against the data folder, is the deleted pack (same lexical comparison as the other checks).
+/// Any readlink failure, or a name that is not a link, is "no link of that name in data".
+pub fn remove_data_link_pointing_at(data_folder: &[u16], deleted_pack: &[u16]) -> DataLinkOutcome {
+    let failed = |error: io::Error| DataLinkOutcome::Failed {
+        code: error_code(&error),
+        message: error.to_string(),
+    };
+    let prepared = (|| -> io::Result<(PathBuf, Vec<u16>, Vec<u16>)> {
+        let data = absolute(data_folder)?;
+        let link = to_path(&join_name(&data, &basename(deleted_pack))?)?;
+        Ok((link, data, norm(deleted_pack)?))
+    })();
+    let (link_path, data, deleted) = match prepared {
+        Ok(prepared) => prepared,
+        Err(error) => return failed(error),
+    };
+    let Ok(target) = fs::read_link(&link_path) else {
+        return DataLinkOutcome::Refused("no link of that name in data");
+    };
+    let target_units = crate::workshop_staging::normalize_link_target_units(crate::workshop_staging::path_to_units(&target));
+    let same = resolve_against(&data, &target_units).and_then(|resolved| norm(&resolved).ok()) == Some(deleted);
+    if !same {
+        return DataLinkOutcome::Refused("the link in data points at a different pack");
+    }
+    let metadata = match fs::symlink_metadata(&link_path) {
+        Ok(metadata) => metadata,
+        Err(error) => return failed(error),
+    };
+    let dir = matches!(kind_of(&metadata), Kind::Link { dir: true });
+    match remove_link(&link_path, dir) {
+        Ok(()) => DataLinkOutcome::Removed,
+        Err(error) => failed(error),
+    }
 }
 
 pub fn commands() -> Vec<Command> {

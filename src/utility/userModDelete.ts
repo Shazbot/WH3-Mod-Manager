@@ -301,12 +301,20 @@ export const resetUploadFolder = async (uploadFolder: string): Promise<DeleteOut
 };
 
 /**
- * Synchronous on purpose and still Node: the game/data-folder check in `onPackDeleted` and this unlink must have no
- * await between them (C3), and the native commands are async. Left for before Tauri.
+ * Synchronous on purpose (C3): the game/data-folder check in `onPackDeleted` and this unlink must have no await
+ * between them, and the native commands are async, so with the addon loaded this is the sync native export
+ * `removeDataLinkPointingAt` (S11-3); without it the Node body below runs.
  * Removes `<dataFolder>\<name>` only when it is a link whose target (resolved against the data folder)
  * is the deleted pack.
  */
 export const removeDataLinkPointingAt = (dataFolder: string, deletedPackPath: string): DeleteOutcome => {
+  const binding = getNativeBinding();
+  if (binding) {
+    const result = binding.removeDataLinkPointingAt(toUtf16Units(dataFolder), toUtf16Units(deletedPackPath));
+    if (result.ok) return ok;
+    if (result.reason) return refuse(result.reason);
+    throw Object.assign(new Error(result.message ?? "unlink failed"), { code: result.code ?? undefined });
+  }
   const linkPath = path.join(dataFolder, path.basename(deletedPackPath));
   let target: string;
   try {

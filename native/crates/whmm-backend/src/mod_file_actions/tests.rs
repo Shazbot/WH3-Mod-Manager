@@ -310,3 +310,28 @@ fn remove_file_refuses_links_and_leaves_the_target() {
         }
     }
 }
+
+// ---- free bytes (S11-3) ----
+
+#[test]
+fn free_bytes_of_a_temp_folder_is_positive_and_a_missing_folder_fails() {
+    let temp = Temp::new();
+    let bytes = free_bytes(&temp.0).unwrap();
+    assert!(bytes > 0);
+    let missing = free_bytes(&temp.join("missing")).unwrap_err();
+    assert_eq!(action_code(&missing).as_deref(), Some("ENOENT"));
+}
+
+/// Linux only: `statfs` of a temp folder agrees with `statvfs` (`f_bavail * f_frsize`) within 64 MiB.
+#[cfg(unix)]
+#[test]
+fn free_bytes_matches_statvfs_on_unix() {
+    use std::os::unix::ffi::OsStrExt;
+    let temp = Temp::new();
+    let c_path = std::ffi::CString::new(temp.0.as_os_str().as_bytes()).unwrap();
+    let mut vfs: libc::statvfs = unsafe { std::mem::zeroed() };
+    assert_eq!(unsafe { libc::statvfs(c_path.as_ptr(), &mut vfs) }, 0);
+    let expected = (vfs.f_bavail as u64) * (vfs.f_frsize as u64);
+    let actual = free_bytes(&temp.0).unwrap();
+    assert!(actual.abs_diff(expected) < 64 * 1024 * 1024, "{actual} vs {expected}");
+}

@@ -4,13 +4,22 @@ import * as path from "path";
 import * as fs from "fs";
 import { gameToAppDataFolderName, gameToSteamId } from "./supportedGames";
 import appData from "./appData";
-import { findSteamAppsFolderSync, getCompatDataPrefixSync } from "./steamPaths";
+import { findSteamAppLocationForMain } from "./gamePathDiscovery";
+import type { SteamAppLocation } from "./steamPaths";
 
 let savesWatcher: FSWatcher | undefined;
 
 let saves: GameSave[] = [];
 
-export const getSavesFolderPath = () => {
+/** Where Steam's library with the game is; the Linux saves path lives in that library's Proton prefix. */
+export type SteamAppDiscovery = (
+  appId: string,
+  steamInstallPath: string | undefined,
+  platform: NodeJS.Platform,
+  homeDirectory: string,
+) => Promise<SteamAppLocation | undefined>;
+
+export const getSavesFolderPath = async (discover: SteamAppDiscovery = findSteamAppLocationForMain) => {
   let appDataPath = app.getPath("appData");
 
   if (process.platform === "linux") {
@@ -18,10 +27,10 @@ export const getSavesFolderPath = () => {
     const steamId = gameToSteamId[appData.currentGame];
     const steamAppsFolder =
       appData.gamesToSteamAppsFolderPaths[appData.currentGame] ||
-      findSteamAppsFolderSync(steamId, undefined, process.platform, homeDir);
+      (await discover(steamId, undefined, process.platform, homeDir))?.steamAppsFolder;
     if (steamAppsFolder) appData.gamesToSteamAppsFolderPaths[appData.currentGame] = steamAppsFolder;
 
-    const compatDataPrefix = getCompatDataPrefixSync(steamId, steamAppsFolder);
+    const compatDataPrefix = steamAppsFolder ? path.join(steamAppsFolder, "compatdata", steamId, "pfx") : undefined;
     appDataPath =
       compatDataPrefix ?? path.join(homeDir, ".local", "share", "Steam", "steamapps", "compatdata", steamId, "pfx");
     appDataPath = path.join(appDataPath, "drive_c", "users", "steamuser", "AppData", "Roaming");
@@ -33,7 +42,7 @@ export const getSavesFolderPath = () => {
 export const getSaveFiles = async () => {
   saves = [];
   let files: fs.Dirent[] = [];
-  const folderPath = getSavesFolderPath();
+  const folderPath = await getSavesFolderPath();
 
   try {
     files = fs.readdirSync(folderPath, { withFileTypes: true });
@@ -86,7 +95,7 @@ export const setupSavesWatcher = async (cb: (saves: GameSave[]) => void) => {
     await savesWatcher.close();
   }
 
-  savesWatcher = watch(getSavesFolderPath(), {
+  savesWatcher = watch(await getSavesFolderPath(), {
     depth: 0,
     ignoreInitial: true,
     ignored: (path: string, stats?: fs.Stats) => !!stats && !stats.isDirectory() && !path.endsWith(".save"),

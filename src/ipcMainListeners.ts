@@ -12164,7 +12164,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       try {
         if (saveName !== undefined) {
           // A save picked from the list: no dialog, and the name must stay inside the saves folder.
-          const savesFolder = nodePath.resolve(getSavesFolderPath());
+          const savesFolder = nodePath.resolve(await getSavesFolderPath());
           const savePath = nodePath.resolve(savesFolder, saveName);
           if (
             !saveName ||
@@ -12218,7 +12218,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         const sourceName = nodePath.basename(sourcePath).replace(/\.save$/i, "");
         const result = await dialog.showSaveDialog(requestingWindow || mainWindow || new BrowserWindow(), {
-          defaultPath: nodePath.join(getSavesFolderPath(), `${sourceName}_edited.save`),
+          defaultPath: nodePath.join(await getSavesFolderPath(), `${sourceName}_edited.save`),
           filters: [{ name: "Warhammer save", extensions: ["save"] }],
         });
         if (result.canceled || !result.filePath) return { success: false, canceled: true };

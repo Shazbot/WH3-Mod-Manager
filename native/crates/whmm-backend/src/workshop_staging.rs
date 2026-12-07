@@ -36,7 +36,7 @@ fn path(units: &[u16]) -> Result<PathBuf, CommandError> {
     }
     Ok(path)
 }
-fn path_to_units(path: &Path) -> Vec<u16> {
+pub(crate) fn path_to_units(path: &Path) -> Vec<u16> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
@@ -47,7 +47,7 @@ fn path_to_units(path: &Path) -> Vec<u16> {
         path.to_string_lossy().encode_utf16().collect()
     }
 }
-fn normalize_link_target_units(units: Vec<u16>) -> Vec<u16> {
+pub(crate) fn normalize_link_target_units(units: Vec<u16>) -> Vec<u16> {
     #[cfg(windows)]
     {
         let prefixes: [Vec<u16>; 2] = [

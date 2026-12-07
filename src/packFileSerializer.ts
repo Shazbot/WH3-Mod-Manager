@@ -2311,7 +2311,7 @@ const readUTFStringFromBuffer = (buffer: Buffer, pos: number): [string, number] 
 const matchPackNamesInsideSaveFile = /\0[^\0]+?\.pack/g;
 export const getPacksInSave = async (saveName: string): Promise<string[]> => {
   console.log("Getting packs from save: ", saveName);
-  const savePath = nodePath.join(getSavesFolderPath(), saveName);
+  const savePath = nodePath.join(await getSavesFolderPath(), saveName);
   try {
     const file = new BinaryFile(savePath, "r", true);
     await file.open();

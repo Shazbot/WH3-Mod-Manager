@@ -4,14 +4,7 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import * as VDF from "@node-steam/vdf";
 
-import {
-  findSteamAppLocation,
-  findSteamAppsFolder,
-  findSteamAppsFolderSync,
-  findSteamInstallPathSync,
-  getCompatDataPrefixSync,
-  getSteamInstallCandidates,
-} from "../src/steamPaths";
+import { findSteamAppLocation, findSteamAppsFolder, getSteamInstallCandidates } from "../src/steamPaths";
 import { findSteamAppLocationForMain, getLastUpdatedFromMain } from "../src/gamePathDiscovery";
 
 const temporaryDirectories: string[] = [];
@@ -52,13 +45,8 @@ describe("Steam Linux path discovery", () => {
     );
     await fs.promises.writeFile(path.join(secondaryLibrary, "steamapps", "appmanifest_1142710.acf"), "manifest");
 
-    expect(findSteamInstallPathSync("linux", homeDirectory)).toBe(steamInstallPath);
-    expect(findSteamAppsFolderSync("1142710", steamInstallPath)).toBe(path.join(secondaryLibrary, "steamapps"));
     await expect(findSteamAppsFolder("1142710", steamInstallPath)).resolves.toBe(
       path.join(secondaryLibrary, "steamapps"),
-    );
-    expect(getCompatDataPrefixSync("1142710", path.join(secondaryLibrary, "steamapps"))).toBe(
-      path.join(secondaryLibrary, "steamapps", "compatdata", "1142710", "pfx"),
     );
   });
 
@@ -70,9 +58,6 @@ describe("Steam Linux path discovery", () => {
     await fs.promises.mkdir(path.join(flatpakRoot, "steamapps"), { recursive: true });
     await fs.promises.writeFile(path.join(flatpakRoot, "steamapps", "appmanifest_1142710.acf"), "manifest");
 
-    expect(findSteamAppsFolderSync("1142710", undefined, "linux", homeDirectory)).toBe(
-      path.join(flatpakRoot, "steamapps"),
-    );
     await expect(findSteamAppsFolder("1142710", undefined, "linux", homeDirectory)).resolves.toBe(
       path.join(flatpakRoot, "steamapps"),
     );

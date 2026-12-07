@@ -34,19 +34,6 @@ export const getSteamInstallCandidates = (platform = process.platform, homeDirec
   return [];
 };
 
-export const findSteamInstallPathSync = (
-  platform = process.platform,
-  homeDirectory = os.homedir(),
-): string | undefined => {
-  return getSteamInstallCandidates(platform, homeDirectory).find((candidate) => {
-    try {
-      return fs.statSync(candidate).isDirectory();
-    } catch {
-      return false;
-    }
-  });
-};
-
 export const findSteamInstallPath = async (
   platform = process.platform,
   homeDirectory = os.homedir(),
@@ -71,15 +58,6 @@ export const parseLibraryFolders = (contents: string): string[] => {
       .map((libraryPath) => libraryPath.replaceAll("\\\\", "\\").replaceAll("//", "/"));
   } catch {
     return [];
-  }
-};
-
-const getSteamLibraryRootsSync = (steamInstallPath: string): string[] => {
-  const libraryFoldersPath = nodePath.join(steamInstallPath, "steamapps", "libraryfolders.vdf");
-  try {
-    return uniquePaths([steamInstallPath, ...parseLibraryFolders(fs.readFileSync(libraryFoldersPath, "utf8"))]);
-  } catch {
-    return [steamInstallPath];
   }
 };
 
@@ -113,23 +91,6 @@ const getInstallPathsToSearch = (
   platform: NodeJS.Platform,
   homeDirectory: string,
 ) => (steamInstallPath ? [steamInstallPath] : getSteamInstallCandidates(platform, homeDirectory));
-
-export const findSteamAppLocationSync = (
-  appId: string,
-  steamInstallPath?: string,
-  platform = process.platform,
-  homeDirectory = os.homedir(),
-): SteamAppLocation | undefined => {
-  for (const installPath of getInstallPathsToSearch(steamInstallPath, platform, homeDirectory)) {
-    const libraryRoot = getSteamLibraryRootsSync(installPath).find((candidate) =>
-      fs.existsSync(appManifestPath(candidate, appId)),
-    );
-    if (libraryRoot) {
-      return { steamInstallPath: installPath, steamAppsFolder: nodePath.join(libraryRoot, "steamapps") };
-    }
-  }
-  return undefined;
-};
 
 export const findSteamAppLocation = async (
   appId: string,
@@ -167,13 +128,6 @@ export const findSteamAppLocation = async (
   return undefined;
 };
 
-export const findSteamAppsFolderSync = (
-  appId: string,
-  steamInstallPath?: string,
-  platform = process.platform,
-  homeDirectory = os.homedir(),
-): string | undefined => findSteamAppLocationSync(appId, steamInstallPath, platform, homeDirectory)?.steamAppsFolder;
-
 export const findSteamAppsFolder = async (
   appId: string,
   steamInstallPath?: string,
@@ -181,9 +135,3 @@ export const findSteamAppsFolder = async (
   homeDirectory = os.homedir(),
 ): Promise<string | undefined> =>
   (await findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory))?.steamAppsFolder;
-
-export const getCompatDataPrefixSync = (appId: string, steamAppsFolder?: string): string | undefined => {
-  const resolvedSteamAppsFolder = steamAppsFolder ?? findSteamAppsFolderSync(appId);
-  if (!resolvedSteamAppsFolder) return undefined;
-  return nodePath.join(resolvedSteamAppsFolder, "compatdata", appId, "pfx");
-};

@@ -42,6 +42,13 @@ export interface NativeBackendClass {
   ): NativeBackendHandle;
 }
 
+export interface NativeDataLinkOutcome {
+  ok: boolean;
+  reason?: string | null;
+  code?: string | null;
+  message?: string | null;
+}
+
 export interface NativeGameLogReadTailResult {
   text: string;
   offset: number;
@@ -252,6 +259,8 @@ export interface NativeBinding {
     additions: NativePackAdditionInput[],
     options?: NativePackWriteOptions | null,
   ): void;
+  /** Synchronous on purpose (C3); `ok:false` with `reason` is a refusal, with `code`/`message` the unlink failed. */
+  removeDataLinkPointingAt(dataFolderUnits: number[], deletedPackPathUnits: number[]): NativeDataLinkOutcome;
   checkXmlFiles(files: NativeXmlFileInput[]): NativeXmlCheckResult[];
   checkLuaFiles(texts: string[]): NativeLuaCheckResult[];
   removeFactionsFromStartposFile(

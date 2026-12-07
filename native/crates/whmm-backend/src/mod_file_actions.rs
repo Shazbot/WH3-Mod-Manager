@@ -20,6 +20,11 @@
 //! * **Remove file** deletes one regular file (a missing one is success, as `fsExtra.remove`) and refuses folders
 //!   (`EISDIR`) and links (`EPERM`).
 //!
+//! * **Free bytes** (S11-3) is the space the calling user can still use on the volume holding a path:
+//!   `GetDiskFreeSpaceExW` (caller-available bytes, quota aware) on Windows, `statfs` `f_bavail * f_bsize` on Linux (what
+//!   libuv's `uv_fs_statfs`, behind `fs.statfs`, reports; libuv's source is not in the repository, so that is
+//!   **unverified** beyond libuv's documented fields).
+//!
 //! Paths travel as UTF-16 units like the other commands. These commands are main-only (`MAIN_ONLY_COMMANDS`).
 
 use std::fs;
@@ -91,6 +96,20 @@ pub struct ModFileRemoveFileArgs {
     pub path_units: Vec<u16>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileFreeBytesArgs {
+    pub path_units: Vec<u16>,
+}
+
+/// Bytes the caller can still write on the volume of the path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum ModFileFreeBytesResult {
+    Ok { bytes: f64 },
+    Error { code: Option<String>, message: String },
+}
+
 /// `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "status", rename_all = "camelCase")]
@@ -143,6 +162,43 @@ fn action_code(error: &io::Error) -> Option<String> {
         return Some(name.to_owned());
     }
     error_code(error)
+}
+
+/// Free bytes available to the calling user on the volume of `path`.
+fn free_bytes(path: &Path) -> io::Result<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetDiskFreeSpaceExW(directory: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+        }
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        if wide[..wide.len() - 1].contains(&0) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "The path contains a NUL"));
+        }
+        let (mut available, mut total, mut free) = (0u64, 0u64, 0u64);
+        // SAFETY: `wide` is NUL terminated and outlives the call; the three out pointers are valid, distinct `u64`s.
+        let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut free) };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(available)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c_path = std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "The path contains a NUL"))?;
+        // SAFETY: `statfs` is plain data, so all-zero is a valid value; `c_path` is NUL terminated and outlives the call.
+        let mut stats: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(c_path.as_ptr(), &mut stats) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // libuv: `bsize = f_bsize`, `bavail = f_bavail`; the field types differ per target.
+        #[allow(clippy::unnecessary_cast)]
+        Ok((stats.f_bavail as u64).saturating_mul(stats.f_bsize as u64))
+    }
 }
 
 fn outcome(result: io::Result<()>) -> ModFileActionResult {
@@ -341,6 +397,17 @@ pub async fn mod_files_remove_file(ctx: CommandContext, args: ModFileRemoveFileA
         .await
 }
 
+/// `fs.statfs(path)`'s `bavail * bsize`: bytes the caller can still use on the volume of `path`.
+#[specta::specta]
+pub async fn mod_files_free_bytes(ctx: CommandContext, args: ModFileFreeBytesArgs) -> Result<ModFileFreeBytesResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || match path(&args.path_units).and_then(|path| free_bytes(&path)) {
+            Ok(bytes) => ModFileFreeBytesResult::Ok { bytes: bytes as f64 },
+            Err(error) => ModFileFreeBytesResult::Error { code: action_code(&error), message: error.to_string() },
+        })
+        .await
+}
+
 pub fn commands() -> Vec<Command> {
     collect_commands![
         mod_files_copy,
@@ -350,7 +417,8 @@ pub fn commands() -> Vec<Command> {
         mod_files_create_directory,
         mod_files_stat_kinds,
         mod_files_replace,
-        mod_files_remove_file
+        mod_files_remove_file,
+        mod_files_free_bytes
     ]
 }
 
