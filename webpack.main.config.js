@@ -9,6 +9,20 @@ const AssetRelocatorPatch = require("@electron-forge/plugin-webpack/dist/util/As
 const isProduction = process.argv[process.argv.indexOf("--mode") + 1] === "production";
 const isVerbose = process.env.WEBPACK_VERBOSE === "1";
 
+/** CopyPlugin writes files without their mode; the Linux Steam sidecar must stay executable. */
+const markSteamSidecarExecutable = () => ({
+  apply(compiler) {
+    compiler.hooks.afterEmit.tap("mark-steam-sidecar-executable", (compilation) => {
+      const sidecar = path.resolve(compilation.outputOptions.path, "../steamworks/dist/linux64/whmm-steam");
+      try {
+        require("fs").chmodSync(sidecar, 0o755);
+      } catch (error) {
+        if (error.code !== "ENOENT") console.warn(`Could not mark ${sidecar} executable: ${error.code}`);
+      }
+    });
+  },
+});
+
 /**
  * Dev only: restart Electron after the watched main bundle rebuilds. Forge already recompiles main in
  * watch mode but only relaunches when "rs" is typed; this webpack compiler runs in forge's process, so
@@ -100,11 +114,18 @@ module.exports = {
       patterns: [
         { from: "./temp/sub.js", to: "sub.js" },
         { from: "./temp/steamWorkerMode.js", to: "steamWorkerMode.js" },
-        {
-          from: "./native/whmm-steam-pkg/whmm-steam.exe",
-          to: "../steamworks/dist/win64/whmm-steam.exe",
-          noErrorOnMissing: true,
-        },
+        // The Steam sidecar of the host platform, beside its Steam API library (`resolveSteamWorkerPaths`).
+        process.platform === "linux"
+          ? {
+              from: "./native/whmm-steam-pkg/whmm-steam",
+              to: "../steamworks/dist/linux64/whmm-steam",
+              noErrorOnMissing: true,
+            }
+          : {
+              from: "./native/whmm-steam-pkg/whmm-steam.exe",
+              to: "../steamworks/dist/win64/whmm-steam.exe",
+              noErrorOnMissing: true,
+            },
         { from: "./locales/**/*" },
         { from: "./steamworks/**/*", to: "../" },
         { from: "./schema/**/*", to: "../schema/[name][ext]" },
@@ -141,6 +162,7 @@ module.exports = {
         });
       },
     },
+    ...(process.platform === "linux" ? [markSteamSidecarExecutable()] : []),
     ...(isProduction || process.env.WHMM_NO_MAIN_RESTART === "1" ? [] : [restartElectronOnRebuild()]),
   ],
   output: {

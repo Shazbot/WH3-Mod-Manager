@@ -3,9 +3,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const executable = path.resolve(process.argv[2] ?? path.join(root, "native/whmm-steam-pkg/whmm-steam.exe"));
+const isLinux = process.platform === "linux";
+const executable = path.resolve(
+  process.argv[2] ?? path.join(root, "native/whmm-steam-pkg", isLinux ? "whmm-steam" : "whmm-steam.exe"),
+);
 const sdkDll = process.argv[3] ? path.resolve(process.argv[3]) : undefined;
-const vendoredDll = path.join(root, "steamworks/dist/win64/steam_api64.dll");
+const vendoredDll = path.join(
+  root,
+  isLinux ? "steamworks/dist/linux64/libsteam_api.so" : "steamworks/dist/win64/steam_api64.dll",
+);
 
 const fail = (message) => {
   console.error(`verify-steam-worker: ${message}`);
@@ -101,11 +107,92 @@ const parsePe = (file) => {
   return { imports, exports, buffer };
 };
 
+/** ELF64 little-endian: undefined and defined dynamic symbols, DT_NEEDED and the run path. */
+const parseElf = (file) => {
+  const buffer = fs.readFileSync(file);
+  if (buffer.readUInt32BE(0) !== 0x7f454c46) throw new Error(`${file} is not an ELF file`);
+  if (buffer[4] !== 2 || buffer[5] !== 1) throw new Error(`${file} is not a little-endian ELF64 file`);
+  const sectionOffset = Number(buffer.readBigUInt64LE(0x28));
+  const sectionSize = buffer.readUInt16LE(0x3a);
+  const sectionCount = buffer.readUInt16LE(0x3c);
+  const sections = Array.from({ length: sectionCount }, (_, index) => {
+    const offset = sectionOffset + index * sectionSize;
+    return {
+      type: buffer.readUInt32LE(offset + 4),
+      offset: Number(buffer.readBigUInt64LE(offset + 24)),
+      size: Number(buffer.readBigUInt64LE(offset + 32)),
+      link: buffer.readUInt32LE(offset + 40),
+      entrySize: Number(buffer.readBigUInt64LE(offset + 56)),
+    };
+  });
+  const undefinedSymbols = new Set();
+  const definedSymbols = new Set();
+  const needed = [];
+  const runPaths = [];
+  for (const section of sections) {
+    if (section.type !== 11 && section.type !== 6) continue; // SHT_DYNSYM, SHT_DYNAMIC
+    const strings = sections[section.link];
+    if (!strings) throw new Error(`${file}: section links to a missing string table`);
+    const string = (offset) => readCString(buffer, strings.offset + offset);
+    if (section.type === 11) {
+      for (let offset = section.offset; offset < section.offset + section.size; offset += section.entrySize || 24) {
+        const name = string(buffer.readUInt32LE(offset));
+        const bind = buffer[offset + 4] >> 4;
+        const sectionIndex = buffer.readUInt16LE(offset + 6);
+        if (!name || (bind !== 1 && bind !== 2)) continue; // STB_GLOBAL, STB_WEAK
+        (sectionIndex === 0 ? undefinedSymbols : definedSymbols).add(name.split("@")[0]);
+      }
+    } else {
+      for (let offset = section.offset; offset < section.offset + section.size; offset += section.entrySize || 16) {
+        const tag = Number(buffer.readBigUInt64LE(offset));
+        const value = Number(buffer.readBigUInt64LE(offset + 8));
+        if (tag === 0) break;
+        if (tag === 1) needed.push(string(value)); // DT_NEEDED
+        if (tag === 15 || tag === 29) runPaths.push(...string(value).split(":")); // DT_RPATH, DT_RUNPATH
+      }
+    }
+  }
+  return { undefinedSymbols, definedSymbols, needed, runPaths };
+};
+
+const verifyLinux = () => {
+  const exe = parseElf(executable);
+  const library = parseElf(vendoredDll);
+  if (!exe.needed.includes("libsteam_api.so")) fail(`${path.basename(executable)} does not need libsteam_api.so`);
+  if (!exe.runPaths.includes("$ORIGIN"))
+    fail(`${path.basename(executable)} has no $ORIGIN run path (found: ${exe.runPaths.join(":") || "none"})`);
+  const required = [...exe.undefinedSymbols].filter(
+    (name) => name.startsWith("Steam") || library.definedSymbols.has(name),
+  );
+  if (required.length === 0) fail(`${path.basename(executable)} imports no Steam API symbols`);
+  const missing = required.filter((name) => !library.definedSymbols.has(name));
+  if (missing.length > 0) fail(`vendored libsteam_api.so is missing imported symbols: ${missing.join(", ")}`);
+  console.log(`verify-steam-worker: ${required.length} libsteam_api.so symbols are exported by the vendored library.`);
+};
+
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 try {
   if (!fs.existsSync(executable)) fail(`missing executable ${executable}`);
   if (!fs.existsSync(vendoredDll)) fail(`missing vendored DLL ${vendoredDll}`);
+  if (isLinux) verifyLinux();
+  else verifyWindows();
+  console.log(`verify-steam-worker: sidecar sha256 ${sha256(executable)}`);
+  console.log(`verify-steam-worker: vendored library sha256 ${sha256(vendoredDll)}`);
+  if (sdkDll && fs.existsSync(sdkDll)) {
+    console.log(`verify-steam-worker: pinned SDK library sha256 ${sha256(sdkDll)}`);
+    if (sha256(sdkDll) === sha256(vendoredDll))
+      console.log("verify-steam-worker: SDK and vendored library hashes match.");
+    else
+      console.log(
+        "verify-steam-worker: SDK and vendored library hashes differ; import compatibility was checked by symbol name.",
+      );
+  }
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
+}
+
+function verifyWindows() {
   const exe = parsePe(executable);
   const dll = parsePe(vendoredDll);
   const required = exe.imports.get("steam_api64.dll");
@@ -115,16 +202,4 @@ try {
   if (missing.length > 0) fail(`vendored DLL is missing imported exports: ${missing.join(", ")}`);
 
   console.log(`verify-steam-worker: ${required.length} steam_api64.dll imports are exported by the vendored DLL.`);
-  console.log(`verify-steam-worker: sidecar sha256 ${sha256(executable)}`);
-  console.log(`verify-steam-worker: vendored DLL sha256 ${sha256(vendoredDll)}`);
-  if (sdkDll && fs.existsSync(sdkDll)) {
-    console.log(`verify-steam-worker: pinned SDK DLL sha256 ${sha256(sdkDll)}`);
-    if (sha256(sdkDll) === sha256(vendoredDll)) console.log("verify-steam-worker: SDK and vendored DLL hashes match.");
-    else
-      console.log(
-        "verify-steam-worker: SDK and vendored DLL hashes differ; import compatibility was checked by export name.",
-      );
-  }
-} catch (error) {
-  fail(error instanceof Error ? error.message : String(error));
 }

@@ -18,16 +18,23 @@ if (values.profile !== "release" && values.profile !== "fast-dev") {
   process.exit(1);
 }
 
-if (process.platform !== "win32" || process.arch !== "x64") {
-  console.log(`build-steam-worker: skipped on ${process.platform}-${process.arch}; the sidecar is Windows x64 only.`);
+const platforms = {
+  "win32-x64": { cargo: "cargo.exe", executable: "whmm-steam.exe", sdkLibrary: "steam_api64.dll" },
+  "linux-x64": { cargo: "cargo", executable: "whmm-steam", sdkLibrary: "libsteam_api.so" },
+};
+const platform = platforms[`${process.platform}-${process.arch}`];
+if (!platform) {
+  console.log(
+    `build-steam-worker: skipped on ${process.platform}-${process.arch}; the sidecar is built for Windows and Linux x64.`,
+  );
   process.exit(0);
 }
 
 const outputDirectory = path.join(nativeDir, "whmm-steam-pkg");
-const output = path.join(outputDirectory, "whmm-steam.exe");
+const output = path.join(outputDirectory, platform.executable);
 if (values["if-missing"] && fs.existsSync(output)) process.exit(0);
 
-const result = spawnSync("cargo.exe", ["build", "-p", "whmm-steam", "--profile", values.profile], {
+const result = spawnSync(platform.cargo, ["build", "-p", "whmm-steam", "--profile", values.profile], {
   cwd: nativeDir,
   stdio: "inherit",
 });
@@ -36,12 +43,19 @@ if (result.status !== 0) process.exit(result.status ?? 1);
 const targetDirectory = process.env.CARGO_TARGET_DIR
   ? path.resolve(nativeDir, process.env.CARGO_TARGET_DIR)
   : path.join(nativeDir, "target");
-const built = path.join(targetDirectory, values.profile, "whmm-steam.exe");
+const built = path.join(targetDirectory, values.profile, platform.executable);
 fs.mkdirSync(outputDirectory, { recursive: true });
 try {
   fs.copyFileSync(built, output);
 } catch {
   fs.writeFileSync(output, fs.readFileSync(built));
+}
+try {
+  fs.chmodSync(output, 0o755);
+} catch (error) {
+  // A Windows-mounted checkout (WSL DrvFs) refuses chmod; its files are already executable there.
+  if (process.platform !== "win32")
+    console.warn(`build-steam-worker: could not mark ${output} executable: ${error.code}`);
 }
 
 const sdkBuildDirectory = path.join(targetDirectory, values.profile, "build");
@@ -49,16 +63,18 @@ const sdkDllCandidates = [];
 for (const entry of fs.readdirSync(sdkBuildDirectory, { withFileTypes: true })) {
   if (!entry.isDirectory() || !entry.name.startsWith("steamworks-sys")) continue;
   const crateBuildDirectory = path.join(sdkBuildDirectory, entry.name);
-  sdkDllCandidates.push(path.join(crateBuildDirectory, "out", "steam_api64.dll"));
+  sdkDllCandidates.push(path.join(crateBuildDirectory, "out", platform.sdkLibrary));
   for (const buildEntry of fs.readdirSync(crateBuildDirectory, { withFileTypes: true })) {
     if (buildEntry.isDirectory()) {
-      sdkDllCandidates.push(path.join(crateBuildDirectory, buildEntry.name, "out", "steam_api64.dll"));
+      sdkDllCandidates.push(path.join(crateBuildDirectory, buildEntry.name, "out", platform.sdkLibrary));
     }
   }
 }
 const sdkDll = sdkDllCandidates.find((candidate) => fs.existsSync(candidate));
 if (!sdkDll) {
-  console.error("build-steam-worker: could not locate the pinned Steamworks SDK DLL copied by steamworks-sys.");
+  console.error(
+    `build-steam-worker: could not locate the pinned Steamworks SDK ${platform.sdkLibrary} copied by steamworks-sys.`,
+  );
   process.exit(1);
 }
 
