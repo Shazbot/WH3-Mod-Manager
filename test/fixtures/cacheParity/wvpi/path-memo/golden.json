@@ -1,7 +1,20 @@
 {
-  "tsFirstPackNames": ["a.pack", "b.pack"],
-  "tsSecondPackNames": ["a.pack", "c.pack"],
-  "tsReorderedPackNames": ["b.pack", "a.pack"],
-  "tsOtherGamePackNames": ["a.pack"],
-  "tsOtherPathPackNames": ["a.pack"]
+  "tsFirstPackNames": [
+    "a.pack",
+    "b.pack"
+  ],
+  "tsSecondPackNames": [
+    "a.pack",
+    "c.pack"
+  ],
+  "tsReorderedPackNames": [
+    "b.pack",
+    "a.pack"
+  ],
+  "tsOtherGamePackNames": [
+    "a.pack"
+  ],
+  "tsOtherPathPackNames": [
+    "a.pack"
+  ]
 }
