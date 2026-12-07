@@ -2,6 +2,7 @@
 //! log bridge and specta-generated TypeScript bindings. Pure Rust (no napi); `whmm-node` adapts it to Node and a
 //! future Tauri shell registers the same `#[specta::specta]` commands directly.
 mod ancillaries;
+mod asset_host_frame;
 mod asset_host_run;
 mod buildings;
 mod backend;
