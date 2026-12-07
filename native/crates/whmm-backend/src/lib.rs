@@ -4,6 +4,7 @@
 mod ancillaries;
 mod asset_host_frame;
 mod asset_host_run;
+mod asset_host_serve;
 mod buildings;
 mod backend;
 pub mod bindings;
