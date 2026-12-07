@@ -39,6 +39,12 @@ const names = new Set([
   "workshop_staging_folder_info",
   "workshop_staging_reclaimable_size",
   "workshop_staging_create_symlink",
+  "mod_files_copy",
+  "mod_files_copy_many",
+  "mod_files_symlink",
+  "mod_files_hard_link",
+  "mod_files_create_directory",
+  "mod_files_stat_kinds",
   "flows_execute_graph",
   "flows_covered_node_types",
   "flows_inspect_onnx_pack",
@@ -99,6 +105,13 @@ describe("backendCommand validation", () => {
 
   it("keeps Workshop staging filesystem commands main-only", async () => {
     for (const name of [...names].filter((candidate) => candidate.startsWith("workshop_staging_"))) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the mod file action commands main-only", async () => {
+    for (const name of [...names].filter((candidate) => candidate.startsWith("mod_files_"))) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();

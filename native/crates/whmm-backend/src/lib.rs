@@ -26,6 +26,7 @@ mod native_patches_protocol;
 mod pack_headers;
 mod customizable_mods;
 pub mod mod_files;
+mod mod_file_actions;
 pub mod mod_scan;
 mod pack_view;
 mod packs;

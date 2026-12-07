@@ -6,15 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GameFolderPaths } from "../../src/appData";
 import { writeRawPack } from "../../src/packCore";
-import { expectNativeRan, resetNativeRuns } from "../helpers/expectNativeRan";
+import { expectNativeNotRan, expectNativeRan, resetNativeRuns, watchNativeCommands } from "../helpers/expectNativeRan";
 
 /**
  * The file-action IPC handlers of `src/ipcMainListeners.ts` that copy, link or back up packs: pinned as they are today
  * (audit s11/audit.md section 1), with real temp folders and a real fs. Only Electron, the Steam worker and the scan
- * are mocked. The suite has to run unchanged when S11-1 moves the handlers to Rust: each test names the native command
- * it expects with `expectNativeRan` (a recorder for now).
- * Cases that user decision 2 changes (a path that is not a listed mod) are written as the NEW rule and marked
- * `it.fails` until S11-1.
+ * are mocked. The suite runs unchanged on Node (`WHMM_NATIVE=off`) and on Rust (S11-1): each test names the adapter
+ * command it expects with `expectNativeRan`, which fails when the addon is on and Rust did not run it.
+ * The listed-mod rule of user decision 2 (a path that is not a listed mod is refused) is pinned by the refusal tests.
  */
 type Listener = (...args: unknown[]) => unknown;
 // The first import of the main listeners is slow.
@@ -201,6 +200,8 @@ const boot = async () => {
   const { default: initialState } = await import("../../src/initialAppState");
   const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
+  const { modFileActionsNative } = await import("../../src/utility/modFileActionsNative");
+  watchNativeCommands(modFileActionsNative);
   const folders = {} as Record<string, { gamePath: string; dataFolder: string; contentFolder: string }>;
   appData.currentGame = "wh3";
   appData.hasReadConfig = true;
@@ -267,7 +268,7 @@ describe("copyToData", () => {
 
     await app.call("copyToData", [ws, cu, inData, path.join(contentFolder, "not-in-scan.pack")]);
 
-    expectNativeRan("copyToData");
+    expectNativeRan("copyMany");
     expect(await read(path.join(dataFolder, "w.pack"))).toBe("workshop bytes");
     expect(await read(path.join(dataFolder, "c.pack"))).toBe("custom bytes");
     expect(await read(inData)).toBe("already in data");
@@ -295,7 +296,7 @@ describe("copyToData", () => {
       await toMod(await write(path.join(dataFolder, "z.pack"))),
     ];
     await app.call("copyToData", undefined);
-    expectNativeRan("copyToData");
+    expectNativeRan("copyMany");
     expect((await fs.readdir(dataFolder)).sort()).toEqual(["a.pack", "b.pack", "modding", "z.pack"]);
   });
 
@@ -308,7 +309,7 @@ describe("copyToData", () => {
     if (!(await trySymlink(target, link))) return context.skip("file symlinks need privilege (EPERM)");
     scannedMods = [await workshop(source, "5")];
     await app.call("copyToData", [source]);
-    expectNativeRan("copyToData");
+    expectNativeRan("copyMany");
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(await read(target)).toBe("new content");
     expect(app.toasts()).toEqual([]);
@@ -326,7 +327,7 @@ describe("copyToData", () => {
       { ...(await workshop(good1, "3")), name: "missing.pack", path: missing },
     ];
     await app.call("copyToData", undefined);
-    expectNativeRan("copyToData");
+    expectNativeRan("copyMany");
     expect(await read(path.join(dataFolder, "a.pack"))).toBe("a");
     expect(await read(path.join(dataFolder, "c.pack"))).toBe("c");
     expect(await exists(path.join(dataFolder, "missing.pack"))).toBe(false);
@@ -347,6 +348,7 @@ describe("copyToData", () => {
     scannedMods = [await workshop(pack, "1")];
     await fs.rm(dataFolder, { recursive: true });
     await app.call("copyToData", undefined);
+    expectNativeRan("copyMany");
     expect(await exists(dataFolder)).toBe(false);
     expect(app.toasts()).toEqual([warning("Copy to Data failed for 1 file(s).")]);
 
@@ -367,7 +369,7 @@ describe("copyToDataAsSymbolicLink", () => {
     if (!(await trySymlink(ws, probe))) return context.skip("file symlinks need privilege (EPERM)");
     scannedMods = [await workshop(ws, "7"), await workshop(notAsked, "8")];
     await app.call("copyToDataAsSymbolicLink", [ws]);
-    expectNativeRan("copyToDataAsSymbolicLink");
+    expectNativeRan("symlink");
     const link = path.join(dataFolder, "w.pack");
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(path.resolve(dataFolder, await fs.readlink(link))).toBe(path.resolve(ws));
@@ -388,7 +390,7 @@ describe("copyToDataAsSymbolicLink", () => {
     if (!(await trySymlink(same, path.join(dataFolder, "same.pack")))) return context.skip("EPERM");
     scannedMods = [await workshop(same, "1"), await workshop(clash, "2")];
     await app.call("copyToDataAsSymbolicLink", undefined);
-    expectNativeRan("copyToDataAsSymbolicLink");
+    expectNativeRan("symlink");
     expect(await read(regular)).toBe("a real file in data");
     expect((await fs.lstat(path.join(dataFolder, "same.pack"))).isSymbolicLink()).toBe(true);
     const failures = app.logs().filter((line) => line.startsWith("Create symbolic links in Data failed: "));
@@ -418,8 +420,8 @@ describe("copyModToData", () => {
     await fs.link(destination, hardLink);
     app.appData.allMods = [await customMod(source)];
     const before = await identity(destination);
-    app.call("copyModToData", source);
-    expectNativeRan("copyModToData");
+    await app.call("copyModToData", source);
+    expectNativeRan("copy");
     expect(await read(destination)).toBe("new bytes");
     expect(await read(hardLink)).toBe("new bytes");
     expect(await identity(destination)).toEqual({ ino: before.ino, nlink: 2n });
@@ -433,30 +435,34 @@ describe("copyModToData", () => {
     const source = await write(path.join(app.custom, "m.pack"));
     app.appData.allMods = [await customMod(source)];
     app.appData.gamesToGameFolderPaths.wh3.dataFolder = "" as never;
-    app.call("copyModToData", source);
+    await app.call("copyModToData", source);
     expect(await exists(path.join(app.folders.wh3.dataFolder, "m.pack"))).toBe(false);
+    expectNativeNotRan();
   });
 
-  it("today a missing source throws out of the handler: no log, no toast", async () => {
+  // S11-1: the old test pinned an uncaught throw (no log, no toast); a failing copy is now reported like copyToData.
+  it("reports a listed pack that cannot be copied: a log line and one toast, no throw", async () => {
     const app = await boot();
-    const missing = path.join(app.custom, "missing.pack");
-    app.appData.allMods = [await customMod(await write(path.join(app.custom, "other.pack")))];
-    expect(() => app.call("copyModToData", missing)).toThrow(/ENOENT/);
-    expect(ipc.sent).toEqual([]);
+    const gone = await write(path.join(app.custom, "gone.pack"));
+    app.appData.allMods = [await customMod(gone)];
+    await fs.rm(gone);
+    await app.call("copyModToData", gone);
+    expectNativeRan("copy");
+    const failures = app.logs().filter((line) => line.startsWith("Copy to Data failed: "));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("ENOENT");
+    expect(failures[0]).toContain(gone);
+    expect(app.toasts()).toEqual([warning("Copy to Data failed for 1 file(s).")]);
+    expect(await exists(path.join(app.folders.wh3.dataFolder, "gone.pack"))).toBe(false);
   });
 
-  // S11-1: listed-mod rule
-  it.fails("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
+  it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const listed = await write(path.join(app.custom, "listed.pack"));
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
     app.appData.allMods = [await customMod(listed)];
-    try {
-      app.call("copyModToData", unlisted);
-    } catch {
-      // The new rule logs the refusal instead of throwing.
-    }
-    expectNativeRan("copyModToData");
+    await app.call("copyModToData", unlisted);
+    expectNativeNotRan();
     expect(await exists(path.join(app.folders.wh3.dataFolder, "unlisted.pack"))).toBe(false);
     expect(app.logs().some((line) => /refused/i.test(line) && line.includes("unlisted.pack"))).toBe(true);
     expect(app.toasts()).toHaveLength(1);
@@ -471,7 +477,7 @@ describe("makePackBackup", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
     await app.call("makePackBackup", await toMod(source));
-    expectNativeRan("makePackBackup");
+    expectNativeRan("copy", "createDirectory");
     const backup = path.join(app.folders.wh3.dataFolder, "whmm_backups", "my.mod-07-12-2026-13-45.pack");
     expect(await read(backup)).toBe("backup me");
     expect(await mtimeNs(backup)).toBe(await mtimeNs(source));
@@ -501,19 +507,18 @@ describe("makePackBackup", () => {
     await fs.rm(missing);
     app.appData.allMods = [ghost];
     await app.call("makePackBackup", ghost);
-    expectNativeRan("makePackBackup");
+    expectNativeRan("copy", "createDirectory");
     expect(ipc.sent).toEqual([]);
     expect(app.consoleLog.mock.calls.some(([first]) => String(first).includes("ENOENT"))).toBe(true);
     expect(await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).toEqual([]);
   });
 
-  // S11-1: listed-mod rule
-  it.fails("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
+  it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
     app.appData.allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
     await app.call("makePackBackup", await toMod(unlisted));
-    expectNativeRan("makePackBackup");
+    expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
     expect(app.logs().some((line) => /refused/i.test(line))).toBe(true);
   });
@@ -546,7 +551,6 @@ describe("fakeUpdatePack", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
     await app.call("fakeUpdatePack", await toMod(modPath));
-    expectNativeRan("launchWriteCopyPack");
     const backupFolder = path.join(app.folders.wh3.dataFolder, "whmm_backups");
     // Only the backup remains: the "-NEW-" copy was moved over the mod.
     expect(await fs.readdir(backupFolder)).toEqual(["fake-07-12-2026-13-45.pack"]);
@@ -580,14 +584,13 @@ describe("fakeUpdatePack", () => {
     expect(app.consoleLog.mock.calls.some(([first]) => String(first).includes("Fake update failed"))).toBe(true);
   });
 
-  // S11-1: listed-mod rule
-  it.fails("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
+  it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const unlisted = await writePack(path.join(ipc.root, "elsewhere", "unlisted.pack"));
     const original = await fs.readFile(unlisted);
     app.appData.allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
     await app.call("fakeUpdatePack", await toMod(unlisted));
-    expectNativeRan("launchWriteCopyPack");
+    expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
     expect(Buffer.compare(await fs.readFile(unlisted), original)).toBe(0);
     expect(app.logs().some((line) => /refused/i.test(line))).toBe(true);
@@ -609,7 +612,7 @@ describe("updateMod", () => {
     const { pack, image, mod, folder } = await prepare(app);
     await app.call("updateMod", mod, { workshopId: "12", tags: ["a", "b"] });
     await vi.waitFor(() => expect(forksOf("update")).toHaveLength(1));
-    expectNativeRan("updateMod hard links");
+    expectNativeRan("hardLink");
     expect((await fs.readdir(folder)).sort()).toEqual(["u.pack", "u.png"]);
     // Hard links: same file as the originals, so a third name each.
     expect(await identity(path.join(folder, "u.pack"))).toEqual(await identity(pack));
@@ -638,7 +641,12 @@ describe("updateMod", () => {
     const app = await boot();
     const { pack, image, mod, folder } = await prepare(app);
     await app.call("updateMod", { ...mod, imgPath: "" }, { workshopId: "12", tags: [] });
-    await app.call("updateMod", { ...mod, imgPath: path.join(path.dirname(pack), "none.png") }, { workshopId: "12" });
+    // S11-1: the thumbnail checked is the listed mod's own, so a missing file is the listed mod's thumbnail here.
+    const none = path.join(path.dirname(pack), "none.png");
+    app.appData.allMods = [{ ...mod, imgPath: none }];
+    await app.call("updateMod", { ...mod, imgPath: none }, { workshopId: "12" });
+    app.appData.allMods = [mod];
+    expectNativeRan("statKinds");
     await fs.writeFile(image, Buffer.alloc(1024 * 1024 + 1));
     await app.call("updateMod", mod, { workshopId: "12", tags: [] });
     await settle(200);
@@ -651,14 +659,44 @@ describe("updateMod", () => {
     expect(await exists(folder)).toBe(false);
   });
 
-  // S11-1: listed-mod rule
-  it.fails("refuses a thumbnail that is not the listed mod's own: nothing is linked and the refusal is logged", async () => {
+  it("accepts a thumbnail path a scan registered even when the listed mod keeps another one", async () => {
+    const app = await boot();
+    const { mod, folder } = await prepare(app);
+    const { registerModThumbnailPath } = await import("../../src/modThumbnailAssets");
+    const registered = await write(path.join(app.custom, "shared.png"), "registered png");
+    registerModThumbnailPath(registered);
+    await app.call("updateMod", { ...mod, imgPath: registered }, { workshopId: "12", tags: [] });
+    await vi.waitFor(() => expect(forksOf("update")).toHaveLength(1));
+    expectNativeRan("hardLink");
+    expect((await fs.readdir(folder)).sort()).toEqual(["shared.png", "u.pack"]);
+    expect(forksOf("update")[0].args[4]).toBe(registered);
+  });
+
+  // S11-1: the old code let a failing hard link reject the voided promise (console only); it is reported now.
+  it("reports a failing hard link with a log line and one toast, and never reaches the Steam worker", async () => {
+    const app = await boot();
+    const { pack } = await prepare(app);
+    // A thumbnail with the pack's own file name: the second link finds the name taken (EEXIST).
+    const clash = await write(path.join(app.custom, "u.pack"), "thumbnail with the pack's name");
+    const mod = await toMod(pack, { imgPath: clash });
+    app.appData.allMods = [mod];
+    await app.call("updateMod", mod, { workshopId: "12", tags: [] });
+    await settle(200);
+    expectNativeRan("createDirectory", "hardLink");
+    const failures = app.logs().filter((line) => line.startsWith("Upload folder failed: "));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("EEXIST");
+    expect(app.toasts()).toEqual([warning("Upload folder failed for 1 file(s).")]);
+    expect(forksOf("update")).toHaveLength(0);
+  });
+
+  it("refuses a thumbnail that is not the listed mod's own: nothing is linked and the refusal is logged", async () => {
     const app = await boot();
     const { pack, mod, folder } = await prepare(app);
     const foreign = await write(path.join(ipc.root, "elsewhere", "secret.png"), "somebody else's file");
     await app.call("updateMod", { ...mod, path: pack, imgPath: foreign }, { workshopId: "12", tags: [] });
     await settle(300);
-    expectNativeRan("updateMod hard links");
+    expectNativeNotRan();
     expect(await exists(path.join(folder, "secret.png"))).toBe(false);
     expect(forksOf("update")).toHaveLength(0);
     expect(app.logs().some((line) => /refused/i.test(line))).toBe(true);
@@ -699,8 +737,13 @@ describe("copyModsToNewCustomFolder", () => {
       destinationPath: destination,
       modPaths: [first, second],
       overwrite: false,
-    })) as { success: boolean; copied: string[]; failed: unknown[]; folderPaths: GameFolderPaths };
-    expectNativeRan("copyModsToNewCustomFolder");
+    })) as {
+      success: boolean;
+      copied: string[];
+      failed: unknown[];
+      folderPaths: GameFolderPaths;
+    };
+    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.copied).toEqual(["first.pack", "second.pack"]);
     expect(result.failed).toEqual([]);
@@ -741,7 +784,7 @@ describe("copyModsToNewCustomFolder", () => {
       modPaths: [first, second],
       overwrite: true,
     })) as { success: boolean; copied: string[] };
-    expectNativeRan("copyModsToNewCustomFolder");
+    expectNativeRan("copy");
     expect(done.success).toBe(true);
     expect(await read(existing)).toBe("first");
     expect(await read(link)).toBe("first");
@@ -782,8 +825,12 @@ describe("copyModsToNewCustomFolder", () => {
       destinationPath: destination,
       modPaths: [missing, first],
       overwrite: false,
-    })) as { success: boolean; copied: string[]; failed: Array<{ path: string; error: string }> };
-    expectNativeRan("copyModsToNewCustomFolder");
+    })) as {
+      success: boolean;
+      copied: string[];
+      failed: Array<{ path: string; error: string }>;
+    };
+    expectNativeRan("copy");
     expect(partial.success).toBe(true);
     expect(partial.copied).toEqual(["first.pack"]);
     expect(partial.failed).toHaveLength(1);
@@ -812,7 +859,7 @@ describe("copyModsToNewCustomFolder", () => {
       modPaths: [stranger],
       overwrite: false,
     })) as { success: boolean; copied: string[] };
-    expectNativeRan("copyModsToNewCustomFolder");
+    expectNativeRan("copy");
     expect(result).toMatchObject({ success: true, copied: ["stranger.pack"] });
     expect(await read(path.join(destination, "stranger.pack"))).toBe("stranger");
   });
@@ -826,8 +873,12 @@ describe("copyModsToNewCustomFolder", () => {
       destinationPath: destination,
       modPaths: [first],
       overwrite: false,
-    })) as { success: boolean; copied: string[]; failed: Array<{ path: string; error: string }> };
-    expectNativeRan("copyModsToNewCustomFolder");
+    })) as {
+      success: boolean;
+      copied: string[];
+      failed: Array<{ path: string; error: string }>;
+    };
+    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.copied).toEqual(["first.pack"]);
     expect(result.failed).toHaveLength(1);
@@ -875,8 +926,13 @@ describe("syncWorkshopModsToCustomFolder", () => {
       customSourceId: "c1",
       enabledWorkshopModNames: ["add.pack"],
     });
-    expectNativeRan("syncWorkshopModsToCustomFolder");
-    expect(result).toEqual({ success: true, updated: ["update.pack"], added: ["add.pack"], failed: [] });
+    expectNativeRan("copy");
+    expect(result).toEqual({
+      success: true,
+      updated: ["update.pack"],
+      added: ["add.pack"],
+      failed: [],
+    });
     expect(await read(customPack)).toBe("workshop new");
     expect(await read(link)).toBe("workshop new");
     expect(await identity(customPack)).toEqual({ ino: before.ino, nlink: 2n });
@@ -924,8 +980,13 @@ describe("syncWorkshopModsToCustomFolder", () => {
     const result = (await app.invoke("syncWorkshopModsToCustomFolder", {
       customSourceId: "c1",
       enabledWorkshopModNames: ["add.pack", "gone.pack"],
-    })) as { success: boolean; updated: string[]; added: string[]; failed: Array<{ path: string; error: string }> };
-    expectNativeRan("syncWorkshopModsToCustomFolder");
+    })) as {
+      success: boolean;
+      updated: string[];
+      added: string[];
+      failed: Array<{ path: string; error: string }>;
+    };
+    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.updated).toEqual(["update.pack"]);
     expect(result.added).toEqual(["add.pack"]);

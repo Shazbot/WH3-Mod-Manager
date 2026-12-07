@@ -97,6 +97,7 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::pack_headers::commands());
     commands.extend(crate::customizable_mods::commands());
     commands.extend(crate::mod_files::commands());
+    commands.extend(crate::mod_file_actions::commands());
     commands.extend(crate::launch_packs::commands());
     commands.extend(crate::launch_io::commands());
     commands.extend(crate::steam_workshop::commands());

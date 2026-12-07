@@ -1680,6 +1680,55 @@ export type MetadataResult = {
 	linkTargetUnits: number[] | null,
 };
 
+/**  `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one. */
+export type ModFileActionResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
+
+export type ModFileCopyItem = {
+	sourceUnits: number[],
+	destUnits: number[],
+};
+
+export type ModFileCopyManyArgs = {
+	items: ModFileCopyItem[],
+	/**  Copies in flight at once (libuv's default pool has 4 threads); at least 1. */
+	concurrency: number,
+};
+
+export type ModFileCopyManyResult = {
+	/**  One result per input item, in input order. */
+	results: ModFileActionResult[],
+};
+
+export type ModFileCreateDirectoryArgs = {
+	pathUnits: number[],
+};
+
+export type ModFileHardLinkArgs = {
+	sourceUnits: number[],
+	linkUnits: number[],
+};
+
+/**  What `fs.statSync` reports (links followed): the kind, and the size of a file (0 otherwise). */
+export type ModFileStatEntry = {
+	kind: ModFileStatKind,
+	size: number | null,
+};
+
+export type ModFileStatKind = "directory" | "file" | "missing" | "error";
+
+export type ModFileStatKindsArgs = {
+	pathsUnits: number[][],
+};
+
+export type ModFileStatKindsResult = {
+	entries: ModFileStatEntry[],
+};
+
+export type ModFileSymlinkArgs = {
+	targetUnits: number[],
+	linkUnits: number[],
+};
+
 /**  `reason` is the exact text the UI shows. */
 export type ModFilesResult = { status: "removed" } | { status: "refused"; reason: string };
 
@@ -4218,11 +4267,17 @@ export const COMMAND_NAMES = [
   "launch_write_steam_appid",
   "launch_write_structured_mod_list",
   "legacy_workshop_materialize",
+  "mod_files_copy",
+  "mod_files_copy_many",
+  "mod_files_create_directory",
+  "mod_files_hard_link",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
   "mod_files_remove_upload_folder",
   "mod_files_remove_user_pack",
   "mod_files_remove_workshop_folder",
+  "mod_files_stat_kinds",
+  "mod_files_symlink",
   "mod_scan",
   "native_patches_decode_entry",
   "native_patches_discard",
@@ -4362,11 +4417,17 @@ export interface Commands {
   launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
   launchWriteStructuredModList(args: WriteStructuredModListArgs, requestId?: string): Promise<WriteModListResult>;
   legacyWorkshopMaterialize(args: LegacyWorkshopMaterializeArgs, requestId?: string): Promise<LegacyWorkshopMaterializeResult>;
+  modFilesCopy(args: ModFileCopyItem, requestId?: string): Promise<ModFileActionResult>;
+  modFilesCopyMany(args: ModFileCopyManyArgs, requestId?: string): Promise<ModFileCopyManyResult>;
+  modFilesCreateDirectory(args: ModFileCreateDirectoryArgs, requestId?: string): Promise<ModFileActionResult>;
+  modFilesHardLink(args: ModFileHardLinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveUserPack(args: RemoveUserPackArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
+  modFilesStatKinds(args: ModFileStatKindsArgs, requestId?: string): Promise<ModFileStatKindsResult>;
+  modFilesSymlink(args: ModFileSymlinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
   nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
   nativePatchesDiscard(args: NativePatchesDiscardArgs, requestId?: string): Promise<NativePatchesDiscardResult>;
@@ -4554,6 +4615,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_write_structured_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
   legacyWorkshopMaterialize: async (args, requestId) =>
     JSON.parse(await transport("legacy_workshop_materialize", JSON.stringify(args), requestId)) as LegacyWorkshopMaterializeResult,
+  modFilesCopy: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_copy", JSON.stringify(args), requestId)) as ModFileActionResult,
+  modFilesCopyMany: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_copy_many", JSON.stringify(args), requestId)) as ModFileCopyManyResult,
+  modFilesCreateDirectory: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_create_directory", JSON.stringify(args), requestId)) as ModFileActionResult,
+  modFilesHardLink: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_hard_link", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesRemoveDataEntry: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveHelperFolder: async (args, requestId) =>
@@ -4564,6 +4633,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_remove_user_pack", JSON.stringify(args), requestId)) as ModFilesResult,
   modFilesRemoveWorkshopFolder: async (args, requestId) =>
     JSON.parse(await transport("mod_files_remove_workshop_folder", JSON.stringify(args), requestId)) as ModFilesResult,
+  modFilesStatKinds: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_stat_kinds", JSON.stringify(args), requestId)) as ModFileStatKindsResult,
+  modFilesSymlink: async (args, requestId) =>
+    JSON.parse(await transport("mod_files_symlink", JSON.stringify(args), requestId)) as ModFileActionResult,
   modScan: async (args, requestId) =>
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
   nativePatchesDecodeEntry: async (args, requestId) =>

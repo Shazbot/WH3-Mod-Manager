@@ -1,0 +1,290 @@
+//! Mod file actions (S11-1): the file operations behind `copyToData`, `copyToDataAsSymbolicLink`, `copyModToData`,
+//! `makePackBackup`, the `updateMod` upload folder and the custom-folder copy, sync and status handlers. TypeScript
+//! (`src/utility/modFileActionsNative.ts`) keeps the selection from main's own list, the messages, toasts and replies;
+//! Rust only runs the file system calls, one blocking task per command, with the semantics Node had.
+//!
+//! * **Copy** is `std::fs::copy` (`CopyFileExW` on Windows, the API family of Node's `CopyFileW`), never `copy_atomic`:
+//!   the destination is overwritten in place (same file identity, hard links kept), the last-write time is copied, a
+//!   symlink at the destination is written through, and source = destination fails (`EBUSY`). On Linux `std::fs::copy`
+//!   copies the permission bits and not the times, and a same-file copy is a no-op as in libuv; whether libuv leaves
+//!   the same times and mode there is **unverified** (libuv's source is not in the repository).
+//! * **Symlink** is plain `fs.symlink`: never replaces, an existing destination (an identical link too) is `EEXIST`,
+//!   the parent folder is not created, and on Windows the link type follows the target (directory or file).
+//! * **Errors** are results, not rejections, so one failed item never hides the others: `{status:"error", code,
+//!   message}` with the OS code mapped like the C5/C7 commands plus the few Windows codes libuv names differently.
+//!
+//! Paths travel as UTF-16 units like the other commands. These commands are main-only (`MAIN_ONLY_COMMANDS`).
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::backend::CommandContext;
+use crate::collect_commands;
+use crate::config_io::error_code;
+use crate::error::CommandError;
+use crate::game_paths::path_from_units;
+use crate::registry::Command;
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileCopyItem {
+    pub source_units: Vec<u16>,
+    pub dest_units: Vec<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileCopyManyArgs {
+    pub items: Vec<ModFileCopyItem>,
+    /// Copies in flight at once (libuv's default pool has 4 threads); at least 1.
+    pub concurrency: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileSymlinkArgs {
+    pub target_units: Vec<u16>,
+    pub link_units: Vec<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileHardLinkArgs {
+    pub source_units: Vec<u16>,
+    pub link_units: Vec<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileCreateDirectoryArgs {
+    pub path_units: Vec<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileStatKindsArgs {
+    pub paths_units: Vec<Vec<u16>>,
+}
+
+/// `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum ModFileActionResult {
+    Ok,
+    Error { code: Option<String>, message: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileCopyManyResult {
+    /// One result per input item, in input order.
+    pub results: Vec<ModFileActionResult>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ModFileStatKind {
+    Directory,
+    File,
+    Missing,
+    Error,
+}
+
+/// What `fs.statSync` reports (links followed): the kind, and the size of a file (0 otherwise).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileStatEntry {
+    pub kind: ModFileStatKind,
+    pub size: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModFileStatKindsResult {
+    pub entries: Vec<ModFileStatEntry>,
+}
+
+/// The `error_code` mapping of C5/C7, plus the Windows codes libuv names differently (`uv_translate_sys_error`).
+fn action_code(error: &io::Error) -> Option<String> {
+    #[cfg(windows)]
+    if let Some(name) = match error.raw_os_error() {
+        Some(1314) => Some("EPERM"),
+        Some(17) => Some("EXDEV"),
+        Some(267) => Some("ENOTDIR"),
+        Some(123 | 161) => Some("ENOENT"),
+        Some(206) => Some("ENAMETOOLONG"),
+        _ => None,
+    } {
+        return Some(name.to_owned());
+    }
+    error_code(error)
+}
+
+fn outcome(result: io::Result<()>) -> ModFileActionResult {
+    match result {
+        Ok(()) => ModFileActionResult::Ok,
+        Err(error) => ModFileActionResult::Error { code: action_code(&error), message: error.to_string() },
+    }
+}
+
+fn path(units: &[u16]) -> io::Result<PathBuf> {
+    path_from_units(units).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "The path is not valid on this platform"))
+}
+
+/// Libuv's `uv__fs_copyfile` returns success without copying when both names are the same file; `CopyFileW` on
+/// Windows fails instead, which `std::fs::copy` reproduces.
+#[cfg(not(windows))]
+fn is_same_file(source: &Path, dest: &Path) -> bool {
+    match (crate::file_identity::stat(source), crate::file_identity::stat(dest)) {
+        (Ok(a), Ok(b)) => a.dev == b.dev && a.ino == b.ino,
+        _ => false,
+    }
+}
+
+fn copy_in_place(source: &Path, dest: &Path) -> io::Result<()> {
+    #[cfg(not(windows))]
+    if is_same_file(source, dest) {
+        return Ok(());
+    }
+    fs::copy(source, dest).map(|_| ())
+}
+
+fn copy_units(item: &ModFileCopyItem) -> io::Result<()> {
+    copy_in_place(&path(&item.source_units)?, &path(&item.dest_units)?)
+}
+
+fn copy_many(items: &[ModFileCopyItem], concurrency: u32) -> Vec<ModFileActionResult> {
+    let slots: Vec<Mutex<Option<ModFileActionResult>>> = items.iter().map(|_| Mutex::new(None)).collect();
+    let next = AtomicUsize::new(0);
+    let workers = (concurrency.max(1) as usize).min(items.len().max(1));
+    let run = || loop {
+        let index = next.fetch_add(1, Ordering::Relaxed);
+        let Some(item) = items.get(index) else { break };
+        let result = outcome(copy_units(item));
+        *slots[index].lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(result);
+    };
+    if workers <= 1 {
+        run();
+    } else {
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(run);
+            }
+        });
+    }
+    slots
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner()).unwrap_or(ModFileActionResult::Error {
+                code: None,
+                message: "the copy did not run".to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// `fs.symlink(target, link)` without a type: on Windows the link is a directory link when the target (resolved from
+/// the link's folder) is a directory, a file link otherwise.
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        let resolved = link.parent().map(|parent| parent.join(target)).unwrap_or_else(|| target.to_path_buf());
+        if fs::metadata(resolved).is_ok_and(|metadata| metadata.is_dir()) {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link)
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = (target, link);
+        Err(io::Error::other("symbolic links are unsupported"))
+    }
+}
+
+fn stat_entry(units: &[u16]) -> ModFileStatEntry {
+    let metadata = match path_from_units(units) {
+        Some(path) => fs::metadata(path),
+        None => return ModFileStatEntry { kind: ModFileStatKind::Error, size: 0.0 },
+    };
+    match metadata {
+        Ok(metadata) if metadata.is_dir() => ModFileStatEntry { kind: ModFileStatKind::Directory, size: 0.0 },
+        Ok(metadata) => ModFileStatEntry { kind: ModFileStatKind::File, size: metadata.len() as f64 },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => ModFileStatEntry { kind: ModFileStatKind::Missing, size: 0.0 },
+        Err(_) => ModFileStatEntry { kind: ModFileStatKind::Error, size: 0.0 },
+    }
+}
+
+/// An in-place copy (`fs.copyFile` without flags).
+#[specta::specta]
+pub async fn mod_files_copy(ctx: CommandContext, args: ModFileCopyItem) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend().spawn_cpu(move || outcome(copy_units(&args))).await
+}
+
+/// Copies in input order with at most `concurrency` in flight; every item has its own result.
+#[specta::specta]
+pub async fn mod_files_copy_many(ctx: CommandContext, args: ModFileCopyManyArgs) -> Result<ModFileCopyManyResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || ModFileCopyManyResult { results: copy_many(&args.items, args.concurrency) })
+        .await
+}
+
+/// Plain `fs.symlink`: an existing destination fails with `EEXIST`, nothing is replaced.
+#[specta::specta]
+pub async fn mod_files_symlink(ctx: CommandContext, args: ModFileSymlinkArgs) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            outcome(path(&args.target_units).and_then(|target| create_symlink(&target, &path(&args.link_units)?)))
+        })
+        .await
+}
+
+/// `fs.link`: an existing destination fails with `EEXIST`.
+#[specta::specta]
+pub async fn mod_files_hard_link(ctx: CommandContext, args: ModFileHardLinkArgs) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            outcome(path(&args.source_units).and_then(|source| fs::hard_link(source, path(&args.link_units)?)))
+        })
+        .await
+}
+
+/// `fs.mkdir(path, {recursive: true})`.
+#[specta::specta]
+pub async fn mod_files_create_directory(
+    ctx: CommandContext,
+    args: ModFileCreateDirectoryArgs,
+) -> Result<ModFileActionResult, CommandError> {
+    ctx.backend().spawn_cpu(move || outcome(path(&args.path_units).and_then(fs::create_dir_all))).await
+}
+
+/// `fs.statSync` per path (links followed): directory, file with its size, missing, or another error.
+#[specta::specta]
+pub async fn mod_files_stat_kinds(ctx: CommandContext, args: ModFileStatKindsArgs) -> Result<ModFileStatKindsResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || ModFileStatKindsResult { entries: args.paths_units.iter().map(|units| stat_entry(units)).collect() })
+        .await
+}
+
+pub fn commands() -> Vec<Command> {
+    collect_commands![
+        mod_files_copy,
+        mod_files_copy_many,
+        mod_files_symlink,
+        mod_files_hard_link,
+        mod_files_create_directory,
+        mod_files_stat_kinds
+    ]
+}
+
+#[cfg(test)]
+mod tests;
