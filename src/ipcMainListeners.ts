@@ -293,6 +293,7 @@ import {
   type AssetBytes,
 } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
+import { waitForModDownloads } from "./steamDownloadWait";
 import {
   captureMainVanillaPackIndexRequest,
   filesUnderPrefixMainVanillaPackIndex,
@@ -9949,11 +9950,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("forceDownloadMods", async (event, modIds: string[]) => {
     try {
-      for (const id of modIds) {
-        if (!appData.waitForModIds.includes(id)) {
-          appData.waitForModIds.push(id);
-        }
-      }
+      waitForModDownloads(modIds);
       fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[appData.currentGame], "download", modIds.join(";")], {});
     } catch (e) {
       console.log(e);
@@ -10240,11 +10237,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   const subscribeToMods = async (ids: string[]) => {
     fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[appData.currentGame], "sub", ids.join(";")], {});
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    for (const id of ids) {
-      if (!appData.waitForModIds.includes(id)) {
-        appData.waitForModIds.push(id);
-      }
-    }
+    waitForModDownloads(ids);
     for (const modId of ids) {
       fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[appData.currentGame], "download", modId], {});
       await new Promise((resolve) => setTimeout(resolve, 500));

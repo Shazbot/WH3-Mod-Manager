@@ -294,7 +294,8 @@ const trackSteamWorkerFailure = (child: SteamWorkerChild, modulePath: string) =>
  * the addon is loaded, the sidecar through `spawn` when it is not, and `sub.js` where there is no sidecar or
  * `WHMM_STEAM_WORKER=node`.
  */
-export const forkSteamWorker = (modulePath: string, args: string[], options: ForkOptions = {}): SteamWorkerChild => {
+/** The sidecar of this platform when it is built and not overridden by `WHMM_STEAM_WORKER=node`. */
+export const findSteamSidecar = () => {
   const paths = resolveSteamWorkerPaths();
   const useSidecar = shouldUseSteamSidecar(
     process.env,
@@ -303,8 +304,12 @@ export const forkSteamWorker = (modulePath: string, args: string[], options: For
     fs.existsSync(paths.executable),
     fs.existsSync(paths.dll),
   );
+  return useSidecar ? paths : undefined;
+};
 
-  if (!useSidecar) return trackSteamWorkerFailure(fork(modulePath, args, options), modulePath);
+export const forkSteamWorker = (modulePath: string, args: string[], options: ForkOptions = {}): SteamWorkerChild => {
+  const paths = findSteamSidecar();
+  if (!paths) return trackSteamWorkerFailure(fork(modulePath, args, options), modulePath);
 
   const native = steamWorkerNative.commands();
   if (native) {

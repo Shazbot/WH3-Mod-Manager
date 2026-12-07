@@ -1,4 +1,4 @@
-import { gameToProcessName, gameToSteamId } from "./supportedGames";
+import { gameToProcessName } from "./supportedGames";
 import { terminateMixerStartposWorker } from "./mixerStartpos";
 import { exec, spawn, spawnSync } from "child_process";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
@@ -14,7 +14,6 @@ import { formatNativeStatus, getNativeStatus } from "./native";
 import { describeMainBackend } from "./backend/main";
 import electronLog from "electron-log/main";
 import i18n, { getLocaleDirectory } from "./configs/i18next.config";
-import { globSync } from "glob";
 import {
   cleanupWorkshopStagingAfterGameExit,
   closeWatchersForQuit,
@@ -29,7 +28,7 @@ import { flushAppConfigWrites } from "./appConfigFunctions";
 import { checkGithubAppUpdate } from "./utility/githubAppUpdate";
 import { registerAssetSchemeAsPrivileged } from "./assetProtocol";
 import { findGameProcessIds, setGameProcessPriority } from "./utility/gameProcess";
-import { forkSteamWorker as fork } from "./steamWorker";
+import { closeDownloadWaitsForQuit } from "./steamDownloadWait";
 import { buildWindowsUpdateBootstrapScript, buildWindowsUpdateScript } from "./utility/updateScripts";
 import { buildUpdateTempDirPath, removeStaleUpdateTempDirs } from "./utility/updateTempDirs";
 import { isWindowsDeveloperModeEnabled } from "./utility/windowsDeveloperMode";
@@ -320,40 +319,6 @@ if (!gotTheLock) {
       if (windows.skillsWindow && !windows.skillsWindow.isDestroyed()) windows.skillsWindow.close();
       if (windows.techTreesWindow && !windows.techTreesWindow.isDestroyed()) windows.techTreesWindow.close();
     });
-
-    const waitForModDownloads = async () => {
-      if (appData.waitForModIds.length == 0) return;
-
-      const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
-      if (!contentFolder) return;
-
-      const downloadsFolder = nodePath.join(contentFolder, "..", "..", "downloads");
-      console.log("downloads folder:", downloadsFolder);
-
-      // should we stop if something is currently being downloaded? after some testing, no
-      // if (globSync(`*${gameToSteamId[appData.currentGame]}*`, { cwd: downloadsFolder }).length != 0) {
-      //   console.log("something for the current game is being downloaded!");
-      //   return;
-      // }
-
-      const toRemoveFromWaitForModIds: string[] = [];
-      const idsToDownload: string[] = [];
-      for (const modId of appData.waitForModIds) {
-        console.log("checking", nodePath.join(contentFolder, modId));
-        if (globSync("*.pack", { cwd: nodePath.join(contentFolder, modId) }).length == 0) idsToDownload.push(modId);
-        else toRemoveFromWaitForModIds.push(modId);
-      }
-
-      console.log("ids to download:", idsToDownload);
-      fork(
-        nodePath.join(__dirname, "sub.js"),
-        [gameToSteamId[appData.currentGame], "download", idsToDownload.join(";")],
-        {},
-      );
-
-      appData.waitForModIds = appData.waitForModIds.filter((modId) => !toRemoveFromWaitForModIds.includes(modId));
-    };
-    setInterval(waitForModDownloads, 3500);
 
     registerIpcMainListeners(windows.mainWindow, isDev);
 
@@ -800,7 +765,10 @@ exec ${quoteForShell(process.execPath)}
     event.preventDefault();
     isQuittingAfterConfigFlush = true;
     // Stop the watchers (they are native tasks), but never hold the quit for more than about a second.
-    const watchersClosed = Promise.race([closeWatchersForQuit(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+    const watchersClosed = Promise.race([
+      Promise.all([closeWatchersForQuit(), closeDownloadWaitsForQuit()]),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
     setTimeout(() => {
       void Promise.allSettled([flushAppConfigWrites(), watchersClosed]).finally(() => app.quit());
     }, 250);
