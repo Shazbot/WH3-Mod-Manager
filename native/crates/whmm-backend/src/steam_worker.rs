@@ -131,7 +131,7 @@ pub struct SteamWorkerExit {
     pub signal: Option<String>,
 }
 
-fn exit_of(status: std::process::ExitStatus) -> SteamWorkerExit {
+pub(crate) fn exit_of(status: std::process::ExitStatus) -> SteamWorkerExit {
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
@@ -167,7 +167,7 @@ fn signal_name(signal: i32) -> String {
 }
 
 /// Node's `spawn <file> <errno>` message, so the `error` event reads as before.
-fn spawn_error(executable: &Path, error: &std::io::Error) -> CommandError {
+pub(crate) fn spawn_error(executable: &Path, error: &std::io::Error) -> CommandError {
     let code = match error.kind() {
         std::io::ErrorKind::NotFound => "ENOENT".to_string(),
         std::io::ErrorKind::PermissionDenied => "EACCES".to_string(),

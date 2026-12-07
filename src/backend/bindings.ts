@@ -290,6 +290,35 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+/**  How the host ended, plus what the one-shot modes need besides the JSON lines. */
+export type AssetHostExit = {
+	code: number | null,
+	signal: string | null,
+	/**  The last non-empty stdout line that is not a JSON object, trimmed (`--version` prints it). */
+	versionText: string,
+	/**  The last 16 Ki characters of stderr (lossy UTF-8). */
+	stderrTail: string,
+};
+
+/**  One stdout line that starts with `{` (after trimming), without its line ending; TypeScript parses it. */
+export type AssetHostLine = {
+	requestId: string,
+	lineJson: string,
+};
+
+export type AssetHostRunArgs = {
+	executableUnits: number[],
+	/**  The host's command line: a verb (`optimize`, `check` or `--version`) and its options. */
+	args: string[],
+	lowPriority: boolean,
+};
+
+/**  The host started; `pid` is absent only if the platform cannot report it. */
+export type AssetHostStarted = {
+	requestId: string,
+	pid: number | null,
+};
+
 /**
  *  The auto-start Lua texts (they stay in `src/helperPackData.ts`); TypeScript sends all three when either auto-start
  *  option is on and Rust picks by the option rules.
@@ -4415,6 +4444,7 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "asset_host_run",
   "buildings_build",
   "buildings_cai_rows",
   "buildings_catalog",
@@ -4577,6 +4607,7 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
@@ -4743,6 +4774,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  assetHostRun: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
   buildingsBuild: async (args, requestId) =>
     JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
   buildingsCaiRows: async (args, requestId) =>
@@ -5056,6 +5089,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 });
 
 export const EVENT_NAMES = [
+  "asset_host_line",
+  "asset_host_started",
   "compat_progress",
   "db_clone_progress",
   "dev_tick",
@@ -5078,6 +5113,8 @@ export const EVENT_NAMES = [
 ] as const;
 
 export interface BackendEvents {
+  asset_host_line: AssetHostLine;
+  asset_host_started: AssetHostStarted;
   compat_progress: CompatProgress;
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;
