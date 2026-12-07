@@ -75,11 +75,33 @@ vi.mock("../../src/steamWorker", () => ({
   },
   terminateSteamWorker: () => undefined,
 }));
-vi.mock("../../src/gameSaves", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/gameSaves")>()),
-  getSaveFiles: async () => [],
-  setupSavesWatcher: async () => undefined,
+// A scan with full folders starts the mod watchers; none of these tests needs a real one.
+vi.mock("chokidar", () => {
+  const fake = () => {
+    const watcher: Record<string, unknown> = {
+      on: () => watcher,
+      once: () => watcher,
+      close: async () => undefined,
+    };
+    return watcher;
+  };
+  return { watch: fake };
+});
+const saves = vi.hoisted(() => ({
+  /** Each call of the saves setup, with the game that was current at the time. */
+  setups: [] as string[],
 }));
+vi.mock("../../src/gameSaves", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/gameSaves")>();
+  return {
+    ...actual,
+    getSaveFiles: async () => [],
+    setupSavesWatcher: vi.fn(async () => {
+      const { default: appData } = await import("../../src/appData");
+      saves.setups.push(appData.currentGame);
+    }),
+  };
+});
 
 const rules = (prefix: string) => ({
   loadOrderRules: [{ before: prefix + ".pack", after: "other.pack", subjectPackName: prefix + ".pack" }],
@@ -92,6 +114,7 @@ afterEach(async () => {
   ipc.root = "";
   ipc.main.clear();
   ipc.renderer.clear();
+  saves.setups.length = 0;
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -166,3 +189,67 @@ it.each([false, true])(
   },
   20_000,
 );
+
+// S11-4: saves watcher restarts on game switch
+it.fails("an ordinary game switch sets the saves watcher up again for the new game", async () => {
+  ipc.root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-game-switch-saves-"));
+  vi.stubGlobal("window", {});
+  const { default: appData } = await import("../../src/appData");
+  const { default: reducer, setCurrentGame } = await import("../../src/appSlice");
+  const { default: initialState } = await import("../../src/initialAppState");
+  const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
+  const { selectConfigSavePayload } = await import("../../src/config/configSavePayload");
+  const { flushAppConfigWrites } = await import("../../src/appConfigFunctions");
+  const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
+  await import("../../src/preload");
+
+  let state = { ...initialState, currentGame: "wh3" as const } as AppState;
+  appData.currentGame = "wh3";
+  appData.hasReadConfig = true;
+  for (const game of ["wh3", "rome2"] as const) {
+    const base = path.join(ipc.root, game);
+    const folders = {
+      gamePath: path.join(base, "game"),
+      dataFolder: path.join(base, "game", "data"),
+      contentFolder: path.join(base, "content"),
+    };
+    await fs.mkdir(folders.dataFolder, { recursive: true });
+    await fs.mkdir(folders.contentFolder, { recursive: true });
+    appData.gameToConfig[game] = { ...emptyGameConfig() };
+    // Every folder is configured, so a switch never goes through the first-time folder discovery.
+    appData.gamesToGameFolderPaths[game] = { ...initialState.appFolderPaths, ...folders };
+  }
+  const main = {
+    webContents: {
+      send: (name: string, ...args: unknown[]) => ipc.renderer.get(name)?.({}, ...structuredClone(args)),
+      isDestroyed: () => false,
+    },
+    isDestroyed: () => false,
+    setTitle: vi.fn(),
+    once: vi.fn(),
+  };
+  registerIpcMainListeners(main as never, false);
+  window.api!.setCurrentGame((_event, payload) => {
+    state = reducer(state, setCurrentGame(payload));
+  });
+  const switchTo = (game: SupportedGames) =>
+    ipc.main.get("requestGameChange")!({}, game, structuredClone(selectConfigSavePayload(state)));
+
+  try {
+    // The first scan of the session sets the watcher up for the game it runs for.
+    await switchTo("rome2");
+    await vi.waitFor(() => expect(state.currentGame).toBe("rome2"));
+    await vi.waitFor(() => expect(saves.setups).toEqual(["rome2"]));
+    // Going on to another configured game must set it up again, for that game's own save folder.
+    await switchTo("wh3");
+    await vi.waitFor(() => expect(state.currentGame).toBe("wh3"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(saves.setups).toEqual(["rome2", "wh3"]);
+    await switchTo("rome2");
+    await vi.waitFor(() => expect(state.currentGame).toBe("rome2"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(saves.setups).toEqual(["rome2", "wh3", "rome2"]);
+  } finally {
+    await flushAppConfigWrites();
+  }
+}, 20_000);
