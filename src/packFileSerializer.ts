@@ -1199,24 +1199,48 @@ export const prepareLaunchOverwritePacks = async (
       warnings: string[];
     }
 > => {
+  const native = getNativeBinding() ? createMainCommands() : undefined;
+  const game = appData.currentGame;
   for (const mod of mods) {
     const overwrites = overwritesByPath[mod.path];
-    if (!overwrites || overwrites.length == 0) continue;
-    let preflightPack: Pack;
+    if (!overwrites || overwrites.length === 0) continue;
+    const tablesToRead = [...new Set(overwrites.map((overwrite) => overwrite.packFilePath))];
     try {
-      preflightPack = await readPack(mod.path, {
-        tablesToRead: overwrites.map((overwrite) => overwrite.packFilePath),
-      });
+      const unreadableTarget = native
+        ? await native.launchOverwritePreflight({
+            path: mod.path,
+            name: nodePath.basename(mod.path),
+            game,
+            targets: tablesToRead.flatMap((name) => {
+              const parsed = parseDBTablePath(name);
+              const versions = parsed && DBNameToDBVersions[game][parsed.dbName];
+              if (!versions?.length) return [];
+              return [
+                {
+                  name,
+                  versions: versions.map((version) => {
+                    const unsupportedType = findUnsupportedFieldType(version);
+                    return {
+                      version: version.version,
+                      schemaJson: unsupportedType ? null : JSON.stringify(version),
+                      unsupportedType: unsupportedType ?? null,
+                    };
+                  }),
+                },
+              ];
+            }),
+          })
+        : findUnreadableOverwriteTarget(await readPack(mod.path, { tablesToRead }), overwrites);
+      if (unreadableTarget) return { message: unreadableTarget };
     } catch (error) {
-      // A pack whose index does not fit used to read as empty and end up in the message below; keep it a message.
       return {
         message: `Could not read ${mod.name} to check its data overwrites: ${(error as Error).message}`,
       };
     }
-    const unreadableTarget = findUnreadableOverwriteTarget(preflightPack, overwrites);
-    if (unreadableTarget) return { message: unreadableTarget };
   }
-  if (!fsExtra.existsSync(overwritesDirPath)) {
+  if (native) {
+    await native.launchOverwriteOutput({ action: "ensureDirectory", pathUnits: toUtf16Units(overwritesDirPath) });
+  } else if (!fsExtra.existsSync(overwritesDirPath)) {
     await fsExtra.ensureDir(overwritesDirPath);
   }
   const packs: Array<{ sourcePath: string; name: string; targetPath: string }> = [];
@@ -1228,7 +1252,16 @@ export const prepareLaunchOverwritePacks = async (
       outcome = await createOverwritePack(mod.path, targetPath, overwritesByPath[mod.path]);
     } catch (error) {
       // The launch must not go on with a missing or partial overwrite pack, nor leave this call's earlier ones behind.
-      await Promise.all(packs.map((pack) => fsExtra.remove(pack.targetPath).catch(() => undefined)));
+      if (native) {
+        await native
+          .launchOverwriteOutput({
+            action: "rollbackFiles",
+            pathsUnits: packs.map((pack) => toUtf16Units(pack.targetPath)),
+          })
+          .catch(() => undefined);
+      } else {
+        await Promise.all(packs.map((pack) => fs.promises.unlink(pack.targetPath).catch(() => undefined)));
+      }
       if (error instanceof UnreadableOverwriteTargetError) return { message: error.message };
       const reason = error instanceof Error ? error.message : String(error);
       console.error(error);
@@ -1240,7 +1273,11 @@ export const prepareLaunchOverwritePacks = async (
       warnings.push(describeSkippedOverwrites(mod.name, outcome.skipped, outcome.written));
     if (!outcome.written) {
       // An overwrite pack from an earlier launch must not shadow the original mod.
-      if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) fs.unlinkSync(targetPath);
+      if (native) {
+        await native.launchOverwriteOutput({ action: "removeStaleFile", pathUnits: toUtf16Units(targetPath) });
+      } else if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+        fs.unlinkSync(targetPath);
+      }
       continue;
     }
     packs.push({ sourcePath: mod.path, name: mod.name, targetPath });

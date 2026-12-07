@@ -19,6 +19,8 @@ const env = process.env;
 const names = new Set([
   "native_status",
   "launch_encode_overwrite_rows",
+  "launch_overwrite_preflight",
+  "launch_overwrite_output",
   "game_log_read_tail",
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
@@ -63,10 +65,10 @@ describe("backendCommand validation", () => {
     expect(target.command).not.toHaveBeenCalled();
   });
 
-  it("keeps launch overwrite row encoding main-only", async () => {
-    expect(await code(handleBackendCommand(target, names, "launch_encode_overwrite_rows", "{}", undefined))).toBe(
-      "UNKNOWN_COMMAND",
-    );
+  it("keeps launch overwrite commands main-only", async () => {
+    for (const name of ["launch_encode_overwrite_rows", "launch_overwrite_preflight", "launch_overwrite_output"]) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
     expect(target.command).not.toHaveBeenCalled();
   });
 

@@ -1957,6 +1957,26 @@ export type OptionPackFlags = {
 /**  A cell as produced by the launch overwrite viewer. */
 export type OverwriteCell = string | boolean;
 
+export type OverwriteOutputArgs = { action: "ensureDirectory"; pathUnits: number[] } | { action: "removeStaleFile"; pathUnits: number[] } | { action: "rollbackFiles"; pathsUnits: number[][] };
+
+export type OverwritePreflightArgs = {
+	path: string,
+	name: string,
+	game: string,
+	targets: OverwritePreflightTarget[],
+};
+
+export type OverwritePreflightTarget = {
+	name: string,
+	versions: OverwritePreflightVersion[],
+};
+
+export type OverwritePreflightVersion = {
+	version: number,
+	schemaJson: string | null,
+	unsupportedType: string | null,
+};
+
 export type OverwriteRowRule = {
 	operation: string,
 	columnIndices: number[],
@@ -4160,6 +4180,8 @@ export const COMMAND_NAMES = [
   "launch_encode_overwrite_rows",
   "launch_find_game_processes",
   "launch_is_windows_process_running",
+  "launch_overwrite_output",
+  "launch_overwrite_preflight",
   "launch_parse_process_output",
   "launch_start_process",
   "launch_terminate_game_process",
@@ -4300,6 +4322,8 @@ export interface Commands {
   launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
   launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
+  launchOverwriteOutput(args: OverwriteOutputArgs, requestId?: string): Promise<null>;
+  launchOverwritePreflight(args: OverwritePreflightArgs, requestId?: string): Promise<string | null>;
   launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
   launchStartProcess(args: StartProcessArgs, requestId?: string): Promise<StartProcessResult>;
   launchTerminateGameProcess(args: GameProcessArgs, requestId?: string): Promise<TerminateResult>;
@@ -4476,6 +4500,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_find_game_processes", JSON.stringify(args), requestId)) as GameProcessIds,
   launchIsWindowsProcessRunning: async (args, requestId) =>
     JSON.parse(await transport("launch_is_windows_process_running", JSON.stringify(args), requestId)) as WindowsProcessRunning,
+  launchOverwriteOutput: async (args, requestId) =>
+    JSON.parse(await transport("launch_overwrite_output", JSON.stringify(args), requestId)) as null,
+  launchOverwritePreflight: async (args, requestId) =>
+    JSON.parse(await transport("launch_overwrite_preflight", JSON.stringify(args), requestId)) as string | null,
   launchParseProcessOutput: async (args, requestId) =>
     JSON.parse(await transport("launch_parse_process_output", JSON.stringify(args), requestId)) as ParsedProcessOutput,
   launchStartProcess: async (args, requestId) =>

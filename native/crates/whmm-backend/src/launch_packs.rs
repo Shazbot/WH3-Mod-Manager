@@ -538,8 +538,156 @@ pub async fn launch_encode_overwrite_rows(
     ctx.backend().spawn_cpu(move || encode_overwrite_rows(args)).await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OverwritePreflightVersion {
+    pub version: i32,
+    pub schema_json: Option<String>,
+    pub unsupported_type: Option<String>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OverwritePreflightTarget {
+    pub name: String,
+    pub versions: Vec<OverwritePreflightVersion>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OverwritePreflightArgs {
+    pub path: String,
+    pub name: String,
+    pub game: String,
+    pub targets: Vec<OverwritePreflightTarget>,
+}
+
+fn check_overwrite_target(
+    reader: &whmm_core::pack::PackReader,
+    index: usize,
+    versions: &[OverwritePreflightVersion],
+    location: &str,
+) -> Result<Option<String>, CommandError> {
+    use whmm_core::db::{parse_db_table_gui_partial, read_preamble, DbVersion};
+    let partial = |reason: &str| format!(
+        "Data overwrites cannot be applied to {location}: it was only partly read ({reason}), so rebuilding it would drop the rows that could not be read."
+    );
+    let unreadable = |reason: &str| format!(
+        "Data overwrites cannot be applied to {location}: it could not be read ({reason}), so rebuilding it would drop all its rows."
+    );
+    let bytes = match reader.read_payload(index, whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES) {
+        Ok(bytes) => bytes,
+        Err(error) => return Ok(Some(partial(&error.0))),
+    };
+    let preamble = match read_preamble(&bytes) {
+        Ok(preamble) => preamble,
+        Err(error) => return Ok(Some(partial(&error.0))),
+    };
+    let selected = versions
+        .iter()
+        .find(|version| Some(version.version) == preamble.version)
+        .or_else(|| versions.iter().find(|version| version.version == 0))
+        .filter(|version| preamble.version.is_none_or(|file_version| version.version >= file_version));
+    let Some(version) = selected else {
+        let reason = match preamble.version {
+            Some(version) => format!("no schema version matches its file version {version}"),
+            None => "it has no version marker and no schema version 0 exists".to_owned(),
+        };
+        return Ok(Some(unreadable(&reason)));
+    };
+    if let Some(field_type) = &version.unsupported_type {
+        return Ok(Some(unreadable(&format!(
+            "its schema version {} has the unsupported field type {field_type}", version.version
+        ))));
+    }
+    let schema = DbVersion::from_json(version.schema_json.as_deref().ok_or_else(|| {
+        CommandError::invalid_args("Missing overwrite preflight schema")
+    })?).map_err(|error| CommandError::invalid_args(error.0))?;
+    let error = match parse_db_table_gui_partial(&bytes, &schema) {
+        Ok(table) => table.error,
+        Err(error) => Some(error),
+    };
+    Ok(error.map(|error| partial(&error.0)))
+}
+
+fn overwrite_preflight(args: OverwritePreflightArgs) -> Result<Option<String>, CommandError> {
+    let game = PackGame::from_id(&args.game).ok_or_else(|| CommandError::invalid_args("Unknown pack game"))?;
+    let reader = match whmm_core::pack::PackReader::open(&args.path, game, DEFAULT_MAX_INDEX_BYTES) {
+        Ok(reader) => reader,
+        Err(error) if error.0.starts_with("ENOENT:") => return Ok(None),
+        Err(error) => return Err(CommandError::new(INVALID_PACK, error.0)),
+    };
+    let targets: HashMap<_, _> = args.targets.iter().map(|target| (&target.name, &target.versions)).collect();
+    let mut entries: Vec<_> = reader.index().entries.iter().enumerate()
+        .filter(|(_, entry)| targets.contains_key(&entry.name)).collect();
+    entries.sort_by(|(_, a), (_, b)| compare_packed_file_names(&a.name, &b.name));
+    for (index, entry) in entries {
+        let location = format!("table '{}' in {} ({})", entry.name, args.name, args.path);
+        if let Some(refusal) = check_overwrite_target(&reader, index, targets[&entry.name], &location)? {
+            return Ok(Some(refusal));
+        }
+    }
+    Ok(None)
+}
+
+/// Checks only exact overwrite targets and keeps parsed cells inside Rust.
+#[specta::specta]
+pub async fn launch_overwrite_preflight(
+    ctx: CommandContext,
+    args: OverwritePreflightArgs,
+) -> Result<Option<String>, CommandError> {
+    ctx.backend().spawn_cpu(move || overwrite_preflight(args)).await?
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(tag = "action", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum OverwriteOutputArgs {
+    EnsureDirectory { path_units: Vec<u16> },
+    RemoveStaleFile { path_units: Vec<u16> },
+    RollbackFiles { paths_units: Vec<Vec<u16>> },
+}
+
+/// Overwrite output directory setup and file-only cleanup.
+#[specta::specta]
+pub async fn launch_overwrite_output(
+    ctx: CommandContext,
+    args: OverwriteOutputArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().spawn_cpu(move || {
+        let path = |units: &[u16]| path_from_units(units)
+            .ok_or_else(|| CommandError::invalid_args("Invalid overwrite output path"));
+        match args {
+            OverwriteOutputArgs::EnsureDirectory { path_units } => {
+                let root = path(&path_units)?;
+                if !root.exists() {
+                    std::fs::create_dir_all(&root).map_err(|error| io_error(error, "mkdir", &root))?;
+                }
+            }
+            OverwriteOutputArgs::RemoveStaleFile { path_units } => {
+                let file = path(&path_units)?;
+                match std::fs::metadata(&file) {
+                    Ok(metadata) if metadata.is_file() => {
+                        std::fs::remove_file(&file).map_err(|error| io_error(error, "unlink", &file))?;
+                    }
+                    Ok(_) => {}
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(io_error(error, "stat", &file)),
+                }
+            }
+            OverwriteOutputArgs::RollbackFiles { paths_units } => {
+                for units in paths_units {
+                    if let Ok(file) = path(&units) {
+                        let _ = std::fs::remove_file(file);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }).await?
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![launch_write_option_pack, launch_write_copy_pack, launch_encode_overwrite_rows]
+    collect_commands![launch_write_option_pack, launch_write_copy_pack, launch_encode_overwrite_rows, launch_overwrite_preflight, launch_overwrite_output]
 }
 
 #[cfg(test)]
