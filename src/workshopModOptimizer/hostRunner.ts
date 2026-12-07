@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as os from "node:os";
+import { getNativeBinding } from "../native/loader";
 import { DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS, type WorkshopOptimizerOptions } from "./options";
 
 /**
@@ -457,13 +458,86 @@ export interface RunHostOptions {
   onStarted?: (pid: number | undefined) => void;
 }
 
-const MAX_STDERR_CHARS = 16 * 1024;
+export const MAX_STDERR_CHARS = 16 * 1024;
+
+/**
+ * What a run's stdout lines and its exit mean, shared by the Node runner and the backend runner so both classify
+ * identically: `handleLine` per line (without its line ending), then `outcome` once the process ended.
+ */
+export class HostRunCollector {
+  private result: HostResultLine | undefined;
+  private probe: HostProbeLine | undefined;
+  private check: HostCheckLine | undefined;
+  private errorLine: HostErrorLine | undefined;
+  private versionText = "";
+
+  constructor(private readonly onProgress?: (line: HostProgressLine) => void) {}
+
+  /** The text a line that is not a host message leaves behind (`--version` prints it). */
+  setVersionText(text: string) {
+    if (text.trim()) this.versionText = text.trim();
+  }
+
+  handleLine(rawLine: string) {
+    const line = parseHostLine(rawLine);
+    if (!line) {
+      if (rawLine.trim()) this.versionText = rawLine.trim();
+      return;
+    }
+    if (line.type === "progress") {
+      try {
+        this.onProgress?.(line);
+      } catch {
+        // A progress consumer must never stop the run.
+      }
+    } else if (line.type === "result") this.result = line;
+    else if (line.type === "probe") this.probe = line;
+    else if (line.type === "check") this.check = line;
+    else if (line.type === "error") this.errorLine = line;
+  }
+
+  outcome(code: number | null, aborted: boolean, stderrTail: string): HostRunOutcome {
+    const { result, probe, check, errorLine, versionText } = this;
+    if (aborted) return { kind: "canceled" };
+    if (code === 3 || (result && result.status === "cancelled") || (check && check.status === "cancelled")) {
+      return { kind: "canceled" };
+    }
+    if (code === 0) {
+      if (check) return { kind: "check", check };
+      if (probe) return { kind: "probe", probe };
+      if (result) return { kind: "result", result };
+      return versionText ? { kind: "version", text: versionText } : { kind: "ok" };
+    }
+    return {
+      kind: "failed",
+      exitCode: code,
+      message: errorLine?.message || stderrTail.trim().split("\n").slice(-3).join(" ") || `exit code ${code}`,
+      stderr: stderrTail,
+    };
+  }
+}
+
+/** The backend runs the host (S14) unless a test seam or `WHMM_ASSET_HOST_RUNNER=node` asks for Node's. */
+const shouldUseNativeRunner = (options: RunHostOptions) =>
+  !options.spawnProcess &&
+  !options.setPriority &&
+  process.env.WHMM_ASSET_HOST_RUNNER !== "node" &&
+  !!getNativeBinding();
 
 /**
  * Starts the host and resolves with how it ended. An abort kills the process and resolves
  * `canceled`; the caller removes the temp files the host may have left.
  */
-export const runHost = (options: RunHostOptions): Promise<HostRunOutcome> =>
+export const runHost = async (options: RunHostOptions): Promise<HostRunOutcome> => {
+  if (shouldUseNativeRunner(options)) {
+    // Loaded on demand: the native runner reaches the Electron main backend, which this module must not import.
+    const { runHostNative } = await import("./hostRunnerNative");
+    return runHostNative(options, new HostRunCollector(options.onProgress));
+  }
+  return runHostWithNode(options);
+};
+
+const runHostWithNode = (options: RunHostOptions): Promise<HostRunOutcome> =>
   new Promise<HostRunOutcome>((resolve) => {
     const spawnProcess = options.spawnProcess ?? defaultSpawnHostProcess;
     let child: HostChildProcess;
@@ -484,11 +558,7 @@ export const runHost = (options: RunHostOptions): Promise<HostRunOutcome> =>
     options.onStarted?.(child.pid);
 
     let settled = false;
-    let result: HostResultLine | undefined;
-    let probe: HostProbeLine | undefined;
-    let check: HostCheckLine | undefined;
-    let errorLine: HostErrorLine | undefined;
-    let versionText = "";
+    const collector = new HostRunCollector(options.onProgress);
     let stderrTail = "";
     let buffer = "";
     const finish = (outcome: HostRunOutcome) => {
@@ -506,29 +576,11 @@ export const runHost = (options: RunHostOptions): Promise<HostRunOutcome> =>
       finish({ kind: "canceled" });
     };
 
-    const handleLine = (rawLine: string) => {
-      const line = parseHostLine(rawLine);
-      if (!line) {
-        if (rawLine.trim()) versionText = rawLine.trim();
-        return;
-      }
-      if (line.type === "progress") {
-        try {
-          options.onProgress?.(line);
-        } catch {
-          // A progress consumer must never stop the run.
-        }
-      } else if (line.type === "result") result = line;
-      else if (line.type === "probe") probe = line;
-      else if (line.type === "check") check = line;
-      else if (line.type === "error") errorLine = line;
-    };
-
     child.stdout?.on("data", (chunk: Buffer | string) => {
       buffer += chunk.toString();
       let newline = buffer.indexOf("\n");
       while (newline >= 0) {
-        handleLine(buffer.slice(0, newline));
+        collector.handleLine(buffer.slice(0, newline));
         buffer = buffer.slice(newline + 1);
         newline = buffer.indexOf("\n");
       }
@@ -538,24 +590,9 @@ export const runHost = (options: RunHostOptions): Promise<HostRunOutcome> =>
     });
     child.on("error", (error) => finish({ kind: "failed", exitCode: null, message: error.message }));
     child.on("exit", (code) => {
-      if (buffer.trim()) handleLine(buffer);
+      if (buffer.trim()) collector.handleLine(buffer);
       buffer = "";
-      if (options.signal?.aborted) return finish({ kind: "canceled" });
-      if (code === 3 || (result && result.status === "cancelled") || (check && check.status === "cancelled")) {
-        return finish({ kind: "canceled" });
-      }
-      if (code === 0) {
-        if (check) return finish({ kind: "check", check });
-        if (probe) return finish({ kind: "probe", probe });
-        if (result) return finish({ kind: "result", result });
-        return finish(versionText ? { kind: "version", text: versionText } : { kind: "ok" });
-      }
-      finish({
-        kind: "failed",
-        exitCode: code,
-        message: errorLine?.message || stderrTail.trim().split("\n").slice(-3).join(" ") || `exit code ${code}`,
-        stderr: stderrTail,
-      });
+      finish(collector.outcome(code, !!options.signal?.aborted, stderrTail));
     });
 
     if (options.signal?.aborted) onAbort();
