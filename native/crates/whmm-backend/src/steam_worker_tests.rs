@@ -514,3 +514,23 @@ async fn download_wait_commands_share_the_set_and_validate() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Node marks fd 2 close-on-exec; the sidecar must still get the app's stderr.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn sidecar_keeps_stderr_when_the_parent_marks_it_close_on_exec() {
+    let flags = unsafe { libc::fcntl(2, libc::F_GETFD) };
+    assert!(flags >= 0);
+    unsafe { libc::fcntl(2, libc::F_SETFD, flags | libc::FD_CLOEXEC) };
+    let (command, exe) = shell(
+        "",
+        r#"printf '{"msg":"%s"}\n' "$(readlink /proc/self/fd/2 || echo closed)""#,
+    );
+    let (result, lines) = run_collect(command, &exe).await;
+    unsafe { libc::fcntl(2, libc::F_SETFD, flags) };
+    assert_eq!(result.unwrap().code, Some(0));
+    assert!(
+        matches!(&lines[..], [SidecarLine::Message(msg)] if msg != "\"closed\""),
+        "{lines:?}"
+    );
+}

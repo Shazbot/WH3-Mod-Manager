@@ -182,6 +182,19 @@ fn spawn_error(executable: &Path, error: &std::io::Error) -> CommandError {
     )
 }
 
+/// The parent's stderr for the child. Node marks its stdio descriptors close-on-exec, so `Stdio::inherit()` would
+/// leave the child without fd 2; a duplicate is `dup2`-ed onto fd 2 in the child, which clears the flag.
+fn inherited_stderr() -> Stdio {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsFd;
+        if let Ok(fd) = std::io::stderr().as_fd().try_clone_to_owned() {
+            return Stdio::from(fd);
+        }
+    }
+    Stdio::inherit()
+}
+
 /// Builds the sidecar command: no stdin, piped stdout, inherited stderr, no console window, killed when dropped.
 /// On Linux the executable's folder leads `LD_LIBRARY_PATH` so `libsteam_api.so` beside it is found even without
 /// the build's `$ORIGIN` rpath.
@@ -191,7 +204,7 @@ pub(crate) fn sidecar_command(executable: &Path, args: &[String]) -> ProcessComm
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(inherited_stderr())
         .kill_on_drop(true);
     #[cfg(windows)]
     {
