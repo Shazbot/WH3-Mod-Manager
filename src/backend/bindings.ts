@@ -1119,6 +1119,17 @@ export type Effect = {
 	isGood?: boolean | null,
 };
 
+export type EncodeOverwriteRowsArgs = {
+	fieldTypes: string[],
+	rows: OverwriteCell[][],
+	rules: OverwriteRowRule[],
+};
+
+export type EncodeOverwriteRowsResult = {
+	rowCount: number,
+	bytesBase64: string,
+};
+
 export type EsfMapArgs = {
 	/**  The load, as for `esf_map_build`. */
 	build: EsfMapBuildArgs,
@@ -1941,6 +1952,17 @@ export type OptionPackFlags = {
 	scriptLogging: boolean,
 	autoStartCustomBattle: boolean,
 	autoStartNewCampaign: boolean,
+};
+
+/**  A cell as produced by the launch overwrite viewer. */
+export type OverwriteCell = string | boolean;
+
+export type OverwriteRowRule = {
+	operation: string,
+	columnIndices: number[],
+	columnValues: OverwriteCell[],
+	overwriteIndex: number | null,
+	overwriteData: OverwriteCell | null,
 };
 
 export type PackClosed = {
@@ -4135,6 +4157,7 @@ export const COMMAND_NAMES = [
   "game_log_count_errors",
   "game_log_read_tail",
   "global_search",
+  "launch_encode_overwrite_rows",
   "launch_find_game_processes",
   "launch_is_windows_process_running",
   "launch_parse_process_output",
@@ -4274,6 +4297,7 @@ export interface Commands {
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
+  launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
   launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
   launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
   launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
@@ -4446,6 +4470,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
   globalSearch: async (args, requestId) =>
     JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
+  launchEncodeOverwriteRows: async (args, requestId) =>
+    JSON.parse(await transport("launch_encode_overwrite_rows", JSON.stringify(args), requestId)) as EncodeOverwriteRowsResult,
   launchFindGameProcesses: async (args, requestId) =>
     JSON.parse(await transport("launch_find_game_processes", JSON.stringify(args), requestId)) as GameProcessIds,
   launchIsWindowsProcessRunning: async (args, requestId) =>

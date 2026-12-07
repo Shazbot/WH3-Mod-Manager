@@ -432,8 +432,114 @@ pub async fn launch_write_copy_pack(ctx: CommandContext, args: WriteCopyPackArgs
         .await?
 }
 
+/// A cell as produced by the launch overwrite viewer.
+#[derive(Clone, Debug, Deserialize, specta::Type)]
+#[serde(untagged)]
+pub enum OverwriteCell {
+    Text(String),
+    Bool(bool),
+}
+
+impl OverwriteCell {
+    fn matches(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Text(left), Self::Text(right)) => left == right,
+            (Self::Bool(left), Self::Bool(right)) => left == right,
+            (Self::Text(text), Self::Bool(flag)) | (Self::Bool(flag), Self::Text(text)) => {
+                whmm_flows::js_coerce::string_to_number(text) == f64::from(u8::from(*flag))
+            }
+        }
+    }
+
+    fn into_json(self) -> whmm_core::json::Json {
+        match self {
+            Self::Text(text) => whmm_core::json::Json::Str(text),
+            Self::Bool(flag) => whmm_core::json::Json::Bool(flag),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OverwriteRowRule {
+    pub operation: String,
+    pub column_indices: Vec<i32>,
+    pub column_values: Vec<OverwriteCell>,
+    pub overwrite_index: Option<i32>,
+    pub overwrite_data: Option<OverwriteCell>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EncodeOverwriteRowsArgs {
+    pub field_types: Vec<String>,
+    pub rows: Vec<Vec<OverwriteCell>>,
+    pub rules: Vec<OverwriteRowRule>,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EncodeOverwriteRowsResult {
+    pub row_count: u32,
+    pub bytes_base64: String,
+}
+
+fn encode_overwrite_rows(mut args: EncodeOverwriteRowsArgs) -> Result<EncodeOverwriteRowsResult, CommandError> {
+    for rule in args.rules {
+        if rule.operation != "EDIT" && rule.operation != "REMOVE" {
+            continue;
+        }
+        args.rows.retain_mut(|row| {
+            let matches = rule.column_indices.iter().enumerate().all(|(index, column)| {
+                let cell = usize::try_from(*column).ok().and_then(|column| row.get(column));
+                match (rule.column_values.get(index), cell) {
+                    (Some(expected), Some(cell)) => expected.matches(cell),
+                    (None, None) => true,
+                    _ => false,
+                }
+            });
+            if !matches {
+                return true;
+            }
+            if rule.operation == "REMOVE" {
+                return false;
+            }
+            // EDIT index zero has historically been a no-op.
+            if let (Some(index), Some(value)) = (rule.overwrite_index, &rule.overwrite_data) {
+                if index > 0 {
+                    if let Some(cell) = row.get_mut(index as usize) {
+                        *cell = value.clone();
+                    }
+                }
+            }
+            true
+        });
+    }
+
+    let row_count = u32::try_from(args.rows.len()).map_err(|_| CommandError::invalid_args("Too many overwrite rows"))?;
+    let mut bytes = Vec::new();
+    for row in args.rows {
+        if row.len() != args.field_types.len() {
+            return Err(CommandError::invalid_args("Overwrite row does not match the table schema"));
+        }
+        for (field_type, cell) in args.field_types.iter().zip(row) {
+            bytes.extend(whmm_flows::type_to_buffer::type_to_buffer(field_type, &cell.into_json()).map_err(CommandError::invalid_args)?);
+        }
+    }
+    Ok(EncodeOverwriteRowsResult { row_count, bytes_base64: crate::packs::base64(&bytes) })
+}
+
+/// Applies launch table edits and encodes the replacement row bytes on the backend pool.
+#[specta::specta]
+pub async fn launch_encode_overwrite_rows(
+    ctx: CommandContext,
+    args: EncodeOverwriteRowsArgs,
+) -> Result<EncodeOverwriteRowsResult, CommandError> {
+    ctx.backend().spawn_cpu(move || encode_overwrite_rows(args)).await?
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![launch_write_option_pack, launch_write_copy_pack]
+    collect_commands![launch_write_option_pack, launch_write_copy_pack, launch_encode_overwrite_rows]
 }
 
 #[cfg(test)]
@@ -441,6 +547,28 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn overwrite_rows_keep_js_matching_and_rule_order() {
+        let args = serde_json::from_str(r#"{
+            "fieldTypes":["Boolean","I64"],
+            "rows":[[true,"1"], [true,"2"], [false,"3"]],
+            "rules":[
+              {"operation":"EDIT","columnIndices":[0,1],"columnValues":["0x1","1"],
+               "overwriteIndex":1,"overwriteData":"9007199254740993"},
+              {"operation":"EDIT","columnIndices":[],"columnValues":[],"overwriteIndex":0,"overwriteData":false},
+              {"operation":"REMOVE","columnIndices":[1],"columnValues":["2"]},
+              {"operation":"APPEND","columnIndices":[],"columnValues":[]}
+            ]
+        }"#).unwrap();
+        let encoded = encode_overwrite_rows(args).unwrap();
+        let mut bytes = vec![1];
+        bytes.extend_from_slice(&9007199254740993_i64.to_le_bytes());
+        bytes.push(0);
+        bytes.extend_from_slice(&3_i64.to_le_bytes());
+        assert_eq!(encoded.row_count, 2);
+        assert_eq!(encoded.bytes_base64, crate::packs::base64(&bytes));
+    }
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

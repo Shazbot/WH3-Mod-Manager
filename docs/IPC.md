@@ -131,6 +131,8 @@ The launch option pack (`<userData>/tempPacks/!!!!out.pack`: units as generals, 
 
 `startGame` writes the mod-list file (`used_mods.txt`, or `my_mods.txt` when that write fails; the launch argument names the one written) with `writeModListFile` and, for Attila, Rome 2 and Shogun 2, `steam_appid.txt` with `writeSteamAppIdFile` (both in `src/utility/gameLaunch.ts`, now `async`). Main still builds the text; the bytes are written in Rust (`launch_write_mod_list`, `launch_write_steam_appid`) when the addon is loaded and by `fs.writeFileSync` otherwise. The game itself is started by `launchGame` (Rust `launch_start_process` when the addon is loaded, Node `spawn` otherwise; same early-exit rule). The running-game checks (`findGameProcessIds`, `isWindowsProcessRunning`, `terminateGameProcess` in `src/utility/gameProcess.ts`) run the same `tasklist`/`ps`/`taskkill`/`pkill` commands from Rust the same way. See `docs/NATIVE.md` "Launch I/O (C7)".
 
+Launch data overwrites use the main-only `launch_encode_overwrite_rows` command for row edits and encoding when the addon is available. The launch handler retains preflight, warnings, and cleanup, and publishes replacement packs through the existing copy-pack writer.
+
 `startGame` carries the saved `workshopOptimizerOptions` and current rigid compression setting with the launch settings. `updateWorkshopOptimizerBackground` refreshes the current enabled-mod snapshot and options. Timed background passes are disabled; the background optimizer runs only when explicitly requested through `runWorkshopOptimizerBackgroundNow`, while launch optimization continues to create cached results as needed.
 
 ### Save games

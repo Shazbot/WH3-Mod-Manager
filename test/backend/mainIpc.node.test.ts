@@ -18,6 +18,7 @@ import { resetNativeBindingForTests } from "../../src/native/loader";
 const env = process.env;
 const names = new Set([
   "native_status",
+  "launch_encode_overwrite_rows",
   "game_log_read_tail",
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
@@ -59,6 +60,13 @@ describe("backendCommand validation", () => {
     expect(await code(handleBackendCommand(target, names, "native_status", { a: 1 }, undefined))).toBe("INVALID_ARGS");
     expect(await code(handleBackendCommand(target, names, "native_status", "{}", 7))).toBe("INVALID_ARGS");
     expect(await code(handleBackendCommand(target, names, "native_status", "{}", ""))).toBe("INVALID_ARGS");
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps launch overwrite row encoding main-only", async () => {
+    expect(await code(handleBackendCommand(target, names, "launch_encode_overwrite_rows", "{}", undefined))).toBe(
+      "UNKNOWN_COMMAND",
+    );
     expect(target.command).not.toHaveBeenCalled();
   });
 

@@ -36,7 +36,6 @@ import { normalizePackFilePathKey } from "./utility/packFilePathUtils";
 import { isPackedFlowName } from "./nodeGraph/flowPackOperations";
 import { isPartialFile } from "./nodeGraph/partialFile";
 import getPackTableData, { isSchemaFieldNumber, isSchemaFieldNumberInteger } from "./utility/frontend/packDataHandling";
-import deepClone from "clone-deep";
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
 import { getSavesFolderPath } from "./gameSaves";
 import { createMainCommands } from "./backend/main";
@@ -1029,6 +1028,62 @@ export const findUnreadableOverwriteTarget = (
   }
   return undefined;
 };
+const isNativeOverwriteCell = (value: unknown): value is PlainPackDataTypes =>
+  typeof value === "boolean" || (typeof value === "string" && !/[\uD800-\uDFFF]/u.test(value));
+
+const isNativeOverwriteIndex = (index: number) =>
+  Number.isInteger(index) && index >= -2147483648 && index <= 2147483647;
+
+const encodeLaunchOverwriteRows = async (
+  rows: PlainPackFileData,
+  version: DBVersion,
+  rules: PackDataOverwrite[],
+): Promise<{ rowCount: number; rowBytes: Buffer }> => {
+  const fieldTypes = version.fields.map((field) => field.field_type);
+  const activeRules = rules.filter(({ operation }) => operation === "EDIT" || operation === "REMOVE");
+  if (
+    getNativeBinding() &&
+    rows.every((row) => row.length === fieldTypes.length && row.every(isNativeOverwriteCell)) &&
+    activeRules.every(
+      ({ columnIndices, columnValues, overwriteIndex, overwriteData }) =>
+        columnIndices.every(isNativeOverwriteIndex) &&
+        columnValues.every(isNativeOverwriteCell) &&
+        (overwriteIndex === undefined || isNativeOverwriteIndex(overwriteIndex)) &&
+        (overwriteData === undefined || isNativeOverwriteCell(overwriteData)),
+    )
+  ) {
+    const encoded = await createMainCommands().launchEncodeOverwriteRows({
+      fieldTypes,
+      rows,
+      rules: activeRules.map(({ operation, columnIndices, columnValues, overwriteIndex, overwriteData }) => ({
+        operation,
+        columnIndices,
+        columnValues,
+        overwriteIndex: overwriteIndex ?? null,
+        overwriteData: overwriteData ?? null,
+      })),
+    });
+    return { rowCount: encoded.rowCount, rowBytes: Buffer.from(encoded.bytesBase64, "base64") };
+  }
+
+  let editedRows = rows;
+  for (const rule of activeRules) {
+    editedRows = editedRows.flatMap((row) => {
+      if (!rule.columnIndices.every((column, index) => rule.columnValues[index] == row[column])) return [row];
+      if (rule.operation === "REMOVE") return [];
+      if (!rule.overwriteIndex || rule.overwriteData === undefined) return [row];
+      const edited = [...row];
+      edited[rule.overwriteIndex] = rule.overwriteData;
+      return [edited];
+    });
+  }
+  const chunks: Buffer[] = [];
+  for (const row of editedRows) {
+    for (const [index, fieldType] of fieldTypes.entries()) chunks.push(await typeToBuffer(fieldType, row[index]));
+  }
+  return { rowCount: editedRows.length, rowBytes: Buffer.concat(chunks) };
+};
+
 /** A targeted table that got no overwrite, and why. */
 export type SkippedOverwriteTable = { table: string; reason: string };
 /**
@@ -1072,7 +1127,6 @@ export const createOverwritePack = async (
           continue;
         }
         const packTableData = packTableDatas[packedFile.name];
-        console.log("PARSED packTableData for", packedFile.name, packTableData);
         const currentTableOverwrites = overwrites.filter(
           (iterOverwrite) => iterOverwrite.packFilePath == packedFile.name,
         );
@@ -1085,64 +1139,22 @@ export const createOverwritePack = async (
           });
           continue;
         }
-        let clonedTableData = deepClone(packTableData) as PlainPackFileData;
-        for (const overwrite of currentTableOverwrites) {
-          if (overwrite.operation == "EDIT" || overwrite.operation == "REMOVE") {
-            clonedTableData = clonedTableData.reduce<PlainPackFileData>((acc, item) => {
-              const isMatch = overwrite.columnIndices.reduce((isMatch, columnIndex, index) => {
-                return isMatch && overwrite.columnValues[index] == item[columnIndex];
-              }, true);
-              if (isMatch) {
-                console.log("isMatch FOR", overwrite.columnValues);
-                console.log("item is", item);
-                console.log("operation is", overwrite.operation);
-                if (overwrite.operation == "REMOVE") return acc;
-                if (overwrite.operation == "EDIT" && overwrite.overwriteIndex && overwrite.overwriteData != undefined) {
-                  const clonedRow = deepClone(item);
-                  clonedRow[overwrite.overwriteIndex] = overwrite.overwriteData;
-                  acc.push(clonedRow);
-                  return acc;
-                }
-              }
-              acc.push(item);
-              return acc;
-            }, [] as PlainPackFileData);
-          }
-        }
-        console.log("NEW clonedTableData is:", clonedTableData);
-        const newPackFile = deepClone(packedFile) as PackedFile;
+        const { rowCount, rowBytes } = await encodeLaunchOverwriteRows(
+          packTableData,
+          dbversion,
+          currentTableOverwrites,
+        );
+        const newPackFile = { ...packedFile };
         packFilesToAdd.push(newPackFile);
-        // console.log("chunked into ", chunkedSchemaIntoRows.length);
-        // console.log("num fields in row is ", dbversion.fields.length);
-        // console.log("db types are ", dbversion.fields.map((field) => field.name).join(", "));
-        // console.log("with num chunks of ", chunkedSchemaIntoRows.map((row) => row.length).join(","));
         newPackFile.schemaFields = [];
-        newPackFile.file_size = 0;
-        let newTableDataAsBuffer: Buffer = Buffer.from([]);
-        for (const clonedTableDataRow of clonedTableData) {
-          for (const dbFieldsIndex of dbversion.fields.keys()) {
-            const { name, field_type, is_key } = dbversion.fields[dbFieldsIndex];
-            const buffer = await typeToBuffer(field_type, clonedTableDataRow[dbFieldsIndex]);
-            newPackFile.file_size += buffer.length;
-            // newPackFile.schemaFields.push({ type: "Buffer", fields: [{ type: "Buffer", val: buffer }] });
-            newTableDataAsBuffer = Buffer.concat([newTableDataAsBuffer, buffer]);
-            // if (chunkedSchemaIntoRow == chunkedSchemaIntoRows[0]) {
-            //   console.log("AMENDING ", name, resolvedKeyValue);
-            // }
-          }
-        }
+        newPackFile.file_size = rowBytes.length;
         // The table's own header bytes (guid/version markers and flag byte) are written back unchanged, then the count.
-        newPackFile.dbPreamble = packedFile.dbPreamble;
         newPackFile.file_size += (packedFile.dbPreamble?.length ?? 0) + 4;
-        console.log("ORIGINAL PACK file_size is:", packedFile.file_size);
-        console.log("NEW PACK file_size is:", newPackFile.file_size);
-        newPackFile.entryCount = clonedTableData.length;
-        console.log("NEW entry count is:", clonedTableData.length);
-        console.log("NEW buffer length is:", newTableDataAsBuffer.length);
-        if (newTableDataAsBuffer.length > 0)
+        newPackFile.entryCount = rowCount;
+        if (rowBytes.length > 0)
           newPackFile.schemaFields.push({
             type: "Buffer",
-            fields: [{ type: "Buffer", val: newTableDataAsBuffer }],
+            fields: [{ type: "Buffer", val: rowBytes }],
           });
       }
     }
