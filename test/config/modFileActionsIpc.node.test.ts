@@ -821,8 +821,8 @@ describe("copyModsToNewCustomFolder", () => {
 
   it("reports a failing copy per path, keeps copying, and fails as a whole when nothing was copied", async () => {
     const app = await boot();
-    const { destination, first } = await prepare(app);
-    const missing = path.join(app.folders.wh3.contentFolder, "9", "missing.pack");
+    const { destination, first, second: missing } = await prepare(app);
+    await fs.unlink(missing);
     const partial = (await app.invoke("copyModsToNewCustomFolder", {
       destinationPath: destination,
       modPaths: [missing, first],
@@ -851,19 +851,41 @@ describe("copyModsToNewCustomFolder", () => {
     expect(app.appData.gamesToGameFolderPaths.wh3.customModFolders!.map((folder) => folder.path)).not.toContain(second);
   });
 
-  it("keeps today's unchecked paths: a pack that no list knows is copied too", async () => {
-    // The listed-mod rule of decision 2 does not cover this handler.
+  it("skips an unlisted pack before checking conflicts and still copies listed mods", async () => {
     const app = await boot();
-    const { destination } = await prepare(app);
+    const { destination, first } = await prepare(app);
     const stranger = await write(path.join(ipc.root, "elsewhere", "stranger.pack"), "stranger");
-    const result = (await app.invoke("copyModsToNewCustomFolder", {
+    const existing = await write(path.join(destination, "stranger.pack"), "existing");
+    const result = await app.invoke("copyModsToNewCustomFolder", {
       destinationPath: destination,
-      modPaths: [stranger],
+      modPaths: [stranger, first],
       overwrite: false,
-    })) as { success: boolean; copied: string[] };
+    });
     expectNativeRan("copy");
-    expect(result).toMatchObject({ success: true, copied: ["stranger.pack"] });
-    expect(await read(path.join(destination, "stranger.pack"))).toBe("stranger");
+    expect(result).toMatchObject({
+      success: true,
+      copied: ["first.pack"],
+      failed: [{ path: stranger, error: "Mod is no longer in the current mod list." }],
+    });
+    expect(await read(existing)).toBe("existing");
+
+    const otherDestination = path.join(ipc.root, "unlisted-destination");
+    await fs.mkdir(otherDestination);
+    expect(
+      await app.invoke("copyModsToNewCustomFolder", {
+        destinationPath: otherDestination,
+        modPaths: [stranger],
+        overwrite: true,
+      }),
+    ).toEqual({
+      success: false,
+      error: "No mods could be copied.",
+      failed: [{ path: stranger, error: "Mod is no longer in the current mod list." }],
+    });
+    expect(await fs.readdir(otherDestination)).toEqual([]);
+    expect(app.appData.gamesToGameFolderPaths.wh3.customModFolders!.map((folder) => folder.path)).not.toContain(
+      otherDestination,
+    );
   });
 
   it("a thumbnail that cannot be copied is reported in failed, the pack still counts as copied", async () => {

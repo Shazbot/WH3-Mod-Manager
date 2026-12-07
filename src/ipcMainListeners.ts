@@ -6654,34 +6654,48 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     "copyModsToNewCustomFolder",
     async (event, data: { destinationPath: string; modPaths: string[]; overwrite: boolean }) => {
       if (data.modPaths.length === 0) return { success: false, error: "No mods selected." };
-      const folderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
+      const game = appData.currentGame;
+      const folderPaths = appData.gamesToGameFolderPaths[game];
       const candidateFolder = { id: `custom-${randomUUID()}`, path: data.destinationPath };
-      const validationError = await validateCustomModFolders(appData.currentGame, [
+      const validationError = await validateCustomModFolders(game, [
         ...(folderPaths.customModFolders || []),
         candidateFolder,
       ]);
       if (validationError) return { success: false, error: validationError };
 
+      if (appData.currentGame !== game) return { success: false, error: "The current game changed." };
+
+      const failed: Array<{ path: string; error: string }> = [];
+      const sourceMods: Mod[] = [];
+      for (const modPath of data.modPaths) {
+        const mod = findListedPack(appData.allMods, modPath);
+        if (mod) {
+          sourceMods.push(mod);
+        } else {
+          failed.push({ path: modPath, error: "Mod is no longer in the current mod list." });
+        }
+      }
+      if (sourceMods.length === 0) return { success: false, error: "No mods could be copied.", failed };
+
       const actions = modFileActionsNative.commands();
-      const modNames = data.modPaths.map((modPath) => nodePath.basename(modPath));
+      const modNames = sourceMods.map((mod) => nodePath.basename(mod.path));
       const destinationStats = await actions.statKinds(
         modNames.map((modName) => nodePath.join(data.destinationPath, modName)),
       );
+      if (appData.currentGame !== game) return { success: false, error: "The current game changed." };
       const conflicts = modNames.filter((_modName, index) => statExists(destinationStats[index]));
       if (conflicts.length > 0 && !data.overwrite) {
         return { success: false, requiresConfirmation: true, conflicts };
       }
 
-      const knownMods = appData.allMods.length > 0 ? appData.allMods : await getMods(log);
       const copied: string[] = [];
-      const failed: Array<{ path: string; error: string }> = [];
-      for (const modPath of data.modPaths) {
+      for (const sourceMod of sourceMods) {
+        const modPath = sourceMod.path;
         try {
           const modName = nodePath.basename(modPath);
           await actions.copy(modPath, nodePath.join(data.destinationPath, modName));
           copied.push(modName);
-          const sourceMod = knownMods.find((mod) => mod.path === modPath);
-          if (sourceMod?.imgPath && statExists((await actions.statKinds([sourceMod.imgPath]))[0])) {
+          if (sourceMod.imgPath && statExists((await actions.statKinds([sourceMod.imgPath]))[0])) {
             const thumbnailExtension = nodePath.extname(sourceMod.imgPath).toLowerCase();
             if (thumbnailExtension === ".png" || thumbnailExtension === ".jpg") {
               const thumbnailName = `${nodePath.basename(modName, nodePath.extname(modName))}${thumbnailExtension}`;
