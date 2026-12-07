@@ -31,6 +31,9 @@ const names = new Set([
   "steam_legacy_pack_name",
   "github_app_update_check",
   "github_wh3_patch_history",
+  "steam_worker_run",
+  "steam_download_wait_start",
+  "steam_download_wait_add",
   "workshop_staging_inspect",
   "workshop_staging_list",
   "workshop_staging_read_text",
@@ -119,6 +122,13 @@ describe("backendCommand validation", () => {
       "github_wh3_patch_history",
     ]) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Steam sidecar commands main-only", async () => {
+    for (const name of ["steam_worker_run", "steam_download_wait_start", "steam_download_wait_add"]) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", "steam-1"))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();
   });

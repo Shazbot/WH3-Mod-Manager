@@ -19,7 +19,7 @@ specta = { version = "=2.0.0-rc.28", features = ["derive", "function"] }
 # Applies serde attributes (rename_all, tag...) to the specta type graph; the exporter below needs it.
 specta-serde = "=0.0.15"
 specta-typescript = "=0.0.15"
-tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros"] }
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros", "process", "io-util"] }
 log = "0.4"
 rayon = "1"
 # File watching (S11-4a). Exact pin; default features off drops fsevent and crossbeam-channel. Windows uses

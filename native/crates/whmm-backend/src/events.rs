@@ -120,5 +120,8 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::watch::WatchEvents>(),
         info::<crate::watch::WatchError>(),
         info::<crate::game_logs::GameLogTail>(),
+        info::<crate::steam_worker::SteamWorkerMessage>(),
+        info::<crate::steam_worker::SteamWorkerProtocolError>(),
+        info::<crate::steam_worker::SteamDownloadWaitUpdate>(),
     ]
 }

@@ -59,6 +59,8 @@ pub(crate) struct Shared {
     pub(crate) esf_map: crate::esf_map::EsfMapState,
     /// Open packs of the pack viewer (S4b-1).
     pub(crate) packs: crate::packs::PackRegistry,
+    /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
+    pub(crate) download_waits: crate::steam_worker::DownloadWaits,
     // App state / more caches / open packs go here.
 }
 
@@ -106,6 +108,7 @@ impl Backend {
                 buildings: Default::default(),
                 esf_map: Default::default(),
                 packs: Default::default(),
+                download_waits: Default::default(),
             }),
         }
     }

@@ -21,6 +21,9 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "steam_legacy_pack_name",
   "github_app_update_check",
   "github_wh3_patch_history",
+  "steam_worker_run",
+  "steam_download_wait_start",
+  "steam_download_wait_add",
   "workshop_staging_inspect",
   "workshop_staging_list",
   "workshop_staging_read_text",
@@ -93,6 +96,9 @@ const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "watch_events",
   "watch_error",
   "game_log_tail",
+  "steam_worker_message",
+  "steam_worker_protocol_error",
+  "steam_download_wait_update",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

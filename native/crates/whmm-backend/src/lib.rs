@@ -36,6 +36,7 @@ mod schema_cache;
 mod search;
 mod skills;
 mod steam_workshop;
+mod steam_worker;
 mod workshop_staging;
 mod tech;
 mod unit_viewer;

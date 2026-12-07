@@ -2857,6 +2857,31 @@ export type SteamCollectionLookupResult = {
 	modIds: string[],
 };
 
+export type SteamDownloadWaitAddArgs = {
+	waitRequestId: string,
+	ids: string[],
+};
+
+export type SteamDownloadWaitAddResult = {
+	pendingIds: string[],
+};
+
+export type SteamDownloadWaitStartArgs = {
+	executableUnits: number[],
+	appId: string,
+	contentFolderUnits: number[],
+	intervalMs: number,
+};
+
+export type SteamDownloadWaitStartResult = Record<string, never>;
+
+/**  The wait set changed: `readyIds` now have a pack and left the set, `pendingIds` is what is still waited for. */
+export type SteamDownloadWaitUpdate = {
+	requestId: string,
+	readyIds: string[],
+	pendingIds: string[],
+};
+
 export type SteamInstallPathArgs = Record<string, never>;
 
 export type SteamLegacyPackNameArgs = {
@@ -2875,6 +2900,31 @@ export type SteamPathArgs = {
 export type SteamPathResult = {
 	/**  UTF-16 code units preserve the registry's original path spelling. */
 	pathUnits: number[] | null,
+};
+
+/**  How the sidecar ended: Node's `exit(code, signal)` pair. */
+export type SteamWorkerExit = {
+	code: number | null,
+	signal: string | null,
+};
+
+/**  One message of a running sidecar. `msgJson` is the envelope's `msg` value, byte for byte. */
+export type SteamWorkerMessage = {
+	requestId: string,
+	msgJson: string,
+};
+
+/**  A stdout line that is not a `{"msg": …}` envelope; `line` is cut to 512 UTF-16 units. */
+export type SteamWorkerProtocolError = {
+	requestId: string,
+	line: string,
+	error: string,
+};
+
+export type SteamWorkerRunArgs = {
+	executableUnits: number[],
+	/**  The `sub.js` arguments after the script: app id, mode, mode arguments. */
+	args: string[],
 };
 
 export type SteamWorkshopSubscriptionsArgs = {
@@ -4459,11 +4509,14 @@ export const COMMAND_NAMES = [
   "skills_stage_set",
   "skills_tree",
   "steam_collection_lookup",
+  "steam_download_wait_add",
+  "steam_download_wait_start",
   "steam_install_path",
   "steam_last_updated",
   "steam_legacy_pack_name",
   "steam_library_folders",
   "steam_manifest_exists",
+  "steam_worker_run",
   "steam_workshop_read_subscriptions",
   "tech_build",
   "tech_catalog",
@@ -4618,11 +4671,14 @@ export interface Commands {
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
   steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
+  steamDownloadWaitAdd(args: SteamDownloadWaitAddArgs, requestId?: string): Promise<SteamDownloadWaitAddResult>;
+  steamDownloadWaitStart(args: SteamDownloadWaitStartArgs, requestId?: string): Promise<SteamDownloadWaitStartResult>;
   steamInstallPath(args: SteamInstallPathArgs, requestId?: string): Promise<SteamPathResult>;
   steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
   steamLegacyPackName(args: SteamLegacyPackNameArgs, requestId?: string): Promise<SteamLegacyPackNameResult>;
   steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
   steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
+  steamWorkerRun(args: SteamWorkerRunArgs, requestId?: string): Promise<SteamWorkerExit>;
   steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
   techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
@@ -4875,6 +4931,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_tree", JSON.stringify(args), requestId)) as SkillsTree,
   steamCollectionLookup: async (args, requestId) =>
     JSON.parse(await transport("steam_collection_lookup", JSON.stringify(args), requestId)) as SteamCollectionLookupResult,
+  steamDownloadWaitAdd: async (args, requestId) =>
+    JSON.parse(await transport("steam_download_wait_add", JSON.stringify(args), requestId)) as SteamDownloadWaitAddResult,
+  steamDownloadWaitStart: async (args, requestId) =>
+    JSON.parse(await transport("steam_download_wait_start", JSON.stringify(args), requestId)) as SteamDownloadWaitStartResult,
   steamInstallPath: async (args, requestId) =>
     JSON.parse(await transport("steam_install_path", JSON.stringify(args), requestId)) as SteamPathResult,
   steamLastUpdated: async (args, requestId) =>
@@ -4885,6 +4945,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
   steamManifestExists: async (args, requestId) =>
     JSON.parse(await transport("steam_manifest_exists", JSON.stringify(args), requestId)) as boolean,
+  steamWorkerRun: async (args, requestId) =>
+    JSON.parse(await transport("steam_worker_run", JSON.stringify(args), requestId)) as SteamWorkerExit,
   steamWorkshopReadSubscriptions: async (args, requestId) =>
     JSON.parse(await transport("steam_workshop_read_subscriptions", JSON.stringify(args), requestId)) as SteamWorkshopSubscriptionsResult,
   techBuild: async (args, requestId) =>
@@ -5003,6 +5065,9 @@ export const EVENT_NAMES = [
   "global_search_results",
   "native_patches_attempt",
   "native_patches_skipped",
+  "steam_download_wait_update",
+  "steam_worker_message",
+  "steam_worker_protocol_error",
   "vanilla_db_cache_build_progress",
   "vanilla_pack_files_cache_progress",
   "vanilla_pack_index_build_progress",
@@ -5022,6 +5087,9 @@ export interface BackendEvents {
   global_search_results: GlobalSearchResultsEvent;
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
+  steam_download_wait_update: SteamDownloadWaitUpdate;
+  steam_worker_message: SteamWorkerMessage;
+  steam_worker_protocol_error: SteamWorkerProtocolError;
   vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
   vanilla_pack_files_cache_progress: VanillaPackFilesCacheProgress;
   vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
