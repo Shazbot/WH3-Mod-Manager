@@ -9,10 +9,10 @@ import {
   resolveLegacyPackName,
 } from "../src/utility/legacyWorkshopPack";
 
-const respond = (filename: unknown) => async () => ({
-  ok: true,
-  json: async () => ({ response: { publishedfiledetails: [{ filename }] } }),
-});
+const respond =
+  (filename: unknown): typeof fetch =>
+  async () =>
+    new Response(JSON.stringify({ response: { publishedfiledetails: [{ filename }] } }), { status: 200 });
 
 describe("resolveLegacyPackName", () => {
   it("parses the pack name", async () => {
@@ -86,7 +86,9 @@ describe("ensureLegacyWorkshopPack", () => {
       () => {},
       async () => {
         fs.writeFileSync(destination, "created concurrently");
-        return { ok: true, json: async () => ({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }) };
+        return new Response(JSON.stringify({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }), {
+          status: 200,
+        });
       },
     );
     expect(result).toBe("x.pack");
@@ -113,7 +115,9 @@ describe("ensureLegacyWorkshopPack", () => {
         (message) => logs.push(message),
         async () => {
           fs.symlinkSync(target, destination);
-          return { ok: true, json: async () => ({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }) };
+          return new Response(JSON.stringify({ response: { publishedfiledetails: [{ filename: "x.pack" }] } }), {
+            status: 200,
+          });
         },
       );
       expect(result).toBeUndefined();

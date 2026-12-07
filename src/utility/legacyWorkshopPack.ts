@@ -4,8 +4,10 @@ import { createMainCommands } from "../backend/main";
 import type { Commands } from "../backend/client";
 import { getNativeBinding } from "../native/loader";
 import { rethrowNativeError, toUtf16Units } from "./launchIoNative";
+import { boundedHttpsRequest } from "./boundedHttp";
 
-export type LegacyWorkshopCommands = Pick<Commands, "legacyWorkshopMaterialize">;
+export type LegacyWorkshopCommands = Pick<Commands, "legacyWorkshopMaterialize"> &
+  Partial<Pick<Commands, "steamLegacyPackName">>;
 
 /** Tests can replace the native command while production uses the loaded addon when available. */
 export const legacyWorkshopNative: { commands: () => LegacyWorkshopCommands | undefined } = {
@@ -19,25 +21,36 @@ export const isLegacyWorkshopBin = (name: string) => LEGACY_WORKSHOP_BIN_REGEX.t
 const DETAILS_URL = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/";
 const FETCH_TIMEOUT_MS = 5000;
 
-type FetchLike = (url: string, init?: any) => Promise<{ ok: boolean; json: () => Promise<any> }>;
+type FetchLike = typeof fetch;
 
 /** Resolves the original pack name of a legacy workshop item via Steam's public API. */
-export async function resolveLegacyPackName(
-  workshopId: string,
-  fetchImpl: FetchLike = fetch as unknown as FetchLike,
-): Promise<string> {
+export async function resolveLegacyPackName(workshopId: string, fetchImpl?: FetchLike): Promise<string> {
+  if (!fetchImpl) {
+    const native = legacyWorkshopNative.commands();
+    if (native?.steamLegacyPackName) {
+      try {
+        return (await native.steamLegacyPackName({ workshopId })).packName;
+      } catch {
+        return `${workshopId}.pack`;
+      }
+    }
+  }
   const fallback = `${workshopId}.pack`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const fetcher = fetchImpl ?? fetch;
   try {
-    const response = await fetchImpl(DETAILS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `itemcount=1&publishedfileids[0]=${encodeURIComponent(workshopId)}`,
-      signal: controller.signal,
-    });
+    const response = await boundedHttpsRequest(
+      DETAILS_URL,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `itemcount=1&publishedfileids[0]=${encodeURIComponent(workshopId)}`,
+      },
+      1024 * 1024,
+      FETCH_TIMEOUT_MS,
+      fetcher,
+    );
     if (!response.ok) return fallback;
-    const json = await response.json();
+    const json = JSON.parse(new TextDecoder().decode(response.bytes));
     const filename = json?.response?.publishedfiledetails?.[0]?.filename;
     if (typeof filename !== "string") return fallback;
     const name = nodePath.posix.basename(filename.replaceAll("\\", "/")).trim();
@@ -46,8 +59,6 @@ export async function resolveLegacyPackName(
     return name;
   } catch {
     return fallback;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
