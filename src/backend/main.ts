@@ -9,6 +9,7 @@ const MAX_REQUEST_ID_LENGTH = 200;
 /** File paths and cache byte ranges for these commands are validated and supplied by main-process code only. */
 const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "launch_write_structured_mod_list",
+  "launch_stage_modding_packs",
   "launch_encode_overwrite_rows",
   "launch_overwrite_preflight",
   "launch_overwrite_output",

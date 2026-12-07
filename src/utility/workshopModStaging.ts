@@ -1815,6 +1815,14 @@ export const stageWorkshopMods = async (options: StageWorkshopModsOptions): Prom
 export const cleanupWorkshopModStaging = async (gameFolder: string): Promise<boolean> => {
   const destinationPath = nodePath.join(gameFolder, WORKSHOP_MOD_STAGING_FOLDER);
   try {
+    const removed = await cleanupWorkshopStagingRoot(destinationPath);
+    if (removed !== undefined) return removed;
+  } catch (error) {
+    throw new WorkshopModStagingError("CLEANUP_FAILED", error instanceof Error ? error.message : String(error), {
+      destinationPath,
+    });
+  }
+  try {
     const stats = await inspectStagingPath(destinationPath, false);
     if (!stats) return false;
     if (stats.isSymbolicLink() || !stats.isDirectory()) {
@@ -1835,8 +1843,7 @@ export const cleanupWorkshopModStaging = async (gameFolder: string): Promise<boo
   }
 
   try {
-    const native = await cleanupWorkshopStagingRoot(destinationPath);
-    if (native === undefined) await fs.promises.rm(destinationPath, { recursive: true, force: true });
+    await fs.promises.rm(destinationPath, { recursive: true, force: true });
     return true;
   } catch (error) {
     throw new WorkshopModStagingError(

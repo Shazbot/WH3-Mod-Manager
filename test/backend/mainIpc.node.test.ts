@@ -19,6 +19,7 @@ const env = process.env;
 const names = new Set([
   "native_status",
   "launch_write_structured_mod_list",
+  "launch_stage_modding_packs",
   "launch_encode_overwrite_rows",
   "launch_overwrite_preflight",
   "launch_overwrite_output",
@@ -69,6 +70,7 @@ describe("backendCommand validation", () => {
   it("keeps launch mod-list and overwrite commands main-only", async () => {
     for (const name of [
       "launch_write_structured_mod_list",
+      "launch_stage_modding_packs",
       "launch_encode_overwrite_rows",
       "launch_overwrite_preflight",
       "launch_overwrite_output",

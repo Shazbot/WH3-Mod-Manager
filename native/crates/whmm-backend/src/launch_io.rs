@@ -160,6 +160,76 @@ pub async fn launch_write_structured_mod_list(
     }).await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ModdingPackCopy {
+    pub source_units: Vec<u16>,
+    pub target_units: Vec<u16>,
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StageModdingPacksArgs {
+    pub copies: Vec<ModdingPackCopy>,
+}
+
+#[derive(Debug, Serialize, specta::Type)]
+#[serde(tag = "status", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum StageModdingPacksResult {
+    Staged,
+    TargetNewer { copy_index: u32 },
+}
+
+/// Node's Stats Date getters round to the nearest millisecond, with ties rounded toward positive infinity.
+fn stats_date(time: std::time::SystemTime) -> std::time::SystemTime {
+    use std::time::UNIX_EPOCH;
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(value) => UNIX_EPOCH + Duration::from_millis(((value.as_nanos() + 500_000) / 1_000_000) as u64),
+        Err(error) => UNIX_EPOCH - Duration::from_millis(((error.duration().as_nanos() + 499_999) / 1_000_000) as u64),
+    }
+}
+
+fn set_copy_times(target: &Path, accessed: std::time::SystemTime, modified: std::time::SystemTime) -> io::Result<()> {
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        fs::OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).open(target)?
+    };
+    #[cfg(not(windows))]
+    let file = fs::File::open(target)?;
+    file.set_times(fs::FileTimes::new().set_accessed(accessed).set_modified(modified))
+}
+
+fn stage_modding_packs(args: StageModdingPacksArgs) -> Result<StageModdingPacksResult, CommandError> {
+    for (index, copy) in args.copies.into_iter().enumerate() {
+        let source = path_from_units(&copy.source_units).ok_or_else(invalid_path)?;
+        let target = path_from_units(&copy.target_units).ok_or_else(invalid_path)?;
+        let io = |error| io_error(&error);
+        let source_stat = fs::metadata(&source).map_err(io)?;
+        let modified = stats_date(source_stat.modified().map_err(io)?);
+        let accessed = stats_date(source_stat.accessed().map_err(io)?);
+        if target.exists() {
+            let target_stat = fs::metadata(&target).map_err(io)?;
+            if stats_date(target_stat.modified().map_err(io)?) > modified {
+                return Ok(StageModdingPacksResult::TargetNewer { copy_index: index as u32 });
+            }
+        }
+        fs::copy(source, &target).map_err(io)?;
+        set_copy_times(&target, accessed, modified).map_err(io)?;
+    }
+    Ok(StageModdingPacksResult::Staged)
+}
+
+/// Copies the enabled modding-folder packs in launch order, stopping at the first newer target or I/O error.
+#[specta::specta]
+pub async fn launch_stage_modding_packs(
+    ctx: CommandContext,
+    args: StageModdingPacksArgs,
+) -> Result<StageModdingPacksResult, CommandError> {
+    ctx.backend().spawn_cpu(move || stage_modding_packs(args)).await?
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteSteamAppIdArgs {
@@ -548,6 +618,7 @@ pub fn commands() -> Vec<Command> {
     collect_commands![
         launch_write_mod_list,
         launch_write_structured_mod_list,
+        launch_stage_modding_packs,
         launch_write_steam_appid,
         launch_find_game_processes,
         launch_is_windows_process_running,

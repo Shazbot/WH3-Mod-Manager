@@ -8,6 +8,7 @@ export type LaunchIoCommands = Pick<
   Commands,
   | "launchWriteModList"
   | "launchWriteStructuredModList"
+  | "launchStageModdingPacks"
   | "launchWriteSteamAppid"
   | "launchFindGameProcesses"
   | "launchIsWindowsProcessRunning"

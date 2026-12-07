@@ -564,13 +564,13 @@ pub async fn workshop_staging_create_directory(
 pub async fn workshop_staging_cleanup_root(
     ctx: CommandContext,
     args: PathArgs,
-) -> Result<(), CommandError> {
+) -> Result<bool, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
             let root = path(&args.path_units)?;
             let meta = match fs::symlink_metadata(&root) {
                 Ok(m) => m,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
                 Err(e) => {
                     return Err(CommandError::new(
                         "CLEANUP_FAILED",
@@ -590,8 +590,13 @@ pub async fn workshop_staging_cleanup_root(
                     ),
                 ));
             }
-            crate::mod_files::remove_entry(&root)
-                .map_err(|e| CommandError::new("CLEANUP_FAILED", e.to_string()))
+            crate::mod_files::remove_entry(&root).map_err(|error| {
+                CommandError::new(
+                    "CLEANUP_FAILED",
+                    format!("Unable to clean Workshop staging destination {}: {error}", root.display()),
+                )
+            })?;
+            Ok(true)
         })
         .await?
 }

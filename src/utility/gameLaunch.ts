@@ -291,6 +291,35 @@ export const buildExtraModLine = (name: string) => `\nmod "${name}";`;
 export const buildModListText = (workingDirectoryLines: string[], modNames: string[], extraEnabledMods: string) =>
   workingDirectoryLines.concat(modNames.map((name) => `mod "${name}";`)).join("\n") + extraEnabledMods;
 
+/** Stages enabled modding packs in load order. Returns the first mod blocked by a newer data copy. */
+export const stageLaunchModdingPacks = async (
+  dataFolder: string,
+  mods: ReadonlyArray<Pick<Mod, "path" | "name" | "isInModding">>,
+) => {
+  const sources = mods.filter((mod) => mod.isInModding);
+  if (sources.length === 0) return undefined;
+  const native = launchIoNative.commands();
+  if (native) {
+    const result = await native
+      .launchStageModdingPacks({
+        copies: sources.map((mod) => ({
+          sourceUnits: toUtf16Units(mod.path),
+          targetUnits: toUtf16Units(nodePath.join(dataFolder, mod.name)),
+        })),
+      })
+      .catch(rethrowNativeError);
+    return result.status === "targetNewer" ? sources[result.copyIndex] : undefined;
+  }
+  for (const mod of sources) {
+    const target = nodePath.join(dataFolder, mod.name);
+    const sourceStat = fs.statSync(mod.path);
+    if (fs.existsSync(target) && fs.statSync(target).mtime > sourceStat.mtime) return mod;
+    fs.copyFileSync(mod.path, target);
+    fs.utimesSync(target, sourceStat.atime, sourceStat.mtime);
+  }
+  return undefined;
+};
+
 export interface LaunchModList {
   workingDirectoryLines: string[];
   modNames: string[];

@@ -1739,6 +1739,11 @@ export type ModScanResult = {
 	records: ModScanRecord[],
 };
 
+export type ModdingPackCopy = {
+	sourceUnits: number[],
+	targetUnits: number[],
+};
+
 export type NativePatchContributionMetadata = {
 	sourcePackPath: string,
 	sourceModName: string,
@@ -2694,6 +2699,12 @@ export type SkippedFile = {
 };
 
 export type Stage = "planning" | "vanillaDb" | "vanillaLoc" | "pack" | "done";
+
+export type StageModdingPacksArgs = {
+	copies: ModdingPackCopy[],
+};
+
+export type StageModdingPacksResult = { status: "staged" } | { status: "targetNewer"; copyIndex: number };
 
 export type StagedPackFile = {
 	name: string,
@@ -4193,6 +4204,7 @@ export const COMMAND_NAMES = [
   "launch_overwrite_output",
   "launch_overwrite_preflight",
   "launch_parse_process_output",
+  "launch_stage_modding_packs",
   "launch_start_process",
   "launch_terminate_game_process",
   "launch_write_copy_pack",
@@ -4336,6 +4348,7 @@ export interface Commands {
   launchOverwriteOutput(args: OverwriteOutputArgs, requestId?: string): Promise<null>;
   launchOverwritePreflight(args: OverwritePreflightArgs, requestId?: string): Promise<string | null>;
   launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
+  launchStageModdingPacks(args: StageModdingPacksArgs, requestId?: string): Promise<StageModdingPacksResult>;
   launchStartProcess(args: StartProcessArgs, requestId?: string): Promise<StartProcessResult>;
   launchTerminateGameProcess(args: GameProcessArgs, requestId?: string): Promise<TerminateResult>;
   launchWriteCopyPack(args: WriteCopyPackArgs, requestId?: string): Promise<WriteCopyPackResult>;
@@ -4425,7 +4438,7 @@ export interface Commands {
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
-  workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<null>;
+  workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
   workshopStagingCreateDirectory(args: PathArgs, requestId?: string): Promise<null>;
   workshopStagingCreateSymlink(args: SymlinkArgs, requestId?: string): Promise<null>;
@@ -4518,6 +4531,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_overwrite_preflight", JSON.stringify(args), requestId)) as string | null,
   launchParseProcessOutput: async (args, requestId) =>
     JSON.parse(await transport("launch_parse_process_output", JSON.stringify(args), requestId)) as ParsedProcessOutput,
+  launchStageModdingPacks: async (args, requestId) =>
+    JSON.parse(await transport("launch_stage_modding_packs", JSON.stringify(args), requestId)) as StageModdingPacksResult,
   launchStartProcess: async (args, requestId) =>
     JSON.parse(await transport("launch_start_process", JSON.stringify(args), requestId)) as StartProcessResult,
   launchTerminateGameProcess: async (args, requestId) =>
@@ -4697,7 +4712,7 @@ export const createCommands = (transport: CommandTransport): Commands => ({
   visualsUnits: async (args, requestId) =>
     JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
   workshopStagingCleanupRoot: async (args, requestId) =>
-    JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as null,
+    JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as boolean,
   workshopStagingCopy: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_copy", JSON.stringify(args), requestId)) as CopyResult,
   workshopStagingCreateDirectory: async (args, requestId) =>

@@ -25,6 +25,7 @@ import {
   launchGame,
   writeModListFile,
   type LaunchModList,
+  stageLaunchModdingPacks,
   writeSteamAppIdText,
 } from "../src/utility/gameLaunch";
 
@@ -121,6 +122,58 @@ const ALL = GAMES.flatMap((game) =>
     })),
   ),
 );
+
+describe("launch modding-folder staging", () => {
+  it("copies bytes and times in order and stops before replacing a newer data copy", async () => {
+    const source = tempDir("whmm-modding-source-");
+    const data = tempDir("whmm-modding-data-");
+    const accessed = new Date("2020-01-02T03:04:05.321Z");
+    const modified = new Date("2020-02-02T03:04:05.654Z");
+    const mods = ["first.pack", "blocked.pack", "later.pack"].map((name) => {
+      const file = path.join(source, name);
+      fs.writeFileSync(file, name);
+      fs.utimesSync(file, accessed, modified);
+      return { name, path: file, isInModding: true };
+    });
+    const blockedTarget = path.join(data, mods[1].name);
+    fs.writeFileSync(blockedTarget, "newer data");
+    expect(await stageLaunchModdingPacks(data, mods)).toEqual(mods[1]);
+
+    const first = path.join(data, mods[0].name);
+    const stat = fs.statSync(first);
+    expect(stat.atimeMs).toBeCloseTo(accessed.getTime(), 1);
+    expect(stat.mtimeMs).toBeCloseTo(modified.getTime(), 1);
+    expect(fs.readFileSync(first, "utf8")).toBe(mods[0].name);
+    expect(fs.readFileSync(blockedTarget, "utf8")).toBe("newer data");
+    expect(fs.existsSync(path.join(data, mods[2].name))).toBe(false);
+  });
+
+  it("treats timestamps in the same Node Date millisecond as equal", async () => {
+    const source = path.join(tempDir("whmm-modding-source-"), "same.pack");
+    const data = tempDir("whmm-modding-data-");
+    const target = path.join(data, "same.pack");
+    const seconds = 1_600_000_000;
+    fs.writeFileSync(source, "source");
+    fs.writeFileSync(target, "destination");
+    fs.utimesSync(source, seconds, seconds + 0.0001);
+    fs.utimesSync(target, seconds, seconds + 0.0002);
+    expect(fs.statSync(target).mtime).toEqual(fs.statSync(source).mtime);
+    expect(
+      await stageLaunchModdingPacks(data, [{ name: "same.pack", path: source, isInModding: true }]),
+    ).toBeUndefined();
+    expect(fs.readFileSync(target, "utf8")).toBe("source");
+  });
+
+  it("ignores mods outside the modding folder", async () => {
+    const data = tempDir("whmm-modding-data-");
+    expect(
+      await stageLaunchModdingPacks(data, [
+        { name: "unrelated.pack", path: path.join(data, "does-not-exist.pack"), isInModding: false },
+      ]),
+    ).toBeUndefined();
+    expect(fs.readdirSync(data)).toEqual([]);
+  });
+});
 
 describe("mod-list file goldens", () => {
   if (process.env.WHMM_WRITE_LAUNCH_IO_GOLDENS === "1") {

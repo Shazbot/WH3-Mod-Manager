@@ -94,10 +94,7 @@ export const getWorkshopStagingFolderInfo = (path: string) =>
   });
 
 export const cleanupWorkshopStagingRoot = (path: string) =>
-  withCommand(async (commands) => {
-    await commands.workshopStagingCleanupRoot({ pathUnits: pathUnits(path) });
-    return true;
-  });
+  withCommand((commands) => commands.workshopStagingCleanupRoot({ pathUnits: pathUnits(path) }));
 
 const reportCopyProgress = (
   requestId: string,

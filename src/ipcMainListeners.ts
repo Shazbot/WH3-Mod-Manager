@@ -357,6 +357,7 @@ import {
   writeSteamAppIdText,
   checkGameNotRunning,
   type LaunchModList,
+  stageLaunchModdingPacks,
   writeModListFile,
 } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
@@ -11406,27 +11407,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           extras: extraModListLines,
         };
         try {
-          enabledModsToLoad
-            .filter((mod) => mod.isInModding)
-            .forEach((mod) => {
-              const newPath = nodePath.join(dataFolder, mod.name);
-              const stats = fs.statSync(mod.path);
-              if (fs.existsSync(newPath)) {
-                const statsCurrent = fs.statSync(newPath);
-                // console.log("new times:", stats.atime, stats.mtime);
-                // console.log("current times:", statsCurrent.atime, statsCurrent.mtime);
-                if (statsCurrent.mtime > stats.mtime) {
-                  mainWindow?.webContents.send("addToast", {
-                    type: "warning",
-                    messages: [`Mod ${mod.name} in modding is older than the one in data!`],
-                    startTime: Date.now(),
-                  } as Toast);
-                  throw new Error(`Mod ${mod.path} is older than the one in data, user needs to resolve this!`);
-                }
-              }
-              fs.copyFileSync(mod.path, newPath);
-              fs.utimesSync(newPath, stats.atime, stats.mtime);
-            });
+          const blockedMod = await stageLaunchModdingPacks(dataFolder, enabledModsToLoad);
+          if (blockedMod) {
+            mainWindow?.webContents.send("addToast", {
+              type: "warning",
+              messages: [`Mod ${blockedMod.name} in modding is older than the one in data!`],
+              startTime: Date.now(),
+            } as Toast);
+            throw new Error(`Mod ${blockedMod.path} is older than the one in data, user needs to resolve this!`);
+          }
         } catch (e) {
           console.error(e);
           await cleanStagingAfterFailedLaunch();
