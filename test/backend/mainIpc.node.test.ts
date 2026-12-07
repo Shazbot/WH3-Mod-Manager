@@ -18,6 +18,7 @@ import { resetNativeBindingForTests } from "../../src/native/loader";
 const env = process.env;
 const names = new Set([
   "native_status",
+  "launch_write_structured_mod_list",
   "launch_encode_overwrite_rows",
   "launch_overwrite_preflight",
   "launch_overwrite_output",
@@ -65,8 +66,13 @@ describe("backendCommand validation", () => {
     expect(target.command).not.toHaveBeenCalled();
   });
 
-  it("keeps launch overwrite commands main-only", async () => {
-    for (const name of ["launch_encode_overwrite_rows", "launch_overwrite_preflight", "launch_overwrite_output"]) {
+  it("keeps launch mod-list and overwrite commands main-only", async () => {
+    for (const name of [
+      "launch_write_structured_mod_list",
+      "launch_encode_overwrite_rows",
+      "launch_overwrite_preflight",
+      "launch_overwrite_output",
+    ]) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();

@@ -1142,6 +1142,8 @@ The launch option pack (`<userData>/tempPacks/!!!!out.pack`, behaviour in `docs/
 
 ## Launch I/O (C7)
 
+With the addon enabled, `startGame` sends the ordered launch list to `launch_write_structured_mod_list`. Rust assembles the Unicode lines and writes the result using the same primary and fallback encodings as `launch_write_mod_list`. The latter still accepts preassembled text. Addon-off launches use the existing TypeScript formatter.
+
 `whmm-backend/src/launch_io.rs` writes the launch's small files and runs its process checks; `src/utility/launchIoNative.ts` is the one switch (`launchIoNative.commands()`: the Rust commands when the addon is loaded, else the Node code in `gameLaunch.ts` / `gameProcess.ts`; tests replace it). A native rejection throws with the OS error `code` and never falls back to Node. TypeScript keeps the launch order, the mod-list text (`buildModListText`), the running-game poll, native patches, `launchOutcome`, toasts and `isClosedOnPlay`. Part 2 moves the start of the game into Rust as well.
 
 **Part 1: files and process checks.**
@@ -1331,7 +1333,7 @@ Windows verification covered 97 focused addon-on tests, 41 addon-off tests, the 
 
 ## Pre-Tauri follow-ups after S10
 
-- Move the rest of `startGame`, including overwrite preparation, mod-list output, notices, staging cleanup, and helper resource resolution. Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
+- Move the remaining `startGame` work, including modding-folder pack staging, launch notices, cleanup orchestration, and helper resource resolution. Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
 - Port remaining mod file actions and watcher orchestration, including synchronous path and removal helpers, staging free-space checks, and Node-only `writeCopyPack` inputs. Preserve the platform launch behavior for Windows and Linux when moving the shell plumbing.
 - Port Steam collection and legacy-name HTTP lookups, GitHub update checks, and remaining Steam worker orchestration. The live Steam smoke test and real game launch remain open.
 - Move remaining Visuals orchestration, the Workshop optimizer and WH3AssetHost runner, and remaining compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.

@@ -7,6 +7,7 @@ import { getNativeBinding } from "../native/loader";
 export type LaunchIoCommands = Pick<
   Commands,
   | "launchWriteModList"
+  | "launchWriteStructuredModList"
   | "launchWriteSteamAppid"
   | "launchFindGameProcesses"
   | "launchIsWindowsProcessRunning"

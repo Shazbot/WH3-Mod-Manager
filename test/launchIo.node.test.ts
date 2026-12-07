@@ -24,6 +24,7 @@ import {
   buildModListText,
   launchGame,
   writeModListFile,
+  type LaunchModList,
   writeSteamAppIdText,
 } from "../src/utility/gameLaunch";
 
@@ -62,12 +63,32 @@ const extras = (linuxBit: string) =>
   buildExtraWorkingDirectoryLine("/synthetic/flows", linuxBit) +
   buildExtraModLine("flow_one.pack");
 
-type Case = { id: string; text: string };
+type Case = { id: string; text: string; list: LaunchModList };
+const fullCase = (id: string, prefix: string): Case => ({
+  id,
+  text: buildModListText(WORKING_DIRECTORIES, MODS, extras(prefix)),
+  list: {
+    workingDirectoryLines: WORKING_DIRECTORIES,
+    modNames: MODS,
+    extras: [
+      { kind: "directory", path: prefix + "/synthetic/user data/tempPacks" },
+      { kind: "mod", name: "!!!!out.pack" },
+      { kind: "directory", path: prefix + "/synthetic/overwrites ü" },
+      { kind: "mod", name: "overwrite_one.pack" },
+      { kind: "directory", path: prefix + "/synthetic/flows" },
+      { kind: "mod", name: "flow_one.pack" },
+    ],
+  },
+});
 const CASES: Case[] = [
-  { id: "empty", text: buildModListText([], [], "") },
-  { id: "mods-only", text: buildModListText([], MODS, "") },
-  { id: "full-linux", text: buildModListText(WORKING_DIRECTORIES, MODS, extras("Z:")) },
-  { id: "full-windows", text: buildModListText(WORKING_DIRECTORIES, MODS, extras("")) },
+  { id: "empty", text: "", list: { workingDirectoryLines: [], modNames: [], extras: [] } },
+  {
+    id: "mods-only",
+    text: buildModListText([], MODS, ""),
+    list: { workingDirectoryLines: [], modNames: MODS, extras: [] },
+  },
+  fullCase("full-linux", "Z:"),
+  fullCase("full-windows", ""),
 ];
 
 let dirs: string[] = [];
@@ -82,7 +103,7 @@ afterEach(() => {
 });
 
 /** Primary write: used_mods.txt in a fresh game folder. Fallback: used_mods.txt is a directory, so its write throws. */
-const produce = async (game: string, text: string, kind: "used" | "fallback") => {
+const produce = async (game: string, text: string | LaunchModList, kind: "used" | "fallback") => {
   const gamePath = tempDir("whmm-launch-io-");
   if (kind === "fallback") fs.mkdirSync(path.join(gamePath, "used_mods.txt"));
   const name = await writeModListFile(gamePath, text, game);
@@ -96,6 +117,7 @@ const ALL = GAMES.flatMap((game) =>
       game,
       kind,
       text: testCase.text,
+      list: testCase.list,
     })),
   ),
 );
@@ -122,7 +144,7 @@ describe("mod-list file goldens", () => {
   it.each(ALL)("writes $id byte for byte", async (entry) => {
     const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8")) as Array<{ id: string; sha256: string }>;
     const golden = fs.readFileSync(path.join(FIXTURE_DIR, `${entry.id}.txt`));
-    const { name, bytes } = await produce(entry.game, entry.text, entry.kind);
+    const { name, bytes } = await produce(entry.game, entry.list, entry.kind);
     expect(name).toBe(entry.kind === "used" ? "used_mods.txt" : "my_mods.txt");
     expect(bytes.equals(golden)).toBe(true);
     expect(manifest.find((item) => item.id === entry.id)?.sha256).toBe(sha(golden));
@@ -152,13 +174,11 @@ describe("mod-list file goldens", () => {
 
   it("is what the startGame handler uses for the mod list and its extra lines", () => {
     const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-    expect(handler).toContain("buildModListText(");
-    expect(handler).toContain("writeModListFile(gamePath, text, appData.currentGame, log)");
+    expect(handler).toContain("const modList: LaunchModList = {");
+    expect(handler).toContain("writeModListFile(gamePath, modList, appData.currentGame, log)");
     expect(handler).not.toContain("writeFileSync(usedModsPath");
     expect(handler).not.toContain('my_mods.txt";\n');
-    expect(handler).not.toContain("extraEnabledMods += `");
-    expect(handler.match(/buildExtraWorkingDirectoryLine\(/g)?.length).toBe(3);
-    expect(handler.match(/buildExtraModLine\(/g)?.length).toBe(3);
+    expect(handler.match(/extraModListLines\.push\(/g)?.length).toBe(5);
   });
 });
 
@@ -320,6 +340,14 @@ describe("launch I/O runs in Rust when the addon is loaded (C7 part 1)", () => {
     const utf16 = (await produce("shogun2", text, "used")).bytes;
     expect(utf16).toEqual(Buffer.from([0x61, 0, 0x00, 0xd8, 0x62, 0, 0x00, 0xdc, 0x3d, 0xd8, 0x00, 0xde]));
     expect(utf16).toEqual(Buffer.from(text, "utf16le"));
+    const list: LaunchModList = {
+      workingDirectoryLines: [""],
+      modNames: [text],
+      extras: [{ kind: "mod", name: text }],
+    };
+    const assembled = buildModListText([""], [text], buildExtraModLine(text));
+    expect((await produce("shogun2", list, "used")).bytes).toEqual(Buffer.from(assembled, "utf16le"));
+    expect((await produce("shogun2", list, "fallback")).bytes).toEqual(Buffer.from(assembled, "utf8"));
   });
 });
 

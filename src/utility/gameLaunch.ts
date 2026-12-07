@@ -291,6 +291,12 @@ export const buildExtraModLine = (name: string) => `\nmod "${name}";`;
 export const buildModListText = (workingDirectoryLines: string[], modNames: string[], extraEnabledMods: string) =>
   workingDirectoryLines.concat(modNames.map((name) => `mod "${name}";`)).join("\n") + extraEnabledMods;
 
+export interface LaunchModList {
+  workingDirectoryLines: string[];
+  modNames: string[];
+  extras: ({ kind: "directory"; path: string } | { kind: "mod"; name: string })[];
+}
+
 /**
  * Writes `used_mods.txt` (utf16le without a BOM for Shogun 2, utf8 otherwise); if that fails, `my_mods.txt` as plain
  * utf8 (for every game, Shogun 2 included, as it always was). Returns the file name the game is told to read. A failure
@@ -299,7 +305,7 @@ export const buildModListText = (workingDirectoryLines: string[], modNames: stri
  */
 export const writeModListFile = async (
   gamePath: string,
-  text: string,
+  list: string | LaunchModList,
   game: string,
   log: (message: string) => void = () => undefined,
   writeFile?: (filePath: string, data: string, options?: { encoding: BufferEncoding }) => void,
@@ -307,12 +313,37 @@ export const writeModListFile = async (
   const native = writeFile ? undefined : launchIoNative.commands();
   if (native) {
     log("writing used_mods.txt");
-    const result = await native
-      .launchWriteModList({ gamePathUnits: toUtf16Units(gamePath), textUnits: toUtf16Units(text), game })
-      .catch(rethrowNativeError);
+    const gamePathUnits = toUtf16Units(gamePath);
+    const pending =
+      typeof list === "string"
+        ? native.launchWriteModList({ gamePathUnits, textUnits: toUtf16Units(list), game })
+        : native.launchWriteStructuredModList({
+            gamePathUnits,
+            game,
+            workingDirectoryLines: list.workingDirectoryLines.map(toUtf16Units),
+            modNames: list.modNames.map(toUtf16Units),
+            extras: list.extras.map((line) =>
+              line.kind === "directory"
+                ? { kind: "directory", pathUnits: toUtf16Units(line.path) }
+                : { kind: "mod", nameUnits: toUtf16Units(line.name) },
+            ),
+          });
+    const result = await pending.catch(rethrowNativeError);
     if (result.usedFallback) log("failed writing to used_mods.txt, trying to use my_mods.txt");
     return result.fileName === "my_mods.txt" ? "my_mods.txt" : "used_mods.txt";
   }
+  const text =
+    typeof list === "string"
+      ? list
+      : buildModListText(
+          list.workingDirectoryLines,
+          list.modNames,
+          list.extras
+            .map((line) =>
+              line.kind === "directory" ? buildExtraWorkingDirectoryLine(line.path, "") : buildExtraModLine(line.name),
+            )
+            .join(""),
+        );
   const write = writeFile ?? fs.writeFileSync;
   try {
     log("writing used_mods.txt");

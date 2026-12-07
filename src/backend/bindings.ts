@@ -1257,6 +1257,8 @@ export type ExplosionData = {
 	duration?: number | null,
 };
 
+export type ExtraModListLine = { kind: "directory"; pathUnits: number[] } | { kind: "mod"; nameUnits: number[] };
+
 export type FileAnalysisError = {
 	msg: string,
 	lineNum?: number | null,
@@ -4136,6 +4138,14 @@ export type WriteSteamAppIdArgs = {
 /**  A refused write is a result, not a rejection: TypeScript turns it into the warning it always showed. */
 export type WriteSteamAppIdResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
 
+export type WriteStructuredModListArgs = {
+	gamePathUnits: number[],
+	game: string,
+	workingDirectoryLines: number[][],
+	modNames: number[][],
+	extras: ExtraModListLine[],
+};
+
 export type WriteTextArgs = {
 	pathUnits: number[],
 	contents: string,
@@ -4189,6 +4199,7 @@ export const COMMAND_NAMES = [
   "launch_write_mod_list",
   "launch_write_option_pack",
   "launch_write_steam_appid",
+  "launch_write_structured_mod_list",
   "legacy_workshop_materialize",
   "mod_files_remove_data_entry",
   "mod_files_remove_helper_folder",
@@ -4331,6 +4342,7 @@ export interface Commands {
   launchWriteModList(args: WriteModListArgs, requestId?: string): Promise<WriteModListResult>;
   launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
   launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
+  launchWriteStructuredModList(args: WriteStructuredModListArgs, requestId?: string): Promise<WriteModListResult>;
   legacyWorkshopMaterialize(args: LegacyWorkshopMaterializeArgs, requestId?: string): Promise<LegacyWorkshopMaterializeResult>;
   modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
   modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
@@ -4518,6 +4530,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
   launchWriteSteamAppid: async (args, requestId) =>
     JSON.parse(await transport("launch_write_steam_appid", JSON.stringify(args), requestId)) as WriteSteamAppIdResult,
+  launchWriteStructuredModList: async (args, requestId) =>
+    JSON.parse(await transport("launch_write_structured_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
   legacyWorkshopMaterialize: async (args, requestId) =>
     JSON.parse(await transport("legacy_workshop_materialize", JSON.stringify(args), requestId)) as LegacyWorkshopMaterializeResult,
   modFilesRemoveDataEntry: async (args, requestId) =>

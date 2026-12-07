@@ -96,6 +96,70 @@ pub async fn launch_write_mod_list(ctx: CommandContext, args: WriteModListArgs) 
         .await?
 }
 
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum ExtraModListLine {
+    Directory { path_units: Vec<u16> },
+    Mod { name_units: Vec<u16> },
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteStructuredModListArgs {
+    pub game_path_units: Vec<u16>,
+    pub game: String,
+    pub working_directory_lines: Vec<Vec<u16>>,
+    pub mod_names: Vec<Vec<u16>>,
+    pub extras: Vec<ExtraModListLine>,
+}
+
+fn build_structured_mod_list(
+    working_directory_lines: Vec<Vec<u16>>,
+    mod_names: Vec<Vec<u16>>,
+    extras: Vec<ExtraModListLine>,
+) -> Vec<u16> {
+    let append_named = |text: &mut Vec<u16>, prefix: &str, units: Vec<u16>| {
+        text.extend(prefix.encode_utf16());
+        text.extend(units);
+        text.extend("\";".encode_utf16());
+    };
+    let has_working_directories = !working_directory_lines.is_empty();
+    let mut text = Vec::new();
+    for (index, line) in working_directory_lines.into_iter().enumerate() {
+        if index != 0 {
+            text.push(b'\n' as u16);
+        }
+        text.extend(line);
+    }
+    for (index, name) in mod_names.into_iter().enumerate() {
+        if has_working_directories || index != 0 {
+            text.push(b'\n' as u16);
+        }
+        append_named(&mut text, "mod \"", name);
+    }
+    for line in extras {
+        text.push(b'\n' as u16);
+        match line {
+            ExtraModListLine::Directory { path_units } => append_named(&mut text, "add_working_directory \"", path_units),
+            ExtraModListLine::Mod { name_units } => append_named(&mut text, "mod \"", name_units),
+        }
+    }
+    text
+}
+
+/// Builds and writes the launch mod list, preserving all UTF-16 code units.
+#[specta::specta]
+pub async fn launch_write_structured_mod_list(
+    ctx: CommandContext,
+    args: WriteStructuredModListArgs,
+) -> Result<WriteModListResult, CommandError> {
+    ctx.backend().spawn_cpu(move || {
+        let path = path_from_units(&args.game_path_units).ok_or_else(invalid_path)?;
+        let text = build_structured_mod_list(args.working_directory_lines, args.mod_names, args.extras);
+        write_mod_list(&path, &text, &args.game).map_err(|error| io_error(&error))
+    }).await?
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteSteamAppIdArgs {
@@ -483,6 +547,7 @@ pub async fn launch_start_process(ctx: CommandContext, args: StartProcessArgs) -
 pub fn commands() -> Vec<Command> {
     collect_commands![
         launch_write_mod_list,
+        launch_write_structured_mod_list,
         launch_write_steam_appid,
         launch_find_game_processes,
         launch_is_windows_process_running,
