@@ -241,6 +241,8 @@ pub struct PartialTable {
     pub table: ParsedTable,
     /// Why reading stopped before `row_count` rows, with the message of the failing cell. `None` for a complete table.
     pub error: Option<DbError>,
+    /// Cells read from the row that stopped early; the GUI keeps these raw cells in its flat schemaFields array.
+    pub partial_row: Vec<Cell>,
 }
 
 /// The GUI parse that keeps what it read: like [`parse_db_table_gui`] but a row that fails part way ends the table
@@ -278,6 +280,7 @@ fn read_rows_partial(buf: &[u8], preamble: Preamble, schema: &DbVersion, start: 
     let mut position = start;
     let mut rows: Vec<Vec<Cell>> = Vec::new();
     let mut error = None;
+    let mut partial_row = Vec::new();
     if !schema.fields.is_empty() {
         rows.reserve((preamble.row_count as usize).min(buf.len() / schema.fields.iter().filter_map(|f| f.field_type.min_bytes()).sum::<usize>().max(1)));
         'rows: for _ in 0..preamble.row_count {
@@ -296,6 +299,7 @@ fn read_rows_partial(buf: &[u8], preamble: Preamble, schema: &DbVersion, start: 
                         next_position = next;
                     }
                     Err(e) => {
+                        partial_row = cells;
                         error = Some(e);
                         break 'rows;
                     }
@@ -305,7 +309,7 @@ fn read_rows_partial(buf: &[u8], preamble: Preamble, schema: &DbVersion, start: 
             rows.push(cells);
         }
     }
-    PartialTable { table: ParsedTable { preamble, rows, trailing: position..buf.len() }, error }
+    PartialTable { table: ParsedTable { preamble, rows, trailing: position..buf.len() }, error, partial_row }
 }
 
 fn parse_rows(buf: &[u8], preamble: Preamble, schema: &DbVersion, game: Option<&str>, mode: ParseMode) -> Result<ParsedTable, DbError> {

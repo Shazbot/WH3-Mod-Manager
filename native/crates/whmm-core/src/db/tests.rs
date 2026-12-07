@@ -553,6 +553,8 @@ fn gui_partial_keeps_complete_rows_and_reports_the_failing_cell() {
     assert_eq!(partial.table.rows.len(), 2);
     assert_eq!(partial.table.rows[1][1].value, CellValue::StringU8("bc".into()));
     assert!(partial.error.unwrap().0.contains("Truncated StringU8 data"));
+    assert_eq!(partial.partial_row.len(), 1);
+    assert_eq!(partial.partial_row[0].value, CellValue::I32(3));
     // the strict GUI parse fails the whole table
     assert!(parse_db_table_gui(&buf, &s).is_err());
     // trailing starts after the last complete row

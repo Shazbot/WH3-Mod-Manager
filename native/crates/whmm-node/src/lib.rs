@@ -814,8 +814,69 @@ pub fn parse_db_table_with_schema_json(
 }
 
 #[napi]
+pub fn parse_db_table_gui_partial_json(
+    buf: Buffer,
+    schema: &NativeSchema,
+    table: String,
+    label: Option<String>,
+) -> AsyncTask<GuiPartialDbTask> {
+    AsyncTask::new(GuiPartialDbTask { buf, schema: schema.inner.clone(), table, label })
+}
+
+#[napi]
 pub fn parse_loc_table_json(buf: Buffer) -> Result<String> {
     guarded(|| db::parse_loc_table_to_json(buf.as_ref()).map_err(db_err))
+}
+
+#[napi]
+pub fn parse_loc_table_gui_partial_json(buf: Buffer) -> AsyncTask<GuiPartialLocTask> {
+    AsyncTask::new(GuiPartialLocTask { buf })
+}
+
+pub struct GuiPartialDbTask {
+    buf: Buffer,
+    schema: Arc<Schema>,
+    table: String,
+    label: Option<String>,
+}
+
+impl Task for GuiPartialDbTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<String> {
+        guarded(|| {
+            let (partial, chosen) = db::parse_with_schema_gui_partial(
+                self.buf.as_ref(),
+                &self.schema,
+                &self.table,
+                self.label.as_deref(),
+            )
+            .map_err(db_err)?;
+            Ok(db::partial_table_to_json(self.buf.as_ref(), &partial, chosen))
+        })
+    }
+
+    fn resolve(&mut self, _env: Env, output: String) -> Result<String> {
+        Ok(output)
+    }
+}
+
+pub struct GuiPartialLocTask {
+    buf: Buffer,
+}
+
+impl Task for GuiPartialLocTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<String> {
+        guarded(|| db::parse_loc_table_gui_partial_to_json(self.buf.as_ref()).map_err(db_err))
+    }
+
+    fn resolve(&mut self, _env: Env, output: String) -> Result<String> {
+        Ok(output)
+    }
 }
 
 /// `patchDbTableCells`: `patches_json` is `[{rowIndex, fieldIndex, value}]` using the JSON value encodings.

@@ -28,7 +28,13 @@ export class NativePackReader {
   metadataBufferAsync(): Promise<Buffer>;
   readRaw(index: number): Buffer;
   readPayload(index: number, maxLogicalPayloadBytes?: number): Promise<Buffer>;
-  readPayloadAt(name: string, startPos: number, fileSize: number, isCompressed: boolean, maxLogicalPayloadBytes?: number): Promise<Buffer>;
+  readPayloadAt(
+    name: string,
+    startPos: number,
+    fileSize: number,
+    isCompressed: boolean,
+    maxLogicalPayloadBytes?: number,
+  ): Promise<Buffer>;
   close(): void;
 }
 export interface BenchJobInput {
@@ -81,7 +87,16 @@ export function parseDbTableWithSchemaJson(
   version?: number | null,
   label?: string | null,
 ): string;
+/** Async GUI partial parse; keeps complete rows, partial raw cells, and the first parse failure. */
+export function parseDbTableGuiPartialJson(
+  buf: Buffer,
+  schema: NativeSchema,
+  table: string,
+  label?: string | null,
+): Promise<string>;
 export function parseLocTableJson(buf: Buffer): string;
+/** Async GUI partial LOC parse; keeps complete rows, partial raw cells, and the first parse failure. */
+export function parseLocTableGuiPartialJson(buf: Buffer): Promise<string>;
 /** `patchesJson` is `JSON.stringify([{ rowIndex, fieldIndex, value }])`. */
 export function rewriteDbTableNative(buf: Buffer, schemaJson: string, patchesJson: string): Buffer;
 export function rewriteDbTableWithSchema(

@@ -614,3 +614,14 @@ Windows release-addon measurements with temporary `userData`. Values are medians
 The user accepted the warm WDBC increase of about 8 ms and the cold customizable scan increase of 46%. The customizable corpus contains 537 WH3 data packs with indexes that the TypeScript baseline can read. The WVFC runs matched compressed and decoded bytes across both implementations on the 271-pack manifest and three-pack startup subset. WH3AssetHost loaded the temporary Rust-written 271-pack WVFC. Installed-game header parity also matched all 271 manifest packs.
 
 Harnesses are `test/profiling/step4NativeWvpiBench.cjs`, `test/profiling/step4CacheBenchRunner.cjs`, `test/profiling/step4CacheBench.node.test.ts`, and `test/backend/packMetadataBenchmark.node.test.ts`. The latter two have their own opt-in environment variables. The WDBC measurements precede the per-hit `db.pack` stamp recheck in `aceb101e`; the installed-data parity run after that change passed separately.
+
+## S10 compact GUI pack index
+
+Windows, installed WH3 packs, median of seven runs. The Rust adapter timing includes opening the reader, sending compact metadata through N-API, and reconstructing the JavaScript entries.
+
+| Pack | TypeScript index | Rust compact adapter |
+| --- | ---: | ---: |
+| `audio_en.pack` | 61.9 ms | 95.9 ms |
+| `audio_base.pack` | 49.5 ms | 79.1 ms |
+
+The user accepted these measured costs for the addon-on bulk-index cutover. These timings cover index materialization in isolation.

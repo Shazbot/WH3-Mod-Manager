@@ -157,7 +157,7 @@ pub fn parsed_table_to_json(src: &[u8], table: &ParsedTable, schema: &DbVersion)
                 out.push(',');
             }
             let _ = write!(out, "{{\"fieldIndex\":{},\"fields\":", cell.field_index);
-            push_fields(&cell.value, &mut out);
+            push_partial_fields(src, cell, &mut out);
             out.push_str(",\"bytes\":");
             push_b64(&src[cell.range.clone()], &mut out);
             out.push('}');
@@ -168,6 +168,41 @@ pub fn parsed_table_to_json(src: &[u8], table: &ParsedTable, schema: &DbVersion)
     push_b64(&src[table.trailing.clone()], &mut out);
     out.push('}');
     out
+}
+
+/// GUI partial parse projection used by the desktop serializer. Keeps raw cell fields and the first parse failure.
+pub fn partial_table_to_json(src: &[u8], partial: &PartialTable, schema: &DbVersion) -> String {
+    let mut out = parsed_table_to_json(src, &partial.table, schema);
+    out.pop();
+    out.push_str(",\"partialCells\":[");
+    for (index, cell) in partial.partial_row.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, "{{\"fieldIndex\":{},\"fields\":", cell.field_index);
+        push_partial_fields(src, cell, &mut out);
+        out.push_str(",\"bytes\":");
+        push_b64(&src[cell.range.clone()], &mut out);
+        out.push('}');
+    }
+    out.push(']');
+    if let Some(error) = &partial.error {
+        out.push_str(",\"parseError\":");
+        push_str(&error.0, &mut out);
+    }
+    out.push('}');
+    out
+}
+
+fn push_partial_fields(src: &[u8], cell: &Cell, out: &mut String) {
+    if matches!(cell.value, CellValue::OptionalStringU8(None))
+        && cell.range.len() == 1
+        && src[cell.range.start] > 1
+    {
+        let _ = write!(out, "[{{\"type\":\"Int8\",\"val\":{}}}]", src[cell.range.start]);
+    } else {
+        push_fields(&cell.value, out);
+    }
 }
 
 fn parse_f64_json(v: &Value, what: &str) -> Result<f64, DbError> {
@@ -280,6 +315,31 @@ pub fn parse_with_schema<'a>(
     Ok((parsed, chosen))
 }
 
+/// GUI partial parsing with the same schema/version choice as `parse_with_schema`.
+pub fn parse_with_schema_gui_partial<'a>(
+    buf: &[u8],
+    schema: &'a Schema,
+    table: &str,
+    label: Option<&str>,
+) -> Result<(PartialTable, &'a DbVersion), DbError> {
+    if schema.table_names().is_empty() {
+        return err("Bundled WH3 DB schema is unavailable");
+    }
+    if schema.versions(table).is_none_or(<[DbVersion]>::is_empty) {
+        return err(format!("No bundled schema exists for table {table}"));
+    }
+    let preamble = read_preamble(buf).map_err(|e| wrap(label, "DB preamble", e))?;
+    let versions = schema.versions(table).expect("validated table versions");
+    let chosen = versions
+        .iter()
+        .find(|version| Some(version.version) == preamble.version)
+        .or_else(|| versions.iter().find(|version| version.version == 0))
+        .filter(|version| preamble.version.is_none_or(|wanted| version.version >= wanted))
+        .ok_or_else(|| super::selection_error(schema, table, preamble.version))?;
+    let partial = parse_db_table_gui_partial(buf, chosen).map_err(|e| wrap(label, "DB table", e))?;
+    Ok((partial, chosen))
+}
+
 pub fn parse_db_table_to_json(buf: &[u8], schema: &DbVersion) -> Result<String, DbError> {
     let table = parse_db_table(buf, schema)?;
     Ok(parsed_table_to_json(buf, &table, schema))
@@ -288,6 +348,11 @@ pub fn parse_db_table_to_json(buf: &[u8], schema: &DbVersion) -> Result<String, 
 pub fn parse_loc_table_to_json(buf: &[u8]) -> Result<String, DbError> {
     let table = parse_loc_table(buf)?;
     Ok(parsed_table_to_json(buf, &table, &loc_version()))
+}
+
+pub fn parse_loc_table_gui_partial_to_json(buf: &[u8]) -> Result<String, DbError> {
+    let partial = parse_loc_table_gui_partial(buf)?;
+    Ok(partial_table_to_json(buf, &partial, &loc_version()))
 }
 
 pub fn rewrite_db_table_patched(buf: &[u8], schema: &DbVersion, patches_json: &str) -> Result<Vec<u8>, DbError> {

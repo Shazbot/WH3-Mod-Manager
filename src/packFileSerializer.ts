@@ -41,7 +41,7 @@ import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supp
 import { getSavesFolderPath } from "./gameSaves";
 import { createMainCommands } from "./backend/main";
 import type { Commands } from "./backend/client";
-import { getNativeBinding } from "./native/loader";
+import { getNativeBinding, type NativeBinding, type NativeSchemaHandle } from "./native/loader";
 import * as fs from "fs";
 import { comparePackedFileNames } from "./utility/packFileSorting";
 import { hasPackedFileNameHash } from "./utility/packFileIndex";
@@ -54,6 +54,7 @@ import {
   packGameSupportsCompression,
   packGameToHeader,
   openNativePackReaderAsync,
+  readPackIndexMetadataFromReaderNativeAsync,
   readDbTablePreamble,
   readPackIndex,
   rewritePackFromIndex,
@@ -88,6 +89,35 @@ const ver_schema = object_schema.units_custom_battle_permissions_tables[latest_v
 export const decompressPackedPayload = decompressPackedPayloadCore;
 const PACKED_FILE_INDEX_READ_MAX_GAP_BYTES = 16 * 1024;
 const PACKED_FILE_INDEX_READ_MAX_SPAN_BYTES = 4 * 1024 * 1024;
+const guiReadSchemas = new WeakMap<
+  NativeBinding,
+  Map<string, { definitions: object; schema: NativeSchemaHandle; tableDefinitions: Map<string, object> }>
+>();
+const getNativeGuiReadSchema = (
+  binding: NativeBinding,
+  game: string,
+  table: string,
+): NativeSchemaHandle | undefined => {
+  const definitions = DBNameToDBVersions[game as keyof typeof DBNameToDBVersions];
+  if (!definitions || Object.keys(definitions).length === 0) return undefined;
+  const tableDefinitions = definitions[table];
+  if (!tableDefinitions) return undefined;
+  let byGame = guiReadSchemas.get(binding);
+  if (!byGame) {
+    byGame = new Map();
+    guiReadSchemas.set(binding, byGame);
+  }
+  let cached = byGame.get(game);
+  if (!cached || cached.definitions !== definitions || cached.tableDefinitions.get(table) !== tableDefinitions) {
+    cached = {
+      definitions,
+      schema: binding.NativeSchema.fromJson(JSON.stringify({ definitions })),
+      tableDefinitions: new Map(Object.entries(definitions)),
+    };
+    byGame.set(game, cached);
+  }
+  return cached.schema;
+};
 const markPackedFileParseFailure = (packedFile: PackedFile, error: unknown) => {
   packedFile.readOnly = true;
   packedFile.parseError = error instanceof Error ? error.message : String(error);
@@ -2426,6 +2456,7 @@ export const readFromExistingPack = async (
   const pack_files = pack.packedFiles;
   let packHeader: PackHeader | undefined;
   const modPath = pack.path;
+  const game = packReadingOptions.game ?? appData.currentGame;
   console.log(`reading from existing pack ${modPath}`);
   let lastChangedLocal = -1;
   let size = 0;
@@ -2440,13 +2471,14 @@ export const readFromExistingPack = async (
   // eslint-disable-next-line @typescript-eslint/no-inferrable-types
   let fileId: number = -1;
   let nativeReader: Awaited<ReturnType<typeof openNativePackReaderAsync>>;
+  let nativeBindingForRead: NativeBinding | undefined;
   try {
     // file = new BinaryFile(modPath, "r", true);
-    nativeReader = packReadingOptions.filesToRead?.length || !packReadingOptions.skipParsingTables
-      ? await openNativePackReaderAsync(modPath, {
-          game: packReadingOptions.game ?? appData.currentGame,
-        })
-      : undefined;
+    nativeReader =
+      packReadingOptions.filesToRead?.length || !packReadingOptions.skipParsingTables
+        ? await openNativePackReaderAsync(modPath, { game })
+        : undefined;
+    nativeBindingForRead = nativeReader ? getNativeBinding() : undefined;
     if (!nativeReader) fileId = fs.openSync(modPath, "r");
     // await file.open();
     console.log(`${modPath} file opened`);
@@ -2514,7 +2546,8 @@ export const readFromExistingPack = async (
             packedFile.file_size,
             packedFile.is_compressed ?? false,
           );
-          await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
+          if (nativeBindingForRead) await readNativeDbPayload(nativeBindingForRead, packedFile, payload, game);
+          else await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
         } catch (error) {
           markPackedFileParseFailure(packedFile, error);
         }
@@ -2727,6 +2760,151 @@ export const readDBPackedFilesFromIndex = async (
   }
   return packedFiles;
 };
+
+const readPartialTableNative = async (
+  binding: NativeBinding,
+  schema: NativeSchemaHandle,
+  packedFile: PackedFile,
+  buffer: Buffer,
+  dbVersion: DBVersion,
+): Promise<void> => {
+  const parsed = JSON.parse(
+    await binding.parseDbTableGuiPartialJson(buffer, schema, getDBName(packedFile)!, packedFile.name),
+  ) as {
+    preamble: { guid?: string; version?: number; bytes: string; rowCount: number };
+    rows: Array<{ cells: Array<{ fieldIndex: number; fields: Array<Field | { u16: number[] }> }> }>;
+    partialCells: Array<{ fieldIndex: number; fields: Array<Field | { u16: number[] }> }>;
+    parseError?: string;
+  };
+  packedFile.guid = parsed.preamble.guid;
+  packedFile.version = parsed.preamble.version;
+  packedFile.dbPreamble = Buffer.from(parsed.preamble.bytes, "base64");
+  const schemaFields = packedFile.schemaFields ?? [];
+  for (const cell of [...parsed.rows.flatMap((row) => row.cells), ...parsed.partialCells]) {
+    const field = dbVersion.fields[cell.fieldIndex];
+    if (!field) continue;
+    const fields = restoreNativeFieldValues(cell.fields);
+    const schemaField: SchemaField = { type: field.field_type, fields };
+    if (field.is_key) schemaField.isKey = true;
+    schemaFields.push(schemaField);
+  }
+  if (schemaFields.length > 0) packedFile.schemaFields = schemaFields;
+  if (parsed.parseError) markPackedFileParseFailure(packedFile, new Error(parsed.parseError));
+};
+
+const readNativeDbPayload = async (
+  binding: NativeBinding,
+  packedFile: PackedFile,
+  buffer: Buffer,
+  game: keyof typeof DBNameToDBVersions,
+): Promise<void> => {
+  const parsedPath = parseDBTablePath(packedFile.name);
+  if (!parsedPath) return;
+  const dbVersions = DBNameToDBVersions[game][parsedPath.dbName];
+  if (!dbVersions) return;
+  const preamble = readDbTablePreamble(buffer);
+  packedFile.guid = preamble.guid;
+  packedFile.version = preamble.version;
+  packedFile.dbPreamble = preamble.bytes;
+  const dbVersion = resolveParsedDBVersion(preamble.version, dbVersions);
+  if (!dbVersion) return;
+  const unsupportedType = findUnsupportedFieldType(dbVersion);
+  if (unsupportedType) {
+    console.log(
+      `skipping ${packedFile.name}: version ${dbVersion.version} has unsupported field type ${unsupportedType}`,
+    );
+    return;
+  }
+  const schema = getNativeGuiReadSchema(binding, game, parsedPath.dbName);
+  if (!schema) return;
+  await readPartialTableNative(binding, schema, packedFile, buffer, dbVersion);
+};
+
+const restoreNativeFieldValues = (rawFields: Array<Field | { u16: number[] }>): Field[] =>
+  rawFields.map((rawField) => {
+    const u16 =
+      "u16" in rawField
+        ? rawField.u16
+        : "type" in rawField &&
+            rawField.type === "String" &&
+            typeof rawField.val === "object" &&
+            rawField.val !== null &&
+            "u16" in rawField.val
+          ? (rawField.val as { u16: number[] }).u16
+          : undefined;
+    if (u16) {
+      const chunks: string[] = [];
+      for (let start = 0; start < u16.length; start += 8192) {
+        chunks.push(String.fromCharCode(...u16.slice(start, start + 8192)));
+      }
+      return { type: "String", val: chunks.join("") };
+    }
+    const field = rawField as Field;
+    if ((field.type === "F32" || field.type === "F64") && typeof field.val === "string") {
+      return { ...field, val: Number(field.val) };
+    }
+    return field;
+  });
+
+const readLocNative = async (
+  binding: NativeBinding,
+  locPackFile: PackedFile,
+  buffer: Buffer,
+  modPath: string,
+): Promise<void> => {
+  if (buffer.subarray(0, 2).toString("hex") !== "fffe") {
+    markPackedFileParseFailure(locPackFile, new Error("Invalid LOC UTF-16 marker"));
+    console.log("FF FE marker is wrong!");
+    return;
+  }
+  if (buffer.subarray(2, 5).toString("hex") !== "4c4f43") {
+    markPackedFileParseFailure(locPackFile, new Error("Invalid LOC marker"));
+    console.log("LOC marker is wrong!");
+    return;
+  }
+  if (buffer.length < 14) {
+    markPackedFileParseFailure(locPackFile, new Error("Truncated LOC entry count at 10"));
+    console.log(`cannot read ${locPackFile.name} in ${modPath}, skipping it`);
+    return;
+  }
+  const entryCount = buffer.readInt32LE(10);
+  if (entryCount < 0) {
+    markPackedFileParseFailure(locPackFile, new Error(`Invalid negative LOC entry count ${entryCount}`));
+    console.log(`cannot read ${locPackFile.name} in ${modPath}, skipping it`);
+    return;
+  }
+  try {
+    const parsed = JSON.parse(await binding.parseLocTableGuiPartialJson(buffer)) as {
+      rows: Array<{
+        cells: Array<{ fieldIndex: number; fields: Array<Field | { u16: number[] }> }>;
+      }>;
+      partialCells: Array<{ fieldIndex: number; fields: Array<Field | { u16: number[] }> }>;
+      trailingBytes: string;
+      parseError?: string;
+    };
+    const schemaFields = locPackFile.schemaFields ?? [];
+    for (const cell of [...parsed.rows.flatMap((row) => row.cells), ...parsed.partialCells]) {
+      const field = LocFields[cell.fieldIndex];
+      if (!field) continue;
+      const schemaField: SchemaField = { type: field.field_type, fields: restoreNativeFieldValues(cell.fields) };
+      if (field.is_key) schemaField.isKey = true;
+      schemaFields.push(schemaField);
+    }
+    if (schemaFields.length > 0) locPackFile.schemaFields = schemaFields;
+    const trailingBytes = Buffer.from(parsed.trailingBytes, "base64").length;
+    if (parsed.parseError) markPackedFileParseFailure(locPackFile, new Error(parsed.parseError));
+    else if (trailingBytes > 0) {
+      markPackedFileParseFailure(
+        locPackFile,
+        new Error(`Unexpected trailing LOC bytes at ${buffer.length - trailingBytes}: ${trailingBytes}`),
+      );
+    }
+  } catch (error) {
+    markPackedFileParseFailure(locPackFile, error);
+    console.log(`cannot read ${locPackFile.name} in ${modPath}, skipping it`);
+  }
+};
+
 const readLoc = (packReadingOptions: PackReadingOptions, locPackFile: PackedFile, buffer: Buffer, modPath: string) => {
   let currentPos = 0;
   // console.log("READING LOC file", locPackFile.name);
@@ -2820,12 +2998,26 @@ export const readPack = async (
   const dependencyPacks: string[] = [];
   let lastChangedLocal = -1;
   let size = 0;
+  let statFailed = false;
   try {
     const stats = await fsExtra.stat(modPath);
     lastChangedLocal = stats.mtimeMs;
     size = stats.size;
   } catch (e) {
+    statFailed = true;
     console.log(e);
+  }
+  if (statFailed) {
+    return {
+      name: nodePath.basename(modPath),
+      path: modPath,
+      packedFiles: pack_files,
+      packHeader,
+      lastChangedLocal,
+      size,
+      readTables: packReadingOptions.skipParsingTables ? [] : (packReadingOptions.tablesToRead ?? "all"),
+      dependencyPacks,
+    } as Pack;
   }
   const canUseVanillaIndexCache =
     !packReadingOptions.skipVanillaIndexCache &&
@@ -2839,9 +3031,7 @@ export const readPack = async (
     cachedVanillaPackIndex && !hasPackedFileNameHash(cachedVanillaPackIndex.packHeader.byteMask)
       ? cachedVanillaPackIndex
       : undefined;
-  const canReturnCachedIndex =
-    usableCachedVanillaPackIndex &&
-    canUseVanillaIndexCache;
+  const canReturnCachedIndex = usableCachedVanillaPackIndex && canUseVanillaIndexCache;
   if (canReturnCachedIndex) {
     const packedFiles = usableCachedVanillaPackIndex.packedFiles;
     if (!packReadingOptions.skipSorting) packedFiles.sort((a, b) => comparePackedFileNames(a.name, b.name));
@@ -2889,28 +3079,45 @@ export const readPack = async (
       dependencyPacks.push(...usableCachedVanillaPackIndex.dependencyPacks);
       console.log(`[readPack] vanilla index cache hit: ${nodePath.basename(modPath)}`);
     } else {
-      let indexedPack: ReturnType<typeof readPackIndex>;
       try {
-        // Full GUI indexes need one JS object per entry. The current compact Rust-to-JS projection is slower than
-        // the existing TS parser on large packs, so retain TS for this bulk path and use Rust for narrow payloads.
-        indexedPack = readPackIndex(modPath, { game });
+        // Keep the index and subsequent selected payload reads on one Rust-owned handle when the addon is present.
+        // The accepted Windows bulk adapter cost is intentional; addon-off still uses the TS parser below.
+        nativeReader = await openNativePackReaderAsync(modPath, { game });
+        const indexedPack = nativeReader
+          ? await readPackIndexMetadataFromReaderNativeAsync(nativeReader)
+          : readPackIndex(modPath, { game });
+        packHeader = {
+          header: indexedPack.header.signature,
+          byteMask: indexedPack.header.byteMask,
+          refFileCount: indexedPack.header.refFileCount,
+          pack_file_index_size: indexedPack.header.dependencyIndexSize,
+          pack_file_count: indexedPack.header.fileCount,
+          packed_file_index_size: indexedPack.header.fileIndexSize,
+          header_buffer: indexedPack.header.headerBuffer,
+        };
+        dependencyPacks.push(...indexedPack.dependencies);
+        for (const entry of indexedPack.entries) pack_files.push(entry);
       } catch (indexError) {
+        // If the file was removed after the initial stat, preserve readPack's empty-pack behavior.
+        try {
+          await fsExtra.stat(modPath);
+        } catch (statError) {
+          if ((statError as NodeJS.ErrnoException).code === "ENOENT") {
+            return {
+              name: nodePath.basename(modPath),
+              path: modPath,
+              packedFiles: pack_files,
+              packHeader,
+              lastChangedLocal,
+              size,
+              readTables: packReadingOptions.skipParsingTables ? [] : (packReadingOptions.tablesToRead ?? "all"),
+              dependencyPacks,
+            } as Pack;
+          }
+        }
         // A pack whose index does not fit is not an empty pack: raise it (the catch below swallows other failures).
         badIndexError = indexError;
         throw indexError;
-      }
-      packHeader = {
-        header: indexedPack.header.signature,
-        byteMask: indexedPack.header.byteMask,
-        refFileCount: indexedPack.header.refFileCount,
-        pack_file_index_size: indexedPack.header.dependencyIndexSize,
-        pack_file_count: indexedPack.header.fileCount,
-        packed_file_index_size: indexedPack.header.fileIndexSize,
-        header_buffer: indexedPack.header.headerBuffer,
-      };
-      dependencyPacks.push(...indexedPack.dependencies);
-      for (const entry of indexedPack.entries) {
-        pack_files.push(entry);
       }
       if (!packReadingOptions.skipVanillaIndexCache && shouldUseVanillaPackFilesCacheWriter()) {
         rememberVanillaPackIndex(modPath, size, lastChangedLocal, pack_files, packHeader, dependencyPacks);
@@ -2943,9 +3150,10 @@ export const readPack = async (
       !!packReadingOptions.filesToRead?.length ||
       (!packReadingOptions.skipParsingTables && pack_files.some((packedFile) => parseDBTablePath(packedFile.name)));
     if (needsPayloadReads) {
-      nativeReader = await openNativePackReaderAsync(modPath, { game });
+      nativeReader ??= await openNativePackReaderAsync(modPath, { game });
       if (!nativeReader) fileId = fs.openSync(modPath, "r");
     }
+    const nativeBindingForRead = nativeReader ? getNativeBinding() : undefined;
     if (packReadingOptions.readScripts) {
       const scriptFiles: PackedFile[] = [];
       const xmlFiles: PackedFile[] = [];
@@ -2973,11 +3181,11 @@ export const readPack = async (
       //   );
       // });
       for (const scriptFile of scriptFiles) {
-        let buffer = await readPackedPayload(scriptFile);
+        const buffer = await readPackedPayload(scriptFile);
         scriptFile.text = buffer.toString("utf8");
       }
       for (const scriptFile of xmlFiles) {
-        let buffer = await readPackedPayload(scriptFile);
+        const buffer = await readPackedPayload(scriptFile);
         if (buffer.subarray(0, 2).toString("hex") == "fffe") {
           scriptFile.text = buffer.subarray(2).toString("utf16le");
         } else {
@@ -2990,8 +3198,9 @@ export const readPack = async (
       for (const locPackFile of locPackFiles) {
         // console.log("LOC file to read:", locPackFile);
         // const buffer = await file.read(locPackFile.file_size, locPackFile.start_pos);
-        let buffer = await readPackedPayload(locPackFile);
-        readLoc(packReadingOptions, locPackFile, buffer, modPath);
+        const buffer = await readPackedPayload(locPackFile);
+        if (nativeBindingForRead) await readLocNative(nativeBindingForRead, locPackFile, buffer, modPath);
+        else readLoc(packReadingOptions, locPackFile, buffer, modPath);
       }
     }
     if (packReadingOptions.filesToRead && packReadingOptions.filesToRead.length > 0) {
@@ -3062,7 +3271,6 @@ export const readPack = async (
     let dbBytesRead = 0;
 
     for (const run of readRuns) {
-      let readableBuffer: Buffer;
       if (nativeReader) {
         // Keep index offsets and payload reads on the same retained file handle. Read each selected table via
         // Rust's exact indexed lookup; this also keeps narrow viewer reads bounded to the requested tables.
@@ -3074,7 +3282,11 @@ export const readPack = async (
               packedFile.file_size,
               packedFile.is_compressed ?? false,
             );
-            await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
+            if (nativeBindingForRead) {
+              await readNativeDbPayload(nativeBindingForRead, packedFile, payload, game);
+            } else {
+              await readDBPackedFiles(packReadingOptions, [packedFile], payload, packedFile.start_pos, modPath, true);
+            }
           } catch (error) {
             markPackedFileParseFailure(packedFile, error);
           }
@@ -3084,7 +3296,7 @@ export const readPack = async (
       }
       const buffer = Buffer.allocUnsafe(run.endPos - run.startPos);
       const bytesRead = readSyncUntilEof(fileId, buffer, run.startPos);
-      readableBuffer = buffer.subarray(0, bytesRead);
+      const readableBuffer = buffer.subarray(0, bytesRead);
       dbBytesRead += readableBuffer.length;
       await readDBPackedFiles(packReadingOptions, run.packedFiles, readableBuffer, run.startPos, modPath);
     }

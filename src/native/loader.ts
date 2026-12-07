@@ -216,7 +216,14 @@ export interface NativeBinding {
     version?: number | null,
     label?: string | null,
   ): string;
+  parseDbTableGuiPartialJson(
+    buf: Buffer,
+    schema: NativeSchemaHandle,
+    table: string,
+    label?: string | null,
+  ): Promise<string>;
   parseLocTableJson(buf: Buffer): string;
+  parseLocTableGuiPartialJson(buf: Buffer): Promise<string>;
   rewriteDbTableNative(buf: Buffer, schemaJson: string, patchesJson: string): Buffer;
   rewriteDbTableWithSchema(
     buf: Buffer,
