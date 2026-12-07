@@ -191,7 +191,7 @@ it.each([false, true])(
 );
 
 // S11-4: saves watcher restarts on game switch
-it.fails("an ordinary game switch sets the saves watcher up again for the new game", async () => {
+it("an ordinary game switch sets the saves watcher up again for the new game", async () => {
   ipc.root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-game-switch-saves-"));
   vi.stubGlobal("window", {});
   const { default: appData } = await import("../../src/appData");

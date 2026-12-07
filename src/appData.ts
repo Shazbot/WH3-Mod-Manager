@@ -24,7 +24,8 @@ interface AppData {
   gamesToGameFolderPaths: Record<string, GameFolderPaths>;
   gamesToSteamAppsFolderPaths: Record<string, string>;
   gameSaves: GameSave[];
-  saveSetupDone: boolean;
+  /** The game the saves watcher is set up for; undefined until the first scan sets it up. */
+  savesWatchedGame: string | undefined;
   isMakeUnitsGeneralsEnabled: boolean;
   isFeaturesForModdersEnabled: boolean;
   moddersPrefix: string;
@@ -115,7 +116,7 @@ const appData = {
   gamesToGameFolderPaths: {},
   gamesToSteamAppsFolderPaths: {},
   gameSaves: [],
-  saveSetupDone: false,
+  savesWatchedGame: undefined,
   isMakeUnitsGeneralsEnabled: false,
   isFeaturesForModdersEnabled: false,
   moddersPrefix: "",

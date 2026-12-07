@@ -2808,7 +2808,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             superseded = true;
           } else {
             appData.packsData = [];
-            appData.saveSetupDone = false;
+            appData.savesWatchedGame = undefined;
             console.log("Setting current game 1");
             lastActivated = request;
             activateGameForScan(newGame);
@@ -3192,8 +3192,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       mainWindow?.webContents.send("setModLoadOrderRules", modLoadOrderRules);
       await savePackHeaderCache();
       if (!run.isCurrent()) return;
-      if (!appData.saveSetupDone) {
-        appData.saveSetupDone = true;
+      if (appData.savesWatchedGame !== game) {
+        appData.savesWatchedGame = game;
         getSaveFiles()
           .then(async (saves) => {
             await setupSavesWatcher((saves) => mainWindow?.webContents.send("savesPopulated", saves));

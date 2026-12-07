@@ -8,6 +8,8 @@ import { findSteamAppLocationForMain } from "./gamePathDiscovery";
 import type { SteamAppLocation } from "./steamPaths";
 
 let savesWatcher: FSWatcher | undefined;
+/** Bumped on every setup; callbacks of a replaced watcher see a stale value and do nothing. */
+let savesWatcherGeneration = 0;
 
 let saves: GameSave[] = [];
 
@@ -91,27 +93,37 @@ const removeSave = function (savePath: string) {
 };
 
 export const setupSavesWatcher = async (cb: (saves: GameSave[]) => void) => {
-  if (savesWatcher) {
-    await savesWatcher.close();
+  const generation = ++savesWatcherGeneration;
+  const previous = savesWatcher;
+  savesWatcher = undefined;
+  if (previous) {
+    await previous.close();
   }
+  const folderPath = await getSavesFolderPath();
+  // A newer setup started while this one waited: it owns the watcher.
+  if (generation !== savesWatcherGeneration) return;
 
-  savesWatcher = watch(await getSavesFolderPath(), {
+  const current = () => generation === savesWatcherGeneration;
+  savesWatcher = watch(folderPath, {
     depth: 0,
     ignoreInitial: true,
     ignored: (path: string, stats?: fs.Stats) => !!stats && !stats.isDirectory() && !path.endsWith(".save"),
   })
     .on("error", (error: unknown) => console.log("saves watcher error:", error))
     .on("add", (path: string) => {
+      if (!current()) return;
       upsertSave(path);
       console.log("Save added: " + path);
       cb(saves);
     })
     .on("change", (path: string) => {
+      if (!current()) return;
       upsertSave(path);
       console.log("Save changed: " + path);
       cb(saves);
     })
     .on("unlink", (path: string) => {
+      if (!current()) return;
       removeSave(path);
       console.log("Save removed: " + path);
       cb(saves);
