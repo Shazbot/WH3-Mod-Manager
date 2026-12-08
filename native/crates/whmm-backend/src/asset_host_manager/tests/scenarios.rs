@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::super::exports::{AssetHostPackPathsError, AssetHostSnapshot};
 use super::super::js::JsValue;
@@ -281,7 +281,15 @@ impl EventSink for Adapter {
                     };
                     manager.respond_painter_save_path(AssetHostPainterSavePathRespondArgs {
                         request_id,
-                        file_path,
+                        file_path: if reply.get("error").is_some() {
+                            None
+                        } else {
+                            file_path
+                        },
+                        error: reply
+                            .get("error")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
                     });
                     world.touch(None);
                 });

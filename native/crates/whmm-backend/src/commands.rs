@@ -26,7 +26,10 @@ pub struct NativeStatus {
 
 /// Addon version, platform and the registered command names.
 #[specta::specta]
-pub async fn native_status(ctx: CommandContext, _args: NativeStatusArgs) -> Result<NativeStatus, CommandError> {
+pub async fn native_status(
+    ctx: CommandContext,
+    _args: NativeStatusArgs,
+) -> Result<NativeStatus, CommandError> {
     let backend = ctx.backend();
     Ok(NativeStatus {
         version: backend.version().to_string(),
@@ -52,7 +55,10 @@ pub struct DevTickerResult {
 
 /// Emits `dev_tick` every `intervalMs`, `count` times. Exists to prove events and cancellation.
 #[specta::specta]
-pub async fn dev_ticker(ctx: CommandContext, args: DevTickerArgs) -> Result<DevTickerResult, CommandError> {
+pub async fn dev_ticker(
+    ctx: CommandContext,
+    args: DevTickerArgs,
+) -> Result<DevTickerResult, CommandError> {
     let mut ticks = 0;
     while ticks < args.count {
         tokio::select! {
@@ -60,7 +66,10 @@ pub async fn dev_ticker(ctx: CommandContext, args: DevTickerArgs) -> Result<DevT
             _ = tokio::time::sleep(Duration::from_millis(u64::from(args.interval_ms))) => {}
         }
         ticks += 1;
-        ctx.emit(&DevTick { request_id: ctx.request_id().map(str::to_string), n: ticks });
+        ctx.emit(&DevTick {
+            request_id: ctx.request_id().map(str::to_string),
+            n: ticks,
+        });
     }
     Ok(DevTickerResult { ticks })
 }
@@ -68,7 +77,10 @@ pub async fn dev_ticker(ctx: CommandContext, args: DevTickerArgs) -> Result<DevT
 /// Test hook: panics inside the command.
 #[cfg(test)]
 #[specta::specta]
-pub async fn panic_for_test(_ctx: CommandContext, _args: NativeStatusArgs) -> Result<NativeStatus, CommandError> {
+pub async fn panic_for_test(
+    _ctx: CommandContext,
+    _args: NativeStatusArgs,
+) -> Result<NativeStatus, CommandError> {
     panic!("intentional command panic")
 }
 
@@ -104,7 +116,6 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::http_lookup::commands());
     commands.extend(crate::steam_worker::commands());
     commands.extend(crate::asset_host_run::commands());
-    commands.extend(crate::asset_host_serve_run::commands());
     commands.extend(crate::asset_host_manager::commands());
     commands.extend(crate::workshop_staging::commands());
     commands.extend(crate::flows::commands());

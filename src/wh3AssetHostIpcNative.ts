@@ -1,17 +1,23 @@
-import { app, ipcMain } from "electron";
+import { app, dialog, ipcMain, type OpenDialogOptions, type SaveDialogOptions } from "electron";
 import * as nodePath from "node:path";
 import appData from "./appData";
 import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
 import { createBufferCommands } from "./backend/bindings";
+import { toBackendCommandError } from "./backend/client";
 import { setNativeModelPreviewReader } from "./assetProtocol";
 import { windows } from "./mainWindows";
 import { ensureWh3AssetHostVanillaCache } from "./wh3AssetHostVanillaCache";
 import { getVanillaPackFilesCachePath } from "./vanillaPackFilesCache";
 import { getWh3AssetHostPackPathsForMods } from "./wh3AssetHostPacks";
 import { normalizeVisualsModelAssetPath, resolveWh3AssetHostExecutablePath, sanitizeEnabledMods } from "./wh3AssetHostSetup";
-import type { AssetHostSnapshot } from "./backend/bindings";
-import { encodeAssetHostValue } from "./assetHostJsValue";
+import type { AssetHostSnapshot, PainterResult } from "./backend/bindings";
+import { decodeAssetHostValue, encodeAssetHostValue } from "./assetHostJsValue";
 import { createBackendOrdinal } from "./assetHostOrdinal";
+import { getDataMod } from "./modFunctions";
+import { showOpenDialog } from "./openDialog";
+import { getSchemaFilePath } from "./schema";
+import { gameToVanillaPacksData } from "./supportedGames";
+import type { VariantMeshSelection } from "./visuals/variantMesh";
 
 const outputRoot = () => nodePath.join(app.getPath("userData"), "model-previews");
 const utf16 = (value: string) => Array.from({ length: value.length }, (_, index) => value.charCodeAt(index));
@@ -52,6 +58,41 @@ export const registerNativeWh3AssetHostIpc = () => {
     }
     return result;
   };
+  const sanitizeVariantSelections = (value: unknown): VariantMeshSelection[] => {
+    if (!Array.isArray(value)) return [];
+    const selections = new Map<string, VariantMeshSelection>();
+    for (const entry of value) {
+      if (!entry || typeof entry !== "object") continue;
+      const candidate = entry as Partial<VariantMeshSelection>;
+      const slotPath = typeof candidate.slotPath === "string" ? candidate.slotPath.trim() : "";
+      if (!slotPath || !Number.isInteger(candidate.choiceIndex) || candidate.choiceIndex! < 0) continue;
+      selections.set(slotPath, { slotPath, choiceIndex: candidate.choiceIndex! });
+    }
+    return [...selections.values()];
+  };
+  const deferAddPaintedMod = (packPath: string, dataFolder: string | undefined) => {
+    const normalizedDataFolder = dataFolder ? nodePath.resolve(dataFolder).toLowerCase() : undefined;
+    const normalizedPackDirectory = nodePath.resolve(nodePath.dirname(packPath)).toLowerCase();
+    const normalizedModdingDirectory = dataFolder ? nodePath.resolve(dataFolder, "modding").toLowerCase() : undefined;
+    const managed = !!normalizedDataFolder && (normalizedPackDirectory === normalizedDataFolder || normalizedPackDirectory === normalizedModdingDirectory);
+    if (!managed || !windows.mainWindow || windows.mainWindow.isDestroyed()) return;
+    setImmediate(() => {
+      void (async () => {
+        const mainWindow = windows.mainWindow;
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        try {
+          const mod = await getDataMod(packPath, (message) => windows.mainWindow?.webContents.send("handleLog", message));
+          mod.isEnabled = true;
+          if (!mainWindow.isDestroyed()) mainWindow.webContents.send("addMod", mod);
+        } catch (error) {
+          if (!mainWindow.isDestroyed()) mainWindow.webContents.send(
+            "handleLog",
+            `Painted mod was created but could not be added to the manager immediately: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      })();
+    });
+  };
   const send = (channel: string, value?: unknown) => {
     const mainWindow = windows.mainWindow;
     if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return false;
@@ -88,6 +129,30 @@ export const registerNativeWh3AssetHostIpc = () => {
           error: error instanceof Error ? error.message : String(error),
         }),
       ).catch(() => undefined);
+    } else if (name === "asset_host_painter_save_path_request") {
+      const requestId = payload?.requestId;
+      const ownerWindow = windows.mainWindow && !windows.mainWindow.isDestroyed() ? windows.mainWindow : undefined;
+      const options: SaveDialogOptions = {
+        title: "Save painted WH3 mod",
+        buttonLabel: "Save Mod",
+        defaultPath: typeof payload?.defaultPath === "string" ? payload.defaultPath : undefined,
+        filters: [{ name: "Total War pack", extensions: ["pack"] }],
+      };
+      void (async () => {
+        let filePath: string | null = null;
+        try {
+          const selection = await (ownerWindow ? dialog.showSaveDialog(ownerWindow, options) : dialog.showSaveDialog(options));
+          if (!selection.canceled && selection.filePath) filePath = selection.filePath;
+          await commands.assetHostPainterSavePathRespond({ requestId, filePath });
+        } catch (error) {
+          try {
+            await commands.assetHostPainterSavePathRespond({
+              requestId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          } catch { /* The manager may already have stopped. */ }
+        }
+      })();
     }
   });
 
@@ -151,6 +216,82 @@ export const registerNativeWh3AssetHostIpc = () => {
     const encodedPreviewId = encodeAssetHostValue(previewId);
     await commands.assetHostPreviewRelease({ ordinal: nextOrdinal(), previewId: encodedPreviewId });
     return { success: true };
+  });
+
+  registerHandler("exportUnitPainterTextures", async (_event, assetPath: unknown, mods: unknown, variantSelectionsValue: unknown, textures: unknown, projectState: unknown, targetPackPath: unknown) => {
+    const selections = sanitizeVariantSelections(variantSelectionsValue);
+    const variantSelectionOrder = selections.map((entry) => entry.slotPath).sort((a, b) => a.localeCompare(b));
+    const captured = snapshot(mods);
+    const attachments: Uint8Array[] = [];
+    const encoded = encodeAssetHostValue({
+      assetPath,
+      variantSelections: selections,
+      textures,
+      projectState,
+      targetPackPath,
+    }, attachments) as Record<string, unknown>;
+    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+    const vanillaPackNames = [...new Set([
+      ...gameToVanillaPacksData[appData.currentGame].map((pack) => pack.name),
+      ...appData.allVanillaPackNames,
+    ].map((name) => name.toLowerCase()))];
+    let result: PainterResult;
+    try {
+      ({ result } = await buffers.assetHostPainterExport({
+        ordinal: nextOrdinal(),
+        assetPath: encoded.assetPath,
+        variantSelections: encoded.variantSelections,
+        variantSelectionOrder,
+        textures: encoded.textures,
+        projectState: encoded.projectState,
+        targetPackPath: encoded.targetPackPath,
+        snapshot: captured,
+        schemaPath: getSchemaFilePath("wh3"),
+        vanillaPackNames,
+        dataFolder: dataFolder ?? null,
+      }, attachments));
+    } catch (error) {
+      const commandError = toBackendCommandError(error);
+      if (commandError.code === "DialogError") throw commandError;
+      return { success: false, error: commandError.message };
+    }
+    if (result.success && result.packPath && result.variantMeshPath && dataFolder) deferAddPaintedMod(result.packPath, dataFolder);
+    return result;
+  });
+
+  registerHandler("openUnitPainterProject", async (_event, packPathValue: unknown) => {
+    const ownerWindow = windows.mainWindow && !windows.mainWindow.isDestroyed() ? windows.mainWindow : undefined;
+    let packPath = typeof packPathValue === "string" ? packPathValue.trim() : "";
+    if (!packPath) {
+      const options: OpenDialogOptions = {
+        title: "Open painted WH3 mod",
+        buttonLabel: "Edit Mod",
+        properties: ["openFile"],
+        filters: [{ name: "Total War pack", extensions: ["pack"] }],
+      };
+      const selection = await showOpenDialog(ownerWindow, options);
+      if (selection.canceled || selection.filePaths.length === 0) return { success: false, canceled: true };
+      packPath = selection.filePaths[0];
+    }
+    try {
+      const { result, buffers: outputBuffers } = await buffers.assetHostPainterOpen({ packPath: nodePath.resolve(packPath) }, []);
+      const decoded = decodeAssetHostValue(result, outputBuffers) as any;
+      if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) {
+        const project = decoded.project;
+        if (project && typeof project === "object") {
+          for (const key of ["usedColorHistory", "selectedColor", "factionScope"]) if (!Object.hasOwn(project, key)) project[key] = undefined;
+          if (Array.isArray(project.layers)) {
+            for (const layer of project.layers) {
+              if (!layer || typeof layer !== "object") continue;
+              for (const key of ["kind", "decal"]) if (!Object.hasOwn(layer, key)) layer[key] = undefined;
+            }
+          }
+        }
+      }
+      return decoded;
+    } catch (error) {
+      return { success: false, error: toBackendCommandError(error).message || "Failed to open the unit painter project." };
+    }
   });
 
   setNativeModelPreviewReader(async (previewId, segments) => {

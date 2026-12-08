@@ -1,4 +1,4 @@
-// What the Node serve client (`wh3AssetHostClient.ts`) and the native one (`wh3AssetHostClientNative.ts`) share: the
+// Shared protocol and error helpers used by the Node serve fallback and main process:
 // error classes, the option defaults, the request fields of each command and the reading of responses. It holds no
 // Node I/O. `wh3AssetHostClient.ts` loads the native client on demand, so the native client cannot import values from
 // it (a cycle); both import them from here, and `wh3AssetHostClient.ts` re-exports the public ones.

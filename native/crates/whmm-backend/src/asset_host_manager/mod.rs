@@ -53,9 +53,9 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use tokio::sync::watch;
 #[cfg(test)]
 use tokio::sync::Notify;
-use tokio::sync::watch;
 
 use crate::events::{BackendEvent, EventSink};
 
@@ -195,8 +195,12 @@ pub(crate) struct Inner {
     vanilla_waits:
         Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Result<(), String>>>>,
     /// Save dialogs are serviced by a separate main-only response command while the export owns the queue slot.
-    painter_saves:
-        Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Option<String>>>>,
+    painter_saves: Mutex<
+        std::collections::HashMap<
+            String,
+            tokio::sync::oneshot::Sender<Result<Option<String>, String>>,
+        >,
+    >,
     next_id: AtomicU64,
     /// The FIFO operation queue (`previewExportQueue`): a fair mutex held per operation, so a failed operation just
     /// releases its slot.

@@ -372,6 +372,7 @@ type Reply = Result<String, CommandError>;
 enum Outgoing {
     Request { id: String, command: String, frame: Vec<u8> },
     Decision { frame: Vec<u8> },
+    #[cfg(test)]
     Close,
 }
 
@@ -557,6 +558,7 @@ impl Session {
 
     /// Sends `shutdown`, waits for its reply, closes the writer and rejects every other pending request with `Shutdown`.
     /// A session that is not connected is disposed instead (`Ok(None)`).
+    #[cfg(test)]
     pub(crate) async fn shutdown(&self, timeout: Duration) -> Result<Option<String>, CommandError> {
         if !self.is_connected() {
             self.dispose();
@@ -750,6 +752,7 @@ async fn writer_loop<W: AsyncWrite + Unpin>(
                     return;
                 }
             }
+            #[cfg(test)]
             Outgoing::Close => {
                 let _ = writer.shutdown().await;
                 return;

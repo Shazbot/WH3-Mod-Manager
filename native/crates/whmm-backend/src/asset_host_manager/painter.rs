@@ -4,22 +4,22 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use specta_typescript::Unknown;
 use tokio::sync::oneshot;
 use whmm_core::db::{CellValue, DbHeader, FieldType};
 use whmm_core::pack::{PackGame, PackReader};
 use whmm_core::pack_write::{
-    PackType, PackWriteEntry, compare_packed_file_names, write_pack_sorted,
+    compare_packed_file_names, write_pack_sorted, PackType, PackWriteEntry,
 };
 use whmm_native_patches::helper::host::random_uuid;
 
 use super::commands::AssetHostManagerResult;
 use super::events::AssetHostPainterSavePathRequest;
 use super::exports::AssetHostSnapshot;
-use super::js::{JsValue, number_to_js_string};
+use super::js::{number_to_js_string, JsValue};
 use super::sanitize::{
-    AssetPath, VariantSelection, normalize_asset_path, sanitize_variant_selections,
+    normalize_asset_path, sanitize_variant_selections, AssetPath, VariantSelection,
 };
 use super::{AssetHostManager, HostClient, Inner};
 use crate::error::CommandError;
@@ -84,6 +84,9 @@ pub struct AssetHostPainterSavePathRespondArgs {
     /// Absent or null means the dialog was canceled.
     #[serde(default)]
     pub file_path: Option<String>,
+    /// A dialog failure rejects the queued export after releasing its slot.
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, specta::Type)]
@@ -382,12 +385,6 @@ fn number(value: Option<&JsValue>) -> Option<f64> {
 fn array(value: Option<&JsValue>) -> Option<&[JsValue]> {
     match value {
         Some(JsValue::Array(a)) => Some(a),
-        _ => None,
-    }
-}
-fn object(value: Option<&JsValue>) -> Option<&std::collections::BTreeMap<String, JsValue>> {
-    match value {
-        Some(JsValue::Object(o)) => Some(o),
         _ => None,
     }
 }
@@ -1648,7 +1645,10 @@ fn faction_entries(scope: &FactionScope, schema_path: &str) -> Result<Vec<PackWr
 }
 
 impl Inner {
-    async fn request_painter_save_path(&self, default_path: String) -> Option<String> {
+    async fn request_painter_save_path(
+        &self,
+        default_path: String,
+    ) -> Result<Option<String>, String> {
         let request_id = random_uuid();
         let (tx, rx) = oneshot::channel();
         self.painter_saves
@@ -1659,7 +1659,7 @@ impl Inner {
             request_id: request_id.clone(),
             default_path,
         });
-        let result = rx.await.unwrap_or(None);
+        let result = rx.await.unwrap_or(Ok(None));
         self.painter_saves
             .lock()
             .unwrap_or_else(|p| p.into_inner())
@@ -1681,7 +1681,11 @@ impl AssetHostManager {
             .remove(&args.request_id);
         match tx {
             Some(tx) => {
-                let _ = tx.send(args.file_path.filter(|p| !p.is_empty()));
+                let result = match args.error.filter(|error| !error.is_empty()) {
+                    Some(error) => Err(error),
+                    None => Ok(args.file_path.filter(|p| !p.is_empty())),
+                };
+                let _ = tx.send(result);
                 AssetHostManagerResult::ok()
             }
             None => AssetHostManagerResult::failed(
@@ -1728,7 +1732,11 @@ impl AssetHostManager {
                 Some(folder) => Path::new(folder).join(&name).to_string_lossy().to_string(),
                 None => name,
             };
-            let Some(chosen) = inner.request_painter_save_path(default_path).await else {
+            let Some(chosen) = inner
+                .request_painter_save_path(default_path)
+                .await
+                .map_err(|error| CommandError::new("DialogError", error))?
+            else {
                 return Ok(PainterResult::canceled());
             };
             ensure_pack_extension(&chosen)
@@ -1915,9 +1923,6 @@ async fn write_pack(
     .map_err(|e| e.to_string())?
 }
 
-fn manifest_error() -> String {
-    "The unit painter project manifest is invalid.".into()
-}
 fn vstr<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
     v.get(k).and_then(Value::as_str)
 }

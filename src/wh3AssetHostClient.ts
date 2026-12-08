@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createConnection } from "node:net";
 import { type Duplex } from "node:stream";
-import { getNativeBinding } from "./native/loader";
 import {
   WH3_ASSET_HOST_PROTOCOL_VERSION,
   Wh3AssetHostFrameDecoder,
@@ -235,7 +234,7 @@ const toError = (value: unknown): Error => (value instanceof Error ? value : new
 
 export const wh3AssetHostPipePath = (pipeName: string): string => `\\\\.\\pipe\\${pipeName}`;
 
-/** The public surface of a serve client; the Node class and the native adapter implement it. */
+/** The public surface of the Node serve client. */
 export interface Wh3AssetHostClientApi {
   readonly isConnected: boolean;
   start(): Promise<void>;
@@ -631,84 +630,6 @@ export class Wh3AssetHostClient implements Wh3AssetHostClientApi {
   }
 }
 
-/**
- * The native adapter, loaded on first `start()`: `wh3AssetHostClientNative.ts` reaches the Electron main backend,
- * which this module must not import (a cycle). Until it is loaded the client is simply not connected.
- */
-class LazyNativeWh3AssetHostClient implements Wh3AssetHostClientApi {
-  private inner: Wh3AssetHostClientApi | null = null;
-  private disposed = false;
-
-  constructor(private readonly options: Wh3AssetHostClientOptions) {
-    resolveClientOptions(options);
-  }
-
-  get isConnected(): boolean {
-    return this.inner?.isConnected ?? false;
-  }
-
-  async start(): Promise<void> {
-    if (this.disposed) throw disposedError();
-    if (!this.inner) {
-      const { Wh3AssetHostNativeClient } = await import("./wh3AssetHostClientNative");
-      if (this.disposed) throw disposedError();
-      this.inner = new Wh3AssetHostNativeClient(this.options);
-    }
-    return this.inner.start();
-  }
-
-  hello() {
-    return this.inner ? this.inner.hello() : Promise.reject(notConnectedError());
-  }
-
-  hasCapability(capability: string): boolean {
-    return this.inner?.hasCapability(capability) ?? false;
-  }
-
-  initialize(request: Wh3AssetHostInitializeRequest) {
-    return this.inner ? this.inner.initialize(request) : Promise.reject(notConnectedError());
-  }
-
-  exportModel(request: Wh3AssetHostExportModelRequest) {
-    return this.inner ? this.inner.exportModel(request) : Promise.reject(notConnectedError());
-  }
-
-  exportAnimations(request: Wh3AssetHostExportAnimationsRequest) {
-    return this.inner ? this.inner.exportAnimations(request) : Promise.reject(notConnectedError());
-  }
-
-  exportModels(request: Wh3AssetHostExportModelBatchRequest) {
-    return this.inner ? this.inner.exportModels(request) : Promise.reject(notConnectedError());
-  }
-
-  getAnimationCatalog(assetPath: string) {
-    return this.inner ? this.inner.getAnimationCatalog(assetPath) : Promise.reject(notConnectedError());
-  }
-
-  exportPaintedVariant(request: Wh3AssetHostPaintedVariantRequest) {
-    return this.inner ? this.inner.exportPaintedVariant(request) : Promise.reject(notConnectedError());
-  }
-
-  dispose(): void {
-    this.disposed = true;
-    this.inner?.dispose();
-  }
-
-  async shutdown(): Promise<void> {
-    if (this.inner) return this.inner.shutdown();
-    this.dispose();
-  }
-}
-
-/**
- * The serve client the app uses. With the addon loaded and `WHMM_ASSET_HOST_RUNNER` not `node` (the S14 switch), the
- * backend supervises the host and the pipe; a Node-only override (`spawnProcess`, `connectPipe`) or the addon being
- * off gives the Node client. A native error never falls back to Node.
- */
-export const createWh3AssetHostClient = (options: Wh3AssetHostClientOptions): Wh3AssetHostClientApi => {
-  const nodeOnly = !!options.spawnProcess || !!options.connectPipe;
-  if (!nodeOnly && process.env.WHMM_ASSET_HOST_RUNNER !== "node" && getNativeBinding()) {
-    return new LazyNativeWh3AssetHostClient(options);
-  }
-  return new Wh3AssetHostClient(options);
-};
+/** The Rust WH3AssetHost manager now owns pipe sessions for the native adapter; Node-only mode keeps this client. */
+export const createWh3AssetHostClient = (options: Wh3AssetHostClientOptions): Wh3AssetHostClientApi =>
+  new Wh3AssetHostClient(options);

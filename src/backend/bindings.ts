@@ -482,6 +482,8 @@ export type AssetHostPainterSavePathRespondArgs = {
 	requestId: string,
 	/**  Absent or null means the dialog was canceled. */
 	filePath?: string | null,
+	/**  A dialog failure rejects the queued export after releasing its slot. */
+	error?: string | null,
 };
 
 /**
@@ -531,54 +533,6 @@ export type AssetHostRunArgs = {
 	/**  The host's command line: a verb (`optimize`, `check` or `--version`) and its options. */
 	args: string[],
 	lowPriority: boolean,
-};
-
-/**  `asset_host_serve_connected`: the session is registered and usable. */
-export type AssetHostServeConnected = {
-	requestId: string,
-	pid: number,
-	pipeName: string,
-};
-
-export type AssetHostServeDecideArgs = {
-	sessionId: string,
-	decisionRequestId: string,
-	action: string,
-};
-
-export type AssetHostServeDecideResult = Record<string, never>;
-
-/**  `asset_host_serve_decision`: a validated `decisionRequest` frame from the host, raw. `request_id` is the session id. */
-export type AssetHostServeDecision = {
-	requestId: string,
-	decisionJson: string,
-};
-
-/**  What a finished serve session reports: how the host exited after `shutdown`. */
-export type AssetHostServeExit = {
-	exitCode: number | null,
-	signal: string | null,
-};
-
-export type AssetHostServeRequestArgs = {
-	sessionId: string,
-	command: string,
-	/**  A JSON object whose members follow the envelope; it must not contain `protocolVersion`, `requestId` or `command`. */
-	fieldsJson: string,
-	timeoutMs: number,
-};
-
-export type AssetHostServeRequestResult = {
-	/**  The host's response frame, raw (`success:false` included); TypeScript builds its remote errors. */
-	responseJson: string,
-};
-
-export type AssetHostServeStartArgs = {
-	executableUnits: number[],
-	pipeName: string,
-	parentPid: number,
-	connectTimeoutMs: number,
-	connectRetryDelayMs: number,
 };
 
 /**  What the adapter reads for an operation when the call is made (see the module doc). */
@@ -4888,9 +4842,6 @@ export const COMMAND_NAMES = [
   "asset_host_preview_release",
   "asset_host_preview_timing_report",
   "asset_host_run",
-  "asset_host_serve_decide",
-  "asset_host_serve_request",
-  "asset_host_serve_start",
   "asset_host_vanilla_cache_respond",
   "buildings_build",
   "buildings_cai_rows",
@@ -5073,9 +5024,6 @@ export interface Commands {
   assetHostPreviewRelease(args: AssetHostPreviewReleaseArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPreviewTimingReport(args: AssetHostPreviewTimingReportArgs, requestId?: string): Promise<AssetHostPreviewTimingReportResult>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
-  assetHostServeDecide(args: AssetHostServeDecideArgs, requestId?: string): Promise<AssetHostServeDecideResult>;
-  assetHostServeRequest(args: AssetHostServeRequestArgs, requestId?: string): Promise<AssetHostServeRequestResult>;
-  assetHostServeStart(args: AssetHostServeStartArgs, requestId?: string): Promise<AssetHostServeExit>;
   assetHostVanillaCacheRespond(args: AssetHostVanillaCacheRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
@@ -5267,12 +5215,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("asset_host_preview_timing_report", JSON.stringify(args), requestId)) as AssetHostPreviewTimingReportResult,
   assetHostRun: async (args, requestId) =>
     JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
-  assetHostServeDecide: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_serve_decide", JSON.stringify(args), requestId)) as AssetHostServeDecideResult,
-  assetHostServeRequest: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_serve_request", JSON.stringify(args), requestId)) as AssetHostServeRequestResult,
-  assetHostServeStart: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_serve_start", JSON.stringify(args), requestId)) as AssetHostServeExit,
   assetHostVanillaCacheRespond: async (args, requestId) =>
     JSON.parse(await transport("asset_host_vanilla_cache_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   buildingsBuild: async (args, requestId) =>
@@ -5615,8 +5557,6 @@ export const EVENT_NAMES = [
   "asset_host_painter_save_path_request",
   "asset_host_pid",
   "asset_host_reset",
-  "asset_host_serve_connected",
-  "asset_host_serve_decision",
   "asset_host_started",
   "asset_host_vanilla_cache_request",
   "compat_progress",
@@ -5647,8 +5587,6 @@ export interface BackendEvents {
   asset_host_painter_save_path_request: AssetHostPainterSavePathRequest;
   asset_host_pid: AssetHostPid;
   asset_host_reset: AssetHostReset;
-  asset_host_serve_connected: AssetHostServeConnected;
-  asset_host_serve_decision: AssetHostServeDecision;
   asset_host_started: AssetHostStarted;
   asset_host_vanilla_cache_request: AssetHostVanillaCacheRequest;
   compat_progress: CompatProgress;

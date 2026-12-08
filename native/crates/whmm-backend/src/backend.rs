@@ -19,7 +19,9 @@ pub struct CancelToken {
 
 impl CancelToken {
     fn new() -> Self {
-        Self { tx: Arc::new(watch::channel(false).0) }
+        Self {
+            tx: Arc::new(watch::channel(false).0),
+        }
     }
     pub fn cancel(&self) {
         self.tx.send_replace(true);
@@ -61,9 +63,7 @@ pub(crate) struct Shared {
     pub(crate) packs: crate::packs::PackRegistry,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
-    /// Live WH3AssetHost serve sessions of the running `asset_host_serve_start` commands (S15).
-    pub(crate) asset_host_sessions: crate::asset_host_serve_run::AssetHostSessions,
-    /// The WH3AssetHost lifecycle, decision relay and (later) exports of S16.
+    /// The WH3AssetHost lifecycle, decision relay and Visuals/Unit Painter operations (S16).
     pub(crate) asset_host_manager: crate::asset_host_manager::AssetHostManager,
     // App state / more caches / open packs go here.
 }
@@ -95,7 +95,11 @@ impl Backend {
         Self::with_commands(version, sink, crate::commands::all_commands())
     }
 
-    pub fn with_commands(version: impl Into<String>, sink: Arc<dyn EventSink>, commands: Vec<Command>) -> Self {
+    pub fn with_commands(
+        version: impl Into<String>,
+        sink: Arc<dyn EventSink>,
+        commands: Vec<Command>,
+    ) -> Self {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
         let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
         Self {
@@ -114,7 +118,6 @@ impl Backend {
                 esf_map: Default::default(),
                 packs: Default::default(),
                 download_waits: Default::default(),
-                asset_host_sessions: Default::default(),
                 asset_host_manager,
             }),
         }
@@ -126,7 +129,12 @@ impl Backend {
 
     /// Sorted command names.
     pub fn command_names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self.shared.commands.keys().map(|n| (*n).to_string()).collect();
+        let mut names: Vec<String> = self
+            .shared
+            .commands
+            .keys()
+            .map(|n| (*n).to_string())
+            .collect();
         names.sort();
         names
     }
@@ -176,27 +184,51 @@ impl Backend {
 
     /// Requests cancellation of an in-flight request. Unknown ids are ignored.
     pub fn cancel(&self, request_id: &str) {
-        let token = self.shared.cancels.lock().ok().and_then(|m| m.get(request_id).cloned());
+        let token = self
+            .shared
+            .cancels
+            .lock()
+            .ok()
+            .and_then(|m| m.get(request_id).cloned());
         if let Some(token) = token {
             token.cancel();
         }
     }
 
     /// Registers the request id (when given) and builds the command context. The guard removes the registration.
-    fn begin(&self, request_id: Option<&str>) -> Result<(CommandContext, Option<CancelGuard<'_>>), CommandError> {
+    fn begin(
+        &self,
+        request_id: Option<&str>,
+    ) -> Result<(CommandContext, Option<CancelGuard<'_>>), CommandError> {
         let token = CancelToken::new();
         let guard = match request_id {
             Some(id) => {
-                let mut map = self.shared.cancels.lock().map_err(|_| CommandError::internal("cancel registry poisoned"))?;
+                let mut map = self
+                    .shared
+                    .cancels
+                    .lock()
+                    .map_err(|_| CommandError::internal("cancel registry poisoned"))?;
                 if map.contains_key(id) {
-                    return Err(CommandError::invalid_args(format!("Request id {id} is already in flight")));
+                    return Err(CommandError::invalid_args(format!(
+                        "Request id {id} is already in flight"
+                    )));
                 }
                 map.insert(id.to_string(), token.clone());
-                Some(CancelGuard { backend: self, request_id: Some(id.to_string()) })
+                Some(CancelGuard {
+                    backend: self,
+                    request_id: Some(id.to_string()),
+                })
             }
             None => None,
         };
-        Ok((CommandContext { backend: self.clone(), request_id: request_id.map(str::to_string), token }, guard))
+        Ok((
+            CommandContext {
+                backend: self.clone(),
+                request_id: request_id.map(str::to_string),
+                token,
+            },
+            guard,
+        ))
     }
 
     /// Runs one command. `args_json` is the serialised args struct; the result is the serialised return value. A buffer
@@ -207,7 +239,11 @@ impl Backend {
         args_json: &str,
         request_id: Option<&str>,
     ) -> Result<String, CommandError> {
-        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+        let command = self
+            .shared
+            .commands
+            .get(name)
+            .ok_or_else(|| CommandError::unknown_command(name))?;
         let Invoke::Plain(invoke) = &command.invoke else {
             return Err(CommandError::invalid_args(format!(
                 "Command '{name}' takes buffers: call it with commandWithBuffers."
@@ -229,15 +265,21 @@ impl Backend {
         buffers: Vec<Vec<u8>>,
         request_id: Option<&str>,
     ) -> Result<(String, Vec<Vec<u8>>), CommandError> {
-        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+        let command = self
+            .shared
+            .commands
+            .get(name)
+            .ok_or_else(|| CommandError::unknown_command(name))?;
         let Invoke::Buffers(invoke) = &command.invoke else {
             return Err(CommandError::invalid_args(format!(
                 "Command '{name}' does not take buffers: call it with command."
             )));
         };
         let (ctx, _guard) = self.begin(request_id)?;
-        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| invoke(ctx, args_json.to_string(), buffers)))
-            .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
+        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            invoke(ctx, args_json.to_string(), buffers)
+        }))
+        .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
         CatchBufferPanic { fut }.await
     }
 }
@@ -250,23 +292,48 @@ mod buffer_command_tests {
     async fn preview_read_returns_a_32_mib_attachment_and_enforces_transport_kind() {
         const SIZE: usize = 32 * 1024 * 1024;
         let backend = Backend::new("test", Arc::new(crate::events::NullSink));
-        let directory = std::env::temp_dir().join(format!("whmm-buffer-command-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let directory = std::env::temp_dir().join(format!(
+            "whmm-buffer-command-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         std::fs::create_dir_all(&directory).unwrap();
         let file = directory.join("large.glb");
         std::fs::write(&file, vec![0x5a; SIZE]).unwrap();
-        backend.shared.asset_host_manager.inner.register_preview("buffer-test", file.to_string_lossy().as_ref());
+        backend
+            .shared
+            .asset_host_manager
+            .inner
+            .register_preview("buffer-test", file.to_string_lossy().as_ref());
 
         let args = r#"{"previewId":"buffer-test","segments":["large.glb"]}"#;
-        let (json, buffers) = backend.call_with_buffers("asset_host_preview_read", args, Vec::new(), None).await.unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&json).unwrap()["status"], 200);
+        let (json, buffers) = backend
+            .call_with_buffers("asset_host_preview_read", args, Vec::new(), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&json).unwrap()["status"],
+            200
+        );
         assert_eq!(buffers.len(), 1);
         assert_eq!(buffers[0].len(), SIZE);
         assert!(buffers[0].iter().all(|byte| *byte == 0x5a));
 
-        let plain_error = backend.call("asset_host_preview_read", args, None).await.unwrap_err();
+        let plain_error = backend
+            .call("asset_host_preview_read", args, None)
+            .await
+            .unwrap_err();
         assert!(plain_error.message.contains("takes buffers"));
         let buffer_error = backend
-            .call_with_buffers("asset_host_manager_stop", r#"{"ordinal":1}"#, Vec::new(), None)
+            .call_with_buffers(
+                "asset_host_manager_stop",
+                r#"{"ordinal":1}"#,
+                Vec::new(),
+                None,
+            )
             .await
             .unwrap_err();
         assert!(buffer_error.message.contains("does not take buffers"));
@@ -333,7 +400,9 @@ impl Future for CatchPanic {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {
             Ok(poll) => poll,
-            Err(payload) => Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref())))),
+            Err(payload) => {
+                Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref()))))
+            }
         }
     }
 }
@@ -349,7 +418,9 @@ impl Future for CatchBufferPanic {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {
             Ok(poll) => poll,
-            Err(payload) => Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref())))),
+            Err(payload) => {
+                Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref()))))
+            }
         }
     }
 }

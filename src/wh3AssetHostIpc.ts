@@ -1809,7 +1809,7 @@ if (useNativeAssetHost) {
   const nativeChannels = [
     "respondWh3AssetHostDecision", "startWh3AssetHost", "stopWh3AssetHost", "exportVisualsModel",
     "exportVisualsModelAnimations", "exportVisualsModelBatch", "getVisualsModelAnimationCatalog",
-    "reportVisualsModelPreviewTiming", "releaseVisualsModelPreview",
+    "reportVisualsModelPreviewTiming", "releaseVisualsModelPreview", "exportUnitPainterTextures", "openUnitPainterProject",
   ];
   const nativeAdapterReady = import("./wh3AssetHostIpcNative").then((adapter) => {
     adapter.registerNativeWh3AssetHostIpc();

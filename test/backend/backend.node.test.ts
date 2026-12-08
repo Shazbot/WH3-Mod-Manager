@@ -80,6 +80,22 @@ describe.skipIf(!binding)("Rust backend through the real addon", () => {
     await expect(raw.devTicker({ count: "x" } as never)).rejects.toMatchObject({ code: "INVALID_ARGS" });
     expect((await commands.nativeStatus({})).commands.length).toBeGreaterThan(0);
   });
+
+  it.skipIf(process.platform !== "win32")("starts and stops the asset-host manager without a host, and has retired serve commands", async () => {
+    const { backend, commands } = setup();
+    const missingPath = "C:\\WHMM-test-only\\missing\\WH3AssetHost.exe";
+    const started = await commands.assetHostManagerStart({
+      ordinal: 1,
+      executable: { pathUnits: Array.from(missingPath, (character) => character.charCodeAt(0)) },
+      parentPid: process.pid,
+      outputRoot: "C:\\WHMM-test-only\\previews",
+    });
+    expect(started.success).toBe(false);
+    await expect(commands.assetHostManagerStop({ ordinal: 2 })).resolves.toEqual({ success: true });
+    for (const name of ["asset_host_serve_start", "asset_host_serve_request", "asset_host_serve_decide"]) {
+      await expect(backend.command(name, "{}", null)).rejects.toThrow('"code":"UNKNOWN_COMMAND"');
+    }
+  });
 });
 
 describe("Rust backend without the addon", () => {
