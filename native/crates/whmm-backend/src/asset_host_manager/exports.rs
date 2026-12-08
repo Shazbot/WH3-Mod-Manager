@@ -320,7 +320,7 @@ async fn file_size(path: String) -> Result<f64, String> {
 }
 
 /// What an operation holds after its synchronous entry section.
-struct Entered {
+pub(super) struct Entered {
     queued_at: Instant,
     generation: u32,
     acquired: Option<OwnedMutexGuard<()>>,
@@ -329,7 +329,7 @@ struct Entered {
 
 impl Entered {
     /// Waits for the operation's turn in the queue; the guard releases the slot when the operation ends, however it ends.
-    async fn turn(self) -> (OwnedMutexGuard<()>, Instant, u32) {
+    pub(super) async fn turn(self) -> (OwnedMutexGuard<()>, Instant, u32) {
         let guard = match self.acquired {
             Some(guard) => guard,
             None => self.waiting.await,
@@ -340,7 +340,7 @@ impl Entered {
 
 impl Inner {
     /// The ordinal gate plus the synchronous entry section of a queued operation.
-    async fn enter_queue(&self, ordinal: u32) -> Entered {
+    pub(super) async fn enter_queue(&self, ordinal: u32) -> Entered {
         let ticket = self.gate.enter(ordinal).await;
         let queued_at = Instant::now();
         let generation = self.state().generation;
@@ -360,7 +360,7 @@ impl Inner {
         Entered { queued_at, generation, acquired, waiting }
     }
 
-    fn assert_active_now(&self, generation: u32) -> Result<(), String> {
+    pub(super) fn assert_active_now(&self, generation: u32) -> Result<(), String> {
         assert_active(&self.state(), generation)
     }
 
@@ -401,10 +401,20 @@ impl Inner {
     }
 
     /// One request to a host; the result of a `success:true` response, the host's error message for a failed one.
-    async fn host_call(&self, host: &Arc<HostClient>, command: &str, fields: Value) -> Result<Value, String> {
+    pub(super) async fn host_call(&self, host: &Arc<HostClient>, command: &str, fields: Value) -> Result<Value, String> {
+        self.host_call_timeout(host, command, fields, self.config.request_timeout).await
+    }
+
+    pub(super) async fn host_call_timeout(
+        &self,
+        host: &Arc<HostClient>,
+        command: &str,
+        fields: Value,
+        timeout: std::time::Duration,
+    ) -> Result<Value, String> {
         let raw = host
             .session
-            .request(command, &fields.to_string(), self.config.request_timeout)
+            .request(command, &fields.to_string(), timeout)
             .await
             .map_err(|error| error.message)?;
         if !response_succeeded(&raw) {
@@ -438,7 +448,7 @@ impl Inner {
 
     /// `prepareVisualsModelHost`. On a failure after the host started, the host is disposed here (and the error carries
     /// no host, so the caller does not dispose again).
-    async fn prepare_host(self: &Arc<Self>, snapshot: &AssetHostSnapshot, generation: u32) -> Result<Arc<HostClient>, String> {
+    pub(super) async fn prepare_host(self: &Arc<Self>, snapshot: &AssetHostSnapshot, generation: u32) -> Result<Arc<HostClient>, String> {
         self.assert_active_now(generation)?;
         self.prepare_output_root(&snapshot.output_root).await?;
         self.assert_active_now(generation)?;

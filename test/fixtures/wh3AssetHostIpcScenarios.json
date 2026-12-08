@@ -10861,7 +10861,13 @@
             "success": true
           }
         ],
-        "writes": []
+        "writes": [],
+        "sends": [
+          {
+            "channel": "wh3AssetHostReset",
+            "order": 6
+          }
+        ]
       }
     },
     {

@@ -450,6 +450,40 @@ export type AssetHostPackPathsError = {
 	message: string,
 };
 
+export type AssetHostPainterExportArgs = {
+	ordinal: number,
+	assetPath?: unknown,
+	variantSelections?: unknown,
+	/**  Optional slot path order from the TypeScript localeCompare adapter, used only in the project manifest. */
+	variantSelectionOrder?: string[] | null,
+	textures?: unknown,
+	projectState?: unknown,
+	targetPackPath?: unknown,
+	snapshot: AssetHostSnapshot,
+	/**  Path to the bundled game schema, used only for faction-scope DB rows. */
+	schemaPath?: string | null,
+	/**  Lower-cased vanilla pack names for the current game plus `allVanillaPackNames`. */
+	vanillaPackNames?: string[],
+	/**  Current game's data directory, if known; only used to suggest a dialog path and defer add-mod policy to TS. */
+	dataFolder?: string | null,
+};
+
+export type AssetHostPainterOpenArgs = {
+	packPath: string,
+};
+
+/**  A painter export needs the Electron save dialog but remains in the Rust FIFO slot while the user decides. */
+export type AssetHostPainterSavePathRequest = {
+	requestId: string,
+	defaultPath: string,
+};
+
+export type AssetHostPainterSavePathRespondArgs = {
+	requestId: string,
+	/**  Absent or null means the dialog was canceled. */
+	filePath?: string | null,
+};
+
 /**
  *  The host process id when a host process started, `null` when that host is gone. The adapter's synchronous exit hook
  *  kills the last announced pid (`process.once("exit")` cannot await the async `asset_host_manager_app_exit`).
@@ -604,6 +638,10 @@ export type BonusData = {
 	valueSuffix: string,
 	isPositive: boolean,
 	iconPath?: string | null,
+};
+
+export type BufferRef = {
+	$buffer: number,
 };
 
 export type BuildingVariantRow = {
@@ -2355,6 +2393,106 @@ export type NodeRequirement = {
  */
 export type Num = number | null;
 
+export type OpenDecal = {
+	targetSourceVirtualPath: string,
+	normalSourceVirtualPath?: string | null,
+	sourceName: string,
+	sourceWidth: number,
+	sourceHeight: number,
+	sourceRgbaBytes: BufferRef,
+	centerU: number | null,
+	centerV: number | null,
+	widthU: number | null,
+	heightV: number | null,
+	rotationDeg: number | null,
+	tintEnabled: boolean,
+	tint: OpenTint,
+	affectNormal: boolean,
+	normalStrength: number | null,
+	normalHeightSource: string,
+	normalBevelPx: number | null,
+	normalSoftnessPx: number | null,
+	flipX: boolean,
+	flipY: boolean,
+	placementMask?: OpenMask | null,
+};
+
+export type OpenFaction = {
+	faction: string,
+	unitKey: string,
+	sourceVariantName: string,
+	unitVariantName: string,
+	unitCard: string,
+	sourceVariantDetails: OpenSourceDetails,
+	newVariantName: string,
+	newVariantFilename: string,
+};
+
+export type OpenLayer = {
+	id: string,
+	name: string,
+	visible: boolean,
+	opacity: number | null,
+	kind?: string | null,
+	textures: OpenTexture[],
+	decal?: OpenDecal | null,
+};
+
+export type OpenMask = {
+	width: number,
+	height: number,
+	tiles: OpenMaskTile[],
+};
+
+export type OpenMaskTile = {
+	key: number,
+	maskBytes: BufferRef,
+};
+
+export type OpenProject = {
+	formatVersion: number,
+	sourceVariantMeshDefinition: string,
+	variantSelections: OpenVariant[],
+	activeLayerId: string,
+	usedColorHistory?: string[] | null,
+	selectedColor?: string | null,
+	factionScope?: OpenFaction | null,
+	layers: OpenLayer[],
+};
+
+export type OpenSourceDetails = {
+	techFolder: string,
+	variantFilename: string,
+	lowPolyFilename: string,
+	mountScale: string,
+	scale: string,
+	scaleVariation: string,
+	superLowPolyFilename: string,
+};
+
+export type OpenTexture = {
+	sourceVirtualPath: string,
+	width: number,
+	height: number,
+	tiles: OpenTile[],
+};
+
+export type OpenTile = {
+	key: number,
+	rgbaBytes: BufferRef,
+};
+
+export type OpenTint = {
+	r: number,
+	g: number,
+	b: number,
+};
+
+export type OpenVariant = {
+	slotPath: string,
+	choiceIndex: number,
+};
+
 export type OptionPackFlags = {
 	skipIntroMovies: boolean,
 	scriptLogging: boolean,
@@ -2676,6 +2814,23 @@ export type PackedFileView = {
 	parseError?: string | null,
 	/**  New. `true` exactly when `parseError` is set. */
 	readOnly?: boolean | null,
+};
+
+export type PainterOpenResult = {
+	success: boolean,
+	error?: string | null,
+	packPath?: string | null,
+	project?: OpenProject | null,
+};
+
+export type PainterResult = {
+	success: boolean,
+	error?: string | null,
+	canceled?: boolean | null,
+	packPath?: string | null,
+	files?: string[] | null,
+	variantMeshPath?: string | null,
+	warnings?: string[] | null,
 };
 
 export type PairArgs = {
@@ -4726,6 +4881,9 @@ export const COMMAND_NAMES = [
   "asset_host_manager_app_exit",
   "asset_host_manager_start",
   "asset_host_manager_stop",
+  "asset_host_painter_export",
+  "asset_host_painter_open",
+  "asset_host_painter_save_path_respond",
   "asset_host_preview_read",
   "asset_host_preview_release",
   "asset_host_preview_timing_report",
@@ -4893,6 +5051,8 @@ export const COMMAND_NAMES = [
 
 /** The commands that take and return buffers: call them through `commandWithBuffers` only. */
 export const BUFFER_COMMAND_NAMES = [
+  "asset_host_painter_export",
+  "asset_host_painter_open",
   "asset_host_preview_read",
 ] as const;
 
@@ -4909,6 +5069,7 @@ export interface Commands {
   assetHostManagerAppExit(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostManagerStart(args: AssetHostManagerStartArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostManagerStop(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostPainterSavePathRespond(args: AssetHostPainterSavePathRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPreviewRelease(args: AssetHostPreviewReleaseArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPreviewTimingReport(args: AssetHostPreviewTimingReportArgs, requestId?: string): Promise<AssetHostPreviewTimingReportResult>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
@@ -5098,6 +5259,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("asset_host_manager_start", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostManagerStop: async (args, requestId) =>
     JSON.parse(await transport("asset_host_manager_stop", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostPainterSavePathRespond: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_painter_save_path_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostPreviewRelease: async (args, requestId) =>
     JSON.parse(await transport("asset_host_preview_release", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostPreviewTimingReport: async (args, requestId) =>
@@ -5425,10 +5588,20 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 });
 
 export interface BufferCommands {
+  assetHostPainterExport(args: AssetHostPainterExportArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
+  assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
   assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
 }
 
 export const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({
+  assetHostPainterExport: async (args, buffers, requestId) => {
+    const reply = await transport("asset_host_painter_export", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as PainterResult, buffers: reply.buffers };
+  },
+  assetHostPainterOpen: async (args, buffers, requestId) => {
+    const reply = await transport("asset_host_painter_open", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as PainterOpenResult, buffers: reply.buffers };
+  },
   assetHostPreviewRead: async (args, buffers, requestId) => {
     const reply = await transport("asset_host_preview_read", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as AssetHostPreviewReadResult, buffers: reply.buffers };
@@ -5439,6 +5612,7 @@ export const EVENT_NAMES = [
   "asset_host_decision_cancelled",
   "asset_host_decision_request",
   "asset_host_line",
+  "asset_host_painter_save_path_request",
   "asset_host_pid",
   "asset_host_reset",
   "asset_host_serve_connected",
@@ -5470,6 +5644,7 @@ export interface BackendEvents {
   asset_host_decision_cancelled: AssetHostDecisionCancelled;
   asset_host_decision_request: AssetHostDecisionRequest;
   asset_host_line: AssetHostLine;
+  asset_host_painter_save_path_request: AssetHostPainterSavePathRequest;
   asset_host_pid: AssetHostPid;
   asset_host_reset: AssetHostReset;
   asset_host_serve_connected: AssetHostServeConnected;

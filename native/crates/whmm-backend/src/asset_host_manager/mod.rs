@@ -16,6 +16,11 @@
 //!   generation, clears the starting host and the preview registry, disposes.
 //! - `asset_host_decision_respond {requestId, action}` -> `{success, error?}` (no ordinal; see below).
 //! - `asset_host_vanilla_cache_respond {requestId, error?}` -> `{success}` (no ordinal).
+//! - `asset_host_painter_export {ordinal, assetPath, variantSelections, textures, projectState, targetPackPath,
+//!   snapshot, schemaPath?, vanillaPackNames?, dataFolder?}` consumes RGBA buffers; queued with Visuals. If no target
+//!   path is supplied it emits the save-path request and holds the queue slot until `asset_host_painter_save_path_respond`.
+//! - `asset_host_painter_save_path_respond {requestId, filePath?}` -> `{success, error?}`; no ordinal.
+//! - `asset_host_painter_open {packPath}` -> project metadata with decoded texture buffers; no ordinal or host.
 //!
 //! # Events
 //! `asset_host_reset`, `asset_host_pid {pid | null}`, `asset_host_decision_request {requestId, decision}`,
@@ -48,6 +53,8 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+#[cfg(test)]
+use tokio::sync::Notify;
 use tokio::sync::watch;
 
 use crate::events::{BackendEvent, EventSink};
@@ -61,16 +68,17 @@ mod gate;
 mod js;
 mod launcher;
 mod lifecycle;
+mod painter;
 mod previews;
 mod sanitize;
-mod win32;
 #[cfg(test)]
 mod tests;
+mod win32;
 
 pub(crate) use commands::commands;
 pub(crate) use events::{
-    AssetHostDecisionCancelled, AssetHostDecisionRequest, AssetHostPid, AssetHostReset,
-    AssetHostVanillaCacheRequest,
+    AssetHostDecisionCancelled, AssetHostDecisionRequest, AssetHostPainterSavePathRequest,
+    AssetHostPid, AssetHostReset, AssetHostVanillaCacheRequest,
 };
 
 use clock::{Clock, TokioClock};
@@ -82,18 +90,29 @@ use launcher::{HostLauncher, HostSession, RealLauncher};
 pub(crate) const DECISION_TIMEOUT: Duration = Duration::from_millis(110_000);
 /// `DEFAULT_REQUEST_TIMEOUT_MS`.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_millis(120_000);
+/// Unit Painter can spend several minutes rasterizing a paint project.
+pub(crate) const PAINTER_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
 
 #[derive(Clone)]
 pub(crate) struct ManagerConfig {
     pub(crate) decision_timeout: Duration,
     pub(crate) gate_lost_after: Duration,
     pub(crate) request_timeout: Duration,
+    /// Dedicated timeout for `exportPaintedVariant`; tests can shorten it without changing manager defaults.
+    pub(crate) painter_request_timeout: Duration,
     /// `process.platform === "win32"` for the export operations: `cfg!(windows)`; tests turn it on to run the scenario
     /// table on every platform (and off to run the platform rows).
     pub(crate) windows: bool,
     /// Test seam: receives `register:<id>` and `revoke:<id>` at the moment the preview registry changes, so the scenario
     /// driver can order them among its other events (the TypeScript driver logs the same two events).
     pub(crate) trace: Option<Arc<dyn Fn(String) + Send + Sync>>,
+    /// Narrow scenario-driver hooks for Unit Painter's writer and generation boundary.
+    #[cfg(test)]
+    pub(crate) painter_write_error: Option<String>,
+    #[cfg(test)]
+    pub(crate) painter_pack_write: Option<Arc<dyn Fn(String, Vec<String>) + Send + Sync>>,
+    #[cfg(test)]
+    pub(crate) painter_build_hold: Option<(Arc<Notify>, Arc<Notify>)>,
 }
 
 impl Default for ManagerConfig {
@@ -102,8 +121,15 @@ impl Default for ManagerConfig {
             decision_timeout: DECISION_TIMEOUT,
             gate_lost_after: LOST_ORDINAL_TIMEOUT,
             request_timeout: REQUEST_TIMEOUT,
+            painter_request_timeout: PAINTER_REQUEST_TIMEOUT,
             windows: cfg!(windows),
             trace: None,
+            #[cfg(test)]
+            painter_write_error: None,
+            #[cfg(test)]
+            painter_pack_write: None,
+            #[cfg(test)]
+            painter_build_hold: None,
         }
     }
 }
@@ -168,6 +194,9 @@ pub(crate) struct Inner {
     decisions: Mutex<Vec<PendingDecision>>,
     vanilla_waits:
         Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Result<(), String>>>>,
+    /// Save dialogs are serviced by a separate main-only response command while the export owns the queue slot.
+    painter_saves:
+        Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Option<String>>>>,
     next_id: AtomicU64,
     /// The FIFO operation queue (`previewExportQueue`): a fair mutex held per operation, so a failed operation just
     /// releases its slot.
@@ -216,6 +245,7 @@ impl AssetHostManager {
                 state: Mutex::new(State::default()),
                 decisions: Mutex::new(Vec::new()),
                 vanilla_waits: Mutex::new(Default::default()),
+                painter_saves: Mutex::new(Default::default()),
                 next_id: AtomicU64::new(1),
                 operation_queue: Arc::new(tokio::sync::Mutex::new(())),
                 start_inputs: Mutex::new(None),

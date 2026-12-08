@@ -3,17 +3,22 @@ use serde::{Deserialize, Serialize};
 use specta_typescript::Unknown;
 
 use super::exports::{
-    AssetHostAnimationCatalogArgs, AssetHostBatchResult, AssetHostCatalogResult, AssetHostExportAnimationsArgs,
-    AssetHostExportBatchArgs, AssetHostExportModelArgs, AssetHostExportResult,
+    AssetHostAnimationCatalogArgs, AssetHostBatchResult, AssetHostCatalogResult,
+    AssetHostExportAnimationsArgs, AssetHostExportBatchArgs, AssetHostExportModelArgs,
+    AssetHostExportResult,
 };
 use super::js::JsValue;
 use super::lifecycle::StartInputs;
+use super::painter::{
+    AssetHostPainterExportArgs, AssetHostPainterOpenArgs, AssetHostPainterSavePathRespondArgs,
+    PainterOpenResult, PainterResult,
+};
 use super::previews::IMMUTABLE_CACHE_CONTROL;
 use crate::asset_host_run::host_path;
 use crate::backend::CommandContext;
-use crate::{collect_buffer_commands, collect_commands};
 use crate::error::CommandError;
 use crate::registry::Command;
+use crate::{collect_buffer_commands, collect_commands};
 
 /// The resolved host executable, or the text of the error `resolveWh3AssetHostExecutablePath` threw.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
@@ -178,7 +183,11 @@ pub async fn asset_host_export_model(
     ctx: CommandContext,
     args: AssetHostExportModelArgs,
 ) -> Result<AssetHostExportResult, CommandError> {
-    ctx.backend().shared.asset_host_manager.export_model(args).await
+    ctx.backend()
+        .shared
+        .asset_host_manager
+        .export_model(args)
+        .await
 }
 
 /// `exportVisualsModelAnimations`. Main-only, ordinal-gated, queued.
@@ -187,7 +196,11 @@ pub async fn asset_host_export_animations(
     ctx: CommandContext,
     args: AssetHostExportAnimationsArgs,
 ) -> Result<AssetHostExportResult, CommandError> {
-    ctx.backend().shared.asset_host_manager.export_animations(args).await
+    ctx.backend()
+        .shared
+        .asset_host_manager
+        .export_animations(args)
+        .await
 }
 
 /// `exportVisualsModelBatch`. Main-only, ordinal-gated, queued.
@@ -196,7 +209,11 @@ pub async fn asset_host_export_batch(
     ctx: CommandContext,
     args: AssetHostExportBatchArgs,
 ) -> Result<AssetHostBatchResult, CommandError> {
-    ctx.backend().shared.asset_host_manager.export_batch(args).await
+    ctx.backend()
+        .shared
+        .asset_host_manager
+        .export_batch(args)
+        .await
 }
 
 /// `getVisualsModelAnimationCatalog`. Main-only, ordinal-gated, queued.
@@ -205,7 +222,11 @@ pub async fn asset_host_animation_catalog(
     ctx: CommandContext,
     args: AssetHostAnimationCatalogArgs,
 ) -> Result<AssetHostCatalogResult, CommandError> {
-    ctx.backend().shared.asset_host_manager.animation_catalog(args).await
+    ctx.backend()
+        .shared
+        .asset_host_manager
+        .animation_catalog(args)
+        .await
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -288,6 +309,50 @@ pub struct AssetHostPreviewReadResult {
     pub cache_control: Option<String>,
 }
 
+/// `exportUnitPainterTextures`: main-only, ordinal-gated and FIFO-queued. RGBA arrays are `$buffer` attachments.
+#[specta::specta]
+pub async fn asset_host_painter_export(
+    ctx: CommandContext,
+    args: AssetHostPainterExportArgs,
+    buffers: Vec<Vec<u8>>,
+) -> Result<(PainterResult, Vec<Vec<u8>>), CommandError> {
+    let result = ctx
+        .backend()
+        .shared
+        .asset_host_manager
+        .export_painter(args, buffers)
+        .await?;
+    Ok((result, Vec::new()))
+}
+
+/// `openUnitPainterProject`: dialog selection is in the adapter; decoded tile payloads are returned as attachments.
+#[specta::specta]
+pub async fn asset_host_painter_open(
+    ctx: CommandContext,
+    args: AssetHostPainterOpenArgs,
+    _buffers: Vec<Vec<u8>>,
+) -> Result<(PainterOpenResult, Vec<Vec<u8>>), CommandError> {
+    ctx.backend()
+        .shared
+        .asset_host_manager
+        .open_painter(args)
+        .await
+}
+
+/// Resolves or cancels an `asset_host_painter_save_path_request`. It is deliberately not ordinal-gated so the
+/// adapter can answer while the export owns the queue slot.
+#[specta::specta]
+pub async fn asset_host_painter_save_path_respond(
+    ctx: CommandContext,
+    args: AssetHostPainterSavePathRespondArgs,
+) -> Result<AssetHostManagerResult, CommandError> {
+    Ok(ctx
+        .backend()
+        .shared
+        .asset_host_manager
+        .respond_painter_save_path(args))
+}
+
 /// `serveModelPreview` without the `Response`. A buffer command (the file bytes come back as attachment 0), main-only and
 /// not ordinal-gated: reads may run in any order. Malformed URLs (a bad `%` escape) are the adapter's own 500.
 pub async fn asset_host_preview_read(
@@ -306,7 +371,11 @@ pub async fn asset_host_preview_read(
         mime_type: read.mime_type.map(str::to_string),
         cache_control: (read.status == 200).then(|| IMMUTABLE_CACHE_CONTROL.to_string()),
     };
-    let buffers = if read.status == 200 { vec![read.bytes] } else { Vec::new() };
+    let buffers = if read.status == 200 {
+        vec![read.bytes]
+    } else {
+        Vec::new()
+    };
     Ok((result, buffers))
 }
 
@@ -322,8 +391,13 @@ pub(crate) fn commands() -> Vec<Command> {
         asset_host_export_batch,
         asset_host_animation_catalog,
         asset_host_preview_release,
-        asset_host_preview_timing_report
+        asset_host_preview_timing_report,
+        asset_host_painter_save_path_respond
     ];
-    commands.extend(collect_buffer_commands![asset_host_preview_read]);
+    commands.extend(collect_buffer_commands![
+        asset_host_preview_read,
+        asset_host_painter_export,
+        asset_host_painter_open
+    ]);
     commands
 }

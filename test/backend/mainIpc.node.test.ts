@@ -16,7 +16,7 @@ import { handleBackendCommand, registerBackendIpc } from "../../src/backend/main
 import { resetNativeBindingForTests } from "../../src/native/loader";
 
 const env = process.env;
-const assetHostVisualsCommands = [
+const assetHostManagerCommands = [
   "asset_host_export_model",
   "asset_host_export_animations",
   "asset_host_export_batch",
@@ -24,9 +24,12 @@ const assetHostVisualsCommands = [
   "asset_host_preview_release",
   "asset_host_preview_timing_report",
   "asset_host_preview_read",
+  "asset_host_painter_export",
+  "asset_host_painter_open",
+  "asset_host_painter_save_path_respond",
 ];
 const names = new Set([
-  ...assetHostVisualsCommands,
+  ...assetHostManagerCommands,
   "native_status",
   "launch_write_structured_mod_list",
   "launch_stage_modding_packs",
@@ -144,8 +147,8 @@ describe("backendCommand validation", () => {
     expect(target.command).not.toHaveBeenCalled();
   });
 
-  it("keeps the WH3AssetHost Visuals commands main-only", async () => {
-    for (const name of assetHostVisualsCommands) {
+  it("keeps the WH3AssetHost manager commands main-only", async () => {
+    for (const name of assetHostManagerCommands) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();

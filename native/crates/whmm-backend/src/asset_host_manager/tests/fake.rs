@@ -12,13 +12,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde_json::{json, Value};
-use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf, duplex};
 use tokio::sync::{mpsc, watch};
 
-use super::super::launcher::{disposed_error, BoxFut, HostLauncher, HostSession, LaunchParams};
-use crate::asset_host_frame::{encode_frame, FrameDecoder};
-use crate::asset_host_serve::{Session, SessionOptions, REQUIRED_CAPABILITIES};
+use super::super::launcher::{BoxFut, HostLauncher, HostSession, LaunchParams, disposed_error};
+use crate::asset_host_frame::{FrameDecoder, encode_frame};
+use crate::asset_host_serve::{REQUIRED_CAPABILITIES, Session, SessionOptions};
 use crate::error::CommandError;
 
 #[derive(Default)]
@@ -26,6 +26,7 @@ pub(super) struct World {
     /// The `events` log of the scenario table.
     pub(super) events: Mutex<Vec<String>>,
     pub(super) activity: AtomicUsize,
+    pub(super) activity_notify: tokio::sync::Notify,
     pub(super) hosts: Mutex<Vec<Arc<FakeInner>>>,
     pub(super) script: Mutex<HashMap<String, VecDeque<Value>>>,
     holds: Mutex<HashMap<String, watch::Sender<bool>>>,
@@ -42,6 +43,7 @@ pub(super) struct World {
 impl World {
     pub(super) fn touch(&self, event: Option<String>) {
         self.activity.fetch_add(1, Ordering::SeqCst);
+        self.activity_notify.notify_waiters();
         if let Some(event) = event {
             self.events.lock().unwrap().push(event);
         }
@@ -84,8 +86,14 @@ impl World {
             .unwrap_or_else(|| json!({}))
     }
 
-    pub(super) fn with_script(script: HashMap<String, Vec<Value>>, capabilities: Option<Vec<String>>) -> Arc<World> {
-        let world = World { hello_capabilities: capabilities, ..World::default() };
+    pub(super) fn with_script(
+        script: HashMap<String, Vec<Value>>,
+        capabilities: Option<Vec<String>>,
+    ) -> Arc<World> {
+        let world = World {
+            hello_capabilities: capabilities,
+            ..World::default()
+        };
         *world.script.lock().unwrap() = script
             .into_iter()
             .map(|(command, replies)| (command, replies.into()))
@@ -101,23 +109,41 @@ impl World {
         self.completed_output_paths.lock().unwrap().clone()
     }
 
-    fn wait_for_decision(&self, client: usize, request_id: String) -> tokio::sync::oneshot::Receiver<String> {
+    fn wait_for_decision(
+        &self,
+        client: usize,
+        request_id: String,
+    ) -> tokio::sync::oneshot::Receiver<String> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        self.decision_waiters.lock().unwrap().insert((client, request_id), sender);
+        self.decision_waiters
+            .lock()
+            .unwrap()
+            .insert((client, request_id), sender);
         receiver
     }
 
     fn settle_decision(&self, client: usize, request_id: &str, action: &str) {
-        if let Some(sender) = self.decision_waiters.lock().unwrap().remove(&(client, request_id.to_string())) {
+        if let Some(sender) = self
+            .decision_waiters
+            .lock()
+            .unwrap()
+            .remove(&(client, request_id.to_string()))
+        {
             let _ = sender.send(action.to_string());
         }
     }
 
     fn cancel_decisions(&self, client: usize) {
         let mut waiters = self.decision_waiters.lock().unwrap();
-        let keys: Vec<(usize, String)> = waiters.keys().filter(|(index, _)| *index == client).cloned().collect();
+        let keys: Vec<(usize, String)> = waiters
+            .keys()
+            .filter(|(index, _)| *index == client)
+            .cloned()
+            .collect();
         for key in keys {
-            if let Some(sender) = waiters.remove(&key) { let _ = sender.send("cancelExport".to_string()); }
+            if let Some(sender) = waiters.remove(&key) {
+                let _ = sender.send("cancelExport".to_string());
+            }
         }
     }
 }
@@ -169,17 +195,28 @@ impl FakeInner {
 }
 
 pub(super) fn hello_result(override_capabilities: Option<&[String]>) -> Value {
-    let capabilities: Vec<String> = override_capabilities.map_or_else(|| {
-        let mut values: Vec<String> = REQUIRED_CAPABILITIES.iter().map(|value| (*value).to_string()).collect();
-        values.push("exportModel.ddsTextures".to_string());
-        values
-    }, |extras| {
-        let mut values: Vec<String> = REQUIRED_CAPABILITIES.iter().map(|value| (*value).to_string()).collect();
-        for value in extras {
-            if !values.contains(value) { values.push(value.clone()); }
-        }
-        values
-    });
+    let capabilities: Vec<String> = override_capabilities.map_or_else(
+        || {
+            let mut values: Vec<String> = REQUIRED_CAPABILITIES
+                .iter()
+                .map(|value| (*value).to_string())
+                .collect();
+            values.push("exportModel.ddsTextures".to_string());
+            values
+        },
+        |extras| {
+            let mut values: Vec<String> = REQUIRED_CAPABILITIES
+                .iter()
+                .map(|value| (*value).to_string())
+                .collect();
+            for value in extras {
+                if !values.contains(value) {
+                    values.push(value.clone());
+                }
+            }
+            values
+        },
+    );
     json!({"hostVersion": "fake", "protocolVersion": 1, "capabilities": capabilities, "maxFrameBytes": 8388608})
 }
 
@@ -239,12 +276,18 @@ impl FakeHandle {
     fn record(&self, name: &str, args: Value) {
         let inner = &self.0;
         inner.calls.fetch_add(1, Ordering::SeqCst);
-        inner
-            .world
-            .host_calls
-            .lock()
-            .unwrap()
-            .push(json!({"client": inner.index, "command": name, "args": args}));
+        let mut call = json!({"client": inner.index, "command": name, "args": args});
+        if name == "exportPaintedVariant" {
+            let root = inner.world.output_root.lock().unwrap().clone();
+            let staged=call["args"].as_array().and_then(|args|args.first()).and_then(|fields|fields["textures"].as_array()).into_iter().flatten().filter_map(|texture|{
+                let relative=texture["rgbaPath"].as_str()?;
+                let path=generated_path(root.clone(),relative)?;
+                let bytes=std::fs::read(path).ok()?;
+                Some(json!({"rgbaPath":relative,"size":bytes.len(),"sha256":whmm_core::sha256::sha256_hex(&bytes)}))
+            }).collect::<Vec<_>>();
+            call["staged"] = json!(staged);
+        }
+        inner.world.host_calls.lock().unwrap().push(call);
         inner
             .world
             .touch(Some(format!("host:{}:{name}", inner.index)));
@@ -266,7 +309,7 @@ impl HostSession for FakeHandle {
             inner.world.touch(None);
             if reply.get("hostFrame").is_none() {
                 if let Some(message) = reply["error"].as_str() {
-                return Err(CommandError::new("X", message));
+                    return Err(CommandError::new("X", message));
                 }
             }
             inner.connected.store(true, Ordering::SeqCst);
@@ -282,14 +325,26 @@ impl HostSession for FakeHandle {
     ) -> BoxFut<Result<String, CommandError>> {
         let name = script_name(command).to_string();
         let fields: Value = serde_json::from_str(fields_json).unwrap_or_else(|_| json!({}));
-        self.record(&name, if command == "hello" { json!([]) } else { json!([fields]) });
+        self.record(
+            &name,
+            if command == "hello" {
+                json!([])
+            } else {
+                json!([fields])
+            },
+        );
         let inner = self.0.clone();
         let reply = inner.world.next_reply(&name);
         let decision_spec = reply.get("emitsDecision").cloned();
         let decision_receiver = decision_spec.as_ref().map(|spec| {
             let request_id = spec["requestId"].as_str().unwrap_or("decision").to_string();
-            let receiver = inner.world.wait_for_decision(inner.index, request_id.clone());
-            inner.send_decision(&request_id, spec["skeletonName"].as_str().unwrap_or("missing_skeleton"));
+            let receiver = inner
+                .world
+                .wait_for_decision(inner.index, request_id.clone());
+            inner.send_decision(
+                &request_id,
+                spec["skeletonName"].as_str().unwrap_or("missing_skeleton"),
+            );
             receiver
         });
         if let Some(frame) = reply.get("hostFrame") {
@@ -324,15 +379,20 @@ impl HostSession for FakeHandle {
             if let Some(receiver) = decision_receiver {
                 let action = receiver.await.map_err(|_| disposed_error())?;
                 resolved.as_object_mut().unwrap().remove("emitsDecision");
-                if let Some(extra) = decision_spec.as_ref().and_then(|spec| spec["then"][&action].as_object()) {
-                    for (key, value) in extra { resolved[key] = value.clone(); }
+                if let Some(extra) = decision_spec
+                    .as_ref()
+                    .and_then(|spec| spec["then"][&action].as_object())
+                {
+                    for (key, value) in extra {
+                        resolved[key] = value.clone();
+                    }
                 }
             }
             if inner.disposed.load(Ordering::SeqCst) {
                 // Like the TypeScript scenario fake, an export scripted around a host decision can fulfill after stop;
                 // this lets the manager's generation check produce the same stale-operation result. Other disposed
                 // requests still fail as a real pipe request would.
-                if decision_spec.is_some() {
+                if decision_spec.is_some() || reply.get("hold").is_some() {
                     let result = fake_result(&command, &fields, &resolved, &inner.world);
                     return Ok(json!({"protocolVersion":1,"requestId":"0","success":true,"command":command,"result":result,"error":null}).to_string());
                 }
@@ -343,7 +403,12 @@ impl HostSession for FakeHandle {
                 };
             }
             if decision_spec.is_some() {
-                inner.reply_next_with_result(fake_result(&command, &fields, &resolved, &inner.world));
+                inner.reply_next_with_result(fake_result(
+                    &command,
+                    &fields,
+                    &resolved,
+                    &inner.world,
+                ));
             }
             inner.session.request(&command, &fields_json, timeout).await
         })
@@ -379,18 +444,29 @@ impl HostSession for FakeHandle {
 }
 
 fn script_messages(value: &Value) -> Vec<Value> {
-    value.as_array().into_iter().flatten().map(|message| json!({"code":"X", "message":message})).collect()
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|message| json!({"code":"X", "message":message}))
+        .collect()
 }
 
 pub(super) fn write_seed_file(path: &std::path::Path, seed: u64, size: usize) {
-    if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
-    let bytes: Vec<u8> = (0..size).map(|index| (index as u64 * 31 + seed) as u8).collect();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let bytes: Vec<u8> = (0..size)
+        .map(|index| (index as u64 * 31 + seed) as u8)
+        .collect();
     let _ = std::fs::write(path, bytes);
 }
 
 fn generated_path(root: Option<PathBuf>, relative: &str) -> Option<PathBuf> {
     let mut path = root?;
-    for segment in relative.split('\\') { path.push(segment); }
+    for segment in relative.split('\\') {
+        path.push(segment);
+    }
     Some(path)
 }
 
@@ -405,13 +481,24 @@ fn build_export(root: Option<PathBuf>, spec: &Value, relative: &str) -> Value {
         let bytes = &spec["bytes"];
         let seed = bytes["seed"].as_u64().unwrap_or(1);
         let size = bytes["size"].as_u64().unwrap_or(3) as usize;
-        if let Some(path) = &primary { write_seed_file(path, seed, size); }
+        if let Some(path) = &primary {
+            write_seed_file(path, seed, size);
+        }
     }
     if let (Some(primary), Some(extra)) = (primary.as_ref(), spec["extra"].as_array()) {
         for file in extra {
-            let mut path = primary.parent().unwrap_or_else(|| std::path::Path::new("")).to_path_buf();
-            for segment in file["rel"].as_str().unwrap_or_default().split('/') { path.push(segment); }
-            write_seed_file(&path, file["seed"].as_u64().unwrap_or_default(), file["size"].as_u64().unwrap_or_default() as usize);
+            let mut path = primary
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new(""))
+                .to_path_buf();
+            for segment in file["rel"].as_str().unwrap_or_default().split('/') {
+                path.push(segment);
+            }
+            write_seed_file(
+                &path,
+                file["seed"].as_u64().unwrap_or_default(),
+                file["size"].as_u64().unwrap_or_default() as usize,
+            );
         }
     }
     json!({"success":true, "primaryFile":primary.map(|path| path.to_string_lossy().to_string()), "auxiliaryFiles":[], "warnings":warnings, "errors":errors})
@@ -419,33 +506,88 @@ fn build_export(root: Option<PathBuf>, spec: &Value, relative: &str) -> Value {
 
 /// TypeScript fake-host reply semantics, including materialising scripted GLB and sidecar files under the test root.
 fn fake_result(command: &str, fields: &Value, reply: &Value, world: &World) -> Value {
-    if let Some(value) = reply.get("value") { return value.clone(); }
+    if let Some(value) = reply.get("value") {
+        return value.clone();
+    }
     let root = world.output_root.lock().unwrap().clone();
     match command {
         "hello" => hello_result(world.hello_capabilities.as_deref()),
         "initialize" | "shutdown" => json!({}),
         "exportModel" | "exportAnimations" => {
-            if let Some(path) = fields["outputPath"].as_str() { world.completed_output_paths.lock().unwrap().insert(path.to_string()); }
-            build_export(root, &reply["export"], fields["outputPath"].as_str().unwrap_or_default())
+            if let Some(path) = fields["outputPath"].as_str() {
+                world
+                    .completed_output_paths
+                    .lock()
+                    .unwrap()
+                    .insert(path.to_string());
+            }
+            build_export(
+                root,
+                &reply["export"],
+                fields["outputPath"].as_str().unwrap_or_default(),
+            )
         }
         "exportModelBatch" => {
             let spec = &reply["batch"];
             let items = fields["items"].as_array().cloned().unwrap_or_default();
-            let count = spec["count"].as_u64().map(|count| count as usize).unwrap_or(items.len());
+            let count = spec["count"]
+                .as_u64()
+                .map(|count| count as usize)
+                .unwrap_or(items.len());
             let mut exports = Vec::new();
             for index in 0..count {
                 let mut each = spec["each"].clone();
-                if each.is_null() { each = json!({}); }
-                if let Some(overrides) = spec["overrides"][index.to_string()].as_object() {
-                    for (key, value) in overrides { each[key] = value.clone(); }
+                if each.is_null() {
+                    each = json!({});
                 }
-                let path = items.get(index).and_then(|item| item["outputPath"].as_str()).or_else(|| items.first().and_then(|item| item["outputPath"].as_str())).unwrap_or_default();
-                world.completed_output_paths.lock().unwrap().insert(path.to_string());
+                if let Some(overrides) = spec["overrides"][index.to_string()].as_object() {
+                    for (key, value) in overrides {
+                        each[key] = value.clone();
+                    }
+                }
+                let path = items
+                    .get(index)
+                    .and_then(|item| item["outputPath"].as_str())
+                    .or_else(|| items.first().and_then(|item| item["outputPath"].as_str()))
+                    .unwrap_or_default();
+                world
+                    .completed_output_paths
+                    .lock()
+                    .unwrap()
+                    .insert(path.to_string());
                 exports.push(build_export(root.clone(), &each, path));
             }
             json!({"exports":exports})
         }
-        "getAnimationCatalog" => json!({"success":true,"assetPath":fields["assetPath"],"hasSkeletonFile":true,"animations":[],"diagnostics":[]}),
+        "getAnimationCatalog" => {
+            json!({"success":true,"assetPath":fields["assetPath"],"hasSkeletonFile":true,"animations":[],"diagnostics":[]})
+        }
+        "exportPaintedVariant" => {
+            let spec = &reply["painted"];
+            let mut paths = Vec::new();
+            let output = fields["outputDirectory"].as_str().unwrap_or_default();
+            let default_files = vec![json!({"path":fields["assetPath"],"seed":1,"size":100})];
+            let generated = spec["generated"].as_array().unwrap_or(&default_files);
+            for file in generated {
+                let relative = file["path"].as_str().unwrap_or_default();
+                if let Some(path) = generated_path(root.clone(), &format!("{output}\\{relative}")) {
+                    write_seed_file(
+                        &path,
+                        file["seed"].as_u64().unwrap_or_default(),
+                        file["size"].as_u64().unwrap_or_default() as usize,
+                    );
+                }
+                paths.push(Value::String(relative.to_string()));
+            }
+            let files = spec
+                .get("files")
+                .cloned()
+                .unwrap_or_else(|| Value::Array(paths));
+            json!({"success":spec.get("success").and_then(Value::as_bool).unwrap_or(true),
+                "variantMeshVirtualPath":spec.get("variantMeshVirtualPath").cloned().unwrap_or_else(||fields["assetPath"].clone()),
+                "files":files,"warnings":spec["warnings"].as_array().cloned().unwrap_or_default(),
+                "errors":spec["errors"].as_array().cloned().unwrap_or_default()})
+        }
         _ => json!({}),
     }
 }

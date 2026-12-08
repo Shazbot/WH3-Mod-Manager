@@ -132,5 +132,6 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::asset_host_manager::AssetHostDecisionRequest>(),
         info::<crate::asset_host_manager::AssetHostDecisionCancelled>(),
         info::<crate::asset_host_manager::AssetHostVanillaCacheRequest>(),
+        info::<crate::asset_host_manager::AssetHostPainterSavePathRequest>(),
     ]
 }
