@@ -43,10 +43,9 @@
 //! 3. Every decision settled by anything but a successful respond emits `asset_host_decision_cancelled`, before the
 //!    host is disposed and before the reset.
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::sync::watch;
@@ -57,9 +56,14 @@ mod clock;
 mod commands;
 mod decisions;
 mod events;
+mod exports;
 mod gate;
+mod js;
 mod launcher;
 mod lifecycle;
+mod previews;
+mod sanitize;
+mod win32;
 #[cfg(test)]
 mod tests;
 
@@ -84,6 +88,12 @@ pub(crate) struct ManagerConfig {
     pub(crate) decision_timeout: Duration,
     pub(crate) gate_lost_after: Duration,
     pub(crate) request_timeout: Duration,
+    /// `process.platform === "win32"` for the export operations: `cfg!(windows)`; tests turn it on to run the scenario
+    /// table on every platform (and off to run the platform rows).
+    pub(crate) windows: bool,
+    /// Test seam: receives `register:<id>` and `revoke:<id>` at the moment the preview registry changes, so the scenario
+    /// driver can order them among its other events (the TypeScript driver logs the same two events).
+    pub(crate) trace: Option<Arc<dyn Fn(String) + Send + Sync>>,
 }
 
 impl Default for ManagerConfig {
@@ -92,6 +102,8 @@ impl Default for ManagerConfig {
             decision_timeout: DECISION_TIMEOUT,
             gate_lost_after: LOST_ORDINAL_TIMEOUT,
             request_timeout: REQUEST_TIMEOUT,
+            windows: cfg!(windows),
+            trace: None,
         }
     }
 }
@@ -99,7 +111,7 @@ impl Default for ManagerConfig {
 /// One host client: the TypeScript `Wh3AssetHostClientApi` plus what the manager tracks around it. The same object is
 /// the starting client and, once published, the running host.
 pub(crate) struct HostClient {
-    #[allow(dead_code)] // 1b: operations identify their host
+    #[allow(dead_code)]
     pub(crate) id: u64,
     pub(crate) session_id: String,
     pub(crate) session: Arc<dyn HostSession>,
@@ -108,13 +120,11 @@ pub(crate) struct HostClient {
     pid_announced: AtomicBool,
     /// The capabilities the host reported in hello.
     capabilities: Mutex<HashSet<String>>,
-    /// The per-host initializer state key (`Wh3AssetHostPackInitializer.initializedStateKey`); 1b fills it.
-    #[allow(dead_code)]
+    /// The per-host initializer state key (`Wh3AssetHostPackInitializer.initializedStateKey`).
     pub(crate) init_state_key: Mutex<Option<String>>,
 }
 
 impl HostClient {
-    #[allow(dead_code)] // 1b: `hasCapability("exportModel.ddsTextures")`
     pub(crate) fn has_capability(&self, capability: &str) -> bool {
         self.capabilities
             .lock()
@@ -148,16 +158,6 @@ pub(crate) struct State {
     pub(crate) starting_client: Option<Arc<HostClient>>,
 }
 
-/// Step 1b: a registered preview.
-#[allow(dead_code)]
-pub(crate) struct PreviewRecord {
-    pub(crate) directory: PathBuf,
-}
-
-/// Step 1b: the memoized preparation of `<userData>/model-previews` (bug fix 4: a failure is not cached).
-#[allow(dead_code)]
-pub(crate) struct OutputRootAttempt;
-
 pub(crate) struct Inner {
     sink: Arc<dyn EventSink>,
     launcher: Mutex<Arc<dyn HostLauncher>>,
@@ -169,15 +169,18 @@ pub(crate) struct Inner {
     vanilla_waits:
         Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Result<(), String>>>>,
     next_id: AtomicU64,
-    /// Step 1b: the FIFO operation queue (`previewExportQueue`).
-    #[allow(dead_code)]
-    pub(crate) operation_queue: tokio::sync::Mutex<()>,
-    #[allow(dead_code)]
-    pub(crate) output_root: Mutex<Option<String>>,
-    #[allow(dead_code)]
-    pub(crate) output_root_attempt: tokio::sync::Mutex<Option<OutputRootAttempt>>,
-    #[allow(dead_code)]
-    pub(crate) previews: Mutex<std::collections::HashMap<String, PreviewRecord>>,
+    /// The FIFO operation queue (`previewExportQueue`): a fair mutex held per operation, so a failed operation just
+    /// releases its slot.
+    pub(crate) operation_queue: Arc<tokio::sync::Mutex<()>>,
+    /// What the last `asset_host_manager_start` passed; an export that has to start a host uses it (`startHost` resolves
+    /// the executable itself in TypeScript, the adapter resolves it in Rust's design).
+    pub(crate) start_inputs: Mutex<Option<lifecycle::StartInputs>>,
+    /// Whether `<userData>/model-previews` was prepared this run. Bug fix 4: only a success is remembered.
+    pub(crate) output_root_prepared: tokio::sync::Mutex<bool>,
+    /// The preview registry in registration order (`previews` plus the protocol's roots and serve timings).
+    pub(crate) previews: Mutex<Vec<previews::PreviewEntry>>,
+    /// The origin of the serve timings (`performance.now()`).
+    epoch: Instant,
 }
 
 /// `Shared.asset_host_manager`. Cheap to clone.
@@ -214,10 +217,11 @@ impl AssetHostManager {
                 decisions: Mutex::new(Vec::new()),
                 vanilla_waits: Mutex::new(Default::default()),
                 next_id: AtomicU64::new(1),
-                operation_queue: tokio::sync::Mutex::new(()),
-                output_root: Mutex::new(None),
-                output_root_attempt: tokio::sync::Mutex::new(None),
-                previews: Mutex::new(Default::default()),
+                operation_queue: Arc::new(tokio::sync::Mutex::new(())),
+                start_inputs: Mutex::new(None),
+                output_root_prepared: tokio::sync::Mutex::new(false),
+                previews: Mutex::new(Vec::new()),
+                epoch: Instant::now(),
             }),
         }
     }
@@ -234,6 +238,17 @@ impl Inner {
         match serde_json::to_string(event) {
             Ok(json) => self.sink.emit(E::NAME, json),
             Err(error) => log::error!("event {} failed to serialise: {error}", E::NAME),
+        }
+    }
+
+    /// Milliseconds since the manager was created: the `performance.now()` of the serve timings.
+    pub(crate) fn now_ms(&self) -> f64 {
+        self.epoch.elapsed().as_secs_f64() * 1000.0
+    }
+
+    pub(crate) fn trace(&self, line: impl FnOnce() -> String) {
+        if let Some(trace) = &self.config.trace {
+            trace(line());
         }
     }
 

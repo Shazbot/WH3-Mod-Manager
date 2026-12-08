@@ -32,6 +32,7 @@ pub(crate) struct StartInputs {
     /// The resolved executable, or the text of the resolve error.
     pub(crate) executable: Result<PathBuf, String>,
     pub(crate) parent_pid: u32,
+    #[allow(dead_code)] // the exports carry their own output root in their snapshot
     pub(crate) output_root: Option<String>,
 }
 
@@ -102,8 +103,7 @@ impl Inner {
         }
     }
 
-    /// `disposeOperationHost` (step 1b uses it): dispose only the host an operation used.
-    #[allow(dead_code)]
+    /// `disposeOperationHost`: dispose only the host an operation used.
     pub(crate) fn dispose_operation_host(&self, client: &Arc<HostClient>) {
         let mut state = self.state();
         if state
@@ -344,6 +344,21 @@ impl Inner {
         self.emit(&AssetHostReset {});
     }
 
+    /// `startHost(generation)` as the exports call it: the whole function, with the executable the last
+    /// `asset_host_manager_start` resolved.
+    pub(crate) async fn start_host(self: &Arc<Self>, generation: u32) -> StartOutcome {
+        let inputs = self
+            .start_inputs
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        let Some(inputs) = inputs else {
+            return Err(INACTIVE_MESSAGE.to_string());
+        };
+        let entry = self.start_entry(generation, &inputs);
+        self.finish_entry(entry, generation, &inputs).await
+    }
+
     /// `startHost` after the entry section: waits for the shared start, retrying when it belongs to another generation.
     async fn finish_entry(
         self: &Arc<Self>,
@@ -379,9 +394,7 @@ impl AssetHostManager {
             }
             state.generation
         };
-        if let Some(root) = &inputs.output_root {
-            *inner.output_root.lock().unwrap_or_else(|p| p.into_inner()) = Some(root.clone());
-        }
+        *inner.start_inputs.lock().unwrap_or_else(|p| p.into_inner()) = Some(inputs.clone());
         let entry = inner.start_entry(generation, &inputs);
         drop(ticket);
         match inner.finish_entry(entry, generation, &inputs).await {
@@ -417,12 +430,7 @@ impl AssetHostManager {
         state.active = false;
         state.generation += 1;
         state.starting = None;
-        // 1b: the preview registry is cleared here (revoking its protocol entries).
-        inner
-            .previews
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clear();
+        inner.revoke_all_previews();
         inner.dispose_running_locked(&mut state);
         AssetHostManagerResult::ok()
     }

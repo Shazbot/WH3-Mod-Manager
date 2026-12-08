@@ -9,7 +9,7 @@ use tokio::sync::{oneshot, watch};
 
 use crate::error::CommandError;
 use crate::events::{BackendEvent, EventSink};
-use crate::registry::{BoxFuture, Command};
+use crate::registry::{BoxFuture, BufferFuture, Command, Invoke};
 
 /// Cancellation handle shared by `Backend::cancel` and the running command.
 #[derive(Clone)]
@@ -182,16 +182,10 @@ impl Backend {
         }
     }
 
-    /// Runs one command. `args_json` is the serialised args struct; the result is the serialised return value.
-    pub async fn call(
-        &self,
-        name: &str,
-        args_json: &str,
-        request_id: Option<&str>,
-    ) -> Result<String, CommandError> {
-        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+    /// Registers the request id (when given) and builds the command context. The guard removes the registration.
+    fn begin(&self, request_id: Option<&str>) -> Result<(CommandContext, Option<CancelGuard<'_>>), CommandError> {
         let token = CancelToken::new();
-        let _guard = match request_id {
+        let guard = match request_id {
             Some(id) => {
                 let mut map = self.shared.cancels.lock().map_err(|_| CommandError::internal("cancel registry poisoned"))?;
                 if map.contains_key(id) {
@@ -202,10 +196,49 @@ impl Backend {
             }
             None => None,
         };
-        let ctx = CommandContext { backend: self.clone(), request_id: request_id.map(str::to_string), token };
-        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| (command.invoke)(ctx, args_json.to_string())))
+        Ok((CommandContext { backend: self.clone(), request_id: request_id.map(str::to_string), token }, guard))
+    }
+
+    /// Runs one command. `args_json` is the serialised args struct; the result is the serialised return value. A buffer
+    /// command is `INVALID_ARGS` here: use [`Backend::call_with_buffers`].
+    pub async fn call(
+        &self,
+        name: &str,
+        args_json: &str,
+        request_id: Option<&str>,
+    ) -> Result<String, CommandError> {
+        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+        let Invoke::Plain(invoke) = &command.invoke else {
+            return Err(CommandError::invalid_args(format!(
+                "Command '{name}' takes buffers: call it with commandWithBuffers."
+            )));
+        };
+        let (ctx, _guard) = self.begin(request_id)?;
+        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| invoke(ctx, args_json.to_string())))
             .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
         CatchPanic { fut }.await
+    }
+
+    /// Runs one buffer command: `buffers` are the byte attachments the args refer to as `{"$buffer": i}` (owned copies:
+    /// the caller copies them out of JavaScript before the call), and the result carries the buffers the command
+    /// returns. A plain command is `INVALID_ARGS` here: use [`Backend::call`].
+    pub async fn call_with_buffers(
+        &self,
+        name: &str,
+        args_json: &str,
+        buffers: Vec<Vec<u8>>,
+        request_id: Option<&str>,
+    ) -> Result<(String, Vec<Vec<u8>>), CommandError> {
+        let command = self.shared.commands.get(name).ok_or_else(|| CommandError::unknown_command(name))?;
+        let Invoke::Buffers(invoke) = &command.invoke else {
+            return Err(CommandError::invalid_args(format!(
+                "Command '{name}' does not take buffers: call it with command."
+            )));
+        };
+        let (ctx, _guard) = self.begin(request_id)?;
+        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| invoke(ctx, args_json.to_string(), buffers)))
+            .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
+        CatchBufferPanic { fut }.await
     }
 }
 
@@ -264,6 +297,22 @@ struct CatchPanic {
 
 impl Future for CatchPanic {
     type Output = Result<String, CommandError>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {
+            Ok(poll) => poll,
+            Err(payload) => Poll::Ready(Err(CommandError::internal(panic_message(payload.as_ref())))),
+        }
+    }
+}
+
+/// [`CatchPanic`] for a buffer command.
+struct CatchBufferPanic {
+    fut: BufferFuture,
+}
+
+impl Future for CatchBufferPanic {
+    type Output = Result<(String, Vec<Vec<u8>>), CommandError>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {

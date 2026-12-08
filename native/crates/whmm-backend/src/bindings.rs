@@ -29,7 +29,7 @@ pub fn generate_bindings() -> Result<String, String> {
     let mut types = Types::default().register::<CommandError>();
     let mut commands = all_commands();
     commands.sort_by_key(|c| c.name);
-    let signatures: Vec<_> = commands.iter().map(|c| c.signature(&mut types)).collect();
+    let signatures: Vec<_> = commands.iter().map(|c| (c.takes_buffers(), c.signature(&mut types))).collect();
     let mut events = all_events();
     events.sort_by_key(|e| e.name);
     let event_types: Vec<_> = events.iter().map(|e| ((e.define)(&mut types), e.name)).collect();
@@ -62,14 +62,39 @@ pub fn generate_bindings() -> Result<String, String> {
     out.push_str(
         "export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;\n\n",
     );
+    out.push_str(
+        "/** What a buffer command resolves with: the result and the buffers it returned (V8-allocated copies). */\n\
+         export interface BufferCommandResult<T> {\n  result: T;\n  buffers: Uint8Array[];\n}\n\
+         /** The napi `commandWithBuffers`: `buffers` are what the args refer to as `{ \"$buffer\": i }`. */\n\
+         export type BufferCommandTransport = (\n  name: string,\n  argsJson: string,\n  buffers: Uint8Array[],\n  requestId?: string,\n) => Promise<{ json: string; buffers: Uint8Array[] }>;\n\n",
+    );
     out.push_str("export const COMMAND_NAMES = [\n");
-    for s in &signatures {
+    for (_, s) in &signatures {
         out.push_str(&format!("  \"{}\",\n", s.name));
+    }
+    out.push_str("] as const;\n\n/** The commands that take and return buffers: call them through `commandWithBuffers` only. */\nexport const BUFFER_COMMAND_NAMES = [\n");
+    for (buffers, s) in &signatures {
+        if *buffers {
+            out.push_str(&format!("  \"{}\",\n", s.name));
+        }
     }
     out.push_str("] as const;\n\nexport interface Commands {\n");
     let mut impls = String::new();
-    for s in &signatures {
+    let mut buffer_methods = String::new();
+    let mut buffer_impls = String::new();
+    for (buffers, s) in &signatures {
         let (args, result) = (render(&s.args)?, render(&s.result)?);
+        if *buffers {
+            let method = camel(s.name);
+            buffer_methods.push_str(&format!(
+                "  {method}(args: {args}, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<{result}>>;\n"
+            ));
+            buffer_impls.push_str(&format!(
+                "  {method}: async (args, buffers, requestId) => {{\n    const reply = await transport(\"{}\", JSON.stringify(args), buffers ?? [], requestId);\n    return {{ result: JSON.parse(reply.json) as {result}, buffers: reply.buffers }};\n  }},\n",
+                s.name
+            ));
+            continue;
+        }
         let method = camel(s.name);
         out.push_str(&format!("  {method}(args: {args}, requestId?: string): Promise<{result}>;\n"));
         impls.push_str(&format!(
@@ -79,6 +104,9 @@ pub fn generate_bindings() -> Result<String, String> {
     }
     out.push_str("}\n\n");
     out.push_str(&format!("export const createCommands = (transport: CommandTransport): Commands => ({{\n{impls}}});\n\n"));
+    out.push_str(&format!(
+        "export interface BufferCommands {{\n{buffer_methods}}}\n\nexport const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({{\n{buffer_impls}}});\n\n"
+    ));
 
     out.push_str("export const EVENT_NAMES = [\n");
     for (_, name) in &event_types {
