@@ -125,5 +125,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::steam_worker::SteamDownloadWaitUpdate>(),
         info::<crate::asset_host_run::AssetHostStarted>(),
         info::<crate::asset_host_run::AssetHostLine>(),
+        info::<crate::asset_host_serve_run::AssetHostServeConnected>(),
+        info::<crate::asset_host_serve_run::AssetHostServeDecision>(),
     ]
 }

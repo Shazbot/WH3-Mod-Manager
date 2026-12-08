@@ -6,7 +6,6 @@
 //! Responses cross back as the raw payload string. Rust only routes them: the frame is scanned (see [`json`]) rather than
 //! parsed into `serde_json::Value`, because `Value` rejects lone surrogate escapes, caps nesting at 128 levels and
 //! cannot hold what `JSON.parse` accepts (duplicate keys, out-of-range numbers).
-#![allow(dead_code)] // consumed by the process and command layer (S15-1 step 3)
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -364,6 +363,9 @@ struct State {
 pub(crate) struct SessionOptions {
     /// Receives each validated `decisionRequest` frame (raw JSON). The decision goes back through [`Session::decide`].
     pub(crate) on_decision: Arc<dyn Fn(String) + Send + Sync>,
+    /// How long the reader waits after a pipe EOF or read error before failing the session itself. The process layer
+    /// uses it so a child exit (`ProcessExited` plus stderr) wins over the pipe breaking at the same moment.
+    pub(crate) end_grace: Duration,
 }
 
 struct Inner {
@@ -372,6 +374,7 @@ struct Inner {
     connected_tx: watch::Sender<bool>,
     tasks: Mutex<Vec<AbortHandle>>,
     on_decision: Arc<dyn Fn(String) + Send + Sync>,
+    end_grace: Duration,
 }
 
 /// Handle to a running session; cheap to clone.
@@ -413,6 +416,7 @@ impl Session {
             connected_tx,
             tasks: Mutex::new(Vec::new()),
             on_decision: options.on_decision,
+            end_grace: options.end_grace,
         });
         let reader_task = tokio::spawn(reader_loop(inner.clone(), reader));
         let writer_task = tokio::spawn(writer_loop(inner.clone(), writer, outgoing_rx));
@@ -423,6 +427,11 @@ impl Session {
     /// `isConnected`.
     pub(crate) fn is_connected(&self) -> bool {
         self.inner.state.lock().unwrap().connected
+    }
+
+    /// True while `shutdown` is in progress (the host's exit is then expected).
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.inner.shutting_down.load(Ordering::SeqCst)
     }
 
     /// Waits until the session has ended and returns its failure (`None` after `shutdown`).
@@ -571,6 +580,12 @@ impl Inner {
         self.connected_tx.send_replace(false);
     }
 
+    async fn grace(&self) {
+        if !self.end_grace.is_zero() && !self.shutting_down.load(Ordering::SeqCst) {
+            tokio::time::sleep(self.end_grace).await;
+        }
+    }
+
     fn take_pending(&self, id: &str) -> Option<oneshot::Sender<Reply>> {
         self.state.lock().unwrap().pending.remove(id)
     }
@@ -626,6 +641,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(inner: Arc<Inner>, mut reader: R) {
     loop {
         match reader.read(&mut buf).await {
             Ok(0) => {
+                inner.grace().await;
                 if let Err(error) = decoder.finish() {
                     inner.fail(error.into_command_error());
                 } else if !inner.shutting_down.load(Ordering::SeqCst) {
@@ -647,6 +663,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(inner: Arc<Inner>, mut reader: R) {
                 }
             },
             Err(error) => {
+                inner.grace().await;
                 if !inner.shutting_down.load(Ordering::SeqCst) {
                     inner.fail(client_error("PipeError", format!("WH3AssetHost pipe failed: {error}")));
                 }

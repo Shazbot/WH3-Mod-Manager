@@ -61,6 +61,8 @@ pub(crate) struct Shared {
     pub(crate) packs: crate::packs::PackRegistry,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
+    /// Live WH3AssetHost serve sessions of the running `asset_host_serve_start` commands (S15).
+    pub(crate) asset_host_sessions: crate::asset_host_serve_run::AssetHostSessions,
     // App state / more caches / open packs go here.
 }
 
@@ -109,6 +111,7 @@ impl Backend {
                 esf_map: Default::default(),
                 packs: Default::default(),
                 download_waits: Default::default(),
+                asset_host_sessions: Default::default(),
             }),
         }
     }

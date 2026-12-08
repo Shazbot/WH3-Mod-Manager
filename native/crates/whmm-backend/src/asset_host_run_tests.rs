@@ -127,10 +127,10 @@ async fn the_stderr_tail_keeps_the_last_16k_characters() {
 
 #[tokio::test]
 async fn stderr_is_lossy_utf8_and_cut_on_character_boundaries() {
-    let text = drain_stderr(&b"\xff\xfeabc"[..]).await;
+    let text = drain_stderr(&b"\xff\xfeabc"[..], MAX_STDERR_CHARS).await;
     assert_eq!(text, "\u{fffd}\u{fffd}abc");
     let long = "é".repeat(MAX_STDERR_CHARS * 2);
-    let tail = drain_stderr(long.as_bytes()).await;
+    let tail = drain_stderr(long.as_bytes(), MAX_STDERR_CHARS).await;
     assert_eq!(tail.chars().count(), MAX_STDERR_CHARS);
     assert!(tail.chars().all(|c| c == 'é'));
 }

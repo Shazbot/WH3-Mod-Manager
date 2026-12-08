@@ -165,18 +165,23 @@ async fn drain_stdout<R: AsyncRead + Unpin>(
     }
 }
 
-/// The last `MAX_STDERR_CHARS` characters of everything read, lossy UTF-8. Only a bounded byte tail is kept.
-async fn drain_stderr<R: AsyncRead + Unpin>(mut stderr: R) -> String {
-    const KEEP_BYTES: usize = MAX_STDERR_CHARS * 4;
-    let mut tail: Vec<u8> = Vec::new();
+/// Reads `stderr` to its end into `sink`, keeping only a bounded byte tail (enough for `max_chars` characters).
+pub(crate) async fn read_tail<R: AsyncRead + Unpin>(
+    mut stderr: R,
+    max_chars: usize,
+    sink: &std::sync::Mutex<Vec<u8>>,
+) {
+    let keep_bytes = max_chars * 4;
     let mut chunk = [0u8; 8192];
     loop {
         match stderr.read(&mut chunk).await {
             Ok(0) => break,
             Ok(read) => {
+                let mut tail = sink.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 tail.extend_from_slice(&chunk[..read]);
-                if tail.len() > KEEP_BYTES * 2 {
-                    tail.drain(..tail.len() - KEEP_BYTES);
+                if tail.len() > keep_bytes * 2 {
+                    let excess = tail.len() - keep_bytes;
+                    tail.drain(..excess);
                 }
             }
             Err(error) => {
@@ -185,18 +190,32 @@ async fn drain_stderr<R: AsyncRead + Unpin>(mut stderr: R) -> String {
             }
         }
     }
-    if tail.len() > KEEP_BYTES {
-        tail.drain(..tail.len() - KEEP_BYTES);
+}
+
+/// The last `max_chars` characters of `bytes`, lossy UTF-8.
+pub(crate) fn tail_text(bytes: &[u8], max_chars: usize) -> String {
+    let keep_bytes = max_chars * 4;
+    let mut tail = bytes;
+    if tail.len() > keep_bytes {
+        tail = &tail[tail.len() - keep_bytes..];
     }
     // Skip the bytes of a character the cut split.
     let start = tail.iter().position(|b| (b & 0xC0) != 0x80).unwrap_or(tail.len());
     let text = String::from_utf8_lossy(&tail[start..]);
     let count = text.chars().count();
-    if count > MAX_STDERR_CHARS {
-        text.chars().skip(count - MAX_STDERR_CHARS).collect()
+    if count > max_chars {
+        text.chars().skip(count - max_chars).collect()
     } else {
         text.into_owned()
     }
+}
+
+/// The last `max_chars` characters of everything read, lossy UTF-8. Only a bounded byte tail is kept.
+async fn drain_stderr<R: AsyncRead + Unpin>(stderr: R, max_chars: usize) -> String {
+    let sink = std::sync::Mutex::new(Vec::new());
+    read_tail(stderr, max_chars, &sink).await;
+    let bytes = sink.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
+    tail_text(&bytes, max_chars)
 }
 
 /// Spawns `command`, reports its events, drains both pipes and reaps it. Dropping the future kills the child
@@ -229,7 +248,7 @@ pub(crate) async fn run_host(
         };
         let err = async {
             match stderr {
-                Some(stderr) => drain_stderr(stderr).await,
+                Some(stderr) => drain_stderr(stderr, MAX_STDERR_CHARS).await,
                 None => String::new(),
             }
         };

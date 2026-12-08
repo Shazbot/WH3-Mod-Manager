@@ -2,9 +2,13 @@
 //! log bridge and specta-generated TypeScript bindings. Pure Rust (no napi); `whmm-node` adapts it to Node and a
 //! future Tauri shell registers the same `#[specta::specta]` commands directly.
 mod ancillaries;
+#[cfg_attr(not(windows), allow(dead_code))] // the serve client is Windows only (named pipe); its codec and session core build everywhere
 mod asset_host_frame;
 mod asset_host_run;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod asset_host_serve;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod asset_host_serve_run;
 mod buildings;
 mod backend;
 pub mod bindings;

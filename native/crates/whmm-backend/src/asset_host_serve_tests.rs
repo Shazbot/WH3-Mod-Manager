@@ -61,7 +61,7 @@ fn start() -> (Session, Host, Arc<Mutex<Vec<String>>>) {
     let session = Session::new(
         client_reader,
         client_writer,
-        SessionOptions { on_decision: Arc::new(move |json| sink.lock().unwrap().push(json)) },
+        SessionOptions { on_decision: Arc::new(move |json| sink.lock().unwrap().push(json)), end_grace: Duration::ZERO },
     );
     (session, Host { reader: host_reader, writer: host_writer, decoder: FrameDecoder::new(), queued: Default::default() }, decisions)
 }
@@ -646,7 +646,7 @@ async fn a_write_error_rejects_only_that_request() {
     // The host side is dropped before the client writes: the write fails, the read side then sees EOF.
     let (client, host) = duplex(8);
     let (r, w) = tokio::io::split(client);
-    let session = Session::new(r, w, SessionOptions { on_decision: Arc::new(|_| {}) });
+    let session = Session::new(r, w, SessionOptions { on_decision: Arc::new(|_| {}), end_grace: Duration::ZERO });
     drop(host);
     let result = session.request("hello", "{}", LONG).await;
     let error = result.unwrap_err();
@@ -657,7 +657,7 @@ async fn a_write_error_rejects_only_that_request() {
 async fn a_decision_write_error_fails_the_whole_session() {
     let (client, host) = duplex(8);
     let (r, w) = tokio::io::split(client);
-    let session = Session::new(r, w, SessionOptions { on_decision: Arc::new(|_| {}) });
+    let session = Session::new(r, w, SessionOptions { on_decision: Arc::new(|_| {}), end_grace: Duration::ZERO });
     // Keep the host's read half open but never read it: the 8-byte buffer fills and a write cannot complete; dropping the
     // host then fails it.
     let (task_session, other) = (session.clone(), session.clone());

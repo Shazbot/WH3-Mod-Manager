@@ -5,8 +5,6 @@
 //! Payloads stay raw JSON strings: this module only validates that a payload is accepted by `JSON.parse`, and the
 //! session core parses it again to route it.
 
-#![allow(dead_code)] // consumed by the session core (S15-1 step 2)
-
 use serde::de::IgnoredAny;
 
 use crate::error::CommandError;
@@ -94,6 +92,7 @@ impl FrameDecoder {
     }
 
     /// `bufferedByteLength`.
+    #[cfg(test)]
     pub(crate) fn buffered_len(&self) -> usize {
         self.buffered.len()
     }
@@ -144,6 +143,7 @@ impl FrameDecoder {
         }
     }
 
+    #[allow(dead_code)] // `reset()` of the TypeScript decoder; the session drops its decoder instead
     pub(crate) fn reset(&mut self) {
         self.buffered.clear();
     }

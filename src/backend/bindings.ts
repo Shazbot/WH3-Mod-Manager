@@ -313,6 +313,54 @@ export type AssetHostRunArgs = {
 	lowPriority: boolean,
 };
 
+/**  `asset_host_serve_connected`: the session is registered and usable. */
+export type AssetHostServeConnected = {
+	requestId: string,
+	pid: number,
+	pipeName: string,
+};
+
+export type AssetHostServeDecideArgs = {
+	sessionId: string,
+	decisionRequestId: string,
+	action: string,
+};
+
+export type AssetHostServeDecideResult = Record<string, never>;
+
+/**  `asset_host_serve_decision`: a validated `decisionRequest` frame from the host, raw. `request_id` is the session id. */
+export type AssetHostServeDecision = {
+	requestId: string,
+	decisionJson: string,
+};
+
+/**  What a finished serve session reports: how the host exited after `shutdown`. */
+export type AssetHostServeExit = {
+	exitCode: number | null,
+	signal: string | null,
+};
+
+export type AssetHostServeRequestArgs = {
+	sessionId: string,
+	command: string,
+	/**  A JSON object whose members follow the envelope; it must not contain `protocolVersion`, `requestId` or `command`. */
+	fieldsJson: string,
+	timeoutMs: number,
+};
+
+export type AssetHostServeRequestResult = {
+	/**  The host's response frame, raw (`success:false` included); TypeScript builds its remote errors. */
+	responseJson: string,
+};
+
+export type AssetHostServeStartArgs = {
+	executableUnits: number[],
+	pipeName: string,
+	parentPid: number,
+	connectTimeoutMs: number,
+	connectRetryDelayMs: number,
+};
+
 /**  The host started; `pid` is absent only if the platform cannot report it. */
 export type AssetHostStarted = {
 	requestId: string,
@@ -4445,6 +4493,9 @@ export const COMMAND_NAMES = [
   "ancillaries_detail",
   "ancillary_ability_tooltips",
   "asset_host_run",
+  "asset_host_serve_decide",
+  "asset_host_serve_request",
+  "asset_host_serve_start",
   "buildings_build",
   "buildings_cai_rows",
   "buildings_catalog",
@@ -4608,6 +4659,9 @@ export interface Commands {
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
+  assetHostServeDecide(args: AssetHostServeDecideArgs, requestId?: string): Promise<AssetHostServeDecideResult>;
+  assetHostServeRequest(args: AssetHostServeRequestArgs, requestId?: string): Promise<AssetHostServeRequestResult>;
+  assetHostServeStart(args: AssetHostServeStartArgs, requestId?: string): Promise<AssetHostServeExit>;
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
@@ -4776,6 +4830,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
   assetHostRun: async (args, requestId) =>
     JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
+  assetHostServeDecide: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_serve_decide", JSON.stringify(args), requestId)) as AssetHostServeDecideResult,
+  assetHostServeRequest: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_serve_request", JSON.stringify(args), requestId)) as AssetHostServeRequestResult,
+  assetHostServeStart: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_serve_start", JSON.stringify(args), requestId)) as AssetHostServeExit,
   buildingsBuild: async (args, requestId) =>
     JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
   buildingsCaiRows: async (args, requestId) =>
@@ -5090,6 +5150,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 
 export const EVENT_NAMES = [
   "asset_host_line",
+  "asset_host_serve_connected",
+  "asset_host_serve_decision",
   "asset_host_started",
   "compat_progress",
   "db_clone_progress",
@@ -5114,6 +5176,8 @@ export const EVENT_NAMES = [
 
 export interface BackendEvents {
   asset_host_line: AssetHostLine;
+  asset_host_serve_connected: AssetHostServeConnected;
+  asset_host_serve_decision: AssetHostServeDecision;
   asset_host_started: AssetHostStarted;
   compat_progress: CompatProgress;
   db_clone_progress: DbCloneProgress;
