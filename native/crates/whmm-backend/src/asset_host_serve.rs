@@ -343,6 +343,30 @@ fn validate_hello(payload: &str) -> Result<(), CommandError> {
     }
 }
 
+/// The manager-facing fields of a validated host `decisionRequest` frame (`parseDecisionRequest`).
+pub(crate) struct DecisionRequestFields {
+    pub(crate) request_id: String,
+    pub(crate) skeleton_name: String,
+    /// Present only when the frame's `message` is a string.
+    pub(crate) message: Option<String>,
+}
+
+/// Reads a `decisionRequest` frame with the same checks the session applies before it hands the frame out; `None` when
+/// it is not a valid one.
+pub(crate) fn parse_decision_request(payload: &str) -> Option<DecisionRequestFields> {
+    let members = json::members(payload)?;
+    let get = |name: &str| json::find(&members, name);
+    if get("command").and_then(json::string_value).as_deref() != Some("decisionRequest")
+        || get("protocolVersion").and_then(json::number_value) != Some(f64::from(PROTOCOL_VERSION))
+        || get("decisionType").and_then(json::string_value).as_deref() != Some("missingSkeleton")
+    {
+        return None;
+    }
+    let request_id = get("requestId").and_then(json::string_value).filter(|id| !id.is_empty())?;
+    let skeleton_name = get("skeletonName").and_then(json::string_value)?;
+    Some(DecisionRequestFields { request_id, skeleton_name, message: get("message").and_then(json::string_value) })
+}
+
 type Reply = Result<String, CommandError>;
 
 enum Outgoing {
@@ -375,6 +399,9 @@ struct Inner {
     tasks: Mutex<Vec<AbortHandle>>,
     on_decision: Arc<dyn Fn(String) + Send + Sync>,
     end_grace: Duration,
+    /// S16 bug fix 1: a `success:false` frame with an empty `requestId` fails the oldest pending request. Off by
+    /// default (the S15 behaviour: such a frame is ignored); the asset-host manager switches it on.
+    empty_id_fails_oldest: AtomicBool,
 }
 
 /// Handle to a running session; cheap to clone.
@@ -417,11 +444,19 @@ impl Session {
             tasks: Mutex::new(Vec::new()),
             on_decision: options.on_decision,
             end_grace: options.end_grace,
+            empty_id_fails_oldest: AtomicBool::new(false),
         });
         let reader_task = tokio::spawn(reader_loop(inner.clone(), reader));
         let writer_task = tokio::spawn(writer_loop(inner.clone(), writer, outgoing_rx));
         inner.tasks.lock().unwrap().extend([reader_task.abort_handle(), writer_task.abort_handle()]);
         Session { inner }
+    }
+
+    /// Switches on S16 bug fix 1 (see `Inner::empty_id_fails_oldest`): a host error frame whose `requestId` is `""`
+    /// (a framing or JSON failure the host could not attribute) completes the oldest pending request with the raw
+    /// payload instead of leaving it to the request timeout. With nothing pending the frame is dropped as before.
+    pub(crate) fn fail_oldest_on_empty_request_id(&self) {
+        self.inner.empty_id_fails_oldest.store(true, Ordering::SeqCst);
     }
 
     /// `isConnected`.
@@ -590,6 +625,13 @@ impl Inner {
         self.state.lock().unwrap().pending.remove(id)
     }
 
+    /// The pending request registered first (request ids are an increasing counter).
+    fn take_oldest_pending(&self) -> Option<oneshot::Sender<Reply>> {
+        let mut state = self.state.lock().unwrap();
+        let oldest = state.pending.keys().min_by_key(|id| id.parse::<u64>().unwrap_or(u64::MAX)).cloned()?;
+        state.pending.remove(&oldest)
+    }
+
     /// `handleResponse` / `handleDecisionRequest`. `false` ends the reader (the session failed).
     fn handle_payload(&self, payload: String) -> bool {
         let Some(members) = json::members(&payload) else {
@@ -614,10 +656,16 @@ impl Inner {
         let version = get("protocolVersion").and_then(json::number_value);
         let request_id = get("requestId").and_then(json::string_value);
         let success = get("success").and_then(json::bool_value);
-        let (Some(version), Some(request_id), Some(_success)) = (version, request_id, success) else {
+        let (Some(version), Some(request_id), Some(success)) = (version, request_id, success) else {
             self.fail(client_error("MalformedResponse", "WH3AssetHost response was missing envelope fields."));
             return false;
         };
+        if request_id.is_empty() && !success && self.empty_id_fails_oldest.load(Ordering::SeqCst) {
+            if let Some(pending) = self.take_oldest_pending() {
+                let _ = pending.send(Ok(payload));
+            }
+            return true;
+        }
         let Some(pending) = self.take_pending(&request_id) else { return true };
         if version != f64::from(PROTOCOL_VERSION) {
             let _ = pending.send(Err(client_error(

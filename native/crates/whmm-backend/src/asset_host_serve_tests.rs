@@ -184,6 +184,84 @@ async fn an_oversized_request_is_a_frame_too_large_rejection() {
     session.dispose();
 }
 
+const EMPTY_ID_ERROR: &str = r#"{"protocolVersion":1,"requestId":"","success":false,"command":null,"result":null,"error":{"code":"MalformedRequest","message":"The request was not valid JSON.","details":"d"}}"#;
+
+/// S16 bug fix 1: with the option on, an unattributable host error frame completes the oldest pending request with the
+/// raw payload (so the remote-error mapping reports the host's own code and message) and leaves the others alone.
+#[tokio::test]
+async fn an_empty_request_id_error_frame_fails_the_oldest_pending_request_when_enabled() {
+    let (session, mut host, _) = start();
+    session.fail_oldest_on_empty_request_id();
+    let (first, first_request) = issue(&session, &mut host, "exportModel", "{}").await;
+    let (second, second_request) = issue(&session, &mut host, "exportModel", "{}").await;
+    assert_eq!((first_request["requestId"].as_str(), second_request["requestId"].as_str()), (Some("1"), Some("2")));
+    host.send_raw(EMPTY_ID_ERROR).await;
+    assert_eq!(first.await.unwrap().unwrap(), EMPTY_ID_ERROR);
+    settle().await;
+    assert!(!second.is_finished() && session.is_connected());
+    host.reply(&second_request, serde_json::json!({"value": "second"})).await;
+    assert!(second.await.unwrap().is_ok());
+    session.dispose();
+}
+
+/// The oldest is the lowest id, also past 9 (ids are compared as numbers, not text).
+#[tokio::test]
+async fn the_oldest_pending_request_is_chosen_by_numeric_id() {
+    let (session, mut host, _) = start();
+    session.fail_oldest_on_empty_request_id();
+    let mut tasks = Vec::new();
+    for _ in 0..11 {
+        tasks.push(issue(&session, &mut host, "getAnimationCatalog", r#"{"assetPath":"a"}"#).await);
+    }
+    // Request 2 ends first, so the oldest left is 1; then 1 goes, and the next oldest must be 3 (not 10 or 11).
+    host.reply(&tasks[1].1, serde_json::json!({})).await;
+    host.send_raw(EMPTY_ID_ERROR).await;
+    host.send_raw(EMPTY_ID_ERROR).await;
+    settle().await;
+    let finished: Vec<bool> = tasks.iter().map(|(task, _)| task.is_finished()).collect();
+    assert_eq!(finished, [true, true, true, false, false, false, false, false, false, false, false]);
+    session.dispose();
+}
+
+#[tokio::test]
+async fn an_empty_request_id_error_frame_with_nothing_pending_or_with_success_is_dropped() {
+    let (session, mut host, _) = start();
+    session.fail_oldest_on_empty_request_id();
+    host.send_raw(EMPTY_ID_ERROR).await;
+    settle().await;
+    assert!(session.is_connected());
+    let (task, request) = issue(&session, &mut host, "hello", "{}").await;
+    host.send_raw(r#"{"protocolVersion":1,"requestId":"","success":true,"result":{}}"#).await;
+    settle().await;
+    assert!(!task.is_finished() && session.is_connected());
+    host.reply(&request, hello_result(&REQUIRED_CAPABILITIES, 1)).await;
+    assert!(task.await.unwrap().is_ok());
+    session.dispose();
+}
+
+/// A frame with an empty id and `success:false` but a wrong protocol version still completes the oldest request (raw).
+#[tokio::test]
+async fn the_empty_id_fix_ignores_the_frames_protocol_version() {
+    let (session, mut host, _) = start();
+    session.fail_oldest_on_empty_request_id();
+    let (task, _) = issue(&session, &mut host, "exportModel", "{}").await;
+    let raw = r#"{"protocolVersion":2,"requestId":"","success":false,"error":{"code":"X","message":"m"}}"#;
+    host.send_raw(raw).await;
+    assert_eq!(task.await.unwrap().unwrap(), raw);
+    session.dispose();
+}
+
+#[test]
+fn parse_decision_request_reads_the_manager_facing_fields() {
+    let frame = r#"{"protocolVersion":1.0,"requestId":"d\u00e91","command":"decisionRequest","decisionType":"missingSkeleton","skeletonName":"sk","message":"m"}"#;
+    let parsed = parse_decision_request(frame).unwrap();
+    assert_eq!((parsed.request_id.as_str(), parsed.skeleton_name.as_str(), parsed.message.as_deref()), ("d\u{e9}1", "sk", Some("m")));
+    let no_message = r#"{"protocolVersion":1,"requestId":"d","command":"decisionRequest","decisionType":"missingSkeleton","skeletonName":"","message":5}"#;
+    assert_eq!(parse_decision_request(no_message).unwrap().message, None);
+    assert!(parse_decision_request(r#"{"protocolVersion":1,"requestId":"","command":"decisionRequest","decisionType":"missingSkeleton","skeletonName":"s"}"#).is_none());
+    assert!(parse_decision_request("[]").is_none());
+}
+
 // ---- responses --------------------------------------------------------------------------------------------------
 
 // "preserves host error code, details, request id, command and result": success:false returns the raw payload.

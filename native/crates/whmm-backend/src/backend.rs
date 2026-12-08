@@ -63,6 +63,8 @@ pub(crate) struct Shared {
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
     /// Live WH3AssetHost serve sessions of the running `asset_host_serve_start` commands (S15).
     pub(crate) asset_host_sessions: crate::asset_host_serve_run::AssetHostSessions,
+    /// The WH3AssetHost lifecycle, decision relay and (later) exports of S16.
+    pub(crate) asset_host_manager: crate::asset_host_manager::AssetHostManager,
     // App state / more caches / open packs go here.
 }
 
@@ -95,6 +97,7 @@ impl Backend {
 
     pub fn with_commands(version: impl Into<String>, sink: Arc<dyn EventSink>, commands: Vec<Command>) -> Self {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
+        let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
         Self {
             shared: Arc::new(Shared {
                 version: version.into(),
@@ -112,6 +115,7 @@ impl Backend {
                 packs: Default::default(),
                 download_waits: Default::default(),
                 asset_host_sessions: Default::default(),
+                asset_host_manager,
             }),
         }
     }

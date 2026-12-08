@@ -4,6 +4,8 @@
 mod ancillaries;
 #[cfg_attr(not(windows), allow(dead_code))] // the serve client is Windows only (named pipe); its codec and session core build everywhere
 mod asset_host_frame;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod asset_host_manager;
 mod asset_host_run;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod asset_host_serve;

@@ -290,6 +290,48 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+/**
+ *  A pending decision was settled by anything but a successful respond (the 110 s timeout, reset, stop, app exit, a
+ *  stale start or the end of its session): the renderer closes the modal for this id without answering.
+ */
+export type AssetHostDecisionCancelled = {
+	requestId: string,
+};
+
+/**  The `Wh3AssetHostDecisionRequest` the renderer receives (`parseDecisionRequest`). */
+export type AssetHostDecisionPayload = {
+	protocolVersion: number,
+	requestId: string,
+	/**  Always `decisionRequest`. */
+	command: string,
+	/**  Always `missingSkeleton`. */
+	decisionType: string,
+	skeletonName: string,
+	message?: string | null,
+};
+
+/**
+ *  A host decision request for the user. Answer it with `asset_host_decision_respond`. The adapter's rule: when no window
+ *  exists or sending throws, it answers `cancelExport` at once.
+ */
+export type AssetHostDecisionRequest = {
+	requestId: string,
+	decision: AssetHostDecisionPayload,
+};
+
+export type AssetHostDecisionRespondArgs = {
+	/**  `null` stands for anything that is not a string (the renderer sent a bad value). */
+	requestId?: string | null,
+	action?: string | null,
+};
+
+/**  The resolved host executable, or the text of the error `resolveWh3AssetHostExecutablePath` threw. */
+export type AssetHostExecutable = {
+	/**  UTF-16 code units of the path (a lone surrogate survives the trip). */
+	pathUnits?: number[] | null,
+	error?: string | null,
+};
+
 /**  How the host ended, plus what the one-shot modes need besides the JSON lines. */
 export type AssetHostExit = {
 	code: number | null,
@@ -305,6 +347,36 @@ export type AssetHostLine = {
 	requestId: string,
 	lineJson: string,
 };
+
+export type AssetHostManagerResult = {
+	success: boolean,
+	error?: string | null,
+};
+
+export type AssetHostManagerStartArgs = {
+	/**  Call-order number, see `gate.rs`. */
+	ordinal: number,
+	executable: AssetHostExecutable,
+	/**  The Electron main process id (`--parent-pid`). */
+	parentPid: number,
+	/**  `<userData>/model-previews` for step 1b; unused by the lifecycle. */
+	outputRoot?: string | null,
+};
+
+export type AssetHostOrdinalArgs = {
+	ordinal: number,
+};
+
+/**
+ *  The host process id when a host process started, `null` when that host is gone. The adapter's synchronous exit hook
+ *  kills the last announced pid (`process.once("exit")` cannot await the async `asset_host_manager_app_exit`).
+ */
+export type AssetHostPid = {
+	pid: number | null,
+};
+
+/**  `wh3AssetHostReset`: the host was disposed (or a start failed); the renderer drops its host state. */
+export type AssetHostReset = Record<string, never>;
 
 export type AssetHostRunArgs = {
 	executableUnits: number[],
@@ -365,6 +437,20 @@ export type AssetHostServeStartArgs = {
 export type AssetHostStarted = {
 	requestId: string,
 	pid: number | null,
+};
+
+/**
+ *  After hello the manager asks the adapter to run `ensureWh3AssetHostVanillaCache`; the adapter answers with
+ *  `asset_host_vanilla_cache_respond`. There is no timeout; dispose or stop of the start cancels the wait.
+ */
+export type AssetHostVanillaCacheRequest = {
+	requestId: string,
+};
+
+export type AssetHostVanillaCacheRespondArgs = {
+	requestId: string,
+	/**  The message of the error `ensureWh3AssetHostVanillaCache` threw; absent on success. */
+	error?: string | null,
 };
 
 /**
@@ -4492,10 +4578,15 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "asset_host_decision_respond",
+  "asset_host_manager_app_exit",
+  "asset_host_manager_start",
+  "asset_host_manager_stop",
   "asset_host_run",
   "asset_host_serve_decide",
   "asset_host_serve_request",
   "asset_host_serve_start",
+  "asset_host_vanilla_cache_respond",
   "buildings_build",
   "buildings_cai_rows",
   "buildings_catalog",
@@ -4658,10 +4749,15 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostManagerAppExit(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostManagerStart(args: AssetHostManagerStartArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostManagerStop(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
   assetHostServeDecide(args: AssetHostServeDecideArgs, requestId?: string): Promise<AssetHostServeDecideResult>;
   assetHostServeRequest(args: AssetHostServeRequestArgs, requestId?: string): Promise<AssetHostServeRequestResult>;
   assetHostServeStart(args: AssetHostServeStartArgs, requestId?: string): Promise<AssetHostServeExit>;
+  assetHostVanillaCacheRespond(args: AssetHostVanillaCacheRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
@@ -4828,6 +4924,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  assetHostDecisionRespond: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_decision_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostManagerAppExit: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_manager_app_exit", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostManagerStart: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_manager_start", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostManagerStop: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_manager_stop", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostRun: async (args, requestId) =>
     JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
   assetHostServeDecide: async (args, requestId) =>
@@ -4836,6 +4940,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("asset_host_serve_request", JSON.stringify(args), requestId)) as AssetHostServeRequestResult,
   assetHostServeStart: async (args, requestId) =>
     JSON.parse(await transport("asset_host_serve_start", JSON.stringify(args), requestId)) as AssetHostServeExit,
+  assetHostVanillaCacheRespond: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_vanilla_cache_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   buildingsBuild: async (args, requestId) =>
     JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
   buildingsCaiRows: async (args, requestId) =>
@@ -5149,10 +5255,15 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 });
 
 export const EVENT_NAMES = [
+  "asset_host_decision_cancelled",
+  "asset_host_decision_request",
   "asset_host_line",
+  "asset_host_pid",
+  "asset_host_reset",
   "asset_host_serve_connected",
   "asset_host_serve_decision",
   "asset_host_started",
+  "asset_host_vanilla_cache_request",
   "compat_progress",
   "db_clone_progress",
   "dev_tick",
@@ -5175,10 +5286,15 @@ export const EVENT_NAMES = [
 ] as const;
 
 export interface BackendEvents {
+  asset_host_decision_cancelled: AssetHostDecisionCancelled;
+  asset_host_decision_request: AssetHostDecisionRequest;
   asset_host_line: AssetHostLine;
+  asset_host_pid: AssetHostPid;
+  asset_host_reset: AssetHostReset;
   asset_host_serve_connected: AssetHostServeConnected;
   asset_host_serve_decision: AssetHostServeDecision;
   asset_host_started: AssetHostStarted;
+  asset_host_vanilla_cache_request: AssetHostVanillaCacheRequest;
   compat_progress: CompatProgress;
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;

@@ -380,14 +380,14 @@ where
 }
 
 #[cfg(windows)]
-async fn open_pipe(
+pub(crate) async fn open_pipe(
     path: &str,
 ) -> io::Result<(tokio::io::ReadHalf<tokio::net::windows::named_pipe::NamedPipeClient>, tokio::io::WriteHalf<tokio::net::windows::named_pipe::NamedPipeClient>)> {
     let client = tokio::net::windows::named_pipe::ClientOptions::new().open(path)?;
     Ok(tokio::io::split(client))
 }
 
-fn valid_pipe_name(name: &str) -> bool {
+pub(crate) fn valid_pipe_name(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
