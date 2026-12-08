@@ -122,12 +122,11 @@ const control = vi.hoisted(() => {
     }
   }
 
-  /**
-   * The one seam between the IPC module and the client implementation. S15-2 moves the IPC module to a
-   * client factory; switching this fake over is then a one-line change here, for example
-   * `{ ...actual, createWh3AssetHostClient: (options) => new FakeClient(options) }`.
-   */
-  state.withFakeClient = (actual) => ({ ...actual, Wh3AssetHostClient: FakeClient });
+  /** The one seam between the IPC module and the client implementation: the client factory. */
+  state.withFakeClient = (actual) => ({
+    ...actual,
+    createWh3AssetHostClient: (options: any) => new FakeClient(options),
+  });
 
   return state;
 });

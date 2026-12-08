@@ -13,8 +13,9 @@ import {
 } from "./assetProtocol";
 import {
   WH3_ASSET_HOST_DDS_TEXTURES_CAPABILITY,
-  Wh3AssetHostClient,
+  createWh3AssetHostClient,
   type Wh3AssetHostAnimationReference,
+  type Wh3AssetHostClientApi,
   type Wh3AssetHostDecisionAction,
   type Wh3AssetHostDecisionRequest,
 } from "./wh3AssetHostClient";
@@ -63,7 +64,7 @@ const HOST_PROJECT_RELATIVE_PATH = nodePath.join("Tools", "WH3AssetHost");
 const DECISION_RESPONSE_TIMEOUT_MS = 110_000;
 
 type RunningHost = {
-  client: Wh3AssetHostClient;
+  client: Wh3AssetHostClientApi;
   packInitializer: Wh3AssetHostPackInitializer;
 };
 
@@ -74,7 +75,7 @@ type PreviewRecord = {
 let runningHost: RunningHost | null = null;
 let startingHost: Promise<RunningHost> | null = null;
 let startingHostGeneration: number | null = null;
-let startingHostClient: Wh3AssetHostClient | null = null;
+let startingHostClient: Wh3AssetHostClientApi | null = null;
 let hostShutdownRequested = false;
 let hostLifecycleActive = false;
 let hostLifecycleGeneration = 0;
@@ -251,7 +252,7 @@ const startHost = async (generation = hostLifecycleGeneration): Promise<RunningH
   disposeRunningHost();
   const pendingStart = (async () => {
     assertHostLifecycleActive(generation);
-    const client = new Wh3AssetHostClient({
+    const client = createWh3AssetHostClient({
       executablePath: resolveWh3AssetHostExecutablePath(),
       onDecisionRequest: requestDecisionFromManager,
     });

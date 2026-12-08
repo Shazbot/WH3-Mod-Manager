@@ -1,34 +1,36 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
 import { type Duplex } from "node:stream";
+import { getNativeBinding } from "./native/loader";
 import {
   WH3_ASSET_HOST_PROTOCOL_VERSION,
   Wh3AssetHostFrameDecoder,
   encodeWh3AssetHostFrame,
 } from "./wh3AssetHostProtocol";
+import {
+  Wh3AssetHostClientError,
+  Wh3AssetHostRemoteError,
+  disposedError,
+  exportAnimationsFields,
+  exportModelBatchFields,
+  exportModelFields,
+  initializeFields,
+  isRecord,
+  normalizeDecisionAction,
+  notConnectedError,
+  paintedVariantFields,
+  paintedVariantTimeoutMs,
+  parseDecisionRequest,
+  resolveClientOptions,
+  responseResult,
+  validateHelloResult,
+  type ResolvedWh3AssetHostClientOptions,
+} from "./wh3AssetHostClientCore";
 import type { VariantMeshSelection } from "./visuals/variantMesh";
 import type { AnimationSelectionDefaults } from "./visuals/animationSelection";
 
-const REQUIRED_CAPABILITIES = [
-  "hello",
-  "initialize",
-  "getAnimationCatalog",
-  "exportModel",
-  "exportModelBatch",
-  "exportAnimations",
-  "exportPaintedVariant",
-  "paintedVariantRgba",
-  "paintedVariantSourceOverride",
-  "missingSkeletonDecision",
-  "shutdown",
-] as const;
 /** Optional capability: the host can write block-compressed DDS textures next to the preview GLB. */
 export const WH3_ASSET_HOST_DDS_TEXTURES_CAPABILITY = "exportModel.ddsTextures";
-const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
-const DEFAULT_CONNECT_RETRY_DELAY_MS = 50;
-const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
-const PAINTED_VARIANT_REQUEST_TIMEOUT_MS = 10 * 60_000;
 const MAX_STDERR_TAIL_CHARS = 32 * 1024;
 
 export interface Wh3AssetHostErrorPayload {
@@ -180,34 +182,7 @@ export interface Wh3AssetHostAnimationReference {
   metadataPath?: string | null;
 }
 
-export class Wh3AssetHostRemoteError extends Error {
-  readonly code: string;
-  readonly details?: string | null;
-  readonly requestId: string;
-  readonly command?: string | null;
-  readonly result?: unknown;
-
-  constructor(response: Wh3AssetHostResponse) {
-    const error = response.error;
-    super(error?.message ?? "WH3AssetHost request failed.");
-    this.name = "Wh3AssetHostRemoteError";
-    this.code = error?.code ?? "RequestFailed";
-    this.details = error?.details;
-    this.requestId = response.requestId;
-    this.command = response.command;
-    this.result = response.result;
-  }
-}
-
-export class Wh3AssetHostClientError extends Error {
-  readonly code: string;
-
-  constructor(code: string, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "Wh3AssetHostClientError";
-    this.code = code;
-  }
-}
+export { Wh3AssetHostClientError, Wh3AssetHostRemoteError };
 
 type SpawnAssetHostProcess = (executablePath: string, args: readonly string[]) => ChildProcess;
 type ConnectAssetHostPipe = (pipePath: string) => Promise<Duplex>;
@@ -256,26 +231,29 @@ const defaultConnectPipe: ConnectAssetHostPipe = (pipePath) =>
 
 const delay = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const toError = (value: unknown): Error => (value instanceof Error ? value : new Error(String(value)));
 
 export const wh3AssetHostPipePath = (pipeName: string): string => `\\\\.\\pipe\\${pipeName}`;
 
-export class Wh3AssetHostClient {
+/** The public surface of a serve client; the Node class and the native adapter implement it. */
+export interface Wh3AssetHostClientApi {
+  readonly isConnected: boolean;
+  start(): Promise<void>;
+  hello(): Promise<Wh3AssetHostHelloResult>;
+  hasCapability(capability: string): boolean;
+  initialize(request: Wh3AssetHostInitializeRequest): Promise<Wh3AssetHostInitializeResult>;
+  exportModel(request: Wh3AssetHostExportModelRequest): Promise<Wh3AssetHostExportResult>;
+  exportAnimations(request: Wh3AssetHostExportAnimationsRequest): Promise<Wh3AssetHostExportResult>;
+  exportModels(request: Wh3AssetHostExportModelBatchRequest): Promise<Wh3AssetHostExportModelBatchResult>;
+  getAnimationCatalog(assetPath: string): Promise<Wh3AssetHostAnimationCatalog>;
+  exportPaintedVariant(request: Wh3AssetHostPaintedVariantRequest): Promise<Wh3AssetHostPaintedVariantResult>;
+  dispose(): void;
+  shutdown(): Promise<void>;
+}
+
+export class Wh3AssetHostClient implements Wh3AssetHostClientApi {
   private hostCapabilities: ReadonlySet<string> = new Set();
-  private readonly options: Required<
-    Pick<
-      Wh3AssetHostClientOptions,
-      | "executablePath"
-      | "parentProcessId"
-      | "pipeName"
-      | "connectTimeoutMs"
-      | "connectRetryDelayMs"
-      | "requestTimeoutMs"
-    >
-  >;
+  private readonly options: ResolvedWh3AssetHostClientOptions;
   private readonly spawnProcess: SpawnAssetHostProcess;
   private readonly connectPipe: ConnectAssetHostPipe;
   private readonly onDecisionRequest?: Wh3AssetHostClientOptions["onDecisionRequest"];
@@ -289,20 +267,7 @@ export class Wh3AssetHostClient {
   private shuttingDown = false;
 
   constructor(options: Wh3AssetHostClientOptions) {
-    if (!options.executablePath) throw new Error("WH3AssetHost executablePath is required.");
-    const parentProcessId = options.parentProcessId ?? process.pid;
-    if (!Number.isInteger(parentProcessId) || parentProcessId <= 0) {
-      throw new Error("WH3AssetHost parentProcessId must be a positive integer.");
-    }
-
-    this.options = {
-      executablePath: options.executablePath,
-      parentProcessId,
-      pipeName: options.pipeName ?? `wh3mm-asset-host-${process.pid}-${randomUUID()}`,
-      connectTimeoutMs: options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS,
-      connectRetryDelayMs: options.connectRetryDelayMs ?? DEFAULT_CONNECT_RETRY_DELAY_MS,
-      requestTimeoutMs: options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
-    };
+    this.options = resolveClientOptions(options);
     this.spawnProcess = options.spawnProcess ?? defaultSpawnProcess;
     this.connectPipe = options.connectPipe ?? defaultConnectPipe;
     this.onDecisionRequest = options.onDecisionRequest;
@@ -371,25 +336,9 @@ export class Wh3AssetHostClient {
   }
 
   async hello(): Promise<Wh3AssetHostHelloResult> {
-    const result = await this.request<Wh3AssetHostHelloResult>("hello");
-    if (!isRecord(result) || result.protocolVersion !== WH3_ASSET_HOST_PROTOCOL_VERSION) {
-      throw new Wh3AssetHostClientError(
-        "ProtocolVersionMismatch",
-        `WH3AssetHost did not report protocol version ${WH3_ASSET_HOST_PROTOCOL_VERSION}.`,
-      );
-    }
-    if (!Array.isArray(result.capabilities)) {
-      throw new Wh3AssetHostClientError("MalformedHello", "WH3AssetHost hello response has no capability list.");
-    }
-    const missing = REQUIRED_CAPABILITIES.filter((capability) => !result.capabilities.includes(capability));
-    if (missing.length > 0) {
-      throw new Wh3AssetHostClientError(
-        "MissingCapabilities",
-        `WH3AssetHost is missing required capabilities: ${missing.join(", ")}.`,
-      );
-    }
-    this.hostCapabilities = new Set(result.capabilities as string[]);
-    return result as unknown as Wh3AssetHostHelloResult;
+    const result = validateHelloResult(await this.request("hello"));
+    this.hostCapabilities = new Set(result.capabilities);
+    return result;
   }
 
   /** Capabilities from the last successful hello(); empty before hello. Used for optional features. */
@@ -398,66 +347,20 @@ export class Wh3AssetHostClient {
   }
 
   initialize(request: Wh3AssetHostInitializeRequest): Promise<Wh3AssetHostInitializeResult> {
-    return this.request<Wh3AssetHostInitializeResult>("initialize", {
-      packPaths: request.packPaths,
-      outputRoot: request.outputRoot,
-      ...(request.vanillaPackFilesCachePath ? { vanillaPackFilesCachePath: request.vanillaPackFilesCachePath } : {}),
-    });
+    return this.request<Wh3AssetHostInitializeResult>("initialize", initializeFields(request));
   }
 
   exportModel(request: Wh3AssetHostExportModelRequest): Promise<Wh3AssetHostExportResult> {
-    const animationPaths =
-      request.animationSelections && request.animationSelections.length > 0
-        ? request.animationSelections.map((selection) => selection.path)
-        : (request.animationPaths ?? []);
-    const payload = {
-      assetPath: request.assetPath,
-      outputPath: request.outputPath,
-      animationPaths,
-      variantSelections: request.variantSelections ?? [],
-      exportMaterials: request.exportMaterials ?? true,
-      includeSkeleton: request.includeSkeleton ?? true,
-      mirrorMesh: request.mirrorMesh ?? true,
-      ...(request.ddsTextures ? { ddsTextures: true } : {}),
-      ...(request.animationSelections && request.animationSelections.length > 0
-        ? { animationSelections: request.animationSelections }
-        : {}),
-    };
-    return this.request<Wh3AssetHostExportResult>("exportModel", payload);
+    return this.request<Wh3AssetHostExportResult>("exportModel", exportModelFields(request));
   }
 
   /** Skeleton nodes plus the requested animations only: no meshes, materials or textures. */
   exportAnimations(request: Wh3AssetHostExportAnimationsRequest): Promise<Wh3AssetHostExportResult> {
-    return this.request<Wh3AssetHostExportResult>("exportAnimations", {
-      assetPath: request.assetPath,
-      outputPath: request.outputPath,
-      animationSelections: request.animationSelections,
-      variantSelections: request.variantSelections ?? [],
-      mirrorMesh: request.mirrorMesh ?? true,
-    });
+    return this.request<Wh3AssetHostExportResult>("exportAnimations", exportAnimationsFields(request));
   }
 
   exportModels(request: Wh3AssetHostExportModelBatchRequest): Promise<Wh3AssetHostExportModelBatchResult> {
-    const animationPaths =
-      request.animationSelections && request.animationSelections.length > 0
-        ? request.animationSelections.map((selection) => selection.path)
-        : (request.animationPaths ?? []);
-    const payload = {
-      assetPath: request.assetPath,
-      items: request.items.map((item) => ({
-        outputPath: item.outputPath,
-        variantSelections: item.variantSelections ?? [],
-      })),
-      animationPaths,
-      exportMaterials: request.exportMaterials ?? true,
-      includeSkeleton: request.includeSkeleton ?? true,
-      mirrorMesh: request.mirrorMesh ?? true,
-      ...(request.ddsTextures ? { ddsTextures: true } : {}),
-      ...(request.animationSelections && request.animationSelections.length > 0
-        ? { animationSelections: request.animationSelections }
-        : {}),
-    };
-    return this.request<Wh3AssetHostExportModelBatchResult>("exportModelBatch", payload);
+    return this.request<Wh3AssetHostExportModelBatchResult>("exportModelBatch", exportModelBatchFields(request));
   }
 
   getAnimationCatalog(assetPath: string): Promise<Wh3AssetHostAnimationCatalog> {
@@ -467,19 +370,8 @@ export class Wh3AssetHostClient {
   exportPaintedVariant(request: Wh3AssetHostPaintedVariantRequest): Promise<Wh3AssetHostPaintedVariantResult> {
     return this.request<Wh3AssetHostPaintedVariantResult>(
       "exportPaintedVariant",
-      {
-        assetPath: request.assetPath,
-        outputDirectory: request.outputDirectory,
-        variantName: request.variantName,
-        textures: request.textures.map((texture) => ({
-          sourceVirtualPath: texture.sourceVirtualPath,
-          rgbaPath: texture.rgbaPath,
-          width: texture.width,
-          height: texture.height,
-        })),
-        variantSelections: request.variantSelections ?? [],
-      },
-      Math.max(this.options.requestTimeoutMs, PAINTED_VARIANT_REQUEST_TIMEOUT_MS),
+      paintedVariantFields(request),
+      paintedVariantTimeoutMs(this.options.requestTimeoutMs),
     );
   }
 
@@ -508,7 +400,7 @@ export class Wh3AssetHostClient {
     const connection = this.connection;
     this.connection = null;
     connection?.destroy();
-    const disposalError = new Wh3AssetHostClientError("Disposed", "WH3AssetHost client was disposed.");
+    const disposalError = disposedError();
     this.processFailure = disposalError;
     this.rejectPending(disposalError);
 
@@ -527,7 +419,7 @@ export class Wh3AssetHostClient {
     const effectiveTimeoutMs = timeoutMs ?? this.options.requestTimeoutMs;
     const connection = this.connection;
     if (!connection || connection.destroyed) {
-      return Promise.reject(new Wh3AssetHostClientError("NotConnected", "WH3AssetHost is not connected."));
+      return Promise.reject(notConnectedError());
     }
 
     const requestId = String(this.nextRequestId++);
@@ -667,37 +559,22 @@ export class Wh3AssetHostClient {
       return;
     }
 
-    const response = message as unknown as Wh3AssetHostResponse;
-    if (!success) {
-      pending.reject(new Wh3AssetHostRemoteError(response));
-      return;
+    try {
+      pending.resolve(responseResult(message as unknown as Wh3AssetHostResponse));
+    } catch (error) {
+      pending.reject(error);
     }
-    pending.resolve(response.result);
   }
 
   private handleDecisionRequest(message: Record<string, unknown>): void {
-    const { protocolVersion, requestId, decisionType, skeletonName } = message;
-    if (
-      protocolVersion !== WH3_ASSET_HOST_PROTOCOL_VERSION ||
-      typeof requestId !== "string" ||
-      !requestId ||
-      decisionType !== "missingSkeleton" ||
-      typeof skeletonName !== "string"
-    ) {
+    const request = parseDecisionRequest(message);
+    if (!request) {
       this.failConnection(
         new Wh3AssetHostClientError("MalformedDecisionRequest", "WH3AssetHost decision request was malformed."),
       );
       return;
     }
-
-    const request: Wh3AssetHostDecisionRequest = {
-      protocolVersion,
-      requestId,
-      command: "decisionRequest",
-      decisionType,
-      skeletonName,
-      ...(typeof message.message === "string" ? { message: message.message } : {}),
-    };
+    const { requestId } = request;
 
     Promise.resolve()
       .then(() => this.onDecisionRequest?.(request) ?? "cancelExport")
@@ -709,7 +586,7 @@ export class Wh3AssetHostClient {
     const connection = this.connection;
     if (!connection || connection.destroyed) return;
 
-    const normalizedAction: Wh3AssetHostDecisionAction = action === "continueWithoutSkeleton" ? action : "cancelExport";
+    const normalizedAction = normalizeDecisionAction(action);
     const frame = encodeWh3AssetHostFrame({
       protocolVersion: WH3_ASSET_HOST_PROTOCOL_VERSION,
       requestId,
@@ -753,3 +630,85 @@ export class Wh3AssetHostClient {
     }
   }
 }
+
+/**
+ * The native adapter, loaded on first `start()`: `wh3AssetHostClientNative.ts` reaches the Electron main backend,
+ * which this module must not import (a cycle). Until it is loaded the client is simply not connected.
+ */
+class LazyNativeWh3AssetHostClient implements Wh3AssetHostClientApi {
+  private inner: Wh3AssetHostClientApi | null = null;
+  private disposed = false;
+
+  constructor(private readonly options: Wh3AssetHostClientOptions) {
+    resolveClientOptions(options);
+  }
+
+  get isConnected(): boolean {
+    return this.inner?.isConnected ?? false;
+  }
+
+  async start(): Promise<void> {
+    if (this.disposed) throw disposedError();
+    if (!this.inner) {
+      const { Wh3AssetHostNativeClient } = await import("./wh3AssetHostClientNative");
+      if (this.disposed) throw disposedError();
+      this.inner = new Wh3AssetHostNativeClient(this.options);
+    }
+    return this.inner.start();
+  }
+
+  hello() {
+    return this.inner ? this.inner.hello() : Promise.reject(notConnectedError());
+  }
+
+  hasCapability(capability: string): boolean {
+    return this.inner?.hasCapability(capability) ?? false;
+  }
+
+  initialize(request: Wh3AssetHostInitializeRequest) {
+    return this.inner ? this.inner.initialize(request) : Promise.reject(notConnectedError());
+  }
+
+  exportModel(request: Wh3AssetHostExportModelRequest) {
+    return this.inner ? this.inner.exportModel(request) : Promise.reject(notConnectedError());
+  }
+
+  exportAnimations(request: Wh3AssetHostExportAnimationsRequest) {
+    return this.inner ? this.inner.exportAnimations(request) : Promise.reject(notConnectedError());
+  }
+
+  exportModels(request: Wh3AssetHostExportModelBatchRequest) {
+    return this.inner ? this.inner.exportModels(request) : Promise.reject(notConnectedError());
+  }
+
+  getAnimationCatalog(assetPath: string) {
+    return this.inner ? this.inner.getAnimationCatalog(assetPath) : Promise.reject(notConnectedError());
+  }
+
+  exportPaintedVariant(request: Wh3AssetHostPaintedVariantRequest) {
+    return this.inner ? this.inner.exportPaintedVariant(request) : Promise.reject(notConnectedError());
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.inner?.dispose();
+  }
+
+  async shutdown(): Promise<void> {
+    if (this.inner) return this.inner.shutdown();
+    this.dispose();
+  }
+}
+
+/**
+ * The serve client the app uses. With the addon loaded and `WHMM_ASSET_HOST_RUNNER` not `node` (the S14 switch), the
+ * backend supervises the host and the pipe; a Node-only override (`spawnProcess`, `connectPipe`) or the addon being
+ * off gives the Node client. A native error never falls back to Node.
+ */
+export const createWh3AssetHostClient = (options: Wh3AssetHostClientOptions): Wh3AssetHostClientApi => {
+  const nodeOnly = !!options.spawnProcess || !!options.connectPipe;
+  if (!nodeOnly && process.env.WHMM_ASSET_HOST_RUNNER !== "node" && getNativeBinding()) {
+    return new LazyNativeWh3AssetHostClient(options);
+  }
+  return new Wh3AssetHostClient(options);
+};

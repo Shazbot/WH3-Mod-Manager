@@ -1,7 +1,7 @@
 import * as nodePath from "node:path";
 import { sortByNameAndLoadOrder } from "./modSortingHelpers";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
-import type { Wh3AssetHostClient, Wh3AssetHostInitializeResult } from "./wh3AssetHostClient";
+import type { Wh3AssetHostClientApi, Wh3AssetHostInitializeResult } from "./wh3AssetHostClient";
 
 export type Wh3AssetHostMod = Pick<Mod, "name" | "path" | "loadOrder">;
 
@@ -92,7 +92,7 @@ export class Wh3AssetHostPackInitializer {
   private initializedStateKey: string | null = null;
 
   constructor(
-    private readonly client: Pick<Wh3AssetHostClient, "initialize">,
+    private readonly client: Pick<Wh3AssetHostClientApi, "initialize">,
     private readonly vanillaPackFilesCachePath?: string,
   ) {}
 
