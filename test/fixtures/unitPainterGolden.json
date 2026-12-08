@@ -1,0 +1,757 @@
+{
+  "format": "unitPainterGolden/1: pack SHA-256, [{name,size,sha256}] in pack order, the result's files, project.json text and the reopened project; inputs in test/helpers/unitPainterGoldenFixture.ts",
+  "cases": {
+    "withoutFactionScope": {
+      "packBytes": 12432,
+      "packSha256": "49d876ae2bf75be24d07b112331ae7a5154aacb92bbaef60add8618af802444b",
+      "entries": [
+        {
+          "name": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+          "size": 100,
+          "sha256": "8efd8c3a3d5d8575d5c6304cd842c994af462559c2f9bc5e1bfaa7f4391f950c"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+          "size": 4096,
+          "sha256": "69d4e9cb55737ca3f2321a7e60e01d5620db969a062d0d539f06116b43a538cf"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+          "size": 1,
+          "sha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+          "size": 100,
+          "sha256": "82711f82eb3eabbd8e599ba96c26154a7ad6044c81badf486ee33d3ca9348b00"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+          "size": 4096,
+          "sha256": "0dd9752c0dc842bdce47b147e977d6abf30af9340d86d641d1ca357812df5210"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 2548,
+          "sha256": "2ff5c57a2899e01a8debe57737588e4577982334ca4db641870068b083225691"
+        }
+      ],
+      "files": [
+        "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+      "warnings": [
+        "golden warning"
+      ],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/Armour\",\n      \"choiceIndex\": 3\n    },\n    {\n      \"slotPath\": \"Body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"head/hair\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "error": "The unit painter project repeats slot 'Body/armour'."
+      },
+      "openedProjectSha256": null
+    },
+    "withFactionScope": {
+      "packBytes": 13387,
+      "packSha256": "31565c483d4cca05f0f890b2748e05de39b992db7fe84d5a0a2cc828a2a94e62",
+      "entries": [
+        {
+          "name": "db\\unit_variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+          "size": 136,
+          "sha256": "ff1332ea9245db7147969b6309262e2cbcf1c4fcc65a6c220d2ec8f106cdaa43"
+        },
+        {
+          "name": "db\\variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+          "size": 101,
+          "sha256": "8ca677544e000082a3d9a40196355a81726560be5587ffca694ab64f019f9ef5"
+        },
+        {
+          "name": "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+          "size": 100,
+          "sha256": "8efd8c3a3d5d8575d5c6304cd842c994af462559c2f9bc5e1bfaa7f4391f950c"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+          "size": 4096,
+          "sha256": "69d4e9cb55737ca3f2321a7e60e01d5620db969a062d0d539f06116b43a538cf"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+          "size": 1,
+          "sha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+          "size": 100,
+          "sha256": "82711f82eb3eabbd8e599ba96c26154a7ad6044c81badf486ee33d3ca9348b00"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+          "size": 4096,
+          "sha256": "0dd9752c0dc842bdce47b147e977d6abf30af9340d86d641d1ca357812df5210"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 3154,
+          "sha256": "4e7b27a2c711e86160e8972acf443f16e17e84f731580f416bf1ff836bd8965e"
+        }
+      ],
+      "files": [
+        "db\\unit_variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+        "db\\variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+        "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+      "warnings": [
+        "golden warning"
+      ],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/Armour\",\n      \"choiceIndex\": 3\n    },\n    {\n      \"slotPath\": \"Body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"head/hair\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"factionScope\": {\n    \"faction\": \"wh_main_emp_empire\",\n    \"unitKey\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantName\": \"emp_karl_franz_01\",\n    \"unitVariantName\": \"Karl Franz (painted)\",\n    \"unitCard\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantDetails\": {\n      \"techFolder\": \"emp_karl\",\n      \"variantFilename\": \"emp_ch_karl\",\n      \"lowPolyFilename\": \"emp_ch_karl_low\",\n      \"mountScale\": \"0x10\",\n      \"scale\": \"1e0\",\n      \"scaleVariation\": \"\",\n      \"superLowPolyFilename\": \"\"\n    },\n    \"newVariantName\": \"emp_karl_franz_painted\",\n    \"newVariantFilename\": \"emp_ch_karl_painted\"\n  },\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "error": "The unit painter project repeats slot 'Body/armour'."
+      },
+      "openedProjectSha256": null
+    },
+    "projectOnly": {
+      "packBytes": 3631,
+      "packSha256": "a995cf2bef9e4c150549e1c95ac23b7d465de1e32c018ab7c790f93546a4e12a",
+      "entries": [
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 2548,
+          "sha256": "2ff5c57a2899e01a8debe57737588e4577982334ca4db641870068b083225691"
+        }
+      ],
+      "files": [
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": null,
+      "warnings": [],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/Armour\",\n      \"choiceIndex\": 3\n    },\n    {\n      \"slotPath\": \"Body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"head/hair\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "error": "The unit painter project repeats slot 'Body/armour'."
+      },
+      "openedProjectSha256": null
+    },
+    "distinctSlotsWithoutFactionScope": {
+      "packBytes": 12433,
+      "packSha256": "6ee9fe383ec3dc4747992eedba806eea9bfce5db8baa4dce60c701f107423cf3",
+      "entries": [
+        {
+          "name": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+          "size": 100,
+          "sha256": "8efd8c3a3d5d8575d5c6304cd842c994af462559c2f9bc5e1bfaa7f4391f950c"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+          "size": 4096,
+          "sha256": "69d4e9cb55737ca3f2321a7e60e01d5620db969a062d0d539f06116b43a538cf"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+          "size": 1,
+          "sha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+          "size": 100,
+          "sha256": "82711f82eb3eabbd8e599ba96c26154a7ad6044c81badf486ee33d3ca9348b00"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+          "size": 4096,
+          "sha256": "0dd9752c0dc842bdce47b147e977d6abf30af9340d86d641d1ca357812df5210"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 2549,
+          "sha256": "d027ad41243f85709db3bfa5f569c63b42d025635bd007fbf1fb2e1382c9465a"
+        }
+      ],
+      "files": [
+        "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+      "warnings": [
+        "golden warning"
+      ],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"Cloak/_trim\",\n      \"choiceIndex\": 4\n    },\n    {\n      \"slotPath\": \"cloak/trim\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "formatVersion": 3,
+        "sourceVariantMeshDefinition": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+        "variantSelections": [
+          {
+            "slotPath": "body/armour",
+            "choiceIndex": 0
+          },
+          {
+            "slotPath": "Cloak/_trim",
+            "choiceIndex": 4
+          },
+          {
+            "slotPath": "cloak/trim",
+            "choiceIndex": 2
+          },
+          {
+            "slotPath": "head/Hair",
+            "choiceIndex": 1
+          }
+        ],
+        "activeLayerId": "decal_1",
+        "usedColorHistory": [
+          "#ff0000",
+          "#00ff00"
+        ],
+        "selectedColor": "#aabbcc",
+        "layers": [
+          {
+            "id": "paint_1",
+            "name": "Base Paint",
+            "visible": true,
+            "opacity": 1,
+            "textures": [
+              {
+                "sourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_body_01_base_colour.dds",
+                "width": 192,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 0,
+                    "size": 16384,
+                    "sha256": "a1f259d4365ed4320c377ce26f5c8c56dcdc9a89e7b641bfd8eabfbbeac86654"
+                  },
+                  {
+                    "key": 2,
+                    "size": 16384,
+                    "sha256": "a7ec48ef2a1fab78dda2e843a94a21da20232f936d0d771582d45b00cc87c24d"
+                  },
+                  {
+                    "key": 5,
+                    "size": 16384,
+                    "sha256": "6ea6700d024aa7f24700d4596c8e22fdb8deada1827cda8df915625e89ecb719"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "decal_1",
+            "name": "Décal",
+            "visible": false,
+            "opacity": 0.5,
+            "kind": "decal",
+            "textures": [],
+            "decal": {
+              "targetSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_base_colour.dds",
+              "normalSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_normal.dds",
+              "sourceName": "badge.png",
+              "sourceWidth": 8,
+              "sourceHeight": 8,
+              "centerU": 0.25,
+              "centerV": 0.75,
+              "widthU": 0.1,
+              "heightV": 0.2,
+              "rotationDeg": 12.5,
+              "tintEnabled": true,
+              "tint": {
+                "r": 12,
+                "g": 201,
+                "b": 255
+              },
+              "affectNormal": true,
+              "normalStrength": 0.75,
+              "normalHeightSource": "alpha",
+              "normalBevelPx": 6,
+              "normalSoftnessPx": 1,
+              "flipX": true,
+              "flipY": false,
+              "sourceRgbaBytes": {
+                "size": 256,
+                "sha256": "a537bcefd1d6bb9832fd02510c7ca7d2683e3a1f8e51c2078a402257182975fc"
+              },
+              "placementMask": {
+                "width": 128,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 1,
+                    "size": 512,
+                    "sha256": "34bdcd6cd339cd8e4271f7989f908925b9660354f6ba7d126dc778c989ecdb29"
+                  },
+                  {
+                    "key": 3,
+                    "size": 512,
+                    "sha256": "c9d8e3352f9f790d8b0be13cb1c18ed7963009888be04acc065ee5efbd934076"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "openedProjectSha256": "260cacfcafa70f1ff18b84e400f5b1452b2b69025057d7afc754ee9c91cd5e82"
+    },
+    "distinctSlotsWithFactionScope": {
+      "packBytes": 13388,
+      "packSha256": "c00d7a5031709dfa908cfb02be66de1301ea72144d1dc40a870050f558dd14b1",
+      "entries": [
+        {
+          "name": "db\\unit_variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+          "size": 136,
+          "sha256": "ff1332ea9245db7147969b6309262e2cbcf1c4fcc65a6c220d2ec8f106cdaa43"
+        },
+        {
+          "name": "db\\variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+          "size": 101,
+          "sha256": "8ca677544e000082a3d9a40196355a81726560be5587ffca694ab64f019f9ef5"
+        },
+        {
+          "name": "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+          "size": 100,
+          "sha256": "8efd8c3a3d5d8575d5c6304cd842c994af462559c2f9bc5e1bfaa7f4391f950c"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+          "size": 4096,
+          "sha256": "69d4e9cb55737ca3f2321a7e60e01d5620db969a062d0d539f06116b43a538cf"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+          "size": 1,
+          "sha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+          "size": 100,
+          "sha256": "82711f82eb3eabbd8e599ba96c26154a7ad6044c81badf486ee33d3ca9348b00"
+        },
+        {
+          "name": "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+          "size": 4096,
+          "sha256": "0dd9752c0dc842bdce47b147e977d6abf30af9340d86d641d1ca357812df5210"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 3155,
+          "sha256": "fb290eca0819b0049d1f3658263121751bfa2f4fd1c4941797116af823799fd3"
+        }
+      ],
+      "files": [
+        "db\\unit_variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+        "db\\variants_tables\\whmm_unit_painter_emp_ch_karl_painted",
+        "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\materials\\torso.xml.material",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\models\\001_torso.wsmodel",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_base_colour.dds",
+        "variantmeshes\\whmm_unit_painter\\emp_painted\\textures\\torso_normal.dds",
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\emp_ch_karl_painted.variantmeshdefinition",
+      "warnings": [
+        "golden warning"
+      ],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"Cloak/_trim\",\n      \"choiceIndex\": 4\n    },\n    {\n      \"slotPath\": \"cloak/trim\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"factionScope\": {\n    \"faction\": \"wh_main_emp_empire\",\n    \"unitKey\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantName\": \"emp_karl_franz_01\",\n    \"unitVariantName\": \"Karl Franz (painted)\",\n    \"unitCard\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantDetails\": {\n      \"techFolder\": \"emp_karl\",\n      \"variantFilename\": \"emp_ch_karl\",\n      \"lowPolyFilename\": \"emp_ch_karl_low\",\n      \"mountScale\": \"0x10\",\n      \"scale\": \"1e0\",\n      \"scaleVariation\": \"\",\n      \"superLowPolyFilename\": \"\"\n    },\n    \"newVariantName\": \"emp_karl_franz_painted\",\n    \"newVariantFilename\": \"emp_ch_karl_painted\"\n  },\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "formatVersion": 3,
+        "sourceVariantMeshDefinition": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+        "variantSelections": [
+          {
+            "slotPath": "body/armour",
+            "choiceIndex": 0
+          },
+          {
+            "slotPath": "Cloak/_trim",
+            "choiceIndex": 4
+          },
+          {
+            "slotPath": "cloak/trim",
+            "choiceIndex": 2
+          },
+          {
+            "slotPath": "head/Hair",
+            "choiceIndex": 1
+          }
+        ],
+        "activeLayerId": "decal_1",
+        "usedColorHistory": [
+          "#ff0000",
+          "#00ff00"
+        ],
+        "selectedColor": "#aabbcc",
+        "factionScope": {
+          "faction": "wh_main_emp_empire",
+          "unitKey": "wh_main_emp_cha_karl_franz",
+          "sourceVariantName": "emp_karl_franz_01",
+          "unitVariantName": "Karl Franz (painted)",
+          "unitCard": "wh_main_emp_cha_karl_franz",
+          "sourceVariantDetails": {
+            "techFolder": "emp_karl",
+            "variantFilename": "emp_ch_karl",
+            "lowPolyFilename": "emp_ch_karl_low",
+            "mountScale": "0x10",
+            "scale": "1e0",
+            "scaleVariation": "",
+            "superLowPolyFilename": ""
+          },
+          "newVariantName": "emp_karl_franz_painted",
+          "newVariantFilename": "emp_ch_karl_painted"
+        },
+        "layers": [
+          {
+            "id": "paint_1",
+            "name": "Base Paint",
+            "visible": true,
+            "opacity": 1,
+            "textures": [
+              {
+                "sourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_body_01_base_colour.dds",
+                "width": 192,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 0,
+                    "size": 16384,
+                    "sha256": "a1f259d4365ed4320c377ce26f5c8c56dcdc9a89e7b641bfd8eabfbbeac86654"
+                  },
+                  {
+                    "key": 2,
+                    "size": 16384,
+                    "sha256": "a7ec48ef2a1fab78dda2e843a94a21da20232f936d0d771582d45b00cc87c24d"
+                  },
+                  {
+                    "key": 5,
+                    "size": 16384,
+                    "sha256": "6ea6700d024aa7f24700d4596c8e22fdb8deada1827cda8df915625e89ecb719"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "decal_1",
+            "name": "Décal",
+            "visible": false,
+            "opacity": 0.5,
+            "kind": "decal",
+            "textures": [],
+            "decal": {
+              "targetSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_base_colour.dds",
+              "normalSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_normal.dds",
+              "sourceName": "badge.png",
+              "sourceWidth": 8,
+              "sourceHeight": 8,
+              "centerU": 0.25,
+              "centerV": 0.75,
+              "widthU": 0.1,
+              "heightV": 0.2,
+              "rotationDeg": 12.5,
+              "tintEnabled": true,
+              "tint": {
+                "r": 12,
+                "g": 201,
+                "b": 255
+              },
+              "affectNormal": true,
+              "normalStrength": 0.75,
+              "normalHeightSource": "alpha",
+              "normalBevelPx": 6,
+              "normalSoftnessPx": 1,
+              "flipX": true,
+              "flipY": false,
+              "sourceRgbaBytes": {
+                "size": 256,
+                "sha256": "a537bcefd1d6bb9832fd02510c7ca7d2683e3a1f8e51c2078a402257182975fc"
+              },
+              "placementMask": {
+                "width": 128,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 1,
+                    "size": 512,
+                    "sha256": "34bdcd6cd339cd8e4271f7989f908925b9660354f6ba7d126dc778c989ecdb29"
+                  },
+                  {
+                    "key": 3,
+                    "size": 512,
+                    "sha256": "c9d8e3352f9f790d8b0be13cb1c18ed7963009888be04acc065ee5efbd934076"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "openedProjectSha256": "347bd1d39c2244782ae4a62aa825163e5f71593b7afa8487d2ee07b67550818e"
+    },
+    "distinctSlotsProjectOnly": {
+      "packBytes": 4238,
+      "packSha256": "50cf7d6cd42a21fb73e9fe6b9823c5b5aeb7158b2383cf1aab53d7af88e83445",
+      "entries": [
+        {
+          "name": "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+          "size": 295,
+          "sha256": "b14da3034c9b57624e9008b23a9c3ddd6649a45358eff00cbcc21c3b52f08360"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+          "size": 282,
+          "sha256": "2bc0c4d4c777066158dfaef2dbe39a17dbeb15b9cd8eb02f762e24f1a4b71684"
+        },
+        {
+          "name": "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+          "size": 266,
+          "sha256": "20b401fa7ab266030d24010db958a984bf48332f0ac8bba7a8ce83d93d0ffba7"
+        },
+        {
+          "name": "whmm_unit_painter\\project.json",
+          "size": 3155,
+          "sha256": "fb290eca0819b0049d1f3658263121751bfa2f4fd1c4941797116af823799fd3"
+        }
+      ],
+      "files": [
+        "whmm_unit_painter\\layers\\01_paint_1\\textures\\001.tiles.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.mask.zst",
+        "whmm_unit_painter\\layers\\02_decal_1\\decal.rgba.zst",
+        "whmm_unit_painter\\project.json"
+      ],
+      "variantMeshPath": null,
+      "warnings": [],
+      "projectJson": "{\n  \"formatVersion\": 3,\n  \"sourceVariantMeshDefinition\": \"variantmeshes\\\\variantmeshdefinitions\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_ch_karl.variantmeshdefinition\",\n  \"variantSelections\": [\n    {\n      \"slotPath\": \"body/armour\",\n      \"choiceIndex\": 0\n    },\n    {\n      \"slotPath\": \"Cloak/_trim\",\n      \"choiceIndex\": 4\n    },\n    {\n      \"slotPath\": \"cloak/trim\",\n      \"choiceIndex\": 2\n    },\n    {\n      \"slotPath\": \"head/Hair\",\n      \"choiceIndex\": 1\n    }\n  ],\n  \"activeLayerId\": \"decal_1\",\n  \"usedColorHistory\": [\n    \"#ff0000\",\n    \"#00ff00\"\n  ],\n  \"selectedColor\": \"#aabbcc\",\n  \"factionScope\": {\n    \"faction\": \"wh_main_emp_empire\",\n    \"unitKey\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantName\": \"emp_karl_franz_01\",\n    \"unitVariantName\": \"Karl Franz (painted)\",\n    \"unitCard\": \"wh_main_emp_cha_karl_franz\",\n    \"sourceVariantDetails\": {\n      \"techFolder\": \"emp_karl\",\n      \"variantFilename\": \"emp_ch_karl\",\n      \"lowPolyFilename\": \"emp_ch_karl_low\",\n      \"mountScale\": \"0x10\",\n      \"scale\": \"1e0\",\n      \"scaleVariation\": \"\",\n      \"superLowPolyFilename\": \"\"\n    },\n    \"newVariantName\": \"emp_karl_franz_painted\",\n    \"newVariantFilename\": \"emp_ch_karl_painted\"\n  },\n  \"layers\": [\n    {\n      \"id\": \"paint_1\",\n      \"name\": \"Base Paint\",\n      \"visible\": true,\n      \"opacity\": 1,\n      \"textures\": [\n        {\n          \"sourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_body_01_base_colour.dds\",\n          \"width\": 192,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            0,\n            2,\n            5\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\01_paint_1\\\\textures\\\\001.tiles.zst\",\n          \"encoding\": \"zstd\"\n        }\n      ]\n    },\n    {\n      \"id\": \"decal_1\",\n      \"name\": \"Décal\",\n      \"visible\": false,\n      \"opacity\": 0.5,\n      \"kind\": \"decal\",\n      \"textures\": [],\n      \"decal\": {\n        \"targetSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_base_colour.dds\",\n        \"normalSourceVirtualPath\": \"variantmeshes\\\\wh_variantmodels\\\\hu1\\\\emp\\\\emp_karl_franz\\\\tex\\\\emp_karl_franz_armour_01_normal.dds\",\n        \"sourceName\": \"badge.png\",\n        \"sourceWidth\": 8,\n        \"sourceHeight\": 8,\n        \"centerU\": 0.25,\n        \"centerV\": 0.75,\n        \"widthU\": 0.1,\n        \"heightV\": 0.2,\n        \"rotationDeg\": 12.5,\n        \"tintEnabled\": true,\n        \"tint\": {\n          \"r\": 12,\n          \"g\": 201,\n          \"b\": 255\n        },\n        \"affectNormal\": true,\n        \"normalStrength\": 0.75,\n        \"normalHeightSource\": \"alpha\",\n        \"normalBevelPx\": 6,\n        \"normalSoftnessPx\": 1,\n        \"flipX\": true,\n        \"flipY\": false,\n        \"placementMask\": {\n          \"width\": 128,\n          \"height\": 128,\n          \"tileSize\": 64,\n          \"tileKeys\": [\n            1,\n            3\n          ],\n          \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.mask.zst\",\n          \"encoding\": \"zstd\"\n        },\n        \"filePath\": \"whmm_unit_painter\\\\layers\\\\02_decal_1\\\\decal.rgba.zst\",\n        \"encoding\": \"zstd\"\n      }\n    }\n  ]\n}",
+      "openedProject": {
+        "formatVersion": 3,
+        "sourceVariantMeshDefinition": "variantmeshes\\variantmeshdefinitions\\wh_variantmodels\\hu1\\emp\\emp_ch_karl.variantmeshdefinition",
+        "variantSelections": [
+          {
+            "slotPath": "body/armour",
+            "choiceIndex": 0
+          },
+          {
+            "slotPath": "Cloak/_trim",
+            "choiceIndex": 4
+          },
+          {
+            "slotPath": "cloak/trim",
+            "choiceIndex": 2
+          },
+          {
+            "slotPath": "head/Hair",
+            "choiceIndex": 1
+          }
+        ],
+        "activeLayerId": "decal_1",
+        "usedColorHistory": [
+          "#ff0000",
+          "#00ff00"
+        ],
+        "selectedColor": "#aabbcc",
+        "factionScope": {
+          "faction": "wh_main_emp_empire",
+          "unitKey": "wh_main_emp_cha_karl_franz",
+          "sourceVariantName": "emp_karl_franz_01",
+          "unitVariantName": "Karl Franz (painted)",
+          "unitCard": "wh_main_emp_cha_karl_franz",
+          "sourceVariantDetails": {
+            "techFolder": "emp_karl",
+            "variantFilename": "emp_ch_karl",
+            "lowPolyFilename": "emp_ch_karl_low",
+            "mountScale": "0x10",
+            "scale": "1e0",
+            "scaleVariation": "",
+            "superLowPolyFilename": ""
+          },
+          "newVariantName": "emp_karl_franz_painted",
+          "newVariantFilename": "emp_ch_karl_painted"
+        },
+        "layers": [
+          {
+            "id": "paint_1",
+            "name": "Base Paint",
+            "visible": true,
+            "opacity": 1,
+            "textures": [
+              {
+                "sourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_body_01_base_colour.dds",
+                "width": 192,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 0,
+                    "size": 16384,
+                    "sha256": "a1f259d4365ed4320c377ce26f5c8c56dcdc9a89e7b641bfd8eabfbbeac86654"
+                  },
+                  {
+                    "key": 2,
+                    "size": 16384,
+                    "sha256": "a7ec48ef2a1fab78dda2e843a94a21da20232f936d0d771582d45b00cc87c24d"
+                  },
+                  {
+                    "key": 5,
+                    "size": 16384,
+                    "sha256": "6ea6700d024aa7f24700d4596c8e22fdb8deada1827cda8df915625e89ecb719"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "decal_1",
+            "name": "Décal",
+            "visible": false,
+            "opacity": 0.5,
+            "kind": "decal",
+            "textures": [],
+            "decal": {
+              "targetSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_base_colour.dds",
+              "normalSourceVirtualPath": "variantmeshes\\wh_variantmodels\\hu1\\emp\\emp_karl_franz\\tex\\emp_karl_franz_armour_01_normal.dds",
+              "sourceName": "badge.png",
+              "sourceWidth": 8,
+              "sourceHeight": 8,
+              "centerU": 0.25,
+              "centerV": 0.75,
+              "widthU": 0.1,
+              "heightV": 0.2,
+              "rotationDeg": 12.5,
+              "tintEnabled": true,
+              "tint": {
+                "r": 12,
+                "g": 201,
+                "b": 255
+              },
+              "affectNormal": true,
+              "normalStrength": 0.75,
+              "normalHeightSource": "alpha",
+              "normalBevelPx": 6,
+              "normalSoftnessPx": 1,
+              "flipX": true,
+              "flipY": false,
+              "sourceRgbaBytes": {
+                "size": 256,
+                "sha256": "a537bcefd1d6bb9832fd02510c7ca7d2683e3a1f8e51c2078a402257182975fc"
+              },
+              "placementMask": {
+                "width": 128,
+                "height": 128,
+                "tiles": [
+                  {
+                    "key": 1,
+                    "size": 512,
+                    "sha256": "34bdcd6cd339cd8e4271f7989f908925b9660354f6ba7d126dc778c989ecdb29"
+                  },
+                  {
+                    "key": 3,
+                    "size": 512,
+                    "sha256": "c9d8e3352f9f790d8b0be13cb1c18ed7963009888be04acc065ee5efbd934076"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "openedProjectSha256": "347bd1d39c2244782ae4a62aa825163e5f71593b7afa8487d2ee07b67550818e"
+    }
+  }
+}
