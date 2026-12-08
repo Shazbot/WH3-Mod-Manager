@@ -237,6 +237,7 @@ const useWorkingExports = () => {
 
 const load = async () => {
   vi.resetModules();
+  vi.stubEnv("WHMM_ASSET_HOST_RUNNER", "node");
   await import("../src/wh3AssetHostIpc");
 };
 

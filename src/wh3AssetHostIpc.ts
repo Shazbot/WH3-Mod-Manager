@@ -24,7 +24,6 @@ import { showOpenDialog } from "./openDialog";
 import {
   Wh3AssetHostPackInitializer,
   getWh3AssetHostPackPathsForMods,
-  type Wh3AssetHostMod,
 } from "./wh3AssetHostPacks";
 import { getVanillaPackFilesCachePath } from "./vanillaPackFilesCache";
 import { ensureWh3AssetHostVanillaCache } from "./wh3AssetHostVanillaCache";
@@ -33,6 +32,10 @@ import type { VisualsModelPreviewTimingReport } from "./visuals/modelPreviewApi"
 import { readPack, writePack } from "./packFileSerializer";
 import { getSchemaForGame } from "./schema";
 import { buildRowFromValues } from "./utility/dbRowCells";
+import { getNativeBinding } from "./native/loader";
+import { registerLazyMainIpcDelegates } from "./lazyMainIpc";
+import { normalizeVisualsModelAssetPath, resolveWh3AssetHostExecutablePath, sanitizeEnabledMods } from "./wh3AssetHostSetup";
+export { resolveWh3AssetHostExecutablePath } from "./wh3AssetHostSetup";
 import type { NewPackedFile } from "./packFileTypes";
 import {
   buildUnitPainterPackFiles,
@@ -58,9 +61,6 @@ import {
 } from "./visuals/unitPainterPack";
 
 const MODEL_PREVIEW_OUTPUT_DIR = "model-previews";
-const HOST_EXECUTABLE_NAME = "WH3AssetHost.exe";
-const HOST_REPOSITORY_RELATIVE_PATH = nodePath.join("tools", "WH3AssetHost", HOST_EXECUTABLE_NAME);
-const HOST_PROJECT_RELATIVE_PATH = nodePath.join("Tools", "WH3AssetHost");
 const DECISION_RESPONSE_TIMEOUT_MS = 110_000;
 
 type RunningHost = {
@@ -138,68 +138,6 @@ ipcMain.handle(
 );
 
 const getOutputRoot = () => nodePath.join(app.getPath("userData"), MODEL_PREVIEW_OUTPUT_DIR);
-
-const getDevelopmentHostCandidates = (): string[] => {
-  const assetEditorRoot = nodePath.resolve(app.getAppPath(), "..", "assedFork");
-  return [
-    nodePath.resolve(app.getAppPath(), HOST_REPOSITORY_RELATIVE_PATH),
-    nodePath.join(assetEditorRoot, HOST_PROJECT_RELATIVE_PATH, "bin", "Debug", "net10.0-windows", HOST_EXECUTABLE_NAME),
-    nodePath.join(
-      assetEditorRoot,
-      HOST_PROJECT_RELATIVE_PATH,
-      "bin",
-      "Release",
-      "net10.0-windows",
-      HOST_EXECUTABLE_NAME,
-    ),
-    nodePath.join(
-      assetEditorRoot,
-      HOST_PROJECT_RELATIVE_PATH,
-      "bin",
-      "Release",
-      "net10.0-windows",
-      "win-x64",
-      HOST_EXECUTABLE_NAME,
-    ),
-    nodePath.join(
-      assetEditorRoot,
-      HOST_PROJECT_RELATIVE_PATH,
-      "bin",
-      "Release",
-      "net10.0-windows",
-      "win-x64",
-      "publish",
-      HOST_EXECUTABLE_NAME,
-    ),
-  ];
-};
-
-/**
- * Development prefers WH3_ASSET_HOST_PATH, then the repository host under `tools/WH3AssetHost`,
- * followed by a sibling `assedFork` checkout. Packaged builds always use the bundled host.
- */
-export const resolveWh3AssetHostExecutablePath = (): string => {
-  const bundledPath = nodePath.join(process.resourcesPath, "WH3AssetHost", HOST_EXECUTABLE_NAME);
-  const configuredPath = process.env.WH3_ASSET_HOST_PATH?.trim();
-  const candidates = app.isPackaged
-    ? [bundledPath]
-    : [configuredPath, ...getDevelopmentHostCandidates()].filter((candidate): candidate is string => !!candidate);
-
-  const executablePath = candidates.find((candidate) => fs.existsSync(candidate));
-  if (executablePath) return executablePath;
-
-  if (app.isPackaged) {
-    throw new Error(`Bundled WH3AssetHost.exe was not found at '${bundledPath}'.`);
-  }
-
-  throw new Error(
-    [
-      "WH3AssetHost.exe was not found.",
-      "Provide tools/WH3AssetHost/WH3AssetHost.exe or set WH3_ASSET_HOST_PATH.",
-      candidates.length > 0 ? `Checked: ${candidates.join(" | ")}` : "No executable candidates were available.",
-    ].join(" "),
-  );
-};
 
 const notifyWh3AssetHostReset = () => {
   const mainWindow = windows.mainWindow;
@@ -343,18 +281,6 @@ const removePreview = async (previewId: string) => {
   }
 };
 
-const sanitizeEnabledMods = (value: unknown): Wh3AssetHostMod[] => {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const candidate = entry as Partial<Wh3AssetHostMod>;
-    if (typeof candidate.name !== "string" || typeof candidate.path !== "string") return [];
-    const loadOrder = candidate.loadOrder;
-    if (loadOrder != null && (!Number.isInteger(loadOrder) || loadOrder < 0)) return [];
-    return [{ name: candidate.name, path: candidate.path, loadOrder }];
-  });
-};
-
 const sanitizeAnimationSelections = (value: unknown): Wh3AssetHostAnimationReference[] => {
   if (!Array.isArray(value)) return [];
   const selections = new Map<string, Wh3AssetHostAnimationReference>();
@@ -408,19 +334,6 @@ const sanitizeVariantSelectionBatch = (value: unknown): Array<{ variantSelection
     const candidate = entry as { variantSelections?: unknown };
     return [{ variantSelections: sanitizeVariantSelections(candidate.variantSelections) }];
   });
-};
-
-const normalizeVisualsModelAssetPath = (assetPath: string) => {
-  if (process.platform !== "win32") {
-    return { success: false as const, error: "The WH3 model preview host currently requires Windows." };
-  }
-  if (appData.currentGame !== "wh3") {
-    return { success: false as const, error: "3D model previews currently support Total War: WARHAMMER III only." };
-  }
-
-  const normalizedAssetPath = assetPath?.trim();
-  if (!normalizedAssetPath) return { success: false as const, error: "No model asset path was provided." };
-  return { success: true as const, assetPath: normalizedAssetPath };
 };
 
 const prepareVisualsModelHost = async (enabledModsValue: unknown, generation: number) => {
@@ -1890,5 +1803,22 @@ const stopHostForAppExit = () => {
   disposeRunningHost();
 };
 
-app.once("before-quit", stopHostForAppExit);
-process.once("exit", stopHostForAppExit);
+const useNativeAssetHost = process.env.WHMM_ASSET_HOST_RUNNER !== "node" && getNativeBinding() != null;
+if (useNativeAssetHost) {
+  // Keep the Node fallback out of the selected runtime while the native adapter loads.
+  const nativeChannels = [
+    "respondWh3AssetHostDecision", "startWh3AssetHost", "stopWh3AssetHost", "exportVisualsModel",
+    "exportVisualsModelAnimations", "exportVisualsModelBatch", "getVisualsModelAnimationCatalog",
+    "reportVisualsModelPreviewTiming", "releaseVisualsModelPreview",
+  ];
+  const nativeAdapterReady = import("./wh3AssetHostIpcNative").then((adapter) => {
+    adapter.registerNativeWh3AssetHostIpc();
+    return adapter;
+  });
+  registerLazyMainIpcDelegates(ipcMain, nativeChannels, nativeAdapterReady, (adapter, channel, event, ...args) =>
+    adapter.invokeNativeWh3AssetHostIpc(channel, event as Electron.IpcMainInvokeEvent, ...args),
+  );
+} else {
+  app.once("before-quit", stopHostForAppExit);
+  process.once("exit", stopHostForAppExit);
+}

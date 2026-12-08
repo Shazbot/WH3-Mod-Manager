@@ -879,6 +879,10 @@ const api = {
     ipcRenderer.on("wh3AssetHostDecisionRequest", callback);
     return () => ipcRenderer.removeListener("wh3AssetHostDecisionRequest", callback);
   },
+  onWh3AssetHostDecisionCancelled: (callback: (event: Electron.IpcRendererEvent, value: { requestId: string }) => void) => {
+    ipcRenderer.on("wh3AssetHostDecisionCancelled", callback);
+    return () => ipcRenderer.removeListener("wh3AssetHostDecisionCancelled", callback);
+  },
 
   respondWh3AssetHostDecision: (
     requestId: string,

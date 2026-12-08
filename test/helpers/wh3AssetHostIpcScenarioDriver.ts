@@ -571,6 +571,7 @@ export const openHarness = async (
   if (options.fakeTimers !== false) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
   vi.resetModules();
+  vi.stubEnv("WHMM_ASSET_HOST_RUNNER", "node");
   await import("../../src/wh3AssetHostIpc");
   const protocolModule = await import("../../src/assetProtocol");
   protocolModule.registerAssetProtocol({

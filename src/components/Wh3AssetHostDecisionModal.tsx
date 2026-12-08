@@ -21,6 +21,7 @@ const Wh3AssetHostDecisionModal = () => {
       await runGuarded(
         async () => {
           const result = await window.api?.respondWh3AssetHostDecision(pendingRequest.requestId, action);
+          if (requestRef.current !== pendingRequest) return;
           if (result?.success === false) {
             setResponseError(result.error || "The asset-host decision could not be sent.");
             return;
@@ -30,10 +31,11 @@ const Wh3AssetHostDecisionModal = () => {
         },
         {
           onError: (error: any) => {
+            if (requestRef.current !== pendingRequest) return;
             setResponseError(error instanceof Error ? error.message : "The asset-host decision could not be sent.");
           },
           onFinally: () => {
-            setIsResponding(false);
+            if (requestRef.current === pendingRequest) setIsResponding(false);
           },
         },
       );
@@ -52,9 +54,17 @@ const Wh3AssetHostDecisionModal = () => {
       setResponseError(null);
       setIsResponding(false);
     });
+    const removeCancelledListener = window.api?.onWh3AssetHostDecisionCancelled?.((_event, value) => {
+      if (!value || requestRef.current?.requestId !== value.requestId) return;
+      requestRef.current = null;
+      setRequest(null);
+      setResponseError(null);
+      setIsResponding(false);
+    });
 
     return () => {
       removeListener?.();
+      removeCancelledListener?.();
       const pendingRequest = requestRef.current;
       if (pendingRequest) {
         void window.api?.respondWh3AssetHostDecision(pendingRequest.requestId, "cancelExport");

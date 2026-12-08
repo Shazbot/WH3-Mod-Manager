@@ -43,6 +43,14 @@ const iconAssets = new Map<string, AssetBytes>();
  * only the primary GLB. The handler still never accepts an arbitrary filesystem root from a URL.
  */
 const modelPreviewRoots = new Map<string, string>();
+let nativeModelPreviewReader: ((previewId: string, segments: string[]) => Promise<Response>) | undefined;
+
+/** Native preview files are read through the Rust manager's registered preview root. */
+export const setNativeModelPreviewReader = (
+  reader: ((previewId: string, segments: string[]) => Promise<Response>) | undefined,
+) => {
+  nativeModelPreviewReader = reader;
+};
 
 export type ModelPreviewServeTiming = {
   requestCount: number;
@@ -191,6 +199,7 @@ const resolvePreviewFile = (root: string, relativeSegments: string[]): string | 
  * host export, so `..` or absolute-path URL tricks cannot escape into the filesystem.
  */
 const serveModelPreview = async (previewId: string, relativeSegments: string[]) => {
+  if (nativeModelPreviewReader) return nativeModelPreviewReader(previewId, relativeSegments);
   const root = modelPreviewRoots.get(previewId);
   if (!root) return notFound();
   const filePath = resolvePreviewFile(root, relativeSegments);
