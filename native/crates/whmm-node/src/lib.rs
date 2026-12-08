@@ -1597,6 +1597,42 @@ impl NativeBackend {
         })
     }
 
+    /// Runs one command with byte attachments. Inputs are copied while still on the JavaScript thread; returned
+    /// attachments are copied into V8-owned Buffers in the promise resolver (Electron does not allow external buffers).
+    #[napi]
+    pub fn command_with_buffers<'env>(
+        &self,
+        env: &'env Env,
+        name: String,
+        args_json: String,
+        buffers: Vec<Uint8Array>,
+        request_id: Option<String>,
+    ) -> Result<PromiseRaw<'env, Object<'env>>> {
+        guarded(|| {
+            // This executes synchronously in the napi callback, before the backend future is spawned.
+            let buffers: Vec<Vec<u8>> = buffers.into_iter().map(|buffer| buffer.as_ref().to_vec()).collect();
+            let backend = self.backend.clone();
+            env.spawn_future_with_callback(
+                async move {
+                    backend
+                        .call_with_buffers(&name, &args_json, buffers, request_id.as_deref())
+                        .await
+                        .map_err(|error| Error::new(Status::GenericFailure, error.to_json()))
+                },
+                |env, (json, buffers)| {
+                    let mut result = Object::new(env)?;
+                    result.set_named_property("json", json)?;
+                    let returned = buffers
+                        .iter()
+                        .map(|bytes| BufferSlice::copy_from(env, bytes))
+                        .collect::<Result<Vec<_>>>()?;
+                    result.set_named_property("buffers", returned)?;
+                    Ok(result)
+                },
+            )
+        })
+    }
+
     /// Cancels an in-flight request; unknown ids are ignored.
     #[napi]
     pub fn cancel(&self, request_id: String) -> Result<()> {

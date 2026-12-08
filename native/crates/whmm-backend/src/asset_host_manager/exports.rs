@@ -25,6 +25,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
+use tokio::task::JoinSet;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -50,15 +51,17 @@ const DDS_TEXTURES_CAPABILITY: &str = "exportModel.ddsTextures";
 const NO_PACK_PATHS: &str = "No pack paths are available for WH3AssetHost.";
 
 /// The error `getWh3AssetHostPackPathsForMods` threw (`MissingVanillaPacks`, `MissingPackPaths`).
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostPackPathsError {
+    /// Preserved in the adapter snapshot for wire parity; the TypeScript handler throws using `message` only.
+    #[allow(dead_code)]
     pub code: String,
     pub message: String,
 }
 
 /// What the adapter reads for an operation when the call is made (see the module doc).
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostSnapshot {
     /// `appData.currentGame`.
@@ -89,9 +92,6 @@ pub struct AssetHostExportModelArgs {
     pub asset_path: JsValue,
     #[serde(default)]
     #[specta(type = Unknown, optional)]
-    pub enabled_mods: JsValue,
-    #[serde(default)]
-    #[specta(type = Unknown, optional)]
     pub animation_paths: JsValue,
     #[serde(default)]
     #[specta(type = Unknown, optional)]
@@ -111,9 +111,6 @@ pub struct AssetHostExportAnimationsArgs {
     pub asset_path: JsValue,
     #[serde(default)]
     #[specta(type = Unknown, optional)]
-    pub enabled_mods: JsValue,
-    #[serde(default)]
-    #[specta(type = Unknown, optional)]
     pub animation_selections: JsValue,
     #[serde(default)]
     #[specta(type = Unknown, optional)]
@@ -128,9 +125,6 @@ pub struct AssetHostExportBatchArgs {
     #[serde(default)]
     #[specta(type = Unknown, optional)]
     pub asset_path: JsValue,
-    #[serde(default)]
-    #[specta(type = Unknown, optional)]
-    pub enabled_mods: JsValue,
     #[serde(default)]
     #[specta(type = Unknown, optional)]
     pub animation_paths: JsValue,
@@ -150,9 +144,6 @@ pub struct AssetHostAnimationCatalogArgs {
     #[serde(default)]
     #[specta(type = Unknown, optional)]
     pub asset_path: JsValue,
-    #[serde(default)]
-    #[specta(type = Unknown, optional)]
-    pub enabled_mods: JsValue,
     pub snapshot: AssetHostSnapshot,
 }
 
@@ -373,6 +364,25 @@ impl Inner {
         assert_active(&self.state(), generation)
     }
 
+    /// TypeScript's final generation check and preview registration are one synchronous turn. Hold the state lock
+    /// across both so app_exit cannot clear the registry between the check and registration (lock order: state, previews).
+    fn register_preview_if_active(&self, generation: u32, id: &str, primary_file: &str) -> Result<(), String> {
+        let state = self.state();
+        assert_active(&state, generation)?;
+        self.register_preview(id, primary_file);
+        Ok(())
+    }
+
+    /// A batch is likewise checked and registered as one synchronous turn; app_exit cannot leave a partial registry.
+    fn register_previews_if_active(&self, generation: u32, previews: &[(String, String)]) -> Result<(), String> {
+        let state = self.state();
+        assert_active(&state, generation)?;
+        for (id, primary_file) in previews {
+            self.register_preview(id, primary_file);
+        }
+        Ok(())
+    }
+
     /// `prepareOutputRoot`: clears previews a previous run abandoned, once, before the first export. Only a success is
     /// remembered (bug fix 4).
     async fn prepare_output_root(&self, output_root: &str) -> Result<(), String> {
@@ -539,8 +549,7 @@ impl AssetHostManager {
                 Ok(bytes) => bytes,
                 Err(error) => return Ok(AssetHostExportResult::failed(error)),
             };
-            inner.assert_active_now(generation)?;
-            inner.register_preview(&preview_id, &primary);
+            inner.register_preview_if_active(generation, &preview_id, &primary)?;
             registered = true;
             let register_ms = ms(register_started.elapsed());
 
@@ -625,7 +634,7 @@ impl AssetHostManager {
                 return Ok(AssetHostExportResult { success: false, error: Some(error), warnings: Some(warnings), ..Default::default() });
             }
             let primary = primary.expect("checked above");
-            inner.register_preview(&preview_id, &primary);
+            inner.register_preview_if_active(generation, &preview_id, &primary)?;
             registered = true;
             Ok(AssetHostExportResult {
                 success: true,
@@ -735,19 +744,30 @@ impl AssetHostManager {
                 return Ok(AssetHostBatchResult { success: false, error: Some(error), warnings: Some(warnings), ..Default::default() });
             }
 
-            let mut glb_bytes = 0.0;
+            // TS uses Promise.all here. Keep the 100-item cap while statting in parallel and retain the first completed
+            // filesystem error, as Promise.all does.
+            let mut stats = JoinSet::new();
             for export in exports {
-                // Rust-only (decision 8): a missing file is an error result, the host stays.
-                match file_size(primary_file(export).expect("checked above")).await {
-                    Ok(bytes) => glb_bytes += bytes,
-                    Err(error) => return Ok(AssetHostBatchResult::failed(error)),
+                let path = primary_file(export).expect("checked above");
+                stats.spawn(async move { file_size(path).await });
+            }
+            let mut glb_bytes = 0.0;
+            while let Some(stat) = stats.join_next().await {
+                match stat {
+                    Ok(Ok(bytes)) => glb_bytes += bytes,
+                    Ok(Err(error)) => return Ok(AssetHostBatchResult::failed(error)),
+                    Err(error) => return Err(error.to_string()),
                 }
             }
-            inner.assert_active_now(generation)?;
 
             let mut result_items = Vec::new();
+            let registrations: Vec<(String, String)> = to_create
+                .iter()
+                .zip(exports)
+                .map(|((preview_id, _, _), export)| (preview_id.clone(), primary_file(export).expect("checked above")))
+                .collect();
+            inner.register_previews_if_active(generation, &registrations)?;
             for ((preview_id, _, _), export) in to_create.iter().zip(exports) {
-                inner.register_preview(preview_id, &primary_file(export).expect("checked above"));
                 registered_ids.push(preview_id.clone());
                 result_items.push(AssetHostBatchItem {
                     preview_id: preview_id.clone(),
@@ -826,7 +846,10 @@ impl AssetHostManager {
     /// record existed.
     pub(crate) async fn release_preview(&self, ordinal: u32, preview_id: &JsValue) -> AssetHostManagerResult {
         let ticket = self.inner.gate.enter(ordinal).await;
-        let directory = if preview_id.truthy() { self.inner.revoke_preview(&preview_id.to_js_string()) } else { None };
+        let directory = match preview_id.as_str() {
+            Some(id) if preview_id.truthy() => self.inner.revoke_preview(id),
+            _ => None,
+        };
         drop(ticket);
         if let Some(directory) = directory {
             let target = PathBuf::from(&directory);

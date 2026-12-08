@@ -36,7 +36,7 @@ For a checkout on a Windows drive, build from PowerShell or Windows Terminal wit
 
 ## Electron external-buffer rule
 
-Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `Vec<u8>`/`Buffer::from(vec)` expecting zero-copy; use `BufferSlice::copy_from(env, bytes)` (`napi_create_buffer_copy`, V8-allocated). `echoBuffer` does this.
+Electron's V8 memory cage forbids `napi_create_external_buffer`. Never return `Vec<u8>`/`Buffer::from(vec)` expecting zero-copy; use `BufferSlice::copy_from(env, bytes)` (`napi_create_buffer_copy`, V8-allocated). `echoBuffer` does this. The backend's single generic `commandWithBuffers(name, argsJson, buffers, requestId?)` entry accepts `Uint8Array` attachments (including Node Buffers) and copies each to owned Rust memory synchronously before spawning the command. In the resolver callback, each returned byte vector is copied with `BufferSlice::copy_from` before it is put in `{ json, buffers }`; this keeps large preview reads inside V8-owned memory. Commands that use attachments must be invoked through this entry; a plain `command` call rejects with `INVALID_ARGS`, and calling a plain command through `commandWithBuffers` does too.
 
 ## Adding a function
 

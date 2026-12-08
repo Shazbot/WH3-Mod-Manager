@@ -242,6 +242,38 @@ impl Backend {
     }
 }
 
+#[cfg(test)]
+mod buffer_command_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn preview_read_returns_a_32_mib_attachment_and_enforces_transport_kind() {
+        const SIZE: usize = 32 * 1024 * 1024;
+        let backend = Backend::new("test", Arc::new(crate::events::NullSink));
+        let directory = std::env::temp_dir().join(format!("whmm-buffer-command-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let file = directory.join("large.glb");
+        std::fs::write(&file, vec![0x5a; SIZE]).unwrap();
+        backend.shared.asset_host_manager.inner.register_preview("buffer-test", file.to_string_lossy().as_ref());
+
+        let args = r#"{"previewId":"buffer-test","segments":["large.glb"]}"#;
+        let (json, buffers) = backend.call_with_buffers("asset_host_preview_read", args, Vec::new(), None).await.unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&json).unwrap()["status"], 200);
+        assert_eq!(buffers.len(), 1);
+        assert_eq!(buffers[0].len(), SIZE);
+        assert!(buffers[0].iter().all(|byte| *byte == 0x5a));
+
+        let plain_error = backend.call("asset_host_preview_read", args, None).await.unwrap_err();
+        assert!(plain_error.message.contains("takes buffers"));
+        let buffer_error = backend
+            .call_with_buffers("asset_host_manager_stop", r#"{"ordinal":1}"#, Vec::new(), None)
+            .await
+            .unwrap_err();
+        assert!(buffer_error.message.contains("does not take buffers"));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+}
+
 /// Passed to every command.
 #[derive(Clone)]
 pub struct CommandContext {

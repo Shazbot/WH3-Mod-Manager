@@ -269,7 +269,27 @@ impl AssetHostManager {
 }
 
 fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
-    std::fs::read(path)
+    #[cfg(windows)]
+    {
+        // Keep filesystem access literal after the win32 lexical containment check above. The ordinary Win32 path
+        // namespace aliases names such as `con` and `nul.glb` to console devices (and may normalize trailing dots or
+        // spaces); a verbatim filesystem path makes those fixture paths resolve as missing files instead of devices.
+        let text = path.to_string_lossy();
+        let filesystem_path = if text.starts_with(r"\\?\") {
+            path.to_path_buf()
+        } else if let Some(unc) = text.strip_prefix(r"\\") {
+            PathBuf::from(format!(r"\\?\UNC\{unc}"))
+        } else if text.as_bytes().get(1) == Some(&b':') {
+            PathBuf::from(format!(r"\\?\{text}"))
+        } else {
+            path.to_path_buf()
+        };
+        std::fs::read(filesystem_path)
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::read(path)
+    }
 }
 
 /// The line `reportVisualsModelPreviewTiming` logs, field by field as in TypeScript: `finiteNumber` + `toFixed(1)`

@@ -290,6 +290,29 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+export type AssetHostAnimationCatalogArgs = {
+	ordinal: number,
+	assetPath?: unknown,
+	snapshot: AssetHostSnapshot,
+};
+
+export type AssetHostBatchItem = {
+	previewId: string,
+	url: string,
+	warnings: string[],
+};
+
+export type AssetHostBatchResult = {
+	success: boolean,
+	error?: string | null,
+	items?: AssetHostBatchItem[] | null,
+	warnings?: string[] | null,
+	timings?: AssetHostExportTimings | null,
+};
+
+/**  The host's catalog object unchanged (`{success:false, error}` for a failed operation). */
+export type AssetHostCatalogResult = unknown;
+
 /**
  *  A pending decision was settled by anything but a successful respond (the 110 s timeout, reset, stop, app exit, a
  *  stale start or the end of its session): the renderer closes the modal for this id without answering.
@@ -342,6 +365,59 @@ export type AssetHostExit = {
 	stderrTail: string,
 };
 
+export type AssetHostExportAnimationsArgs = {
+	ordinal: number,
+	assetPath?: unknown,
+	animationSelections?: unknown,
+	variantSelections?: unknown,
+	snapshot: AssetHostSnapshot,
+};
+
+export type AssetHostExportBatchArgs = {
+	ordinal: number,
+	assetPath?: unknown,
+	animationPaths?: unknown,
+	items?: unknown,
+	ddsTextures?: unknown,
+	snapshot: AssetHostSnapshot,
+};
+
+export type AssetHostExportModelArgs = {
+	/**  Call-order number, see `gate.rs`. */
+	ordinal: number,
+	/**  The renderer's values, encoded as described in `js.rs` (they are `JsValue`s; `unknown` in the bindings). */
+	assetPath?: unknown,
+	animationPaths?: unknown,
+	variantSelections?: unknown,
+	ddsTextures?: unknown,
+	snapshot: AssetHostSnapshot,
+};
+
+/**  The result of the model and animation exports. */
+export type AssetHostExportResult = {
+	success: boolean,
+	error?: string | null,
+	previewId?: string | null,
+	url?: string | null,
+	warnings?: string[] | null,
+	timings?: AssetHostExportTimings | null,
+};
+
+/**
+ *  The `timings` of the export results. Which keys are present depends on the operation and the outcome, as in
+ *  TypeScript: a failed model export has the first five, a successful one adds `glbBytes` and `ddsTextures`, a batch
+ *  has the first five plus `glbBytes`, animations have `queueWaitMs`, `hostExportMs` and `totalMs`.
+ */
+export type AssetHostExportTimings = {
+	queueWaitMs: number | null,
+	prepareHostMs?: number | null,
+	hostExportMs: number | null,
+	registerMs?: number | null,
+	totalMs: number | null,
+	glbBytes?: number | null,
+	ddsTextures?: boolean | null,
+};
+
 /**  One stdout line that starts with `{` (after trimming), without its line ending; TypeScript parses it. */
 export type AssetHostLine = {
 	requestId: string,
@@ -367,12 +443,50 @@ export type AssetHostOrdinalArgs = {
 	ordinal: number,
 };
 
+/**  The error `getWh3AssetHostPackPathsForMods` threw (`MissingVanillaPacks`, `MissingPackPaths`). */
+export type AssetHostPackPathsError = {
+	/**  Preserved in the adapter snapshot for wire parity; the TypeScript handler throws using `message` only. */
+	code: string,
+	message: string,
+};
+
 /**
  *  The host process id when a host process started, `null` when that host is gone. The adapter's synchronous exit hook
  *  kills the last announced pid (`process.once("exit")` cannot await the async `asset_host_manager_app_exit`).
  */
 export type AssetHostPid = {
 	pid: number | null,
+};
+
+export type AssetHostPreviewReadArgs = {
+	previewId: string,
+	/**  The URL path segments after the preview id, already decoded by the adapter (`decodeURIComponent`). */
+	segments: string[],
+};
+
+export type AssetHostPreviewReadResult = {
+	/**  `200` (the file bytes are attachment 0) or `404` (no attachment). */
+	status: number,
+	mimeType?: string | null,
+	cacheControl?: string | null,
+};
+
+export type AssetHostPreviewReleaseArgs = {
+	ordinal: number,
+	/**  The renderer's value (a falsy one does nothing); encoded as described in `js.rs`. */
+	previewId?: unknown,
+};
+
+export type AssetHostPreviewTimingReportArgs = {
+	ordinal: number,
+	/**  The renderer's report, encoded as described in `js.rs`. */
+	report?: unknown,
+};
+
+export type AssetHostPreviewTimingReportResult = {
+	success: boolean,
+	/**  The line the adapter prints with `console.log`. */
+	logLine?: string | null,
 };
 
 /**  `wh3AssetHostReset`: the host was disposed (or a start failed); the renderer drops its host state. */
@@ -431,6 +545,19 @@ export type AssetHostServeStartArgs = {
 	parentPid: number,
 	connectTimeoutMs: number,
 	connectRetryDelayMs: number,
+};
+
+/**  What the adapter reads for an operation when the call is made (see the module doc). */
+export type AssetHostSnapshot = {
+	/**  `appData.currentGame`. */
+	game: string,
+	/**  The already sorted and built pack list (`buildWh3AssetHostPackPaths`). */
+	packPaths?: string[] | null,
+	packPathsError?: AssetHostPackPathsError | null,
+	/**  `getVanillaPackFilesCachePath()`. */
+	vanillaPackFilesCachePath?: string | null,
+	/**  `<userData>/model-previews`. */
+	outputRoot: string,
 };
 
 /**  The host started; `pid` is absent only if the platform cannot report it. */
@@ -4573,15 +4700,35 @@ export type WriteTextArgs = {
 
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
+/** What a buffer command resolves with: the result and the buffers it returned (V8-allocated copies). */
+export interface BufferCommandResult<T> {
+  result: T;
+  buffers: Uint8Array[];
+}
+/** The napi `commandWithBuffers`: `buffers` are what the args refer to as `{ "$buffer": i }`. */
+export type BufferCommandTransport = (
+  name: string,
+  argsJson: string,
+  buffers: Uint8Array[],
+  requestId?: string,
+) => Promise<{ json: string; buffers: Uint8Array[] }>;
+
 export const COMMAND_NAMES = [
   "ancillaries_build",
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "asset_host_animation_catalog",
   "asset_host_decision_respond",
+  "asset_host_export_animations",
+  "asset_host_export_batch",
+  "asset_host_export_model",
   "asset_host_manager_app_exit",
   "asset_host_manager_start",
   "asset_host_manager_stop",
+  "asset_host_preview_read",
+  "asset_host_preview_release",
+  "asset_host_preview_timing_report",
   "asset_host_run",
   "asset_host_serve_decide",
   "asset_host_serve_request",
@@ -4744,15 +4891,26 @@ export const COMMAND_NAMES = [
   "workshop_staging_write_text",
 ] as const;
 
+/** The commands that take and return buffers: call them through `commandWithBuffers` only. */
+export const BUFFER_COMMAND_NAMES = [
+  "asset_host_preview_read",
+] as const;
+
 export interface Commands {
   ancillariesBuild(args: AncillariesBuildArgs, requestId?: string): Promise<AncillariesBuildResult>;
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostExportAnimations(args: AssetHostExportAnimationsArgs, requestId?: string): Promise<AssetHostExportResult>;
+  assetHostExportBatch(args: AssetHostExportBatchArgs, requestId?: string): Promise<AssetHostBatchResult>;
+  assetHostExportModel(args: AssetHostExportModelArgs, requestId?: string): Promise<AssetHostExportResult>;
   assetHostManagerAppExit(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostManagerStart(args: AssetHostManagerStartArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostManagerStop(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostPreviewRelease(args: AssetHostPreviewReleaseArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostPreviewTimingReport(args: AssetHostPreviewTimingReportArgs, requestId?: string): Promise<AssetHostPreviewTimingReportResult>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
   assetHostServeDecide(args: AssetHostServeDecideArgs, requestId?: string): Promise<AssetHostServeDecideResult>;
   assetHostServeRequest(args: AssetHostServeRequestArgs, requestId?: string): Promise<AssetHostServeRequestResult>;
@@ -4924,14 +5082,26 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  assetHostAnimationCatalog: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_animation_catalog", JSON.stringify(args), requestId)) as AssetHostCatalogResult,
   assetHostDecisionRespond: async (args, requestId) =>
     JSON.parse(await transport("asset_host_decision_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostExportAnimations: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_export_animations", JSON.stringify(args), requestId)) as AssetHostExportResult,
+  assetHostExportBatch: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_export_batch", JSON.stringify(args), requestId)) as AssetHostBatchResult,
+  assetHostExportModel: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_export_model", JSON.stringify(args), requestId)) as AssetHostExportResult,
   assetHostManagerAppExit: async (args, requestId) =>
     JSON.parse(await transport("asset_host_manager_app_exit", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostManagerStart: async (args, requestId) =>
     JSON.parse(await transport("asset_host_manager_start", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   assetHostManagerStop: async (args, requestId) =>
     JSON.parse(await transport("asset_host_manager_stop", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostPreviewRelease: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_preview_release", JSON.stringify(args), requestId)) as AssetHostManagerResult,
+  assetHostPreviewTimingReport: async (args, requestId) =>
+    JSON.parse(await transport("asset_host_preview_timing_report", JSON.stringify(args), requestId)) as AssetHostPreviewTimingReportResult,
   assetHostRun: async (args, requestId) =>
     JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
   assetHostServeDecide: async (args, requestId) =>
@@ -5252,6 +5422,17 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_remove_entry", JSON.stringify(args), requestId)) as null,
   workshopStagingWriteText: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_write_text", JSON.stringify(args), requestId)) as null,
+});
+
+export interface BufferCommands {
+  assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
+}
+
+export const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({
+  assetHostPreviewRead: async (args, buffers, requestId) => {
+    const reply = await transport("asset_host_preview_read", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as AssetHostPreviewReadResult, buffers: reply.buffers };
+  },
 });
 
 export const EVENT_NAMES = [

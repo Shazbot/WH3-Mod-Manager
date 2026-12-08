@@ -5155,6 +5155,39 @@
           "dispose:0",
           "send:wh3AssetHostReset"
         ]
+      },
+      "expectRust": {
+        "results": [
+          {
+            "success": true
+          },
+          {
+            "success": false,
+            "error": {
+              "$any": "string"
+            }
+          }
+        ],
+        "sends": [],
+        "clients": [
+          {
+            "disposeCount": 0,
+            "connected": true,
+            "calls": 4
+          }
+        ],
+        "files": [
+          {
+            "path": "model-previews/"
+          }
+        ],
+        "events": [
+          "host:0:start",
+          "host:0:hello",
+          "ensure",
+          "host:0:initialize",
+          "host:0:exportModels"
+        ]
       }
     },
     {

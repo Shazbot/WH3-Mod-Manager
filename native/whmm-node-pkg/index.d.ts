@@ -292,6 +292,12 @@ export class NativeBackend {
     onLog: (level: string, target: string, message: string) => void,
   );
   command(name: string, argsJson: string, requestId?: string | null): Promise<string>;
+  commandWithBuffers(
+    name: string,
+    argsJson: string,
+    buffers: Uint8Array[],
+    requestId?: string | null,
+  ): Promise<{ json: string; buffers: Uint8Array[] }>;
   cancel(requestId: string): void;
   commandNames(): string[];
 }

@@ -29,6 +29,12 @@ export interface NativeCancelToken {
 /** The Rust backend (F1). Mirrors `NativeBackend` in whmm-node; `command` rejects with the JSON of `CommandError`. */
 export interface NativeBackendHandle {
   command(name: string, argsJson: string, requestId?: string | null): Promise<string>;
+  commandWithBuffers(
+    name: string,
+    argsJson: string,
+    buffers: Uint8Array[],
+    requestId?: string | null,
+  ): Promise<{ json: string; buffers: Uint8Array[] }>;
   cancel(requestId: string): void;
   commandNames(): string[];
   /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */

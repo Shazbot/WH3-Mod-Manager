@@ -16,7 +16,17 @@ import { handleBackendCommand, registerBackendIpc } from "../../src/backend/main
 import { resetNativeBindingForTests } from "../../src/native/loader";
 
 const env = process.env;
+const assetHostVisualsCommands = [
+  "asset_host_export_model",
+  "asset_host_export_animations",
+  "asset_host_export_batch",
+  "asset_host_animation_catalog",
+  "asset_host_preview_release",
+  "asset_host_preview_timing_report",
+  "asset_host_preview_read",
+];
 const names = new Set([
+  ...assetHostVisualsCommands,
   "native_status",
   "launch_write_structured_mod_list",
   "launch_stage_modding_packs",
@@ -130,6 +140,13 @@ describe("backendCommand validation", () => {
   it("keeps the Steam sidecar commands main-only", async () => {
     for (const name of ["steam_worker_run", "steam_download_wait_start", "steam_download_wait_add", "asset_host_run"]) {
       expect(await code(handleBackendCommand(target, names, name, "{}", "steam-1"))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps the WH3AssetHost Visuals commands main-only", async () => {
+    for (const name of assetHostVisualsCommands) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();
   });
