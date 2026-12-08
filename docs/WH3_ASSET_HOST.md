@@ -6,7 +6,7 @@ This document describes the contract between WHMM and the host. It covers both s
 
 | Side                       | Where                                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WHMM client, pipe mode     | `src/wh3AssetHostClient.ts` (the Node client, the `createWh3AssetHostClient` factory and the lazy wrapper), `src/wh3AssetHostClientNative.ts` (adapter over the backend), `src/wh3AssetHostClientCore.ts` (shared types and request fields), `native/crates/whmm-backend/src/asset_host_serve*.rs` and `asset_host_frame.rs` (session, process and framing in Rust), `src/wh3AssetHostProtocol.ts` (framing of the Node client), `src/wh3AssetHostIpc.ts` (lifecycle and Electron IPC), `src/wh3AssetHostPacks.ts`, `src/wh3AssetHostVanillaCache.ts`                                |
+| WHMM client, pipe mode | `src/wh3AssetHostIpcNative.ts` (Electron adapter), `native/crates/whmm-backend/src/asset_host_manager/` (native lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (Rust transport), `src/wh3AssetHostIpc.ts` and `src/wh3AssetHostClient.ts` (Node fallback) |
 | WHMM client, one-shot mode | `src/workshopModOptimizer/hostRunner.ts` (process runner, stdout parser), `optimizer.ts` (optimize), `visualCheck.ts` (check)                                                                                                      |
 | Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
 | Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
@@ -28,7 +28,7 @@ Every mode writes a log under `%LOCALAPPDATA%\WH3AssetHost\Logs\WH3AssetHost-<da
 
 ## Finding and updating the executable
 
-`resolveWh3AssetHostExecutablePath()` in `src/wh3AssetHostIpc.ts` finds the exe:
+`resolveWh3AssetHostExecutablePath()` in `src/wh3AssetHostSetup.ts` finds the exe:
 
 - **Packaged builds** use only `<resources>/WH3AssetHost/WH3AssetHost.exe`. Electron Forge copies `tools/WH3AssetHost` there through `extraResource` in `package.json`.
 - **Development** uses the first of these that exists:
@@ -47,7 +47,7 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 - WHMM spawns `serve --pipe wh3mm-asset-host-<pid>-<uuid> --parent-pid <WHMM pid>`. stdin and stdout are ignored. WHMM keeps the last 32 KiB of stderr and adds it to "process exited" errors.
 - The host creates `\\.\pipe\<name>` as a byte-mode server that accepts **one client** (`maxNumberOfServerInstances: 1`). It points its own stdout at null so nothing can corrupt a caller's capture.
 - WHMM retries the connection every 50 ms for up to 5 s (`connectTimeoutMs`, `connectRetryDelayMs`). If the host process errors or exits during that time, the start fails immediately.
-- **Which client runs.** `createWh3AssetHostClient` returns the native adapter when the addon is loaded and `WHMM_ASSET_HOST_RUNNER` is not `node`; otherwise (addon off, the `node` switch, or a test injecting `spawnProcess`/`connectPipe`) it returns the Node client. A native error never falls back to Node. The backend spawns the host, connects the pipe with the same 50 ms / 5 s retry, frames and correlates requests, and tails stderr. On Linux the native start fails fast with `UNSUPPORTED_PLATFORM` (the host is Windows-only). After a pipe EOF or error the session waits 800 ms before failing so that a child exit, with its stderr tail, wins as `ProcessExited`. `dispose()` is synchronous: not connected, pending requests rejected with `Disposed`, the host pid killed, then the backend session cancelled. `shutdown()` waits at most 5 s for the host to exit after its reply, then kills and cancels. See [NATIVE.md](NATIVE.md#s15-wh3assethost-serve-mode).
+- **Which path runs.** With the addon available, the main-process adapter uses the Rust manager. `WHMM_NATIVE=off` and `WHMM_ASSET_HOST_RUNNER=node` select the Node IPC and serve client. The Rust session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux native start returns the S15 unsupported-platform message. See [NATIVE.md](NATIVE.md#s16-wh3assethost-ipc-and-unit-painter).
 - The host exits when the client disconnects, after `shutdown`, or when the `--parent-pid` process exits.
 
 ### Framing
@@ -87,18 +87,18 @@ Response:
 
 The host runs **one serial read → dispatch → write loop**, and dispatch is synchronous. So `initialize`, exports and `shutdown` never overlap; a second request waits until the first one's response is written.
 
-WHMM adds its own ordering on top. Every pack-dependent call (`exportVisualsModel`, `exportVisualsModelBatch`, `exportVisualsModelAnimations`, `getVisualsModelAnimationCatalog`, `exportUnitPainterTextures`) goes through one promise queue (`exportVisualsModel()` in `wh3AssetHostIpc.ts`). This keeps `initialize(A)` + `export(A)` atomic: a mod-list change cannot slip `initialize(B)` in between. Keep new pack-dependent calls on that queue. The missing-skeleton exchange below relies on it too.
+WHMM serializes pack-dependent calls in one FIFO queue. The Rust manager admits calls in main-process ordinal order. The Node path keeps its promise queue. Both keep `initialize(A)` and `export(A)` together so a mod-list change cannot slip `initialize(B)` in between. The missing-skeleton exchange below relies on the same queue.
 
 ### Session lifecycle
 
 1. **`start()`**: spawn the host and connect.
 2. **`hello`**: WHMM requires `protocolVersion === 1` and a capability list that contains every entry in `REQUIRED_CAPABILITIES` (`wh3AssetHostClient.ts`). Otherwise it fails with `ProtocolVersionMismatch`, `MalformedHello`, or `MissingCapabilities`.
 3. **Warm the vanilla index.** `ensureWh3AssetHostVanillaCache()` builds any missing or stale vanilla pack indexes into `vanillaPackFilesCache` and flushes once, so the host never reads a half-written cache. The host is already running during this step.
-4. **`initialize`**: sent lazily before the first operation, then again whenever the pack list, the output root, or the cache path changes. `Wh3AssetHostPackInitializer` keys these on case-insensitive Windows paths.
+4. **`initialize`**: sent lazily before the first operation, then again whenever the pack list, the output root, or the cache path changes. Both paths key these on case-insensitive Windows paths.
 5. **Operations**: `getAnimationCatalog`, `exportModel`, `exportModelBatch`, `exportAnimations`, `exportPaintedVariant`.
-6. **`shutdown`** or dispose. The renderer calls IPC `startWh3AssetHost` and `stopWh3AssetHost` when the Visuals tab becomes active or inactive. App exit (`before-quit` and `exit`) disposes the host.
+6. **`shutdown`** or dispose. The renderer calls IPC `startWh3AssetHost` and `stopWh3AssetHost` when the Visuals tab becomes active or inactive. Main sends async disposal on `before-quit` and keeps the last native host PID for synchronous process-exit fallback.
 
-Each start/stop bumps a lifecycle generation. A request from an older generation never tears down a newer host. If a transport or process failure happens during an operation, WHMM disposes that host and sends `wh3AssetHostReset` to the renderer. The next operation starts a fresh host.
+Activating an inactive viewer and stopping it advance the lifecycle generation. A request from an older generation never tears down a newer host. If a transport or process failure happens during an operation, WHMM disposes that host and sends `wh3AssetHostReset` to the renderer. The next operation starts a fresh host.
 
 ### Commands
 

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fs from "node:fs";
+import * as nodePath from "node:path";
 
 const mocks = vi.hoisted(() => {
   const commandResults: Record<string, unknown> = {};
@@ -297,5 +299,61 @@ describe("native WH3AssetHost IPC adapter", () => {
       code: "DialogError",
       message: "dialog unavailable",
     });
+  });
+
+  it("routes every shared-fixture IPC operation through its registered native transport", async () => {
+    const table = JSON.parse(fs.readFileSync(nodePath.resolve(process.cwd(), "test/fixtures/wh3AssetHostIpcScenarios.json"), "utf8"));
+    const calls = new Map<string, any>();
+    for (const row of table.rows) {
+      for (const step of row.steps) {
+        if (step.call && !calls.has(step.call)) calls.set(step.call, step);
+      }
+    }
+    const decisionStep = table.rows.flatMap((row: any) => row.steps)
+      .find((step: any) => step.call === "respondWh3AssetHostDecision"
+        && typeof step.args?.[0] === "string" && step.args[0]
+        && (step.args[1] === "continueWithoutSkeleton" || step.args[1] === "cancelExport"));
+    expect(decisionStep).toBeDefined();
+    calls.set("respondWh3AssetHostDecision", decisionStep);
+
+    const decode = (value: any): any => {
+      if (Array.isArray(value)) return value.map(decode);
+      if (!value || typeof value !== "object") {
+        return typeof value === "string" ? value.replaceAll("<tmp>", "/tmp/native-fixture") : value;
+      }
+      if (Object.keys(value).length === 2 && Number.isInteger(value.seed) && Number.isInteger(value.size)) {
+        return Uint8Array.from({ length: value.size }, (_, index) => (index * 31 + value.seed) & 255);
+      }
+      if (value.$undefined === true) return undefined;
+      if (typeof value.$number === "string") return value.$number === "-0" ? -0 : Number(value.$number);
+      if (value.$repeat) return Array.from({ length: value.$repeat.count }, () => decode(value.$repeat.value));
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
+    };
+    const invokeFixture = async (name: string) => {
+      const step = calls.get(name);
+      expect(step, `shared fixture includes ${name}`).toBeDefined();
+      return mocks.handlers.get(name)!({}, ...decode(step.args ?? []));
+    };
+
+    registerNativeWh3AssetHostIpc();
+    await expect(invokeFixture("startWh3AssetHost")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("exportVisualsModel")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("exportVisualsModelAnimations")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("exportVisualsModelBatch")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("getVisualsModelAnimationCatalog")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("exportUnitPainterTextures")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("openUnitPainterProject")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("reportVisualsModelPreviewTiming")).resolves.toEqual({ success: true });
+    await expect(invokeFixture("releaseVisualsModelPreview")).resolves.toEqual({ success: true });
+    await expect(invokeFixture("respondWh3AssetHostDecision")).resolves.toMatchObject({ success: true });
+    await expect(invokeFixture("stopWh3AssetHost")).resolves.toEqual({ success: true });
+
+    for (const method of [
+      "assetHostManagerStart", "assetHostExportModel", "assetHostExportAnimations", "assetHostExportBatch",
+      "assetHostAnimationCatalog", "assetHostPreviewTimingReport", "assetHostPreviewRelease", "assetHostDecisionRespond",
+      "assetHostManagerStop",
+    ]) expect(mocks.commands[method]).toHaveBeenCalled();
+    expect(mocks.bufferCalls.map((call) => call.name)).toEqual(["asset_host_painter_export", "asset_host_painter_open"]);
+    expect(mocks.bufferCalls[0].args.variantSelectionOrder).toEqual([]);
   });
 });
