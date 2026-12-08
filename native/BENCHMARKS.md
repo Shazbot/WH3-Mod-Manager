@@ -679,3 +679,25 @@ Same host and inputs. Per client: start, hello, 200 sequential `hello()` round t
 | initialize | 287.4 (239.9 / 441.6) | 281.5 (239.4 / 438.0) | +5.9 |
 
 The napi/pipe round trip costs about 0.03 ms more than the Node pipe, far below the 2 ms threshold, so no further breakdown was needed. Initialize is +6 ms at the median with identical p10, which is inside its spread; the earlier +13 and +47 ms were noise. The host's own initialize time dominates.
+
+## S16: WH3AssetHost IPC manager
+
+Windows, real `tools/WH3AssetHost/WH3AssetHost.exe` (host build 9e57c82a), release addon `19ea47c9e842`. A temporary Vitest harness drove the real `wh3AssetHostIpc` handlers and the `asset://model-preview` protocol with Electron mocked, with the addon on (Rust manager) and with `WHMM_ASSET_HOST_RUNNER=node` (Node client), 6 fresh runs per mode (a new module load and host each), alternating native and node. Inputs as `s16/bench-ts-9783f536.md`: 271 vanilla packs from the game `data` folder, `emp_ch_karl.variantmeshdefinition`, a 4-item batch, the 1-texture 4096x2048 painter export and 20 animation clips; the harness is kept in the migration notes (`s16/live/`). Medians in ms, `native / node`; the S16-A baseline is Node at 9783f536 (5 runs, earlier session).
+
+| Step                         | S16-A baseline | S16 native / node |
+| ---------------------------- | -------------- | ----------------- |
+| start                        | 338.9          | 400.8 / 349.4     |
+| first export (with prepare)  | 1654.8         | 10698.5 / 12277.9 |
+| warm export                  | 222.8          | 383.4 / 265.5     |
+| animation catalog            | 2082.4         | 2871.2 / 2698.2   |
+| animations export            | n/a            | 839.2 / 750.0     |
+| batch of 4                   | 1512.6         | 1950.8 / 3135.3   |
+| preview reads, 11 files      | 321.6          | 485.6 / 596.2     |
+| preview read, GLB only       | 5.1            | 3.3 / 3.5         |
+| release                      | 24.5           | 18.2 / 21.9       |
+| painter export               | 2005.0         | 1747.6 / 1761.1   |
+| painter open                 | 5.7            | 4.9 / 12.9        |
+| stop call (sync part)        | 1.1            | 1.4 / 1.7         |
+| stop until child exit        | 1.3            | 2.8 / 2.9         |
+
+The machine was far noisier than during S16-A. The host-side time dominates the long steps and varies by seconds between runs of the same mode (first-export `prepareHostMs` 1.8 to 15.9 s against 0.4 s in S16-A, batch `hostExportMs` 1.2 to 28 s, falling to 3 to 8 s in the last two runs once the pack files were in the file cache), so differences below about 300 ms on those steps are noise. Outputs were identical across modes (see `s16/live-results.md`). The Rust manager is not slower than Node on the preview, release, painter and stop steps. Native was slower in the median for start (+51 ms), warm export (+118), catalog (+173) and animations export (+89; native 757 to 1087, node 667 to 967 across the 6 runs). The ranges overlap on start, warm export and catalog; animations was the only step where native was above node in most runs.

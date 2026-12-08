@@ -254,8 +254,8 @@ See `docs/FLOWS.md`.
 ### Unit viewer, visuals, WH3AssetHost
 
 - **I** `getVisualsUnitsData` (answers with the JSON text of `{success, sessionId, units}` since S3a; the preload wrapper parses it, failures stay `{success:false, error}` objects), `getVisualsUnitParts` and `getUnitViewerCatalog` (since S3c both answer the JSON text of `{success, ...}`, `getUnitViewerCatalog` with `sessionId` after `success`; the preload wrapper parses it and `window.api` keeps its shapes; failures stay `{success:false, error}` objects), `getUnitViewerDetails` (an object `{success, unit, icons}`: the unit comes from `unit_viewer_details`, the icon URLs from the session asset cache), `getUnitViewerAnimationBinClips`, `getUnitViewerSkeletonAnim`, `getUnitViewerVariantMeshCatalog`, `getVisualsVariantMeshCatalog`, `prewarmUnitViewerAssets`, `readVariantMeshDefinition`, `searchVisualsFiles`, `openInAssetEditor`, `extractVisualsFilesToDirectory`, `startWh3AssetHost`‡, `stopWh3AssetHost`‡, `respondWh3AssetHostDecision`‡
-- The eight direct calls listed under "Calls that skip the preload" (all ‡)
-- **E** `wh3AssetHostDecisionRequest`, `wh3AssetHostReset`
+- The nine direct calls listed under "Calls that skip the preload" (all ‡)
+- **E** `wh3AssetHostDecisionRequest`, `wh3AssetHostDecisionCancelled`, `wh3AssetHostReset`
 
 ### Game log
 

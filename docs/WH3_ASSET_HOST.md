@@ -396,7 +396,7 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 2. Decide which version signal changes (see above).
 3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`.
 4. Run the targeted WHMM tests:
-   - pipe mode: `test/wh3AssetHostProtocol.node.test.ts`, `test/wh3AssetHostClient.node.test.ts`, `test/wh3AssetHostClientNative.node.test.ts`, `test/wh3AssetHostIpc.node.test.ts`, `test/wh3AssetHostPacks.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
+   - pipe mode: `test/wh3AssetHostProtocol.node.test.ts`, `test/wh3AssetHostClient.node.test.ts`, `test/wh3AssetHostNativeAdapter.node.test.ts`, `test/wh3AssetHostNativeIpc.node.test.ts`, `test/wh3AssetHostIpc.node.test.ts`, `test/wh3AssetHostPacks.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
    - one-shot mode: `test/workshopModOptimizer.node.test.ts`, with fixture `test/fixtures/optimizerHostStdout.jsonl`
 
    Both clients take injectable `spawnProcess`/`connectPipe` (pipe) or `spawnProcess`/`runHost` (one-shot), so these tests do not need the real exe.

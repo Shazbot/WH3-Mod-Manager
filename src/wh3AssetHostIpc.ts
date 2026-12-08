@@ -35,7 +35,6 @@ import { buildRowFromValues } from "./utility/dbRowCells";
 import { getNativeBinding } from "./native/loader";
 import { registerLazyMainIpcDelegates } from "./lazyMainIpc";
 import { normalizeVisualsModelAssetPath, resolveWh3AssetHostExecutablePath, sanitizeEnabledMods } from "./wh3AssetHostSetup";
-export { resolveWh3AssetHostExecutablePath } from "./wh3AssetHostSetup";
 import type { NewPackedFile } from "./packFileTypes";
 import {
   buildUnitPainterPackFiles,
@@ -59,6 +58,8 @@ import {
   type UnitPainterProjectMaskInput,
   type UnitPainterProjectStateInput,
 } from "./visuals/unitPainterPack";
+
+export { resolveWh3AssetHostExecutablePath } from "./wh3AssetHostSetup";
 
 const MODEL_PREVIEW_OUTPUT_DIR = "model-previews";
 const DECISION_RESPONSE_TIMEOUT_MS = 110_000;
