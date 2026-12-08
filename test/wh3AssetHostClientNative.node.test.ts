@@ -59,6 +59,8 @@ class FakeServeBackend {
   /** The order in which dispose reached the backend: "kill:<pid>" and "cancel:<id>". */
   readonly effects: string[] = [];
   readonly pid = 4242;
+  /** False models a host that never exits after its shutdown reply. */
+  endOnShutdown = true;
 
   private readonly listeners = new Set<(name: string, payloadJson: string) => void>();
   private sessionId: string | null = null;
@@ -228,7 +230,7 @@ class FakeServeBackend {
       return;
     }
     pending.resolve({ responseJson: JSON.stringify(message) });
-    if (pending.command === "shutdown") {
+    if (pending.command === "shutdown" && this.endOnShutdown) {
       // Rust: the other pending requests fail with `Shutdown`, the writer closes and the host exits by itself.
       this.end(null, { code: "Shutdown", message: "WH3AssetHost client shut down." });
     }
@@ -402,6 +404,33 @@ describe("WH3AssetHostNativeClient (adapter only)", () => {
     expect(backend.effects).toEqual([`kill:${backend.pid}`, `cancel:${sessionId}`]);
     client.dispose();
     expect(backend.effects).toHaveLength(2);
+  });
+
+  it("shutdown returns after 5 s and kills and cancels when the host never exits after its reply", async () => {
+    vi.useFakeTimers();
+    try {
+      const { backend, client } = await connect();
+      backend.endOnShutdown = false;
+      const sessionId = backend.startCalls[0].requestId;
+      const done = vi.fn();
+      const shutdown = client.shutdown().then(done);
+      const frame = await backend.takeFrame((f) => f.command === "shutdown");
+      backend.receive({
+        protocolVersion: 1,
+        requestId: frame.requestId,
+        success: true,
+        command: "shutdown",
+        result: {},
+      });
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(done).not.toHaveBeenCalled();
+      expect(backend.effects).toEqual([]);
+      await vi.advanceTimersByTimeAsync(200);
+      await shutdown;
+      expect(backend.effects).toEqual([`kill:${backend.pid}`, `cancel:${sessionId}`]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects a start that was disposed before it connected with Disposed", async () => {

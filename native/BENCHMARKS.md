@@ -650,3 +650,32 @@ were 3292 ms for TypeScript and 6408 ms for Rust during noisy disk runs. Rust
 retains the durable sync introduced in C6b, and S11 changes only the replacement
 and cleanup operations. Watcher latency includes the two-second settling window
 for writes and stayed within the observed run-to-run spread.
+
+## S15: WH3AssetHost serve mode
+
+Windows, real `tools/WH3AssetHost/WH3AssetHost.exe` (host build 9e57c82a), release addon `517965356c32`. A temporary Vitest harness drove `createWh3AssetHostClient` with the addon on (native adapter) and with `WHMM_ASSET_HOST_RUNNER=node`, 5 full cycles per client, each spawning a fresh host. Inputs as the S15-A baseline: 271 vanilla packs in manifest order, a temp copy of `vanilla-pack-files-cache.bin`, `emp_ch_karl.variantmeshdefinition`, a new temp output root per run, `exportAnimations` with the first 20 `humanoid01\unarmed` clips. Medians in ms, `native / node`. The S15-A baseline is Node's `WHMM_NATIVE=off` / addon-on columns (both were the Node client). Run 1 alternated native then node per cycle right after the live checks; run 2 alternated the order per cycle and ran alone. The machine was noisier than during S15-A (`exportModel` ranged 0.9 to 4.8 s in both clients), so differences under about 50 ms are within noise.
+
+| Step                        | S15-A baseline (off / on) | Run 1           | Run 2           |
+| --------------------------- | ------------------------- | --------------- | --------------- |
+| start + hello               | 323.0 / 330.0             | 566.1 / 539.1   | 455.5 / 441.8   |
+| initialize                  | 303.8 / 311.5             | 382.3 / 369.4   | 362.0 / 315.3   |
+| getAnimationCatalog         | 2267.1 / 2224.9           | 2726.9 / 2985.3 | 2458.6 / 2530.7 |
+| exportModel                 | 917.6 / 919.5             | 2577.2 / 1988.7 | 987.3 / 1043.3  |
+| exportAnimations (20 clips) | 628.3 / 624.9             | 826.0 / 846.0   | 652.9 / 646.9   |
+| dispose call (sync)         | 0.4 / 0.3                 | 0.6 / 0.4       | 0.5 / 0.4       |
+| dispose until child gone    | 97.4 / 86.4               | 0.7 / 0.5       | 0.6 / 0.5       |
+
+`dispose until child gone` is not comparable with the baseline: S15-A waited for Node's `exit` event, this harness polls `process.kill(pid, 0)`. Both clients are below 2 ms in S15-3.
+
+Results for the live checks (identical result JSON and SHA-256 of every output file between the clients, no differences) are in `s15/live-summary.md` of the migration notes.
+
+### Overhead follow-up (hello and initialize)
+
+Same host and inputs. Per client: start, hello, 200 sequential `hello()` round trips, then 10 `initialize` calls with the 271 packs in the same session (the host allows re-initialize). 3 rounds, client order alternated, so 600 hello and 30 initialize samples per client. Raw data: `s15/live-overhead.json`.
+
+| ms | native median (p10 / p90) | Node median (p10 / p90) | native - Node median |
+|---|---|---|---|
+| hello | 0.254 (0.227 / 0.315) | 0.229 (0.184 / 0.311) | +0.025 |
+| initialize | 287.4 (239.9 / 441.6) | 281.5 (239.4 / 438.0) | +5.9 |
+
+The napi/pipe round trip costs about 0.03 ms more than the Node pipe, far below the 2 ms threshold, so no further breakdown was needed. Initialize is +6 ms at the median with identical p10, which is inside its spread; the earlier +13 and +47 ms were noise. The host's own initialize time dominates.

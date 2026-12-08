@@ -6,7 +6,7 @@ This document describes the contract between WHMM and the host. It covers both s
 
 | Side                       | Where                                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WHMM client, pipe mode     | `src/wh3AssetHostProtocol.ts` (framing), `src/wh3AssetHostClient.ts` (client), `src/wh3AssetHostIpc.ts` (lifecycle and Electron IPC), `src/wh3AssetHostPacks.ts`, `src/wh3AssetHostVanillaCache.ts`                                |
+| WHMM client, pipe mode     | `src/wh3AssetHostClient.ts` (the Node client, the `createWh3AssetHostClient` factory and the lazy wrapper), `src/wh3AssetHostClientNative.ts` (adapter over the backend), `src/wh3AssetHostClientCore.ts` (shared types and request fields), `native/crates/whmm-backend/src/asset_host_serve*.rs` and `asset_host_frame.rs` (session, process and framing in Rust), `src/wh3AssetHostProtocol.ts` (framing of the Node client), `src/wh3AssetHostIpc.ts` (lifecycle and Electron IPC), `src/wh3AssetHostPacks.ts`, `src/wh3AssetHostVanillaCache.ts`                                |
 | WHMM client, one-shot mode | `src/workshopModOptimizer/hostRunner.ts` (process runner, stdout parser), `optimizer.ts` (optimize), `visualCheck.ts` (check)                                                                                                      |
 | Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
 | Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
@@ -47,6 +47,7 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 - WHMM spawns `serve --pipe wh3mm-asset-host-<pid>-<uuid> --parent-pid <WHMM pid>`. stdin and stdout are ignored. WHMM keeps the last 32 KiB of stderr and adds it to "process exited" errors.
 - The host creates `\\.\pipe\<name>` as a byte-mode server that accepts **one client** (`maxNumberOfServerInstances: 1`). It points its own stdout at null so nothing can corrupt a caller's capture.
 - WHMM retries the connection every 50 ms for up to 5 s (`connectTimeoutMs`, `connectRetryDelayMs`). If the host process errors or exits during that time, the start fails immediately.
+- **Which client runs.** `createWh3AssetHostClient` returns the native adapter when the addon is loaded and `WHMM_ASSET_HOST_RUNNER` is not `node`; otherwise (addon off, the `node` switch, or a test injecting `spawnProcess`/`connectPipe`) it returns the Node client. A native error never falls back to Node. The backend spawns the host, connects the pipe with the same 50 ms / 5 s retry, frames and correlates requests, and tails stderr. On Linux the native start fails fast with `UNSUPPORTED_PLATFORM` (the host is Windows-only). After a pipe EOF or error the session waits 800 ms before failing so that a child exit, with its stderr tail, wins as `ProcessExited`. `dispose()` is synchronous: not connected, pending requests rejected with `Disposed`, the host pid killed, then the backend session cancelled. `shutdown()` waits at most 5 s for the host to exit after its reply, then kills and cancels. See [NATIVE.md](NATIVE.md#s15-wh3assethost-serve-mode).
 - The host exits when the client disconnects, after `shutdown`, or when the `--parent-pid` process exits.
 
 ### Framing
@@ -395,7 +396,7 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 2. Decide which version signal changes (see above).
 3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`.
 4. Run the targeted WHMM tests:
-   - pipe mode: `test/wh3AssetHostProtocol.node.test.ts`, `test/wh3AssetHostClient.node.test.ts`, `test/wh3AssetHostPacks.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
+   - pipe mode: `test/wh3AssetHostProtocol.node.test.ts`, `test/wh3AssetHostClient.node.test.ts`, `test/wh3AssetHostClientNative.node.test.ts`, `test/wh3AssetHostIpc.node.test.ts`, `test/wh3AssetHostPacks.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
    - one-shot mode: `test/workshopModOptimizer.node.test.ts`, with fixture `test/fixtures/optimizerHostStdout.jsonl`
 
    Both clients take injectable `spawnProcess`/`connectPipe` (pipe) or `spawnProcess`/`runHost` (one-shot), so these tests do not need the real exe.

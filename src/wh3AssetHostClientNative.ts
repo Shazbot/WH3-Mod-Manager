@@ -101,6 +101,9 @@ interface Session {
   readonly pending: Set<(error: Error) => void>;
 }
 
+/** How long `shutdown` waits for the host to exit after its reply; the Node client does not wait at all. */
+const SHUTDOWN_END_TIMEOUT_MS = 5000;
+
 export class Wh3AssetHostNativeClient implements Wh3AssetHostClientApi {
   private readonly options: ResolvedWh3AssetHostClientOptions;
   private readonly onDecisionRequest?: Wh3AssetHostClientOptions["onDecisionRequest"];
@@ -234,7 +237,17 @@ export class Wh3AssetHostNativeClient implements Wh3AssetHostClientApi {
     } finally {
       session.connected = false;
     }
-    await session.endedPromise;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      session.endedPromise,
+      new Promise((resolve) => (timer = setTimeout(resolve, SHUTDOWN_END_TIMEOUT_MS))),
+    ]);
+    clearTimeout(timer);
+    if (!session.ended) {
+      // The host never exited after its shutdown reply: kill it (dispose skips the kill once not connected) and cancel.
+      if (session.pid !== null && !session.disposed) this.commands.killProcess(session.pid);
+      this.dispose();
+    }
   }
 
   /**
