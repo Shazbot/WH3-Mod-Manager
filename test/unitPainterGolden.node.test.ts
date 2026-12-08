@@ -7,6 +7,7 @@ import { getNativeBinding, getNativeUnavailableReason } from "../src/native/load
 import { readPack } from "../src/packFileSerializer";
 import {
   GOLDEN_ASSET,
+  DEDUPED_GOLDEN_CASES,
   GOLDEN_CASES,
   goldenHostFiles,
   goldenProjectState,
@@ -121,7 +122,7 @@ const buildCase = async (golden: GoldenCase) => {
     const manifest = withFiles.packedFiles.find((file) => file.name === "whmm_unit_painter\\project.json")!;
 
     const opened = await harness.invoke("openUnitPainterProject", packPath);
-    expect(opened.success, JSON.stringify(opened)).toBe(golden.slots === "distinct");
+    expect(opened.success, JSON.stringify(opened)).toBe(golden.slots !== "caseOnly");
     const project = opened.success ? canonicalProject(opened.project) : { error: opened.error as string };
 
     return {
@@ -149,6 +150,8 @@ describe("unit painter pack goldens (current TypeScript output)", () => {
   it("matches test/fixtures/unitPainterGolden.json for every case", async () => {
     const built: Record<string, unknown> = {};
     for (const golden of GOLDEN_CASES) built[golden.name] = await buildCase(golden);
+    const builtDeduped: Record<string, unknown> = {};
+    for (const golden of DEDUPED_GOLDEN_CASES) builtDeduped[golden.name] = await buildCase(golden);
 
     if (update) {
       fs.writeFileSync(
@@ -157,6 +160,7 @@ describe("unit painter pack goldens (current TypeScript output)", () => {
           {
             format: "unitPainterGolden/1: pack SHA-256, [{name,size,sha256}] in pack order, the result's files, project.json text and the reopened project; inputs in test/helpers/unitPainterGoldenFixture.ts",
             cases: built,
+            rustCaseOnlyDeduped: builtDeduped,
           },
           null,
           2,
@@ -164,7 +168,7 @@ describe("unit painter pack goldens (current TypeScript output)", () => {
       );
       return;
     }
-    const golden = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as { cases: Record<string, any> };
+    const golden = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as { cases: Record<string, any>; rustCaseOnlyDeduped: Record<string, any> };
     expect(Object.keys(golden.cases)).toEqual(GOLDEN_CASES.map((entry) => entry.name));
     for (const entry of GOLDEN_CASES) {
       const expected = golden.cases[entry.name];
@@ -175,6 +179,12 @@ describe("unit painter pack goldens (current TypeScript output)", () => {
       expect(actual.projectJson, `${entry.name} project.json`).toBe(expected.projectJson);
       expect(actual.openedProject, `${entry.name} reopened project`).toEqual(expected.openedProject);
       expect(actual, `${entry.name} whole case`).toEqual(expected);
+    }
+    // Rust-only goldens: the Rust painter export dedupes case-only slot repeats, so its packs equal what the TypeScript
+    // writer produces from the deduped list (and they reopen, unlike the TypeScript caseOnly cases).
+    expect(Object.keys(golden.rustCaseOnlyDeduped)).toEqual(DEDUPED_GOLDEN_CASES.map((entry) => entry.name));
+    for (const entry of DEDUPED_GOLDEN_CASES) {
+      expect(builtDeduped[entry.name], `${entry.name} deduped`).toEqual(golden.rustCaseOnlyDeduped[entry.name]);
     }
   });
 

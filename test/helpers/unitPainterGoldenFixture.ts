@@ -43,8 +43,17 @@ export const goldenHostFiles = [
  * ("The unit painter project repeats slot ..."), so those packs cannot be reopened today (a TypeScript quirk the goldens
  * pin). "distinct": mixed-case slot paths that stay distinct case-insensitively and reopen fine.
  */
-export const goldenVariantSelections = (slots: "caseOnly" | "distinct") =>
-  slots === "caseOnly"
+export type GoldenSlots = "caseOnly" | "caseOnlyDeduped" | "distinct";
+
+export const goldenVariantSelections = (slots: GoldenSlots) =>
+  slots === "caseOnlyDeduped"
+    ? // What the Rust painter export sends to the writer for the "caseOnly" list: case-insensitive dedupe, last spelling and
+      // choice win at the first entry's position. The TypeScript writer turns this into the Rust-only goldens.
+      [
+        { slotPath: "head/hair", choiceIndex: 2 },
+        { slotPath: "body/Armour", choiceIndex: 3 },
+      ]
+    : slots === "caseOnly"
     ? [
         { slotPath: "head/Hair", choiceIndex: 1 },
         { slotPath: "head/hair", choiceIndex: 2 },
@@ -152,7 +161,7 @@ export interface GoldenCase {
   factionScope: boolean;
   /** No painted textures: project-only pack, no host. */
   projectOnly: boolean;
-  slots: "caseOnly" | "distinct";
+  slots: GoldenSlots;
 }
 
 export const GOLDEN_CASES: GoldenCase[] = [
@@ -163,3 +172,9 @@ export const GOLDEN_CASES: GoldenCase[] = [
   { name: "distinctSlotsWithFactionScope", factionScope: true, projectOnly: false, slots: "distinct" },
   { name: "distinctSlotsProjectOnly", factionScope: true, projectOnly: true, slots: "distinct" },
 ];
+
+/** Rust-only goldens (`rustCaseOnlyDeduped` in the fixture): the "caseOnly" cases with the deduped selection list. */
+export const DEDUPED_GOLDEN_CASES: GoldenCase[] = GOLDEN_CASES.filter((entry) => entry.slots === "caseOnly").map((entry) => ({
+  ...entry,
+  slots: "caseOnlyDeduped",
+}));

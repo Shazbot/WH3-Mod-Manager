@@ -19,7 +19,7 @@ use super::events::AssetHostPainterSavePathRequest;
 use super::exports::AssetHostSnapshot;
 use super::js::{number_to_js_string, JsValue};
 use super::sanitize::{
-    normalize_asset_path, sanitize_variant_selections, AssetPath, VariantSelection,
+    normalize_asset_path, sanitize_painter_variant_selections, AssetPath, VariantSelection,
 };
 use super::{AssetHostManager, HostClient, Inner};
 use crate::error::CommandError;
@@ -1247,6 +1247,18 @@ fn build_project_entries(
     Ok(packed)
 }
 
+/// The adapter derives the order from its case-sensitive selections, so it can still list a case-only duplicate that
+/// the Rust sanitizer dropped. Remove those (same lowercase as a kept slot, different spelling); anything else stays
+/// and is validated by [`order_variant_selections`].
+fn drop_case_duplicate_order_entries(order: Vec<String>, variants: &[VariantSelection]) -> Vec<String> {
+    let kept: HashSet<&str> = variants.iter().map(|v| v.slot_path.as_str()).collect();
+    let lower: HashSet<String> = variants.iter().map(|v| v.slot_path.to_lowercase()).collect();
+    order
+        .into_iter()
+        .filter(|path| kept.contains(path.as_str()) || !lower.contains(&path.to_lowercase()))
+        .collect()
+}
+
 /// Apply adapter-provided `localeCompare` ranks to the manifest only. Direct Rust callers get a stable Unicode lexical
 /// fallback; host export requests retain the sanitized input insertion order.
 fn order_variant_selections(
@@ -1758,8 +1770,10 @@ impl AssetHostManager {
                 basename_any(&pack_path)
             )));
         }
-        let variants = sanitize_variant_selections(&args.variant_selections);
-        let variant_selection_order = args.variant_selection_order;
+        let variants = sanitize_painter_variant_selections(&args.variant_selections);
+        let variant_selection_order = args
+            .variant_selection_order
+            .map(|order| drop_case_duplicate_order_entries(order, &variants));
         if textures.is_empty() {
             let entries = match tokio::task::spawn_blocking(move || {
                 build_project_entries(

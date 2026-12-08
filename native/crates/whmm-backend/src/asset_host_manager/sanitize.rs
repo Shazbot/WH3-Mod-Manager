@@ -183,6 +183,17 @@ impl VariantSelection {
 
 /// `sanitizeVariantSelections`: keys are the trimmed slot path, case sensitive.
 pub(crate) fn sanitize_variant_selections(value: &JsValue) -> Vec<VariantSelection> {
+    sanitize_variant_selections_keyed(value, false)
+}
+
+/// The Unit Painter export's variant of [`sanitize_variant_selections`] (Rust path only): the key is the lowercased
+/// trimmed slot path, because the project reader rejects case-insensitive repeats. The last entry wins (spelling and
+/// choice) at the first entry's position.
+pub(crate) fn sanitize_painter_variant_selections(value: &JsValue) -> Vec<VariantSelection> {
+    sanitize_variant_selections_keyed(value, true)
+}
+
+fn sanitize_variant_selections_keyed(value: &JsValue, case_insensitive: bool) -> Vec<VariantSelection> {
     let JsValue::Array(items) = value else {
         return Vec::new();
     };
@@ -201,7 +212,8 @@ pub(crate) fn sanitize_variant_selections(value: &JsValue) -> Vec<VariantSelecti
         if slot_path.is_empty() {
             continue;
         }
-        selections.set(slot_path.to_string(), VariantSelection { slot_path: slot_path.to_string(), choice_index });
+        let key = if case_insensitive { slot_path.to_lowercase() } else { slot_path.to_string() };
+        selections.set(key, VariantSelection { slot_path: slot_path.to_string(), choice_index });
     }
     selections.entries
 }
