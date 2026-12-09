@@ -23,16 +23,29 @@ fn ascii_at(buf: &[u8], start: usize, end: usize) -> String {
     buf[start..end].iter().map(|&b| b as char).collect()
 }
 
-/// The parts of `DdsLayout` the decoder uses.
-struct Layout {
-    mip_count: usize,
-    surface_count: usize,
-    format: String,
-    preview_supported: bool,
-    preview_unsupported_reason: Option<String>,
-    chain_bytes: u128,
-    /// `(width, height, offset, byte length)` per mip of surface zero.
-    mips: Vec<(usize, usize, u128, u128)>,
+/// One mip of `DdsLayout.mips` (surface zero).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DdsMip {
+    pub level: usize,
+    pub width: usize,
+    pub height: usize,
+    pub offset: u128,
+    pub byte_length: u128,
+    /// `offset + byte_length <= the file's length`: the mip's data is stored in full.
+    pub present: bool,
+}
+
+/// The parts of `DdsLayout` the decoder and the hover preview use.
+#[derive(Debug, Clone)]
+pub struct DdsLayout {
+    pub mip_count: usize,
+    pub surface_count: usize,
+    pub format: String,
+    pub preview_supported: bool,
+    pub preview_unsupported_reason: Option<String>,
+    pub chain_bytes: u128,
+    /// Empty when the mip layout is unsupported.
+    pub mips: Vec<DdsMip>,
 }
 
 fn dxgi_bc(format: u32) -> Option<(String, u32, bool)> {
@@ -89,7 +102,7 @@ fn dxgi_rgb(format: u32) -> Option<(&'static str, u32)> {
 }
 
 /// `inspectDdsLayout` (same checks, same messages).
-fn inspect_layout(buf: &[u8]) -> Result<Layout, String> {
+pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
     if buf.len() < 128 || &buf[0..4] != b"DDS " {
         return Err("Invalid DDS file: missing or truncated header".to_string());
     }
@@ -193,7 +206,14 @@ fn inspect_layout(buf: &[u8]) -> Result<Layout, String> {
             if offset + byte_length > MAX_SAFE {
                 return Err("DDS payload size exceeds safe integer bounds".to_string());
             }
-            mips.push((w as usize, h as usize, offset, byte_length));
+            mips.push(DdsMip {
+                level,
+                width: w as usize,
+                height: h as usize,
+                offset,
+                byte_length,
+                present: offset + byte_length <= buf.len() as u128,
+            });
             offset += byte_length;
         }
     }
@@ -210,7 +230,7 @@ fn inspect_layout(buf: &[u8]) -> Result<Layout, String> {
         preview_supported = false;
         reason = Some("Mip layout is unsupported (unknown format or padded RGB rows)".to_string());
     }
-    Ok(Layout { mip_count, surface_count, format, preview_supported, preview_unsupported_reason: reason, chain_bytes, mips })
+    Ok(DdsLayout { mip_count, surface_count, format, preview_supported, preview_unsupported_reason: reason, chain_bytes, mips })
 }
 
 fn js_round(value: f64) -> f64 {
@@ -598,18 +618,39 @@ fn decode_bc7(buf: &[u8], width: usize, height: usize, data_offset: usize) -> Re
 
 /// `decodeDds(buffer)` (mip 0, surface 0, no pixel limit).
 pub fn decode_dds(buf: &[u8]) -> Result<Rgba, String> {
-    let layout = inspect_layout(buf)?;
-    // mip 0 and surface 0 always exist (`mipCount >= 1`, `surfaceCount >= 1` for the shapes that get here)
-    let _ = (layout.mip_count, layout.surface_count);
+    decode_dds_mip(buf, 0, 0, usize::MAX)
+}
+
+/// The pixel limit of the Visuals hover preview (`DDS_MAX_PIXELS`).
+pub const DDS_MAX_PIXELS: usize = 16_777_216;
+/// The longer edge the hover preview aims for (`VISUALS_DDS_PREVIEW_EDGE`).
+pub const DDS_PREVIEW_EDGE: usize = 512;
+
+/// `decodeDds(buffer, mipLevel, surface, maxPixels)`: one mip of one surface to RGBA, with the same checks and messages
+/// in the same order (invalid level, invalid surface, unsupported format, truncated data, pixel limit).
+pub fn decode_dds_mip(buf: &[u8], level: usize, surface: usize, max_pixels: usize) -> Result<Rgba, String> {
+    let layout = inspect_dds_layout(buf)?;
+    if level >= layout.mip_count {
+        return Err(format!("Invalid DDS mip level {level}"));
+    }
+    if surface >= layout.surface_count {
+        return Err(format!("Invalid DDS surface {surface}"));
+    }
     if !layout.preview_supported {
         return Err(layout.preview_unsupported_reason.unwrap_or_else(|| "Unsupported DDS preview format".to_string()));
     }
-    let (width, height, offset, byte_length) = layout.mips[0];
-    let _ = layout.chain_bytes;
-    if offset + byte_length > buf.len() as u128 {
-        return Err("Truncated DDS data for mip 0, surface 0".to_string());
+    let mip = &layout.mips[level];
+    let offset = mip.offset + surface as u128 * layout.chain_bytes;
+    if offset + mip.byte_length > buf.len() as u128 {
+        return Err(format!("Truncated DDS data for mip {level}, surface {surface}"));
     }
-    let offset = offset as usize;
+    if mip.width as u128 * mip.height as u128 > max_pixels as u128 {
+        return Err(format!(
+            "DDS preview exceeds the {}-pixel limit; select a smaller mip",
+            group_thousands(max_pixels)
+        ));
+    }
+    let (width, height, offset) = (mip.width, mip.height, offset as usize);
     let format = layout.format.as_str();
     if format.starts_with("BC1_") {
         decode_dxt1(buf, width, height, offset)
@@ -624,7 +665,82 @@ pub fn decode_dds(buf: &[u8]) -> Result<Rgba, String> {
     }
 }
 
-/// `resizeRgba`: nearest neighbour.
+/// `Number.prototype.toLocaleString("en-US")` for a whole number.
+fn group_thousands(value: usize) -> String {
+    let digits = value.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// The mip the Visuals hover decodes: of the stored mips (`present`), the last one whose longer edge is at least
+/// `min_edge` (the smallest such), else the largest stored one. `None` when no mip is stored (the layout is
+/// unsupported or the data is cut before the first mip ends); the caller then decodes level 0 and reports its error.
+pub fn choose_preview_mip(layout: &DdsLayout, min_edge: usize) -> Option<usize> {
+    let present: Vec<&DdsMip> = layout.mips.iter().filter(|mip| mip.present).collect();
+    present
+        .iter()
+        .rev()
+        .find(|mip| mip.width.max(mip.height) >= min_edge)
+        .or_else(|| present.first())
+        .map(|mip| mip.level)
+}
+
+/// The hover preview of a DDS file: the chosen mip decoded (limited to [`DDS_MAX_PIXELS`]) and encoded as a PNG.
+pub fn dds_hover_png(buf: &[u8]) -> Result<Vec<u8>, String> {
+    let layout = inspect_dds_layout(buf)?;
+    let level = choose_preview_mip(&layout, DDS_PREVIEW_EDGE).unwrap_or(0);
+    let image = decode_dds_mip(buf, level, 0, DDS_MAX_PIXELS)?;
+    Ok(encode_png(&image.pixels, image.width, image.height))
+}
+
+/// Test support: the dimensions and RGBA pixels of a PNG written by [`encode_png`] (colour type 6, filter 0 on every row).
+#[cfg(any(test, feature = "test-support"))]
+pub fn decode_png_rgba(png: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
+    use std::io::Read;
+    if png.len() < 8 || png[..8] != [137, 80, 78, 71, 13, 10, 26, 10] {
+        return Err("not a PNG".to_string());
+    }
+    let (mut at, mut width, mut height) = (8usize, 0usize, 0usize);
+    let mut idat = Vec::new();
+    while at + 8 <= png.len() {
+        let length = u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]) as usize;
+        let kind = &png[at + 4..at + 8];
+        let body = png.get(at + 8..at + 8 + length).ok_or("truncated PNG chunk")?;
+        match kind {
+            b"IHDR" => {
+                width = u32::from_be_bytes([body[0], body[1], body[2], body[3]]) as usize;
+                height = u32::from_be_bytes([body[4], body[5], body[6], body[7]]) as usize;
+                if body[8..13] != [8, 6, 0, 0, 0] {
+                    return Err("unsupported PNG format".to_string());
+                }
+            }
+            b"IDAT" => idat.extend_from_slice(body),
+            _ => {}
+        }
+        at += 12 + length;
+    }
+    let mut scanlines = Vec::new();
+    flate2::read::ZlibDecoder::new(&idat[..]).read_to_end(&mut scanlines).map_err(|e| e.to_string())?;
+    let stride = width * 4 + 1;
+    if scanlines.len() != stride * height {
+        return Err("unexpected PNG data length".to_string());
+    }
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    for row in scanlines.chunks(stride) {
+        if row[0] != 0 {
+            return Err("unsupported PNG filter".to_string());
+        }
+        pixels.extend_from_slice(&row[1..]);
+    }
+    Ok((width, height, pixels))
+}
+
 fn resize(image: &Rgba, target_width: usize, target_height: usize) -> Vec<u8> {
     if image.width == target_width && image.height == target_height {
         return image.pixels.clone();
@@ -693,4 +809,137 @@ pub fn encode_image(image: &Rgba, width: Option<usize>, height: Option<usize>) -
     }
     let pixels = resize(image, target_width, target_height);
     Ok(EncodedPng { width: target_width, height: target_height, png: encode_png(&pixels, target_width, target_height) })
+}
+
+#[cfg(test)]
+mod hover_tests {
+    use super::*;
+
+    /// A DXT1 file of `width` x `height` with `mips` declared mips; only the first `stored` mips carry their data
+    /// (the rest is cut), `extra` bytes of the next mip are kept.
+    fn dxt1(width: u32, height: u32, mips: u32, stored: usize, extra: usize) -> Vec<u8> {
+        let mut dds = vec![0u8; 128];
+        dds[0..4].copy_from_slice(b"DDS ");
+        dds[4..8].copy_from_slice(&124u32.to_le_bytes());
+        dds[12..16].copy_from_slice(&height.to_le_bytes());
+        dds[16..20].copy_from_slice(&width.to_le_bytes());
+        dds[28..32].copy_from_slice(&mips.to_le_bytes());
+        dds[76..80].copy_from_slice(&32u32.to_le_bytes());
+        dds[80..84].copy_from_slice(&4u32.to_le_bytes());
+        dds[84..88].copy_from_slice(b"DXT1");
+        for level in 0..stored.min(mips as usize) {
+            let (w, h) = ((width >> level).max(1) as usize, (height >> level).max(1) as usize);
+            dds.resize(dds.len() + w.div_ceil(4).max(1) * h.div_ceil(4).max(1) * 8, level as u8);
+        }
+        dds.resize(dds.len() + extra, 0);
+        dds
+    }
+
+    fn chosen(dds: &[u8]) -> Option<usize> {
+        choose_preview_mip(&inspect_dds_layout(dds).unwrap(), DDS_PREVIEW_EDGE)
+    }
+
+    #[test]
+    fn mip_choice_for_every_layout_class() {
+        // every mip stored: the smallest whose longer edge is at least 512
+        assert_eq!(chosen(&dxt1(2048, 1024, 12, 12, 0)), Some(2));
+        assert_eq!(chosen(&dxt1(1024, 1024, 11, 11, 0)), Some(1));
+        // exactly 512 is enough
+        assert_eq!(chosen(&dxt1(512, 512, 10, 10, 0)), Some(0));
+        // the longer edge counts, not the shorter
+        assert_eq!(chosen(&dxt1(1024, 64, 11, 11, 0)), Some(1));
+        assert_eq!(chosen(&dxt1(64, 600, 10, 10, 0)), Some(0));
+        // nothing reaches 512: the largest stored mip
+        assert_eq!(chosen(&dxt1(256, 128, 9, 9, 0)), Some(0));
+        // a single stored mip
+        assert_eq!(chosen(&dxt1(4096, 4096, 13, 1, 0)), Some(0));
+        // only the larger mips are stored (the data of the rest is cut): the last stored one that is big enough
+        assert_eq!(chosen(&dxt1(2048, 2048, 12, 3, 0)), Some(2));
+        assert_eq!(chosen(&dxt1(2048, 2048, 12, 2, 5)), Some(1));
+        // the last stored mip is smaller than 512 and an earlier one is not: still the last big enough one
+        assert_eq!(chosen(&dxt1(1024, 1024, 11, 3, 0)), Some(1));
+        // a partly stored next mip is not present
+        assert_eq!(chosen(&dxt1(1024, 1024, 11, 1, 100)), Some(0));
+        // nothing is stored at all: none (the decode reports the truncation of mip 0)
+        let none = dxt1(1024, 1024, 11, 0, 0);
+        assert_eq!(chosen(&none), None);
+        assert_eq!(dds_hover_png(&none).unwrap_err(), "Truncated DDS data for mip 0, surface 0");
+        // an unsupported layout has no mips
+        let mut unknown = dxt1(64, 64, 1, 1, 0);
+        unknown[84..88].copy_from_slice(b"ABCD");
+        assert_eq!(chosen(&unknown), None);
+        assert_eq!(
+            dds_hover_png(&unknown).unwrap_err(),
+            "Mip layout is unsupported (unknown format or padded RGB rows)"
+        );
+    }
+
+    #[test]
+    fn present_marks_the_mips_whose_data_is_stored() {
+        let layout = inspect_dds_layout(&dxt1(64, 64, 7, 3, 3)).unwrap();
+        let present: Vec<bool> = layout.mips.iter().map(|mip| mip.present).collect();
+        assert_eq!(present, [true, true, true, false, false, false, false]);
+        // 64x64 DXT1 is 16 x 16 blocks of 8 bytes
+        assert_eq!(layout.mips[1].offset, 128 + 16 * 16 * 8);
+    }
+
+    #[test]
+    fn hover_png_decodes_the_chosen_mip() {
+        let dds = dxt1(1024, 1024, 11, 11, 0);
+        let png = dds_hover_png(&dds).unwrap();
+        // IHDR: the 512x512 mip
+        assert_eq!(&png[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 512);
+        assert_eq!(u32::from_be_bytes(png[20..24].try_into().unwrap()), 512);
+    }
+
+    #[test]
+    fn decode_dds_mip_errors_in_the_typescript_order_and_wording() {
+        let dds = dxt1(16, 16, 3, 3, 0);
+        assert_eq!(decode_dds_mip(&dds, 3, 0, usize::MAX).unwrap_err(), "Invalid DDS mip level 3");
+        assert_eq!(decode_dds_mip(&dds, 0, 1, usize::MAX).unwrap_err(), "Invalid DDS surface 1");
+        // level and surface are checked before the format
+        let mut ati = dxt1(16, 16, 1, 1, 0);
+        ati[84..88].copy_from_slice(b"ATI2");
+        assert_eq!(decode_dds_mip(&ati, 1, 0, usize::MAX).unwrap_err(), "Invalid DDS mip level 1");
+        assert_eq!(decode_dds_mip(&ati, 0, 0, usize::MAX).unwrap_err(), "PNG decoding is not supported for BC5_UNORM");
+        let cut = dxt1(16, 16, 3, 2, 3);
+        assert_eq!(decode_dds_mip(&cut, 2, 0, usize::MAX).unwrap_err(), "Truncated DDS data for mip 2, surface 0");
+        assert_eq!(decode_dds_mip(&dds, 2, 0, usize::MAX).unwrap().width, 4);
+        assert_eq!(
+            decode_dds_mip(&dds, 0, 0, 255).unwrap_err(),
+            "DDS preview exceeds the 255-pixel limit; select a smaller mip"
+        );
+        assert!(decode_dds_mip(&dds, 0, 0, 256).is_ok());
+        // truncation is reported before the pixel limit
+        assert_eq!(decode_dds_mip(&cut, 2, 0, 1).unwrap_err(), "Truncated DDS data for mip 2, surface 0");
+    }
+
+    #[test]
+    fn the_pixel_guard_is_16_777_216_and_uses_grouped_digits() {
+        // 4096 x 4097 BC1 is 16,781,312 pixels: over the limit
+        let over = dxt1(4096, 4097, 1, 1, 0);
+        assert_eq!(
+            dds_hover_png(&over).unwrap_err(),
+            "DDS preview exceeds the 16,777,216-pixel limit; select a smaller mip"
+        );
+        assert_eq!(group_thousands(16_777_216), "16,777,216");
+        assert_eq!(group_thousands(0), "0");
+        assert_eq!(group_thousands(999), "999");
+        assert_eq!(group_thousands(1000), "1,000");
+        assert_eq!(group_thousands(1_234_567), "1,234,567");
+    }
+
+    #[test]
+    fn unsupported_formats_name_their_reason() {
+        for (cc, reason) in [
+            (b"DXT2", "PNG decoding is not supported for BC2_UNORM_PREMULTIPLIED"),
+            (b"DXT4", "PNG decoding is not supported for BC3_UNORM_PREMULTIPLIED"),
+            (b"ATI1", "PNG decoding is not supported for BC4_UNORM"),
+        ] {
+            let mut dds = dxt1(8, 8, 1, 1, 0);
+            dds[84..88].copy_from_slice(cc);
+            assert_eq!(dds_hover_png(&dds).unwrap_err(), reason);
+        }
+    }
 }

@@ -7,9 +7,9 @@
 //! of the exact spellings and one of the folded keys (`normalizePackFilePathKey`, `js::lower`), so a miss never scans
 //! the pack: the exact spelling wins first, then the folded key (the first name in `comparePackedFileNames` order).
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
-use whmm_core::pack::{PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
+use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::pack_write::compare_packed_file_names;
 use whmm_features::cache::mtime_ms_of;
 use whmm_features::visuals::files::{path_key, requested_path, search_order};
@@ -62,7 +62,7 @@ impl PackIndex {
         self.reader.index().entries.iter().map(|entry| entry.name.as_str())
     }
 
-    fn name(&self, entry: usize) -> &str {
+    pub(crate) fn name(&self, entry: usize) -> &str {
         &self.reader.index().entries[entry].name
     }
 
@@ -73,6 +73,7 @@ impl PackIndex {
 }
 
 /// What a resolve found.
+#[derive(Clone)]
 pub(crate) struct Found {
     pub(crate) pack: Arc<PackIndex>,
     pub(crate) pack_path: String,
@@ -88,40 +89,52 @@ pub(crate) struct Resolved {
     pub(crate) found: Option<Found>,
 }
 
+/// The open index of a pack out of `indexes`, current for the file's size and mtime. A pack that cannot be stat-ed,
+/// opened or indexed gives `None` after `problem` was told why (D-UNREADABLE); shared by the Visuals and the Unit
+/// Viewer helper sessions.
+pub(crate) fn load_pack_index(
+    game: PackGame,
+    path: &str,
+    indexes: &Mutex<HashMap<String, Arc<PackIndex>>>,
+    problem: &dyn Fn(&str),
+) -> Option<Arc<PackIndex>> {
+    let stat = std::fs::metadata(path).and_then(|meta| {
+        let mtime = meta.modified()?;
+        Ok((meta.len(), mtime))
+    });
+    let (size, mtime_ms) = match stat.map(|(size, mtime)| (size, mtime_ms_of(mtime))) {
+        Ok((size, Some(mtime_ms))) => (size, mtime_ms),
+        Ok((_, None)) => {
+            problem("its modified time is not readable");
+            return None;
+        }
+        Err(e) => {
+            problem(&format!("cannot be read: {e}"));
+            return None;
+        }
+    };
+    if let Some(index) = lock(indexes).get(path).filter(|i| i.size == size && i.mtime_ms == mtime_ms) {
+        return Some(index.clone());
+    }
+    match PackReader::open(path, game, DEFAULT_MAX_INDEX_BYTES) {
+        Ok(reader) => {
+            let index = Arc::new(PackIndex { size, mtime_ms, reader, lookup: OnceLock::new() });
+            lock(indexes).insert(path.to_string(), index.clone());
+            Some(index)
+        }
+        Err(e) => {
+            lock(indexes).remove(path);
+            problem(&e.0);
+            None
+        }
+    }
+}
+
 impl VisualsSession {
     /// The open index of a pack, current for its size and mtime. A pack that cannot be stat-ed, opened or indexed
     /// gives `None` and a diagnostic (D-UNREADABLE).
     pub(crate) fn pack_index(&self, path: &str) -> Option<Arc<PackIndex>> {
-        let stat = std::fs::metadata(path).and_then(|meta| {
-            let mtime = meta.modified()?;
-            Ok((meta.len(), mtime))
-        });
-        let (size, mtime_ms) = match stat.map(|(size, mtime)| (size, mtime_ms_of(mtime))) {
-            Ok((size, Some(mtime_ms))) => (size, mtime_ms),
-            Ok((_, None)) => {
-                self.record(path, "its modified time is not readable");
-                return None;
-            }
-            Err(e) => {
-                self.record(path, &format!("cannot be read: {e}"));
-                return None;
-            }
-        };
-        if let Some(index) = lock(&self.indexes).get(path).filter(|i| i.size == size && i.mtime_ms == mtime_ms) {
-            return Some(index.clone());
-        }
-        match PackReader::open(path, self.game, DEFAULT_MAX_INDEX_BYTES) {
-            Ok(reader) => {
-                let index = Arc::new(PackIndex { size, mtime_ms, reader, lookup: OnceLock::new() });
-                lock(&self.indexes).insert(path.to_string(), index.clone());
-                Some(index)
-            }
-            Err(e) => {
-                lock(&self.indexes).remove(path);
-                self.record(path, &e.0);
-                None
-            }
-        }
+        load_pack_index(self.game, path, &self.indexes, &|message| self.record(path, message))
     }
 
     /// `resolveVisualsFileInSession`: the first pack that holds the file, in `search_order`. Unreadable packs are

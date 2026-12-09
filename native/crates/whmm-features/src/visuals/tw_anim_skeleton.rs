@@ -11,7 +11,7 @@ use whmm_core::js::lower;
 type Vec3 = [f64; 3];
 type Vec4 = [f64; 4];
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 pub struct TwAnimBone {
     pub name: String,
     pub parent: i32,

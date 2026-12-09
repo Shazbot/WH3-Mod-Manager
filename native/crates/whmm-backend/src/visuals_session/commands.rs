@@ -63,6 +63,8 @@ pub async fn visuals_session_open(
 ) -> Result<VisualsSessionOpenResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
+    // A session replaced under the same id must not answer from the old one's previews.
+    ctx.backend().shared.visuals_dds.drop_session(&args.session_id);
     let session = ctx.backend().shared.visuals_sessions.insert(VisualsSession::new(
         args.session_id,
         game,
@@ -88,10 +90,13 @@ pub struct VisualsResetResult {
     pub success: bool,
 }
 
-/// Drops every session and pack index (a game switch).
+/// Drops every session and pack index, the hover previews and the Unit Viewer helper sessions (a game switch).
 #[specta::specta]
 pub async fn visuals_reset(ctx: CommandContext, _args: VisualsResetArgs) -> Result<VisualsResetResult, CommandError> {
-    ctx.backend().shared.visuals_sessions.clear();
+    let shared = &ctx.backend().shared;
+    shared.visuals_sessions.clear();
+    shared.visuals_dds.clear();
+    shared.uv_helper_sessions.clear();
     Ok(VisualsResetResult { success: true })
 }
 

@@ -3605,6 +3605,13 @@ export type TreeSkill = {
 	localizedDescription?: string | null,
 };
 
+export type TwAnimBone = {
+	name: string,
+	parent: number,
+	translation: [(number | null), (number | null), (number | null)],
+	rotation: [(number | null), (number | null), (number | null), (number | null)],
+};
+
 /**
  *  One cell of `getTypedTableRows`: I64 as a decimal string, strings, finite numbers, booleans, `null` for an
  *  absent OptionalStringU8. Only describes the wire type: rows serialise straight from `TypedTable`.
@@ -3649,6 +3656,24 @@ export type UniqueIdsCollision = {
 export type UnitAttributeText = {
 	name: string,
 	description: string,
+};
+
+export type UnitPainterFactionMaskBindingsArgs = {
+	sessionId: string,
+	assetPath?: string | null,
+};
+
+export type UnitPainterFactionMaskBindingsResult = {
+	success: boolean,
+	error?: string | null,
+	bindings?: UnitPainterMaskBinding[] | null,
+};
+
+export type UnitPainterMaskBinding = {
+	baseColourSourcePath: string,
+	baseColourPreviewFileNames: [string, string],
+	/**  As written in the material; the adapter builds `unitAssetUrl(sessionId, maskPath)`. */
+	maskPath: string,
 };
 
 export type UnitViewerAbility = {
@@ -3711,6 +3736,23 @@ export type UnitViewerAttribute = {
 	description: string,
 	/**  Always present in practice; absent only for an empty attribute key (the TypeScript's `!` lies there). */
 	iconPath?: string | null,
+};
+
+export type UnitViewerBinClipsArgs = {
+	sessionId: string,
+	tableName?: string | null,
+	/**  `ground` (default when absent), `rider`, `flying` or `riderFlying`; anything else, `null` included, is invalid. */
+	profile?: unknown,
+};
+
+export type UnitViewerBinClipsResult = {
+	success: boolean,
+	error?: string | null,
+	clips?: string[] | null,
+	standingClip?: string | null,
+	standingClipMetadataPath?: string | null,
+	/**  `animations/database/battle/bin/<tableName>.bin`. */
+	fragmentPath?: string | null,
 };
 
 export type UnitViewerBuildArgs = {
@@ -3881,6 +3923,23 @@ export type UnitViewerGroundEffect = {
 	multiplier: Num,
 };
 
+export type UnitViewerHelperSessionOpenArgs = {
+	/**  The Unit Viewer session id (`randomUUID()` of `getUnitViewerCatalog`). */
+	sessionId: string,
+	game: string,
+	/**  Today's list: the vanilla packs minus the audio, movies, terrain and tile ones, then the mods reversed. */
+	assetPackPaths: string[],
+	/**  `allVanillaPackNames` (the manifest's, any case). */
+	vanillaPackNames: string[],
+	dataFolder: string,
+	/**  What `resolveMainVanillaPackIndex` answered at open time (`null` when no index can exist). */
+	vanillaPackIndex?: VanillaPackIndexArg | null,
+};
+
+export type UnitViewerHelperSessionOpenResult = {
+	success: boolean,
+};
+
 export type UnitViewerLordOption = {
 	subtype: string,
 	name: string,
@@ -3971,6 +4030,19 @@ export type UnitViewerSizeScaling = {
 	size: string,
 	singleEntityValue: Num,
 	multiEntityValue: Num,
+};
+
+export type UnitViewerSkeletonAnimArgs = {
+	sessionId: string,
+	assetPath?: string | null,
+};
+
+export type UnitViewerSkeletonAnimResult = {
+	success: boolean,
+	error?: string | null,
+	bones?: TwAnimBone[] | null,
+	/**  The pack's own spelling of the file that was read (the fallback's when the tech fallback applied). */
+	resolvedPath?: string | null,
 };
 
 export type UnitViewerUiGroup = {
@@ -4077,6 +4149,17 @@ export type UnitViewerVisualPart = {
 	draughtAttachmentPoint?: string | null,
 	engineRiders?: UnitViewerEngineRider[] | null,
 	techAnimPaths?: string[] | null,
+};
+
+export type UnitViewerVmdCatalogArgs = {
+	sessionId: string,
+	assetPath?: string | null,
+};
+
+export type UnitViewerVmdCatalogResult = {
+	success: boolean,
+	error?: string | null,
+	catalog?: VariantMeshCatalog | null,
 };
 
 export type Upgrade = {
@@ -4608,6 +4691,45 @@ export type ViewField = {
 
 export type ViewFieldValue = number | null | string;
 
+export type VisualsDdsPreviewArgs = {
+	sessionId: string,
+	/**  The path as the URL carried it (any spelling; normalized here). */
+	path: string,
+	preferredPackPath?: string | null,
+};
+
+export type VisualsDdsPreviewResult = {
+	/**  True: attachment 0 is the PNG. False: the adapter answers 404 (no session, not found, not previewable). */
+	found: boolean,
+};
+
+export type VisualsExtractArgs = {
+	sessionId: string,
+	/**  The folder to write into (the adapter's dialog result); empty or absent is "No output directory selected". */
+	outputDirectory?: string | null,
+	/**  The files to extract (an array of strings; anything else answers "No files to extract"). */
+	filePaths?: unknown,
+	/**  Default true: keep the pack's folders. False writes every file flat into the folder. */
+	preserveFolders?: boolean | null,
+	/**  Tried first when it is exactly one of the session's pack paths. */
+	preferredPackPath?: string | null,
+	excludeCommonTextures?: boolean | null,
+	/**  Also extract every file the one root file references, transitively. */
+	recursive?: boolean | null,
+};
+
+export type VisualsExtractResult = {
+	success: boolean,
+	writtenCount: number | null,
+	skipped: VisualsExtractSkipped[],
+	error?: string | null,
+};
+
+export type VisualsExtractSkipped = {
+	name: string,
+	reason: string,
+};
+
 export type VisualsFileResult = {
 	path: string,
 	ext: string,
@@ -5096,10 +5218,15 @@ export const COMMAND_NAMES = [
   "tech_node_sets",
   "tech_query",
   "tech_tree",
+  "unit_painter_faction_mask_bindings",
+  "unit_viewer_bin_clips",
   "unit_viewer_build",
   "unit_viewer_catalog",
   "unit_viewer_details",
+  "unit_viewer_helper_session_open",
   "unit_viewer_parts",
+  "unit_viewer_skeleton_anim",
+  "unit_viewer_vmd_catalog",
   "vanilla_cache_close",
   "vanilla_caches_discard_corrupt",
   "vanilla_db_cache_column",
@@ -5129,6 +5256,8 @@ export const COMMAND_NAMES = [
   "vanilla_pack_index_select_packs_holding_tables",
   "vanilla_pack_index_tree_children",
   "vanilla_pack_index_tree_children_all",
+  "visuals_dds_preview",
+  "visuals_extract",
   "visuals_read_vmd",
   "visuals_reset",
   "visuals_resolve",
@@ -5157,6 +5286,7 @@ export const BUFFER_COMMAND_NAMES = [
   "asset_host_painter_export",
   "asset_host_painter_open",
   "asset_host_preview_read",
+  "visuals_dds_preview",
 ] as const;
 
 export interface Commands {
@@ -5285,10 +5415,15 @@ export interface Commands {
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
   techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
   techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
+  unitPainterFactionMaskBindings(args: UnitPainterFactionMaskBindingsArgs, requestId?: string): Promise<UnitPainterFactionMaskBindingsResult>;
+  unitViewerBinClips(args: UnitViewerBinClipsArgs, requestId?: string): Promise<UnitViewerBinClipsResult>;
   unitViewerBuild(args: UnitViewerBuildArgs, requestId?: string): Promise<UnitViewerBuildResult>;
   unitViewerCatalog(args: UnitViewerCatalogArgs, requestId?: string): Promise<UnitViewerCatalog>;
   unitViewerDetails(args: UnitViewerDetailsArgs, requestId?: string): Promise<UnitViewerDetails | null>;
+  unitViewerHelperSessionOpen(args: UnitViewerHelperSessionOpenArgs, requestId?: string): Promise<UnitViewerHelperSessionOpenResult>;
   unitViewerParts(args: UnitViewerSignatureArgs, requestId?: string): Promise<UnitViewerParts>;
+  unitViewerSkeletonAnim(args: UnitViewerSkeletonAnimArgs, requestId?: string): Promise<UnitViewerSkeletonAnimResult>;
+  unitViewerVmdCatalog(args: UnitViewerVmdCatalogArgs, requestId?: string): Promise<UnitViewerVmdCatalogResult>;
   vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
   vanillaCachesDiscardCorrupt(args: VanillaCachesDiscardCorruptArgs, requestId?: string): Promise<VanillaCachesDiscardCorruptResult>;
   vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
@@ -5318,6 +5453,7 @@ export interface Commands {
   vanillaPackIndexSelectPacksHoldingTables(args: VanillaPackIndexSelectTablesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
+  visualsExtract(args: VisualsExtractArgs, requestId?: string): Promise<VisualsExtractResult>;
   visualsReadVmd(args: VisualsReadVmdArgs, requestId?: string): Promise<VisualsReadVmdResult>;
   visualsReset(args: VisualsResetArgs, requestId?: string): Promise<VisualsResetResult>;
   visualsResolve(args: VisualsResolveArgs, requestId?: string): Promise<VisualsResolveResult>;
@@ -5592,14 +5728,24 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
   techTree: async (args, requestId) =>
     JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
+  unitPainterFactionMaskBindings: async (args, requestId) =>
+    JSON.parse(await transport("unit_painter_faction_mask_bindings", JSON.stringify(args), requestId)) as UnitPainterFactionMaskBindingsResult,
+  unitViewerBinClips: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_bin_clips", JSON.stringify(args), requestId)) as UnitViewerBinClipsResult,
   unitViewerBuild: async (args, requestId) =>
     JSON.parse(await transport("unit_viewer_build", JSON.stringify(args), requestId)) as UnitViewerBuildResult,
   unitViewerCatalog: async (args, requestId) =>
     JSON.parse(await transport("unit_viewer_catalog", JSON.stringify(args), requestId)) as UnitViewerCatalog,
   unitViewerDetails: async (args, requestId) =>
     JSON.parse(await transport("unit_viewer_details", JSON.stringify(args), requestId)) as UnitViewerDetails | null,
+  unitViewerHelperSessionOpen: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_helper_session_open", JSON.stringify(args), requestId)) as UnitViewerHelperSessionOpenResult,
   unitViewerParts: async (args, requestId) =>
     JSON.parse(await transport("unit_viewer_parts", JSON.stringify(args), requestId)) as UnitViewerParts,
+  unitViewerSkeletonAnim: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_skeleton_anim", JSON.stringify(args), requestId)) as UnitViewerSkeletonAnimResult,
+  unitViewerVmdCatalog: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_vmd_catalog", JSON.stringify(args), requestId)) as UnitViewerVmdCatalogResult,
   vanillaCacheClose: async (args, requestId) =>
     JSON.parse(await transport("vanilla_cache_close", JSON.stringify(args), requestId)) as VanillaCacheCloseResult,
   vanillaCachesDiscardCorrupt: async (args, requestId) =>
@@ -5658,6 +5804,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_index_tree_children", JSON.stringify(args), requestId)) as VanillaPackIndexTreePage,
   vanillaPackIndexTreeChildrenAll: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
+  visualsExtract: async (args, requestId) =>
+    JSON.parse(await transport("visuals_extract", JSON.stringify(args), requestId)) as VisualsExtractResult,
   visualsReadVmd: async (args, requestId) =>
     JSON.parse(await transport("visuals_read_vmd", JSON.stringify(args), requestId)) as VisualsReadVmdResult,
   visualsReset: async (args, requestId) =>
@@ -5706,6 +5854,7 @@ export interface BufferCommands {
   assetHostPainterExport(args: AssetHostPainterExportArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
   assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
   assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
+  visualsDdsPreview(args: VisualsDdsPreviewArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<VisualsDdsPreviewResult>>;
 }
 
 export const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({
@@ -5720,6 +5869,10 @@ export const createBufferCommands = (transport: BufferCommandTransport): BufferC
   assetHostPreviewRead: async (args, buffers, requestId) => {
     const reply = await transport("asset_host_preview_read", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as AssetHostPreviewReadResult, buffers: reply.buffers };
+  },
+  visualsDdsPreview: async (args, buffers, requestId) => {
+    const reply = await transport("visuals_dds_preview", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as VisualsDdsPreviewResult, buffers: reply.buffers };
   },
 });
 

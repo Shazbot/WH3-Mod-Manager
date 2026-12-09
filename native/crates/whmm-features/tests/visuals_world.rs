@@ -57,32 +57,40 @@ fn load_golden() -> Value {
     serde_json::from_slice(&std::fs::read(root).unwrap()).unwrap()
 }
 
-/// Packs in search order: the mods in sorted order (the first sorted mod wins), then the vanilla packs backwards.
+/// Packs in search order: the mods in sorted order (the first sorted mod wins), then `data.pack`, then the `variants*`
+/// packs backwards in collator order (`_` sorts before `.`, which sorts before digits: `variants_dds`, `variants`,
+/// `variants2` ascending), as `visuals_session` searches and the S17-0 golden orders them.
 const SEARCH_ORDER: &[&str] =
+    &["!!a.pack", "!a.pack", "b.pack", "data.pack", "variants2.pack", "variants.pack", "variants_dds.pack"];
+
+/// The Unit Viewer helpers' order: the first sorted mod, then the vanilla packs of the manifest backwards
+/// (`data.pack` is first in the manifest, so it comes last).
+const UV_SEARCH_ORDER: &[&str] =
     &["!!a.pack", "!a.pack", "b.pack", "variants_dds.pack", "variants2.pack", "variants.pack", "data.pack"];
 
 struct World {
+    order: &'static [&'static str],
     files: Vec<File>,
     /// lower-cased normalized path to file index, per pack in search order.
     by_key: HashMap<(usize, String), usize>,
 }
 
 impl World {
-    fn new() -> World {
+    fn new(order: &'static [&'static str]) -> World {
         let files = load_world();
         let mut by_key = HashMap::new();
         for (i, f) in files.iter().enumerate() {
-            if let Some(rank) = SEARCH_ORDER.iter().position(|p| *p == f.pack) {
+            if let Some(rank) = order.iter().position(|p| *p == f.pack) {
                 by_key.entry((rank, normalize_pack_file_path(&f.path).to_lowercase())).or_insert(i);
             }
         }
-        World { files, by_key }
+        World { order, files, by_key }
     }
 
     /// `findPackedFileCaseInsensitive` over the packs in order.
     fn find(&self, path: &str) -> Option<&File> {
         let key = normalize_pack_file_path(path).to_lowercase();
-        (0..SEARCH_ORDER.len()).find_map(|rank| self.by_key.get(&(rank, key.clone())).map(|&i| &self.files[i]))
+        (0..self.order.len()).find_map(|rank| self.by_key.get(&(rank, key.clone())).map(|&i| &self.files[i]))
     }
 
     /// The Visuals reader: the `.variantmeshdefinition` fallback, then the first pack that has the file.
@@ -137,7 +145,7 @@ fn cases() -> Value {
 
 #[test]
 fn visuals_catalogs_match_the_golden() {
-    let world = World::new();
+    let world = World::new(SEARCH_ORDER);
     let golden = load_golden();
     let all3 = cases();
     let mut checked = 0;
@@ -170,7 +178,7 @@ fn catalog_path(golden: &Value, label: &str) -> String {
 
 #[test]
 fn unit_viewer_catalogs_match_the_golden() {
-    let world = World::new();
+    let world = World::new(UV_SEARCH_ORDER);
     let golden = load_golden();
     let mut checked = 0;
     for (label, ts) in golden["ts"]["all3"]["uv"].as_object().unwrap() {
@@ -197,7 +205,7 @@ fn unit_viewer_catalogs_match_the_golden() {
 
 #[test]
 fn bin_clips_and_standing_entries_match_the_golden() {
-    let world = World::new();
+    let world = World::new(UV_SEARCH_ORDER);
     let golden = load_golden();
     let mut checked = 0;
     for table in ["wm_hu_table", "wm_v2_table", "wm_bad_table", "wm_noanim_table"] {
@@ -255,7 +263,7 @@ fn skeleton_result(world: &World, path: &str) -> Value {
 
 #[test]
 fn skeletons_match_the_golden() {
-    let world = World::new();
+    let world = World::new(UV_SEARCH_ORDER);
     let golden = load_golden();
     let mut checked = Vec::new();
     for label in golden["ts"]["all3"]["uv"].as_object().unwrap().keys() {
@@ -293,7 +301,7 @@ const SKELETON_PATHS: &[(&str, &str)] = &[
 
 #[test]
 fn faction_mask_bindings_match_the_golden() {
-    let world = World::new();
+    let world = World::new(UV_SEARCH_ORDER);
     let golden = load_golden();
     let roots = [
         ("tree", "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"),

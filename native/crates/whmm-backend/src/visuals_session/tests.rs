@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::{Backend, NullSink};
 
-fn pack_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+pub(super) fn pack_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut index = Vec::new();
     for (name, payload) in entries {
         index.extend_from_slice(&(payload.len() as u32).to_le_bytes());
@@ -29,23 +29,23 @@ fn pack_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
     out
 }
 
-struct Dir(std::path::PathBuf);
+pub(super) struct Dir(std::path::PathBuf);
 
 impl Dir {
-    fn new(name: &str) -> Dir {
+    pub(super) fn new(name: &str) -> Dir {
         let dir = std::env::temp_dir().join(format!("whmm-vsession-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Dir(dir)
     }
 
-    fn pack(&self, name: &str, entries: &[(&str, &[u8])]) -> String {
+    pub(super) fn pack(&self, name: &str, entries: &[(&str, &[u8])]) -> String {
         let path = self.0.join(name);
         std::fs::write(&path, pack_bytes(entries)).unwrap();
         path.to_string_lossy().into_owned()
     }
 
-    fn path(&self, name: &str) -> String {
+    pub(super) fn path(&self, name: &str) -> String {
         self.0.join(name).to_string_lossy().into_owned()
     }
 }
@@ -538,4 +538,163 @@ async fn concurrent_first_searches_share_one_file_list_build() {
     assert_eq!(answers[0]["total"], 6);
     let builds = b.shared.visuals_sessions.get("s").unwrap().builds.load(std::sync::atomic::Ordering::SeqCst);
     assert_eq!(builds, 1);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// S17-1c: the DDS hover LRU, extract rules
+
+/// A 4x4 DXT1 file whose colour block is `fill`.
+fn dxt1_dds(fill: u8) -> Vec<u8> {
+    let mut dds = vec![0u8; 128];
+    dds[0..4].copy_from_slice(b"DDS ");
+    dds[4..8].copy_from_slice(&124u32.to_le_bytes());
+    dds[12..16].copy_from_slice(&4u32.to_le_bytes());
+    dds[16..20].copy_from_slice(&4u32.to_le_bytes());
+    dds[28..32].copy_from_slice(&1u32.to_le_bytes());
+    dds[76..80].copy_from_slice(&32u32.to_le_bytes());
+    dds[80..84].copy_from_slice(&4u32.to_le_bytes());
+    dds[84..88].copy_from_slice(b"DXT1");
+    dds.extend_from_slice(&[fill; 8]);
+    dds
+}
+
+async fn hover(b: &Backend, id: &str, path: &str) -> (bool, Vec<Vec<u8>>) {
+    let args = json!({"sessionId": id, "path": path}).to_string();
+    let (json, buffers) = b.call_with_buffers("visuals_dds_preview", &args, Vec::new(), None).await.unwrap();
+    (serde_json::from_str::<Value>(&json).unwrap()["found"] == true, buffers)
+}
+
+fn dds_builds(b: &Backend) -> usize {
+    b.shared.visuals_dds.builds.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// One mod pack with `count` small DDS files `t\d<i>.dds`, a text file and a file that is not a DDS.
+fn dds_session(name: &str, count: usize) -> (World, Backend) {
+    let dir = Dir::new(name);
+    let payloads: Vec<(String, Vec<u8>)> =
+        (0..count).map(|i| (format!("t\\d{i:03}.dds"), dxt1_dds(i as u8))).collect();
+    let mut entries: Vec<(&str, &[u8])> = payloads.iter().map(|(n, p)| (n.as_str(), p.as_slice())).collect();
+    entries.push(("t\\garbage.dds", b"not a dds file at all"));
+    let pack = dir.pack("m.pack", &entries);
+    (World { dir, vanilla: Vec::new(), mods: vec![pack] }, backend())
+}
+
+#[tokio::test]
+async fn hover_lru_keeps_48_hits_do_not_build_and_misses_are_not_kept() {
+    let (w, b) = dds_session("hover-lru", 50);
+    open(&b, &w, "s").await;
+    for i in 0..48 {
+        let (found, buffers) = hover(&b, "s", &format!("t\\d{i:03}.dds")).await;
+        assert!(found && buffers.len() == 1 && buffers[0].starts_with(&[137, 80, 78, 71]), "{i}");
+    }
+    assert_eq!((b.shared.visuals_dds.keys().len(), dds_builds(&b)), (48, 48));
+    // a hit builds nothing and moves to the most recent end; the key is `<id>|<preferred>|<lower-cased path>`
+    assert!(hover(&b, "s", "T\\D000.DDS").await.0);
+    assert_eq!(dds_builds(&b), 48);
+    assert_eq!(b.shared.visuals_dds.keys().last().unwrap(), "s||t\\d000.dds");
+    // a 49th file evicts the least recently used one: d001 (d000 was just used)
+    assert!(hover(&b, "s", "t\\d048.dds").await.0);
+    assert_eq!((b.shared.visuals_dds.keys().len(), dds_builds(&b)), (48, 49));
+    assert!(!b.shared.visuals_dds.keys().contains(&"s||t\\d001.dds".to_string()));
+    assert!(hover(&b, "s", "t\\d001.dds").await.0);
+    assert_eq!(dds_builds(&b), 50, "the evicted preview is built again");
+    // misses are not kept: not found, not a DDS (decode error) and an unknown session
+    let keys = b.shared.visuals_dds.keys();
+    for (id, path) in [("s", "t\\nope.dds"), ("s", "t\\garbage.dds"), ("zz", "t\\d002.dds")] {
+        let before = dds_builds(&b);
+        for _ in 0..2 {
+            let (found, buffers) = hover(&b, id, path).await;
+            assert!(!found && buffers.is_empty(), "{id} {path}");
+        }
+        assert_eq!(dds_builds(&b), before + 2, "{path}: a miss must be built again");
+    }
+    assert_eq!(b.shared.visuals_dds.keys(), keys);
+}
+
+#[tokio::test]
+async fn concurrent_hovers_of_one_key_share_one_build() {
+    let (w, b) = dds_session("hover-shared", 3);
+    open(&b, &w, "s").await;
+    let results = tokio::join!(
+        hover(&b, "s", "t\\d000.dds"),
+        hover(&b, "s", "t\\d000.dds"),
+        hover(&b, "s", "T\\d000.dds"),
+        hover(&b, "s", "t\\d000.dds"),
+    );
+    for (found, buffers) in [&results.0, &results.1, &results.2, &results.3] {
+        assert!(*found && buffers.len() == 1);
+    }
+    assert_eq!(dds_builds(&b), 1);
+    // the same for a miss: one build answers every waiter, and none is kept
+    let misses = tokio::join!(hover(&b, "s", "t\\nope.dds"), hover(&b, "s", "t\\nope.dds"), hover(&b, "s", "t\\nope.dds"));
+    assert!(!misses.0 .0 && !misses.1 .0 && !misses.2 .0);
+    assert_eq!(dds_builds(&b), 2);
+    assert_eq!(b.shared.visuals_dds.keys().len(), 1);
+}
+
+#[tokio::test]
+async fn replacing_a_session_drops_its_previews_and_a_reset_drops_all() {
+    let (w, b) = dds_session("hover-replace", 2);
+    open(&b, &w, "s").await;
+    open(&b, &w, "other").await;
+    assert!(hover(&b, "s", "t\\d000.dds").await.0);
+    assert!(hover(&b, "other", "t\\d000.dds").await.0);
+    assert!(hover(&b, "s", "t\\d001.dds").await.0);
+    assert_eq!(b.shared.visuals_dds.keys().len(), 3);
+    open(&b, &w, "s").await;
+    assert_eq!(b.shared.visuals_dds.keys(), ["other||t\\d000.dds"]);
+    // the preferred pack is part of the key
+    let args = json!({"sessionId": "other", "path": "t\\d000.dds", "preferredPackPath": w.mods[0]}).to_string();
+    assert!(b.call_with_buffers("visuals_dds_preview", &args, Vec::new(), None).await.is_ok());
+    assert_eq!(b.shared.visuals_dds.keys().len(), 2);
+    assert_eq!(call(&b, "visuals_reset", json!({})).await["success"], true);
+    assert!(b.shared.visuals_dds.keys().is_empty());
+}
+
+#[tokio::test]
+async fn a_plain_call_of_the_hover_command_is_refused() {
+    let b = backend();
+    let error = b.call("visuals_dds_preview", &json!({"sessionId": "s", "path": "x"}).to_string(), None).await.unwrap_err();
+    assert!(error.message.contains("takes buffers"), "{}", error.message);
+}
+
+fn extract_args(w: &World, id: &str, out: &str, files: Value) -> Value {
+    json!({"sessionId": id, "outputDirectory": w.dir.path(out), "filePaths": files, "preserveFolders": false})
+}
+
+#[tokio::test]
+async fn flat_extraction_skips_a_name_that_collides_case_insensitively() {
+    let dir = Dir::new("flat");
+    let pack = dir.pack("m.pack", &[("a\\X.dds", b"first"), ("b\\x.dds", b"second"), ("c\\y.dds", b"third")]);
+    let w = World { dir, vanilla: Vec::new(), mods: vec![pack] };
+    let b = backend();
+    open(&b, &w, "s").await;
+    let answer = call(&b, "visuals_extract", extract_args(&w, "s", "flat", json!(["a\\X.dds", "b\\x.dds", "c\\y.dds"]))).await;
+    assert_eq!(answer["success"], true);
+    assert_eq!(answer["writtenCount"], 2);
+    assert_eq!(answer["skipped"], json!([{"name": "b\\x.dds", "reason": "Flat extraction name collision: x.dds"}]));
+    assert_eq!(std::fs::read(w.dir.path("flat/X.dds")).unwrap(), b"first");
+    assert_eq!(std::fs::read(w.dir.path("flat/y.dds")).unwrap(), b"third");
+    // the folder layout keeps both
+    let mut args = extract_args(&w, "s", "folders", json!(["a\\X.dds", "b\\x.dds"]));
+    args["preserveFolders"] = json!(true);
+    let answer = call(&b, "visuals_extract", args).await;
+    assert_eq!((answer["writtenCount"].clone(), answer["skipped"].clone()), (json!(2), json!([])));
+}
+
+#[tokio::test]
+async fn paths_with_dot_dot_and_outside_the_folder_are_skipped_not_written() {
+    let dir = Dir::new("escape");
+    let pack = dir.pack("m.pack", &[("a\\..\\up.dds", b"x"), ("a\\a..b.dds", b"y"), ("ok\\fine.dds", b"w")]);
+    let w = World { dir, vanilla: Vec::new(), mods: vec![pack] };
+    let b = backend();
+    open(&b, &w, "s").await;
+    let mut args = extract_args(&w, "s", "escape/out", json!(["a\\..\\up.dds", "a\\a..b.dds", "ok\\fine.dds"]));
+    args["preserveFolders"] = json!(true);
+    let answer = call(&b, "visuals_extract", args).await;
+    assert_eq!(answer["writtenCount"], 1);
+    let names: Vec<&str> = answer["skipped"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["a\\..\\up.dds", "a\\a..b.dds"]);
+    assert!(answer["skipped"].as_array().unwrap().iter().all(|s| s["reason"] == "Invalid output path"));
+    assert!(!std::path::Path::new(&w.dir.path("escape/up.dds")).exists());
 }

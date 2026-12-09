@@ -1,4 +1,4 @@
-//! The Visuals session on Rust (S17-1b): the state of an open Visuals tab (its pack lists, pack indexes, merged file
+//! The Visuals session on Rust (S17-1b, with extract, the DDS hover and the Unit Viewer helpers of S17-1c): the state of an open Visuals tab (its pack lists, pack indexes, merged file
 //! list and catalog memos), the persistent file-list cache, the resolver, search, read and the variant mesh catalog.
 //! `commands.rs` holds the backend commands; the pure rules live in `whmm_features::visuals::files`. Nothing in the
 //! app calls these yet (S17-2 wires them).
@@ -30,11 +30,24 @@ use whmm_features::visuals::variant_mesh::VariantMeshCatalog;
 use crate::{Backend, CommandError};
 
 mod commands;
+mod dds_preview;
+mod extract;
 mod file_cache;
 mod resolve;
+mod uv_helpers;
 
-pub(crate) use commands::commands;
+pub(crate) use dds_preview::DdsPreviews;
 use file_cache::FilesCache;
+pub(crate) use uv_helpers::UvHelperSessions;
+
+/// Every command of the Visuals session (S17-1b), extract, hover and the Unit Viewer helpers (S17-1c).
+pub(crate) fn commands() -> Vec<crate::Command> {
+    let mut all = commands::commands();
+    all.extend(extract::commands());
+    all.extend(dds_preview::commands());
+    all.extend(uv_helpers::commands());
+    all
+}
 
 /// Open sessions kept at once (like the Unit Viewer).
 pub(crate) const MAX_SESSIONS: usize = 2;
