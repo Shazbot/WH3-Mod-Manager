@@ -26,16 +26,18 @@ pub enum ReadResult {
     Text(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VariantMeshSelection {
     pub slot_path: String,
+    #[specta(type = f64)]
     pub choice_index: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VariantMeshChoice {
+    #[specta(type = f64)]
     pub index: usize,
     pub key: String,
     pub label: String,
@@ -44,7 +46,7 @@ pub struct VariantMeshChoice {
     pub kind: &'static str,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VariantMeshSlot {
     pub slot_path: String,
@@ -53,16 +55,18 @@ pub struct VariantMeshSlot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attachment_point: Option<String>,
     pub choices: Vec<VariantMeshChoice>,
+    #[specta(type = f64)]
     pub default_choice_index: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<VariantMeshSelection>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VariantMeshCatalog {
     pub asset_path: String,
     pub slots: Vec<VariantMeshSlot>,
+    #[specta(type = f64)]
     pub combination_count: u64,
     pub combination_count_capped: bool,
     pub diagnostics: Vec<String>,

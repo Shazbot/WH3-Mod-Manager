@@ -63,6 +63,8 @@ pub(crate) struct Shared {
     pub(crate) packs: crate::packs::PackRegistry,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
+    /// The open Visuals sessions (S17-1b).
+    pub(crate) visuals_sessions: crate::visuals_session::VisualsSessions,
     /// The WH3AssetHost lifecycle, decision relay and Visuals/Unit Painter operations (S16).
     pub(crate) asset_host_manager: crate::asset_host_manager::AssetHostManager,
     // App state / more caches / open packs go here.
@@ -118,6 +120,7 @@ impl Backend {
                 esf_map: Default::default(),
                 packs: Default::default(),
                 download_waits: Default::default(),
+                visuals_sessions: Default::default(),
                 asset_host_manager,
             }),
         }
@@ -180,6 +183,7 @@ impl Backend {
         shared.esf_map.clear();
         shared.caches.clear();
         shared.packs.clear();
+        shared.visuals_sessions.clear();
     }
 
     /// Requests cancellation of an in-flight request. Unknown ids are ignored.

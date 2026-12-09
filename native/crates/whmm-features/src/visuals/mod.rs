@@ -15,6 +15,7 @@ use crate::input::{Accessor, LocEntries, PackTables, TableSpec};
 
 pub mod dependencies;
 pub mod faction_mask;
+pub mod files;
 pub mod tw_anim_bin;
 pub mod tw_anim_skeleton;
 pub mod variant_mesh;

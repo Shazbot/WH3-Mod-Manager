@@ -1,0 +1,1039 @@
+{
+ "vanillaPackNames": [
+  "db.pack",
+  "local_en.pack",
+  "data.pack",
+  "variants.pack",
+  "variants2.pack",
+  "variants_dds.pack"
+ ],
+ "modsInSortedOrder": [
+  "!!a.pack",
+  "!a.pack",
+  "b.pack"
+ ],
+ "damagedMod": "z_trunc.pack",
+ "lateMod": "late.pack",
+ "contents": {
+  "data.pack": [
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_multi.variantmeshdefinition"
+  ],
+  "variants.pack": [
+   "animations\\database\\battle\\bin\\wm_bad_table.bin",
+   "animations\\database\\battle\\bin\\wm_hu_table.bin",
+   "animations\\database\\battle\\bin\\wm_noanim_table.bin",
+   "animations\\database\\battle\\bin\\wm_v2_table.bin",
+   "animations\\skeletons\\wm_skel_cut.anim",
+   "animations\\skeletons\\wm_skel_v3.anim",
+   "animations\\skeletons\\wm_skel_v6.anim",
+   "animations\\skeletons\\wm_skel_v7.anim",
+   "animations\\skeletons\\wm_skel_v8.anim",
+   "variantmeshes\\variantmeshdefinitions\\wm.dotted.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_bom.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_case.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_cycle_a.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_cycle_b.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_empty.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_missing_ref.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_multi.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_utf16.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_vanilla_vmd.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_zero.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition",
+   "variantmeshes\\wh_variantmodels\\wm2\\tech\\one.anim",
+   "variantmeshes\\wh_variantmodels\\wm2\\tech\\two.anim",
+   "variantmeshes\\wh_variantmodels\\wm4\\tech\\x.anim",
+   "variantmeshes\\wh_variantmodels\\wm5\\tech\\z.anim",
+   "variantmeshes\\wh_variantmodels\\wm\\tech\\wm_actual.anim",
+   "variantmeshes\\wm_models\\wm_unit.wsmodel",
+   "variantmeshes\\wm_parts\\child_part.rigid_model_v2",
+   "variantmeshes\\wm_parts\\unit.rigid_model_v2"
+  ],
+  "variants2.pack": [
+   "variantmeshes\\variantmeshdefinitions\\wm_child.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_multi.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_été.variantmeshdefinition",
+   "variantmeshes\\wm_models\\Wm_Dup.wsmodel",
+   "variantmeshes\\wm_models\\wm_dup.wsmodel",
+   "variantmeshes\\wm_models\\wm_half.xml.material",
+   "variantmeshes\\wm_models\\wm_lz4.wsmodel",
+   "variantmeshes\\wm_models\\wm_unit.xml.material",
+   "variantmeshes\\wm_unicode\\ÉTÉ_UPPER.wsmodel",
+   "variantmeshes\\wm_unicode\\été_ünit.wsmodel",
+   "variantmeshes\\wm_unicode\\变体.wsmodel"
+  ],
+  "variants_dds.pack": [
+   "variantmeshes\\..\\wm_escape.dds",
+   "variantmeshes\\variantmeshdefinitions\\wm_multi.variantmeshdefinition",
+   "variantmeshes\\wm_a\\wm_collide.dds",
+   "variantmeshes\\wm_b\\WM_Collide.dds",
+   "variantmeshes\\wm_dots\\a..b.dds",
+   "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds",
+   "variantmeshes\\wm_tex\\wm_bc1.dds",
+   "variantmeshes\\wm_tex\\wm_bc1_cut.dds",
+   "variantmeshes\\wm_tex\\wm_bc1_cut2.dds",
+   "variantmeshes\\wm_tex\\wm_bc2.dds",
+   "variantmeshes\\wm_tex\\wm_bc3.dds",
+   "variantmeshes\\wm_tex\\wm_bc4.dds",
+   "variantmeshes\\wm_tex\\wm_bc5.dds",
+   "variantmeshes\\wm_tex\\wm_bc6h.dds",
+   "variantmeshes\\wm_tex\\wm_bc7.dds",
+   "variantmeshes\\wm_tex\\wm_dxt1.dds",
+   "variantmeshes\\wm_tex\\wm_dxt2.dds",
+   "variantmeshes\\wm_tex\\wm_dxt3.dds",
+   "variantmeshes\\wm_tex\\wm_dxt4.dds",
+   "variantmeshes\\wm_tex\\wm_dxt5.dds",
+   "variantmeshes\\wm_tex\\wm_garbage.dds",
+   "variantmeshes\\wm_tex\\wm_half_base_colour.dds",
+   "variantmeshes\\wm_tex\\wm_rgb32.dds",
+   "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+   "variantmeshes\\wm_tex\\wm_unit_mask.dds",
+   "variantmeshes\\wm_tex\\wm_vanilla_tex.dds",
+   "variantmeshes\\wm_tex\\wm_volume.dds",
+   "variantmeshes\\wm_tex\\wm_zero.dds",
+   "variantmeshes\\wm_unicode\\Ωmega.dds"
+  ],
+  "!!a.pack": [
+   "variantmeshes\\variantmeshdefinitions\\WM_Spell.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_only_a.variantmeshdefinition",
+   "variantmeshes\\wm_tex\\wm_contested.dds"
+  ],
+  "!a.pack": [
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_cdata.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_comment.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_doctype.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_dupattr.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_text_frag.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_two_mods.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_two_roots.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_unclosed.variantmeshdefinition",
+   "variantmeshes\\wh_variantmodels\\wm5\\tech\\z.anim",
+   "variantmeshes\\wh_variantmodels\\wmmod\\tech\\mod_actual.anim"
+  ],
+  "b.pack": [
+   "variantmeshes\\variantmeshdefinitions\\WM_Case.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_lz4_mod.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_spell.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_two_mods.variantmeshdefinition",
+   "variantmeshes\\variantmeshdefinitions\\wm_vanilla_vmd.variantmeshdefinition",
+   "variantmeshes\\wh_variantmodels\\wm4\\tech\\y.anim",
+   "variantmeshes\\wm_tex\\wm_contested.dds",
+   "variantmeshes\\wm_tex\\wm_vanilla_tex.dds"
+  ],
+  "z_trunc.pack": [],
+  "late.pack": [
+   "variantmeshes\\variantmeshdefinitions\\wm_late.variantmeshdefinition"
+  ]
+ },
+ "resolve": [
+  [
+   "all_exact",
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+  ],
+  [
+   "all_noext",
+   "wm_all"
+  ],
+  [
+   "all_folder_noext",
+   "variantmeshes\\wm_all"
+  ],
+  [
+   "all_upper",
+   "VARIANTMESHES\\VARIANTMESHDEFINITIONS\\WM_ALL.VARIANTMESHDEFINITION"
+  ],
+  [
+   "all_forward_slashes",
+   "variantmeshes/variantmeshdefinitions/wm_all.variantmeshdefinition"
+  ],
+  [
+   "all_leading_slash",
+   "\\variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+  ],
+  [
+   "all_double_slashes",
+   "variantmeshes\\\\variantmeshdefinitions\\\\wm_all"
+  ],
+  [
+   "all_padded",
+   "  wm_all  "
+  ],
+  [
+   "only_in_first_mod",
+   "wm_only_a"
+  ],
+  [
+   "vanilla_overridden_by_b",
+   "wm_vanilla_vmd"
+  ],
+  [
+   "vanilla_relative_order",
+   "wm_multi"
+  ],
+  [
+   "two_mods",
+   "wm_two_mods"
+  ],
+  [
+   "case_lower_spelling",
+   "variantmeshes\\variantmeshdefinitions\\wm_case.variantmeshdefinition"
+  ],
+  [
+   "case_mod_spelling",
+   "variantmeshes\\variantmeshdefinitions\\WM_Case.variantmeshdefinition"
+  ],
+  [
+   "case_mixed",
+   "WM_CASE"
+  ],
+  [
+   "spell_lower",
+   "wm_spell"
+  ],
+  [
+   "spell_upper",
+   "WM_SPELL"
+  ],
+  [
+   "spell_mixed",
+   "WM_Spell"
+  ],
+  [
+   "utf16_vmd",
+   "wm_utf16"
+  ],
+  [
+   "utf8_bom_vmd",
+   "wm_bom"
+  ],
+  [
+   "zero_byte",
+   "wm_zero"
+  ],
+  [
+   "empty_root",
+   "wm_empty"
+  ],
+  [
+   "cycle_a",
+   "wm_cycle_a"
+  ],
+  [
+   "missing_reference",
+   "wm_missing_ref"
+  ],
+  [
+   "zstd_payload",
+   "wm_zstd"
+  ],
+  [
+   "lz4_payload_in_mod",
+   "wm_lz4_mod"
+  ],
+  [
+   "dotted_name_is_an_extension",
+   "wm.dotted"
+  ],
+  [
+   "dotted_full",
+   "wm.dotted.variantmeshdefinition"
+  ],
+  [
+   "wsmodel",
+   "variantmeshes\\wm_models\\wm_unit.wsmodel"
+  ],
+  [
+   "wsmodel_without_extension",
+   "variantmeshes\\wm_models\\wm_unit"
+  ],
+  [
+   "material",
+   "variantmeshes\\wm_models\\wm_unit.xml.material"
+  ],
+  [
+   "lz4_wsmodel",
+   "variantmeshes\\wm_models\\wm_lz4.wsmodel"
+  ],
+  [
+   "dup_exact_upper",
+   "variantmeshes\\wm_models\\Wm_Dup.wsmodel"
+  ],
+  [
+   "dup_exact_lower",
+   "variantmeshes\\wm_models\\wm_dup.wsmodel"
+  ],
+  [
+   "dup_other_case",
+   "variantmeshes\\wm_models\\WM_DUP.wsmodel"
+  ],
+  [
+   "unicode_exact",
+   "variantmeshes\\wm_unicode\\été_ünit.wsmodel"
+  ],
+  [
+   "unicode_other_case",
+   "VARIANTMESHES\\WM_UNICODE\\ÉTÉ_ÜNIT.WSMODEL"
+  ],
+  [
+   "unicode_vmd",
+   "wm_été"
+  ],
+  [
+   "unicode_vmd_upper",
+   "WM_ÉTÉ"
+  ],
+  [
+   "cjk",
+   "variantmeshes\\wm_unicode\\变体.wsmodel"
+  ],
+  [
+   "dds_read_as_text",
+   "variantmeshes\\wm_tex\\wm_vanilla_tex.dds"
+  ],
+  [
+   "dotdot_name",
+   "variantmeshes\\..\\wm_escape.dds"
+  ],
+  [
+   "missing",
+   "wm_does_not_exist_zz"
+  ],
+  [
+   "missing_with_extension",
+   "variantmeshes\\variantmeshdefinitions\\zz.variantmeshdefinition"
+  ],
+  [
+   "empty",
+   ""
+  ],
+  [
+   "blank",
+   "   "
+  ],
+  [
+   "only_a_slash",
+   "\\"
+  ]
+ ],
+ "catalog": [
+  [
+   "all",
+   "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+  ],
+  [
+   "all_upper",
+   "variantmeshes\\variantmeshdefinitions\\WM_ALL.variantmeshdefinition"
+  ],
+  [
+   "tree_with_cycle",
+   "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+  ],
+  [
+   "cycle_a",
+   "variantmeshes\\variantmeshdefinitions\\wm_cycle_a.variantmeshdefinition"
+  ],
+  [
+   "missing_reference",
+   "variantmeshes\\variantmeshdefinitions\\wm_missing_ref.variantmeshdefinition"
+  ],
+  [
+   "empty_root",
+   "variantmeshes\\variantmeshdefinitions\\wm_empty.variantmeshdefinition"
+  ],
+  [
+   "zero_byte",
+   "variantmeshes\\variantmeshdefinitions\\wm_zero.variantmeshdefinition"
+  ],
+  [
+   "utf16",
+   "variantmeshes\\variantmeshdefinitions\\wm_utf16.variantmeshdefinition"
+  ],
+  [
+   "utf8_bom",
+   "variantmeshes\\variantmeshdefinitions\\wm_bom.variantmeshdefinition"
+  ],
+  [
+   "cdata",
+   "variantmeshes\\variantmeshdefinitions\\wm_cdata.variantmeshdefinition"
+  ],
+  [
+   "comments",
+   "variantmeshes\\variantmeshdefinitions\\wm_comment.variantmeshdefinition"
+  ],
+  [
+   "doctype_entity",
+   "variantmeshes\\variantmeshdefinitions\\wm_doctype.variantmeshdefinition"
+  ],
+  [
+   "unclosed_tag",
+   "variantmeshes\\variantmeshdefinitions\\wm_unclosed.variantmeshdefinition"
+  ],
+  [
+   "duplicate_attribute",
+   "variantmeshes\\variantmeshdefinitions\\wm_dupattr.variantmeshdefinition"
+  ],
+  [
+   "two_roots",
+   "variantmeshes\\variantmeshdefinitions\\wm_two_roots.variantmeshdefinition"
+  ],
+  [
+   "text_fragments",
+   "variantmeshes\\variantmeshdefinitions\\wm_text_frag.variantmeshdefinition"
+  ],
+  [
+   "zstd",
+   "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition"
+  ],
+  [
+   "unicode",
+   "variantmeshes\\variantmeshdefinitions\\wm_été.variantmeshdefinition"
+  ],
+  [
+   "no_extension_fallback",
+   "wm_all"
+  ],
+  [
+   "missing",
+   "variantmeshes\\variantmeshdefinitions\\zz_missing.variantmeshdefinition"
+  ],
+  [
+   "empty_path",
+   ""
+  ]
+ ],
+ "extract": [
+  {
+   "label": "folder_layout",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+    "variantmeshes\\wm_models\\wm_unit.wsmodel",
+    "variantmeshes\\wm_models\\wm_lz4.wsmodel",
+    "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition",
+    "variantmeshes\\wm_unicode\\été_ünit.wsmodel",
+    "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+    "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "flat_layout",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+    "variantmeshes\\wm_models\\wm_unit.wsmodel",
+    "variantmeshes\\wm_models\\wm_lz4.wsmodel",
+    "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition",
+    "variantmeshes\\wm_unicode\\été_ünit.wsmodel",
+    "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+    "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds"
+   ],
+   "preserveFolders": false,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "exclude_common_folder",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+    "variantmeshes\\wm_models\\wm_unit.wsmodel",
+    "variantmeshes\\wm_models\\wm_lz4.wsmodel",
+    "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition",
+    "variantmeshes\\wm_unicode\\été_ünit.wsmodel",
+    "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+    "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds"
+   ],
+   "preserveFolders": true,
+   "exclude": true,
+   "recursive": false
+  },
+  {
+   "label": "exclude_common_flat",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+    "variantmeshes\\wm_models\\wm_unit.wsmodel",
+    "variantmeshes\\wm_models\\wm_lz4.wsmodel",
+    "variantmeshes\\variantmeshdefinitions\\wm_zstd.variantmeshdefinition",
+    "variantmeshes\\wm_unicode\\été_ünit.wsmodel",
+    "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+    "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds"
+   ],
+   "preserveFolders": false,
+   "exclude": true,
+   "recursive": false
+  },
+  {
+   "label": "flat_collision",
+   "files": [
+    "variantmeshes\\wm_a\\wm_collide.dds",
+    "variantmeshes\\wm_b\\WM_Collide.dds"
+   ],
+   "preserveFolders": false,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "folder_no_collision",
+   "files": [
+    "variantmeshes\\wm_a\\wm_collide.dds",
+    "variantmeshes\\wm_b\\WM_Collide.dds"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "dotdot",
+   "files": [
+    "variantmeshes\\..\\wm_escape.dds",
+    "variantmeshes\\wm_dots\\a..b.dds",
+    "variantmeshes\\wm_tex\\wm_unit_mask.dds"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "dotdot_flat",
+   "files": [
+    "variantmeshes\\..\\wm_escape.dds",
+    "variantmeshes\\wm_tex\\wm_unit_mask.dds"
+   ],
+   "preserveFolders": false,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "missing_and_duplicates",
+   "files": [
+    "nope\\missing.dds",
+    "variantmeshes\\wm_tex\\wm_unit_mask.dds",
+    "VARIANTMESHES\\WM_TEX\\WM_UNIT_MASK.DDS",
+    "",
+    "variantmeshes\\wm_tex\\wm_unit_mask.dds"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "contested_file",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition",
+    "variantmeshes\\wm_tex\\wm_contested.dds",
+    "variantmeshes\\variantmeshdefinitions\\wm_two_mods.variantmeshdefinition",
+    "wm_spell"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_data",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_variants",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_first_mod",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_middle_mod",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_last_mod",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_not_in_session",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_wrong_case",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "preferred_missing_file",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_only_a.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": false
+  },
+  {
+   "label": "recursive_folder",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_flat",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+   ],
+   "preserveFolders": false,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_exclude_common",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": true,
+   "recursive": true
+  },
+  {
+   "label": "recursive_contested_root",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_preferred_mod",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_without_extension",
+   "files": [
+    "wm_tree"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_cdata",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_cdata.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_comments",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_comment.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_doctype",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_doctype.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_text_fragments",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_text_frag.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_unclosed",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_unclosed.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_missing_root",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_nonexistent.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_unsupported_root",
+   "files": [
+    "animations\\skeletons\\wm_skel_v8.anim"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_two_roots",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition",
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  },
+  {
+   "label": "recursive_cycle",
+   "files": [
+    "variantmeshes\\variantmeshdefinitions\\wm_cycle_a.variantmeshdefinition"
+   ],
+   "preserveFolders": true,
+   "exclude": false,
+   "recursive": true
+  }
+ ],
+ "extractPreferred": {
+  "preferred_data": "<root>\\game\\data\\data.pack",
+  "preferred_variants": "<root>\\game\\data\\variants.pack",
+  "preferred_first_mod": "<root>\\mods-files\\!!a.pack",
+  "preferred_middle_mod": "<root>\\mods-files\\!a.pack",
+  "preferred_last_mod": "<root>\\mods-files\\b.pack",
+  "preferred_not_in_session": "C:\\no\\such\\pack.pack",
+  "preferred_wrong_case": "<ROOT>\\MODS-FILES\\B.PACK",
+  "preferred_missing_file": "<root>\\mods-files\\b.pack",
+  "recursive_preferred_mod": "<root>\\mods-files\\b.pack"
+ },
+ "hover": [
+  "variantmeshes\\wm_tex\\wm_bc1.dds",
+  "variantmeshes\\wm_tex\\wm_bc2.dds",
+  "variantmeshes\\wm_tex\\wm_bc3.dds",
+  "variantmeshes\\wm_tex\\wm_bc7.dds",
+  "variantmeshes\\wm_tex\\wm_dxt1.dds",
+  "variantmeshes\\wm_tex\\wm_dxt3.dds",
+  "variantmeshes\\wm_tex\\wm_dxt5.dds",
+  "variantmeshes\\wm_tex\\wm_bc1_cut.dds",
+  "variantmeshes\\wm_tex\\wm_bc1_cut2.dds",
+  "variantmeshes\\wm_tex\\wm_bc4.dds",
+  "variantmeshes\\wm_tex\\wm_bc5.dds",
+  "variantmeshes\\wm_tex\\wm_bc6h.dds",
+  "variantmeshes\\wm_tex\\wm_dxt2.dds",
+  "variantmeshes\\wm_tex\\wm_dxt4.dds",
+  "variantmeshes\\wm_tex\\wm_rgb32.dds",
+  "variantmeshes\\wm_tex\\wm_volume.dds",
+  "variantmeshes\\wm_tex\\wm_unit_base_colour.dds",
+  "variantmeshes\\wm_tex\\wm_unit_mask.dds",
+  "variantmeshes\\wm_tex\\commontextures\\wm_dither.dds",
+  "variantmeshes\\wm_tex\\wm_vanilla_tex.dds",
+  "variantmeshes\\wm_tex\\wm_contested.dds",
+  "variantmeshes\\wm_tex\\wm_zero.dds",
+  "variantmeshes\\wm_tex\\wm_garbage.dds",
+  "variantmeshes\\wm_unicode\\Ωmega.dds"
+ ],
+ "uv": {
+  "catalogs": [
+   [
+    "all",
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   [
+    "only_in_first_mod",
+    "variantmeshes\\variantmeshdefinitions\\wm_only_a.variantmeshdefinition"
+   ],
+   [
+    "two_mods",
+    "variantmeshes\\variantmeshdefinitions\\wm_two_mods.variantmeshdefinition"
+   ],
+   [
+    "vanilla_overridden_by_b",
+    "variantmeshes\\variantmeshdefinitions\\wm_vanilla_vmd.variantmeshdefinition"
+   ],
+   [
+    "vanilla_relative_order",
+    "variantmeshes\\variantmeshdefinitions\\wm_multi.variantmeshdefinition"
+   ],
+   [
+    "tree_with_cycle",
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+   ],
+   [
+    "cycle_a",
+    "variantmeshes\\variantmeshdefinitions\\wm_cycle_a.variantmeshdefinition"
+   ],
+   [
+    "missing_reference",
+    "variantmeshes\\variantmeshdefinitions\\wm_missing_ref.variantmeshdefinition"
+   ],
+   [
+    "empty_root",
+    "variantmeshes\\variantmeshdefinitions\\wm_empty.variantmeshdefinition"
+   ],
+   [
+    "zero_byte",
+    "variantmeshes\\variantmeshdefinitions\\wm_zero.variantmeshdefinition"
+   ],
+   [
+    "utf16",
+    "variantmeshes\\variantmeshdefinitions\\wm_utf16.variantmeshdefinition"
+   ],
+   [
+    "utf8_bom",
+    "variantmeshes\\variantmeshdefinitions\\wm_bom.variantmeshdefinition"
+   ],
+   [
+    "cdata",
+    "variantmeshes\\variantmeshdefinitions\\wm_cdata.variantmeshdefinition"
+   ],
+   [
+    "comments",
+    "variantmeshes\\variantmeshdefinitions\\wm_comment.variantmeshdefinition"
+   ],
+   [
+    "doctype_entity",
+    "variantmeshes\\variantmeshdefinitions\\wm_doctype.variantmeshdefinition"
+   ],
+   [
+    "unclosed_tag",
+    "variantmeshes\\variantmeshdefinitions\\wm_unclosed.variantmeshdefinition"
+   ],
+   [
+    "duplicate_attribute",
+    "variantmeshes\\variantmeshdefinitions\\wm_dupattr.variantmeshdefinition"
+   ],
+   [
+    "two_roots",
+    "variantmeshes\\variantmeshdefinitions\\wm_two_roots.variantmeshdefinition"
+   ],
+   [
+    "text_fragments",
+    "variantmeshes\\variantmeshdefinitions\\wm_text_frag.variantmeshdefinition"
+   ],
+   [
+    "no_extension_is_not_completed",
+    "wm_all"
+   ],
+   [
+    "missing",
+    "variantmeshes\\variantmeshdefinitions\\zz_missing.variantmeshdefinition"
+   ],
+   [
+    "empty_path",
+    ""
+   ]
+  ],
+  "skeletons": [
+   [
+    "v8",
+    "animations\\skeletons\\wm_skel_v8.anim"
+   ],
+   [
+    "v6",
+    "animations\\skeletons\\wm_skel_v6.anim"
+   ],
+   [
+    "v7",
+    "animations\\skeletons\\wm_skel_v7.anim"
+   ],
+   [
+    "unsupported_version",
+    "animations\\skeletons\\wm_skel_v3.anim"
+   ],
+   [
+    "truncated",
+    "animations\\skeletons\\wm_skel_cut.anim"
+   ],
+   [
+    "upper_case_path",
+    "animations\\skeletons\\WM_SKEL_V8.ANIM"
+   ],
+   [
+    "forward_slashes",
+    "animations/skeletons/wm_skel_v8.anim"
+   ],
+   [
+    "not_an_animation",
+    "animations\\skeletons\\wm_skel_v8.txt"
+   ],
+   [
+    "missing",
+    "animations\\skeletons\\wm_missing.anim"
+   ],
+   [
+    "missing_in_tech_folder_found_by_fallback",
+    "variantmeshes\\wh_variantmodels\\wm\\tech\\wm_requested.anim"
+   ],
+   [
+    "tech_direct",
+    "variantmeshes\\wh_variantmodels\\wm\\tech\\wm_actual.anim"
+   ],
+   [
+    "tech_two_candidates",
+    "variantmeshes\\wh_variantmodels\\wm2\\tech\\three.anim"
+   ],
+   [
+    "tech_fallback_in_mod",
+    "variantmeshes\\wh_variantmodels\\wmmod\\tech\\mod_requested.anim"
+   ],
+   [
+    "tech_candidates_in_two_packs",
+    "variantmeshes\\wh_variantmodels\\wm4\\tech\\q.anim"
+   ],
+   [
+    "tech_same_file_in_two_packs",
+    "variantmeshes\\wh_variantmodels\\wm5\\tech\\w.anim"
+   ],
+   [
+    "tech_folder_without_anims",
+    "variantmeshes\\wh_variantmodels\\wm3\\tech\\none.anim"
+   ],
+   [
+    "tech_requested_not_in_tech_folder",
+    "variantmeshes\\wh_variantmodels\\wm\\techx\\wm_actual.anim"
+   ],
+   [
+    "empty",
+    ""
+   ],
+   [
+    "undefined",
+    null
+   ]
+  ],
+  "masks": [
+   [
+    "tree",
+    "variantmeshes\\variantmeshdefinitions\\wm_tree.variantmeshdefinition"
+   ],
+   [
+    "all",
+    "variantmeshes\\variantmeshdefinitions\\wm_all.variantmeshdefinition"
+   ],
+   [
+    "cycle_a",
+    "variantmeshes\\variantmeshdefinitions\\wm_cycle_a.variantmeshdefinition"
+   ],
+   [
+    "wsmodel_root",
+    "variantmeshes\\wm_models\\wm_unit.wsmodel"
+   ],
+   [
+    "material_root",
+    "variantmeshes\\wm_models\\wm_unit.xml.material"
+   ],
+   [
+    "half_material_root",
+    "variantmeshes\\wm_models\\wm_half.xml.material"
+   ],
+   [
+    "unsupported_root",
+    "variantmeshes\\wm_parts\\unit.rigid_model_v2"
+   ],
+   [
+    "missing",
+    "variantmeshes\\variantmeshdefinitions\\zz_missing.variantmeshdefinition"
+   ],
+   [
+    "empty",
+    ""
+   ]
+  ],
+  "binExtra": [
+   [
+    "missing_table",
+    "zz_no_table",
+    "ground"
+   ],
+   [
+    "missing_table_bad_profile",
+    "zz_no_table",
+    "bogus"
+   ],
+   [
+    "invalid_name_slash",
+    "a/b",
+    "ground"
+   ],
+   [
+    "invalid_name_space",
+    "a b",
+    "ground"
+   ],
+   [
+    "empty_name",
+    "",
+    "ground"
+   ],
+   [
+    "dots_allowed",
+    "wm_hu_table.bin",
+    "ground"
+   ],
+   [
+    "null_profile",
+    "wm_hu_table",
+    null
+   ],
+   [
+    "case_insensitive_table",
+    "WM_HU_TABLE",
+    "ground"
+   ]
+  ],
+  "binTables": [
+   "wm_hu_table",
+   "wm_v2_table",
+   "wm_bad_table",
+   "wm_noanim_table"
+  ]
+ }
+}

@@ -50,6 +50,7 @@ mod workshop_staging;
 mod tech;
 mod unit_viewer;
 mod visuals;
+mod visuals_session;
 mod vanilla_cache;
 mod vanilla_loc_store;
 mod vanilla_pack_cache;

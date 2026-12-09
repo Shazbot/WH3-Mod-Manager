@@ -4568,6 +4568,37 @@ export type VariantDetails = {
 	superLowPolyFilename: string,
 };
 
+export type VariantMeshCatalog = {
+	assetPath: string,
+	slots: VariantMeshSlot[],
+	combinationCount: number | null,
+	combinationCountCapped: boolean,
+	diagnostics: string[],
+};
+
+export type VariantMeshChoice = {
+	index: number | null,
+	key: string,
+	label: string,
+	targetPath?: string | null,
+	kind: string,
+};
+
+export type VariantMeshSelection = {
+	slotPath: string,
+	choiceIndex: number | null,
+};
+
+export type VariantMeshSlot = {
+	slotPath: string,
+	name: string,
+	label: string,
+	attachmentPoint?: string | null,
+	choices: VariantMeshChoice[],
+	defaultChoiceIndex: number | null,
+	parent?: VariantMeshSelection | null,
+};
+
 /**  TypeScript `Field`. */
 export type ViewField = {
 	type: string,
@@ -4577,11 +4608,114 @@ export type ViewField = {
 
 export type ViewFieldValue = number | null | string;
 
+export type VisualsFileResult = {
+	path: string,
+	ext: string,
+};
+
 /**  One enabled mod. */
 export type VisualsModArg = {
 	path: string,
 	/**  The label shown as the unit's origin (`humanName`, else the file name without `.pack`). */
 	label: string,
+};
+
+export type VisualsReadVmdArgs = {
+	sessionId: string,
+	fileName: string,
+};
+
+export type VisualsReadVmdResult = {
+	success: boolean,
+	error?: string | null,
+	text?: string | null,
+	resolved?: VisualsResolvedFile | null,
+};
+
+export type VisualsResetArgs = Record<string, never>;
+
+export type VisualsResetResult = {
+	success: boolean,
+};
+
+export type VisualsResolveArgs = {
+	sessionId: string,
+	fileName: string,
+	/**  Complete a name without a real extension to `variantmeshes\variantmeshdefinitions\<name>.variantmeshdefinition`. */
+	variantMeshDefinitionFallback?: boolean | null,
+	/**  Tried first when it is exactly one of the session's pack paths. */
+	preferredPackPath?: string | null,
+};
+
+export type VisualsResolveResult = {
+	success: boolean,
+	error?: string | null,
+	/**  The normalized (and completed) path; empty when the name is empty after normalizing. */
+	requestedPath: string,
+	/**  Absent when no pack holds the file. */
+	packPath?: string | null,
+	/**  The pack's own spelling. */
+	fileName?: string | null,
+};
+
+export type VisualsResolvedFile = {
+	packPath: string,
+	fileName: string,
+};
+
+export type VisualsSearchArgs = {
+	sessionId: string,
+	/**  Absent or null searches everything. */
+	query?: string | null,
+	/**
+	 *  Any JSON value, read like the handler's JavaScript did: `NaN` arrives as null, numeric strings work, 0 or
+	 *  null mean 0.
+	 */
+	offset?: unknown,
+	/**  Like `offset`; 0, null and `NaN` mean 1000, the page is at most 1000 and at least 1. */
+	limit?: unknown,
+};
+
+export type VisualsSearchResult = {
+	success: boolean,
+	error?: string | null,
+	/**  Matches before paging. */
+	total: number | null,
+	results: VisualsFileResult[],
+};
+
+export type VisualsSessionDiagnosticsArgs = {
+	sessionId: string,
+};
+
+export type VisualsSessionDiagnosticsResult = {
+	success: boolean,
+	error?: string | null,
+	/**  One line per pack the session skipped (D-UNREADABLE), for the adapter to log. */
+	diagnostics: string[],
+};
+
+export type VisualsSessionOpenArgs = {
+	/**  `visuals_` + the object-hash of game, language and the sorted enabled mod paths; computed by the adapter. */
+	sessionId: string,
+	/**  Game id (`wh3`, `wh2`, ...); every pack of the session is opened with it. */
+	game: string,
+	/**  Low to high priority: `variants*.pack` in collator order, then `data.pack`; only the files that exist. */
+	vanillaPackPaths: string[],
+	/**  In `sortByNameAndLoadOrder` order (the first one wins). */
+	modPackPaths: string[],
+	/**  `userData/visuals/files-cache-<game>.bin`. */
+	cachePath: string,
+	/**  Stored in the cache header; a cache of another app version is ignored. */
+	appVersion: string,
+	/**  Also answer whether every pack has a current cache entry, setting the file list from it when so. */
+	prefill?: boolean | null,
+};
+
+export type VisualsSessionOpenResult = {
+	success: boolean,
+	/**  With `prefill`: every pack had a current cache entry, so the file list is ready. */
+	prefilled: boolean,
 };
 
 /**  One record of the unit list, in the key order of the TypeScript object (`undefined` fields are omitted). */
@@ -4624,6 +4758,17 @@ export type VisualsUnitsArgs = {
 
 export type VisualsUnitsResult = {
 	units: VisualsUnit[],
+};
+
+export type VisualsVmdCatalogArgs = {
+	sessionId: string,
+	assetPath: string,
+};
+
+export type VisualsVmdCatalogResult = {
+	success: boolean,
+	error?: string | null,
+	catalog?: VariantMeshCatalog | null,
 };
 
 export type VortexData = {
@@ -4984,7 +5129,14 @@ export const COMMAND_NAMES = [
   "vanilla_pack_index_select_packs_holding_tables",
   "vanilla_pack_index_tree_children",
   "vanilla_pack_index_tree_children_all",
+  "visuals_read_vmd",
+  "visuals_reset",
+  "visuals_resolve",
+  "visuals_search",
+  "visuals_session_diagnostics",
+  "visuals_session_open",
   "visuals_units",
+  "visuals_vmd_catalog",
   "watch_start",
   "workshop_staging_cleanup_root",
   "workshop_staging_copy",
@@ -5166,7 +5318,14 @@ export interface Commands {
   vanillaPackIndexSelectPacksHoldingTables(args: VanillaPackIndexSelectTablesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
   vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
   vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
+  visualsReadVmd(args: VisualsReadVmdArgs, requestId?: string): Promise<VisualsReadVmdResult>;
+  visualsReset(args: VisualsResetArgs, requestId?: string): Promise<VisualsResetResult>;
+  visualsResolve(args: VisualsResolveArgs, requestId?: string): Promise<VisualsResolveResult>;
+  visualsSearch(args: VisualsSearchArgs, requestId?: string): Promise<VisualsSearchResult>;
+  visualsSessionDiagnostics(args: VisualsSessionDiagnosticsArgs, requestId?: string): Promise<VisualsSessionDiagnosticsResult>;
+  visualsSessionOpen(args: VisualsSessionOpenArgs, requestId?: string): Promise<VisualsSessionOpenResult>;
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
+  visualsVmdCatalog(args: VisualsVmdCatalogArgs, requestId?: string): Promise<VisualsVmdCatalogResult>;
   watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
@@ -5499,8 +5658,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("vanilla_pack_index_tree_children", JSON.stringify(args), requestId)) as VanillaPackIndexTreePage,
   vanillaPackIndexTreeChildrenAll: async (args, requestId) =>
     JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
+  visualsReadVmd: async (args, requestId) =>
+    JSON.parse(await transport("visuals_read_vmd", JSON.stringify(args), requestId)) as VisualsReadVmdResult,
+  visualsReset: async (args, requestId) =>
+    JSON.parse(await transport("visuals_reset", JSON.stringify(args), requestId)) as VisualsResetResult,
+  visualsResolve: async (args, requestId) =>
+    JSON.parse(await transport("visuals_resolve", JSON.stringify(args), requestId)) as VisualsResolveResult,
+  visualsSearch: async (args, requestId) =>
+    JSON.parse(await transport("visuals_search", JSON.stringify(args), requestId)) as VisualsSearchResult,
+  visualsSessionDiagnostics: async (args, requestId) =>
+    JSON.parse(await transport("visuals_session_diagnostics", JSON.stringify(args), requestId)) as VisualsSessionDiagnosticsResult,
+  visualsSessionOpen: async (args, requestId) =>
+    JSON.parse(await transport("visuals_session_open", JSON.stringify(args), requestId)) as VisualsSessionOpenResult,
   visualsUnits: async (args, requestId) =>
     JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
+  visualsVmdCatalog: async (args, requestId) =>
+    JSON.parse(await transport("visuals_vmd_catalog", JSON.stringify(args), requestId)) as VisualsVmdCatalogResult,
   watchStart: async (args, requestId) =>
     JSON.parse(await transport("watch_start", JSON.stringify(args), requestId)) as WatchStartResult,
   workshopStagingCleanupRoot: async (args, requestId) =>
