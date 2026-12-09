@@ -1,6 +1,7 @@
 // The Visuals session adapters (S17-2a): argument shapes, response forwarding, error forwarding, the hover buffer and
 // the game-switch reset, over a mocked backend. The handlers' real wiring is covered by the S17-0 golden test.
 import hash from "object-hash";
+import { unitAssetUrl } from "../../src/assetUrls";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const backend = vi.hoisted(() => ({
@@ -24,7 +25,12 @@ import {
   buildVisualsPackLists,
   buildVisualsSessionId,
   extractVisualsFilesToDirectory,
+  getUnitPainterFactionMaskBindings,
+  getUnitViewerAnimationBinClips,
+  getUnitViewerSkeletonAnim,
+  getUnitViewerVariantMeshCatalog,
   getVisualsDdsPreview,
+  openUnitViewerHelperSession,
   getVisualsVariantMeshCatalog,
   openVisualsSession,
   readVariantMeshDefinition,
@@ -266,5 +272,93 @@ describe("DDS hover", () => {
     backend.commandWithBuffers.mockRejectedValueOnce(new Error("decode failed"));
     await expect(getVisualsDdsPreview("s1", "a.dds")).resolves.toBeUndefined();
     expect(error.mock.calls[0][0]).toBe("Failed to build Visuals DDS preview:");
+  });
+});
+
+describe("Unit Viewer helpers", () => {
+  it("opens the helper session with the arguments given", async () => {
+    backend.command.mockResolvedValueOnce('{"success":true}');
+    const args = {
+      sessionId: "uv1",
+      game: "wh3",
+      assetPackPaths: ["a", "b"],
+      vanillaPackNames: ["data.pack"],
+      dataFolder: "d",
+      vanillaPackIndex: null,
+    };
+    await openUnitViewerHelperSession(args);
+    expect(lastCall()).toEqual({ name: "unit_viewer_helper_session_open", args, requestId: null });
+  });
+
+  it("forwards the catalog text and shapes bin clips and skeletons like the old handlers", async () => {
+    const text = '{"success":true,"catalog":{"slots":[]}}';
+    backend.command.mockResolvedValueOnce(text);
+    await expect(getUnitViewerVariantMeshCatalog("uv1", "wm_all")).resolves.toBe(text);
+    expect(lastCall()).toMatchObject({ name: "unit_viewer_vmd_catalog", args: { sessionId: "uv1", assetPath: "wm_all" } });
+    respond({ success: false, error: "Unit Viewer session expired" });
+    await expect(getUnitViewerVariantMeshCatalog("gone", "x")).resolves.toEqual({
+      success: false,
+      error: "Unit Viewer session expired",
+    });
+
+    respond({ success: true, clips: ["a.anim"], standingClip: "s.anim", fragmentPath: "animations/database/battle/bin/t.bin" });
+    await expect(getUnitViewerAnimationBinClips("uv1", "t", "rider")).resolves.toEqual({
+      success: true,
+      clips: ["a.anim"],
+      standingClip: "s.anim",
+      standingClipMetadataPath: undefined,
+      fragmentPath: "animations/database/battle/bin/t.bin",
+    });
+    expect(lastCall()).toMatchObject({ name: "unit_viewer_bin_clips", args: { sessionId: "uv1", tableName: "t", profile: "rider" } });
+    respond({ success: false, error: "Invalid animation table" });
+    await expect(getUnitViewerAnimationBinClips("uv1", "../x")).resolves.toEqual({
+      success: false,
+      error: "Invalid animation table",
+    });
+
+    respond({ success: true, bones: [{ name: "b" }], resolvedPath: "p.anim" });
+    await expect(getUnitViewerSkeletonAnim("uv1", "p.anim")).resolves.toEqual({
+      success: true,
+      bones: [{ name: "b" }],
+      resolvedPath: "p.anim",
+    });
+    expect(lastCall().name).toBe("unit_viewer_skeleton_anim");
+  });
+
+  it("builds the mask URL with the Unit Viewer session id", async () => {
+    respond({
+      success: true,
+      bindings: [{ baseColourSourcePath: "tex\\a.dds", baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"], maskPath: "Tex\\M.dds" }],
+    });
+    const result = await getUnitPainterFactionMaskBindings("uv-session", "wm_all");
+    expect(lastCall()).toMatchObject({ name: "unit_painter_faction_mask_bindings", args: { sessionId: "uv-session" } });
+    expect(result).toEqual({
+      success: true,
+      bindings: [
+        {
+          baseColourSourcePath: "tex\\a.dds",
+          baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"],
+          maskUrl: unitAssetUrl("uv-session", "Tex\\M.dds"),
+        },
+      ],
+    });
+    expect((result as { bindings: Array<{ maskUrl: string }> }).bindings[0].maskUrl).toContain(
+      encodeURIComponent("uv-session"),
+    );
+  });
+
+  it("keeps the default error strings and answers the native-addon error when the addon is off", async () => {
+    backend.command.mockRejectedValue("not an Error");
+    await expect(getUnitViewerAnimationBinClips("u", "t")).resolves.toEqual({ success: false, error: "Failed to read animation table" });
+    await expect(getUnitViewerSkeletonAnim("u", "a.anim")).resolves.toEqual({ success: false, error: "Failed to read animation skeleton" });
+    await expect(getUnitPainterFactionMaskBindings("u", "a")).resolves.toEqual({ success: false, error: "Failed to resolve faction-colour masks" });
+    await expect(getUnitViewerVariantMeshCatalog("u", "a")).resolves.toEqual({ success: false, error: "Failed to resolve unit appearances" });
+    backend.unavailable = addonError;
+    const failed = { success: false, error: addonError.message };
+    await expect(getUnitViewerVariantMeshCatalog("u", "a")).resolves.toEqual(failed);
+    await expect(getUnitViewerAnimationBinClips("u", "t")).resolves.toEqual(failed);
+    await expect(getUnitViewerSkeletonAnim("u", "a.anim")).resolves.toEqual(failed);
+    await expect(getUnitPainterFactionMaskBindings("u", "a")).resolves.toEqual(failed);
+    await expect(openUnitViewerHelperSession({} as never)).rejects.toThrow(/native addon/);
   });
 });

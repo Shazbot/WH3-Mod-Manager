@@ -49,7 +49,11 @@ export const makeMod = (modPath: string, loadOrder?: number): Mod => {
 };
 
 /** Handlers that answer the backend's JSON text on success; the preload wrapper parses them. */
-const PARSED_BY_PRELOAD: ReadonlySet<string> = new Set(["searchVisualsFiles", "getVisualsVariantMeshCatalog"]);
+const PARSED_BY_PRELOAD: ReadonlySet<string> = new Set([
+  "searchVisualsFiles",
+  "getVisualsVariantMeshCatalog",
+  "getUnitViewerVariantMeshCatalog",
+]);
 
 export interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;

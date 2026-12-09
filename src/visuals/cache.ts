@@ -1,5 +1,3 @@
-import { clearFeatureModSegmentsMemory } from "../featureModSegmentsCache";
-
 /**
  * Bump whenever the cached shape changes. Since S17 only the headless catalog (`referenceCache.ts`) reads these legacy
  * files, read-only; the app's Visuals file lists live in the Rust session's own cache (`files-cache-<game>.bin`).
@@ -73,8 +71,4 @@ export const getVisualsFileExtension = (fileName: string): VisualsFileExtension 
   if (normalizedName.endsWith(".rigid_model_v2")) return "rigid_model_v2";
   if (normalizedName.endsWith(".dds")) return "dds";
   return undefined;
-};
-
-export const clearVisualsMemoryCache = () => {
-  clearFeatureModSegmentsMemory(VISUALS_CACHE_DIR);
 };

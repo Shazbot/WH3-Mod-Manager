@@ -5,6 +5,10 @@
 import hash from "object-hash";
 import * as nodePath from "path";
 import type {
+  UnitPainterFactionMaskBindingsResult,
+  UnitViewerBinClipsResult,
+  UnitViewerHelperSessionOpenArgs,
+  UnitViewerSkeletonAnimResult,
   VisualsDdsPreviewResult,
   VisualsExtractResult,
   VisualsReadVmdResult,
@@ -13,6 +17,7 @@ import type {
   VisualsSessionOpenArgs,
   VisualsSessionOpenResult,
 } from "./bindings";
+import { unitAssetUrl } from "../assetUrls";
 import { getMainBackend } from "./main";
 import { collator } from "../utility/packFileSorting";
 
@@ -203,5 +208,80 @@ export const getVisualsDdsPreview = async (
   } catch (error) {
     console.error("Failed to build Visuals DDS preview:", assetPath, error);
     return undefined;
+  }
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Unit Viewer helpers (S17-2b): the four preview helpers read through the Rust helper session opened for the Unit
+// Viewer session id by `getUnitViewerCatalog`.
+
+/** Opens the Rust helper session of a Unit Viewer session (the backend keeps the two most recent). */
+export const openUnitViewerHelperSession = async (args: UnitViewerHelperSessionOpenArgs): Promise<void> => {
+  await command("unit_viewer_helper_session_open", args);
+};
+
+const failure = (parsed: { error?: string | null }, fallback: string): Failure => ({
+  success: false,
+  error: parsed.error || fallback,
+});
+
+export const getUnitViewerVariantMeshCatalog = async (
+  sessionId: string,
+  assetPath: string,
+): Promise<string | Failure> => {
+  try {
+    const text = await command("unit_viewer_vmd_catalog", { sessionId, assetPath: assetPath || "" });
+    return forwardJson(text, "Failed to resolve unit appearances");
+  } catch (error) {
+    return { success: false, error: visualsErrorMessage(error, "Failed to resolve unit appearances") };
+  }
+};
+
+export const getUnitViewerAnimationBinClips = async (sessionId: string, tableName: string, profile: unknown = "ground") => {
+  try {
+    const result = JSON.parse(
+      await command("unit_viewer_bin_clips", { sessionId, tableName, profile }),
+    ) as UnitViewerBinClipsResult;
+    if (!result.success) return failure(result, "Failed to read animation table");
+    return {
+      success: true,
+      clips: result.clips ?? [],
+      standingClip: result.standingClip ?? undefined,
+      standingClipMetadataPath: result.standingClipMetadataPath ?? undefined,
+      fragmentPath: result.fragmentPath ?? undefined,
+    };
+  } catch (error) {
+    return { success: false, error: visualsErrorMessage(error, "Failed to read animation table") };
+  }
+};
+
+export const getUnitViewerSkeletonAnim = async (sessionId: string, assetPath: string) => {
+  try {
+    const result = JSON.parse(
+      await command("unit_viewer_skeleton_anim", { sessionId, assetPath: assetPath || "" }),
+    ) as UnitViewerSkeletonAnimResult;
+    if (!result.success) return failure(result, "Failed to read animation skeleton");
+    return { success: true, bones: result.bones ?? [], resolvedPath: result.resolvedPath ?? undefined };
+  } catch (error) {
+    return { success: false, error: visualsErrorMessage(error, "Failed to read animation skeleton") };
+  }
+};
+
+export const getUnitPainterFactionMaskBindings = async (sessionId: string, assetPath: string) => {
+  try {
+    const result = JSON.parse(
+      await command("unit_painter_faction_mask_bindings", { sessionId, assetPath: assetPath || "" }),
+    ) as UnitPainterFactionMaskBindingsResult;
+    if (!result.success) return failure(result, "Failed to resolve faction-colour masks");
+    return {
+      success: true,
+      bindings: (result.bindings ?? []).map((binding) => ({
+        baseColourSourcePath: binding.baseColourSourcePath,
+        baseColourPreviewFileNames: binding.baseColourPreviewFileNames,
+        maskUrl: unitAssetUrl(sessionId, binding.maskPath),
+      })),
+    };
+  } catch (error) {
+    return { success: false, error: visualsErrorMessage(error, "Failed to resolve faction-colour masks") };
   }
 };

@@ -868,7 +868,10 @@ const api = {
   }> => ipcRenderer.invoke("getUnitViewerSkeletonAnim", sessionId, assetPath),
 
   getUnitViewerVariantMeshCatalog: (sessionId: string, assetPath: string): Promise<VariantMeshCatalogResponse> =>
-    ipcRenderer.invoke("getUnitViewerVariantMeshCatalog", sessionId, assetPath),
+    // A success is the backend's JSON text; failures are plain objects.
+    ipcRenderer
+      .invoke("getUnitViewerVariantMeshCatalog", sessionId, assetPath)
+      .then((response: unknown) => (typeof response === "string" ? JSON.parse(response) : response)),
 
   getVisualsVariantMeshCatalog: (sessionId: string, assetPath: string): Promise<VariantMeshCatalogResponse> =>
     // The main process answers a success as the backend's JSON text; failures are plain objects.

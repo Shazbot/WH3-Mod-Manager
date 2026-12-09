@@ -42,10 +42,7 @@ import {
   validateOnnxBundlePaths,
 } from "./nodeGraph/onnxFlow";
 import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
-import { extractBinAnimClipPaths, pickBinStandingEntry } from "./visuals/twAnimBin";
-import { findTechAnimationFallback, parseTwAnimSkeleton } from "./visuals/twAnimSkeleton";
 import { findUnitViewerAssetFiles, getUnitViewerAssetCandidates } from "./unitViewer/assets";
-import { buildVariantMeshCatalog, type VariantMeshCatalog } from "./visuals/variantMesh";
 import { BUILDINGS_TABLES } from "./buildingsData/data";
 import { LOC_TABLE, newRowsByTable, type BuildingsEditState } from "./buildingsData/edits";
 import type {
@@ -88,7 +85,6 @@ import type {
   GlobalSearchResultBatch,
 } from "./globalSearch/types";
 import {
-  clearVisualsMemoryCache,
   VISUALS_CACHE_DIR,
 } from "./visuals/cache";
 import { buildVisualsUnitsArgs, buildVisualsUnitsResponse, visualsUnitsCacheFileName } from "./backend/visualsUnits";
@@ -96,6 +92,11 @@ import {
   buildVisualsPackLists,
   buildVisualsSessionId,
   extractVisualsFilesToDirectory as extractVisualsFiles,
+  getUnitPainterFactionMaskBindings,
+  getUnitViewerAnimationBinClips,
+  getUnitViewerSkeletonAnim,
+  getUnitViewerVariantMeshCatalog as getUnitViewerVariantMeshCatalogText,
+  openUnitViewerHelperSession,
   getVisualsDdsPreview,
   getVisualsVariantMeshCatalog as getVisualsVariantMeshCatalogText,
   openVisualsSession,
@@ -105,11 +106,6 @@ import {
   searchVisualsFiles as searchVisualsFilesText,
   visualsFilesCacheFileName,
 } from "./backend/visualsSession";
-import {
-  getSupportedVisualDependencyExtension,
-  getSupportedVisualReferences,
-  getVisualMaterialFactionTextures,
-} from "./visuals/dependencies";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
 import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
@@ -285,7 +281,6 @@ import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
 import { waitForModDownloads } from "./steamDownloadWait";
 import {
   captureMainVanillaPackIndexRequest,
-  filesUnderPrefixMainVanillaPackIndex,
   getConfirmedMainVanillaPackIndexNumber,
   getMainVanillaPackPaths,
   resolveMainVanillaPackIndex,
@@ -587,8 +582,6 @@ type UnitViewerSession = {
   pendingAssets: Map<string, Promise<AssetBytes | undefined>>;
   /** A batch read in flight, which single asset requests wait behind rather than race. */
   pendingPrewarm?: Promise<unknown>;
-  /** Parsed VMD catalogs, shared by animation/export requests for this unit-viewer session. */
-  variantMeshCatalogs: Map<string, Promise<VariantMeshCatalog>>;
   createdAt: number;
 };
 const unitViewerSessions = new Map<string, UnitViewerSession>();
@@ -694,15 +687,6 @@ const decodePackedFileText = (packedFile: PackedFile) => {
   if (packedFile.text != null) return packedFile.text;
   if (!packedFile.buffer) return undefined;
   const buffer = packedFile.buffer;
-  if (buffer.length >= 2 && buffer.subarray(0, 2).toString("hex") === "fffe") {
-    return buffer.subarray(2).toString("utf16le");
-  }
-  if (buffer.length >= 3 && buffer.subarray(0, 3).toString("hex") === "efbbbf") {
-    return buffer.subarray(3).toString("utf8");
-  }
-  return buffer.toString("utf8");
-};
-const decodePackedAssetText = (buffer: Buffer) => {
   if (buffer.length >= 2 && buffer.subarray(0, 2).toString("hex") === "fffe") {
     return buffer.subarray(2).toString("utf16le");
   }
@@ -1646,8 +1630,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         assetCache: new Map(),
         assetCacheBytes: 0,
         pendingAssets: new Map(),
-        variantMeshCatalogs: new Map(),
         createdAt: Date.now(),
+      });
+      // The Rust helper session behind the four preview helpers (vmd catalog, bin clips, skeleton, masks).
+      const helperGame = appData.currentGame;
+      await openUnitViewerHelperSession({
+        sessionId,
+        game: helperGame,
+        assetPackPaths: getUnitViewerAssetPackPaths(enabledMods),
+        vanillaPackNames: [...appData.allVanillaPackNames],
+        dataFolder: appData.gamesToGameFolderPaths[helperGame]?.dataFolder ?? "",
+        vanillaPackIndex: (await resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest())).arg ?? null,
       });
       // The one being replaced is kept, and nothing older.
       //
@@ -1688,164 +1681,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   });
 
-  ipcMain.handle("getUnitPainterFactionMaskBindings", async (_event, sessionId: string, assetPath: string) => {
-    try {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const rootPath = normalizePackFilePath(assetPath || "");
-      if (!rootPath) return { success: false, error: "Missing variantmeshdefinition path" };
-      const queue = [rootPath];
-      const seen = new Set<string>();
-      const bindings: Array<{ baseColourSourcePath: string; baseColourPreviewFileNames: string[]; maskUrl: string }> =
-        [];
-      const bindingKeys = new Set<string>();
-      while (queue.length > 0) {
-        const requestedPath = queue.shift()!;
-        const key = normalizePackFilePathKey(requestedPath);
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        const extension = getSupportedVisualDependencyExtension(requestedPath);
-        if (extension !== "variantmeshdefinition" && extension !== "wsmodel" && extension !== "xml.material") continue;
-        const asset = await getUnitViewerAsset(session, requestedPath);
-        if (!asset) continue;
-        const text = decodePackedAssetText(asset.buffer);
-        if (!text) continue;
-        if (extension === "xml.material") {
-          const textures = getVisualMaterialFactionTextures(text);
-          if (textures?.baseColourPath && textures.maskPath) {
-            const basePath = textures.baseColourPath;
-            const maskPath = textures.maskPath;
-            const bindingKey = `${normalizePackFilePathKey(basePath)}\0${normalizePackFilePathKey(maskPath)}`;
-            if (!bindingKeys.has(bindingKey)) {
-              bindingKeys.add(bindingKey);
-              const normalizedBasePath = basePath.replaceAll("\\", "/").trim().toLowerCase();
-              const stem =
-                basePath
-                  .split(/[\\/]/)
-                  .pop()
-                  ?.replace(/\.[^.]+$/, "") || "texture";
-              const cacheKey = `${normalizedBasePath}|default|False|ktx2|srgb=True`;
-              const hash = createHash("sha256").update(`${normalizedBasePath}|${cacheKey}`).digest("hex").slice(0, 10);
-              bindings.push({
-                baseColourSourcePath: basePath,
-                baseColourPreviewFileNames: [`${stem}_${hash}.ktx2`, `${stem}.ktx2`],
-                maskUrl: unitAssetUrl(sessionId, maskPath),
-              });
-            }
-          }
-        }
-        for (const reference of getSupportedVisualReferences(text)) {
-          const referenceExtension = getSupportedVisualDependencyExtension(reference);
-          if (
-            referenceExtension === "variantmeshdefinition" ||
-            referenceExtension === "wsmodel" ||
-            referenceExtension === "xml.material"
-          ) {
-            queue.push(reference);
-          }
-        }
-      }
-      return { success: true, bindings };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to resolve faction-colour masks",
-      };
-    }
-  });
-
-  ipcMain.handle("getUnitViewerVariantMeshCatalog", async (_event, sessionId: string, assetPath: string) => {
-    try {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const normalizedPath = normalizePackFilePath(assetPath || "");
-      if (!normalizedPath) return { success: false, error: "Missing variantmeshdefinition path" };
-      const cacheKey = normalizedPath.toLowerCase();
-      const cached = session.variantMeshCatalogs.get(cacheKey);
-      const catalogPromise =
-        cached ||
-        buildVariantMeshCatalog(normalizedPath, async (definitionPath) => {
-          const asset = await getUnitViewerAsset(session, definitionPath);
-          return asset ? decodePackedAssetText(asset.buffer) : undefined;
-        });
-      if (!cached) session.variantMeshCatalogs.set(cacheKey, catalogPromise);
-      try {
-        return { success: true, catalog: await catalogPromise };
-      } catch (error) {
-        if (session.variantMeshCatalogs.get(cacheKey) === catalogPromise) session.variantMeshCatalogs.delete(cacheKey);
-        throw error;
-      }
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to resolve unit appearances",
-      };
-    }
-  });
-
-  ipcMain.handle(
-    "getUnitViewerAnimationBinClips",
-    async (_event, sessionId: string, tableName: string, profile = "ground") => {
-      try {
-        const session = unitViewerSessions.get(sessionId);
-        if (!session) return { success: false, error: "Unit Viewer session expired" };
-        if (!/^[\w.-]+$/.test(tableName || "")) return { success: false, error: "Invalid animation table" };
-        const asset = await getUnitViewerAsset(session, `animations\\database\\battle\\bin\\${tableName}.bin`);
-        if (!asset) return { success: false, error: "Animation table not found" };
-        if (profile !== "ground" && profile !== "rider" && profile !== "flying" && profile !== "riderFlying") {
-          return { success: false, error: "Invalid animation profile" };
-        }
-        const standing = pickBinStandingEntry(asset.buffer, profile);
-        return {
-          success: true,
-          clips: extractBinAnimClipPaths(asset.buffer),
-          standingClip: standing?.clip,
-          standingClipMetadataPath: standing?.metadataPath,
-          fragmentPath: `animations/database/battle/bin/${tableName}.bin`,
-        };
-      } catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : "Failed to read animation table" };
-      }
-    },
+  ipcMain.handle("getUnitPainterFactionMaskBindings", (_event, sessionId: string, assetPath: string) =>
+    getUnitPainterFactionMaskBindings(sessionId, assetPath),
   );
 
-  ipcMain.handle("getUnitViewerSkeletonAnim", async (_event, sessionId: string, assetPath: string) => {
-    try {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const normalizedPath = normalizePackFilePath(assetPath || "");
-      if (!/\.anim$/i.test(normalizedPath)) return { success: false, error: "Not an animation path" };
-      let asset = await getUnitViewerAsset(session, normalizedPath);
-      if (!asset && /\\tech\\[^\\]+\.anim$/i.test(normalizedPath)) {
-        const folder = normalizedPath.slice(0, normalizedPath.lastIndexOf("\\") + 1);
-        const request = captureMainVanillaPackIndexRequest();
-        const availablePaths = new Set<string>();
-        const sessionPackNames = new Set(
-          session.assetPackPaths.map((packPath) => nodePath.basename(packPath).toLowerCase()),
-        );
-        const vanillaFiles = await filesUnderPrefixMainVanillaPackIndex(request, folder);
-        if (vanillaFiles !== undefined) {
-          for (const { path: filePath, packName } of vanillaFiles) {
-            if (sessionPackNames.has(packName.toLowerCase())) availablePaths.add(filePath);
-          }
-        }
-        const vanillaNames = new Set([...appData.allVanillaPackNames].map((name) => name.toLowerCase()));
-        for (const packPath of session.assetPackPaths) {
-          if (vanillaFiles !== undefined && vanillaNames.has(nodePath.basename(packPath).toLowerCase())) continue;
-          const pack = await getOrLoadPackFromAppData(packPath);
-          for (const file of pack?.packedFiles ?? []) {
-            if (file.name.toLowerCase().startsWith(folder.toLowerCase())) availablePaths.add(file.name);
-          }
-        }
-        const fallbackPath = findTechAnimationFallback(normalizedPath, availablePaths);
-        if (fallbackPath) asset = await getUnitViewerAsset(session, fallbackPath);
-      }
-      if (!asset) return { success: false, error: "Animation not found" };
-      return { success: true, bones: parseTwAnimSkeleton(asset.buffer), resolvedPath: asset.resolvedPath };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : "Failed to read animation skeleton" };
-    }
-  });
+  ipcMain.handle("getUnitViewerVariantMeshCatalog", (_event, sessionId: string, assetPath: string) =>
+    getUnitViewerVariantMeshCatalogText(sessionId, assetPath),
+  );
+
+  ipcMain.handle("getUnitViewerAnimationBinClips", (_event, sessionId: string, tableName: string, profile = "ground") =>
+    getUnitViewerAnimationBinClips(sessionId, tableName, profile),
+  );
+
+  ipcMain.handle("getUnitViewerSkeletonAnim", (_event, sessionId: string, assetPath: string) =>
+    getUnitViewerSkeletonAnim(sessionId, assetPath),
+  );
 
   /**
    * The unit viewer's images, served to `<img>` rather than sent as payloads.
@@ -2599,7 +2449,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
       // dropped, and its vanilla half is keyed on the game being left.
       ancillariesHandle = undefined;
-      clearVisualsMemoryCache();
       await resetVisualsSessions();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);
