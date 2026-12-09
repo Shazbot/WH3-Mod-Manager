@@ -104,6 +104,14 @@ vi.mock("../../src/gameSaves", async (importOriginal) => {
   };
 });
 
+const visuals = vi.hoisted(() => ({ resets: 0 }));
+vi.mock("../../src/backend/visualsSession", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/backend/visualsSession")>()),
+  resetVisualsSessions: vi.fn(async () => {
+    visuals.resets += 1;
+  }),
+}));
+
 const rules = (prefix: string) => ({
   loadOrderRules: [{ before: prefix + ".pack", after: "other.pack", subjectPackName: prefix + ".pack" }],
   disabledModLoadOrderRules: [prefix + "-rule"],
@@ -116,6 +124,7 @@ afterEach(async () => {
   ipc.main.clear();
   ipc.renderer.clear();
   saves.setups.length = 0;
+  visuals.resets = 0;
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -250,6 +259,62 @@ it("an ordinary game switch sets the saves watcher up again for the new game", a
     await vi.waitFor(() => expect(state.currentGame).toBe("rome2"));
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(saves.setups).toEqual(["rome2", "wh3", "rome2"]);
+  } finally {
+    await flushAppConfigWrites();
+  }
+}, 20_000);
+
+// S17-2a: the Visuals sessions belong to the game being left
+it("every game switch resets the Visuals sessions", async () => {
+  ipc.root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-game-switch-visuals-"));
+  vi.stubGlobal("window", {});
+  const { default: appData } = await import("../../src/appData");
+  const { default: reducer, setCurrentGame } = await import("../../src/appSlice");
+  const { default: initialState } = await import("../../src/initialAppState");
+  const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
+  const { selectConfigSavePayload } = await import("../../src/config/configSavePayload");
+  const { flushAppConfigWrites } = await import("../../src/appConfigFunctions");
+  const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
+  await import("../../src/preload");
+
+  let state = { ...initialState, currentGame: "wh3" as const } as AppState;
+  appData.currentGame = "wh3";
+  appData.hasReadConfig = true;
+  for (const game of ["wh3", "rome2"] as const) {
+    const base = path.join(ipc.root, game);
+    const folders = {
+      gamePath: path.join(base, "game"),
+      dataFolder: path.join(base, "game", "data"),
+      contentFolder: path.join(base, "content"),
+    };
+    await fs.mkdir(folders.dataFolder, { recursive: true });
+    await fs.mkdir(folders.contentFolder, { recursive: true });
+    appData.gameToConfig[game] = { ...emptyGameConfig() };
+    appData.gamesToGameFolderPaths[game] = { ...initialState.appFolderPaths, ...folders };
+  }
+  const main = {
+    webContents: {
+      send: (name: string, ...args: unknown[]) => ipc.renderer.get(name)?.({}, ...structuredClone(args)),
+      isDestroyed: () => false,
+    },
+    isDestroyed: () => false,
+    setTitle: vi.fn(),
+    once: vi.fn(),
+  };
+  registerIpcMainListeners(main as never, false);
+  window.api!.setCurrentGame((_event, payload) => {
+    state = reducer(state, setCurrentGame(payload));
+  });
+  const switchTo = (game: SupportedGames) =>
+    ipc.main.get("requestGameChange")!({}, game, structuredClone(selectConfigSavePayload(state)));
+
+  try {
+    await switchTo("rome2");
+    await vi.waitFor(() => expect(state.currentGame).toBe("rome2"));
+    expect(visuals.resets).toBe(1);
+    await switchTo("wh3");
+    await vi.waitFor(() => expect(state.currentGame).toBe("wh3"));
+    expect(visuals.resets).toBe(2);
   } finally {
     await flushAppConfigWrites();
   }

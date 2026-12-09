@@ -871,7 +871,10 @@ const api = {
     ipcRenderer.invoke("getUnitViewerVariantMeshCatalog", sessionId, assetPath),
 
   getVisualsVariantMeshCatalog: (sessionId: string, assetPath: string): Promise<VariantMeshCatalogResponse> =>
-    ipcRenderer.invoke("getVisualsVariantMeshCatalog", sessionId, assetPath),
+    // The main process answers a success as the backend's JSON text; failures are plain objects.
+    ipcRenderer
+      .invoke("getVisualsVariantMeshCatalog", sessionId, assetPath)
+      .then((response: unknown) => (typeof response === "string" ? JSON.parse(response) : response)),
 
   onWh3AssetHostDecisionRequest: (
     callback: (event: Electron.IpcRendererEvent, request: Wh3AssetHostDecisionRequest) => void,
@@ -924,7 +927,11 @@ const api = {
       ext: "variantmeshdefinition" | "wsmodel" | "rigid_model_v2" | "xml.material" | "dds";
     }[];
     error?: string;
-  }> => ipcRenderer.invoke("searchVisualsFiles", sessionId, query, offset, limit),
+  }> =>
+    // The main process answers a success as the backend's JSON text; failures are plain objects.
+    ipcRenderer
+      .invoke("searchVisualsFiles", sessionId, query, offset, limit)
+      .then((response: unknown) => (typeof response === "string" ? JSON.parse(response) : response)),
 
   openInAssetEditor: (
     sessionId: string,

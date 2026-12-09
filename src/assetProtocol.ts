@@ -136,6 +136,9 @@ const notFound = () => new Response(undefined, { status: 404 });
 /** The URL identifies the bytes, so what it addresses can never change under it. */
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
+/** A Visuals hover is served for the session's packs, which can change under the same URL, so it is not immutable. */
+const VISUALS_DDS_CACHE_CONTROL = "public, max-age=31536000";
+
 /**
  * A thumbnail URL is just a path, and the file behind a path can be replaced when a mod updates, so
  * this one cannot be cached forever. A minute keeps scrolling a list on Chromium's decoded copy
@@ -270,7 +273,7 @@ export const registerAssetProtocol = (resolvers: AssetProtocolResolvers) => {
           assetPath,
           url.searchParams.get("pack") || undefined,
         );
-        return asset ? respondWith(asset) : notFound();
+        return asset ? respondWith(asset, VISUALS_DDS_CACHE_CONTROL) : notFound();
       }
       if (url.host === MODEL_PREVIEW_HOST) {
         // segments: [previewId, ...relative preview file path]

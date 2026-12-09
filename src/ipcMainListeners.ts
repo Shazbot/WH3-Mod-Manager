@@ -18,8 +18,7 @@ import { compareFilesByteForByte } from "./utility/fileComparison";
 import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
 import { invalidateCustomizableModPath } from "./utility/customizableModsState";
 import { packMetadataNative } from "./utility/packMetadataNative";
-import { encodeDdsAsPng, encodeDdsMipAsPng } from "./esfMap/dds";
-import { inspectDdsLayout } from "./utility/ddsLayout";
+import { encodeDdsAsPng } from "./esfMap/dds";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
@@ -90,35 +89,26 @@ import type {
 } from "./globalSearch/types";
 import {
   clearVisualsMemoryCache,
-  createEmptyVisualsDataCache,
-  getCurrentVisualsPackCacheEntry,
-  getCurrentVisualsModSegment,
-  getOrCreateVisualsModSegment,
-  getOrCreateVisualsPackCacheEntry,
-  getVisualsFilesFromNames,
-  loadVisualsModSegments,
-  loadVanillaVisualsCache,
-  mergeVisualsFileContributions,
-  saveVisualsModSegments,
-  saveVanillaVisualsCache,
   VISUALS_CACHE_DIR,
-  visualsModSegmentKey,
-  type VisualsFileResult,
-  type VisualsModSegment,
-  type VisualsModSegments,
-  type VisualsPackCacheEntry,
-  type VisualsPackCacheIdentity,
-  type VisualsTableContribution,
-  type VisualsVanillaSignatureInputs,
 } from "./visuals/cache";
-import { toVariantMeshDefinitionPath } from "./visuals/paths";
 import { buildVisualsUnitsArgs, buildVisualsUnitsResponse, visualsUnitsCacheFileName } from "./backend/visualsUnits";
 import {
-  collectVisualDependencyClosure,
+  buildVisualsPackLists,
+  buildVisualsSessionId,
+  extractVisualsFilesToDirectory as extractVisualsFiles,
+  getVisualsDdsPreview,
+  getVisualsVariantMeshCatalog as getVisualsVariantMeshCatalogText,
+  openVisualsSession,
+  readVariantMeshDefinition as readVisualsVariantMeshDefinition,
+  resetVisualsSessions,
+  resolveVisualsFile,
+  searchVisualsFiles as searchVisualsFilesText,
+  visualsFilesCacheFileName,
+} from "./backend/visualsSession";
+import {
   getSupportedVisualDependencyExtension,
   getSupportedVisualReferences,
   getVisualMaterialFactionTextures,
-  type VisualDependencyClosure,
 } from "./visuals/dependencies";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
 import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
@@ -259,7 +249,6 @@ import {
   DBNameToDBVersions,
   gameToDBFieldsThatReference,
   gameToReferences,
-  getSchemaFileName,
   getSchemaFilePath,
   getSchemaForGame,
   initializeAllSchemaForGame,
@@ -587,18 +576,6 @@ setVanillaDbCacheBuildProgressReporter((progress) => {
     }
   }
 });
-type VisualsSession = {
-  sessionId: string;
-  enabledModPaths: string[];
-  vanillaCacheSignature: string;
-  dbPriorityPackPaths: string[];
-  fileSearchPackPaths: string[];
-  visualFiles?: VisualsFileResult[];
-  visualFilesPromise?: Promise<VisualsFileResult[]>;
-  /** Parsed VMD catalogs shared by the Visuals tab preview. */
-  variantMeshCatalogs: Map<string, Promise<VariantMeshCatalog>>;
-  createdAt: number;
-};
 type UnitViewerSession = {
   sessionId: string;
   /** The mods the catalog was built for; a model the backend lost is rebuilt from them. */
@@ -661,45 +638,6 @@ const readSaveForMap = async (filePath: string) => {
   }
   const saved = await readCampaignSaveMap(filePath, resourceBySlotTemplate);
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
-};
-
-const visualsSessions = new Map<string, VisualsSession>();
-const visualsPackIndexes = new Map<string, { size: number; mtimeMs: number; pack: Pack }>();
-
-const getVisualsPackIdentity = async (packPath: string): Promise<VisualsPackCacheIdentity | undefined> => {
-  try {
-    const stat = await fs.promises.stat(packPath);
-    return { packPath, size: stat.size, mtimeMs: stat.mtimeMs };
-  } catch {
-    return undefined;
-  }
-};
-
-const getVisualsVanillaSignature = async (
-  game: SupportedGames,
-  dbPackPath: string,
-): Promise<{ signature: string; signatureInputs: VisualsVanillaSignatureInputs }> => {
-  const identity = await getVisualsPackIdentity(dbPackPath);
-  const signatureInputs: VisualsVanillaSignatureInputs = {
-    feature: 1,
-    game,
-    schema: getVisualsSchemaHash(game),
-    identities: [[nodePath.resolve(dbPackPath), identity?.size ?? -1, identity?.mtimeMs ?? -1]],
-  };
-  return {
-    signature: createHash("sha256").update(JSON.stringify(signatureInputs)).digest("hex"),
-    signatureInputs,
-  };
-};
-
-const getVisualsSchemaHash = (game: SupportedGames): string | undefined => {
-  try {
-    const schemaPath = nodePath.join(__dirname, `../schema/${getSchemaFileName(game)}`);
-    return createHash("sha1").update(fs.readFileSync(schemaPath)).digest("hex");
-  } catch (error) {
-    console.error("Failed to identify the schema for the Visuals cache:", error);
-    return undefined;
-  }
 };
 
 const dbDuplicationCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
@@ -789,6 +727,8 @@ const getPackedFileImageData = (buffer: Buffer, fileName: string): { buffer: Buf
   }
   return { buffer, mimeType: getPackedFileMimeType(fileName) };
 };
+/** Pack indexes `getOrLoadPackFromAppData` keeps by size and mtime (the Unit Viewer asset reads still use it). */
+const visualsPackIndexes = new Map<string, { size: number; mtimeMs: number; pack: Pack }>();
 const getOrLoadPackFromAppData = async (packPath: string) => {
   let stat: { size: number; mtimeMs: number } | undefined;
   try {
@@ -823,153 +763,6 @@ const getOrLoadPackFromAppData = async (packPath: string) => {
   }
   appendPacksData(newPack);
   return appData.packsData.find((existingPack) => existingPack.path === packPath);
-};
-const getVisualsFilesForSession = async (session: VisualsSession): Promise<VisualsFileResult[]> => {
-  if (session.visualFiles) return session.visualFiles;
-  if (session.visualFilesPromise) return session.visualFilesPromise;
-
-  session.visualFilesPromise = (async () => {
-    const vanillaCache =
-      (await loadVanillaVisualsCache(app.getPath("userData"), session.vanillaCacheSignature)) ??
-      createEmptyVisualsDataCache();
-    const userDataPath = app.getPath("userData");
-    const modSegments: VisualsModSegments = {
-      ...(await loadVisualsModSegments(userDataPath, session.enabledModPaths)),
-    };
-    const modPathKeys = new Set(session.enabledModPaths.map(visualsModSegmentKey));
-    const contributions: VisualsFileResult[][] = [];
-    let didChangeVanillaCache = false;
-    let didChangeModSegments = false;
-    const dirtyModPackPaths = new Set<string>();
-    for (const packPath of session.fileSearchPackPaths) {
-      const identity = await getVisualsPackIdentity(packPath);
-      if (!identity) continue;
-      const isMod = modPathKeys.has(visualsModSegmentKey(packPath));
-      let entry = isMod
-        ? getCurrentVisualsModSegment(modSegments, identity)
-        : getCurrentVisualsPackCacheEntry(vanillaCache, identity);
-      if (!entry?.files) {
-        const pack = await getOrLoadPackFromAppData(packPath);
-        if (!pack) continue;
-        entry = isMod
-          ? getOrCreateVisualsModSegment(modSegments, identity)
-          : getOrCreateVisualsPackCacheEntry(vanillaCache, identity);
-        entry.files = getVisualsFilesFromNames(pack.packedFiles.map((file) => file.name));
-        if (isMod) {
-          didChangeModSegments = true;
-          dirtyModPackPaths.add(packPath);
-        } else didChangeVanillaCache = true;
-      }
-      if (isMod) {
-        (entry as VisualsModSegment).lastUsedMs = Date.now();
-        didChangeModSegments = true;
-      }
-      contributions.push(entry.files);
-    }
-    if (didChangeVanillaCache) {
-      await saveVanillaVisualsCache(app.getPath("userData"), session.vanillaCacheSignature, vanillaCache);
-    }
-    if (didChangeModSegments) {
-      await saveVisualsModSegments(userDataPath, modSegments, [...dirtyModPackPaths]);
-    }
-    const files = mergeVisualsFileContributions(contributions);
-    session.visualFiles = files;
-    return files;
-  })();
-
-  try {
-    return await session.visualFilesPromise;
-  } finally {
-    session.visualFilesPromise = undefined;
-  }
-};
-const resolveVisualsFileInSession = async (
-  session: VisualsSession,
-  fileName: string,
-  options?: {
-    variantMeshDefinitionFallback?: boolean;
-    preferredPackPath?: string;
-    packCache?: Map<string, Pack | undefined>;
-  },
-) => {
-  let requestedPath = normalizePackFilePath(fileName);
-  if (!requestedPath) return undefined;
-  if (options?.variantMeshDefinitionFallback) {
-    const lowerRequested = requestedPath.toLowerCase();
-    const hasNonVariantMeshDefinitionExtension =
-      /\.[a-z0-9_]+$/i.test(lowerRequested) && !lowerRequested.endsWith(".variantmeshdefinition");
-    if (!hasNonVariantMeshDefinitionExtension) {
-      requestedPath = toVariantMeshDefinitionPath(requestedPath);
-    }
-  }
-  if (!requestedPath) return undefined;
-  const preferredPackPath = options?.preferredPackPath;
-  const searchPackPaths = [...session.fileSearchPackPaths].toReversed();
-  const prioritizedPackPaths =
-    preferredPackPath && searchPackPaths.includes(preferredPackPath)
-      ? [preferredPackPath, ...searchPackPaths.filter((packPath) => packPath !== preferredPackPath)]
-      : searchPackPaths;
-  for (const packPath of prioritizedPackPaths) {
-    let pack: Pack | undefined;
-    if (options?.packCache?.has(packPath)) {
-      pack = options.packCache.get(packPath);
-    } else {
-      pack = await getOrLoadPackFromAppData(packPath);
-      options?.packCache?.set(packPath, pack);
-    }
-    if (!pack) continue;
-    const matchedFile = findPackedFileCaseInsensitive(pack, requestedPath);
-    if (!matchedFile) continue;
-    return {
-      requestedPath,
-      pack,
-      packPath,
-      fileName: matchedFile.name,
-    };
-  }
-  return {
-    requestedPath,
-  };
-};
-/** Longest edge of a Visuals DDS hover preview; the smallest stored mip at least this large is served. */
-const VISUALS_DDS_PREVIEW_EDGE = 512;
-const VISUALS_DDS_PREVIEW_CACHE_LIMIT = 48;
-/** Hover previews keyed by session, preferred pack and path; insertion order doubles as LRU order. */
-const visualsDdsPreviews = new Map<string, Promise<AssetBytes | undefined>>();
-/**
- * A DDS referenced from Visuals source, decoded from a stored mip near the preview size so hovering a
- * 4K texture does not decode the full surface.
- */
-const getVisualsDdsPreview = (sessionId: string, assetPath: string, preferredPackPath?: string) => {
-  const key = `${sessionId}|${preferredPackPath ?? ""}|${normalizePackFilePath(assetPath).toLowerCase()}`;
-  const cached = visualsDdsPreviews.get(key);
-  if (cached) {
-    visualsDdsPreviews.delete(key);
-    visualsDdsPreviews.set(key, cached);
-    return cached;
-  }
-  const load = (async (): Promise<AssetBytes | undefined> => {
-    const session = visualsSessions.get(sessionId);
-    if (!session) return undefined;
-    const resolved = await resolveVisualsFileInSession(session, assetPath, { preferredPackPath });
-    if (!resolved?.pack || !resolved.fileName) return undefined;
-    await readFromExistingPack(resolved.pack, { filesToRead: [resolved.fileName], skipParsingTables: true });
-    const buffer = findPackedFileCaseInsensitive(resolved.pack, resolved.fileName)?.buffer;
-    if (!buffer) return undefined;
-    const mips = inspectDdsLayout(buffer).mips.filter((mip) => mip.present);
-    const mip =
-      mips.findLast((candidate) => Math.max(candidate.width, candidate.height) >= VISUALS_DDS_PREVIEW_EDGE) ?? mips[0];
-    return { buffer: encodeDdsMipAsPng(buffer, mip?.level ?? 0).png, mimeType: "image/png" };
-  })().catch((error) => {
-    visualsDdsPreviews.delete(key);
-    console.error("Failed to build Visuals DDS preview:", assetPath, error);
-    return undefined;
-  });
-  visualsDdsPreviews.set(key, load);
-  while (visualsDdsPreviews.size > VISUALS_DDS_PREVIEW_CACHE_LIMIT) {
-    visualsDdsPreviews.delete(visualsDdsPreviews.keys().next().value!);
-  }
-  return load;
 };
 const sendAssetEditorOpenRequest = async (args: {
   packPathOnDisk: string;
@@ -2080,7 +1873,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const image = getPackedFileImageData(resolved.buffer, resolved.resolvedPath);
       return { buffer: image.buffer, mimeType: image.mimeType || resolved.mimeType };
     },
-    resolveVisualsDdsPreview: getVisualsDdsPreview,
+    resolveVisualsDdsPreview: async (sessionId, assetPath, preferredPackPath) => {
+      const buffer = await getVisualsDdsPreview(sessionId, assetPath, preferredPackPath);
+      return buffer ? { buffer, mimeType: "image/png" } : undefined;
+    },
   });
 
   ipcMain.handle("prewarmUnitViewerAssets", async (_event, sessionId: string, assetPaths: string[]) => {
@@ -2804,6 +2600,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // dropped, and its vanilla half is keyed on the game being left.
       ancillariesHandle = undefined;
       clearVisualsMemoryCache();
+      await resetVisualsSessions();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);
       }
@@ -4927,25 +4724,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const backend = getMainBackend();
       const enabledModPaths = enabledMods.map((mod) => mod.path);
       const sortedEnabledMods = sortByNameAndLoadOrder(enabledMods);
-      const dbPriorityMods = sortedEnabledMods.toReversed();
       const dbPackName = gameToPackWithDBTablesName[game] || "db.pack";
       const dbPackPath = nodePath.join(dataFolder, dbPackName);
-      const dataPackPath = nodePath.join(dataFolder, "data.pack");
       const localPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-      const vanillaVariantsPackPaths = [...appData.allVanillaPackNames]
-        .filter((packName) => packName.toLowerCase().startsWith("variants"))
-        .map((packName) => nodePath.join(dataFolder, packName))
-        .filter((packPath) => fsExtra.existsSync(packPath))
-        .toSorted((first, second) => collator.compare(nodePath.basename(first), nodePath.basename(second)));
-      // Keep this in low->high priority order so later packs override earlier ones in search aggregation.
-      const fileSearchPackPaths = [
-        ...vanillaVariantsPackPaths,
-        ...(fsExtra.existsSync(dataPackPath) ? [dataPackPath] : []),
-        ...sortedEnabledMods.map((mod) => mod.path),
-      ];
+      const { vanillaPackPaths, modPackPaths } = buildVisualsPackLists({
+        dataFolder,
+        allVanillaPackNames: appData.allVanillaPackNames,
+        exists: (packPath) => fsExtra.existsSync(packPath),
+        sortedModPaths: sortedEnabledMods.map((mod) => mod.path),
+      });
       const userDataPath = app.getPath("userData");
-      const { signature: vanillaCacheSignature, signatureInputs: vanillaSignatureInputs } =
-        await getVisualsVanillaSignature(game, dbPackPath);
 
       // The unit list (tables and locs) is built by the Rust `visuals_units` command from the vanilla caches below,
       // which are made current here and passed by path; it keeps its own per-pack contribution cache.
@@ -4971,69 +4759,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         null,
       );
 
-      // The searchable file lists stay in the TypeScript cache (`files`); prefill the session from it when every
-      // pack is current.
-      const visualsCache =
-        (await loadVanillaVisualsCache(userDataPath, vanillaCacheSignature, vanillaSignatureInputs)) ??
-        createEmptyVisualsDataCache();
-      const visualsModSegments: VisualsModSegments = {
-        ...(await loadVisualsModSegments(userDataPath, enabledModPaths)),
-      };
-      const modPathKeys = new Set(enabledModPaths.map(visualsModSegmentKey));
-      const identities = new Map<string, VisualsPackCacheIdentity>();
-      await Promise.all(
-        Array.from(new Set([...enabledModPaths, ...vanillaVariantsPackPaths, dataPackPath])).map(async (packPath) => {
-          const identity = await getVisualsPackIdentity(packPath);
-          if (identity) identities.set(packPath, identity);
-        }),
-      );
-      // Refresh the LRU stamp for every enabled segment, including a segment reused without a read.
-      const now = Date.now();
-      let didChangeModSegments = false;
-      for (const packPath of enabledModPaths) {
-        const identity = identities.get(packPath);
-        const segment = identity ? getCurrentVisualsModSegment(visualsModSegments, identity) : undefined;
-        if (segment) {
-          segment.lastUsedMs = now;
-          didChangeModSegments = true;
-        }
-      }
-      const cachedFileContributions: VisualsFileResult[][] = [];
-      let areAllFileContributionsCached = true;
-      for (const packPath of fileSearchPackPaths) {
-        let identity = identities.get(packPath);
-        if (!identity) {
-          identity = await getVisualsPackIdentity(packPath);
-          if (identity) identities.set(packPath, identity);
-        }
-        const files = identity
-          ? modPathKeys.has(visualsModSegmentKey(packPath))
-            ? getCurrentVisualsModSegment(visualsModSegments, identity)?.files
-            : getCurrentVisualsPackCacheEntry(visualsCache, identity)?.files
-          : undefined;
-        if (!files) {
-          areAllFileContributionsCached = false;
-          break;
-        }
-        cachedFileContributions.push(files);
-      }
-      if (didChangeModSegments) {
-        await saveVisualsModSegments(userDataPath, visualsModSegments, []);
-      }
-      const sessionId = `visuals_${hash({
-        game,
-        language: appData.currentLanguage || "en",
-        enabledModPaths: [...enabledModPaths].sort(),
-      })}`;
-      visualsSessions.set(sessionId, {
+      // The searchable file lists live in the backend session (its own file-list cache); it is opened here.
+      const sessionId = buildVisualsSessionId(game, appData.currentLanguage || "en", enabledModPaths);
+      await openVisualsSession({
         sessionId,
-        enabledModPaths,
-        vanillaCacheSignature,
-        dbPriorityPackPaths: [dbPackPath, ...dbPriorityMods.map((mod) => mod.path)],
-        fileSearchPackPaths,
-        visualFiles: areAllFileContributionsCached ? mergeVisualsFileContributions(cachedFileContributions) : undefined,
-        variantMeshCatalogs: new Map(),
-        createdAt: Date.now(),
+        game,
+        vanillaPackPaths,
+        modPackPaths,
+        cachePath: nodePath.join(userDataPath, VISUALS_CACHE_DIR, visualsFilesCacheFileName(game)),
+        appVersion: app.getVersion(),
+        prefill: true,
       });
       // A JSON string: the unit list goes to the renderer without being parsed in this process (the preload wrapper
       // of `getVisualsUnitsData` parses it).
@@ -5046,108 +4781,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       };
     }
   });
-  ipcMain.handle("readVariantMeshDefinition", async (event, sessionId: string, fileName: string) => {
-    try {
-      const session = visualsSessions.get(sessionId);
-      if (!session) return { success: false, error: "Visuals session expired or missing" };
-      const resolved = await resolveVisualsFileInSession(session, fileName, {
-        variantMeshDefinitionFallback: true,
-      });
-      if (!resolved?.requestedPath) return { success: false, error: "Missing variantmeshdefinition path" };
-      if (!resolved.pack || !resolved.fileName) {
-        return {
-          success: false,
-          error: `File not found in enabled mods or vanilla visuals packs (variants*.pack/data.pack): ${resolved.requestedPath}`,
-        };
-      }
-      await readFromExistingPack(resolved.pack, {
-        filesToRead: [resolved.fileName],
-        skipParsingTables: true,
-      });
-      const refreshedFile = findPackedFileCaseInsensitive(resolved.pack, resolved.fileName);
-      if (refreshedFile) {
-        const text = decodePackedFileText(refreshedFile);
-        if (text == null) {
-          return { success: false, error: `Unable to decode ${resolved.fileName}` };
-        }
-        return {
-          success: true,
-          text,
-          resolved: {
-            packPath: resolved.packPath,
-            fileName: resolved.fileName,
-          },
-        };
-      }
-      return { success: false, error: `File was found but could not be reloaded: ${resolved.fileName}` };
-    } catch (error) {
-      console.error("Error reading variantmeshdefinition:", error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to read variantmeshdefinition",
-      };
-    }
-  });
-  ipcMain.handle("getVisualsVariantMeshCatalog", async (_event, sessionId: string, assetPath: string) => {
-    try {
-      const session = visualsSessions.get(sessionId);
-      if (!session) return { success: false, error: "Visuals session expired or missing" };
-      const normalizedPath = normalizePackFilePath(assetPath || "");
-      if (!normalizedPath) return { success: false, error: "Missing variantmeshdefinition path" };
-      const cacheKey = normalizedPath.toLowerCase();
-      const cached = session.variantMeshCatalogs.get(cacheKey);
-      const catalogPromise =
-        cached ||
-        buildVariantMeshCatalog(normalizedPath, async (definitionPath) => {
-          const resolved = await resolveVisualsFileInSession(session, definitionPath, {
-            variantMeshDefinitionFallback: true,
-          });
-          if (!resolved?.pack || !resolved.fileName) return undefined;
-          await readFromExistingPack(resolved.pack, {
-            filesToRead: [resolved.fileName],
-            skipParsingTables: true,
-          });
-          const refreshedFile = findPackedFileCaseInsensitive(resolved.pack, resolved.fileName);
-          return refreshedFile ? decodePackedFileText(refreshedFile) : undefined;
-        });
-      if (!cached) session.variantMeshCatalogs.set(cacheKey, catalogPromise);
-      try {
-        return { success: true, catalog: await catalogPromise };
-      } catch (error) {
-        if (session.variantMeshCatalogs.get(cacheKey) === catalogPromise) session.variantMeshCatalogs.delete(cacheKey);
-        throw error;
-      }
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to resolve Visuals appearances",
-      };
-    }
-  });
-  ipcMain.handle("searchVisualsFiles", async (event, sessionId: string, query: string, offset = 0, limit = 1000) => {
-    try {
-      const session = visualsSessions.get(sessionId);
-      if (!session) return { success: false, error: "Visuals session expired or missing" };
-      const normalizedQuery = normalizePackFilePathKey(query || "");
-      const cachedFiles = await getVisualsFilesForSession(session);
-      const allResults = normalizedQuery
-        ? cachedFiles.filter((file) => normalizePackFilePathKey(file.path).includes(normalizedQuery))
-        : cachedFiles;
-      const safeOffset = Math.max(0, offset || 0);
-      const safeLimit = Math.max(1, Math.min(1000, limit || 1000));
-      return {
-        success: true,
-        total: allResults.length,
-        results: allResults.slice(safeOffset, safeOffset + safeLimit),
-      };
-    } catch (error) {
-      console.error("Error searching visuals files:", error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to search visuals files",
-      };
-    }
-  });
+  ipcMain.handle("readVariantMeshDefinition", (_event, sessionId: string, fileName: string) =>
+    readVisualsVariantMeshDefinition(sessionId, fileName),
+  );
+  ipcMain.handle("getVisualsVariantMeshCatalog", (_event, sessionId: string, assetPath: string) =>
+    getVisualsVariantMeshCatalogText(sessionId, assetPath),
+  );
+  ipcMain.handle("searchVisualsFiles", (_event, sessionId: string, query: string, offset = 0, limit = 1000) =>
+    searchVisualsFilesText(sessionId, query, offset, limit),
+  );
   ipcMain.handle(
     "openInAssetEditor",
     async (
@@ -5158,19 +4800,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       preferredPackPath?: string,
     ) => {
       try {
-        const session = visualsSessions.get(sessionId);
-        if (!session) return { success: false, error: "Visuals session expired or missing" };
         if (mode !== "new" && mode !== "existing") {
           return { success: false, error: `Invalid AssetEditor open mode: ${String(mode)}` };
         }
         if (process.platform !== "win32") {
           return { success: false, error: "AssetEditor IPC is supported only on Windows." };
         }
-        const resolved = await resolveVisualsFileInSession(session, packInternalPath, {
-          variantMeshDefinitionFallback: true,
-          preferredPackPath,
-        });
-        if (!resolved?.requestedPath) return { success: false, error: "Missing file path" };
+        const resolved = await resolveVisualsFile(sessionId, packInternalPath, preferredPackPath);
+        if (!resolved.success) return { success: false, error: resolved.error || "Visuals session expired or missing" };
+        if (!resolved.requestedPath) return { success: false, error: "Missing file path" };
         if (!resolved.packPath || !resolved.fileName) {
           return {
             success: false,
@@ -12645,7 +12283,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle(
     "extractVisualsFilesToDirectory",
-    async (
+    (
       _event,
       sessionId: string,
       outputDirectory: string,
@@ -12654,276 +12292,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       preferredPackPath?: string,
       excludeCommonTextures = false,
       recursive = false,
-    ): Promise<PackExportResult> => {
-      const skipped: Array<{ name: string; reason: string }> = [];
-      let writtenCount = 0;
-      const errors: string[] = [];
-
-      try {
-        const session = visualsSessions.get(sessionId);
-        if (!session) return { success: false, writtenCount, skipped, error: "Visuals session expired or missing" };
-        if (!outputDirectory) return { success: false, writtenCount, skipped, error: "No output directory selected" };
-        if (!Array.isArray(filePaths) || filePaths.length === 0) {
-          return { success: false, writtenCount, skipped, error: "No files to extract" };
-        }
-
-        let filePathsToExtract = filePaths;
-        const recursivelyResolvedFiles = new Map<string, { pack: Pack; packPath: string; fileName: string }>();
-        if (recursive) {
-          if (filePaths.length !== 1) {
-            return {
-              success: false,
-              writtenCount,
-              skipped,
-              error: "Recursive Visuals extraction requires exactly one root file",
-            };
-          }
-
-          const dependencyFileIds = new Map<string, number>();
-          const dependencyTextCache = new Map<string, string | undefined>();
-          const dependencyPackCache = new Map<string, Pack | undefined>();
-          const dependencyResolveStartedAt = performance.now();
-          const getDependencyFileId = (packPath: string) => {
-            const packKey = packPath.replaceAll("\\", "/").toLowerCase();
-            const existing = dependencyFileIds.get(packKey);
-            if (existing !== undefined) return existing;
-            const fileId = fs.openSync(packPath, "r");
-            dependencyFileIds.set(packKey, fileId);
-            return fileId;
-          };
-
-          let dependencyClosure: VisualDependencyClosure;
-          try {
-            dependencyClosure = await collectVisualDependencyClosure(filePaths[0], async (requestedPath) => {
-              const requestedExtension = getSupportedVisualDependencyExtension(requestedPath);
-              const resolved = await resolveVisualsFileInSession(session, requestedPath, {
-                variantMeshDefinitionFallback: requestedExtension === "variantmeshdefinition",
-                preferredPackPath,
-                packCache: dependencyPackCache,
-              });
-              if (!resolved?.pack || !resolved.packPath || !resolved.fileName) return undefined;
-
-              recursivelyResolvedFiles.set(normalizePackFilePathKey(resolved.fileName), {
-                pack: resolved.pack,
-                packPath: resolved.packPath,
-                fileName: resolved.fileName,
-              });
-
-              const resolvedExtension = getSupportedVisualDependencyExtension(resolved.fileName);
-              let text: string | undefined;
-              if (
-                resolvedExtension === "variantmeshdefinition" ||
-                resolvedExtension === "wsmodel" ||
-                resolvedExtension === "xml.material"
-              ) {
-                const cacheKey = `${resolved.packPath.replaceAll("\\", "/").toLowerCase()}|${normalizePackFilePathKey(
-                  resolved.fileName,
-                )}`;
-                if (dependencyTextCache.has(cacheKey)) {
-                  text = dependencyTextCache.get(cacheKey);
-                } else {
-                  const packedFile = findPackedFileCaseInsensitive(resolved.pack, resolved.fileName);
-                  if (packedFile) {
-                    let buffer = Buffer.allocUnsafe(packedFile.file_size);
-                    fs.readSync(getDependencyFileId(resolved.packPath), buffer, 0, buffer.length, packedFile.start_pos);
-                    if (packedFile.is_compressed) {
-                      buffer = Buffer.from(await decompressPackedPayload(buffer, packedFile.name));
-                    }
-                    text = decodePackedAssetText(buffer);
-                  }
-                  dependencyTextCache.set(cacheKey, text);
-                }
-              }
-
-              return { resolvedPath: resolved.fileName, text };
-            });
-          } finally {
-            for (const fileId of dependencyFileIds.values()) {
-              try {
-                fs.closeSync(fileId);
-              } catch (error) {
-                console.warn("Failed to close Visuals dependency pack handle:", error);
-              }
-            }
-          }
-
-          console.log(
-            `[Visuals isolated] resolved ${dependencyClosure.paths.length} supported file(s) from ${filePaths[0]} in ${(
-              performance.now() - dependencyResolveStartedAt
-            ).toFixed(0)}ms`,
-          );
-          filePathsToExtract = dependencyClosure.paths;
-          skipped.push(
-            ...dependencyClosure.missing.map((name) => ({
-              name,
-              reason: "Referenced file was not found in the visuals packs",
-            })),
-          );
-          if (filePathsToExtract.length === 0) {
-            return {
-              success: false,
-              writtenCount,
-              skipped,
-              error: "No supported Visuals files were resolved from the root file",
-            };
-          }
-        }
-
-        const uniqueRequestedPaths = Array.from(
-          new Map(
-            filePathsToExtract
-              .map((filePath) => [normalizePackFilePathKey(filePath), filePath] as const)
-              .filter(([key]) => key.length > 0),
-          ).values(),
-        );
-        const filesByPack = new Map<
-          string,
-          {
-            pack: Pack;
-            packPath: string;
-            files: Array<{ requestedPath: string; fileName: string; outputPath: string }>;
-          }
-        >();
-        const outputDirectories = new Set<string>();
-        const flatOutputNames = new Set<string>();
-
-        for (const requestedPath of uniqueRequestedPaths) {
-          const recursiveResolved = recursive
-            ? recursivelyResolvedFiles.get(normalizePackFilePathKey(requestedPath))
-            : undefined;
-          const resolved =
-            recursiveResolved ?? (await resolveVisualsFileInSession(session, requestedPath, { preferredPackPath }));
-          if (!resolved?.pack || !resolved.packPath || !resolved.fileName) {
-            skipped.push({ name: requestedPath, reason: "File was not found in the visuals packs" });
-            continue;
-          }
-
-          if (excludeCommonTextures && /(?:^|[\\/])commontextures(?:[\\/]|$)/i.test(resolved.fileName)) {
-            skipped.push({ name: requestedPath, reason: "Commontextures file excluded" });
-            continue;
-          }
-
-          if (!preserveFolders) {
-            const flatName = nodePath.posix.basename(resolved.fileName.replaceAll("\\", "/"));
-            const flatKey = flatName.toLowerCase();
-            if (flatOutputNames.has(flatKey)) {
-              skipped.push({ name: requestedPath, reason: `Flat extraction name collision: ${flatName}` });
-              continue;
-            }
-            flatOutputNames.add(flatKey);
-          }
-
-          const normalizedPath = resolved.fileName.replaceAll("\\", "/");
-          const relativePath = preserveFolders ? normalizedPath : nodePath.posix.basename(normalizedPath);
-          const outputPath = resolveExportOutputPath(outputDirectory, relativePath);
-          if (!outputPath) {
-            skipped.push({ name: requestedPath, reason: "Invalid output path" });
-            continue;
-          }
-          outputDirectories.add(nodePath.dirname(outputPath));
-
-          const packKey = resolved.packPath.replaceAll("\\", "/").toLowerCase();
-          const group = filesByPack.get(packKey);
-          if (group) group.files.push({ requestedPath, fileName: resolved.fileName, outputPath });
-          else {
-            filesByPack.set(packKey, {
-              pack: resolved.pack,
-              packPath: resolved.packPath,
-              files: [{ requestedPath, fileName: resolved.fileName, outputPath }],
-            });
-          }
-        }
-
-        const writeOutput = async (name: string, outputPath: string, contents: Buffer) => {
-          try {
-            await fs.promises.writeFile(outputPath, contents);
-            writtenCount += 1;
-          } catch (error) {
-            errors.push(`${name}: ${error instanceof Error ? error.message : "Failed to write file"}`);
-          }
-        };
-
-        const extractionStartedAt = performance.now();
-        const ensureDirResults = await Promise.allSettled(
-          Array.from(outputDirectories, (directory) => fsExtra.ensureDir(directory)),
-        );
-        for (const result of ensureDirResults) {
-          if (result.status === "rejected") {
-            errors.push(
-              result.reason instanceof Error ? result.reason.message : "Failed to create extraction directory",
-            );
-          }
-        }
-
-        const maxConcurrentWrites = 8;
-        const pendingWrites = new Set<Promise<void>>();
-        const enqueueWrite = async (name: string, outputPath: string, contents: Buffer) => {
-          const writePromise: Promise<void> = writeOutput(name, outputPath, contents).finally(() => {
-            pendingWrites.delete(writePromise);
-          });
-          pendingWrites.add(writePromise);
-          if (pendingWrites.size >= maxConcurrentWrites) {
-            await Promise.race(pendingWrites);
-          }
-        };
-        for (const group of filesByPack.values()) {
-          let fileId = -1;
-          try {
-            fileId = fs.openSync(group.packPath, "r");
-            for (const target of group.files) {
-              const packedFile = findPackedFileCaseInsensitive(group.pack, target.fileName);
-              if (!packedFile) {
-                skipped.push({ name: target.requestedPath, reason: "File was not found in the pack" });
-                continue;
-              }
-
-              try {
-                let buffer = Buffer.allocUnsafe(packedFile.file_size);
-                fs.readSync(fileId, buffer, 0, buffer.length, packedFile.start_pos);
-                if (packedFile.is_compressed) {
-                  buffer = Buffer.from(await decompressPackedPayload(buffer, packedFile.name));
-                }
-                await enqueueWrite(target.requestedPath, target.outputPath, buffer);
-              } catch (error) {
-                skipped.push({
-                  name: target.requestedPath,
-                  reason: error instanceof Error ? error.message : "Could not read payload",
-                });
-              }
-            }
-          } catch (error) {
-            errors.push(error instanceof Error ? error.message : "Could not read visual files");
-          } finally {
-            if (fileId >= 0) {
-              try {
-                fs.closeSync(fileId);
-              } catch (error) {
-                console.warn("Failed to close Visuals extraction pack handle:", error);
-              }
-            }
-          }
-        }
-        await Promise.all(pendingWrites);
-        if (recursive) {
-          console.log(
-            `[Visuals isolated] wrote ${writtenCount} file(s) from ${filesByPack.size} pack(s) in ${(
-              performance.now() - extractionStartedAt
-            ).toFixed(0)}ms`,
-          );
-        }
-
-        const error = errors.length > 0 ? errors.join("\n") : undefined;
-        return { success: !error, writtenCount, skipped, ...(error ? { error } : {}) };
-      } catch (error) {
-        console.error("Error extracting Visuals files:", error);
-        return {
-          success: false,
-          writtenCount,
-          skipped,
-          error: error instanceof Error ? error.message : "Failed to extract Visuals files",
-        };
-      }
-    },
+    ): Promise<PackExportResult> =>
+      extractVisualsFiles({
+        sessionId,
+        outputDirectory,
+        filePaths,
+        preserveFolders,
+        preferredPackPath,
+        excludeCommonTextures,
+        recursive,
+      }),
   );
   ipcMain.handle("selectFlowPackFile", async (event) => {
     const requestingWindow = BrowserWindow.fromWebContents(event.sender);

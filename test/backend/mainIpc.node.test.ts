@@ -182,6 +182,29 @@ describe("backendCommand validation", () => {
     expect(target.command).not.toHaveBeenCalled();
   });
 
+  it("keeps the Visuals session and Unit Viewer helper commands main-only", async () => {
+    for (const name of [
+      "visuals_session_open",
+      "visuals_session_diagnostics",
+      "visuals_reset",
+      "visuals_search",
+      "visuals_resolve",
+      "visuals_read_vmd",
+      "visuals_vmd_catalog",
+      "visuals_extract",
+      "visuals_dds_preview",
+      "unit_viewer_helper_session_open",
+      "unit_viewer_vmd_catalog",
+      "unit_viewer_bin_clips",
+      "unit_viewer_skeleton_anim",
+      "unit_painter_faction_mask_bindings",
+    ]) {
+      const withName = new Set([...names, name]);
+      expect(await code(handleBackendCommand(target, withName, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
   it("keeps the watcher command main-only", async () => {
     expect(await code(handleBackendCommand(target, names, "watch_start", "{}", "id-1"))).toBe("UNKNOWN_COMMAND");
     expect(target.command).not.toHaveBeenCalled();

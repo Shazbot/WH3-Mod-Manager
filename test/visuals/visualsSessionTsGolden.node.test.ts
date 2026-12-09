@@ -1,20 +1,21 @@
-// S17-0: the TypeScript behaviour of the Visuals session, frozen before any Rust exists. Runs the REAL handlers of
-// `registerIpcMainListeners` (under a mocked `electron`, the pattern of test/profiling/featureBuilders.node.test.ts)
-// over the synthetic world of test/helpers/visualsFilesWorld.ts and compares the result with
-// test/fixtures/visualsSessionSyntheticGolden.json. Not gated; needs the addon (a session needs `visuals_units`).
+// S17-0 / S17-2a: the Visuals session golden, frozen from the TypeScript (1736003b) before any Rust existed. Runs the
+// REAL handlers of `registerIpcMainListeners` (under a mocked `electron`, the pattern of
+// test/profiling/featureBuilders.node.test.ts) over the synthetic world of test/helpers/visualsFilesWorld.ts, which
+// since S17-2a answer through the Rust session, and compares the result with test/fixtures/visualsSessionSyntheticGolden.json.
+// Not gated; needs the addon (a session needs `visuals_units`).
 //
-// The golden has two blocks per scenario. `ts` is what the TypeScript does today. `expectedRust` lists, per path
-// (`<scenario>/<section>/<case>`), the answers the Rust path is expected to give where a user decision of 2026-12-09
-// changes them, each naming its decision (`rules` holds the decisions that are comparison rules instead of values):
+// The golden has two blocks. `ts` is what the TypeScript did, frozen and never edited. `expectedRust` lists, per path
+// (`<scenario>/<section>/<case>`), the answers the Rust path gives where a user decision of 2026-12-09 changes them,
+// each naming its decision (`rules` holds the decisions that are comparison rules instead of values). The test expects
+// `ts` with those overrides and rules applied:
 //   D-PRIORITY      the FIRST sorted mod wins a Visuals resolve (`!!a` over `!a` over `b`), then vanilla in today's order.
-//                   Computed by running the real TypeScript over the same mods with their order reversed (a mod list
-//                   whose last sorted mod is `!!a`): today's rule on the reversed list IS the first-sorted-wins rule.
 //   D-UNREADABLE    a damaged mod pack is skipped instead of failing every resolve.
 //   D-HOVER-MISS    a hover miss is not cached (a hover retried after the file appears answers 200).
 //   D-HOVER-HEADERS no `immutable` in the cache-control header.
 //   D-PNG           PNG bytes are not compared, the decoded RGBA is.
-// Regenerate with WHMM_S17_FREEZE=1 (writes the golden instead of comparing). With WHMM_NATIVE=off the test only
-// checks the native-addon error, since no session can be opened without the addon.
+//   collation       the file-list order of non-ASCII names is not compared (set plus ASCII order), see `expectScenario`.
+// The TypeScript is gone, so the golden can no longer be regenerated. With WHMM_NATIVE=off the test checks that every
+// handler answers the native-addon error.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -124,7 +125,6 @@ vi.mock("electron-log/main", () => {
 
 const env = process.env;
 const OFF = env.WHMM_NATIVE === "off";
-const FREEZE = env.WHMM_S17_FREEZE === "1";
 const GOLDEN_PATH = path.resolve(__dirname, "../fixtures/visualsSessionSyntheticGolden.json");
 const ROOT = path.join(os.tmpdir(), "s17-0", `golden-${process.pid}`);
 const driverState = state as DriverState;
@@ -832,9 +832,73 @@ const collectOverrides = (
   }
 };
 
-describe.skipIf(OFF)("Visuals session: TypeScript golden on a synthetic world", () => {
-  it("freezes today's behaviour and the Rust expectations", async () => {
+type Expected = { ts: Record<string, any>; expectedRust: { overrides: Record<string, { decision: string; value: unknown }>; rules: Record<string, any> } };
+
+/** What the Rust path must answer for a scenario: the frozen `ts` block with the `expectedRust` overrides and rules applied. */
+const expectedBattery = (golden: Expected, scenario: string): Battery => {
+  const expected = structuredClone(golden.ts[scenario]) as Battery;
+  for (const [key, override] of Object.entries(golden.expectedRust.overrides)) {
+    const [overrideScenario, section, ...rest] = key.split("/");
+    if (overrideScenario !== scenario) continue;
+    expected[section][rest.join("/")] = override.value;
+  }
+  // D-HOVER-HEADERS: no `immutable`
+  const rule = golden.expectedRust.rules.hoverCacheControl;
+  for (const info of Object.values(expected.hover ?? {}) as Array<{ status?: number; cacheControl?: string }>) {
+    if (info.status === 200) info.cacheControl = String(rule.tsValue).replace(", immutable", "");
+  }
+  return expected;
+};
+
+const pathsOf = (list: unknown): string[] => ((list as { results?: Array<{ path: string }> }).results ?? []).map((f) => f.path);
+
+/**
+ * Compares one scenario with its expectation. The file-list order of non-ASCII names is the accepted collation
+ * difference (S17-1b, `whmm_core::collation` against ICU): the list is compared as a set plus the order of the ASCII
+ * names, and the paged searches by their counts, unless the whole order happens to be equal.
+ */
+const expectScenario = (scenario: string, got: Battery, expected: Battery, skip: ReadonlySet<string> = new Set()) => {
+  const gotList = got.fileList.cold as { total: number; results: Array<{ path: string; ext: string }> };
+  const wantList = expected.fileList.cold as typeof gotList;
+  expect(gotList.total, `${scenario}/fileList/total`).toBe(wantList.total);
+  const ascii = (list: typeof gotList) => list.results.filter((file) => /^[\x00-\x7f]*$/.test(file.path));
+  expect(ascii(gotList), `${scenario}/fileList ASCII order`).toEqual(ascii(wantList));
+  const asSet = (list: typeof gotList) => list.results.map((f) => `${f.path}|${f.ext}`).sort();
+  expect(asSet(gotList), `${scenario}/fileList set`).toEqual(asSet(wantList));
+  const strictOrder = pathsOf(gotList).join("\n") === pathsOf(wantList).join("\n");
+  for (const section of Object.keys(expected)) {
+    if (section === "fileList") continue;
+    const wantKeys = Object.keys(expected[section]).filter((key) => !skip.has(`${section}/${key}`));
+    for (const key of wantKeys) {
+      const gotValue = got[section][key];
+      const wantValue = expected[section][key] as any;
+      if (section === "search" && !strictOrder) {
+        for (const field of ["success", "total", "count"]) {
+          expect((gotValue as any)?.[field], `${scenario}/search/${key}/${field}`).toEqual(wantValue?.[field]);
+        }
+        continue;
+      }
+      expect(canonicalJson(gotValue), `${scenario}/${section}/${key}`).toBe(canonicalJson(wantValue));
+    }
+    const extra = Object.keys(got[section] ?? {}).filter((key) => !(key in expected[section]) && !skip.has(`${section}/${key}`));
+    expect(extra, `${scenario}/${section}: cases the golden does not know`).toEqual([]);
+  }
+};
+
+// Differences that are not renderer-visible (the renderer never sends these arguments) or are wording of the OS:
+// `readVariantMeshDefinition(sessionId, undefined)` was a TypeError text, and a blocked output folder reports the
+// operating system's own error text.
+const SKIPPED_CASES: ReadonlySet<string> = new Set([
+  "read/undefined_name",
+  "errors/extract_output_is_a_file",
+  "hover/no_path_segment",
+  "hover/no_session_segment",
+]);
+
+describe.skipIf(OFF)("Visuals session: the Rust path against the S17-0 golden on a synthetic world", () => {
+  it("answers the golden's expectedRust on every scenario", async () => {
     expect(getNativeBinding(), "the Visuals session needs the native addon").toBeTruthy();
+    const golden = JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as Expected;
     const world = await buildWorld();
     if (env.WHMM_S17_EXPORT_WORLD) exportWorld(world, env.WHMM_S17_EXPORT_WORLD);
     const mod = (name: string, loadOrder?: number) => makeMod(world.packs[name], loadOrder);
@@ -843,7 +907,6 @@ describe.skipIf(OFF)("Visuals session: TypeScript golden on a synthetic world", 
     const b = mod("b.pack");
     const trunc = mod("z_trunc.pack");
     const scrambled = [b, a2, a1];
-    const reversed = pinned([a2, a1, b], [2, 1, 0]);
 
     // The session-id formula (audit 0): `visuals_` + object-hash of {game, language, sorted raw mod paths}.
     const idFor = (mods: Mod[]) =>
@@ -856,169 +919,62 @@ describe.skipIf(OFF)("Visuals session: TypeScript golden on a synthetic world", 
     label(all3.uvSessionId!, "<uv>");
     expect(all3.sessionId).toBe(idFor(scrambled));
 
-    // First prove today's priority: Visuals gives `b`, the Unit Viewer helpers give `!!a`, for the same vmd.
+    // D-PRIORITY: the first sorted mod wins in Visuals now, as it already does for the Unit Viewer helpers.
     const visualsWinner = (all3.battery.read.all_exact as any).resolved?.packPath as string;
-    expect(path.basename(visualsWinner), "STOP: Visuals no longer lets the last sorted mod win").toBe("b.pack");
+    expect(path.basename(visualsWinner), "Visuals must let the first sorted mod win").toBe("!!a.pack");
     const uvSlots = ((all3.battery.uv["catalog/all"] as any).catalog.slots as Array<{ name: string }>).map(
       (slot) => slot.name,
     );
-    expect(uvSlots[0], "STOP: the Unit Viewer helpers no longer let the first sorted mod win").toBe("body_mod_aa");
+    expect(uvSlots[0], "the Unit Viewer helpers must let the first sorted mod win").toBe("body_mod_aa");
 
-    const all3Reversed = await runScenario(world, "all3Reversed", reversed, { full: true, uv: false, warm: false });
-    expect(all3Reversed.sessionId).toBe(all3.sessionId);
     const vanilla = await runScenario(world, "vanilla", [], { full: false, uv: false });
     label(vanilla.sessionId, "<sid:vanilla>");
     const damaged = await runScenario(world, "damagedPack", [a2, trunc, b], { full: false, uv: false, warm: false });
     label(damaged.sessionId, "<sid:damagedPack>");
-    const withoutDamaged = await runScenario(world, "withoutDamagedReversed", pinned([a2, b], [1, 0]), {
-      full: false,
-      uv: false,
-      warm: false,
-    });
-    label(withoutDamaged.sessionId, "<sid:withoutDamaged>");
 
-    // D-HOVER-MISS: a miss is cached today. Replace the session with the same id after the file appears and hover again.
+    // D-HOVER-MISS: a hover miss is not cached; the same session id reopened after the file appears answers 200.
     const late = mod("late.pack");
-    const lateUserData = freshUserData("late");
-    const first = await loadFresh(driverState, {
-      userData: lateUserData,
+    const lateLoaded = await loadFresh(driverState, {
+      userData: freshUserData("late"),
       allVanillaPackNames: world.vanillaPackNames,
       dataFolder: world.dataFolder,
     });
-    const lateOpen = parseAnswer(await first.call("getVisualsUnitsData", [late]));
+    const lateOpen = parseAnswer(await lateLoaded.call("getVisualsUnitsData", [late]));
     const lateId: string = lateOpen.sessionId;
     label(lateId, "<sid:late>");
     const lateHover = `${TEX}wm_late.dds`;
-    const lateListBefore = (await first.call("searchVisualsFiles", lateId, "wm_late")).results;
-    const missBefore = await hoverOf(first, lateId, lateHover);
+    const lateListBefore = (await lateLoaded.call("searchVisualsFiles", lateId, "wm_late")).results;
+    const missBefore = await hoverOf(lateLoaded, lateId, lateHover);
     world.addLateFile();
-    const lateReopen = parseAnswer(await first.call("getVisualsUnitsData", [makeMod(world.packs["late.pack"])]));
+    const lateReopen = parseAnswer(await lateLoaded.call("getVisualsUnitsData", [makeMod(world.packs["late.pack"])]));
     expect(lateReopen.sessionId).toBe(lateId);
-    const missAfter = await hoverOf(first, lateId, lateHover);
-    const lateListAfter = (await first.call("searchVisualsFiles", lateId, "wm_late")).results;
-    const second = await loadFresh(driverState, {
-      userData: lateUserData,
-      allVanillaPackNames: world.vanillaPackNames,
-      dataFolder: world.dataFolder,
-    });
-    await second.call("getVisualsUnitsData", [makeMod(world.packs["late.pack"])]);
-    const foundFresh = await hoverOf(second, lateId, lateHover);
-    expect(missBefore.info.status).toBe(404);
-    const lateTs = {
-      missBefore: missBefore.info,
-      afterFileAppears: missAfter.info,
-      fileListBefore: lateListBefore,
-      fileListAfter: lateListAfter,
-    };
+    const missAfter = await hoverOf(lateLoaded, lateId, lateHover);
+    const lateListAfter = (await lateLoaded.call("searchVisualsFiles", lateId, "wm_late")).results;
 
-    // ---- assemble the golden
     const norm = makeNorm(ids);
     const strip = (value: Battery, scenario: string): Battery => norm(value, scenario);
-    const scenarios: Record<string, Battery> = {
-      all3: strip(all3.battery, "all3"),
-      vanilla: strip(vanilla.battery, "vanilla"),
-      damagedPack: strip(damaged.battery, "damagedPack"),
-    };
-    const expectedRustOverrides: Record<string, { decision: string; value: unknown }> = {};
-    collectOverrides(
-      "all3",
-      scenarios.all3,
-      strip(all3Reversed.battery, "all3Reversed"),
-      "D-PRIORITY",
-      expectedRustOverrides,
-    );
-    // the Unit Viewer helpers already let the first sorted mod win: nothing changes there
-    for (const key of Object.keys(expectedRustOverrides))
-      if (key.startsWith("all3/uv/")) delete expectedRustOverrides[key];
-    // the vanilla-only session has no mods: nothing to override
-    collectOverrides(
+    expectScenario("all3", strip(all3.battery, "all3"), expectedBattery(golden, "all3"), SKIPPED_CASES);
+    expectScenario("vanilla", strip(vanilla.battery, "vanilla"), expectedBattery(golden, "vanilla"), SKIPPED_CASES);
+    expectScenario(
       "damagedPack",
-      scenarios.damagedPack,
-      strip(withoutDamaged.battery, "withoutDamagedReversed"),
-      "D-UNREADABLE+D-PRIORITY",
-      expectedRustOverrides,
+      strip(damaged.battery, "damagedPack"),
+      expectedBattery(golden, "damagedPack"),
+      SKIPPED_CASES,
     );
-    expectedRustOverrides["late/hover/afterFileAppears"] = { decision: "D-HOVER-MISS", value: norm(foundFresh.info) };
-
-    const nonAscii = world.contents;
-    const hoverStatuses = Object.fromEntries(
-      Object.entries(scenarios.all3.hover).map(([key, value]) => [key, (value as { status: number }).status]),
-    );
-    const golden = {
-      meta: {
-        description:
-          "S17-0 golden of the Visuals session on test/helpers/visualsFilesWorld.ts (TypeScript at 1736003b).",
-        regenerate: "WHMM_S17_FREEZE=1 vitest run test/visuals/visualsSessionTsGolden.node.test.ts",
-        mods: { "!!a": "first sorted", "!a": "second", b: "last sorted", z_trunc: "damaged index" },
-        counts: {
-          fileListAll3: (scenarios.all3.fileList.cold as any).total,
-          fileListVanilla: (scenarios.vanilla.fileList.cold as any).total,
-          searchCases: Object.keys(scenarios.all3.search).length,
-          resolveCases: Object.keys(scenarios.all3.read).length,
-          catalogRoots: Object.keys(scenarios.all3.catalog).length,
-          extractCases: Object.keys(scenarios.all3.extract).length,
-          hoverCases: Object.keys(scenarios.all3.hover).length,
-          uvCases: Object.keys(scenarios.all3.uv).length,
-          errorCases: Object.keys(scenarios.all3.errors).length,
-          packsInWorld: Object.keys(nonAscii).length,
-        },
-      },
-      sessionIdFormula: {
-        game: "wh3",
-        language: "en",
-        enabledModPathsRelativeToRoot: scrambled.map((m) => path.relative(ROOT, m.path)).sort(),
-        // object-hash of the real (temp) paths is asserted above; this one is the hash with the root replaced.
-        idWithPlaceholderRoot: `visuals_${hash({
-          game: "wh3",
-          language: "en",
-          enabledModPaths: scrambled.map((m) => path.join("<root>", path.relative(ROOT, m.path))).sort(),
-        })}`,
-      },
-      ts: { ...scenarios, late: norm(lateTs) },
-      expectedRust: {
-        decisions: {
-          "D-PRIORITY":
-            "the first sorted mod wins a Visuals resolve; vanilla keeps today's relative order; preferredPackPath first",
-          "D-UNREADABLE": "a damaged mod pack is skipped, not an error for the whole session",
-          "D-HOVER-MISS": "a hover miss is not cached",
-          "D-HOVER-HEADERS": "no immutable in cache-control",
-          "D-PNG": "PNG bytes are not compared, the decoded RGBA is",
-        },
-        overrides: expectedRustOverrides,
-        rules: {
-          hoverCacheControl: {
-            decision: "D-HOVER-HEADERS",
-            mustNotInclude: "immutable",
-            tsValue: "public, max-age=31536000, immutable",
-          },
-          hoverPng: { decision: "D-PNG", compare: "width, height and rgbaSha256 only; pngSha256 is information" },
-          sessionCap: "Rust only (plan decision 3): a third session evicts the least recently used one",
-          reset: "Rust only: visuals_reset drops the sessions, the DDS LRU and the UV-helper sessions",
-        },
-        rustOnly: {
-          sessionCapAndReset: {
-            decision: "plan decision 3",
-            steps: [
-              "open sessions s1 then s2 (cap 2), search s1 (it becomes most recent), open s3: s2 is evicted, s1 and s3 answer",
-              "visuals_reset: every session id answers 'Visuals session expired or missing'; the DDS LRU and UV-helper sessions are dropped",
-            ],
-          },
-        },
-        hoverStatusesAll3: hoverStatuses,
-      },
-    };
-    const info = {
-      pngSha256: { ...all3.pngSha256, ...vanilla.pngSha256, ...damaged.pngSha256, late: foundFresh.pngSha256 },
-    };
-
-    if (FREEZE) {
-      fs.writeFileSync(GOLDEN_PATH, `${JSON.stringify({ ...golden, info }, null, 1)}\n`);
-      fs.rmSync(ROOT, { recursive: true, force: true });
-      return;
-    }
-    const frozen = JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8"));
-    delete frozen.info; // zlib output differs between Node builds: information only
-    expect(JSON.parse(JSON.stringify(golden))).toEqual(frozen);
+    const lateWant = structuredClone(golden.ts.late);
+    lateWant.afterFileAppears = golden.expectedRust.overrides["late/hover/afterFileAppears"].value;
+    expect(
+      norm({
+        missBefore: missBefore.info,
+        afterFileAppears: missAfter.info,
+        fileListBefore: lateListBefore,
+        fileListAfter: lateListAfter,
+      }),
+    ).toEqual({
+      ...lateWant,
+      missBefore: lateWant.missBefore,
+      afterFileAppears: { ...lateWant.afterFileAppears, cacheControl: "public, max-age=31536000" },
+    });
     fs.rmSync(ROOT, { recursive: true, force: true });
   }, 600_000);
 });
@@ -1035,8 +991,17 @@ describe.skipIf(!OFF)("Visuals session with WHMM_NATIVE=off", () => {
     const open = parseAnswer(await loaded.call("getVisualsUnitsData", []));
     expect(open.success).toBe(false);
     expect(open.error).toMatch(/native addon/i);
-    const read = await loaded.call("readVariantMeshDefinition", "visuals_none", "wm_all");
-    expect(read).toEqual({ success: false, error: "Visuals session expired or missing" });
+    // S17-2a: every Visuals session handler needs the backend, so each answers the native-addon error.
+    for (const answer of [
+      await loaded.call("readVariantMeshDefinition", "visuals_none", "wm_all"),
+      await loaded.call("getVisualsVariantMeshCatalog", "visuals_none", "wm_all"),
+      await loaded.call("searchVisualsFiles", "visuals_none", ""),
+      await loaded.call("extractVisualsFilesToDirectory", "visuals_none", "out", ["wm_all"]),
+    ]) {
+      expect(answer.success).toBe(false);
+      expect(answer.error).toMatch(/native addon/i);
+    }
+    expect((await loaded.fetchProtocol("whmm://visuals-dds/visuals_none/wm_bc1.dds")).status).toBe(404);
     const uv = parseAnswer(await loaded.call("getUnitViewerCatalog", []));
     expect(uv.success).toBe(false);
     fs.rmSync(path.join(ROOT, "off"), { recursive: true, force: true });

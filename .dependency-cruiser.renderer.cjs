@@ -32,11 +32,11 @@ module.exports = {
     {
       name: "renderer-no-main-backend",
       comment:
-        "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsUnits.ts (the getVisualsUnitsData handler), src/backend/skills.ts (the skills handlers), src/backend/tech.ts (the technology handlers), src/backend/unitViewer.ts (the Unit Viewer handlers), src/backend/ancillaries.ts (the Ancillaries handlers), src/backend/buildings.ts (the Buildings handlers), src/backend/esfMap.ts (the campaign map handlers), src/backend/cacheHandles.ts, src/backend/dbClone.ts (the executeDBDuplication adapter), and src/backend/generatedPack.ts are main-only.",
+        "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsUnits.ts (the getVisualsUnitsData handler), src/backend/visualsSession.ts (the Visuals session handlers), src/backend/skills.ts (the skills handlers), src/backend/tech.ts (the technology handlers), src/backend/unitViewer.ts (the Unit Viewer handlers), src/backend/ancillaries.ts (the Ancillaries handlers), src/backend/buildings.ts (the Buildings handlers), src/backend/esfMap.ts (the campaign map handlers), src/backend/cacheHandles.ts, src/backend/dbClone.ts (the executeDBDuplication adapter), and src/backend/generatedPack.ts are main-only.",
       severity: "error",
       from: {},
       to: {
-        path: "^src/backend/(main|compatCheck|globalSearch|visualsUnits|skills|tech|unitViewer|ancillaries|buildings|esfMap|cacheHandles|dbClone|generatedPack)\\.ts$",
+        path: "^src/backend/(main|compatCheck|globalSearch|visualsUnits|visualsSession|skills|tech|unitViewer|ancillaries|buildings|esfMap|cacheHandles|dbClone|generatedPack)\\.ts$",
       },
     },
   ],

@@ -87,6 +87,20 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "customizable_mods_invalidate",
   "watch_start",
   "game_log_tail_start",
+  "visuals_session_open",
+  "visuals_session_diagnostics",
+  "visuals_reset",
+  "visuals_search",
+  "visuals_resolve",
+  "visuals_read_vmd",
+  "visuals_vmd_catalog",
+  "visuals_extract",
+  "visuals_dds_preview",
+  "unit_viewer_helper_session_open",
+  "unit_viewer_vmd_catalog",
+  "unit_viewer_bin_clips",
+  "unit_viewer_skeleton_anim",
+  "unit_painter_faction_mask_bindings",
 ]);
 
 let backend: NativeBackendHandle | undefined;

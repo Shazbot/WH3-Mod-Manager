@@ -48,6 +48,9 @@ export const makeMod = (modPath: string, loadOrder?: number): Mod => {
   };
 };
 
+/** Handlers that answer the backend's JSON text on success; the preload wrapper parses them. */
+const PARSED_BY_PRELOAD: ReadonlySet<string> = new Set(["searchVisualsFiles", "getVisualsVariantMeshCatalog"]);
+
 export interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;
   /** Requests a `whmm://` URL through the protocol handler the app registered. */
@@ -99,7 +102,9 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
     call: async (channel, ...args) => {
       const handler = handlers.get(channel);
       if (!handler) throw new Error(`no handler for ${channel}`);
-      return handler(event, ...args);
+      const answer = await handler(event, ...args);
+      // The preload parses these two handlers' JSON text (S17-2a); `window.api` answers objects.
+      return PARSED_BY_PRELOAD.has(channel) ? parseAnswer(answer) : answer;
     },
     fetchProtocol: async (url) => {
       if (!protocolHandler) throw new Error("no protocol handler registered");
