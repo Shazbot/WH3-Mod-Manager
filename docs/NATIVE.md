@@ -1440,10 +1440,30 @@ With the addon enabled and `WHMM_ASSET_HOST_RUNNER` set to its default, main del
 - **Shutdown and platforms.** Main sends the asynchronous app-exit command on `before-quit` and retains the latest announced host PID for the synchronous process-exit fallback. The host pipe and process launch are Windows-only. Linux start returns the S15 unsupported-platform message.
 - **Verification.** Live Windows runs against the real host (addon on versus `WHMM_ASSET_HOST_RUNNER=node`, 6 runs per mode plus a fault run) gave identical catalog, preview, DDS, animation GLB, painter pack and project results, the same decision and reset events (plus `wh3AssetHostDecisionCancelled` on the Rust path when stop disposes a pending decision) and no left-over host. A killed host reports a different error text on the Rust path (`exited unexpectedly (code 1, ...)` instead of `pipe ended`). Timings are in [BENCHMARKS.md](../native/BENCHMARKS.md#s16-wh3assethost-ipc-manager); host time dominates and is noisy. Still open: quitting the real app during a session, the live Steam smoke test and a real game launch.
 
-## Pre-Tauri follow-ups after S16
+## S17: Visuals session and Unit Viewer preview helpers
+
+With the addon enabled, Rust owns the Visuals sessions, pack and file lists, the new file-list cache, search, resolve, VMD reads and catalogs, dependency closure, extract, DDS hover PNGs, and the four Unit Viewer preview helpers. The 14 main-only commands are `visuals_session_open`, `visuals_session_diagnostics`, `visuals_reset`, `visuals_search`, `visuals_resolve`, `visuals_read_vmd`, `visuals_vmd_catalog`, `visuals_extract`, `visuals_dds_preview`, `unit_viewer_helper_session_open`, `unit_viewer_vmd_catalog`, `unit_viewer_bin_clips`, `unit_viewer_skeleton_anim`, and `unit_painter_faction_mask_bindings`. The `visuals_units` command moved earlier in S3a.
+
+Electron keeps URL parsing, protocol headers and response creation, the extract directory dialog, `unitAssetUrl`, mod sorting with `sortByNameAndLoadOrder`, and the session ID hash. `openInAssetEditor` remains in Electron and uses `visuals_resolve` before its existing named-pipe call. The Unit Viewer image cache and asset protocol also remain in TypeScript (option B); the four preview helpers use their own Rust asset-read session. Renderer IPC shapes and URLs are unchanged; large JSON results are parsed by preload and PNG data crosses as a buffer.
+
+**Rust path differences.** These are the recorded S17 user decisions:
+
+- D-PRIORITY: the first sorted mod wins, including its spelling in the file list. Unreadable packs are skipped in both resolve and file-list construction (D-UNREADABLE).
+- DDS hover misses are not cached, responses have no `immutable` cache directive, and Rust retains no read buffers between requests.
+- At most two Visuals sessions are retained; a game switch resets them and the DDS and Unit Viewer helper sessions.
+- Non-ASCII names use `whmm_core::collation` rather than ICU. The real corpus has no non-ASCII names.
+- Rust and TypeScript can emit different PNG bytes, but the decoded pixels match. A short read skips that file during extract.
+- OS error wording comes from Rust. `openInAssetEditor` checks editor mode and platform before resolving the session. Backend `CommandError` JSON is unwrapped to its inner message. Calls with missing arguments use Rust's command wording.
+- `visuals/files-cache-<game>.bin` drops unused vanilla entries and keys pack entries by path, size and mtime; it does not key on `db.pack` or the schema.
+
+**Known, not fixed.** `whmm_core::js::number_to_string` chooses a different string when two shortest decimal representations tie exactly than JavaScript does. Both strings parse to the same number; the user accepted this difference.
+
+**Verification.** Against the archived S17-0 TypeScript oracle: filelists 32 equal; resolve 241 equal and 35 expected D-PRIORITY; catalogs 8,518 equal; closures 8,596 equal; extract 6 equal; animation 2,202 equal; masks 5,034 equal; DDS 50 equal. Unexpected and missing records were zero, and two Rust runs had matching payload hashes. `packsdata` remained 0/0/0 in Rust because Visuals no longer calls `appendPacksData`; the TypeScript oracle recorded 40 after open, 40 after resolve and 42 final. The release-addon live run covered search, read/catalog, recursive extract, DDS decoding, all four UV helpers, session eviction and game-switch reset. Results and timings are in [BENCHMARKS.md](../native/BENCHMARKS.md#s17-visuals-session-and-unit-viewer-preview-helpers), and the real-corpus Rust checks are in `native/crates/whmm-features/tests/visuals_real_corpus.rs` and `native/crates/whmm-backend/tests/visuals_real_extract_dds_uv.rs`.
+
+## Pre-Tauri follow-ups after S17
 
 - Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
 - Move shell opens in a later slice. Preserve platform launch behavior for Windows and Linux.
 - Retire `sub.js` and the Node sidecar spawn with the addon-off path during the Tauri migration; the Steam call sites still use the child-process API that `forkSteamWorker` emulates. The live Steam smoke test (Windows and Linux) and the real game launch remain open.
-- Move the remaining Visuals orchestration, Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
+- Move the Unit Viewer asset protocol and TypeScript image cache (option A), `openInAssetEditor`'s named-pipe orchestration, Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
 - Preserve headless CLI and MCP cache adapters until their own migration. The versioned cache formats remain compatible with existing files. The S9 results and accepted startup tradeoffs are recorded in [BENCHMARKS.md](../native/BENCHMARKS.md#s9-cache-ownership).

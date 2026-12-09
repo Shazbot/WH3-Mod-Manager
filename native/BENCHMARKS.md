@@ -701,3 +701,31 @@ Windows, real `tools/WH3AssetHost/WH3AssetHost.exe` (host build 9e57c82a), relea
 | stop until child exit        | 1.3            | 2.8 / 2.9         |
 
 The machine was far noisier than during S16-A. The host-side time dominates the long steps and varies by seconds between runs of the same mode (first-export `prepareHostMs` 1.8 to 15.9 s against 0.4 s in S16-A, batch `hostExportMs` 1.2 to 28 s, falling to 3 to 8 s in the last two runs once the pack files were in the file cache), so differences below about 300 ms on those steps are noise. Outputs were identical across modes (see `s16/live-results.md`). The Rust manager is not slower than Node on the preview, release, painter and stop steps. Native was slower in the median for start (+51 ms), warm export (+118), catalog (+173) and animations export (+89; native 757 to 1087, node 667 to 967 across the 6 runs). The ranges overlap on start, warm export and catalog; animations was the only step where native was above node in most runs.
+
+## S17: Visuals session and Unit Viewer preview helpers
+
+Windows, installed WH3 and the 14 profiling mods. The S17 harness drove the real IPC handlers and DDS protocol callback with Electron mocked, temp `userData`, and the release addon (`609E3E52815E25B2DB4618CB7B23DCE070DF37B47C1BD95038D6A220888A6FE0`). Five runs per row used fresh module graphs and the same inputs as S17-A at `1736003b`; the recursive extract was Karl Franz (24 files, 36,048,716 bytes, 4 skipped), the DDS was the 512×256 Karl body preview, and the UV inputs were the Karl VMD, animation table, skeleton and faction-mask bindings. Values are handler-level medians in ms.
+
+| Step | Node S17-A median / max | Rust S17 median / max |
+|---|---:|---:|
+| cold session open | 1,374.9 / 1,609.5 | 1,269.0 / 1,408.4 |
+| cold search `karl` first | 510.0 / 852.5 | 223.9 / 242.7 |
+| warm session open | 381.0 / 412.3 | 429.0 / 457.5 (remeasure 409.9 / 488.6) |
+| warm search `karl` first | 76.3 / 89.4 | 3.8 / 3.9 |
+| hot search `karl` again | 73.0 / 86.5 | 3.3 / 4.3 |
+| read VMD | 334.8 / 374.7 | 73.3 / 75.0 |
+| VMD catalog | 77.9 / 121.9 | 0.9 / 1.0 |
+| VMD catalog hot | 0.0 / 0.1 | 0.1 / 0.1 |
+| recursive extract | 2,160.5 / 2,270.8 | 164.9 / 169.7 |
+| DDS hover cold | 149.6 / 221.6 | 28.1 / 36.0 |
+| DDS hover warm | 0.4 / 0.5 | 0.7 / 1.5 |
+| UV VMD catalog | 186.4 / 205.2 | 40.9 / 42.9 |
+| UV bin clips | 836.2 / 1,149.1 | 111.6 / 116.3 |
+| UV skeleton tech fallback | 175.6 / 233.6 | 5.6 / 6.1 |
+| UV existing skeleton | 494.1 / 547.1 | 1.1 / 1.6 |
+| UV faction-mask bindings | 1,572.8 / 1,887.7 | 17.3 / 18.2 |
+| UV catalog (context only) | 76.6 / 91.1 | 109.3 / 119.8 (not remeasured) |
+
+The warm-open remeasurement used five fresh module graphs with the warmed disk cache and had a 409.9 ms median / 488.6 ms max (runs 488.6, 443.2, 403.5, 409.9, 409.2 ms). The user accepted this per-request regression. The combined warm open plus first search was 432.8 ms Rust versus 457.3 ms Node; after remeasurement it was 413.7 ms. The `getUnitViewerCatalog` context-only row was not remeasured because it is outside this slice's benchmark scope. `populate_uv_catalog` was a one-run, out-of-scope setup measurement in S17-A and is omitted from the comparison table.
+
+The live handler run passed: search returned 201 results, VMD read/catalog succeeded, recursive extract matched the expected count/bytes/skips, DDS decoded to 512×256 RGBA pixels, all four UV helpers succeeded, the third session evicted the first, and a wh2→wh3 handler game switch expired the old session. The DDS PNG bytes differ from TypeScript while decoded pixels match. Two separate real-data Rust dumps had matching payload hashes and zero unexpected or missing records; the section counts and parity are recorded in the S17 section of `docs/NATIVE.md`. Raw Windows temp reports were `%TEMP%\s17-3\rust-final.json` and `%TEMP%\s17-3\warm-remeasure.json` during the run.

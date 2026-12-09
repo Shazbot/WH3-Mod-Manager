@@ -1,18 +1,19 @@
-// S17-0: the real-data dump harness of the Visuals session (opt-in: WHMM_FIDELITY=1). Runs today's TypeScript handlers
-// over the vanilla game and the 14 profiling mods and writes JSON lines (one canonical-JSON sha256 per item, full data
-// where small) to WHMM_VS_DUMP_DIR. The first run is the TS oracle; S17-3 runs the same harness against the Rust path
-// and compares the dumps with test/helpers/visualsSessionCompare.ts (`compareDumps`).
+// S17 real-data dump harness (opt-in: WHMM_FIDELITY=1). Runs the Visuals Rust handlers over the vanilla game and the
+// 14 profiling mods, writes JSON lines (one canonical-JSON sha256 per item, full data where small) to
+// WHMM_VS_DUMP_DIR, and compares them with the archived TypeScript oracle using
+// test/helpers/visualsSessionCompare.ts (`compareDumps`).
 //
 //   WHMM_FIDELITY=1          enables the harness
 //   WHMM_VS_DUMP_DIR         output folder (required; all writes go there and to the temp folder below)
 //   WHMM_VS_SCENARIOS        optional comma list of file-list scenarios: vanilla, all, or a mod file name
 //                            (default: vanilla, each of the profiling mods alone, all). The other sections run
 //                            only when `vanilla` / `all` are selected.
-//   WHMM_VS_SECTIONS         optional comma list: filelists,resolve,catalogs,closures,extract,anim,masks,dds,packsdata
+//   WHMM_VS_SECTIONS         optional comma list: filelists,resolve,extract,masks,dds,packsdata
 //   WHMM_PROFILE_USERDATA    the real userData the vanilla caches are copied from (default %APPDATA%/wh3mm); read only
 //   WHMM_PROFILE_MODS        `;`-separated mod packs (default: the 14 profiling mods)
 // Read only: the game folder, the Workshop and the real userData. Extract trees and per-run userData copies go to a
-// temp folder and are deleted after hashing.
+// temp folder and are deleted after hashing. Catalog, closure and animation parser references were retired in S17-3;
+// Rust real-corpus tests cover those sections.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -25,7 +26,7 @@ import {
   completeRequest,
   isContested,
   resolveIn,
-  tsOrder,
+  rustOrder,
   type ModelPack,
   type ResolveOptions,
 } from "../helpers/visualsSessionCompare";
@@ -47,15 +48,11 @@ import { sortByNameAndLoadOrder } from "../../src/modSortingHelpers";
 import { inspectDdsLayout } from "../../src/utility/ddsLayout";
 import { normalizeAssetPath } from "../../src/assetUrls";
 import { normalizePackFilePath, normalizePackFilePathKey } from "../../src/utility/packFilePathUtils";
-import { buildVariantMeshCatalog } from "../../src/visuals/variantMesh";
 import {
-  collectVisualDependencyClosure,
   getSupportedVisualDependencyExtension,
   getSupportedVisualReferences,
   getVisualMaterialFactionTextures,
 } from "../../src/visuals/dependencies";
-import { extractBinAnimClipPaths, pickBinStandingEntry } from "../../src/visuals/twAnimBin";
-import { parseTwAnimSkeleton } from "../../src/visuals/twAnimSkeleton";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -346,14 +343,14 @@ const maskBindings = async (root: string, read: (requested: string) => Promise<s
   return bindings;
 };
 
-describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
+describeDump("Visuals session real-data dump (Rust path)", () => {
   it(
     "dumps the Visuals session behaviour over the game and the profiling mods",
     async () => {
       const dumpDir = env.WHMM_VS_DUMP_DIR;
       if (!dumpDir) throw new Error("WHMM_VS_DUMP_DIR is required");
       const dump = new Dump(dumpDir);
-      const log = (line: string) => console.log(`[s17-0] ${line}`);
+      const log = (line: string) => console.log(`[s17-3] ${line}`);
       const { modPaths, allVanillaPackNames } = resolveCompatPackPaths(log);
       const dataFolder = path.join(GAME_DIR, "data");
       const allMods = modPaths.map((modPath) => makeMod(modPath));
@@ -604,7 +601,7 @@ describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
               ? candidatesOf(allModel, requested, { ...options, variantMeshDefinitionFallback: false })
               : [];
             const modelWinner = requested
-              ? resolveIn(tsOrder(allModel), requested, { variantMeshDefinitionFallback: false })
+              ? resolveIn(rustOrder(allModel), requested, { variantMeshDefinitionFallback: false })
               : undefined;
             const result = answer.success
               ? { packPath: answer.resolved.packPath as string, fileName: answer.resolved.fileName as string }
@@ -732,10 +729,6 @@ describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
         });
       }
 
-      // ---- 4. vmd catalogs (every vanilla and mod vmd), closures
-      const vanillaVmds = vanillaModel.flatMap((pack) =>
-        pack.names.filter((name) => /\.variantmeshdefinition$/i.test(name)),
-      );
       const rootsOf = (model: ModelPack[]) =>
         [
           ...new Map(
@@ -744,166 +737,15 @@ describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
               .map((name) => [normalizePackFilePathKey(name), name]),
           ).values(),
         ].toSorted();
-      const modelReader =
-        (model: ModelPack[], touched?: Set<string>) =>
-        async (requestedPath: string): Promise<string | undefined> => {
-          const resolved = resolveIn(tsOrder(model), requestedPath, { variantMeshDefinitionFallback: true });
-          if (!resolved) return undefined;
-          touched?.add(
-            normalizePackFilePathKey(completeRequest(requestedPath, { variantMeshDefinitionFallback: true })),
-          );
-          return readTextAt("visuals", resolved.packPath, resolved.fileName);
-        };
-      const contestedOf = (model: ModelPack[], touched: Set<string>) =>
-        [...touched].filter((key) => isContested(model, key)).toSorted();
-      void vanillaVmds;
-
-      if (wantSection("catalogs")) {
-        for (const [label, model, session] of [
-          ["vanilla", vanillaModel, vanilla],
-          ["all", allModel, all],
-        ] as const) {
-          if (!session && SCENARIO_FILTER) continue;
-          await dump.time(`catalogs/${label}`, async () => {
-            const roots = rootsOf(model);
-            let index = 0;
-            for (const root of roots) {
-              const touched = new Set<string>();
-              const reader = modelReader(model, touched);
-              let catalog: unknown;
-              let error: string | undefined;
-              try {
-                catalog = await buildVariantMeshCatalog(root, reader);
-              } catch (caught) {
-                error = caught instanceof Error ? caught.message : String(caught);
-              }
-              const record = {
-                id: `catalog/${label}/${normalizePackFilePathKey(root)}`,
-                kind: "catalog",
-                sha256: canonicalSha({ catalog, error }),
-                slots: (catalog as { slots?: unknown[] } | undefined)?.slots?.length,
-                diagnostics: (catalog as { diagnostics?: unknown[] } | undefined)?.diagnostics?.length,
-                contested: contestedOf(model, touched),
-                ...(index < 50 ? { catalog, error } : {}),
-              };
-              dump.write("catalogs", record);
-              index += 1;
-            }
-            // self-check: the real handler on a sample gives the same catalog as the in-memory reader
-            if (session) {
-              let mismatches = 0;
-              for (const root of pick(roots, 120)) {
-                const touched = new Set<string>();
-                const expected = await buildVariantMeshCatalog(root, modelReader(model, touched));
-                const answer = await session.loaded.call("getVisualsVariantMeshCatalog", session.sessionId, root);
-                if (!answer.success || canonicalJson(answer.catalog) !== canonicalJson(expected)) {
-                  mismatches += 1;
-                  log(`catalog self-check mismatch for ${root}`);
-                }
-              }
-              dump.write("catalogs", {
-                id: `catalog/${label}/self-check`,
-                kind: "selfcheck",
-                sha256: String(mismatches),
-                mismatches,
-                sampled: 120,
-              });
-              if (mismatches > 0) throw new Error(`${label}: ${mismatches} catalog self-check mismatch(es)`);
-            }
-          });
-        }
-      }
-
-      if (wantSection("closures")) {
-        for (const [label, model, session] of [
-          ["vanilla", vanillaModel, vanilla],
-          ["all", allModel, all],
-        ] as const) {
-          if (!session && SCENARIO_FILTER) continue;
-          await dump.time(`closures/${label}`, async () => {
-            const roots = rootsOf(model);
-            const closureOf = async (
-              root: string,
-              reader: (requestedPath: string) => Promise<{ resolvedPath: string; text?: string } | undefined>,
-            ) => collectVisualDependencyClosure(root, reader);
-            const memoryReader = (touched: Set<string>) => async (requestedPath: string) => {
-              const extension = getSupportedVisualDependencyExtension(requestedPath);
-              const resolved = resolveIn(tsOrder(model), requestedPath, {
-                variantMeshDefinitionFallback: extension === "variantmeshdefinition",
-              });
-              if (!resolved) return undefined;
-              touched.add(normalizePackFilePathKey(resolved.fileName));
-              const resolvedExtension = getSupportedVisualDependencyExtension(resolved.fileName);
-              const text =
-                resolvedExtension === "variantmeshdefinition" ||
-                resolvedExtension === "wsmodel" ||
-                resolvedExtension === "xml.material"
-                  ? await readTextAt("visuals", resolved.packPath, resolved.fileName)
-                  : undefined;
-              return { resolvedPath: resolved.fileName, text };
-            };
-            let index = 0;
-            const closures = new Map<string, unknown>();
-            for (const root of roots) {
-              const touched = new Set<string>();
-              const closure = await closureOf(root, memoryReader(touched));
-              closures.set(root, closure);
-              dump.write("closures", {
-                id: `closure/${label}/${normalizePackFilePathKey(root)}`,
-                kind: "closure",
-                sha256: canonicalSha(closure),
-                paths: closure.paths.length,
-                missing: closure.missing.length,
-                contested: contestedOf(model, touched),
-                ...(index < 50 ? { closure } : {}),
-              });
-              index += 1;
-            }
-            // 40 roots through the real resolver (text through `readVariantMeshDefinition`, the rest through the model)
-            if (session) {
-              let mismatches = 0;
-              for (const root of pick(roots, 40)) {
-                const touched = new Set<string>();
-                const viaHandler = await closureOf(root, async (requestedPath) => {
-                  const extension = getSupportedVisualDependencyExtension(requestedPath);
-                  if (
-                    extension !== "variantmeshdefinition" &&
-                    extension !== "wsmodel" &&
-                    extension !== "xml.material"
-                  ) {
-                    return memoryReader(touched)(requestedPath);
-                  }
-                  const answer = await session.loaded.call(
-                    "readVariantMeshDefinition",
-                    session.sessionId,
-                    requestedPath,
-                  );
-                  if (!answer.success) return undefined;
-                  return { resolvedPath: answer.resolved.fileName as string, text: answer.text as string };
-                });
-                if (canonicalJson(viaHandler) !== canonicalJson(closures.get(root))) {
-                  mismatches += 1;
-                  log(`closure self-check mismatch for ${root}`);
-                }
-                dump.write("closures", {
-                  id: `closure-real/${label}/${normalizePackFilePathKey(root)}`,
-                  kind: "closure",
-                  sha256: canonicalSha(viaHandler),
-                  paths: viaHandler.paths.length,
-                  missing: viaHandler.missing.length,
-                  contested: contestedOf(
-                    model,
-                    new Set([...touched, ...viaHandler.paths.map(normalizePackFilePathKey)]),
-                  ),
-                });
-              }
-              if (mismatches > 0) throw new Error(`${label}: ${mismatches} closure self-check mismatch(es)`);
-            }
-          });
-        }
-      }
-
-      // ---- 5. extract trees (six roots, real handler, temp folder)
+      let uvSession: { sessionId: string } | undefined;
+      const openUv = async () => {
+        if (uvSession || !all) return uvSession;
+        const uv = parseAnswer(await all.loaded.call("getUnitViewerCatalog", allMods));
+        if (!uv.success) throw new Error(`Unit Viewer session failed: ${uv.error}`);
+        uvSession = { sessionId: uv.sessionId as string };
+        return uvSession;
+      };
+      // ---- 4. extract trees (six roots, real handler, temp folder)
       if (all && wantSection("extract")) {
         await dump.time("extract", async () => {
           const karl = "variantmeshes\\variantmeshdefinitions\\emp_ch_karl.variantmeshdefinition";
@@ -997,153 +839,9 @@ describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
         });
       }
 
-      // ---- 6. bin clips and skeletons, parsed from pack bytes; a UV session for the self-check and the masks
-      const uvOrderAll = wantSection("anim") || wantSection("masks") ? uvPackOrder(setup, allMods) : [];
-      if (wantSection("anim") && all) {
-        await dump.time("anim", async () => {
-          const wanted = (name: string) =>
-            /^animations\\database\\battle\\bin\\[^\\]+\.bin$/i.test(name) ||
-            /^animations\\skeletons\\[^\\]+\.anim$/i.test(name) ||
-            /\\tech\\[^\\]+\.anim$/i.test(name);
-          const winners = new Map<string, { packPath: string; name: string }>();
-          for (const pack of uvOrderAll.toReversed()) {
-            for (const name of pack.names)
-              if (wanted(name)) winners.set(normalizePackFilePathKey(name), { packPath: pack.packPath, name });
-          }
-          const keys = [...winners.keys()].toSorted();
-          let bins = 0;
-          let skeletons = 0;
-          for (const key of keys) {
-            const { packPath, name } = winners.get(key)!;
-            const entry = indexCaches.get("uv")?.get(packPath)?.entries.get(name);
-            if (!entry) continue;
-            let bytes: Buffer;
-            try {
-              bytes = await readPayload({ path: packPath, game: "wh3" }, entry);
-            } catch (caught) {
-              dump.write("anim", {
-                id: `read-error/${key}`,
-                kind: "read-error",
-                sha256: sha256(String(caught)),
-                error: String(caught),
-              });
-              continue;
-            }
-            if (/\.bin$/i.test(name)) {
-              bins += 1;
-              const clips = extractBinAnimClipPaths(bytes);
-              const standing = Object.fromEntries(
-                (["ground", "rider", "flying", "riderFlying"] as const).map((profile) => [
-                  profile,
-                  pickBinStandingEntry(bytes, profile) ?? null,
-                ]),
-              );
-              dump.write("anim", {
-                id: `bin/${key}`,
-                kind: "bin",
-                sha256: canonicalSha({ clips, standing }),
-                packPath,
-                clipCount: clips.length,
-                standing,
-                ...(bins <= 20 ? { clips } : {}),
-              });
-            } else {
-              skeletons += 1;
-              try {
-                const bones = parseTwAnimSkeleton(bytes);
-                const sums = [0, 0, 0, 0, 0, 0, 0];
-                for (const bone of bones) {
-                  for (let i = 0; i < 3; i++) sums[i] += bone.translation[i];
-                  for (let i = 0; i < 4; i++) sums[3 + i] += bone.rotation[i];
-                }
-                dump.write("anim", {
-                  id: `skeleton/${key}`,
-                  kind: "skeleton",
-                  sha256: canonicalSha(bones),
-                  packPath,
-                  boneCount: bones.length,
-                  first: bones[0]?.name,
-                  last: bones.at(-1)?.name,
-                  structureSha256: canonicalSha(bones.map((bone) => [bone.name, bone.parent])),
-                  floatSums: sums,
-                  ...(skeletons <= 20 ? { bones } : {}),
-                });
-              } catch (caught) {
-                dump.write("anim", {
-                  id: `skeleton/${key}`,
-                  kind: "skeleton",
-                  sha256: canonicalSha({ error: caught instanceof Error ? caught.message : String(caught) }),
-                  packPath,
-                  error: caught instanceof Error ? caught.message : String(caught),
-                });
-              }
-            }
-          }
-          log(`anim: ${bins} bins, ${skeletons} skeletons`);
-        });
-      }
-
-      let uvSession: { sessionId: string } | undefined;
-      const openUv = async () => {
-        if (uvSession || !all) return uvSession;
-        const uv = parseAnswer(await all.loaded.call("getUnitViewerCatalog", allMods));
-        if (!uv.success) throw new Error(`Unit Viewer session failed: ${uv.error}`);
-        uvSession = { sessionId: uv.sessionId as string };
-        return uvSession;
-      };
-
-      if (wantSection("anim") && all) {
-        // a sample through the real UV handlers must give the directly parsed result
-        const session = await openUv();
-        if (session) {
-          const records = fs
-            .readFileSync(path.join(dumpDir, "anim.jsonl"), "utf8")
-            .split("\n")
-            .filter(Boolean)
-            .map(
-              (line) =>
-                JSON.parse(line) as {
-                  id: string;
-                  kind: string;
-                  sha256: string;
-                  clips?: string[];
-                  standing?: Record<string, unknown>;
-                },
-            );
-          let mismatches = 0;
-          for (const record of pick(
-            records.filter((item) => item.kind === "bin"),
-            20,
-          )) {
-            const table = path.basename(record.id.replace(/^bin\//, ""), ".bin");
-            const answer = await all.loaded.call("getUnitViewerAnimationBinClips", session.sessionId, table, "ground");
-            const standing = (record.standing as { ground: { clip: string } | null }).ground;
-            if (!answer.success || answer.standingClip !== (standing?.clip ?? undefined)) {
-              mismatches += 1;
-              log(`bin self-check mismatch for ${record.id}`);
-            }
-          }
-          for (const record of pick(
-            records.filter((item) => item.kind === "skeleton"),
-            20,
-          )) {
-            const answer = await all.loaded.call(
-              "getUnitViewerSkeletonAnim",
-              session.sessionId,
-              record.id.replace(/^skeleton\//, ""),
-            );
-            const expectedError = (record as { error?: string }).error;
-            if (expectedError ? answer.success : !answer.success || canonicalSha(answer.bones) !== record.sha256) {
-              mismatches += 1;
-              log(`skeleton self-check mismatch for ${record.id}`);
-            }
-          }
-          dump.write("anim", { id: "anim/self-check", kind: "selfcheck", sha256: String(mismatches), mismatches });
-          if (mismatches > 0) throw new Error(`${mismatches} bin/skeleton self-check mismatch(es)`);
-        }
-      }
-
-      // ---- 7. faction mask bindings: every vmd root over the in-memory reader, plus a handler sample
+      // ---- 5. faction mask bindings; use Rust priority order for the handler self-check
+      const uvOrderAll = wantSection("masks") ? uvPackOrder(setup, allMods) : [];
+      // Every VMD root is checked over the in-memory reader, plus a handler sample.
       if (wantSection("masks") && all) {
         await dump.time("masks", async () => {
           const uvModel = uvOrderAll;
@@ -1211,7 +909,7 @@ describeDump("Visuals session real-data dump (TypeScript oracle)", () => {
         });
       }
 
-      // ---- 8. the DDS sample: hover through the real protocol, decoded RGBA hashed
+      // ---- 6. the DDS sample: hover through the real protocol, decoded RGBA hashed
       if (vanilla && wantSection("dds")) {
         await dump.time("dds", async () => {
           // ascending collator order = low to high priority: a later pack's file shadows an earlier one's

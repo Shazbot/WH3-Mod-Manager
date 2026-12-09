@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVariantMeshCatalog, type VariantMeshCatalog } from "../src/visuals/variantMesh";
+import type { VariantMeshCatalog } from "../src/visuals/variantMesh";
 import {
   buildVariantMeshTree,
   getSelectionChainForChoice,
@@ -79,21 +79,6 @@ describe("variant mesh tree", () => {
     });
     expect(tree.map((slot) => slot.id)).toEqual(["root/slot[0]", "root/slot[1]"]);
     expect(tree[0].choices[0].children).toEqual([]);
-  });
-
-  it("builds from a real catalog with a referenced definition", async () => {
-    const definitions: Record<string, string> = {
-      "root.variantmeshdefinition": `<VARIANT_MESH><SLOT name="weapon"><VARIANT_MESH_REFERENCE definition="w.variantmeshdefinition" /></SLOT></VARIANT_MESH>`,
-      "w.variantmeshdefinition": `<VARIANT_MESH><SLOT name="blade"><VARIANT_MESH model="a.rigid_model_v2" /><VARIANT_MESH model="b.rigid_model_v2" /></SLOT></VARIANT_MESH>`,
-    };
-    const built = await buildVariantMeshCatalog(
-      "root.variantmeshdefinition",
-      async (path) => definitions[path.toLowerCase()],
-    );
-    const tree = buildVariantMeshTree(built);
-    expect(tree).toHaveLength(1);
-    expect(tree[0].choices[0].isReference).toBe(true);
-    expect(tree[0].choices[0].children[0].choices).toHaveLength(2);
   });
 
   it("matches hidden bindings by exact id or path prefix only", () => {
