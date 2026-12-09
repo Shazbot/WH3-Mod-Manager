@@ -8,12 +8,16 @@
 mod doctype;
 mod js;
 mod parser;
+mod tree;
 mod validator;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tree_tests;
 
-pub use parser::{collect, CollectOutcome};
+pub use parser::{collect, parse_tree, CollectOutcome};
+pub use tree::{XmlObject, XmlValue};
 pub use validator::{validate, ValidateOutcome, XmlError};
 
 /// Which parser configuration of `fileSyntaxChecks.ts` applies to the file.

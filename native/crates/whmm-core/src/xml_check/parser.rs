@@ -1,7 +1,13 @@
 //! `XMLParser.parse(text, true)` plus the three value callbacks of `fileSyntaxChecks.ts`.
 //! Options in effect: ignoreAttributes false, trimValues, processEntities (boolean-normalised limits),
 //! no stopNodes / unpairedTags / removeNSPrefix / htmlEntities.
+//!
+//! The same tokenizer also has a tree mode ([`parse_tree`], S17-1a): `XMLParser.parse(text)` with no validation and
+//! `{ignoreAttributes: false, attributeNamePrefix: "@_", processEntities: false, parseAttributeValue: false,
+//! trimValues: true, textNodeName: "#text", isArray}`. `add_child`, `save_text` and `build_attributes` then record a
+//! node tree instead of calling the value callbacks, and `tree::compress` shapes it like `node2json.compress`.
 use super::doctype::{read_doctype, DocEntity, Throw, R};
+use super::tree::{compress, Child, TNode, XmlValue};
 use super::js::*;
 use super::validator::{validate, ValidateOutcome};
 use super::Kind;
@@ -21,24 +27,35 @@ pub fn collect(kind: Kind, text: &[u16]) -> CollectOutcome {
     if !matches!(validate(text, false), ValidateOutcome::Valid) {
         return CollectOutcome::Throws;
     }
-    let mut p = Parser { kind, out: Vec::new(), doc_entities: Vec::new(), expansions: 0, expanded_len: 0, nodes: Vec::new() };
+    let mut p = Parser::new(kind, false);
     match p.parse_xml(text) {
         Ok(()) => CollectOutcome::Values(p.out),
         Err(_) => CollectOutcome::Throws,
     }
 }
 
-struct Node {
-    tagname: Vec<u16>,
+/// `new XMLParser({...options above, isArray}).parse(text)`. `Err` carries the JavaScript `error.message`.
+/// `parseTagValue` is not applied: tag text stays a string (see `tree::compress`).
+pub fn parse_tree(text: &str, is_array: &dyn Fn(&str) -> bool) -> Result<XmlValue, String> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut p = Parser::new(Kind::Xml, true);
+    p.parse_xml(&units).map_err(|t| t.0)?;
+    Ok(compress(&p.nodes, 0, is_array))
 }
+
+type Node = TNode;
 
 struct Parser {
     kind: Kind,
+    /// Tree mode: nodes keep children and attributes, text goes into the node, entities are not processed.
+    tree: bool,
     out: Vec<Vec<u16>>,
     doc_entities: Vec<DocEntity>,
     expansions: usize,
     expanded_len: i64,
     nodes: Vec<Node>,
+    /// Attributes built for the tag about to be added (tree mode).
+    pending_attrs: Vec<(Vec<u16>, Vec<u16>)>,
 }
 
 struct TagData {
@@ -88,9 +105,9 @@ fn read_tag_exp(d: &[u16], i: usize, closing: &[u16]) -> Option<TagData> {
 }
 
 /// `findClosingIndex`: index of the last char of `s` after the first occurrence from `from`.
-fn find_closing(d: &[u16], s: &str, from: usize) -> R<usize> {
+fn find_closing(d: &[u16], s: &str, from: usize, message: &str) -> R<usize> {
     let pat = u(s);
-    index_of(d, &pat, from).map(|p| p + pat.len() - 1).ok_or(Throw)
+    index_of(d, &pat, from).map(|p| p + pat.len() - 1).ok_or_else(|| Throw::new(message))
 }
 
 /// Replace every `alt;` form of `&(a|b|c);` with `repl`, JS `String.replace` semantics (no captures).
@@ -156,8 +173,33 @@ fn find_matches(val: &[u16], alts: &[Vec<u16>]) -> Vec<(usize, usize)> {
     res
 }
 
+const NO_CHILD: &str = "Cannot read properties of undefined (reading 'child')";
+const NO_ADD_CHILD: &str = "Cannot read properties of undefined (reading 'addChild')";
+const NO_TAGNAME: &str = "Cannot read properties of undefined (reading 'tagname')";
+
+fn expansion_limit(count: usize) -> Throw {
+    Throw(format!("Entity expansion limit exceeded: {count} > {MAX_TOTAL_EXPANSIONS}"))
+}
+
 impl Parser {
-    fn on_text(&mut self, tag: &[u16], val: &[u16]) {
+    fn new(kind: Kind, tree: bool) -> Parser {
+        Parser {
+            kind,
+            tree,
+            out: Vec::new(),
+            doc_entities: Vec::new(),
+            expansions: 0,
+            expanded_len: 0,
+            nodes: Vec::new(),
+            pending_attrs: Vec::new(),
+        }
+    }
+
+    fn on_text(&mut self, node: usize, tag: &[u16], val: &[u16]) {
+        if self.tree {
+            self.nodes[node].children.push(Child::Text(val.to_vec()));
+            return;
+        }
         let s = |t: &str| tag == u(t).as_slice();
         match self.kind {
             Kind::Wsmodel if s("material") || s("geometry") => self.out.push(val.to_vec()),
@@ -174,6 +216,14 @@ impl Parser {
     }
 
     fn on_attr(&mut self, name: &[u16], val: &[u16]) {
+        if self.tree {
+            // `attrs[aName] = value`: a repeated name keeps its first position and takes the last value.
+            match self.pending_attrs.iter_mut().find(|(n, _)| n == name) {
+                Some(slot) => slot.1 = val.to_vec(),
+                None => self.pending_attrs.push((name.to_vec(), val.to_vec())),
+            }
+            return;
+        }
         if self.kind == Kind::Vmd && (name == u("model").as_slice() || name == u("definition").as_slice()) {
             self.out.push(val.to_vec());
         }
@@ -181,7 +231,7 @@ impl Parser {
 
     fn replace_entities(&mut self, val: Vec<u16>) -> R<Vec<u16>> {
         let mut val = val;
-        if !val.contains(&0x26) {
+        if self.tree || !val.contains(&0x26) {
             return Ok(val);
         }
         for k in 0..self.doc_entities.len() {
@@ -192,13 +242,16 @@ impl Parser {
             if !ms.is_empty() {
                 self.expansions += ms.len();
                 if self.expansions > MAX_TOTAL_EXPANSIONS {
-                    return Err(Throw);
+                    return Err(expansion_limit(self.expansions));
                 }
                 let before = val.len() as i64;
                 val = replace_matches(&val, &ms, &repl);
                 self.expanded_len += val.len() as i64 - before;
                 if self.expanded_len > MAX_EXPANDED_LENGTH {
-                    return Err(Throw);
+                    return Err(Throw(format!(
+                        "Total expanded content size exceeded: {} > {MAX_EXPANDED_LENGTH}",
+                        self.expanded_len
+                    )));
                 }
             }
         }
@@ -217,7 +270,7 @@ impl Parser {
             if !ms.is_empty() {
                 self.expansions += ms.len();
                 if self.expansions > MAX_TOTAL_EXPANSIONS {
-                    return Err(Throw);
+                    return Err(expansion_limit(self.expansions));
                 }
                 val = replace_matches(&val, &ms, &u(repl));
             }
@@ -230,11 +283,11 @@ impl Parser {
     }
 
     /// `parseTextData`; `escape_entities` true skips the entity replacement (CDATA).
-    fn parse_text_data(&mut self, val: &[u16], tag: &[u16], dont_trim: bool, escape_entities: bool) -> R<()> {
+    fn parse_text_data(&mut self, node: usize, val: &[u16], tag: &[u16], dont_trim: bool, escape_entities: bool) -> R<()> {
         let val = if dont_trim { val } else { trim(val) };
         if !val.is_empty() {
             let v = if escape_entities { val.to_vec() } else { self.replace_entities(val.to_vec())? };
-            self.on_text(tag, &v);
+            self.on_text(node, tag, &v);
         }
         Ok(())
     }
@@ -242,25 +295,30 @@ impl Parser {
     /// `saveTextToParentTag`: clears `text`. A missing parent with pending text is a TypeError.
     fn save_text(&mut self, text: &mut Vec<u16>, cur: Option<usize>) -> R<()> {
         if !text.is_empty() {
-            let c = cur.ok_or(Throw)?;
+            let c = cur.ok_or_else(|| Throw::new(NO_CHILD))?;
             let tag = self.nodes[c].tagname.clone();
             let t = std::mem::take(text);
-            self.parse_text_data(&t, &tag, false, false)?;
+            self.parse_text_data(c, &t, &tag, false, false)?;
         }
         Ok(())
     }
 
     fn add_child(&mut self, parent: Option<usize>, name: Vec<u16>) -> R<usize> {
-        parent.ok_or(Throw)?;
+        let parent = parent.ok_or_else(|| Throw::new(NO_ADD_CHILD))?;
         let name = if name == u("__proto__") { u("#__proto__") } else { name };
-        self.nodes.push(Node { tagname: name });
+        let attrs = std::mem::take(&mut self.pending_attrs);
+        self.nodes.push(Node { tagname: name, children: Vec::new(), attrs });
         let id = self.nodes.len() - 1;
+        if self.tree {
+            self.nodes[parent].children.push(Child::Node(id));
+        }
         Ok(id)
     }
 
     /// `buildAttributesMap` (callbacks and entity replacement only).
     fn build_attributes(&mut self, a: &[u16], tag: &[u16]) -> R<()> {
         let _ = tag;
+        self.pending_attrs.clear();
         let mut last = 0usize;
         let n = a.len();
         while last < n {
@@ -314,7 +372,7 @@ impl Parser {
             k += 1;
         }
         let d = &d[..];
-        self.nodes.push(Node { tagname: u("!xml") });
+        self.nodes.push(Node { tagname: u("!xml"), children: Vec::new(), attrs: Vec::new() });
         let mut cur: Option<usize> = Some(0);
         let mut stack: Vec<Option<usize>> = Vec::new();
         let mut text: Vec<u16> = Vec::new();
@@ -327,7 +385,7 @@ impl Parser {
                 continue;
             }
             if is(d, i + 1, '/') {
-                let close = find_closing(d, ">", i)?;
+                let close = find_closing(d, ">", i, "Closing Tag is not closed.")?;
                 if cur.is_some() {
                     self.save_text(&mut text, cur)?;
                 }
@@ -335,7 +393,7 @@ impl Parser {
                 text.clear();
                 i = close;
             } else if is(d, i + 1, '?') {
-                let tag = read_tag_exp(d, i, &u("?>")).ok_or(Throw)?;
+                let tag = read_tag_exp(d, i, &u("?>")).ok_or_else(|| Throw::new("Pi Tag is not closed."))?;
                 self.save_text(&mut text, cur)?;
                 if tag.tag_name != tag.tag_exp {
                     self.build_attributes(&tag.tag_exp, &tag.tag_name)?;
@@ -343,25 +401,26 @@ impl Parser {
                 self.add_child(cur, tag.tag_name.clone())?;
                 i = tag.close_index + 1;
             } else if starts_with_at(d, "!--", i + 1) {
-                i = find_closing(d, "-->", i + 4)?;
+                i = find_closing(d, "-->", i + 4, "Comment is not closed.")?;
             } else if starts_with_at(d, "!D", i + 1) {
-                let (ents, ni) = read_doctype(d, i)?;
+                let (ents, ni) = read_doctype(d, i, !self.tree)?;
                 self.doc_entities = ents;
                 i = ni;
             } else if starts_with_at(d, "![", i + 1) {
-                let close = find_closing(d, "]]>", i)? - 2;
+                let close = find_closing(d, "]]>", i, "CDATA is not closed.")? - 2;
                 let exp = substring(d, i + 9, close).to_vec();
                 self.save_text(&mut text, cur)?;
-                let c = cur.ok_or(Throw)?;
+                let c = cur.ok_or_else(|| Throw::new(NO_TAGNAME))?;
                 let tag = self.nodes[c].tagname.clone();
-                self.parse_text_data(&exp, &tag, true, true)?;
+                self.parse_text_data(c, &exp, &tag, true, true)?;
                 i = close + 2;
             } else {
-                let tag = read_tag_exp(d, i, &u(">")).ok_or(Throw)?;
+                let tag = read_tag_exp(d, i, &u(">"))
+                    .ok_or_else(|| Throw::new("Cannot read properties of undefined (reading 'tagName')"))?;
                 let mut tag_name = tag.tag_name;
                 let mut tag_exp = tag.tag_exp;
                 if tag_name == u("#text") {
-                    return Err(Throw);
+                    return Err(Throw::new("Invalid tag name: #text"));
                 }
                 if cur.is_some() && !text.is_empty() {
                     if let Some(c) = cur {
@@ -383,7 +442,7 @@ impl Parser {
                     self.add_child(cur, tag_name)?;
                 } else {
                     if stack.len() > MAX_NESTED_TAGS {
-                        return Err(Throw);
+                        return Err(Throw::new("Maximum nested tags exceeded"));
                     }
                     stack.push(cur);
                     if tag_name != tag_exp {

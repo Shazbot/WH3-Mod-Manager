@@ -2,8 +2,25 @@
 //! `suppressValidationErr` is false and only `maxEntitySize` applies).
 use super::js::*;
 
-pub struct Throw;
+/// A JavaScript `throw`; the message is what `error.message` would be (only the tree mode reports it).
+#[derive(Debug)]
+pub struct Throw(pub String);
 pub type R<T> = Result<T, Throw>;
+
+impl Throw {
+    pub fn new(message: impl Into<String>) -> Throw {
+        Throw(message.into())
+    }
+}
+
+fn text(d: &[u16]) -> String {
+    String::from_utf16_lossy(d)
+}
+
+/// `"${xmlData[i]}"` in a message: `undefined` past the end.
+fn char_at(d: &[u16], i: usize) -> String {
+    at(d, i).map(|c| text(&[c])).unwrap_or_else(|| "undefined".into())
+}
 
 pub struct DocEntity {
     pub name: Vec<u16>,
@@ -24,10 +41,11 @@ fn skip_ws(d: &[u16], mut i: usize) -> usize {
 }
 
 /// Returns the entities (insertion order, a redefinition keeps its slot) and the final `i`.
-pub fn read_doctype(d: &[u16], mut i: usize) -> R<(Vec<DocEntity>, usize)> {
+/// `limits` is `processEntities.enabled`: the entity size limit only applies when entities are processed.
+pub fn read_doctype(d: &[u16], mut i: usize, limits: bool) -> R<(Vec<DocEntity>, usize)> {
     let mut entities: Vec<DocEntity> = Vec::new();
     if !starts_with_at(d, "OCTYPE", i + 3) {
-        return Err(Throw);
+        return Err(Throw::new("Invalid Tag instead of DOCTYPE"));
     }
     i += 9;
     let mut angle: i64 = 1;
@@ -38,7 +56,7 @@ pub fn read_doctype(d: &[u16], mut i: usize) -> R<(Vec<DocEntity>, usize)> {
         if c == 0x3C && !comment {
             if has_body && has_seq(d, "!ENTITY", i) {
                 i += 7;
-                let (name, val, ni) = read_entity_exp(d, i + 1)?;
+                let (name, val, ni) = read_entity_exp(d, i + 1, limits)?;
                 i = ni;
                 if !val.contains(&0x26) {
                     match entities.iter_mut().find(|e| e.name == name) {
@@ -57,7 +75,7 @@ pub fn read_doctype(d: &[u16], mut i: usize) -> R<(Vec<DocEntity>, usize)> {
             } else if has_seq(d, "!--", i) {
                 comment = true;
             } else {
-                return Err(Throw);
+                return Err(Throw::new("Invalid DOCTYPE"));
             }
             angle += 1;
         } else if c == 0x3E {
@@ -78,12 +96,12 @@ pub fn read_doctype(d: &[u16], mut i: usize) -> R<(Vec<DocEntity>, usize)> {
         i += 1;
     }
     if angle != 0 {
-        return Err(Throw);
+        return Err(Throw::new("Unclosed DOCTYPE"));
     }
     Ok((entities, i))
 }
 
-fn read_entity_exp(d: &[u16], mut i: usize) -> R<(Vec<u16>, Vec<u16>, usize)> {
+fn read_entity_exp(d: &[u16], mut i: usize, limits: bool) -> R<(Vec<u16>, Vec<u16>, usize)> {
     i = skip_ws(d, i);
     let s = i;
     while i < d.len() && !is_space(d[i]) && d[i] != 0x22 && d[i] != 0x27 {
@@ -91,23 +109,29 @@ fn read_entity_exp(d: &[u16], mut i: usize) -> R<(Vec<u16>, Vec<u16>, usize)> {
     }
     let name = d[s..i].to_vec();
     if !is_name(&name) {
-        return Err(Throw);
+        return Err(Throw(format!("Invalid entity name {}", text(&name))));
     }
     i = skip_ws(d, i);
-    if to_upper(substring(d, i, i + 6)) == u("SYSTEM") || is(d, i, '%') {
-        return Err(Throw);
+    if to_upper(substring(d, i, i + 6)) == u("SYSTEM") {
+        return Err(Throw::new("External entities are not supported"));
+    } else if is(d, i, '%') {
+        return Err(Throw::new("Parameter entities are not supported"));
     }
-    let (ni, val) = read_identifier_val(d, i)?;
-    if val.len() > MAX_ENTITY_SIZE {
-        return Err(Throw);
+    let (ni, val) = read_identifier_val(d, i, "entity")?;
+    if limits && val.len() > MAX_ENTITY_SIZE {
+        return Err(Throw(format!(
+            "Entity \"{}\" size ({}) exceeds maximum allowed size ({MAX_ENTITY_SIZE})",
+            text(&name),
+            val.len()
+        )));
     }
     Ok((name, val, ni - 1))
 }
 
-fn read_identifier_val(d: &[u16], mut i: usize) -> R<(usize, Vec<u16>)> {
+fn read_identifier_val(d: &[u16], mut i: usize, kind: &str) -> R<(usize, Vec<u16>)> {
     let q = match at(d, i) {
         Some(c @ (0x22 | 0x27)) => c,
-        _ => return Err(Throw),
+        _ => return Err(Throw(format!("Expected quoted string, found \"{}\"", char_at(d, i)))),
     };
     i += 1;
     let s = i;
@@ -115,7 +139,7 @@ fn read_identifier_val(d: &[u16], mut i: usize) -> R<(usize, Vec<u16>)> {
         i += 1;
     }
     if at(d, i) != Some(q) {
-        return Err(Throw);
+        return Err(Throw(format!("Unterminated {kind} value")));
     }
     Ok((i + 1, d[s..i].to_vec()))
 }
@@ -127,28 +151,28 @@ fn read_notation_exp(d: &[u16], mut i: usize) -> R<usize> {
         i += 1;
     }
     if !is_name(&d[s..i]) {
-        return Err(Throw);
+        return Err(Throw(format!("Invalid entity name {}", text(&d[s..i]))));
     }
     i = skip_ws(d, i);
     let ident = to_upper(substring(d, i, i + 6));
     let public = ident == u("PUBLIC");
     let system = ident == u("SYSTEM");
     if !public && !system {
-        return Err(Throw);
+        return Err(Throw(format!("Expected SYSTEM or PUBLIC, found \"{}\"", text(&ident))));
     }
     i += ident.len();
     i = skip_ws(d, i);
     if public {
-        i = read_identifier_val(d, i)?.0;
+        i = read_identifier_val(d, i, "publicIdentifier")?.0;
         i = skip_ws(d, i);
         if is(d, i, '"') || is(d, i, '\'') {
-            i = read_identifier_val(d, i)?.0;
+            i = read_identifier_val(d, i, "systemIdentifier")?.0;
         }
     } else {
-        let (ni, sys) = read_identifier_val(d, i)?;
+        let (ni, sys) = read_identifier_val(d, i, "systemIdentifier")?;
         i = ni;
         if sys.is_empty() {
-            return Err(Throw);
+            return Err(Throw::new("Missing mandatory system identifier for SYSTEM notation"));
         }
     }
     Ok(i - 1)
@@ -161,7 +185,7 @@ fn read_element_exp(d: &[u16], mut i: usize) -> R<usize> {
         i += 1;
     }
     if !is_name(&d[s..i]) {
-        return Err(Throw);
+        return Err(Throw(format!("Invalid element name: \"{}\"", text(&d[s..i]))));
     }
     i = skip_ws(d, i);
     if is(d, i, 'E') && has_seq(d, "MPTY", i) {
@@ -174,10 +198,10 @@ fn read_element_exp(d: &[u16], mut i: usize) -> R<usize> {
             i += 1;
         }
         if !is(d, i, ')') {
-            return Err(Throw);
+            return Err(Throw::new("Unterminated content model"));
         }
     } else {
-        return Err(Throw);
+        return Err(Throw(format!("Invalid Element Expression, found \"{}\"", char_at(d, i))));
     }
     Ok(i)
 }

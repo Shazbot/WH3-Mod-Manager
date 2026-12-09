@@ -13,6 +13,12 @@ use whmm_core::js::{is_js_whitespace, lower};
 
 use crate::input::{Accessor, LocEntries, PackTables, TableSpec};
 
+pub mod dependencies;
+pub mod faction_mask;
+pub mod tw_anim_bin;
+pub mod tw_anim_skeleton;
+pub mod variant_mesh;
+
 /// The tables the unit list reads, and the columns it needs from each.
 pub const TABLES: &[TableSpec] = &[
     TableSpec { name: "land_units_tables", columns: &["key"] },
@@ -459,7 +465,7 @@ pub struct UnitsInput<'a> {
     pub vanilla_loc: &'a dyn Fn(&str) -> Option<String>,
 }
 
-fn js_trim(text: &str) -> &str {
+pub(crate) fn js_trim(text: &str) -> &str {
     let is_space = |c: char| u16::try_from(c as u32).is_ok_and(is_js_whitespace);
     text.trim_matches(is_space)
 }
