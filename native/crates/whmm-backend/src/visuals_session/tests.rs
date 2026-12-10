@@ -544,7 +544,7 @@ async fn concurrent_first_searches_share_one_file_list_build() {
 // S17-1c: the DDS hover LRU, extract rules
 
 /// A 4x4 DXT1 file whose colour block is `fill`.
-fn dxt1_dds(fill: u8) -> Vec<u8> {
+pub(super) fn dxt1_dds(fill: u8) -> Vec<u8> {
     let mut dds = vec![0u8; 128];
     dds[0..4].copy_from_slice(b"DDS ");
     dds[4..8].copy_from_slice(&124u32.to_le_bytes());

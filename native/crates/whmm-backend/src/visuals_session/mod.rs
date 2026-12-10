@@ -34,7 +34,10 @@ mod dds_preview;
 mod extract;
 mod file_cache;
 mod resolve;
+mod uv_assets;
 mod uv_helpers;
+#[cfg(test)]
+mod uv_assets_tests;
 
 pub(crate) use dds_preview::DdsPreviews;
 use file_cache::FilesCache;
@@ -46,6 +49,8 @@ pub(crate) fn commands() -> Vec<crate::Command> {
     all.extend(extract::commands());
     all.extend(dds_preview::commands());
     all.extend(uv_helpers::commands());
+    all.extend(uv_assets::commands());
+    all.extend(uv_assets::buffer_commands());
     all
 }
 

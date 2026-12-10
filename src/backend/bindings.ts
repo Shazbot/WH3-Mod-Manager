@@ -3730,6 +3730,32 @@ export type UnitViewerAgentSubtypeUnit = {
 	associatedUnitBySubculture?: { [key in string]: string } | null,
 };
 
+export type UnitViewerAssetArgs = {
+	sessionId: string,
+	/**  The path as the URL carried it (any spelling). */
+	path: string,
+};
+
+export type UnitViewerAssetResult = {
+	/**  True: attachment 0 is the body. False: the adapter answers 404 (no session, empty path, not found). */
+	found: boolean,
+	mimeType?: string | null,
+};
+
+export type UnitViewerAssetsResolveArgs = {
+	sessionId: string,
+	paths: string[],
+	/**  True loads the bytes into the cache (prewarm); false only resolves (details icons). */
+	warm: boolean,
+};
+
+export type UnitViewerAssetsResolveResult = {
+	/**  The requested spellings that resolve, in input order, without exact duplicates. */
+	resolved: string[],
+	/**  True for an unknown or evicted session: the adapter answers `Unit Viewer session expired`. */
+	expired: boolean,
+};
+
 export type UnitViewerAttribute = {
 	key: string,
 	name: string,
@@ -5219,6 +5245,8 @@ export const COMMAND_NAMES = [
   "tech_query",
   "tech_tree",
   "unit_painter_faction_mask_bindings",
+  "unit_viewer_asset",
+  "unit_viewer_assets_resolve",
   "unit_viewer_bin_clips",
   "unit_viewer_build",
   "unit_viewer_catalog",
@@ -5286,6 +5314,7 @@ export const BUFFER_COMMAND_NAMES = [
   "asset_host_painter_export",
   "asset_host_painter_open",
   "asset_host_preview_read",
+  "unit_viewer_asset",
   "visuals_dds_preview",
 ] as const;
 
@@ -5416,6 +5445,7 @@ export interface Commands {
   techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
   techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
   unitPainterFactionMaskBindings(args: UnitPainterFactionMaskBindingsArgs, requestId?: string): Promise<UnitPainterFactionMaskBindingsResult>;
+  unitViewerAssetsResolve(args: UnitViewerAssetsResolveArgs, requestId?: string): Promise<UnitViewerAssetsResolveResult>;
   unitViewerBinClips(args: UnitViewerBinClipsArgs, requestId?: string): Promise<UnitViewerBinClipsResult>;
   unitViewerBuild(args: UnitViewerBuildArgs, requestId?: string): Promise<UnitViewerBuildResult>;
   unitViewerCatalog(args: UnitViewerCatalogArgs, requestId?: string): Promise<UnitViewerCatalog>;
@@ -5730,6 +5760,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
   unitPainterFactionMaskBindings: async (args, requestId) =>
     JSON.parse(await transport("unit_painter_faction_mask_bindings", JSON.stringify(args), requestId)) as UnitPainterFactionMaskBindingsResult,
+  unitViewerAssetsResolve: async (args, requestId) =>
+    JSON.parse(await transport("unit_viewer_assets_resolve", JSON.stringify(args), requestId)) as UnitViewerAssetsResolveResult,
   unitViewerBinClips: async (args, requestId) =>
     JSON.parse(await transport("unit_viewer_bin_clips", JSON.stringify(args), requestId)) as UnitViewerBinClipsResult,
   unitViewerBuild: async (args, requestId) =>
@@ -5854,6 +5886,7 @@ export interface BufferCommands {
   assetHostPainterExport(args: AssetHostPainterExportArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
   assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
   assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
+  unitViewerAsset(args: UnitViewerAssetArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<UnitViewerAssetResult>>;
   visualsDdsPreview(args: VisualsDdsPreviewArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<VisualsDdsPreviewResult>>;
 }
 
@@ -5869,6 +5902,10 @@ export const createBufferCommands = (transport: BufferCommandTransport): BufferC
   assetHostPreviewRead: async (args, buffers, requestId) => {
     const reply = await transport("asset_host_preview_read", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as AssetHostPreviewReadResult, buffers: reply.buffers };
+  },
+  unitViewerAsset: async (args, buffers, requestId) => {
+    const reply = await transport("unit_viewer_asset", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as UnitViewerAssetResult, buffers: reply.buffers };
   },
   visualsDdsPreview: async (args, buffers, requestId) => {
     const reply = await transport("visuals_dds_preview", JSON.stringify(args), buffers ?? [], requestId);

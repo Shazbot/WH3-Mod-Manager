@@ -51,7 +51,7 @@ const MISSING_PATH: &str = "Missing variantmeshdefinition path";
 // Pure rules
 
 /// `getUnitViewerAssetCandidates`: the path, then the path (an image extension stripped) with `.png`, `.webp`, `.jpg`.
-pub(crate) fn asset_candidates(normalized_path: &str) -> Vec<String> {
+pub(super) fn asset_candidates(normalized_path: &str) -> Vec<String> {
     let lowered = lower(normalized_path);
     let stripped_len = [".png", ".webp", ".jpg", ".jpeg"]
         .iter()
@@ -112,10 +112,12 @@ pub(crate) struct UvHelperSession {
     catalogs: Mutex<HashMap<String, Arc<VariantMeshCatalog>>>,
     /// Packs already reported as unreadable.
     reported: Mutex<HashSet<String>>,
+    /// The raw-byte asset cache and the reads in flight (S18-1, `uv_assets.rs`).
+    pub(super) assets: super::uv_assets::AssetStore,
 }
 
 impl UvHelperSession {
-    fn pack_index(&self, path: &str) -> Option<Arc<PackIndex>> {
+    pub(super) fn pack_index(&self, path: &str) -> Option<Arc<PackIndex>> {
         load_pack_index(self.game, path, &self.indexes, &|message| {
             if lock(&self.reported).insert(format!("{path}\n{message}")) {
                 log::warn!("Unit Viewer helpers skipped {path}: {message}");
@@ -124,7 +126,7 @@ impl UvHelperSession {
     }
 
     /// `narrowUnitViewerAssetPackPaths`: highest priority first, narrowed with the vanilla index when it is confirmed.
-    fn narrowed_pack_paths(&self, registry: &CacheRegistry, normalized_paths: &[String]) -> Vec<String> {
+    pub(super) fn narrowed_pack_paths(&self, registry: &CacheRegistry, normalized_paths: &[String]) -> Vec<String> {
         let by_priority: Vec<String> = self.asset_pack_paths.iter().rev().cloned().collect();
         let used = resolve_index(registry, self.vanilla_index.as_ref());
         let Some(index) = used.index() else { return by_priority };
@@ -132,21 +134,11 @@ impl UvHelperSession {
         select_pack_paths_to_search(index, &files, &by_priority, &self.vanilla_pack_names)
     }
 
-    /// `getUnitViewerAsset`: the first pack, in priority order, that holds any candidate of the path.
+    /// `getUnitViewerAsset`: the first pack, in priority order, that holds any candidate of the path, through the
+    /// session's asset cache (a copy of the cached bytes).
     fn read_asset(&self, registry: &CacheRegistry, requested_path: &str) -> Option<Asset> {
-        let normalized = lower(&normalize_pack_file_path(requested_path));
-        let candidates = asset_candidates(&normalized);
-        for pack_path in self.narrowed_pack_paths(registry, std::slice::from_ref(&normalized)) {
-            let Some(pack) = self.pack_index(&pack_path) else { continue };
-            let Some(entry) = candidates.iter().find_map(|candidate| pack.find(candidate)) else { continue };
-            match pack.read(entry) {
-                Ok(bytes) => return Some(Asset { bytes, resolved_path: pack.name(entry).to_string() }),
-                Err(message) => {
-                    log::warn!("Unit Viewer helpers cannot read {} from {pack_path}: {message}", pack.name(entry));
-                }
-            }
-        }
-        None
+        let cached = self.fetch(registry, &[requested_path.to_string()]).pop().flatten()?;
+        Some(Asset { bytes: cached.bytes.to_vec(), resolved_path: cached.resolved_path.clone() })
     }
 
     fn read_text(&self, registry: &CacheRegistry, requested_path: &str) -> Option<String> {
@@ -178,28 +170,28 @@ impl UvHelperSession {
     }
 }
 
-/// The open helper sessions, most recently used first.
+/// The open helper sessions, oldest created first (the TypeScript `unitViewerSessions` evicts the oldest `createdAt`).
 #[derive(Default)]
 pub(crate) struct UvHelperSessions {
     sessions: Mutex<Vec<Arc<UvHelperSession>>>,
 }
 
 impl UvHelperSessions {
+    /// A new session goes last (a reopened id is a new session); a third one drops the oldest.
     fn insert(&self, session: UvHelperSession) -> Arc<UvHelperSession> {
         let session = Arc::new(session);
         let mut sessions = lock(&self.sessions);
         sessions.retain(|existing| existing.id != session.id);
-        sessions.insert(0, session.clone());
-        sessions.truncate(MAX_SESSIONS);
+        sessions.push(session.clone());
+        while sessions.len() > MAX_SESSIONS {
+            sessions.remove(0);
+        }
         session
     }
 
-    fn get(&self, id: &str) -> Option<Arc<UvHelperSession>> {
-        let mut sessions = lock(&self.sessions);
-        let position = sessions.iter().position(|session| session.id == id)?;
-        let session = sessions.remove(position);
-        sessions.insert(0, session.clone());
-        Some(session)
+    /// A lookup is not a use: it does not change the order.
+    pub(super) fn get(&self, id: &str) -> Option<Arc<UvHelperSession>> {
+        lock(&self.sessions).iter().find(|session| session.id == id).cloned()
     }
 
     pub(crate) fn clear(&self) {
@@ -220,7 +212,7 @@ impl crate::backend::Shared {
     }
 }
 
-fn session_of(ctx: &CommandContext, id: &str) -> Option<Arc<UvHelperSession>> {
+pub(super) fn session_of(ctx: &CommandContext, id: &str) -> Option<Arc<UvHelperSession>> {
     ctx.backend().shared.uv_helper_sessions.get(id)
 }
 
@@ -278,6 +270,7 @@ pub async fn unit_viewer_helper_session_open(
         indexes: Mutex::default(),
         catalogs: Mutex::default(),
         reported: Mutex::default(),
+        assets: Default::default(),
     });
     Ok(UnitViewerHelperSessionOpenResult { success: true })
 }
@@ -923,7 +916,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn helper_sessions_are_capped_at_two_replaced_by_id_and_cleared_by_reset() {
+    async fn helper_sessions_are_capped_at_two_evict_the_oldest_created_and_are_cleared_by_reset() {
         let b = backend();
         let open_id = |id: &'static str| {
             let args =
@@ -934,16 +927,16 @@ mod tests {
         for id in ["u1", "u2"] {
             assert_eq!(open_id(id).await["success"], true);
         }
-        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u2", "u1"]);
-        // a lookup is a use: u1 is kept when u3 comes
+        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u1", "u2"]);
+        // a lookup is not a use: touching u1 does not save it when u3 comes
         let bin = |id: &str| call(&b, "unit_viewer_bin_clips", json!({"sessionId": id, "tableName": "t"}));
         assert_eq!(bin("u1").await["error"], "Animation table not found");
         open_id("u3").await;
-        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u3", "u1"]);
-        assert_eq!(bin("u2").await["error"], "Unit Viewer session expired");
-        // the same id replaces the session
-        open_id("u1").await;
-        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u1", "u3"]);
+        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u2", "u3"]);
+        assert_eq!(bin("u1").await["error"], "Unit Viewer session expired");
+        // the same id is a new session: it goes last
+        open_id("u2").await;
+        assert_eq!(b.shared.uv_helper_sessions.ids(), ["u3", "u2"]);
         assert_eq!(call(&b, "visuals_reset", json!({})).await["success"], true);
         assert!(b.shared.uv_helper_sessions.ids().is_empty());
         open_id("u1").await;

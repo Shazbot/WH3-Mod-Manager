@@ -101,6 +101,8 @@ const MAIN_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "unit_viewer_bin_clips",
   "unit_viewer_skeleton_anim",
   "unit_painter_faction_mask_bindings",
+  "unit_viewer_asset",
+  "unit_viewer_assets_resolve",
 ]);
 
 let backend: NativeBackendHandle | undefined;
