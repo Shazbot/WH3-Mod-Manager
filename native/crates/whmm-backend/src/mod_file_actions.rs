@@ -25,7 +25,7 @@
 //!   libuv's `uv_fs_statfs`, behind `fs.statfs`, reports; libuv's source is not in the repository, so that is
 //!   **unverified** beyond libuv's documented fields).
 //!
-//! Paths travel as UTF-16 units like the other commands. These commands are main-only (`MAIN_ONLY_COMMANDS`).
+//! Paths travel as UTF-16 units like the other commands. These commands are main-only (not in the renderer allow-list `RENDERER_COMMANDS`).
 
 use std::fs;
 use std::io;

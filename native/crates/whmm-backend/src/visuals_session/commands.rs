@@ -1,5 +1,5 @@
-//! The Visuals session commands (S17-1b). All are main-only (the adapter in Electron main calls them; S17-2 lists them
-//! in `MAIN_ONLY_COMMANDS`). Domain failures are result objects `{ success: false, error }` with the strings the
+//! The Visuals session commands (S17-1b). All are main-only (the adapter in Electron main calls them; none is in the
+//! renderer allow-list `RENDERER_COMMANDS`). Domain failures are result objects `{ success: false, error }` with the strings the
 //! TypeScript handlers used; only invalid argument types are backend errors. Results cross as JSON text like every
 //! command, and the preload parses the large ones.
 use serde::{Deserialize, Serialize};

@@ -274,6 +274,6 @@ With the Rust addon loaded, tail byte reads use the direct N-API `gameLogReadTai
 
 Generic transport for the Rust backend; nothing in the renderer uses it yet. Handlers are in `src/backend/main.ts` (registered by `registerIpcMainListeners`, the addon is only loaded on first use).
 
-- **I** `backendCommand(name, argsJson, requestId?)`: resolves with the result JSON string, rejects with an Error whose message ends in the `{ code, message }` JSON (`toBackendCommandError` in `src/backend/client.ts` parses it). `name` must be a registered command, `argsJson` a string, `requestId` an optional string of at most 200 characters.
+- **I** `backendCommand(name, argsJson, requestId?)`: resolves with the result JSON string, rejects with an Error whose message ends in the `{ code, message }` JSON (`toBackendCommandError` in `src/backend/client.ts` parses it). `name` must be a registered command, `argsJson` a string, `requestId` an optional string of at most 200 characters. The renderer allow-list `RENDERER_COMMANDS` (`src/backend/main.ts`) is empty by default and any name not in it is refused with `UNKNOWN_COMMAND`: every backend command is main-only, and a new renderer use must add the command to `RENDERER_COMMANDS` with a test. Main-process code (`createMainCommands`, `getMainBackend()`) does not go through this guard.
 - **S** `backendCancel(requestId)`
 - **E** `backendEvent(name, payloadJson)` to every open window; the preload's `onBackendEvent(cb)` returns a remover.
