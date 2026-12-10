@@ -13,6 +13,8 @@
 // Sections (files `<section>.jsonl`): prewarm (every roster group's card list), cards (every distinct unit card path
 // through the protocol), details (every unit's `icons` map), icons (every distinct icon the details resolved, through the
 // protocol), masks (the painter mask paths of a sample of roots, through the protocol), `summary.json`.
+// A DDS record has no `rawSha256` or `modelMatch` since S18-3 (the pack-read spy is gone: the Rust path reads in the
+// backend); the comparison with a TS oracle ignores those two fields for records that carry `rgbaSha256`.
 // Every asset record carries `model`: the winner recomputed from the pack list (first sorted mod, then vanilla packs
 // last-of-manifest first) with its payload hash, and `modelMatch`, which is the D-PRIORITY check on real data.
 // Read only: the game folder, the Workshop and the real userData. Per-run userData copies go to the temp folder.
@@ -50,8 +52,6 @@ const state = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   listeners: new Map<string, (...args: unknown[]) => unknown>(),
   protocolHandler: undefined as undefined | ((request: { url: string }) => Promise<Response> | Response),
-  /** Every pack read of the asset path with the hash of each DDS read (the raw bytes TS never serves). */
-  reads: [] as Array<{ pack: string; name: string; sha256?: string }>,
 }));
 
 vi.mock("electron", () => {
@@ -99,29 +99,6 @@ vi.mock("electron", () => {
     powerMonitor: stub(),
     safeStorage: stub(),
     default: {},
-  };
-});
-
-// Logs the pack reads of the asset path; a DDS read also logs the hash of its bytes (the served PNG hides them).
-vi.mock("../../src/packFileSerializer", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/packFileSerializer")>();
-  return {
-    ...actual,
-    readFromExistingPack: async (
-      pack: { path: string; packedFiles: Array<{ name: string; buffer?: Buffer }> },
-      options?: { filesToRead?: string[] },
-    ) => {
-      const result = await (actual.readFromExistingPack as (...args: unknown[]) => Promise<unknown>)(pack, options);
-      const wanted = new Set((options?.filesToRead ?? []).filter((name) => /\.dds$/i.test(name)));
-      const hashes = new Map<string, string>();
-      if (wanted.size > 0)
-        for (const file of pack.packedFiles)
-          if (wanted.has(file.name) && file.buffer && !hashes.has(file.name))
-            hashes.set(file.name, sha256(file.buffer));
-      for (const name of options?.filesToRead ?? [])
-        state.reads.push({ pack: pack.path, name, sha256: hashes.get(name) });
-      return result;
-    },
   };
 });
 
@@ -293,7 +270,6 @@ describeDump("Unit Viewer asset real-data dump (TypeScript oracle)", () => {
       // One asset through the protocol, with the model's winner and the D-PRIORITY check.
       let mismatches = 0;
       const asset = async (file: string, section: string, requested: string) => {
-        const first = state.reads.length;
         const response = await loaded.fetchProtocol(unitAssetUrl(sessionId, requested));
         const body = Buffer.from(await response.arrayBuffer());
         const winner = uvWinner(order, requested);
@@ -319,12 +295,8 @@ describeDump("Unit Viewer asset real-data dump (TypeScript oracle)", () => {
             pngSha256: png.pngSha256,
             pngBytes: png.pngBytes,
           });
-          // the DDS the read logged for this request (the cache may hold it from an earlier read)
-          const read = state.reads
-            .slice(first)
-            .find((item) => item.sha256 && item.name.toLowerCase() === winner?.fileName.toLowerCase());
-          served = read?.sha256;
-          if (served) record.rawSha256 = served;
+          // S18-3: the raw DDS bytes are not observable on the Rust path (no pack-read spy); `rawSha256` is not recorded
+          // for a DDS, and its priority check is the decoded RGBA equal to the oracle's (compare in the S18-3 script).
         } else if (response.status === 200) {
           record.bytes = body.length;
           record.rawSha256 = served = sha256(body);
@@ -431,7 +403,7 @@ describeDump("Unit Viewer asset real-data dump (TypeScript oracle)", () => {
             (statusCounts[`${record.section}:${record.status}`] ?? 0) + 1;
       const failedDetails = dump.records.filter((record) => record.kind === "details" && record.success === false);
       const summary = {
-        commit: "0ae0f26d",
+        commit: env.WHMM_UVA_COMMIT ?? "unknown",
         mods: modPaths.map((modPath) => path.basename(modPath)),
         units: units.length,
         groups: catalog.groups.length,

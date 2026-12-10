@@ -729,3 +729,33 @@ Windows, installed WH3 and the 14 profiling mods. The S17 harness drove the real
 The warm-open remeasurement used five fresh module graphs with the warmed disk cache and had a 409.9 ms median / 488.6 ms max (runs 488.6, 443.2, 403.5, 409.9, 409.2 ms). The user accepted this per-request regression. The combined warm open plus first search was 432.8 ms Rust versus 457.3 ms Node; after remeasurement it was 413.7 ms. The `getUnitViewerCatalog` context-only row was not remeasured because it is outside this slice's benchmark scope. `populate_uv_catalog` was a one-run, out-of-scope setup measurement in S17-A and is omitted from the comparison table.
 
 The live handler run passed: search returned 201 results, VMD read/catalog succeeded, recursive extract matched the expected count/bytes/skips, DDS decoded to 512×256 RGBA pixels, all four UV helpers succeeded, the third session evicted the first, and a wh2→wh3 handler game switch expired the old session. The DDS PNG bytes differ from TypeScript while decoded pixels match. Two separate real-data Rust dumps had matching payload hashes and zero unexpected or missing records; the section counts and parity are recorded in the S17 section of `docs/NATIVE.md`. Raw Windows temp reports were `%TEMP%\s17-3\rust-final.json` and `%TEMP%\s17-3\warm-remeasure.json` during the run.
+
+## S18: Unit Viewer asset protocol and image cache
+
+Windows, installed WH3, the 14 profiling mods, Node 24.14.0, K: game drive, OS file cache warm. The harness drove the real IPC handlers and the real `registerAssetProtocol` with `protocol.handle` captured (Electron mocked, temp `userData` seeded with the vanilla caches, an untimed primer catalog build for the model cache) and the release addon (`A05DBB745387E907A974B7FFD58A13259C5E04A6D9B73C638D276DEEE6A50C89`). 5 runs per row, each on a fresh module graph; a cold row uses a fresh catalog session. Node numbers are the S18-A baseline at `0ae0f26d` (`bench-ts-0ae0f26d`, same method). Inputs: 4,568 units, roster = the largest group (470 card paths, 395 resolve), the first 200 roster paths as icon URLs (147 hit, 53 miss), 50 faction mask paths (44 hit, 6 miss). The mask set was rebuilt by walking the sorted variant mesh roots until 53 distinct mask paths were found, so it is not the exact S18-A set (43 hit, 7 miss, which included the literal `mask_path`). Bursts fire all requests at once.
+
+| Step | Node S18-A median / max (ms) | Rust S18 median / max (ms) |
+|---|---:|---:|
+| catalog + session open, first | 189.0 / 207.8 | 156.8 / 175.0 |
+| catalog + session open, second | 46.1 / 68.7 | 42.4 / 44.2 |
+| details Karl Franz (cold session) | 239.5 / 273.5 | 60.2 / 82.5 |
+| details longbeards | 67.0 / 112.0 | 2.3 / 2.5 |
+| details hef spearmen | 61.0 / 64.0 | 2.0 / 2.2 |
+| details orc boyz | 8.7 / 9.4 | 1.7 / 2.0 |
+| details chaos warriors | 59.5 / 69.0 | 1.8 / 2.0 |
+| prewarm roster (470 paths), cold | 373 / 574 | 101.9 / 135.0 |
+| prewarm roster, warm | 63 / 84 | 5.4 / 5.5 |
+| 200 icon requests, cold, total | 29,310 / 30,363 | 132.4 / 143.5 |
+| 200 icon requests, cold, per request | 146.6 | 0.7 |
+| 200 icon requests, cold, median latency | 23,850 | 118.4 / 128.9 |
+| 200 icon requests, warm, total | 5,137 / 5,539 | 21.0 / 25.5 |
+| 200 icon requests, warm, per request | 25.7 | 0.1 |
+| 200 icon requests, warm, median latency | 14.5 | 11.8 / 14.2 |
+| 50 DDS mask requests, cold, total | 8,886 / 9,195 | 458.9 / 473.5 |
+| 50 DDS mask requests, cold, per request | 178 | 9.2 |
+| 50 DDS mask requests, warm, total | 5,493 / 5,680 | 418.1 / 452.1 |
+| 50 DDS mask requests, warm, per request | 110 | 8.4 |
+
+No row is slower. The warm icon burst is cheap because the 53 misses no longer walk every pack through a pack read; a DDS mask still pays a DDS to PNG encode on every hit (warm 8.4 ms per request against 110 on Node).
+
+Live handler run (same harness, one fresh graph): catalog 4,568 units in 35 groups; Karl Franz details gave 7 icons, all served 200; the roster prewarm resolved 395 of 470; the 200-icon burst gave 147 x 200 and 53 x 404 and the 50-mask burst 44 x 200 and 6 x 404, every 200 with `image/png` and `public, max-age=31536000, immutable`, every PNG mask decoding at its DDS header's size; 16 distinct large DDS files (144.7 MB stored, past the 64 MiB cap) were served 200 and the oldest two and newest two re-requested still answered 200 (eviction is not observable through the addon; the Rust tests assert it); a third catalog expired the first session (protocol 404, details and prewarm `Unit Viewer session expired`) while the second and third answered; a same-game and same-folder `setCurrentGame` kept the session (200), switching to rome2 expired it (404 and the expired strings) and stayed expired after switching back, and a new catalog worked.

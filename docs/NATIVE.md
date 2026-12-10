@@ -1444,13 +1444,13 @@ With the addon enabled and `WHMM_ASSET_HOST_RUNNER` set to its default, main del
 
 With the addon enabled, Rust owns the Visuals sessions, pack and file lists, the new file-list cache, search, resolve, VMD reads and catalogs, dependency closure, extract, DDS hover PNGs, and the four Unit Viewer preview helpers. The 14 main-only commands are `visuals_session_open`, `visuals_session_diagnostics`, `visuals_reset`, `visuals_search`, `visuals_resolve`, `visuals_read_vmd`, `visuals_vmd_catalog`, `visuals_extract`, `visuals_dds_preview`, `unit_viewer_helper_session_open`, `unit_viewer_vmd_catalog`, `unit_viewer_bin_clips`, `unit_viewer_skeleton_anim`, and `unit_painter_faction_mask_bindings`. The `visuals_units` command moved earlier in S3a.
 
-Electron keeps URL parsing, protocol headers and response creation, the extract directory dialog, `unitAssetUrl`, mod sorting with `sortByNameAndLoadOrder`, and the session ID hash. `openInAssetEditor` remains in Electron and uses `visuals_resolve` before its existing named-pipe call. The Unit Viewer image cache and asset protocol also remain in TypeScript (option B); the four preview helpers use their own Rust asset-read session. Renderer IPC shapes and URLs are unchanged; large JSON results are parsed by preload and PNG data crosses as a buffer.
+Electron keeps URL parsing, protocol headers and response creation, the extract directory dialog, `unitAssetUrl`, mod sorting with `sortByNameAndLoadOrder`, and the session ID hash. `openInAssetEditor` remains in Electron and uses `visuals_resolve` before its existing named-pipe call. S17 kept the Unit Viewer image cache and asset protocol in TypeScript (option B) and gave the four preview helpers their own Rust asset-read session; S18 moved the protocol reads and cache to Rust (below). Renderer IPC shapes and URLs are unchanged; large JSON results are parsed by preload and PNG data crosses as a buffer.
 
 **Rust path differences.** These are the recorded S17 user decisions:
 
 - D-PRIORITY: the first sorted mod wins, including its spelling in the file list. Unreadable packs are skipped in both resolve and file-list construction (D-UNREADABLE).
 - DDS hover misses are not cached, responses have no `immutable` cache directive, and Rust retains no read buffers between requests.
-- At most two Visuals sessions are retained; a game switch resets them and the DDS and Unit Viewer helper sessions.
+- At most two Visuals sessions are retained; a game switch resets them and the DDS and Unit Viewer helper sessions. S18 narrows the trigger (D-RESET-RULE, below).
 - Non-ASCII names use `whmm_core::collation` rather than ICU. The real corpus has no non-ASCII names.
 - Rust and TypeScript can emit different PNG bytes, but the decoded pixels match. A short read skips that file during extract.
 - OS error wording comes from Rust. `openInAssetEditor` checks editor mode and platform before resolving the session. Backend `CommandError` JSON is unwrapped to its inner message. Calls with missing arguments use Rust's command wording.
@@ -1460,10 +1460,29 @@ Electron keeps URL parsing, protocol headers and response creation, the extract 
 
 **Verification.** Against the archived S17-0 TypeScript oracle: filelists 32 equal; resolve 241 equal and 35 expected D-PRIORITY; catalogs 8,518 equal; closures 8,596 equal; extract 6 equal; animation 2,202 equal; masks 5,034 equal; DDS 50 equal. Unexpected and missing records were zero, and two Rust runs had matching payload hashes. `packsdata` remained 0/0/0 in Rust because Visuals no longer calls `appendPacksData`; the TypeScript oracle recorded 40 after open, 40 after resolve and 42 final. The release-addon live run covered search, read/catalog, recursive extract, DDS decoding, all four UV helpers, session eviction and game-switch reset. Results and timings are in [BENCHMARKS.md](../native/BENCHMARKS.md#s17-visuals-session-and-unit-viewer-preview-helpers), and the real-corpus Rust checks are in `native/crates/whmm-features/tests/visuals_real_corpus.rs` and `native/crates/whmm-backend/tests/visuals_real_extract_dds_uv.rs`.
 
-## Pre-Tauri follow-ups after S17
+## S18: Unit Viewer asset protocol and image cache
+
+**Ownership.** With the addon enabled, Rust owns the `whmm://unit-asset` reads, the per-session raw-byte cache, details icon resolution and prewarm, in `visuals_session/uv_assets.rs` on the S17 `UvHelperSession`. Two main-only commands: `unit_viewer_asset {sessionId, path}` (buffer command: `{found, mimeType}`, served bytes in `buffers[0]`, PNG for a DDS) and `unit_viewer_assets_resolve {sessionId, paths, warm}` (`{resolved, expired}`; `warm:true` loads the bytes, `warm:false` only resolves). The cache holds raw bytes, 64 MiB per session in an insertion-order LRU, in memory; misses are not cached. The four S17 preview helpers now share it.
+
+Electron keeps `protocol.handle`, URL parsing and headers, `unitAssetUrl`, the pack-list build (`getUnitViewerAssetPackPaths`), a slim session map (`{enabledMods, createdAt}`, cap 2, for details and the `Unit Viewer session expired` strings), and `getPackedFileImageData` for the pack viewer. The adapter is `src/backend/unitViewerAssets.ts`. Deleted: the TS session assets, LRU, `loadUnitViewerAssets`, `getOrLoadPackFromAppData`, `visualsPackIndexes` and `src/unitViewer/assets.ts`. Renderer channels, URLs, error strings and responses are unchanged.
+
+**Rust path differences.**
+
+- D-UNREADABLE: a corrupt mod pack is skipped; TS answered 500 on the protocol and `{success:false}` from details and prewarm.
+- D-PREWARM-COALESCE: prewarm and the protocol share one in-flight map, so each key is read and counted once, and the protocol no longer waits for a whole prewarm.
+- D-RESOLVED-ORDER: prewarm `resolved` and details `icons` follow the input order (TS listed cached hits first), without exact-string duplicates.
+- D-PNG: PNG bytes made from a DDS differ from the TS ones; the decoded pixels are equal.
+- UV sessions evict the oldest created (TS and Rust now agree); the S17 helper and asset sessions share one cache; the vanilla index is snapshotted when the session opens.
+- **D-RESET-RULE (changes S17):** the Visuals, hover, UV helper and asset sessions reset only when the game or its resolved data folder changes. A same-folder reselect keeps them and every URL an open tab holds. At startup the first call resets only if the game differs from `appData.currentGame`; an unresolved folder resets. The slim session map is cleared with them, so after a reset details and prewarm answer `Unit Viewer session expired` and the protocol answers 404 until the tab reloads its catalog.
+
+**Unchanged.** `public, max-age=31536000, immutable` on a hit, 404 for a miss or unknown session, an undecodable DDS (including a 0-byte one) answering 500 with an empty body and the `Failed to serve asset:` log, and a cache keyed by the request rather than the resolved file. Off the addon these endpoints answer with the native-addon error, as in S17.
+
+**Verification.** Real data (wh3, 14 profiling mods) against the archived TS oracle at `0ae0f26d`: cards 2,222, details 3,770 distinct units, icons 1,603, masks 209, prewarm 35, all compared with 0 unexpected, 0 missing and 0 extra; the allowed differences were D-PNG (162 masks) and D-RESOLVED-ORDER (25 prewarms). Two Rust runs had equal hashes. A DDS record no longer carries a raw-bytes hash (the harness spy on `readFromExistingPack` does not see the Rust reads), so its priority check is the equal decoded RGBA. The release-addon live run covered catalog, details, roster prewarm, 200 icon and 50 mask requests, eviction past 64 MiB, the third catalog expiring the first, and the reset rule. Results and timings are in [BENCHMARKS.md](../native/BENCHMARKS.md#s18-unit-viewer-asset-protocol-and-image-cache).
+
+## Pre-Tauri follow-ups after S18
 
 - Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
 - Move shell opens in a later slice. Preserve platform launch behavior for Windows and Linux.
 - Retire `sub.js` and the Node sidecar spawn with the addon-off path during the Tauri migration; the Steam call sites still use the child-process API that `forkSteamWorker` emulates. The live Steam smoke test (Windows and Linux) and the real game launch remain open.
-- Move the Unit Viewer asset protocol and TypeScript image cache (option A), `openInAssetEditor`'s named-pipe orchestration, Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
+- Move `openInAssetEditor`'s named-pipe orchestration, Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
 - Preserve headless CLI and MCP cache adapters until their own migration. The versioned cache formats remain compatible with existing files. The S9 results and accepted startup tradeoffs are recorded in [BENCHMARKS.md](../native/BENCHMARKS.md#s9-cache-ownership).
