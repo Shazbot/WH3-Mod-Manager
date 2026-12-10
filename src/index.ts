@@ -1,7 +1,8 @@
 import { gameToProcessName } from "./supportedGames";
 import { terminateMixerStartposWorker } from "./mixerStartpos";
 import { exec, spawn, spawnSync } from "child_process";
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu } from "electron";
+import { openExternalNative } from "./backend/shellOpen";
 import installExtension, { REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS } from "electron-devtools-installer";
 import electronIsDev from "electron-is-dev";
 import * as fs from "fs";
@@ -263,7 +264,7 @@ if (!gotTheLock) {
     });
 
     windows.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      shell.openExternal(url);
+      openExternalNative(url).catch((error) => console.error("Failed to open external URL:", url, error));
       return { action: "deny" };
     });
 

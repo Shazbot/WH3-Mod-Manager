@@ -79,8 +79,8 @@ export const flowsNative: {
     }
     if (!inWindows) return;
     try {
-      const { shell } = await import("electron");
-      const shellOutput = await shell.openPath(filePath);
+      const { openPathNative } = await import("../backend/shellOpen");
+      const shellOutput = await openPathNative(filePath);
       if (shellOutput) {
         console.warn(`Failed to open saved file ${filePath}: ${shellOutput}`);
       }

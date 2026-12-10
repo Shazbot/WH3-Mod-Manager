@@ -354,6 +354,49 @@ describe("VisualsTab filtering", () => {
     expect(putPathInClipboard).toHaveBeenCalledWith(materialPath);
   });
 
+  it.each([
+    {
+      name: "shows a message once when the reply repeats it",
+      reply: "Rejected",
+      expected: "Rejected",
+    },
+    {
+      name: "joins a different reply error",
+      reply: "Other",
+      expected: "Rejected | Other",
+    },
+  ])("AssetEditor failure $name", async ({ reply, expected }) => {
+    const openInAssetEditor = vi.fn().mockResolvedValue({
+      success: false,
+      error: "Rejected",
+      response: { ok: false, error: reply },
+    });
+    window.api = { ...window.api, openInAssetEditor } as NonNullable<Window["api"]>;
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: {
+        app: {
+          ...initialState,
+          isFeaturesForModdersEnabled: true,
+          currentPreset: { ...initialState.currentPreset, mods: [] },
+        },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <localizationContext.Provider value={enTranslation}>
+          <VisualsTab />
+        </localizationContext.Provider>
+      </Provider>,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Human (1)" })).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText("Show all visual files"));
+    fireEvent.contextMenu(await screen.findByText("models\\example.wsmodel"));
+    fireEvent.click(screen.getByRole("button", { name: "Open In New AssetEd Tab" }));
+    await waitFor(() => expect(openInAssetEditor).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
   it("offers recursive isolated extraction only from unit rows", async () => {
     const store = configureStore({
       reducer: { app: appReducer },

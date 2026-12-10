@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { openPathNative, showItemInFolderNative } from "../backend/shellOpen";
 
 import appData from "../appData";
 import { getVanillaPackFilesCachePath } from "../vanillaPackFilesCache";
@@ -179,14 +180,14 @@ export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
   ipcMain.handle("openVisualAssetCheckReport", async () => {
     const path = reportPathOf();
     if (!path) return { success: false, error: "The report file no longer exists." };
-    const failure = await shell.openPath(path);
+    const failure = await openPathNative(path);
     return failure ? { success: false, error: failure } : { success: true };
   });
 
   ipcMain.handle("showVisualAssetCheckReportInFolder", () => {
     const path = reportPathOf();
     if (!path) return { success: false, error: "The report file no longer exists." };
-    shell.showItemInFolder(path);
+    showItemInFolderNative(path);
     return { success: true };
   });
 

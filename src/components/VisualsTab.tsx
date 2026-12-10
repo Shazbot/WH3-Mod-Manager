@@ -1221,7 +1221,12 @@ const VisualsTab = memo(({ isActive = true }: VisualsTabProps) => {
     setViewerMessage(null);
     const result = await window.api?.openInAssetEditor(sessionId, targetPath, mode, preferredPackPath);
     if (!result?.success) {
-      const details = [result?.error, result?.response?.error, result?.response?.normalizedPath]
+      const responseError = result?.response?.error;
+      const details = [
+        result?.error,
+        responseError === result?.error ? undefined : responseError,
+        result?.response?.normalizedPath,
+      ]
         .filter(Boolean)
         .join(" | ");
       setViewerMessage(details || "Failed to send AssetEditor open request.");

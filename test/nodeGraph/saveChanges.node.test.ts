@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { shell } from "electron";
+import { openPathNative } from "../../src/backend/shellOpen";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../../src/appData";
@@ -29,7 +29,7 @@ const originalMainUnitsSchema = DBNameToDBVersions.wh3.main_units_tables;
 const originalOtherSchema = DBNameToDBVersions.wh3.other_tables;
 
 beforeEach(() => {
-  vi.mocked(shell.openPath).mockReset().mockResolvedValue("");
+  vi.mocked(openPathNative).mockReset().mockResolvedValue("");
 });
 
 afterEach(async () => {
@@ -380,8 +380,8 @@ describe("save changes node", () => {
     const result = await executeTextSave();
 
     expect(result.success).toBe(true);
-    expect(shell.openPath).toHaveBeenCalledOnce();
-    expect(shell.openPath).toHaveBeenCalledWith(
+    expect(openPathNative).toHaveBeenCalledOnce();
+    expect(openPathNative).toHaveBeenCalledWith(
       path.join(outputDirectory as string, "whmm_flows", "manual-output.pack"),
     );
   });
@@ -390,7 +390,7 @@ describe("save changes node", () => {
     const result = await executeTextSave(createFlowExecutionContext());
 
     expect(result.success).toBe(true);
-    expect(shell.openPath).not.toHaveBeenCalled();
+    expect(openPathNative).not.toHaveBeenCalled();
   });
 
   it.each(moviePackOutputInputs)(
@@ -400,7 +400,7 @@ describe("save changes node", () => {
       context.isManualRun = true;
       const result = await executeTextSave(context, inputData);
       expect(result.success).toBe(true);
-      expect(shell.openPath).toHaveBeenCalledWith((result.data as { savedTo: string }).savedTo);
+      expect(openPathNative).toHaveBeenCalledWith((result.data as { savedTo: string }).savedTo);
     },
   );
 

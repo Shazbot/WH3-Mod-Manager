@@ -24,7 +24,7 @@ import {
 } from "./packFileTypes";
 import { format } from "date-fns";
 import { gameToPackWithDBTablesName } from "./supportedGames";
-import { shell } from "electron";
+import { openPathNative } from "./backend/shellOpen";
 import { cyrb53 } from "./utility/cyrb53";
 import { openModInViewer } from "./mainWindows";
 import { getDefaultTableVersions, getLocsTrie, getVanillaLocLookup } from "./packsDataLoader";
@@ -4329,7 +4329,7 @@ const openSavedFileForManualRun = async (
   if (!openInWindows) return;
 
   try {
-    const shellOutput = await shell.openPath(filePath);
+    const shellOutput = await openPathNative(filePath);
     if (shellOutput) {
       console.warn(`Failed to open saved file ${filePath}: ${shellOutput}`);
     }
@@ -7796,7 +7796,7 @@ async function executeDumpToTSVNode(
     guardedWriteTextFile(clearWholeSink("Dump to TSV"), outputPath, tsvLines.join("\n"));
 
     if (openInWindows) {
-      const shellOutput = await shell.openPath(outputPath);
+      const shellOutput = await openPathNative(outputPath);
       console.log("shell output:", shellOutput);
     }
 
@@ -7904,7 +7904,7 @@ async function executeDumpToTSVNode(
     guardedWriteTextFile(clearWholeSink("Dump to TSV"), outputPath, tsvLines.join("\n"));
 
     if (openInWindows) {
-      const shellOutput = await shell.openPath(outputPath);
+      const shellOutput = await openPathNative(outputPath);
       console.log("shell output:", shellOutput);
     }
 

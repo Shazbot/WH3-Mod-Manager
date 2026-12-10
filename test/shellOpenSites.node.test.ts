@@ -1,6 +1,6 @@
-// S19-0: contract of the 12 sites that open a file, folder or URL through Electron's `shell` (A-L in s19/audit.md §3),
-// written against today's TypeScript. Only `test/helpers/shellOpenMock.ts` names the opener, so S19-2 changes which
-// module the `shell` mock targets and these tests stay as they are, except where marked `S19-2 changes:`.
+// S19-0/S19-2: contract of the 12 sites that open a file, folder or URL (A-L in s19/audit.md §3). Written against
+// Electron's `shell` (S19-0); since S19-2 the sites go through `src/backend/shellOpen.ts`, and only
+// `test/helpers/shellOpenMock.ts` names the opener (the mocked `shell_open` backend command), so the adapters run.
 //   A openFolderInExplorer (showItemInFolder)   B openDirectoryInExplorer (openPath)   C openDiagnosticPath
 //   D openInSteam (IPC)                          E openPack                              F openWorkshopOptimizerReport
 //   G openVisualAssetCheckReport                 H showVisualAssetCheckReportInFolder    I window-open handler (index.ts)
@@ -26,7 +26,6 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", async () => {
-  const { electronShellMock: shellMock } = await import("./helpers/shellOpenMock");
   const stub = (): unknown =>
     new Proxy(function () {}, {
       get: (_target, property) => (property === "then" ? undefined : stub()),
@@ -81,7 +80,7 @@ vi.mock("electron", async () => {
     BrowserWindow,
     clipboard: { writeText: (text: string) => state.clipboardWrite(text) },
     dialog: stub(),
-    shell: shellMock(),
+    shell: stub(),
     screen: stub(),
     Menu: { setApplicationMenu: () => undefined },
     autoUpdater: stub(),
@@ -95,6 +94,13 @@ vi.mock("electron", async () => {
   };
 });
 vi.unmock("../src/packsDataLoader");
+// The global test setup mocks the adapter; these tests run the real one over the mocked backend command.
+vi.unmock("../src/backend/shellOpen");
+vi.mock("../src/backend/main", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/backend/main")>();
+  const { shellOpenBackendMock } = await import("./helpers/shellOpenMock");
+  return { ...actual, getMainBackend: () => shellOpenBackendMock() };
+});
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/main", () => {
   const log = Object.assign(() => undefined, {
@@ -177,11 +183,13 @@ describe("A openFolderInExplorer", () => {
     expect(state.sent).toEqual([]);
   });
 
-  it("S19-2 changes: a throwing reveal escapes the listener today; the adapter logs instead", () => {
+  it("a throwing reveal does not throw from the listener; the adapter logs it", async () => {
     openers.showItemInFolder.mockImplementation(() => {
       throw failure;
     });
-    expect(() => listener("openFolderInExplorer")(event, "C:\\mods\\a.pack")).toThrow(failure);
+    expect(() => listener("openFolderInExplorer")(event, "C:\\mods\\a.pack")).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(error).toHaveBeenCalledWith("Failed to show item in folder:", "C:\\mods\\a.pack", failure);
     expect(state.sent).toEqual([]);
   });
 });
@@ -227,9 +235,9 @@ describe("C openDiagnosticPath", () => {
     });
   });
 
-  it("answers a rejection's message", async () => {
+  it("answers a rejection's message as an open error (openPathNative never rejects)", async () => {
     openers.openPath.mockRejectedValue(failure);
-    expect(await call("appLogFile")).toEqual({ success: false, error: "shell exploded" });
+    expect(await call("appLogFile")).toEqual({ success: false, path: "C:\\logs\\main.log", error: "shell exploded" });
   });
 
   it("copies the path with the clipboard and does not open it", async () => {
@@ -279,7 +287,10 @@ describe("D openInSteam", () => {
     openers.openExternal.mockRejectedValue(failure);
     listener("openInSteam")(event, url);
     await settle();
-    expect(error).toHaveBeenCalledWith("Failed to open Steam URL:", failure);
+    expect(error).toHaveBeenCalledWith(
+      "Failed to open Steam URL:",
+      expect.objectContaining({ message: "shell exploded" }),
+    );
     expect(sentOn("handleLog")).toEqual([[`Failed to open Steam URL: ${url}`]]);
   });
 });
@@ -349,16 +360,16 @@ describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder"
     expect(openers.showItemInFolder).toHaveBeenCalledExactlyOnceWith(state.visualCheck.reportPath);
   });
 
-  it("G rejects when the opener rejects; S19-2 changes: openPathNative never rejects", async () => {
+  it("G answers the open error as a failure when the opener rejects (openPathNative never rejects)", async () => {
     openers.openPath.mockRejectedValue(failure);
-    await expect(loaded.call("openVisualAssetCheckReport")).rejects.toBe(failure);
+    expect(await loaded.call("openVisualAssetCheckReport")).toEqual({ success: false, error: "shell exploded" });
   });
 
-  it("H rejects when the reveal throws; S19-2 changes: showItemInFolderNative never rejects", async () => {
+  it("H answers success when the reveal throws (showItemInFolderNative never rejects)", async () => {
     openers.showItemInFolder.mockImplementation(() => {
       throw failure;
     });
-    await expect(loaded.call("showVisualAssetCheckReportInFolder")).rejects.toBe(failure);
+    expect(await loaded.call("showVisualAssetCheckReportInFolder")).toEqual({ success: true });
   });
 });
 
@@ -395,11 +406,11 @@ describe("J openSavedFileForManualRun (Save changes node)", () => {
     expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}: Failed to open path`);
   });
 
-  it("warns with the rejection and still succeeds", async () => {
+  it("warns with the rejection's message as an error string and still succeeds", async () => {
     openers.openPath.mockRejectedValue(failure);
     const { result, expectedPath } = await save(dir());
     expect(result.success).toBe(true);
-    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}:`, failure);
+    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}: shell exploded`);
   });
 });
 
@@ -417,13 +428,13 @@ describe("K flowsNative.openSavedFile", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("warns on an error string and on a rejection, and never throws", async () => {
+  it("warns on an error string and on a rejection (as its message), and never throws", async () => {
     openers.openPath.mockResolvedValue("Failed to open path");
     await open(true);
     expect(warn).toHaveBeenCalledWith("Failed to open saved file C:\\game\\whmm_flows\\a.pack: Failed to open path");
     openers.openPath.mockRejectedValue(failure);
     await open(true);
-    expect(warn).toHaveBeenCalledWith("Failed to open saved file C:\\game\\whmm_flows\\a.pack:", failure);
+    expect(warn).toHaveBeenCalledWith("Failed to open saved file C:\\game\\whmm_flows\\a.pack: shell exploded");
   });
 });
 
@@ -513,19 +524,20 @@ describe("L Dump to TSV opens the file", () => {
   );
 
   it.each(["TableSelection", "ChangedColumnSelection"] as const)(
-    "S19-2 changes: %s fails the node after the file was written when openPath rejects (openPathNative never rejects)",
+    "%s still succeeds when openPath rejects (openPathNative never rejects)",
     async (kind) => {
       openers.openPath.mockRejectedValue(failure);
       const { result, outputPath } = await dump(kind);
       expect(fs.existsSync(outputPath)).toBe(true);
-      expect(result).toMatchObject({ success: false });
+      expect(result).toMatchObject({ success: true });
+      expect(log).toHaveBeenCalledWith("shell output:", "shell exploded");
     },
   );
 });
 
 // Last: importing src/index.ts replaces console.log/warn/error with electron-log forwarders.
 describe("I window-open handler (src/index.ts)", () => {
-  it("opens the url in the shell and denies the window; S19-2 changes: a rejection is unhandled today", async () => {
+  it("opens the url in the shell and denies the window; a rejection is caught and logged", async () => {
     const saved = { log: console.log, warn: console.warn, error: console.error };
     try {
       // Webpack-plugin constants `createWindow` reads.
@@ -541,14 +553,17 @@ describe("I window-open handler (src/index.ts)", () => {
       expect(handler!({ url: "https://github.com/x" })).toEqual({ action: "deny" });
       expect(openers.openExternal).toHaveBeenCalledExactlyOnceWith("https://github.com/x");
 
-      // Nobody attaches a handler to the opener's promise today, so a rejection is unhandled (S19-2 adds a `.catch`
-      // that logs). A hand-made thenable shows it: vitest itself calls `.then` on real promises a mock returns.
-      const returned = { then: vi.fn(), catch: vi.fn() };
-      openers.openExternal.mockReturnValue(returned as never);
+      // A rejected open is caught and logged; the window is still denied. (index.ts replaced console.error above.)
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      openers.openExternal.mockRejectedValue(failure);
       expect(handler!({ url: "file:///x" })).toEqual({ action: "deny" });
       expect(openers.openExternal).toHaveBeenLastCalledWith("file:///x");
-      expect(returned.then).not.toHaveBeenCalled();
-      expect(returned.catch).not.toHaveBeenCalled();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Failed to open external URL:",
+        "file:///x",
+        expect.objectContaining({ message: "shell exploded" }),
+      );
     } finally {
       Object.assign(console, saved);
     }

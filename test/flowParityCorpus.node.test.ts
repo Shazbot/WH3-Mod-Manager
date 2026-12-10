@@ -28,11 +28,11 @@ const userData = vi.hoisted(() => {
 
 vi.mock("electron", () => ({
   app: { getPath: () => userData, getVersion: () => "0.0.0-flow-corpus", isPackaged: false },
-  shell: {
-    openExternal: vi.fn(async () => undefined),
-    openPath: vi.fn(async () => ""),
-    showItemInFolder: vi.fn(),
-  },
+}));
+vi.mock("../src/backend/shellOpen", () => ({
+  openExternalNative: vi.fn(async () => undefined),
+  openPathNative: vi.fn(async () => ""),
+  showItemInFolderNative: vi.fn(),
 }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 // The live node-data comparison (`compareCorpusFlowsLive`) reads vanilla packs on both engines; the cache route is not

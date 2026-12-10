@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
   app: { getPath: vi.fn(() => "C:/userData") },
-  shell: {
-    openExternal: vi.fn(async () => undefined),
-    openPath: vi.fn(async () => ""),
-    showItemInFolder: vi.fn(),
-  },
+}));
+vi.mock("../src/backend/shellOpen", () => ({
+  openExternalNative: vi.fn(async () => undefined),
+  openPathNative: vi.fn(async () => ""),
+  showItemInFolderNative: vi.fn(),
 }));
 
 import appData from "../src/appData";

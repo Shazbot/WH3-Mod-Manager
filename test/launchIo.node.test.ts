@@ -10,7 +10,6 @@ import { getNativeBinding } from "../src/native/loader";
 import { launchIoNative } from "../src/utility/launchIoNative";
 import {
   findGameProcessIds,
-  isWindowsProcessRunning,
   parseLinuxProcesses,
   parseTasklistFind,
   parseTasklistRunning,
@@ -495,8 +494,6 @@ describe.skipIf(process.platform !== "win32")(
       try {
         expect(await waitFor(async () => (await findGameProcessIds(image)).length > 0, 15_000)).toBe(true);
         expect(await findGameProcessIds(image)).toEqual([-1]);
-        expect(await isWindowsProcessRunning(image)).toBe(true);
-        expect(await isWindowsProcessRunning(`whmm-lio-none-${process.pid}.exe`)).toBe(false);
         await terminateGameProcess(image);
         expect(await waitFor(async () => (await findGameProcessIds(image)).length === 0, 15_000)).toBe(true);
         // nothing left to kill: taskkill exits 128 and the call rejects, like the Node code

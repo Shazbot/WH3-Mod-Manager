@@ -173,17 +173,18 @@ describe("the Visuals handlers call the backend", { timeout: 60_000 }, () => {
     expect(names()).toEqual(["visuals_read_vmd", "visuals_vmd_catalog", "visuals_extract"]);
   });
 
-  it.skipIf(process.platform !== "win32")("openInAssetEditor resolves through visuals_resolve", async () => {
-    fake.command.mockResolvedValue('{"success":false,"error":"Visuals session expired or missing","requestedPath":""}');
+  it("openInAssetEditor runs asset_editor_open and returns its result", async () => {
+    fake.command.mockResolvedValue('{"success":false,"error":"Visuals session expired or missing"}');
     const loaded = await load();
     expect(await loaded.call("openInAssetEditor", "s1", "wm_all", "new", "pp")).toEqual({
       success: false,
       error: "Visuals session expired or missing",
     });
-    expect(argsOf("visuals_resolve")).toEqual({
+    expect(names()).toEqual(["asset_editor_open"]);
+    expect(argsOf("asset_editor_open")).toEqual({
       sessionId: "s1",
-      fileName: "wm_all",
-      variantMeshDefinitionFallback: true,
+      packInternalPath: "wm_all",
+      mode: "new",
       preferredPackPath: "pp",
     });
   });

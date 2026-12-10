@@ -1,7 +1,6 @@
-// The one place the S19-0 shell tests name the opener they mock. Today it is Electron's `shell`; S19-2 repoints
-// `installOpenerMock` (and nothing else) at `src/backend/shellOpen` (`openPathNative`, `showItemInFolderNative`,
-// `openExternalNative`), whose contracts keep Electron's: openPath resolves "" or an error string, openExternal
-// rejects on failure, showItemInFolder returns nothing.
+// The one place the shell tests name the opener they mock: the `shell_open` backend command behind
+// `src/backend/shellOpen` (S19-2; before that it was Electron's `shell`). The `openers` keep Electron's contracts:
+// openPath resolves "" or an error string, openExternal rejects on failure, showItemInFolder returns nothing.
 import { vi } from "vitest";
 
 interface Openers {
@@ -24,9 +23,33 @@ export const resetOpeners = () => {
   openers.openExternal.mockReset().mockResolvedValue(undefined);
 };
 
-/** The `shell` member of a mocked `electron` module. S19-2: replace by a `vi.mock` of the adapter module over `openers`. */
-export const electronShellMock = () => ({
-  openPath: (path: string) => openers.openPath(path),
-  showItemInFolder: (path: string) => openers.showItemInFolder(path),
-  openExternal: (url: string) => openers.openExternal(url),
+/**
+ * The backend `getMainBackend()` returns in the shell tests: `shell_open` runs the matching `openers` mock (called
+ * synchronously, like the real command is started), so the adapters of `src/backend/shellOpen.ts` really run. Any other
+ * command is a test error.
+ */
+export const shellOpenBackendMock = () => ({
+  command: (name: string, argsJson: string): Promise<string> => {
+    if (name !== "shell_open") return Promise.reject(new Error(`Unexpected backend command: ${name}`));
+    const { kind, target } = JSON.parse(argsJson) as {
+      kind: "path" | "reveal" | "url";
+      target: string;
+    };
+    try {
+      if (kind === "path")
+        return Promise.resolve(openers.openPath(target)).then((error) =>
+          JSON.stringify(error ? { ok: false, error } : { ok: true }),
+        );
+      if (kind === "reveal") {
+        openers.showItemInFolder(target);
+        return Promise.resolve(JSON.stringify({ ok: true }));
+      }
+      return Promise.resolve(openers.openExternal(target)).then(() => JSON.stringify({ ok: true }));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  },
+  commandWithBuffers: async () => ({ json: "{}", buffers: [] }),
+  commandNames: () => ["shell_open"],
+  cancel: () => undefined,
 });

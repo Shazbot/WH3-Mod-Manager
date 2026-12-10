@@ -101,7 +101,6 @@ import {
   openVisualsSession,
   readVariantMeshDefinition as readVisualsVariantMeshDefinition,
   resetVisualsSessions,
-  resolveVisualsFile,
   searchVisualsFiles as searchVisualsFilesText,
   visualsFilesCacheFileName,
 } from "./backend/visualsSession";
@@ -115,13 +114,14 @@ import { CONTENT_FOLDER_FILTERS, MOD_FOLDER_FILTERS, watchFiles } from "./utilit
 import { createScanRuns, createWatcherOwner, type ScanRun, type WatcherSet } from "./modScanLifecycle";
 import { format } from "date-fns";
 import electronLog from "electron-log/main";
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
+import { openInAssetEditorNative } from "./backend/assetEditor";
+import { openExternalNative, openPathNative, showItemInFolderNative } from "./backend/shellOpen";
 import { showOpenDialog } from "./openDialog";
 import windowStateKeeper from "electron-window-state";
 import * as fs from "fs";
 import * as fsExtra from "fs-extra";
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import * as net from "node:net";
 import debounce from "just-debounce-it";
 import fetch from "node-fetch";
 import * as nodePath from "path";
@@ -425,7 +425,7 @@ import { type OptimizerRunReport, buildOptimizerRunReport } from "./workshopModO
 import { loadOptimizerRunReport, saveOptimizerRunReport } from "./workshopModOptimizer/runReportStore";
 import { formatHousekeepingLine } from "./workshopModOptimizer/cache";
 import { scheduleStartupHousekeeping } from "./workshopModOptimizer/housekeepingSchedule";
-import { findGameProcessIds, isWindowsProcessRunning, terminateGameProcess } from "./utility/gameProcess";
+import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
 import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
@@ -697,97 +697,6 @@ const getPackedFileImageData = (buffer: Buffer, fileName: string): { buffer: Buf
   }
   return { buffer, mimeType: getPackedFileMimeType(fileName) };
 };
-/** Test-only override of the AssetEditor pipe path and timeouts; S19-2 removes it (the pipe moves to Rust). */
-export const assetEditorIpcTestOverrides: {
-  pipePath?: string;
-  connectionTimeoutMs?: number;
-  responseTimeoutMs?: number;
-} = {};
-const sendAssetEditorOpenRequest = async (args: {
-  packPathOnDisk: string;
-  path: string;
-  openInExistingKitbashTab: boolean;
-}) => {
-  const pipePath = assetEditorIpcTestOverrides.pipePath ?? "\\\\.\\pipe\\TheAssetEditor.Ipc";
-  const connectionTimeoutMs = assetEditorIpcTestOverrides.connectionTimeoutMs ?? 5000;
-  const responseTimeoutMs = assetEditorIpcTestOverrides.responseTimeoutMs ?? 60000;
-  return new Promise<{ ok?: boolean; error?: string; normalizedPath?: string }>((resolve, reject) => {
-    const socket = net.connect(pipePath);
-    socket.setEncoding("utf8");
-    let buffer = "";
-    let settled = false;
-    let timeout: ReturnType<typeof setTimeout>;
-    const finish = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      try {
-        fn();
-      } finally {
-        socket.removeAllListeners();
-        socket.end();
-        socket.destroy();
-      }
-    };
-    timeout = setTimeout(() => {
-      finish(() => reject(new Error(`Timed out connecting to AssetEditor IPC pipe ${pipePath}`)));
-    }, connectionTimeoutMs);
-    socket.on("connect", () => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
-        finish(() => reject(new Error("AssetEditor accepted the request but did not respond within 60 seconds")));
-      }, responseTimeoutMs);
-      const request = {
-        action: "open",
-        path: args.path,
-        bringToFront: true,
-        openInExistingKitbashTab: args.openInExistingKitbashTab,
-        packPathOnDisk: args.packPathOnDisk,
-      };
-      const requestAsJSON = JSON.stringify(request);
-      console.log("sending asset editor request:", requestAsJSON);
-      socket.write(`${requestAsJSON}\n`);
-    });
-    socket.on("data", (chunk: string) => {
-      if (settled) return;
-      buffer += chunk;
-      const newlineIndex = buffer.indexOf("\n");
-      if (newlineIndex === -1) return;
-      const line = buffer.slice(0, newlineIndex).trim();
-      finish(() => {
-        if (!line) {
-          reject(new Error("AssetEditor IPC returned an empty response"));
-          return;
-        }
-        try {
-          resolve(JSON.parse(line) as { ok?: boolean; error?: string; normalizedPath?: string });
-        } catch (error) {
-          reject(
-            new Error(
-              `Failed to parse AssetEditor IPC response: ${error instanceof Error ? error.message : String(error)}`,
-            ),
-          );
-        }
-      });
-    });
-    socket.on("error", (error) => {
-      finish(() => {
-        reject(
-          Object.assign(new Error(`Failed to connect to ${pipePath}: ${error.message}`), {
-            code: (error as NodeJS.ErrnoException).code,
-          }),
-        );
-      });
-    });
-    socket.on("close", () => {
-      if (settled) return;
-      finish(() => {
-        reject(new Error("AssetEditor IPC connection closed before a response was received"));
-      });
-    });
-  });
-};
-
 const getVanillaLocalisationPackPaths = (dataFolder: string) =>
   getVanillaLocalisationPackPathsFor(
     appData.allVanillaPackNames,
@@ -4461,74 +4370,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle(
     "openInAssetEditor",
-    async (
-      event,
-      sessionId: string,
-      packInternalPath: string,
-      mode: "new" | "existing",
-      preferredPackPath?: string,
-    ) => {
-      try {
-        if (mode !== "new" && mode !== "existing") {
-          return { success: false, error: `Invalid AssetEditor open mode: ${String(mode)}` };
-        }
-        if (process.platform !== "win32") {
-          return { success: false, error: "AssetEditor IPC is supported only on Windows." };
-        }
-        const resolved = await resolveVisualsFile(sessionId, packInternalPath, preferredPackPath);
-        if (!resolved.success) return { success: false, error: resolved.error || "Visuals session expired or missing" };
-        if (!resolved.requestedPath) return { success: false, error: "Missing file path" };
-        if (!resolved.packPath || !resolved.fileName) {
-          return {
-            success: false,
-            error: `File not found in enabled mods or vanilla visuals packs (variants*.pack/data.pack): ${resolved.requestedPath}`,
-          };
-        }
-        const response = await sendAssetEditorOpenRequest({
-          path: resolved.fileName,
-          packPathOnDisk: resolved.packPath,
-          openInExistingKitbashTab: mode === "existing",
-        });
-        if (!response.ok) {
-          return {
-            success: false,
-            error: response.error || "AssetEditor rejected the open request",
-            resolved: {
-              packPath: resolved.packPath,
-              fileName: resolved.fileName,
-            },
-            response,
-          };
-        }
-        return {
-          success: true,
-          resolved: {
-            packPath: resolved.packPath,
-            fileName: resolved.fileName,
-          },
-          response,
-        };
-      } catch (error) {
-        console.error("Error sending AssetEditor open request:", error);
-        if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") {
-          // Nothing is listening on the pipe; say whether that is because AssetEditor is closed.
-          const isRunning = await isWindowsProcessRunning("AssetEditor.exe");
-          return {
-            success: false,
-            error:
-              isRunning === false
-                ? "AssetEditor isn't running. Start AssetEditor, then try again."
-                : isRunning
-                  ? "AssetEditor is running but isn't accepting requests from WHMM. It may still be starting, or it may be a build without WHMM IPC support."
-                  : "Couldn't reach AssetEditor. Make sure it is running, then try again.",
-          };
-        }
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : "Failed to send AssetEditor open request",
-        };
-      }
-    },
+    (_event, sessionId: string, packInternalPath: string, mode: "new" | "existing", preferredPackPath?: string) =>
+      openInAssetEditorNative(sessionId, packInternalPath, mode, preferredPackPath),
   );
   ipcMain.handle(
     "copyPackedFileToPack",
@@ -8868,10 +8711,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     windows.techTreesWindow?.webContents.send("setModdersPrefix", appData.moddersPrefix);
   });
   ipcMain.on("openFolderInExplorer", (event, path: string) => {
-    shell.showItemInFolder(path);
+    showItemInFolderNative(path);
   });
   ipcMain.on("openDirectoryInExplorer", (event, path: string) => {
-    void shell.openPath(path);
+    void openPathNative(path);
   });
   ipcMain.removeHandler("openDiagnosticPath");
   ipcMain.handle(
@@ -8907,7 +8750,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           return { success: true, path: targetPath };
         }
 
-        const openError = await shell.openPath(targetPath);
+        const openError = await openPathNative(targetPath);
         if (openError) return { success: false, path: targetPath, error: openError };
         return { success: true, path: targetPath };
       } catch (error) {
@@ -8920,7 +8763,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   const openInSteam = async (url: string) => {
     try {
-      await shell.openExternal(`steam://openurl/${url}`);
+      await openExternalNative(`steam://openurl/${url}`);
     } catch (error) {
       console.error("Failed to open Steam URL:", error);
       mainWindow?.webContents.send("handleLog", `Failed to open Steam URL: ${url}`);
@@ -8930,7 +8773,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     void openInSteam(url);
   });
   ipcMain.on("openPack", (event, path: string) => {
-    shell.openPath(path);
+    void openPathNative(path);
   });
   ipcMain.on("putPathInClipboard", async (event, path: string) => {
     await clipboard.writeText(path).catch((error) => console.error("Failed to copy path:", error));
@@ -11289,7 +11132,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const reportPath = gamePath ? getWorkshopOptimizerCache(gamePath).reportPathFor(String(modName)) : "";
     const failure =
       reportPath && fs.existsSync(reportPath)
-        ? await shell.openPath(reportPath)
+        ? await openPathNative(reportPath)
         : i18n.t("workshopOptimizerReportMissing");
     if (failure) {
       mainWindow?.webContents.send("addToast", { type: "info", messages: [failure], startTime: Date.now() } as Toast);

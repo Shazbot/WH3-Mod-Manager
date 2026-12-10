@@ -1,11 +1,10 @@
 import { afterEach, vi } from "vitest";
 
-vi.mock("electron", () => ({
-  shell: {
-    openExternal: vi.fn(async () => undefined),
-    openPath: vi.fn(async () => ""),
-    showItemInFolder: vi.fn(),
-  },
+vi.mock("electron", () => ({}));
+vi.mock("../../src/backend/shellOpen", () => ({
+  openExternalNative: vi.fn(async () => undefined),
+  openPathNative: vi.fn(async () => ""),
+  showItemInFolderNative: vi.fn(),
 }));
 
 vi.mock("../../src/packsDataLoader", () => ({
