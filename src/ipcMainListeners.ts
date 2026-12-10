@@ -42,7 +42,6 @@ import {
   validateOnnxBundlePaths,
 } from "./nodeGraph/onnxFlow";
 import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
-import { findUnitViewerAssetFiles, getUnitViewerAssetCandidates } from "./unitViewer/assets";
 import { BUILDINGS_TABLES } from "./buildingsData/data";
 import { LOC_TABLE, newRowsByTable, type BuildingsEditState } from "./buildingsData/edits";
 import type {
@@ -106,6 +105,7 @@ import {
   searchVisualsFiles as searchVisualsFilesText,
   visualsFilesCacheFileName,
 } from "./backend/visualsSession";
+import { getUnitViewerAssetNative, resolveUnitViewerAssetsNative } from "./backend/unitViewerAssets";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
 import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
@@ -572,20 +572,12 @@ setVanillaDbCacheBuildProgressReporter((progress) => {
   }
 });
 type UnitViewerSession = {
-  sessionId: string;
   /** The mods the catalog was built for; a model the backend lost is rebuilt from them. */
   enabledMods: Mod[];
-  assetPackPaths: string[];
-  assetCache: Map<string, { buffer: Buffer; mimeType: string; bytes: number; resolvedPath: string }>;
-  assetCacheBytes: number;
-  /** Reads in flight, so an image requested twice before it lands is read once. */
-  pendingAssets: Map<string, Promise<AssetBytes | undefined>>;
-  /** A batch read in flight, which single asset requests wait behind rather than race. */
-  pendingPrewarm?: Promise<unknown>;
   createdAt: number;
 };
+/** Details need the mods the catalog was built for; the assets and their cache live in the Rust session of the same id. */
 const unitViewerSessions = new Map<string, UnitViewerSession>();
-const UNIT_VIEWER_ASSET_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 
 const getDefaultTableVersionsForGame = async (game: SupportedGames = appData.currentGame) => {
   const commands = schemaNative.commands();
@@ -695,12 +687,6 @@ const decodePackedFileText = (packedFile: PackedFile) => {
   }
   return buffer.toString("utf8");
 };
-const findPackedFileCaseInsensitive = (pack: Pack, fileName: string) => {
-  const normalizedTarget = normalizePackFilePathKey(fileName);
-  const exactIndex = bs(pack.packedFiles, fileName, (a: PackedFile, b: string) => comparePackedFileNames(a.name, b));
-  if (exactIndex >= 0) return pack.packedFiles[exactIndex];
-  return pack.packedFiles.find((packedFile) => normalizePackFilePathKey(packedFile.name) === normalizedTarget);
-};
 const findPackedFileInList = (packedFiles: PackedFile[], fileName: string) => {
   const normalizedTarget = normalizePackFilePathKey(fileName);
   return packedFiles.find((packedFile) => normalizePackFilePathKey(packedFile.name) === normalizedTarget);
@@ -710,43 +696,6 @@ const getPackedFileImageData = (buffer: Buffer, fileName: string): { buffer: Buf
     return { buffer: encodeDdsAsPng(buffer), mimeType: "image/png" };
   }
   return { buffer, mimeType: getPackedFileMimeType(fileName) };
-};
-/** Pack indexes `getOrLoadPackFromAppData` keeps by size and mtime (the Unit Viewer asset reads still use it). */
-const visualsPackIndexes = new Map<string, { size: number; mtimeMs: number; pack: Pack }>();
-const getOrLoadPackFromAppData = async (packPath: string) => {
-  let stat: { size: number; mtimeMs: number } | undefined;
-  try {
-    stat = await fs.promises.stat(packPath);
-  } catch {
-    // Let readPack or the retained pack provide the existing failure behavior below.
-  }
-  const retainedVisualsIndex = visualsPackIndexes.get(packPath);
-  if (stat && retainedVisualsIndex?.size === stat.size && retainedVisualsIndex.mtimeMs === stat.mtimeMs) {
-    return retainedVisualsIndex.pack;
-  }
-  const pack = appData.packsData.find((existingPack) => existingPack.path === packPath);
-  if (pack) {
-    const isPlaceholderIndex =
-      pack.packedFiles.length > 0 && pack.packedFiles.every((file) => file.file_size === 0 && file.start_pos === 0);
-    if (stat && pack.size === stat.size && pack.lastChangedLocal === stat.mtimeMs && !isPlaceholderIndex) {
-      return pack;
-    }
-    if (stat) {
-      // Do not merge a changed index into a retained parsed pack: appendPacksData intentionally only
-      // merges parsed files. The fresh index is sufficient for this Visuals request and avoids stale
-      // search/open results until the normal mod refresh replaces the retained pack.
-      const freshPack = await readPack(packPath, { skipParsingTables: true });
-      visualsPackIndexes.set(packPath, { size: stat.size, mtimeMs: stat.mtimeMs, pack: freshPack });
-      return freshPack;
-    }
-    return pack;
-  }
-  const newPack = await readPack(packPath, { skipParsingTables: true });
-  if (stat) {
-    visualsPackIndexes.set(packPath, { size: stat.size, mtimeMs: stat.mtimeMs, pack: newPack });
-  }
-  appendPacksData(newPack);
-  return appData.packsData.find((existingPack) => existingPack.path === packPath);
 };
 const sendAssetEditorOpenRequest = async (args: {
   packPathOnDisk: string;
@@ -1354,144 +1303,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (asString === "false" || asString === "0") return false;
     return fallback;
   };
-  const cacheUnitViewerAsset = (
-    session: UnitViewerSession,
-    normalizedPath: string,
-    entry: { buffer: Buffer; mimeType: string; bytes: number; resolvedPath: string },
-  ) => {
-    while (session.assetCacheBytes + entry.bytes > UNIT_VIEWER_ASSET_CACHE_MAX_BYTES && session.assetCache.size > 0) {
-      const oldestKey = session.assetCache.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      const oldest = session.assetCache.get(oldestKey);
-      session.assetCache.delete(oldestKey);
-      session.assetCacheBytes -= oldest?.bytes || 0;
-    }
-    session.assetCache.set(normalizedPath, entry);
-    session.assetCacheBytes += entry.bytes;
-  };
-
-  const takeCachedUnitViewerAsset = (session: UnitViewerSession, normalizedPath: string) => {
-    const cached = session.assetCache.get(normalizedPath);
-    if (!cached) return undefined;
-    session.assetCache.delete(normalizedPath);
-    session.assetCache.set(normalizedPath, cached);
-    return cached;
-  };
-
-  /**
-   * The packs worth opening for a set of asset paths, highest priority first.
-   *
-   * A session's pack list is every vanilla pack the game ships bar the audio and terrain ones -
-   * around 200 of them - and the walk below used to open each one's index in turn until the file
-   * turned up, worst of all for a path nothing carries, which paid for all 200. The mods stay in the
-   * walk: there are a handful and they outrank vanilla anyway. Vanilla is asked of the global file
-   * index instead, which names the pack that wins a path without opening anything, and answers for
-   * every vanilla pack there is - so a path it does not know is one no vanilla pack holds.
-   *
-   * Falls back to the whole list wherever the index cannot answer for certain: no index at all, or a
-   * winning pack this session's filter excludes, where whether some lower-priority pack it does hold
-   * carries the file too is exactly what the index cannot say.
-   */
-  const narrowUnitViewerAssetPackPaths = async (session: UnitViewerSession, normalizedPaths: readonly string[]) => {
-    const packPathsByPriority = session.assetPackPaths.toReversed();
-    const request = captureMainVanillaPackIndexRequest();
-    const resolution = await resolveMainVanillaPackIndex(request);
-    return selectMainVanillaPackPathsToSearch(
-      request,
-      // Every spelling the walk itself would try, so a pack is kept if it wins any of them.
-      normalizedPaths.flatMap((normalizedPath) => getUnitViewerAssetCandidates(normalizedPath)),
-      packPathsByPriority,
-      // The session's paths were built by joining these very names onto the data folder, so this
-      // tells its vanilla packs from its mods exactly the way the list was assembled.
-      [...appData.allVanillaPackNames].map((packName) => packName.toLowerCase()),
-      resolution,
-    );
-  };
-
-  const getUnitViewerAsset = async (session: UnitViewerSession, requestedPath: string) => {
-    const normalized = normalizePackFilePath(requestedPath).toLowerCase();
-    const cached = takeCachedUnitViewerAsset(session, normalized);
-    if (cached) return cached;
-    const candidates = getUnitViewerAssetCandidates(normalized);
-    for (const packPath of await narrowUnitViewerAssetPackPaths(session, [normalized])) {
-      const pack = await getOrLoadPackFromAppData(packPath);
-      if (!pack) continue;
-      const indexedFile = candidates
-        .map((candidate) => findPackedFileCaseInsensitive(pack, candidate))
-        .find((candidate): candidate is PackedFile => !!candidate);
-      if (!indexedFile) continue;
-      await readFromExistingPack(pack, { filesToRead: [indexedFile.name], skipParsingTables: true });
-      const loadedFile = findPackedFileCaseInsensitive(pack, indexedFile.name);
-      if (!loadedFile?.buffer) continue;
-      const entry = {
-        buffer: loadedFile.buffer,
-        mimeType: getPackedFileMimeType(loadedFile.name) || "image/png",
-        bytes: loadedFile.buffer.length,
-        resolvedPath: loadedFile.name,
-      };
-      cacheUnitViewerAsset(session, normalized, entry);
-      return entry;
-    }
-    return undefined;
-  };
-
-  /**
-   * Resolves many assets with at most one read per pack instead of one per asset: each pack is
-   * asked for every asset still outstanding, and all of its hits are read in a single call.
-   *
-   * `withPayload: false` warms the session cache and reports only which paths resolved, which is
-   * what every caller but the cache build wants: the images themselves are served over the asset
-   * protocol out of that same cache, so nothing has to carry them.
-   */
-  const loadUnitViewerAssets = async (session: UnitViewerSession, requestedPaths: string[], withPayload: boolean) => {
-    const assets: Record<string, AssetBytes> = {};
-    const resolved: string[] = [];
-    const outstanding = new Map<string, string[]>();
-    const resolveFor = (requestedPath: string, entry: AssetBytes) => {
-      resolved.push(requestedPath);
-      if (withPayload) assets[requestedPath] = { buffer: entry.buffer, mimeType: entry.mimeType };
-    };
-    for (const requestedPath of requestedPaths) {
-      const normalized = normalizePackFilePath(requestedPath).toLowerCase();
-      const cached = takeCachedUnitViewerAsset(session, normalized);
-      if (cached) {
-        resolveFor(requestedPath, cached);
-        continue;
-      }
-      const requestedFor = outstanding.get(normalized) || [];
-      requestedFor.push(requestedPath);
-      outstanding.set(normalized, requestedFor);
-    }
-
-    // Narrowed once against everything still outstanding rather than per pack: the set only shrinks
-    // as the walk resolves paths, so the list picked here stays a superset of what is still wanted.
-    for (const packPath of await narrowUnitViewerAssetPackPaths(session, Array.from(outstanding.keys()))) {
-      if (outstanding.size === 0) break;
-      const pack = await getOrLoadPackFromAppData(packPath);
-      if (!pack) continue;
-      const fileNamesByAsset = findUnitViewerAssetFiles(pack.packedFiles, outstanding.keys());
-      if (fileNamesByAsset.size === 0) continue;
-      await readFromExistingPack(pack, {
-        filesToRead: Array.from(fileNamesByAsset.values()),
-        skipParsingTables: true,
-      });
-      for (const [normalized, fileName] of fileNamesByAsset) {
-        const loadedFile = findPackedFileCaseInsensitive(pack, fileName);
-        if (!loadedFile?.buffer) continue;
-        const entry = {
-          buffer: loadedFile.buffer,
-          mimeType: getPackedFileMimeType(loadedFile.name) || "image/png",
-          bytes: loadedFile.buffer.length,
-          resolvedPath: loadedFile.name,
-        };
-        cacheUnitViewerAsset(session, normalized, entry);
-        for (const requestedPath of outstanding.get(normalized) || []) resolveFor(requestedPath, entry);
-        outstanding.delete(normalized);
-      }
-    }
-    return { assets, resolved };
-  };
-
   /** The packs the Unit Viewer reads assets from: the vanilla ones in the game's order, then the mods, last wins. */
   const getUnitViewerAssetPackPaths = (enabledMods: Mod[]) => {
     const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
@@ -1623,15 +1434,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         ),
       );
       const sessionId = randomUUID();
-      unitViewerSessions.set(sessionId, {
-        sessionId,
-        enabledMods: [...enabledMods],
-        assetPackPaths: getUnitViewerAssetPackPaths(enabledMods),
-        assetCache: new Map(),
-        assetCacheBytes: 0,
-        pendingAssets: new Map(),
-        createdAt: Date.now(),
-      });
+      unitViewerSessions.set(sessionId, { enabledMods: [...enabledMods], createdAt: Date.now() });
       // The Rust helper session behind the four preview helpers (vmd catalog, bin clips, skeleton, masks).
       const helperGame = appData.currentGame;
       await openUnitViewerHelperSession({
@@ -1645,13 +1448,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // The one being replaced is kept, and nothing older.
       //
       // Every asset URL carries the session it was built for, and a reload rebuilds all of them, so
-      // a session two catalogs back can no longer be addressed by anything the renderer draws - it
-      // is unreachable bytes, up to the asset cache cap each. The one slot of slack covers the
-      // requests already in flight when the swap happens.
+      // a session two catalogs back can no longer be addressed by anything the renderer draws. The
+      // backend evicts the oldest created of its two sessions the same way, so both maps hold the same ids.
       while (unitViewerSessions.size > 2) {
-        const oldest = Array.from(unitViewerSessions.values()).sort((a, b) => a.createdAt - b.createdAt)[0];
+        const oldest = Array.from(unitViewerSessions.entries()).sort((a, b) => a[1].createdAt - b[1].createdAt)[0];
         if (!oldest) break;
-        unitViewerSessions.delete(oldest.sessionId);
+        unitViewerSessions.delete(oldest[0]);
       }
       // The catalog is large: it travels as the backend's JSON text and is parsed in the preload.
       return withBackendJsonFields(text, { success: true, sessionId });
@@ -1671,7 +1473,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!details) return { success: false, error: `Unit ${unitKey} was not found` };
       // Warmed in one pass over the packs rather than one request per icon, then handed over as URLs
       // the protocol serves straight from that session cache.
-      const { resolved } = await loadUnitViewerAssets(session, details.iconPaths, false);
+      const { resolved, expired } = await resolveUnitViewerAssetsNative(sessionId, details.iconPaths, false);
+      if (expired) return { success: false, error: "Unit Viewer session expired" };
       const icons = Object.fromEntries(
         resolved.map((iconPath) => [iconPath, unitAssetUrl(sessionId, iconPath)] as const),
       );
@@ -1707,21 +1510,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     resolveMapCacheImage: (signature, imageName) =>
       resolveEsfMapCachedImage(app.getPath("userData"), signature, imageName),
     resolveUnitViewerAsset: async (sessionId, assetPath) => {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return undefined;
-      // The roster paints every card at once, so these arrive in a burst. Waiting behind a prewarm
-      // lets that one pass over the packs serve the whole burst, and the pending map collapses what
-      // is left: without either, a hundred images would start a hundred reads of the same packs.
-      await session.pendingPrewarm?.catch(() => undefined);
-      const normalized = normalizePackFilePath(assetPath).toLowerCase();
-      const pending = session.pendingAssets.get(normalized);
-      if (pending) return await pending;
-      const load = getUnitViewerAsset(session, assetPath).finally(() => session.pendingAssets.delete(normalized));
-      session.pendingAssets.set(normalized, load);
-      const resolved = await load;
-      if (!resolved) return undefined;
-      const image = getPackedFileImageData(resolved.buffer, resolved.resolvedPath);
-      return { buffer: image.buffer, mimeType: image.mimeType || resolved.mimeType };
+      if (!unitViewerSessions.has(sessionId)) return undefined;
+      // The backend coalesces reads of one image (a burst of cards, a prewarm in flight) and keeps the raw-byte cache.
+      return await getUnitViewerAssetNative(sessionId, assetPath);
     },
     resolveVisualsDdsPreview: async (sessionId, assetPath, preferredPackPath) => {
       const buffer = await getVisualsDdsPreview(sessionId, assetPath, preferredPackPath);
@@ -1731,16 +1522,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
   ipcMain.handle("prewarmUnitViewerAssets", async (_event, sessionId: string, assetPaths: string[]) => {
     try {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const prewarm = loadUnitViewerAssets(session, Array.from(new Set(assetPaths || [])), false);
-      session.pendingPrewarm = prewarm;
-      try {
-        const { resolved } = await prewarm;
-        return { success: true, resolved };
-      } finally {
-        if (session.pendingPrewarm === prewarm) session.pendingPrewarm = undefined;
-      }
+      if (!unitViewerSessions.has(sessionId)) return { success: false, error: "Unit Viewer session expired" };
+      const { resolved, expired } = await resolveUnitViewerAssetsNative(
+        sessionId,
+        Array.from(new Set(assetPaths || [])),
+        true,
+      );
+      if (expired) return { success: false, error: "Unit Viewer session expired" };
+      return { success: true, resolved };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : "Failed to load assets" };
     }
@@ -2432,6 +2221,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // A request that finds a later one already activated stops, so an old request cannot bring its game back.
   let switchRequests = 0;
   let lastActivated = 0;
+  /** The `{game, data folder}` pair the sessions were last reset (or first set up) for; the folder compares normalised. */
+  let lastSessionKey: string | undefined;
+  let sessionKeyKnown = false;
+  const getVisualsSessionKey = (game: SupportedGames) => {
+    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
+    return dataFolder ? `${game}\0${nodePath.resolve(dataFolder).toLowerCase()}` : undefined;
+  };
   const setCurrentGame = async (newGame: SupportedGames, request = ++switchRequests): Promise<boolean> => {
     let didSwitchGame = false;
     let superseded = false;
@@ -2449,9 +2245,27 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
       // dropped, and its vanilla half is keyed on the game being left.
       ancillariesHandle = undefined;
-      await resetVisualsSessions();
       if (!appData.gamesToGameFolderPaths[newGame]) {
         await getFolderPaths(log, newGame);
+      }
+      // The Visuals, hover preview and Unit Viewer sessions read the game's packs, so they only go when the game or its
+      // data folder changed; picking the same folder again keeps them (and the URLs the open tabs hold). An unresolved
+      // folder resets, the conservative choice.
+      const sessionKey = getVisualsSessionKey(newGame);
+      // Nothing recorded yet (startup): only a game other than the current one resets, and the pair is recorded either way.
+      const changed = sessionKeyKnown ? sessionKey !== lastSessionKey : newGame !== appData.currentGame;
+      if (!sessionKey || changed) {
+        await resetVisualsSessions();
+        // The backend's sessions are gone, so the slim map must not keep ids it can no longer answer for.
+        unitViewerSessions.clear();
+      }
+      // A superseded switch records nothing: the newer one decides against what it finds. An unresolved folder
+      // forgets the pair, so the next switch compares by game alone.
+      if (!sessionKey) {
+        sessionKeyKnown = false;
+      } else if (switchRequests === request && lastActivated <= request) {
+        lastSessionKey = sessionKey;
+        sessionKeyKnown = true;
       }
       const dataFolder = appData.gamesToGameFolderPaths[newGame].dataFolder;
       const contentFolder = appData.gamesToGameFolderPaths[newGame].contentFolder;

@@ -11,8 +11,15 @@
 //   D-RESOLVED-ORDER  a prewarm's `resolved` is compared as a set (`resolvedSorted`).
 //   D-PNG             the bytes of a PNG made from a DDS are not compared, the decoded RGBA (`rgbaSha256`, `width`,
 //                     `height`) is.
-import { getUnitViewerAssetCandidates } from "../../src/unitViewer/assets";
 import { normalizePackFilePath, normalizePackFilePathKey } from "../../src/utility/packFilePathUtils";
+
+/** The spellings the lookup tries, in order (the retired TypeScript `getUnitViewerAssetCandidates`, now in Rust). */
+const getUnitViewerAssetCandidates = (normalizedPath: string) => {
+  const withoutExtension = normalizedPath.replace(/\.(png|webp|jpe?g)$/i, "");
+  return Array.from(
+    new Set([normalizedPath, `${withoutExtension}.png`, `${withoutExtension}.webp`, `${withoutExtension}.jpg`]),
+  );
+};
 
 /** One pack of a session, highest priority first when passed to `uvWinner`. */
 export interface ModelPack {

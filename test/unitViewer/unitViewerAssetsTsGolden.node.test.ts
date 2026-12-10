@@ -1,8 +1,11 @@
-// S18-0: the Unit Viewer asset golden, frozen from the TypeScript (0ae0f26d) before any Rust exists. Runs the REAL
-// handlers of `registerIpcMainListeners` and the REAL `registerAssetProtocol` (under a mocked `electron`) over the
+// S18-0 golden, run by S18-2 against the Rust path: the Unit Viewer asset behaviour frozen from the TypeScript (0ae0f26d).
+// Runs the REAL handlers of `registerIpcMainListeners` and the REAL `registerAssetProtocol` (under a mocked `electron`) over the
 // synthetic world of test/helpers/unitViewerAssetsWorld.ts, and compares the result with
 // test/fixtures/unitViewerAssetsSyntheticGolden.json. Not gated; needs the addon (the catalog needs `unit_viewer_build`).
 //
+// S18-2: the handlers now answer from the Rust backend, so the run is compared with `ts` plus `expectedRust.overrides`,
+// under the rules (D-PNG, D-RESOLVED-ORDER, `logged` ignored). Pack read counts are not observable through the addon and
+// are not compared (the Rust tests assert them). The golden file is never regenerated.
 // The golden has two blocks. `ts` is what the TypeScript did, frozen. `expectedRust` lists, per path
 // (`<section>/<session>/<case>`), the answers the Rust path gives where a decision of plan 14 changes them, each naming
 // its decision; `rules` are comparison rules, `rustOnly` are expectations the TypeScript cannot show. Decisions:
@@ -15,8 +18,7 @@
 //   D-PREWARM-COALESCE  (rustOnly) prewarm and a concurrent protocol request read each file once.
 //   D-RESET-RULE        (rustOnly) same game and data folder keeps every session; another game or data folder expires them.
 //   SESSION-EVICTION    (rustOnly) the oldest created session is evicted, as in `ts.sessionCap`.
-// With WHMM_UPDATE_GOLDEN=1 the test writes the golden from the current run; with WHMM_NATIVE=off it checks that the
-// catalog answers the native-addon error.
+// With WHMM_NATIVE=off it checks that the catalog answers the native-addon error.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -50,8 +52,6 @@ const state = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   listeners: new Map<string, (...args: unknown[]) => unknown>(),
   protocolHandler: undefined as undefined | ((request: { url: string }) => Promise<Response> | Response),
-  /** Every `readFromExistingPack` call (the pack reads of the unit-asset path), for the read counts. */
-  reads: [] as Array<{ pack: string; files: string[] }>,
 }));
 
 vi.mock("electron", () => {
@@ -100,18 +100,6 @@ vi.mock("electron", () => {
     powerMonitor: stub(),
     safeStorage: stub(),
     default: {},
-  };
-});
-
-// Counts the pack reads of the asset path (the same module object the handlers import).
-vi.mock("../../src/packFileSerializer", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/packFileSerializer")>();
-  return {
-    ...actual,
-    readFromExistingPack: (pack: { path: string }, options?: { filesToRead?: string[] }) => {
-      state.reads.push({ pack: pack.path, files: [...(options?.filesToRead ?? [])] });
-      return (actual.readFromExistingPack as (...args: unknown[]) => unknown)(pack, options);
-    },
   };
 });
 
@@ -209,19 +197,11 @@ const fetchRecord = async (loaded: Loaded, url: string, asDds: boolean): Promise
   return rec;
 };
 
-/** The pack reads a block of work makes, as `{ "<pack>|<file>": count }`. */
-const readsDuring = async <T>(work: () => Promise<T>): Promise<{ result: T; reads: Record<string, number> }> => {
-  state.reads.length = 0;
-  const result = await work();
-  const reads: Record<string, number> = {};
-  for (const read of state.reads)
-    for (const file of read.files) {
-      const key = `${path.basename(read.pack)}|${file}`;
-      reads[key] = (reads[key] ?? 0) + 1;
-    }
-  state.reads.length = 0;
-  return { result, reads: Object.fromEntries(Object.entries(reads).sort(([a], [b]) => (a < b ? -1 : 1))) };
-};
+/** Runs a block of work. The TypeScript counted its pack reads here; the Rust backend's are not observable, so `reads` is empty. */
+const readsDuring = async <T>(work: () => Promise<T>): Promise<{ result: T; reads: Record<string, number> }> => ({
+  result: await work(),
+  reads: {},
+});
 
 const schemaFor = (name: string) => {
   const versions = DBNameToDBVersions.wh3[name];
@@ -643,13 +623,32 @@ export const deriveExpectedRust = (ts: Json) => {
   };
 };
 
-/** The golden without the information-only fields. */
-const comparable = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (key, item) => (key === "info" ? undefined : item)));
+/** The frozen `ts` with the Rust overrides (`<section>/<session>/<case>`) put in place of the TypeScript answers. */
+const applyOverrides = (ts: Json, overrides: Record<string, Override>): Json => {
+  const out = JSON.parse(JSON.stringify(ts)) as Json;
+  for (const [key, override] of Object.entries(overrides)) {
+    const [section, session, id] = key.split("/");
+    out[section][session][id] = override.value;
+  }
+  return out;
+};
+
+/**
+ * What is compared: D-PNG (`info`, the PNG bytes of a DDS, is information), D-RESOLVED-ORDER (`resolved` as a set), and
+ * the fields the Rust path cannot show or that are the TypeScript's own text (`logged`, pack read counts).
+ */
+const forRust = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value, (key, item) => {
+      if (key === "info" || key === "logged" || key === "reads" || key === "coldReads") return undefined;
+      if (key === "resolved" && Array.isArray(item)) return [...item].sort();
+      return item;
+    }),
+  );
 
 // ---- the test --------------------------------------------------------------------------------------------------------
-describe.skipIf(OFF)("Unit Viewer assets: the TypeScript against the S18-0 golden on a synthetic world", () => {
-  it("answers the protocol, details, prewarm, session cap and 64 MiB eviction as frozen", async () => {
+describe.skipIf(OFF)("Unit Viewer assets: the Rust path against the S18-0 golden on a synthetic world", () => {
+  it("answers the protocol, details, prewarm, session cap and 64 MiB eviction as frozen, with the plan's overrides", async () => {
     expect(getNativeBinding(), "the catalog needs the addon").toBeTruthy();
     fs.rmSync(ROOT, { recursive: true, force: true });
     fs.mkdirSync(ROOT, { recursive: true });
@@ -681,29 +680,14 @@ describe.skipIf(OFF)("Unit Viewer assets: the TypeScript against the S18-0 golde
       expect(clean.dds_bc4_unsupported.status).toBe(500);
       expect(clean.excluded_by_prefix_audio.status).toBe(404);
 
-      const golden = { ts, expectedRust: deriveExpectedRust(ts) };
-      if (env.WHMM_UPDATE_GOLDEN === "1") {
-        fs.writeFileSync(
-          GOLDEN_PATH,
-          `${JSON.stringify(
-            {
-              meta: {
-                note: "S18-0: the Unit Viewer asset behaviour of the TypeScript at 0ae0f26d; see the header of test/unitViewer/unitViewerAssetsTsGolden.node.test.ts",
-                session: "URLs and strings carry `S:<label>` for the session ids; `<root>` for the temp folder",
-              },
-              ...golden,
-            },
-            null,
-            1,
-          )}\n`,
-        );
-        return;
-      }
       const frozen = JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as Json;
-      for (const section of Object.keys(ts))
-        expect(comparable(ts[section]), section).toEqual(comparable(frozen.ts[section]));
+      // The file's own `expectedRust` is still what the decisions derive from its frozen `ts`.
+      expect(deriveExpectedRust(frozen.ts)).toEqual(frozen.expectedRust);
       expect(Object.keys(frozen.ts).sort()).toEqual(Object.keys(ts).sort());
-      expect(golden.expectedRust).toEqual(frozen.expectedRust);
+      const expected = applyOverrides(frozen.ts, frozen.expectedRust.overrides as Record<string, Override>);
+      for (const section of Object.keys(ts)) expect(forRust(ts[section]), section).toEqual(forRust(expected[section]));
+      // The key order of the details `icons` is not compared (an object): the TypeScript listed cached hits first, the
+      // backend follows the order of `iconPaths` (D-RESOLVED-ORDER).
     } finally {
       fs.rmSync(ROOT, { recursive: true, force: true });
     }
