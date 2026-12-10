@@ -36,6 +36,15 @@ const names = new Set([
   "launch_encode_overwrite_rows",
   "launch_overwrite_preflight",
   "launch_overwrite_output",
+  "launch_find_game_processes",
+  "launch_is_windows_process_running",
+  "launch_parse_process_output",
+  "launch_start_process",
+  "launch_terminate_game_process",
+  "launch_write_copy_pack",
+  "launch_write_mod_list",
+  "launch_write_option_pack",
+  "launch_write_steam_appid",
   "game_log_read_tail",
   "game_log_count_errors",
   "steam_workshop_read_subscriptions",
@@ -106,6 +115,16 @@ describe("backendCommand validation", () => {
       "launch_overwrite_preflight",
       "launch_overwrite_output",
     ]) {
+      expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
+    }
+    expect(target.command).not.toHaveBeenCalled();
+  });
+
+  it("keeps every launch_* command main-only", async () => {
+    // Main-side callers (createMainCommands, launchIoNative) bypass this guard; launchIo.node.test.ts covers them.
+    const launchNames = [...names].filter((candidate) => candidate.startsWith("launch_"));
+    expect(launchNames).toHaveLength(14);
+    for (const name of launchNames) {
       expect(await code(handleBackendCommand(target, names, name, "{}", undefined))).toBe("UNKNOWN_COMMAND");
     }
     expect(target.command).not.toHaveBeenCalled();
