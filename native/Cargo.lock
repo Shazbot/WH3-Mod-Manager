@@ -2449,6 +2449,7 @@ dependencies = [
  "whmm-flows",
  "whmm-native-patches",
  "whmm-search",
+ "windows-sys 0.61.2",
  "winreg",
 ]
 

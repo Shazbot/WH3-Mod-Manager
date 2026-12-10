@@ -385,7 +385,7 @@ fn find_game_processes(process_name: &str, platform: &str) -> Result<Vec<f64>, C
     Ok(parse_linux_processes(&stdout, process_name))
 }
 
-fn is_windows_process_running(image_name: &str) -> Option<bool> {
+pub(crate) fn is_windows_process_running(image_name: &str) -> Option<bool> {
     let args = vec!["/nh".to_owned(), "/fi".to_owned(), format!("IMAGENAME eq {image_name}")];
     run_tool("tasklist", &args, DEFAULT_MAX_BUFFER).ok().map(|stdout| parse_windows_running(&stdout, image_name))
 }

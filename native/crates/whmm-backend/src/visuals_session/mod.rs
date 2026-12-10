@@ -29,7 +29,7 @@ use whmm_features::visuals::variant_mesh::VariantMeshCatalog;
 
 use crate::{Backend, CommandError};
 
-mod commands;
+pub(crate) mod commands;
 mod dds_preview;
 mod extract;
 mod file_cache;

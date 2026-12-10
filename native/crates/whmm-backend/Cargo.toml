@@ -35,6 +35,8 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
+# Shell opens (S19-1): ShellExecuteExW, SHOpenWithDialog, SHOpenFolderAndSelectItems and COM. Already in Cargo.lock (0.61.2).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 whmm-features = { path = "../whmm-features", features = ["test-support"] }

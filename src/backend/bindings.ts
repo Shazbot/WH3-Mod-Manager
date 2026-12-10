@@ -290,6 +290,27 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+export type AssetEditorOpenArgs = {
+	sessionId: string,
+	packInternalPath: string,
+	/**  `new` or `existing`; anything else is refused with the TypeScript text. */
+	mode: string,
+	preferredPackPath?: string | null,
+};
+
+export type AssetEditorOpenResult = {
+	success: boolean,
+	resolved?: AssetEditorResolved | null,
+	/**  The editor's reply, untouched (any JSON value). */
+	response?: unknown,
+	error?: string | null,
+};
+
+export type AssetEditorResolved = {
+	packPath: string,
+	fileName: string,
+};
+
 export type AssetHostAnimationCatalogArgs = {
 	ordinal: number,
 	assetPath?: unknown,
@@ -3054,6 +3075,18 @@ export type SetRow = {
 	tooltipString?: string | null,
 };
 
+export type ShellOpenArgs = {
+	kind: ShellOpenKind,
+	target: string,
+};
+
+export type ShellOpenKind = "path" | "reveal" | "url";
+
+export type ShellOpenResult = {
+	ok: boolean,
+	error?: string | null,
+};
+
 export type SkillLockTexts = {
 	rank?: string | null,
 	autoUnlock?: string | null,
@@ -5120,6 +5153,7 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
   "asset_host_export_animations",
@@ -5224,6 +5258,7 @@ export const COMMAND_NAMES = [
   "pack_write_committed_flow",
   "pack_write_generated",
   "schema_db_versions",
+  "shell_open",
   "skills_build",
   "skills_editor_data",
   "skills_query",
@@ -5323,6 +5358,7 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostExportAnimations(args: AssetHostExportAnimationsArgs, requestId?: string): Promise<AssetHostExportResult>;
@@ -5424,6 +5460,7 @@ export interface Commands {
   packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
   packWriteGenerated(args: PackWriteGeneratedArgs, requestId?: string): Promise<PackCreateEmptyResult>;
   schemaDbVersions(args: SchemaDbVersionsArgs, requestId?: string): Promise<SchemaDbVersionsResult>;
+  shellOpen(args: ShellOpenArgs, requestId?: string): Promise<ShellOpenResult>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
@@ -5516,6 +5553,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  assetEditorOpen: async (args, requestId) =>
+    JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>
     JSON.parse(await transport("asset_host_animation_catalog", JSON.stringify(args), requestId)) as AssetHostCatalogResult,
   assetHostDecisionRespond: async (args, requestId) =>
@@ -5718,6 +5757,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_write_generated", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
   schemaDbVersions: async (args, requestId) =>
     JSON.parse(await transport("schema_db_versions", JSON.stringify(args), requestId)) as SchemaDbVersionsResult,
+  shellOpen: async (args, requestId) =>
+    JSON.parse(await transport("shell_open", JSON.stringify(args), requestId)) as ShellOpenResult,
   skillsBuild: async (args, requestId) =>
     JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
   skillsEditorData: async (args, requestId) =>
