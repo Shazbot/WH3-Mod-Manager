@@ -1,0 +1,556 @@
+// S19-0: contract of the 12 sites that open a file, folder or URL through Electron's `shell` (A-L in s19/audit.md §3),
+// written against today's TypeScript. Only `test/helpers/shellOpenMock.ts` names the opener, so S19-2 changes which
+// module the `shell` mock targets and these tests stay as they are, except where marked `S19-2 changes:`.
+//   A openFolderInExplorer (showItemInFolder)   B openDirectoryInExplorer (openPath)   C openDiagnosticPath
+//   D openInSteam (IPC)                          E openPack                              F openWorkshopOptimizerReport
+//   G openVisualAssetCheckReport                 H showVisualAssetCheckReportInFolder    I window-open handler (index.ts)
+//   J openSavedFileForManualRun (nodeExecutor)   K flowsNative.openSavedFile             L Dump to TSV (two sites)
+// Not covered: D's internal call after a Workshop update (uploadMod/updateMod -> forked Steam child -> `success`
+// message), which needs the whole upload pipeline (listed mod, upload folder, thumbnail, hard links, a fake child).
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadFresh, type DriverState, type Loaded } from "./helpers/visualsSessionDriver";
+import { openers, resetOpeners } from "./helpers/shellOpenMock";
+
+const state = vi.hoisted(() => ({
+  userData: "",
+  handlers: new Map<string, (...args: unknown[]) => unknown>(),
+  listeners: new Map<string, (...args: unknown[]) => unknown>(),
+  protocolHandler: undefined as undefined | ((request: { url: string }) => Promise<Response> | Response),
+  sent: [] as Array<[string, ...unknown[]]>,
+  windowOpenHandler: undefined as undefined | ((details: { url: string }) => { action: string }),
+  clipboardWrite: undefined as unknown as (text: string) => Promise<void>,
+  visualCheck: { reportPath: "" },
+}));
+
+vi.mock("electron", async () => {
+  const { electronShellMock: shellMock } = await import("./helpers/shellOpenMock");
+  const stub = (): unknown =>
+    new Proxy(function () {}, {
+      get: (_target, property) => (property === "then" ? undefined : stub()),
+      apply: () => undefined,
+      construct: () => ({}),
+    });
+  // Anything not named answers a resolved promise, so `loadURL(...).catch(...)` and friends work.
+  const lenient = (explicit: Record<string, unknown>) =>
+    new Proxy(explicit, {
+      get: (target, property) =>
+        property in target ? target[property as string] : property === "then" ? undefined : () => Promise.resolve(),
+    });
+  const webContents = lenient({
+    setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => {
+      state.windowOpenHandler = handler;
+    },
+    send: (...args: [string, ...unknown[]]) => state.sent.push(args),
+    id: 1,
+    getURL: () => "",
+    isLoading: () => false,
+    isCrashed: () => false,
+  });
+  const BrowserWindow = Object.assign(
+    function () {
+      return lenient({ webContents, isDestroyed: () => false, isMinimized: () => false });
+    },
+    { getAllWindows: () => [], getFocusedWindow: () => null, fromWebContents: () => null },
+  );
+  return {
+    app: {
+      getPath: (name: string) => (name === "userData" ? state.userData : `${state.userData}/${name}`),
+      getVersion: () => "0.0.0",
+      getName: () => "wh3mm",
+      getAppPath: () => process.cwd(),
+      getLocale: () => "en-US",
+      isPackaged: false,
+      requestSingleInstanceLock: () => true,
+      commandLine: { appendSwitch: () => undefined },
+      on: () => undefined,
+      once: () => undefined,
+      whenReady: () => Promise.resolve(),
+      setAppUserModelId: () => undefined,
+    },
+    ipcMain: {
+      removeHandler: (channel: string) => state.handlers.delete(channel),
+      handle: (channel: string, fn: (...args: unknown[]) => unknown) => state.handlers.set(channel, fn),
+      removeAllListeners: (channel: string) => state.listeners.delete(channel),
+      removeListener: () => undefined,
+      on: (channel: string, fn: (...args: unknown[]) => unknown) => state.listeners.set(channel, fn),
+      once: (channel: string, fn: (...args: unknown[]) => unknown) => state.listeners.set(channel, fn),
+    },
+    BrowserWindow,
+    clipboard: { writeText: (text: string) => state.clipboardWrite(text) },
+    dialog: stub(),
+    shell: shellMock(),
+    screen: stub(),
+    Menu: { setApplicationMenu: () => undefined },
+    autoUpdater: stub(),
+    net: stub(),
+    session: stub(),
+    protocol: { handle: () => undefined, registerSchemesAsPrivileged: () => undefined },
+    nativeImage: stub(),
+    powerMonitor: stub(),
+    safeStorage: stub(),
+    default: {},
+  };
+});
+vi.unmock("../src/packsDataLoader");
+vi.mock("electron-is-dev", () => ({ default: false }));
+vi.mock("electron-log/main", () => {
+  const log = Object.assign(() => undefined, {
+    initialize: () => undefined,
+    transports: { file: { getFile: () => ({ path: "C:\\logs\\main.log" }) }, console: {} },
+    errorHandler: { startCatching: () => undefined },
+    functions: {},
+    scope: () => log,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+    debug: () => undefined,
+    log: () => undefined,
+  });
+  return { default: log };
+});
+vi.mock("electron-window-state", () => ({
+  default: () => ({ x: 0, y: 0, width: 1, height: 1, manage: () => undefined }),
+}));
+vi.mock("electron-squirrel-startup", () => ({ default: false }));
+vi.mock("../src/appControl/server", () => ({ startAppControlServer: () => undefined }));
+vi.mock("../src/native/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
+// G and H: a finished check without running the AssetHost.
+vi.mock("../src/workshopModOptimizer/visualCheck", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/workshopModOptimizer/visualCheck")>();
+  return {
+    ...actual,
+    runVisualAssetCheck: async () => ({
+      status: "done",
+      report: { reportPath: state.visualCheck.reportPath, modPath: "C:\\mods\\a.pack", modName: "a.pack" },
+    }),
+  };
+});
+vi.mock("../src/wh3AssetHostIpc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/wh3AssetHostIpc")>();
+  return { ...actual, resolveWh3AssetHostExecutablePath: () => "C:\\host\\WH3AssetHost.exe" };
+});
+vi.mock("../src/vanillaPackFilesCache", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/vanillaPackFilesCache")>();
+  return { ...actual, getVanillaPackFilesCachePath: () => "C:\\cache\\vanilla.bin" };
+});
+
+const ROOT = path.join(os.tmpdir(), "s19-0", `shell-${process.pid}`);
+const GAME = path.join(ROOT, "game");
+const failure = new Error("shell exploded");
+const sentOn = (channel: string) => state.sent.filter(([name]) => name === channel).map(([, ...args]) => args);
+const listener = (channel: string) => state.listeners.get(channel)!;
+const event = { sender: {}, reply: () => undefined };
+let loaded: Loaded;
+
+beforeAll(async () => {
+  fs.mkdirSync(GAME, { recursive: true });
+  fs.writeFileSync(path.join(GAME, "script_log_2024.txt"), "x");
+  loaded = await loadFresh(state as DriverState, {
+    userData: ROOT,
+    allVanillaPackNames: ["db.pack"],
+    dataFolder: path.join(GAME, "data"),
+    skipSchema: true,
+    webContentsSend: (channel, ...args) => state.sent.push([channel, ...args]),
+  });
+}, 60_000);
+afterAll(() => fs.rmSync(ROOT, { recursive: true, force: true }));
+
+let warn: ReturnType<typeof vi.spyOn>;
+let error: ReturnType<typeof vi.spyOn>;
+let log: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  resetOpeners();
+  state.sent.length = 0;
+  state.clipboardWrite = async () => undefined;
+  log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+describe("A openFolderInExplorer", () => {
+  it("reveals the renderer's path and sends nothing back", () => {
+    listener("openFolderInExplorer")(event, "C:\\mods\\a.pack");
+    expect(openers.showItemInFolder).toHaveBeenCalledExactlyOnceWith("C:\\mods\\a.pack");
+    expect(state.sent).toEqual([]);
+  });
+
+  it("S19-2 changes: a throwing reveal escapes the listener today; the adapter logs instead", () => {
+    openers.showItemInFolder.mockImplementation(() => {
+      throw failure;
+    });
+    expect(() => listener("openFolderInExplorer")(event, "C:\\mods\\a.pack")).toThrow(failure);
+    expect(state.sent).toEqual([]);
+  });
+});
+
+describe("B openDirectoryInExplorer and E openPack", () => {
+  it.each(["openDirectoryInExplorer", "openPack"])(
+    "%s opens the path without waiting and drops the result",
+    async (channel) => {
+      openers.openPath.mockResolvedValue("");
+      listener(channel)(event, "C:\\mods\\a.pack");
+      expect(openers.openPath).toHaveBeenCalledExactlyOnceWith("C:\\mods\\a.pack");
+      openers.openPath.mockResolvedValue("Failed to open path");
+      listener(channel)(event, "C:\\mods\\b.pack");
+      await Promise.resolve();
+      expect(openers.openPath).toHaveBeenLastCalledWith("C:\\mods\\b.pack");
+      // The error string is dropped: no log, toast or message. (A rejection would be an unhandled rejection; the
+      // adapter's openPathNative never rejects, so it is not exercised here.)
+      expect(state.sent).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("C openDiagnosticPath", () => {
+  const call = (target: string, copy = false) => loaded.call("openDiagnosticPath", target, copy);
+
+  it.each([
+    ["appLogFile", "C:\\logs\\main.log"],
+    ["appLogsFolder", "C:\\logs"],
+    ["latestGameScriptLog", path.join(GAME, "script_log_2024.txt")],
+  ])("opens the %s path and answers success", async (target, expectedPath) => {
+    expect(await call(target)).toEqual({ success: true, path: expectedPath });
+    expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
+  });
+
+  it("answers the opener's error string unchanged", async () => {
+    openers.openPath.mockResolvedValue("Failed to open path");
+    expect(await call("appLogFile")).toEqual({
+      success: false,
+      path: "C:\\logs\\main.log",
+      error: "Failed to open path",
+    });
+  });
+
+  it("answers a rejection's message", async () => {
+    openers.openPath.mockRejectedValue(failure);
+    expect(await call("appLogFile")).toEqual({ success: false, error: "shell exploded" });
+  });
+
+  it("copies the path with the clipboard and does not open it", async () => {
+    const written: string[] = [];
+    state.clipboardWrite = async (text) => void written.push(text);
+    expect(await call("appLogFile", true)).toEqual({ success: true, path: "C:\\logs\\main.log" });
+    expect(written).toEqual(["C:\\logs\\main.log"]);
+    expect(openers.openPath).not.toHaveBeenCalled();
+  });
+
+  it("answers its own errors without opening", async () => {
+    expect(await call("nope")).toEqual({ success: false, error: "Unknown log path target." });
+    const original = loaded.appData.gamesToGameFolderPaths.wh3.gamePath;
+    try {
+      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = "";
+      expect(await call("latestGameScriptLog")).toEqual({
+        success: false,
+        error: "The game folder is not configured.",
+      });
+      const empty = path.join(ROOT, "no-logs");
+      fs.mkdirSync(empty, { recursive: true });
+      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = empty;
+      expect(await call("latestGameScriptLog")).toEqual({
+        success: false,
+        error: `No script_log_* files were found in ${empty}.`,
+      });
+    } finally {
+      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = original;
+    }
+    expect(openers.openPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("D openInSteam", () => {
+  const url = "https://steamcommunity.com/sharedfiles/filedetails/?id=1";
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("opens steam://openurl/<url> and logs nothing on success", async () => {
+    listener("openInSteam")(event, url);
+    await settle();
+    expect(openers.openExternal).toHaveBeenCalledExactlyOnceWith(`steam://openurl/${url}`);
+    expect(state.sent).toEqual([]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("on failure logs the error and tells the renderer with the inner url only", async () => {
+    openers.openExternal.mockRejectedValue(failure);
+    listener("openInSteam")(event, url);
+    await settle();
+    expect(error).toHaveBeenCalledWith("Failed to open Steam URL:", failure);
+    expect(sentOn("handleLog")).toEqual([[`Failed to open Steam URL: ${url}`]]);
+  });
+});
+
+describe("F openWorkshopOptimizerReport", () => {
+  const modName = "report-mod.pack";
+  const reportFile = async () => {
+    const { getWorkshopOptimizerCache } = await import("../src/workshopModOptimizer/runtime");
+    return getWorkshopOptimizerCache(loaded.appData.gamesToGameFolderPaths.wh3.gamePath).reportPathFor(modName);
+  };
+
+  it("opens an existing report and answers success", async () => {
+    const file = await reportFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "report");
+    expect(await loaded.call("openWorkshopOptimizerReport", modName)).toEqual({ success: true });
+    expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(file);
+    expect(sentOn("addToast")).toEqual([]);
+  });
+
+  it("answers and toasts the opener's error string", async () => {
+    openers.openPath.mockResolvedValue("Failed to open path");
+    expect(await loaded.call("openWorkshopOptimizerReport", modName)).toEqual({
+      success: false,
+      error: "Failed to open path",
+    });
+    expect(sentOn("addToast")).toEqual([
+      [expect.objectContaining({ type: "info", messages: ["Failed to open path"] })],
+    ]);
+  });
+
+  it("does not open a missing report and toasts the missing text", async () => {
+    const result = await loaded.call("openWorkshopOptimizerReport", "missing.pack");
+    expect(result.success).toBe(false);
+    expect(openers.openPath).not.toHaveBeenCalled();
+    expect(sentOn("addToast")).toEqual([[expect.objectContaining({ type: "info", messages: [result.error] })]]);
+  });
+});
+
+describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder", () => {
+  const finishCheck = async () => {
+    state.visualCheck.reportPath = path.join(ROOT, "check-report.txt");
+    fs.writeFileSync(state.visualCheck.reportPath, "r");
+    await loaded.call("startVisualAssetCheck", { name: "a.pack", path: "C:\\mods\\a.pack" });
+    for (let tries = 0; tries < 50; tries++) {
+      if ((await loaded.call("getVisualAssetCheckState")).state === "done") return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error("the visual check never finished");
+  };
+
+  it("answers the missing-report error before any check finished", async () => {
+    const missing = { success: false, error: "The report file no longer exists." };
+    expect(await loaded.call("openVisualAssetCheckReport")).toEqual(missing);
+    expect(await loaded.call("showVisualAssetCheckReportInFolder")).toEqual(missing);
+    expect(openers.openPath).not.toHaveBeenCalled();
+    expect(openers.showItemInFolder).not.toHaveBeenCalled();
+  });
+
+  it("G opens the report; H reveals it; an open error string is answered", async () => {
+    await finishCheck();
+    expect(await loaded.call("openVisualAssetCheckReport")).toEqual({ success: true });
+    expect(openers.openPath).toHaveBeenLastCalledWith(state.visualCheck.reportPath);
+    openers.openPath.mockResolvedValue("Failed to open path");
+    expect(await loaded.call("openVisualAssetCheckReport")).toEqual({ success: false, error: "Failed to open path" });
+    expect(await loaded.call("showVisualAssetCheckReportInFolder")).toEqual({ success: true });
+    expect(openers.showItemInFolder).toHaveBeenCalledExactlyOnceWith(state.visualCheck.reportPath);
+  });
+
+  it("G rejects when the opener rejects; S19-2 changes: openPathNative never rejects", async () => {
+    openers.openPath.mockRejectedValue(failure);
+    await expect(loaded.call("openVisualAssetCheckReport")).rejects.toBe(failure);
+  });
+
+  it("H rejects when the reveal throws; S19-2 changes: showItemInFolderNative never rejects", async () => {
+    openers.showItemInFolder.mockImplementation(() => {
+      throw failure;
+    });
+    await expect(loaded.call("showVisualAssetCheckReportInFolder")).rejects.toBe(failure);
+  });
+});
+
+describe("J openSavedFileForManualRun (Save changes node)", () => {
+  const save = async (outputDirectory: string) => {
+    const [{ default: appData }, { executeNodeAction }] = await Promise.all([
+      import("../src/appData"),
+      import("../src/nodeExecutor"),
+    ]);
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
+    const result = await executeNodeAction({
+      nodeId: "save_changes_1",
+      nodeType: "savechanges",
+      textValue: "",
+      config: { packName: "manual-output", packedFileName: "output.txt", openInWindows: true },
+      inputData: { type: "Text", text: "saved text" },
+    });
+    return { result, expectedPath: path.join(outputDirectory, "whmm_flows", "manual-output.pack") };
+  };
+  const dir = () => fs.mkdtempSync(path.join(ROOT, "j-"));
+
+  it("opens the new pack and logs nothing when the open succeeds", async () => {
+    const { result, expectedPath } = await save(dir());
+    expect(result.success).toBe(true);
+    expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns with the opener's error string and still succeeds", async () => {
+    openers.openPath.mockResolvedValue("Failed to open path");
+    const { result, expectedPath } = await save(dir());
+    expect(result.success).toBe(true);
+    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}: Failed to open path`);
+  });
+
+  it("warns with the rejection and still succeeds", async () => {
+    openers.openPath.mockRejectedValue(failure);
+    const { result, expectedPath } = await save(dir());
+    expect(result.success).toBe(true);
+    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}:`, failure);
+  });
+});
+
+describe("K flowsNative.openSavedFile", () => {
+  const open = async (inWindows: boolean) => {
+    const { flowsNative } = await import("../src/utility/flowsNative");
+    await flowsNative.openSavedFile({ path: "C:\\game\\whmm_flows\\a.pack", inViewer: false, inWindows });
+  };
+
+  it("opens the file in the shell only when asked", async () => {
+    await open(false);
+    expect(openers.openPath).not.toHaveBeenCalled();
+    await open(true);
+    expect(openers.openPath).toHaveBeenCalledExactlyOnceWith("C:\\game\\whmm_flows\\a.pack");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns on an error string and on a rejection, and never throws", async () => {
+    openers.openPath.mockResolvedValue("Failed to open path");
+    await open(true);
+    expect(warn).toHaveBeenCalledWith("Failed to open saved file C:\\game\\whmm_flows\\a.pack: Failed to open path");
+    openers.openPath.mockRejectedValue(failure);
+    await open(true);
+    expect(warn).toHaveBeenCalledWith("Failed to open saved file C:\\game\\whmm_flows\\a.pack:", failure);
+  });
+});
+
+describe("L Dump to TSV opens the file", () => {
+  const field = (name: string, value: string) => ({
+    name,
+    type: "StringU8",
+    fields: [{ type: "String", val: value }],
+    resolvedKeyValue: value,
+    isKey: name === "key",
+  });
+  const dbField = (name: string) => ({
+    name,
+    field_type: "StringU8",
+    is_key: name === "key",
+    default_value: "",
+    is_filename: false,
+    is_reference: [],
+    description: "",
+    ca_order: 0,
+    is_bitwise: 0,
+    enum_values: {},
+  });
+  const table = {
+    name: "db\\x_tables\\data__",
+    schemaFields: [field("key", "a"), field("other", "b")],
+    tableSchema: { version: 1, fields: [dbField("key"), dbField("other")] },
+  };
+  const inputs = {
+    TableSelection: {
+      type: "TableSelection",
+      tables: [{ table, fileName: "db\\x_tables\\data__" }],
+      sourceFiles: [],
+      tableCount: 1,
+    },
+    ChangedColumnSelection: {
+      type: "ChangedColumnSelection",
+      adjustedInputData: {
+        type: "ColumnSelection",
+        columns: [
+          {
+            tableName: "db\\x_tables",
+            fileName: "f",
+            sourcePack: {},
+            sourceTable: table,
+            selectedColumns: [],
+            data: [],
+          },
+        ],
+        sourceTables: [],
+        selectedColumnCount: 0,
+      },
+      originalData: {},
+      appliedFormula: "x",
+    },
+  };
+  const dump = async (kind: keyof typeof inputs) => {
+    const [{ default: appData }, { executeNodeAction }] = await Promise.all([
+      import("../src/appData"),
+      import("../src/nodeExecutor"),
+    ]);
+    const outputDirectory = fs.mkdtempSync(path.join(ROOT, "l-"));
+    appData.currentGame = "wh3";
+    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
+    const result = await executeNodeAction({
+      nodeId: "dump_1",
+      nodeType: "dumptotsv",
+      textValue: "",
+      config: { filename: "dump.tsv", openInWindows: true },
+      inputData: inputs[kind] as never,
+    });
+    return { result, outputPath: path.join(outputDirectory, "dump.tsv") };
+  };
+
+  it.each(["TableSelection", "ChangedColumnSelection"] as const)(
+    "%s: opens the TSV and logs the shell output",
+    async (kind) => {
+      const { result, outputPath } = await dump(kind);
+      expect(result.success).toBe(true);
+      expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(outputPath);
+      expect(log).toHaveBeenCalledWith("shell output:", "");
+      openers.openPath.mockResolvedValue("Failed to open path");
+      const failed = await dump(kind);
+      expect(failed.result.success).toBe(true);
+      expect(log).toHaveBeenCalledWith("shell output:", "Failed to open path");
+    },
+  );
+
+  it.each(["TableSelection", "ChangedColumnSelection"] as const)(
+    "S19-2 changes: %s fails the node after the file was written when openPath rejects (openPathNative never rejects)",
+    async (kind) => {
+      openers.openPath.mockRejectedValue(failure);
+      const { result, outputPath } = await dump(kind);
+      expect(fs.existsSync(outputPath)).toBe(true);
+      expect(result).toMatchObject({ success: false });
+    },
+  );
+});
+
+// Last: importing src/index.ts replaces console.log/warn/error with electron-log forwarders.
+describe("I window-open handler (src/index.ts)", () => {
+  it("opens the url in the shell and denies the window; S19-2 changes: a rejection is unhandled today", async () => {
+    const saved = { log: console.log, warn: console.warn, error: console.error };
+    try {
+      // Webpack-plugin constants `createWindow` reads.
+      vi.stubGlobal("MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY", "preload.js");
+      vi.stubGlobal("MAIN_WINDOW_WEBPACK_ENTRY", "main_window");
+      vi.resetModules();
+      await import("../src/index");
+      // `createWindow` registers the handler inside `i18n.on("loaded")`.
+      (await import("../src/configs/i18next.config")).default.emit("loaded");
+      for (let tries = 0; tries < 100 && !state.windowOpenHandler; tries++) await new Promise((r) => setTimeout(r, 10));
+      const handler = state.windowOpenHandler;
+      expect(handler).toBeTypeOf("function");
+      expect(handler!({ url: "https://github.com/x" })).toEqual({ action: "deny" });
+      expect(openers.openExternal).toHaveBeenCalledExactlyOnceWith("https://github.com/x");
+
+      // Nobody attaches a handler to the opener's promise today, so a rejection is unhandled (S19-2 adds a `.catch`
+      // that logs). A hand-made thenable shows it: vitest itself calls `.then` on real promises a mock returns.
+      const returned = { then: vi.fn(), catch: vi.fn() };
+      openers.openExternal.mockReturnValue(returned as never);
+      expect(handler!({ url: "file:///x" })).toEqual({ action: "deny" });
+      expect(openers.openExternal).toHaveBeenLastCalledWith("file:///x");
+      expect(returned.then).not.toHaveBeenCalled();
+      expect(returned.catch).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(console, saved);
+    }
+  }, 60_000);
+});

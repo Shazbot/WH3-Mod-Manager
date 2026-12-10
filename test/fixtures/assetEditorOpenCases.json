@@ -1,0 +1,1101 @@
+{
+  "description": "S19-0 contract cases for openInAssetEditor (TS today, Rust after S19-1). server.kind: none | busy | silent | reply(writes, close). processRunning: true | false | null (undefined) for the ENOENT cases. expectedMatch prefix compares only the start of expected.error. {pipe} in strings is the fake pipe path. requestLine is the exact bytes the client must write (key order action, path, bringToFront, openInExistingKitbashTab, packPathOnDisk, then newline); null when no connection is expected. Defaults: session {sessionId:s1, packInternalPath:wm_all, preferredPackPath:pp}; timeouts connectMs 2000, responseMs 1500.",
+  "session": {
+    "sessionId": "s1",
+    "packInternalPath": "wm_all",
+    "preferredPackPath": "pp"
+  },
+  "cases": [
+    {
+      "id": "mode_invalid",
+      "description": "mode is checked first",
+      "mode": "bogus",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Invalid AssetEditor open mode: bogus"
+      },
+      "expectedMatch": "exact",
+      "everywhere": true,
+      "requestLine": null
+    },
+    {
+      "id": "platform_not_windows",
+      "description": "platform is checked before resolve",
+      "mode": "new",
+      "platform": "linux",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor IPC is supported only on Windows."
+      },
+      "expectedMatch": "exact",
+      "everywhere": true,
+      "requestLine": null
+    },
+    {
+      "id": "resolve_expired",
+      "description": "resolve failure with the backend's text",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": false,
+        "error": "Visuals session expired or missing",
+        "requestedPath": ""
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Visuals session expired or missing"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "resolve_failed_no_error",
+      "description": "resolve failure without text",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": false
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Visuals session expired or missing"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "resolve_empty_path",
+      "description": "empty requested path",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": ""
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Missing file path"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "resolve_not_found",
+      "description": "no pack for the file",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\y.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "File not found in enabled mods or vanilla visuals packs (variants*.pack/data.pack): variantmeshes\\y.rigid_model_v2"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "resolve_throws",
+      "description": "visuals_resolve rejects",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": "throw",
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "resolve boom"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "success_new",
+      "description": "ok:true, new tab, extra reply fields pass through",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true,\"normalizedPath\":\"x\"}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": true,
+          "normalizedPath": "x"
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "success_existing",
+      "description": "ok:true, existing tab",
+      "mode": "existing",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": true
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":true,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_false_with_error",
+      "description": "ok:false with error",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":false,\"error\":\"nope\"}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "nope",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": false,
+          "error": "nope"
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_false_no_error",
+      "description": "ok:false without error",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":false}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": false
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_truthy_string",
+      "description": "JS truthiness: ok is a non-empty string",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":\"no\"}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": "no"
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_truthy_object",
+      "description": "JS truthiness: ok is an object",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":{}}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": {}
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_zero",
+      "description": "JS truthiness: ok is 0",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":0}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": 0
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_empty_string",
+      "description": "JS truthiness: ok is empty string",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":\"\"}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": ""
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_null",
+      "description": "JS truthiness: ok is null",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":null}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": null
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "ok_missing",
+      "description": "empty object reply",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{}\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {}
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_number",
+      "description": "a JSON number passes through the pipe and is not ok",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "123\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": 123
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_string",
+      "description": "a JSON string passes through the pipe",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "\"x\"\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": "x"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_array",
+      "description": "a JSON array passes through the pipe",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "[]\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor rejected the open request",
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": []
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_null",
+      "description": "null passes through the pipe; today's handler then throws on response.ok (bug 2)",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "null\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Cannot read properties of null (reading 'ok')"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n",
+      "note": "pipe layer resolves null; the TypeError text is today's handler behaviour, Rust may differ"
+    },
+    {
+      "id": "reply_crlf",
+      "description": "CRLF reply is trimmed",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true}\r\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": true
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_trailing_bytes",
+      "description": "bytes after the first newline are ignored",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true}\n{\"ok\":false,\"error\":\"second\"}\ngarbage",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": true
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_split",
+      "description": "JSON arrives in two writes",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true,",
+            "delayMs": 0
+          },
+          {
+            "data": "\"normalizedPath\":\"x\"}\n",
+            "delayMs": 120
+          }
+        ],
+        "close": false
+      },
+      "processRunning": null,
+      "expected": {
+        "success": true,
+        "resolved": {
+          "packPath": "C:\\mods\\a.pack",
+          "fileName": "variantmeshes\\x.rigid_model_v2"
+        },
+        "response": {
+          "ok": true,
+          "normalizedPath": "x"
+        }
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_bad_json",
+      "description": "bad JSON; only the prefix is compared",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "not json\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Failed to parse AssetEditor IPC response: "
+      },
+      "expectedMatch": "prefix",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_empty_line",
+      "description": "a lone newline",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor IPC returned an empty response"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_whitespace_line",
+      "description": "whitespace then CRLF",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "  \r\n",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor IPC returned an empty response"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_no_newline_close",
+      "description": "complete JSON, no newline, server closes",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true}",
+            "delayMs": 0
+          }
+        ],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor IPC connection closed before a response was received"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "reply_no_newline_open",
+      "description": "complete JSON, no newline, server stays open: response timeout",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [
+          {
+            "data": "{\"ok\":true}",
+            "delayMs": 0
+          }
+        ],
+        "close": false
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor accepted the request but did not respond within 60 seconds"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "timeouts": {
+        "connectMs": 2000,
+        "responseMs": 300
+      },
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "server_silent",
+      "description": "accepts and never answers",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "silent"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor accepted the request but did not respond within 60 seconds"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "timeouts": {
+        "connectMs": 2000,
+        "responseMs": 300
+      },
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "server_closes_early",
+      "description": "accepts and closes without writing",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "reply",
+        "writes": [],
+        "close": true
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor IPC connection closed before a response was received"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": "{\"action\":\"open\",\"path\":\"variantmeshes\\\\x.rigid_model_v2\",\"bringToFront\":true,\"openInExistingKitbashTab\":false,\"packPathOnDisk\":\"C:\\\\mods\\\\a.pack\"}\n"
+    },
+    {
+      "id": "pipe_busy",
+      "description": "a busy pipe never connects: code-less connect timeout",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "busy"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Timed out connecting to AssetEditor IPC pipe {pipe}"
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "timeouts": {
+        "connectMs": 300,
+        "responseMs": 1500
+      },
+      "requestLine": null,
+      "note": "driven with a fake net.connect socket that never connects (a real busy pipe is not reproducible in a unit test)"
+    },
+    {
+      "id": "no_server_not_running",
+      "description": "no server: ENOENT then the process check (False; null means undefined)",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": false,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor isn't running. Start AssetEditor, then try again."
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "no_server_running",
+      "description": "no server: ENOENT then the process check (True; null means undefined)",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": true,
+      "expected": {
+        "success": false,
+        "error": "AssetEditor is running but isn't accepting requests from WHMM. It may still be starting, or it may be a build without WHMM IPC support."
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "no_server_unknown",
+      "description": "no server: ENOENT then the process check (None; null means undefined)",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Couldn't reach AssetEditor. Make sure it is running, then try again."
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "requestLine": null
+    },
+    {
+      "id": "no_server_path_not_found",
+      "description": "Win32 error 3 (path not found) also maps to ENOENT",
+      "mode": "new",
+      "platform": "win32",
+      "resolve": {
+        "success": true,
+        "requestedPath": "variantmeshes\\x.rigid_model_v2",
+        "packPath": "C:\\mods\\a.pack",
+        "fileName": "variantmeshes\\x.rigid_model_v2"
+      },
+      "server": {
+        "kind": "none"
+      },
+      "processRunning": null,
+      "expected": {
+        "success": false,
+        "error": "Couldn't reach AssetEditor. Make sure it is running, then try again."
+      },
+      "expectedMatch": "exact",
+      "everywhere": false,
+      "pipeSuffix": "\\nested\\x",
+      "requestLine": null,
+      "note": "the pipe name has a missing directory component, which gives ERROR_PATH_NOT_FOUND (3) or FILE_NOT_FOUND (2); both are ENOENT"
+    }
+  ]
+}

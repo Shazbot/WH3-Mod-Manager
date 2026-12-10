@@ -697,14 +697,20 @@ const getPackedFileImageData = (buffer: Buffer, fileName: string): { buffer: Buf
   }
   return { buffer, mimeType: getPackedFileMimeType(fileName) };
 };
+/** Test-only override of the AssetEditor pipe path and timeouts; S19-2 removes it (the pipe moves to Rust). */
+export const assetEditorIpcTestOverrides: {
+  pipePath?: string;
+  connectionTimeoutMs?: number;
+  responseTimeoutMs?: number;
+} = {};
 const sendAssetEditorOpenRequest = async (args: {
   packPathOnDisk: string;
   path: string;
   openInExistingKitbashTab: boolean;
 }) => {
-  const pipePath = "\\\\.\\pipe\\TheAssetEditor.Ipc";
-  const connectionTimeoutMs = 5000;
-  const responseTimeoutMs = 60000;
+  const pipePath = assetEditorIpcTestOverrides.pipePath ?? "\\\\.\\pipe\\TheAssetEditor.Ipc";
+  const connectionTimeoutMs = assetEditorIpcTestOverrides.connectionTimeoutMs ?? 5000;
+  const responseTimeoutMs = assetEditorIpcTestOverrides.responseTimeoutMs ?? 60000;
   return new Promise<{ ok?: boolean; error?: string; normalizedPath?: string }>((resolve, reject) => {
     const socket = net.connect(pipePath);
     socket.setEncoding("utf8");

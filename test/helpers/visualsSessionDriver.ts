@@ -68,6 +68,8 @@ export interface LoadOptions {
   dataFolder: string;
   /** Skips the schema load (the off-path test has no addon to read it with). */
   skipSchema?: boolean;
+  /** Receives what the handlers push to the main window (`webContents.send`); defaults to dropping it. */
+  webContentsSend?: (channel: string, ...args: unknown[]) => void;
 }
 
 /** A fresh module graph with the listeners registered, as at app start but with no feature data built. */
@@ -90,7 +92,7 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
     modSourceOrder: ["data", "workshop"],
   } as never;
   appData.allVanillaPackNames = new Set(options.allVanillaPackNames);
-  const webContents = { send: () => undefined, isDestroyed: () => false };
+  const webContents = { send: options.webContentsSend ?? (() => undefined), isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
