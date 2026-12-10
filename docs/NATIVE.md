@@ -1444,7 +1444,7 @@ With the addon enabled and `WHMM_ASSET_HOST_RUNNER` set to its default, main del
 
 With the addon enabled, Rust owns the Visuals sessions, pack and file lists, the new file-list cache, search, resolve, VMD reads and catalogs, dependency closure, extract, DDS hover PNGs, and the four Unit Viewer preview helpers. The 14 main-only commands are `visuals_session_open`, `visuals_session_diagnostics`, `visuals_reset`, `visuals_search`, `visuals_resolve`, `visuals_read_vmd`, `visuals_vmd_catalog`, `visuals_extract`, `visuals_dds_preview`, `unit_viewer_helper_session_open`, `unit_viewer_vmd_catalog`, `unit_viewer_bin_clips`, `unit_viewer_skeleton_anim`, and `unit_painter_faction_mask_bindings`. The `visuals_units` command moved earlier in S3a.
 
-Electron keeps URL parsing, protocol headers and response creation, the extract directory dialog, `unitAssetUrl`, mod sorting with `sortByNameAndLoadOrder`, and the session ID hash. `openInAssetEditor` remains in Electron and uses `visuals_resolve` before its existing named-pipe call. S17 kept the Unit Viewer image cache and asset protocol in TypeScript (option B) and gave the four preview helpers their own Rust asset-read session; S18 moved the protocol reads and cache to Rust (below). Renderer IPC shapes and URLs are unchanged; large JSON results are parsed by preload and PNG data crosses as a buffer.
+Electron keeps URL parsing, protocol headers and response creation, the extract directory dialog, `unitAssetUrl`, mod sorting with `sortByNameAndLoadOrder`, and the session ID hash. `openInAssetEditor` stayed in Electron in S17 and moved to Rust in S19 (below). S17 kept the Unit Viewer image cache and asset protocol in TypeScript (option B) and gave the four preview helpers their own Rust asset-read session; S18 moved the protocol reads and cache to Rust (below). Renderer IPC shapes and URLs are unchanged; large JSON results are parsed by preload and PNG data crosses as a buffer.
 
 **Rust path differences.** These are the recorded S17 user decisions:
 
@@ -1479,10 +1479,43 @@ Electron keeps `protocol.handle`, URL parsing and headers, `unitAssetUrl`, the p
 
 **Verification.** Real data (wh3, 14 profiling mods) against the archived TS oracle at `0ae0f26d`: cards 2,222, details 3,770 distinct units, icons 1,603, masks 209, prewarm 35, all compared with 0 unexpected, 0 missing and 0 extra; the allowed differences were D-PNG (162 masks) and D-RESOLVED-ORDER (25 prewarms). Two Rust runs had equal hashes. A DDS record no longer carries a raw-bytes hash (the harness spy on `readFromExistingPack` does not see the Rust reads), so its priority check is the equal decoded RGBA. The release-addon live run covered catalog, details, roster prewarm, 200 icon and 50 mask requests, eviction past 64 MiB, the third catalog expiring the first, and the reset rule. Results and timings are in [BENCHMARKS.md](../native/BENCHMARKS.md#s18-unit-viewer-asset-protocol-and-image-cache).
 
-## Pre-Tauri follow-ups after S18
+## S19: AssetEditor pipe and shell opens in Rust
+
+**Commands.** Two main-only commands, neither in `RENDERER_COMMANDS`:
+
+- `asset_editor_open {sessionId, packInternalPath, mode, preferredPackPath}` (`whmm-backend/src/asset_editor_ipc.rs`) returns `{success, resolved?, response?, error?}`. It keeps the order of the old handler: mode (`new`/`existing`), platform (Windows only), `visuals_resolve` called as a Rust function (with the VMD fallback and `preferredPackPath`), the `\\.\pipe\TheAssetEditor.Ipc` request, and on a missing pipe the `AssetEditor.exe` process check (`launch_io`) that picks one of the three "not running / not accepting / couldn't reach" messages. Pipe client: tokio `ClientOptions`, one newline-JSON request per connection, 5 s to connect (`ERROR_PIPE_BUSY` is retried until then), 60 s for the reply; the reply is read up to the first `\n` and trimmed; any JSON value passes through and `ok` uses JavaScript truthiness. Windows error 2 or 3 maps to ENOENT.
+- `shell_open {kind: "path"|"reveal"|"url", target}` (`whmm-backend/src/shell_open.rs`) returns `{ok, error?}`. Windows: `ShellExecuteExW("open")` for paths and URLs, `SHParseDisplayName` + `SHOpenFolderAndSelectItems` for reveal (the parent folder when that fails), on a blocking thread with COM initialised. Linux: detached `xdg-open`; reveal uses `gdbus call ... org.freedesktop.FileManager1.ShowItems` and falls back to `xdg-open` on the parent folder.
+
+Electron keeps nothing of either: `src/backend/assetEditor.ts` and `src/backend/shellOpen.ts` are the adapters (`openPathNative` resolves `""` or an error string and never rejects, `showItemInFolderNative` logs, `openExternalNative` rejects). All 12 shell sites (A-L, listed in IPC.md) use them, and `sendAssetEditorOpenRequest`, the `node:net` import and every `shell.openPath`/`showItemInFolder`/`openExternal` call are gone. Clipboard use stays Electron.
+
+**User decisions (2026-12-10).**
+
+1. The opener is native: `windows-sys 0.61` (already in the lock through tokio and winreg) became a direct Windows-only `whmm-backend` dependency, with the features `Win32_Foundation`, `Win32_System_Com`, `Win32_System_Registry`, `Win32_UI_Shell`, `Win32_UI_Shell_Common` and `Win32_UI_WindowsAndMessaging`. No other new crate and no new napi entry.
+2. URLs are tightened, paths are not: only `http`/`https` and `steam://openurl/` followed by an http(s) URL are opened; a path must be absolute.
+3. Scope is all 12 sites, including the window-open handler and the flow opens.
+4. (S19-P) Every `launch_*` command the renderer does not call became main-only.
+5. The renderer skips `response.error` in the Visuals "Send to AssetEditor" toast when it equals the main error (the old "x | x" duplicate). The IPC shape is unchanged.
+6. (S19-P2) `MAIN_ONLY_COMMANDS` was replaced by the allow-list `RENDERER_COMMANDS` in `src/backend/main.ts`. It is empty: the renderer calls no backend command, so every command is main-only by default and the preload bridge stays.
+
+**Rust path differences.**
+
+- D-NULL-REPLY: a `null` reply gives `{success:false, error:"AssetEditor IPC returned a null response"}` with no `resolved` or `response` (TS threw a TypeError that landed in the generic catch).
+- D-JSON-ERRTEXT: a parse failure reads `Failed to parse AssetEditor IPC response: <serde_json message>`; the prefix matches, the message text is not V8's.
+- Connect errors other than ENOENT read `Failed to connect to <pipe>: <Rust io error text>` (libuv's text differed). A write to an already closed pipe reads "closed before a response was received". A truthy non-string reply `error` becomes its compact JSON text.
+- Refusals: `Refused to open URL (only http, https and steam://openurl/ with an http(s) URL are allowed): <url>` and `Refused to open a path that is not absolute: <path>`. A refused URL reaches the callers as a rejection (D logs it as before; I now has a `.catch`) and a refused path as the `openPath` error string.
+- `file://` window opens are now refused. A ctrl- or middle-click on a `href="#"` anchor in a packaged build produces one, and it used to open the file URL.
+- Failure texts are Electron's: `Failed to open path`, `Failed to open: <url>`, `Failed to reveal path`.
+- A file with no association falls back to `SHOpenWithDialog`, as Electron does; a cancelled dialog counts as ok.
+- `ShellExecuteExW` runs with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`: failures come back as the error string instead of a system error dialog.
+- `openPath` and `reveal` are not awaited by A, B, E and I, as before.
+
+**Addon off.** There is no TypeScript path. `openPathNative` resolves the native-addon error message, `showItemInFolderNative` logs it, `openExternalNative` rejects with it, and `openInAssetEditor` rejects with it (no Visuals session can exist without the addon).
+
+**Verification.** Rust: 1,341 passed, 5 ignored (27 new: fake named-pipe server cases from `test/fixtures/assetEditorOpenCases.json`, URL validation, the Linux argv and fallback order). The new modules also ran on Linux (25 passed); the real `xdg-open` and `gdbus` calls were not run. The adapters and the Windows live run are described in the S19-3 results; the live run covered the pre-pipe paths of `asset_editor_open`, the refusals, a real `path` open of a folder, a missing-path `openPath` and a `reveal`. The real AssetEditor pipe, the browser and Steam opens were not exercised.
+
+## Pre-Tauri follow-ups after S19
 
 - Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
-- Move shell opens in a later slice. Preserve platform launch behavior for Windows and Linux.
 - Retire `sub.js` and the Node sidecar spawn with the addon-off path during the Tauri migration; the Steam call sites still use the child-process API that `forkSteamWorker` emulates. The live Steam smoke test (Windows and Linux) and the real game launch remain open.
-- Move `openInAssetEditor`'s named-pipe orchestration, Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
+- Move Workshop optimizer orchestration around the one-shot runs, compression and ESF paths. Keep the WVFC v4 path contract with WH3AssetHost.
 - Preserve headless CLI and MCP cache adapters until their own migration. The versioned cache formats remain compatible with existing files. The S9 results and accepted startup tradeoffs are recorded in [BENCHMARKS.md](../native/BENCHMARKS.md#s9-cache-ownership).
