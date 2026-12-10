@@ -48,6 +48,7 @@ mod shell_open;
 mod skills;
 mod steam_workshop;
 mod steam_worker;
+mod workshop_optimizer;
 mod workshop_staging;
 mod tech;
 mod unit_viewer;

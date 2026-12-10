@@ -88,6 +88,60 @@ pub fn sha256_hex(data: &[u8]) -> String {
     digest_hex(data, hardware_available())
 }
 
+/// Incremental SHA-256 for data that is read in chunks (a file hash that must not hold the file in memory).
+pub struct Sha256Hasher {
+    state: [u32; 8],
+    pending: Vec<u8>,
+    length: u64,
+    hardware: bool,
+}
+
+impl Sha256Hasher {
+    pub fn new() -> Self {
+        Self {
+            state: [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19],
+            pending: Vec::with_capacity(64),
+            length: 0,
+            hardware: hardware_available(),
+        }
+    }
+
+    pub fn update(&mut self, mut data: &[u8]) {
+        self.length += data.len() as u64;
+        if !self.pending.is_empty() {
+            let take = (64 - self.pending.len()).min(data.len());
+            self.pending.extend_from_slice(&data[..take]);
+            data = &data[take..];
+            if self.pending.len() < 64 {
+                return;
+            }
+            compress_blocks(&mut self.state, &self.pending, self.hardware);
+            self.pending.clear();
+        }
+        let whole = data.len() - data.len() % 64;
+        compress_blocks(&mut self.state, &data[..whole], self.hardware);
+        self.pending.extend_from_slice(&data[whole..]);
+    }
+
+    /// The lowercase hex digest of everything passed to `update`.
+    pub fn finalize_hex(mut self) -> String {
+        let mut tail = std::mem::take(&mut self.pending);
+        tail.push(0x80);
+        while tail.len() % 64 != 56 {
+            tail.push(0);
+        }
+        tail.extend_from_slice(&(self.length * 8).to_be_bytes());
+        compress_blocks(&mut self.state, &tail, self.hardware);
+        self.state.iter().map(|word| format!("{word:08x}")).collect()
+    }
+}
+
+impl Default for Sha256Hasher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// The x86-64 SHA extensions path (`sha256rnds2`, `sha256msg1`, `sha256msg2`), the layout of Intel's reference code.
 #[cfg(target_arch = "x86_64")]
 #[allow(unsafe_code)]
@@ -159,7 +213,7 @@ mod shani {
 
 #[cfg(test)]
 mod tests {
-    use super::{digest_hex, hardware_available, sha256_hex};
+    use super::{digest_hex, hardware_available, sha256_hex, Sha256Hasher};
 
     /// Both the portable code and (when this CPU has it) the SHA extensions path must give the same digest.
     fn paths(data: &[u8]) -> Vec<String> {
@@ -216,5 +270,20 @@ mod tests {
         }
         assert!(checked >= 200, "{checked}");
         eprintln!("sha256 paths checked: {} (hardware: {})", checked, hardware_available());
+    }
+
+    #[test]
+    fn incremental_hasher_matches_one_shot_for_every_split() {
+        let data: Vec<u8> = (0..300u32).map(|i| (i * 7 + 3) as u8).collect();
+        for length in [0usize, 1, 55, 56, 63, 64, 65, 127, 128, 300] {
+            let expected = sha256_hex(&data[..length]);
+            for chunk in [1usize, 7, 63, 64, 65, 200] {
+                let mut hasher = Sha256Hasher::new();
+                for piece in data[..length].chunks(chunk) {
+                    hasher.update(piece);
+                }
+                assert_eq!(hasher.finalize_hex(), expected, "length {length} chunk {chunk}");
+            }
+        }
     }
 }
