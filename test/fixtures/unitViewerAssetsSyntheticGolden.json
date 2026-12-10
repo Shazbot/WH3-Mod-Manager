@@ -1,0 +1,2044 @@
+{
+ "meta": {
+  "note": "S18-0: the Unit Viewer asset behaviour of the TypeScript at 0ae0f26d; see the header of test/unitViewer/unitViewerAssetsTsGolden.node.test.ts",
+  "session": "URLs and strings carry `S:<label>` for the session ids; `<root>` for the temp folder"
+ },
+ "ts": {
+  "protocol": {
+   "clean": {
+    "icon_all": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_upper_spelling": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_forward_slashes": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_leading_backslash": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_padded": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_double_backslashes": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_raw_upper_url": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_only_a1": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 29,
+     "sha256": "666b3ea9025d2ccd06bbed8c820aa1ea647d51880f26be839ac35cd0de886432",
+     "bodyText": "a1:ui\\golden\\icon_only_a1.png"
+    },
+    "icon_vanilla_only": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 34,
+     "sha256": "42a34b0137e989d6ec0e5f655955cd76190cb8d2e591de90413cd4aac085cfea",
+     "bodyText": "v1:ui\\golden\\icon_vanilla_only.png"
+    },
+    "across_mod_spellings": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "920ff791c25b031325bd8b7ed33ff23626e927e97b7ae2e3a559189a7118075d",
+     "bodyText": "a2:UI\\Golden\\Across.PNG"
+    },
+    "vanilla_case_variants": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "4c2b73178a5ad109304090646fe342bfa243f07842eb5cb23d7d976f72c50cf8",
+     "bodyText": "v2:UI\\Golden\\Vcase.PNG"
+    },
+    "duplicate_spellings_in_one_pack": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 20,
+     "sha256": "6327bd57c8e38a6fc6790d16a19badf8c00dbb40bb1a17b5c3a5ca5f9bcd7aa7",
+     "bodyText": "v2:ui\\golden\\dup.png"
+    },
+    "case_only_in_b": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "a1818662ae9d06d347babf9f7229d73ce2e0db686aec54ca982bfaca1f585e16",
+     "bodyText": "b:UI\\Golden\\Case_B.PNG"
+    },
+    "upper_in_vanilla": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 27,
+     "sha256": "adc2a75b5637cf88801a92d2f9efd258b57351418f5a1ad0f965471a66a939a8",
+     "bodyText": "v1:ui\\golden\\mime\\Upper.PNG"
+    },
+    "noext_resolves_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "3d19f27f6e45a63cb8fe27ff7f444bdc7191657dd3c77ae880fbcf794826019e",
+     "bodyText": "v1:ui\\golden\\cand_png.png"
+    },
+    "noext_resolves_webp": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 27,
+     "sha256": "3d2bd3eeb1449eecfc03eb143ba65aa7ec13914ed88121c38036699061aa6393",
+     "bodyText": "v1:ui\\golden\\cand_webp.webp"
+    },
+    "noext_resolves_jpg": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "decc353b4c6d137e5e76a96403fb8fc68232ddf68d1ce0403414fde3333edaab",
+     "bodyText": "v1:ui\\golden\\cand_jpg.jpg"
+    },
+    "noext_png_before_webp": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 26,
+     "sha256": "fe6795b5c44d14f18f8a2e2c289468da9d3945575520ae49e9928c792a2be7d6",
+     "bodyText": "v1:ui\\golden\\cand_both.png"
+    },
+    "asked_webp_stored_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "a1d95e8f65e74655c85f221bedde3c223768ee3f32b0a2b8ba11253fd1cd19d7",
+     "bodyText": "v1:ui\\golden\\ask_webp.png"
+    },
+    "asked_jpg_stored_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "3d19f27f6e45a63cb8fe27ff7f444bdc7191657dd3c77ae880fbcf794826019e",
+     "bodyText": "v1:ui\\golden\\cand_png.png"
+    },
+    "asked_jpeg_stored_jpg": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "7866f508da46c0772f67d240f99470282657461fea3284e78385fe9b41b807c0",
+     "bodyText": "v1:ui\\golden\\jpeg_ask.jpg"
+    },
+    "mod_webp_beats_vanilla_png": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "ffe7c9b828341df21a84b6f0f1b3d05606197e252e4ff0b50b6a8c5087ad4dbd",
+     "bodyText": "a1:ui\\golden\\prio.webp"
+    },
+    "mime_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "2fafdd5fba2a2198e3344981f3f91b200d1437b16b4187b677de897599dd05f2",
+     "bodyText": "v1:ui\\golden\\mime\\m.png"
+    },
+    "mime_jpg": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "64a8ef2baf61e03e5a92fa9ee3cfa2861c9ea568a432b75d398fc725d7cb2444",
+     "bodyText": "v1:ui\\golden\\mime\\m.jpg"
+    },
+    "mime_jpeg": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 24,
+     "sha256": "f0893c8bad599f6a81882b0b3a487e3a9cbefec4474fe6d0e6e6128ffdf1214c",
+     "bodyText": "v1:ui\\golden\\mime\\m.jpeg"
+    },
+    "mime_webp": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 24,
+     "sha256": "ecb72be8026ab0ccc039aa194b44c0c950c713310eba9ac1b9029ba0b7c919de",
+     "bodyText": "v1:ui\\golden\\mime\\m.webp"
+    },
+    "mime_gif": {
+     "status": 200,
+     "contentType": "image/gif",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "65c4c20dfda7e48ae901d59d0b39bdf498f0abec24e78aa4123843ad91c541cf",
+     "bodyText": "v1:ui\\golden\\mime\\m.gif"
+    },
+    "mime_bmp": {
+     "status": 200,
+     "contentType": "image/bmp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "0ce9c6d85a3b68e1ab94a1d0b65de7cc2f6209b4954adac2b49b3ada28da181b",
+     "bodyText": "v1:ui\\golden\\mime\\m.bmp"
+    },
+    "mime_svg": {
+     "status": 200,
+     "contentType": "image/svg+xml",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "8062570f5eefca29e50ddcb67066a5d684dac04d424e7db277715f4c37ce2762",
+     "bodyText": "v1:ui\\golden\\mime\\m.svg"
+    },
+    "mime_unknown_xyz": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "64d593a009956f1458375d1c5958b80b6cc9b002f05cab6dbdb39fdc9750d54b",
+     "bodyText": "v1:ui\\golden\\mime\\m.xyz"
+    },
+    "mime_tga": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "5fcb89d8338835da5095342671f2f62578a7d9e24c22039e2da2b8ca74bd707c",
+     "bodyText": "v1:ui\\golden\\mime\\m.tga"
+    },
+    "mime_no_extension": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "e5aab5623979908f074c69c205b2da580d264898ae51146e6349a0690714b752",
+     "bodyText": "v1:ui\\golden\\mime\\noext"
+    },
+    "mime_noext_request_resolves_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "2fafdd5fba2a2198e3344981f3f91b200d1437b16b4187b677de897599dd05f2",
+     "bodyText": "v1:ui\\golden\\mime\\m.png"
+    },
+    "zero_byte_png": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bodyText": ""
+    },
+    "zero_byte_dds": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid DDS file: missing or truncated header"
+    },
+    "missing": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "excluded_by_prefix_audio": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "literal_mask_path": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "dotdot": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "dds_bc1": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "2658a795c55b8684276bcb2784e7af04e9fcdf4fea8ce8b8599e7150221971c7",
+     "width": 64,
+     "height": 64,
+     "info": {
+      "pngSha256": "7a3b68504c49d9b938ff070d6bf66b227a68c3481c41fbc72ec96ba97239a41c",
+      "pngBytes": 6505
+     }
+    },
+    "dds_bc2_non_square": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "0765bc27233830baabbc9462a0b2ff076f40b3c23f12af9df80410702c3ce441",
+     "width": 128,
+     "height": 64,
+     "info": {
+      "pngSha256": "7a7510cbfcdc251e2583ca9935b9e4e819ac085036ed050e56ee2ba814577f55",
+      "pngBytes": 26516
+     }
+    },
+    "dds_bc3_non_square": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "28d2af6842e8727ad3264c8a60bd997ab9a34dc6a08713398de6079af1384a20",
+     "width": 96,
+     "height": 48,
+     "info": {
+      "pngSha256": "5ab436a952c6eaa2cc54abdae53d54288530ff9acdd3ba86fdec1f12b5ae90d5",
+      "pngBytes": 14521
+     }
+    },
+    "dds_bc7_non_power_of_two": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "c835bf6d1b90d4dc8314ad34325e694aa2ad9a0c4526dc2c640597895d0c94af",
+     "width": 100,
+     "height": 60,
+     "info": {
+      "pngSha256": "ee220ee6d68718360fd4c764e9e3d62224590add9dbb61b8a2ee7a2835a59ecf",
+      "pngBytes": 16327
+     }
+    },
+    "dds_dxt5_fourcc": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "15f1810a57323454d27f0caff82a0d35a79377cd32b4cc3167d05595f84ab1f0",
+     "width": 64,
+     "height": 32,
+     "info": {
+      "pngSha256": "520d6a1c30b15a6af71b27d26dea9ed215fb88d1f7b573bdaf1a022d483c2736",
+      "pngBytes": 6496
+     }
+    },
+    "dds_first_mod_wins": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "1fb1d4d9eabac1ae100ccb35cce3f0ce4163565aec80e535df65e040c5e50d02",
+     "width": 32,
+     "height": 32,
+     "info": {
+      "pngSha256": "c44f2fdfa367cc3c5615d289bd62ca0d3a1fbbfbf67bfcc4496ed2b277ba66df",
+      "pngBytes": 1691
+     }
+    },
+    "dds_bc4_unsupported": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: PNG decoding is not supported for BC4_UNORM"
+    },
+    "dds_truncated": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Truncated DDS data for mip 0, surface 0"
+    },
+    "unknown_session": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "no_segments": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "no_asset_segment": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "empty_session_segment": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "blank_path": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "extra_segment_ignored": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "malformed_escape": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: URIError: URI malformed"
+    },
+    "malformed_escape_in_session": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: URIError: URI malformed"
+    }
+   },
+   "damaged": {
+    "icon_all": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_upper_spelling": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_forward_slashes": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_leading_backslash": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_padded": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_double_backslashes": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_all_raw_upper_url": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "icon_only_a1": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 29,
+     "sha256": "666b3ea9025d2ccd06bbed8c820aa1ea647d51880f26be839ac35cd0de886432",
+     "bodyText": "a1:ui\\golden\\icon_only_a1.png"
+    },
+    "icon_vanilla_only": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "across_mod_spellings": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "920ff791c25b031325bd8b7ed33ff23626e927e97b7ae2e3a559189a7118075d",
+     "bodyText": "a2:UI\\Golden\\Across.PNG"
+    },
+    "vanilla_case_variants": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "duplicate_spellings_in_one_pack": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "case_only_in_b": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "a1818662ae9d06d347babf9f7229d73ce2e0db686aec54ca982bfaca1f585e16",
+     "bodyText": "b:UI\\Golden\\Case_B.PNG"
+    },
+    "upper_in_vanilla": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "noext_resolves_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "noext_resolves_webp": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "noext_resolves_jpg": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "noext_png_before_webp": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "asked_webp_stored_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "asked_jpg_stored_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "asked_jpeg_stored_jpg": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mod_webp_beats_vanilla_png": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "ffe7c9b828341df21a84b6f0f1b3d05606197e252e4ff0b50b6a8c5087ad4dbd",
+     "bodyText": "a1:ui\\golden\\prio.webp"
+    },
+    "mime_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_jpg": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_jpeg": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_webp": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_gif": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_bmp": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_svg": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_unknown_xyz": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_tga": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_no_extension": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "mime_noext_request_resolves_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "zero_byte_png": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "zero_byte_dds": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "missing": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "excluded_by_prefix_audio": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "literal_mask_path": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dotdot": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_bc1": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_bc2_non_square": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_bc3_non_square": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_bc7_non_power_of_two": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_dxt5_fourcc": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_first_mod_wins": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "1fb1d4d9eabac1ae100ccb35cce3f0ce4163565aec80e535df65e040c5e50d02",
+     "width": 32,
+     "height": 32,
+     "info": {
+      "pngSha256": "c44f2fdfa367cc3c5615d289bd62ca0d3a1fbbfbf67bfcc4496ed2b277ba66df",
+      "pngBytes": 1691
+     }
+    },
+    "dds_bc4_unsupported": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "dds_truncated": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "unknown_session": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "no_segments": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "no_asset_segment": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "empty_session_segment": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "blank_path": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "extra_segment_ignored": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+     "bodyText": "a2:ui\\golden\\icon_all.png"
+    },
+    "malformed_escape": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: URIError: URI malformed"
+    },
+    "malformed_escape_in_session": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: URIError: URI malformed"
+    }
+   },
+   "warmClean": {
+    "sameAnswers": true,
+    "reads": {}
+   },
+   "coldReads": {
+    "clean": {
+     "!!a.pack|UI\\Golden\\Across.PNG": 1,
+     "!!a.pack|ui\\golden\\dds\\mod_over.dds": 1,
+     "!!a.pack|ui\\golden\\icon_all.png": 1,
+     "!a.pack|ui\\golden\\icon_only_a1.png": 1,
+     "!a.pack|ui\\golden\\prio.webp": 1,
+     "b.pack|UI\\Golden\\Case_B.PNG": 1,
+     "icons1.pack|ui\\golden\\ask_webp.png": 1,
+     "icons1.pack|ui\\golden\\cand_both.png": 1,
+     "icons1.pack|ui\\golden\\cand_jpg.jpg": 1,
+     "icons1.pack|ui\\golden\\cand_png.png": 2,
+     "icons1.pack|ui\\golden\\cand_webp.webp": 1,
+     "icons1.pack|ui\\golden\\dds\\bc1.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\bc1_truncated.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\bc2.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\bc3.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\bc4_unsupported.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\bc7.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\dxt5.dds": 1,
+     "icons1.pack|ui\\golden\\dds\\zero.dds": 1,
+     "icons1.pack|ui\\golden\\icon_vanilla_only.png": 1,
+     "icons1.pack|ui\\golden\\jpeg_ask.jpg": 1,
+     "icons1.pack|ui\\golden\\mime\\Upper.PNG": 1,
+     "icons1.pack|ui\\golden\\mime\\m.bmp": 1,
+     "icons1.pack|ui\\golden\\mime\\m.gif": 1,
+     "icons1.pack|ui\\golden\\mime\\m.jpeg": 1,
+     "icons1.pack|ui\\golden\\mime\\m.jpg": 1,
+     "icons1.pack|ui\\golden\\mime\\m.png": 2,
+     "icons1.pack|ui\\golden\\mime\\m.svg": 1,
+     "icons1.pack|ui\\golden\\mime\\m.tga": 1,
+     "icons1.pack|ui\\golden\\mime\\m.webp": 1,
+     "icons1.pack|ui\\golden\\mime\\m.xyz": 1,
+     "icons1.pack|ui\\golden\\mime\\noext": 1,
+     "icons1.pack|ui\\golden\\zero.png": 1,
+     "icons2.pack|UI\\Golden\\Vcase.PNG": 1,
+     "icons2.pack|ui\\golden\\dup.png": 1
+    },
+    "damaged": {
+     "!!a.pack|UI\\Golden\\Across.PNG": 1,
+     "!!a.pack|ui\\golden\\dds\\mod_over.dds": 1,
+     "!!a.pack|ui\\golden\\icon_all.png": 1,
+     "!a.pack|ui\\golden\\icon_only_a1.png": 1,
+     "!a.pack|ui\\golden\\prio.webp": 1,
+     "b.pack|UI\\Golden\\Case_B.PNG": 1
+    }
+   }
+  },
+  "details": {
+   "clean": {
+    "u_inf": {
+     "success": true,
+     "unitKey": "u_inf",
+     "icons": {
+      "ui\\battle ui\\ability_icons\\icon_a.png": {
+       "url": "whmm://unit-asset/S:clean/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 40,
+        "sha256": "e4c137807762798684a015c00a8eecf76a7591ca6e72866c18a2005248086782",
+        "bodyText": "a2:ui\\battle ui\\ability_icons\\icon_a.png"
+       }
+      },
+      "ui\\battle ui\\ability_icons\\fire.png": {
+       "url": "whmm://unit-asset/S:clean/ui%5Cbattle%20ui%5Cability_icons%5Cfire.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 37,
+        "sha256": "507e589f6c11db82537d47ce88d4bf261dc8bf4b34fbb531144a0cebcc43c20d",
+        "bodyText": "b:ui\\battle ui\\ability_icons\\fire.png"
+       }
+      },
+      "ui\\battle ui\\ability_icons\\icon_b.png": {
+       "url": "whmm://unit-asset/S:clean/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 10,
+        "sha256": "567ee31d8b9add51cf3acc0bc2048c310aec634b12392f8509f963d3fc4f6161",
+        "bodyText": "png:icon b"
+       }
+      }
+     }
+    },
+    "u_lord": {
+     "success": true,
+     "unitKey": "u_lord",
+     "icons": {}
+    },
+    "u_dummy": {
+     "success": true,
+     "unitKey": "u_dummy",
+     "icons": {}
+    },
+    "no_such_unit": {
+     "success": false,
+     "error": "Unit no_such_unit was not found"
+    },
+    "unknown_session": {
+     "success": false,
+     "error": "Unit Viewer session expired"
+    }
+   },
+   "damaged": {
+    "u_inf": {
+     "success": false,
+     "error": "Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "u_lord": {
+     "success": true,
+     "unitKey": "u_lord",
+     "icons": {}
+    },
+    "u_dummy": {
+     "success": true,
+     "unitKey": "u_dummy",
+     "icons": {}
+    },
+    "no_such_unit": {
+     "success": false,
+     "error": "Unit no_such_unit was not found"
+    }
+   }
+  },
+  "prewarm": {
+   "clean": {
+    "full": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_all.png",
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\zero.png"
+     ],
+     "resolvedSorted": [
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\zero.png"
+     ],
+     "reads": {
+      "!!a.pack|ui\\golden\\icon_all.png": 1,
+      "!a.pack|ui\\golden\\icon_only_a1.png": 1,
+      "icons1.pack|ui\\golden\\cand_png.png": 1,
+      "icons1.pack|ui\\golden\\dds\\bc1.dds": 1,
+      "icons1.pack|ui\\golden\\dds\\bc4_unsupported.dds": 1,
+      "icons1.pack|ui\\golden\\zero.png": 1,
+      "icons2.pack|UI\\Golden\\Vcase.PNG": 1
+     }
+    },
+    "protocolAfterPrewarm": {
+     "responses": [
+      {
+       "status": 200,
+       "contentType": "image/png",
+       "cacheControl": "public, max-age=31536000, immutable",
+       "bytes": 25,
+       "sha256": "45bf0314704f9dafb31a94f1e24f4d278f96c837c4deaffe006388a813526a93",
+       "bodyText": "a2:ui\\golden\\icon_all.png"
+      },
+      {
+       "status": 200,
+       "contentType": "image/png",
+       "cacheControl": "public, max-age=31536000, immutable",
+       "bytes": 25,
+       "sha256": "3d19f27f6e45a63cb8fe27ff7f444bdc7191657dd3c77ae880fbcf794826019e",
+       "bodyText": "v1:ui\\golden\\cand_png.png"
+      },
+      {
+       "status": 200,
+       "contentType": "image/png",
+       "cacheControl": "public, max-age=31536000, immutable",
+       "rgbaSha256": "2658a795c55b8684276bcb2784e7af04e9fcdf4fea8ce8b8599e7150221971c7",
+       "width": 64,
+       "height": 64,
+       "info": {
+        "pngSha256": "7a3b68504c49d9b938ff070d6bf66b227a68c3481c41fbc72ec96ba97239a41c",
+        "pngBytes": 6505
+       }
+      }
+     ],
+     "reads": {}
+    },
+    "again": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_all.png",
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\zero.png"
+     ],
+     "resolvedSorted": [
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\zero.png"
+     ]
+    },
+    "duplicate_spellings": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\across.png",
+      "UI\\Golden\\Across.PNG",
+      "ui/golden/across.png"
+     ],
+     "resolvedSorted": [
+      "UI\\Golden\\Across.PNG",
+      "ui/golden/across.png",
+      "ui\\golden\\across.png"
+     ]
+    },
+    "empty_list": {
+     "success": true,
+     "resolved": [],
+     "resolvedSorted": []
+    },
+    "undefined_list": {
+     "success": true,
+     "resolved": [],
+     "resolvedSorted": []
+    },
+    "unknown_session": {
+     "success": false,
+     "error": "Unit Viewer session expired"
+    },
+    "answered_by_mods": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png"
+     ],
+     "resolvedSorted": [
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png"
+     ]
+    },
+    "vanilla_only": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_vanilla_only.png"
+     ],
+     "resolvedSorted": [
+      "ui\\golden\\icon_vanilla_only.png"
+     ]
+    },
+    "missing_only": {
+     "success": true,
+     "resolved": [],
+     "resolvedSorted": []
+    }
+   },
+   "damaged": {
+    "full": {
+     "success": false,
+     "error": "Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "answered_by_mods": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png"
+     ],
+     "resolvedSorted": [
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png"
+     ]
+    },
+    "vanilla_only": {
+     "success": false,
+     "error": "Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    },
+    "missing_only": {
+     "success": false,
+     "error": "Invalid pack <root>\\world\\mods-assets\\z_damaged.pack: index ends at 1218, beyond file size 428"
+    }
+   }
+  },
+  "concurrency": {
+   "burst_same_file": {
+    "statuses": [
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200,
+     200
+    ],
+    "reads": {
+     "icons1.pack|ui\\golden\\mime\\m.gif": 1
+    }
+   },
+   "prewarm_then_request_same_tick": {
+    "resolved": [
+     "ui\\golden\\mime\\m.bmp",
+     "ui\\golden\\mime\\m.svg"
+    ],
+    "status": 200,
+    "reads": {
+     "icons1.pack|ui\\golden\\mime\\m.bmp": 1,
+     "icons1.pack|ui\\golden\\mime\\m.svg": 1
+    }
+   },
+   "request_then_prewarm_same_tick": {
+    "resolved": [
+     "ui\\golden\\mime\\m.tga",
+     "ui\\golden\\mime\\m.xyz"
+    ],
+    "status": 200,
+    "reads": {
+     "icons1.pack|ui\\golden\\mime\\m.tga": 2,
+     "icons1.pack|ui\\golden\\mime\\m.xyz": 1
+    }
+   },
+   "overlapping_prewarms": {
+    "first": [
+     "ui\\golden\\mime\\m.jpg",
+     "ui\\golden\\mime\\m.png"
+    ],
+    "second": [
+     "ui\\golden\\mime\\m.jpg",
+     "ui\\golden\\mime\\m.webp"
+    ],
+    "reads": {
+     "icons1.pack|ui\\golden\\mime\\m.jpg": 2,
+     "icons1.pack|ui\\golden\\mime\\m.png": 1,
+     "icons1.pack|ui\\golden\\mime\\m.webp": 1
+    }
+   }
+  },
+  "sessionCap": {
+   "twoSessions": [
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    },
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    }
+   ],
+   "afterThird": [
+    {
+     "details": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "prewarm": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "protocol": 404
+    },
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    },
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    }
+   ],
+   "afterFourth": [
+    {
+     "details": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "prewarm": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "protocol": 404
+    },
+    {
+     "details": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "prewarm": {
+      "success": false,
+      "error": "Unit Viewer session expired"
+     },
+     "protocol": 404
+    },
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    },
+    {
+     "details": {
+      "success": true
+     },
+     "prewarm": {
+      "success": true,
+      "resolved": [
+       "ui\\golden\\icon_all.png"
+      ]
+     },
+     "protocol": 200
+    }
+   ]
+  },
+  "eviction": {
+   "steps": [
+    {
+     "label": "big1 cold",
+     "path": "ui\\golden\\big\\big1.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "fc19374aafc9ad9eb0d76af9a1b432f0e572815489813d9a28cf6b8def9e3675",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big1.png": 1
+     }
+    },
+    {
+     "label": "big2 cold",
+     "path": "ui\\golden\\big\\big2.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "d364574629cf79b0a72c3bf493f021404f8c4ebd578f2d9cd74093158cb15a44",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big2.png": 1
+     }
+    },
+    {
+     "label": "big3 cold",
+     "path": "ui\\golden\\big\\big3.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "8841f5680ac0e71add9dc16a76ceeece577c6edbd8235402547047a534a5073a",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big3.png": 1
+     }
+    },
+    {
+     "label": "big1 warm",
+     "path": "ui\\golden\\big\\big1.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "fc19374aafc9ad9eb0d76af9a1b432f0e572815489813d9a28cf6b8def9e3675",
+     "reads": {}
+    },
+    {
+     "label": "big4 cold: evicts the oldest by use",
+     "path": "ui\\golden\\big\\big4.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "d0c806d9b0f1d49b9e5e5dbb5d6ce9fc43e5c84d00258952cb1bb0109fd504df",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big4.png": 1
+     }
+    },
+    {
+     "label": "big2 after eviction",
+     "path": "ui\\golden\\big\\big2.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "d364574629cf79b0a72c3bf493f021404f8c4ebd578f2d9cd74093158cb15a44",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big2.png": 1
+     }
+    },
+    {
+     "label": "big3 after eviction",
+     "path": "ui\\golden\\big\\big3.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "8841f5680ac0e71add9dc16a76ceeece577c6edbd8235402547047a534a5073a",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big3.png": 1
+     }
+    },
+    {
+     "label": "big4 warm",
+     "path": "ui\\golden\\big\\big4.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "d0c806d9b0f1d49b9e5e5dbb5d6ce9fc43e5c84d00258952cb1bb0109fd504df",
+     "reads": {}
+    },
+    {
+     "label": "big1 after eviction",
+     "path": "ui\\golden\\big\\big1.png",
+     "status": 200,
+     "bytes": 20971520,
+     "sha256": "fc19374aafc9ad9eb0d76af9a1b432f0e572815489813d9a28cf6b8def9e3675",
+     "reads": {
+      "big.pack|ui\\golden\\big\\big1.png": 1
+     }
+    }
+   ],
+   "huge": [
+    {
+     "label": "huge cold",
+     "path": "ui\\golden\\big\\huge.png",
+     "status": 200,
+     "bytes": 69206016,
+     "sha256": "0bb485f280d5b07a34240b31b25123ab36c62e6cae56ac7005fe6b89ae1cb9e5",
+     "reads": {
+      "big.pack|ui\\golden\\big\\huge.png": 1
+     }
+    },
+    {
+     "label": "huge again",
+     "path": "ui\\golden\\big\\huge.png",
+     "status": 200,
+     "bytes": 69206016,
+     "sha256": "0bb485f280d5b07a34240b31b25123ab36c62e6cae56ac7005fe6b89ae1cb9e5",
+     "reads": {}
+    },
+    {
+     "label": "small cold",
+     "path": "ui\\golden\\big\\small.png",
+     "status": 200,
+     "bytes": 5,
+     "sha256": "81db8ebbbbc69c6c6ad4a6aa92b76e0c08af547da236b9e2c9dbe1d8285a8130",
+     "reads": {
+      "big.pack|ui\\golden\\big\\small.png": 1
+     }
+    },
+    {
+     "label": "huge after small",
+     "path": "ui\\golden\\big\\huge.png",
+     "status": 200,
+     "bytes": 69206016,
+     "sha256": "0bb485f280d5b07a34240b31b25123ab36c62e6cae56ac7005fe6b89ae1cb9e5",
+     "reads": {
+      "big.pack|ui\\golden\\big\\huge.png": 1
+     }
+    }
+   ],
+   "prewarm": {
+    "answer": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\big\\big2.png",
+      "ui\\golden\\big\\big3.png",
+      "ui\\golden\\big\\big4.png"
+     ]
+    },
+    "reads": {
+     "big.pack|ui\\golden\\big\\big2.png": 1,
+     "big.pack|ui\\golden\\big\\big3.png": 1,
+     "big.pack|ui\\golden\\big\\big4.png": 1
+    }
+   },
+   "afterPrewarm": {
+    "label": "big4 after prewarm",
+    "path": "ui\\golden\\big\\big4.png",
+    "status": 200,
+    "bytes": 20971520,
+    "sha256": "d0c806d9b0f1d49b9e5e5dbb5d6ce9fc43e5c84d00258952cb1bb0109fd504df",
+    "reads": {}
+   }
+  }
+ },
+ "expectedRust": {
+  "overrides": {
+   "protocol/damaged/icon_vanilla_only": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 34,
+     "sha256": "42a34b0137e989d6ec0e5f655955cd76190cb8d2e591de90413cd4aac085cfea",
+     "bodyText": "v1:ui\\golden\\icon_vanilla_only.png"
+    }
+   },
+   "protocol/damaged/vanilla_case_variants": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 22,
+     "sha256": "4c2b73178a5ad109304090646fe342bfa243f07842eb5cb23d7d976f72c50cf8",
+     "bodyText": "v2:UI\\Golden\\Vcase.PNG"
+    }
+   },
+   "protocol/damaged/duplicate_spellings_in_one_pack": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 20,
+     "sha256": "6327bd57c8e38a6fc6790d16a19badf8c00dbb40bb1a17b5c3a5ca5f9bcd7aa7",
+     "bodyText": "v2:ui\\golden\\dup.png"
+    }
+   },
+   "protocol/damaged/upper_in_vanilla": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 27,
+     "sha256": "adc2a75b5637cf88801a92d2f9efd258b57351418f5a1ad0f965471a66a939a8",
+     "bodyText": "v1:ui\\golden\\mime\\Upper.PNG"
+    }
+   },
+   "protocol/damaged/noext_resolves_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "3d19f27f6e45a63cb8fe27ff7f444bdc7191657dd3c77ae880fbcf794826019e",
+     "bodyText": "v1:ui\\golden\\cand_png.png"
+    }
+   },
+   "protocol/damaged/noext_resolves_webp": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 27,
+     "sha256": "3d2bd3eeb1449eecfc03eb143ba65aa7ec13914ed88121c38036699061aa6393",
+     "bodyText": "v1:ui\\golden\\cand_webp.webp"
+    }
+   },
+   "protocol/damaged/noext_resolves_jpg": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "decc353b4c6d137e5e76a96403fb8fc68232ddf68d1ce0403414fde3333edaab",
+     "bodyText": "v1:ui\\golden\\cand_jpg.jpg"
+    }
+   },
+   "protocol/damaged/noext_png_before_webp": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 26,
+     "sha256": "fe6795b5c44d14f18f8a2e2c289468da9d3945575520ae49e9928c792a2be7d6",
+     "bodyText": "v1:ui\\golden\\cand_both.png"
+    }
+   },
+   "protocol/damaged/asked_webp_stored_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "a1d95e8f65e74655c85f221bedde3c223768ee3f32b0a2b8ba11253fd1cd19d7",
+     "bodyText": "v1:ui\\golden\\ask_webp.png"
+    }
+   },
+   "protocol/damaged/asked_jpg_stored_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "3d19f27f6e45a63cb8fe27ff7f444bdc7191657dd3c77ae880fbcf794826019e",
+     "bodyText": "v1:ui\\golden\\cand_png.png"
+    }
+   },
+   "protocol/damaged/asked_jpeg_stored_jpg": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 25,
+     "sha256": "7866f508da46c0772f67d240f99470282657461fea3284e78385fe9b41b807c0",
+     "bodyText": "v1:ui\\golden\\jpeg_ask.jpg"
+    }
+   },
+   "protocol/damaged/mime_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "2fafdd5fba2a2198e3344981f3f91b200d1437b16b4187b677de897599dd05f2",
+     "bodyText": "v1:ui\\golden\\mime\\m.png"
+    }
+   },
+   "protocol/damaged/mime_jpg": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "64a8ef2baf61e03e5a92fa9ee3cfa2861c9ea568a432b75d398fc725d7cb2444",
+     "bodyText": "v1:ui\\golden\\mime\\m.jpg"
+    }
+   },
+   "protocol/damaged/mime_jpeg": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/jpeg",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 24,
+     "sha256": "f0893c8bad599f6a81882b0b3a487e3a9cbefec4474fe6d0e6e6128ffdf1214c",
+     "bodyText": "v1:ui\\golden\\mime\\m.jpeg"
+    }
+   },
+   "protocol/damaged/mime_webp": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/webp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 24,
+     "sha256": "ecb72be8026ab0ccc039aa194b44c0c950c713310eba9ac1b9029ba0b7c919de",
+     "bodyText": "v1:ui\\golden\\mime\\m.webp"
+    }
+   },
+   "protocol/damaged/mime_gif": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/gif",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "65c4c20dfda7e48ae901d59d0b39bdf498f0abec24e78aa4123843ad91c541cf",
+     "bodyText": "v1:ui\\golden\\mime\\m.gif"
+    }
+   },
+   "protocol/damaged/mime_bmp": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/bmp",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "0ce9c6d85a3b68e1ab94a1d0b65de7cc2f6209b4954adac2b49b3ada28da181b",
+     "bodyText": "v1:ui\\golden\\mime\\m.bmp"
+    }
+   },
+   "protocol/damaged/mime_svg": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/svg+xml",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "8062570f5eefca29e50ddcb67066a5d684dac04d424e7db277715f4c37ce2762",
+     "bodyText": "v1:ui\\golden\\mime\\m.svg"
+    }
+   },
+   "protocol/damaged/mime_unknown_xyz": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "64d593a009956f1458375d1c5958b80b6cc9b002f05cab6dbdb39fdc9750d54b",
+     "bodyText": "v1:ui\\golden\\mime\\m.xyz"
+    }
+   },
+   "protocol/damaged/mime_tga": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "5fcb89d8338835da5095342671f2f62578a7d9e24c22039e2da2b8ca74bd707c",
+     "bodyText": "v1:ui\\golden\\mime\\m.tga"
+    }
+   },
+   "protocol/damaged/mime_no_extension": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "e5aab5623979908f074c69c205b2da580d264898ae51146e6349a0690714b752",
+     "bodyText": "v1:ui\\golden\\mime\\noext"
+    }
+   },
+   "protocol/damaged/mime_noext_request_resolves_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 23,
+     "sha256": "2fafdd5fba2a2198e3344981f3f91b200d1437b16b4187b677de897599dd05f2",
+     "bodyText": "v1:ui\\golden\\mime\\m.png"
+    }
+   },
+   "protocol/damaged/zero_byte_png": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bodyText": ""
+    }
+   },
+   "protocol/damaged/zero_byte_dds": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Invalid DDS file: missing or truncated header"
+    }
+   },
+   "protocol/damaged/missing": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   },
+   "protocol/damaged/excluded_by_prefix_audio": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   },
+   "protocol/damaged/literal_mask_path": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   },
+   "protocol/damaged/dotdot": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   },
+   "protocol/damaged/dds_bc1": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "2658a795c55b8684276bcb2784e7af04e9fcdf4fea8ce8b8599e7150221971c7",
+     "width": 64,
+     "height": 64,
+     "info": {
+      "pngSha256": "7a3b68504c49d9b938ff070d6bf66b227a68c3481c41fbc72ec96ba97239a41c",
+      "pngBytes": 6505
+     }
+    }
+   },
+   "protocol/damaged/dds_bc2_non_square": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "0765bc27233830baabbc9462a0b2ff076f40b3c23f12af9df80410702c3ce441",
+     "width": 128,
+     "height": 64,
+     "info": {
+      "pngSha256": "7a7510cbfcdc251e2583ca9935b9e4e819ac085036ed050e56ee2ba814577f55",
+      "pngBytes": 26516
+     }
+    }
+   },
+   "protocol/damaged/dds_bc3_non_square": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "28d2af6842e8727ad3264c8a60bd997ab9a34dc6a08713398de6079af1384a20",
+     "width": 96,
+     "height": 48,
+     "info": {
+      "pngSha256": "5ab436a952c6eaa2cc54abdae53d54288530ff9acdd3ba86fdec1f12b5ae90d5",
+      "pngBytes": 14521
+     }
+    }
+   },
+   "protocol/damaged/dds_bc7_non_power_of_two": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "c835bf6d1b90d4dc8314ad34325e694aa2ad9a0c4526dc2c640597895d0c94af",
+     "width": 100,
+     "height": 60,
+     "info": {
+      "pngSha256": "ee220ee6d68718360fd4c764e9e3d62224590add9dbb61b8a2ee7a2835a59ecf",
+      "pngBytes": 16327
+     }
+    }
+   },
+   "protocol/damaged/dds_dxt5_fourcc": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 200,
+     "contentType": "image/png",
+     "cacheControl": "public, max-age=31536000, immutable",
+     "rgbaSha256": "15f1810a57323454d27f0caff82a0d35a79377cd32b4cc3167d05595f84ab1f0",
+     "width": 64,
+     "height": 32,
+     "info": {
+      "pngSha256": "520d6a1c30b15a6af71b27d26dea9ed215fb88d1f7b573bdaf1a022d483c2736",
+      "pngBytes": 6496
+     }
+    }
+   },
+   "protocol/damaged/dds_bc4_unsupported": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: PNG decoding is not supported for BC4_UNORM"
+    }
+   },
+   "protocol/damaged/dds_truncated": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 500,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "logged": "Failed to serve asset: Error: Truncated DDS data for mip 0, surface 0"
+    }
+   },
+   "protocol/damaged/blank_path": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "status": 404,
+     "contentType": null,
+     "cacheControl": null,
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   },
+   "details/damaged/u_inf": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "success": true,
+     "unitKey": "u_inf",
+     "icons": {
+      "ui\\battle ui\\ability_icons\\icon_a.png": {
+       "url": "whmm://unit-asset/S:damaged/ui%5Cbattle%20ui%5Cability_icons%5Cicon_a.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 40,
+        "sha256": "e4c137807762798684a015c00a8eecf76a7591ca6e72866c18a2005248086782",
+        "bodyText": "a2:ui\\battle ui\\ability_icons\\icon_a.png"
+       }
+      },
+      "ui\\battle ui\\ability_icons\\fire.png": {
+       "url": "whmm://unit-asset/S:damaged/ui%5Cbattle%20ui%5Cability_icons%5Cfire.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 37,
+        "sha256": "507e589f6c11db82537d47ce88d4bf261dc8bf4b34fbb531144a0cebcc43c20d",
+        "bodyText": "b:ui\\battle ui\\ability_icons\\fire.png"
+       }
+      },
+      "ui\\battle ui\\ability_icons\\icon_b.png": {
+       "url": "whmm://unit-asset/S:damaged/ui%5Cbattle%20ui%5Cability_icons%5Cicon_b.png",
+       "response": {
+        "status": 200,
+        "contentType": "image/png",
+        "cacheControl": "public, max-age=31536000, immutable",
+        "bytes": 10,
+        "sha256": "567ee31d8b9add51cf3acc0bc2048c310aec634b12392f8509f963d3fc4f6161",
+        "bodyText": "png:icon b"
+       }
+      }
+     }
+    }
+   },
+   "prewarm/damaged/full": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_all.png",
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\zero.png"
+     ],
+     "resolvedSorted": [
+      "UI/Golden/ICON_ALL.PNG",
+      "ui\\golden\\cand_png",
+      "ui\\golden\\dds\\bc1.dds",
+      "ui\\golden\\dds\\bc4_unsupported.dds",
+      "ui\\golden\\icon_all.png",
+      "ui\\golden\\icon_only_a1.png",
+      "ui\\golden\\vcase.png",
+      "ui\\golden\\zero.png"
+     ]
+    }
+   },
+   "prewarm/damaged/vanilla_only": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "success": true,
+     "resolved": [
+      "ui\\golden\\icon_vanilla_only.png"
+     ],
+     "resolvedSorted": [
+      "ui\\golden\\icon_vanilla_only.png"
+     ]
+    }
+   },
+   "prewarm/damaged/missing_only": {
+    "decision": "D-UNREADABLE",
+    "value": {
+     "success": true,
+     "resolved": [],
+     "resolvedSorted": []
+    }
+   }
+  },
+  "rules": {
+   "D-PRIORITY": "Already today's behaviour: the first sorted mod (`!!a`, then `!a`, then `b`) wins, then vanilla packs last-of-manifest first. No override; proven by `checks` in the test (icon_all, across, details icons).",
+   "D-RESOLVED-ORDER": "prewarm `resolved` is compared as a set: `resolvedSorted` is the expected value.",
+   "logged": "`logged` is the TS console.error text of a 500 (information for the Rust adapter's own log); the Rust tests compare status, headers and body.",
+   "D-PNG": "a PNG answered for a DDS is compared by `rgbaSha256`, `width` and `height`; `info` (PNG hash and size) is not compared."
+  },
+  "rustOnly": {
+   "D-PREWARM-COALESCE": "A prewarm and a concurrent protocol request for the same file read it once, and its bytes are counted once. In `ts.concurrency` the reads of `prewarm_then_request_same_tick`, `request_then_prewarm_same_tick` and `overlapping_prewarms` are today's counts; Rust expects every file read once (count 1 per `<pack>|<file>`).",
+   "D-RESET-RULE": "A same-game, same-data-folder `setCurrentGame` keeps every session (Unit Viewer and Visuals). A change of data folder or game expires them: old unit-asset URLs answer 404 and details and prewarm answer `Unit Viewer session expired`.",
+   "SESSION-EVICTION": "The oldest created session is evicted when a third catalog opens (`ts.sessionCap` shows the TS answers: the first session answers `Unit Viewer session expired`, its URLs 404). Both session maps must hold the same ids."
+  }
+ }
+}
