@@ -1,0 +1,1676 @@
+{
+ "description": "Cache operation scripts. $ROOT = cache root, $SRC = a second temp folder for sources. Every step sets the clock (`at`, sticky), runs the op and then files written during the step get the clock as mtime; `setMtime` steps apply the table. `results` has one entry per step, `files` is the final tree of $ROOT.",
+ "clockStart": 1700000000000,
+ "scenarios": [
+  {
+   "name": "commit writes pack, meta in field order, report copy, read-only pack; lookup renews lastUsed",
+   "steps": [
+    {
+     "op": "writeFile",
+     "area": "src",
+     "path": "host.report.txt",
+     "text": "host report text"
+    },
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "Unit_One.pack",
+     "sourcePath": "$SRC/Unit_One.pack",
+     "profile": "wh3-visual-v1",
+     "bytes": 4096,
+     "hostVersion": "0.6.0+abc",
+     "outputVersion": 3,
+     "relevantConsumers": [
+      "$SRC/consumer_a.pack",
+      "$SRC/consumer_b.pack"
+     ],
+     "summary": {
+      "sourceBytes": 1000,
+      "outputBytes": 400,
+      "textureBytesSaved": 100,
+      "drawCallsEliminated": 12.4,
+      "mergedModelsGenerated": 3
+     },
+     "report": "$SRC/host.report.txt"
+    },
+    {
+     "at": 1700000005000,
+     "op": "lookup",
+     "key": "00000000000000000000000000000001"
+    },
+    {
+     "op": "listReportNames"
+    },
+    {
+     "op": "reportPathFor",
+     "name": "Unit_One.pack"
+    },
+    {
+     "op": "getInfo"
+    }
+   ],
+   "expect": {
+    "name": "commit writes pack, meta in field order, report copy, read-only pack; lookup renews lastUsed",
+    "results": [
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "lookup",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack",
+       "meta": {
+        "sourceName": "Unit_One.pack",
+        "sourcePath": "$SRC/Unit_One.pack",
+        "profile": "wh3-visual-v1",
+        "hostVersion": "0.6.0+abc",
+        "outputVersion": 3,
+        "relevantConsumers": [
+         "$SRC/consumer_a.pack",
+         "$SRC/consumer_b.pack"
+        ],
+        "summary": {
+         "sourceBytes": 1000,
+         "outputBytes": 400,
+         "textureBytesSaved": 100,
+         "drawCallsEliminated": 12.4,
+         "mergedModelsGenerated": 3
+        },
+        "key": "00000000000000000000000000000001",
+        "size": 4096,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000005000
+       }
+      }
+     },
+     {
+      "op": "listReportNames",
+      "result": [
+       "Unit_One.pack"
+      ]
+     },
+     {
+      "op": "reportPathFor",
+      "result": "$ROOT/reports/Unit_One.pack.report.txt"
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 4096,
+       "entryCount": 1,
+       "hasContents": true
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000001.json",
+      "size": 488,
+      "readOnly": false,
+      "json": {
+       "sourceName": "Unit_One.pack",
+       "sourcePath": "$SRC/Unit_One.pack",
+       "profile": "wh3-visual-v1",
+       "hostVersion": "0.6.0+abc",
+       "outputVersion": 3,
+       "relevantConsumers": [
+        "$SRC/consumer_a.pack",
+        "$SRC/consumer_b.pack"
+       ],
+       "summary": {
+        "sourceBytes": 1000,
+        "outputBytes": 400,
+        "textureBytesSaved": 100,
+        "drawCallsEliminated": 12.4,
+        "mergedModelsGenerated": 3
+       },
+       "key": "00000000000000000000000000000001",
+       "size": 4096,
+       "createdAt": 1700000000000,
+       "lastUsed": 1700000005000
+      },
+      "text": "{\"sourceName\":\"Unit_One.pack\",\"sourcePath\":\"$SRC/Unit_One.pack\",\"profile\":\"wh3-visual-v1\",\"hostVersion\":\"0.6.0+abc\",\"outputVersion\":3,\"relevantConsumers\":[\"$SRC/consumer_a.pack\",\"$SRC/consumer_b.pack\"],\"summary\":{\"sourceBytes\":1000,\"outputBytes\":400,\"textureBytesSaved\":100,\"drawCallsEliminated\":12.4,\"mergedModelsGenerated\":3},\"key\":\"00000000000000000000000000000001\",\"size\":4096,\"createdAt\":1700000000000,\"lastUsed\":1700000005000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000001.pack",
+      "size": 4096,
+      "readOnly": true,
+      "firstByte": 7
+     },
+     {
+      "path": "reports/Unit_One.pack.report.txt",
+      "size": 16,
+      "readOnly": false,
+      "text": "host report text"
+     }
+    ]
+   }
+  },
+  {
+   "name": "commit without the host's optional fields",
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000002",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000002"
+    }
+   ],
+   "expect": {
+    "name": "commit without the host's optional fields",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack"
+      }
+     },
+     {
+      "op": "lookup",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack",
+       "meta": {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000000000
+       }
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000002.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "a.pack",
+       "sourcePath": "$SRC/a.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000002",
+       "size": 10,
+       "createdAt": 1700000000000,
+       "lastUsed": 1700000000000
+      },
+      "text": "{\"sourceName\":\"a.pack\",\"sourcePath\":\"$SRC/a.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000002\",\"size\":10,\"createdAt\":1700000000000,\"lastUsed\":1700000000000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000002.pack",
+      "size": 10,
+      "readOnly": true,
+      "firstByte": 7
+     }
+    ]
+   }
+  },
+  {
+   "name": "commit twice in the same millisecond keeps the newer ahead",
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000002",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/A.PACK",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "listEntries"
+    },
+    {
+     "op": "unpinAll"
+    },
+    {
+     "op": "evict"
+    },
+    {
+     "op": "listEntries"
+    }
+   ],
+   "expect": {
+    "name": "commit twice in the same millisecond keeps the newer ahead",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack"
+      }
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000001",
+        "size": 10,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000000000
+       },
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/A.PACK",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000001,
+        "lastUsed": 1700000000001
+       }
+      ]
+     },
+     {
+      "op": "unpinAll",
+      "result": null
+     },
+     {
+      "op": "evict",
+      "result": [
+       "00000000000000000000000000000001"
+      ]
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/A.PACK",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000001,
+        "lastUsed": 1700000000001
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000002.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "a.pack",
+       "sourcePath": "$SRC/A.PACK",
+       "profile": "p",
+       "key": "00000000000000000000000000000002",
+       "size": 10,
+       "createdAt": 1700000000001,
+       "lastUsed": 1700000000001
+      },
+      "text": "{\"sourceName\":\"a.pack\",\"sourcePath\":\"$SRC/A.PACK\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000002\",\"size\":10,\"createdAt\":1700000000001,\"lastUsed\":1700000000001}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000002.pack",
+      "size": 10,
+      "readOnly": true,
+      "firstByte": 7
+     }
+    ]
+   }
+  },
+  {
+   "name": "commit over an existing key replaces the pack and clears the failure marker",
+   "steps": [
+    {
+     "op": "recordFailure",
+     "key": "00000000000000000000000000000003",
+     "message": "earlier failure"
+    },
+    {
+     "op": "lookupFailure",
+     "key": "00000000000000000000000000000003"
+    },
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000003",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10,
+     "fill": 1
+    },
+    {
+     "op": "lookupFailure",
+     "key": "00000000000000000000000000000003"
+    },
+    {
+     "at": 1700000001000,
+     "op": "commit",
+     "key": "00000000000000000000000000000003",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 20,
+     "fill": 2
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000003"
+    }
+   ],
+   "expect": {
+    "name": "commit over an existing key replaces the pack and clears the failure marker",
+    "results": [
+     {
+      "op": "recordFailure",
+      "result": null
+     },
+     {
+      "op": "lookupFailure",
+      "result": {
+       "key": "00000000000000000000000000000003",
+       "message": "earlier failure",
+       "createdAt": 1700000000000
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000003.pack"
+      }
+     },
+     {
+      "op": "lookupFailure",
+      "result": null
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000003.pack"
+      }
+     },
+     {
+      "op": "lookup",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000003.pack",
+       "meta": {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000003",
+        "size": 20,
+        "createdAt": 1700000001000,
+        "lastUsed": 1700000001000
+       }
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000003.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "a.pack",
+       "sourcePath": "$SRC/a.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000003",
+       "size": 20,
+       "createdAt": 1700000001000,
+       "lastUsed": 1700000001000
+      },
+      "text": "{\"sourceName\":\"a.pack\",\"sourcePath\":\"$SRC/a.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000003\",\"size\":20,\"createdAt\":1700000001000,\"lastUsed\":1700000001000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000003.pack",
+      "size": 20,
+      "readOnly": true,
+      "firstByte": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "lookup drops an entry whose pack size changed, with its failure marker, and ignores bad keys",
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10,
+     "unpinAfter": true
+    },
+    {
+     "op": "recordFailure",
+     "key": "00000000000000000000000000000001",
+     "message": "stale"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000001.pack",
+     "text": "different size content"
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000001"
+    },
+    {
+     "op": "lookupFailure",
+     "key": "00000000000000000000000000000001"
+    },
+    {
+     "op": "lookup",
+     "key": "NOT-A-KEY"
+    },
+    {
+     "op": "lookup",
+     "key": "abc"
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000063"
+    },
+    {
+     "op": "lookupFailure",
+     "key": "../escape"
+    }
+   ],
+   "expect": {
+    "name": "lookup drops an entry whose pack size changed, with its failure marker, and ignores bad keys",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "recordFailure",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     },
+     {
+      "op": "lookupFailure",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     },
+     {
+      "op": "lookupFailure",
+      "result": null
+     }
+    ],
+    "files": []
+   }
+  },
+  {
+   "name": "lookup rejects a meta file whose key differs, and a pack that is a directory",
+   "steps": [
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000005.json",
+     "text": "{\"key\":\"00000000000000000000000000000006\",\"size\":1,\"createdAt\":1,\"lastUsed\":1,\"sourceName\":\"x\",\"sourcePath\":\"x\",\"profile\":\"p\"}"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000005.pack",
+     "text": "x"
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000005"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000007.json",
+     "text": "{\"key\":\"00000000000000000000000000000007\",\"size\":0,\"createdAt\":1,\"lastUsed\":1,\"sourceName\":\"x\",\"sourcePath\":\"x\",\"profile\":\"p\"}"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000007.pack/inner.txt",
+     "text": "x"
+    },
+    {
+     "op": "lookup",
+     "key": "00000000000000000000000000000007"
+    }
+   ],
+   "expect": {
+    "name": "lookup rejects a meta file whose key differs, and a pack that is a directory",
+    "results": [
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "lookup",
+      "result": null
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000005.json",
+      "size": 126,
+      "readOnly": false,
+      "json": {
+       "key": "00000000000000000000000000000006",
+       "size": 1,
+       "createdAt": 1,
+       "lastUsed": 1,
+       "sourceName": "x",
+       "sourcePath": "x",
+       "profile": "p"
+      },
+      "text": "{\"key\":\"00000000000000000000000000000006\",\"size\":1,\"createdAt\":1,\"lastUsed\":1,\"sourceName\":\"x\",\"sourcePath\":\"x\",\"profile\":\"p\"}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000005.pack",
+      "size": 1,
+      "readOnly": false,
+      "firstByte": 120
+     },
+     {
+      "path": "entries/00000000000000000000000000000007.pack/inner.txt",
+      "size": 1,
+      "readOnly": false,
+      "text": "x"
+     }
+    ]
+   }
+  },
+  {
+   "name": "failure markers with and without a source; alias round trip and unsafe keys",
+   "steps": [
+    {
+     "op": "recordFailure",
+     "key": "0000000000000000000000000000000a",
+     "message": "no source"
+    },
+    {
+     "op": "recordFailure",
+     "key": "0000000000000000000000000000000b",
+     "message": "with source",
+     "source": {
+      "name": "m.pack",
+      "path": "$SRC/m.pack"
+     }
+    },
+    {
+     "op": "lookupFailure",
+     "key": "0000000000000000000000000000000a"
+    },
+    {
+     "op": "lookupFailure",
+     "key": "0000000000000000000000000000000b"
+    },
+    {
+     "op": "writeAlias",
+     "exact": "00000000000000000000000000000014",
+     "narrow": "00000000000000000000000000000015"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000014"
+    },
+    {
+     "op": "writeAlias",
+     "exact": "short",
+     "narrow": "00000000000000000000000000000015"
+    },
+    {
+     "op": "writeAlias",
+     "exact": "00000000000000000000000000000016",
+     "narrow": "NOT HEX"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000016"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "aliases/00000000000000000000000000000017.txt",
+     "text": " 00000000000000000000000000000018\n"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000017"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "aliases/00000000000000000000000000000019.txt",
+     "text": "not a key"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000019"
+    }
+   ],
+   "expect": {
+    "name": "failure markers with and without a source; alias round trip and unsafe keys",
+    "results": [
+     {
+      "op": "recordFailure",
+      "result": null
+     },
+     {
+      "op": "recordFailure",
+      "result": null
+     },
+     {
+      "op": "lookupFailure",
+      "result": {
+       "key": "0000000000000000000000000000000a",
+       "message": "no source",
+       "createdAt": 1700000000000
+      }
+     },
+     {
+      "op": "lookupFailure",
+      "result": {
+       "key": "0000000000000000000000000000000b",
+       "message": "with source",
+       "createdAt": 1700000000000,
+       "sourceName": "m.pack",
+       "sourcePath": "$SRC/m.pack"
+      }
+     },
+     {
+      "op": "writeAlias",
+      "result": null
+     },
+     {
+      "op": "resolveAlias",
+      "result": "00000000000000000000000000000015"
+     },
+     {
+      "op": "writeAlias",
+      "result": null
+     },
+     {
+      "op": "writeAlias",
+      "result": null
+     },
+     {
+      "op": "resolveAlias",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "resolveAlias",
+      "result": "00000000000000000000000000000018"
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "resolveAlias",
+      "result": null
+     }
+    ],
+    "files": [
+     {
+      "path": "aliases/00000000000000000000000000000014.txt",
+      "size": 32,
+      "readOnly": false,
+      "text": "00000000000000000000000000000015"
+     },
+     {
+      "path": "aliases/00000000000000000000000000000017.txt",
+      "size": 34,
+      "readOnly": false,
+      "text": " 00000000000000000000000000000018\n"
+     },
+     {
+      "path": "aliases/00000000000000000000000000000019.txt",
+      "size": 9,
+      "readOnly": false,
+      "text": "not a key"
+     },
+     {
+      "path": "entries/0000000000000000000000000000000a.failed.json",
+      "size": 90,
+      "readOnly": false,
+      "json": {
+       "key": "0000000000000000000000000000000a",
+       "message": "no source",
+       "createdAt": 1700000000000
+      },
+      "text": "{\"key\":\"0000000000000000000000000000000a\",\"message\":\"no source\",\"createdAt\":1700000000000}"
+     },
+     {
+      "path": "entries/0000000000000000000000000000000b.failed.json",
+      "size": 197,
+      "readOnly": false,
+      "json": {
+       "key": "0000000000000000000000000000000b",
+       "message": "with source",
+       "createdAt": 1700000000000,
+       "sourceName": "m.pack",
+       "sourcePath": "$SRC/m.pack"
+      },
+      "text": "{\"key\":\"0000000000000000000000000000000b\",\"message\":\"with source\",\"createdAt\":1700000000000,\"sourceName\":\"m.pack\",\"sourcePath\":\"$SRC/m.pack\"}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "per-source cap: pinned entries survive; after unpin and evict the older one goes, with its alias",
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "at": 1700000000001,
+     "op": "commit",
+     "key": "00000000000000000000000000000002",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "listEntries"
+    },
+    {
+     "op": "writeAlias",
+     "exact": "00000000000000000000000000000032",
+     "narrow": "00000000000000000000000000000001"
+    },
+    {
+     "op": "writeAlias",
+     "exact": "00000000000000000000000000000033",
+     "narrow": "00000000000000000000000000000002"
+    },
+    {
+     "op": "evict"
+    },
+    {
+     "op": "listEntries"
+    },
+    {
+     "op": "unpinAll"
+    },
+    {
+     "op": "evict"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000032"
+    },
+    {
+     "op": "resolveAlias",
+     "key": "00000000000000000000000000000033"
+    },
+    {
+     "op": "listEntries"
+    }
+   ],
+   "expect": {
+    "name": "per-source cap: pinned entries survive; after unpin and evict the older one goes, with its alias",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack"
+      }
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000001",
+        "size": 10,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000000000
+       },
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000001,
+        "lastUsed": 1700000000001
+       }
+      ]
+     },
+     {
+      "op": "writeAlias",
+      "result": null
+     },
+     {
+      "op": "writeAlias",
+      "result": null
+     },
+     {
+      "op": "evict",
+      "result": []
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000001",
+        "size": 10,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000000000
+       },
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000001,
+        "lastUsed": 1700000000001
+       }
+      ]
+     },
+     {
+      "op": "unpinAll",
+      "result": null
+     },
+     {
+      "op": "evict",
+      "result": [
+       "00000000000000000000000000000001"
+      ]
+     },
+     {
+      "op": "resolveAlias",
+      "result": null
+     },
+     {
+      "op": "resolveAlias",
+      "result": "00000000000000000000000000000002"
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000000001,
+        "lastUsed": 1700000000001
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "path": "aliases/00000000000000000000000000000033.txt",
+      "size": 32,
+      "readOnly": false,
+      "text": "00000000000000000000000000000002"
+     },
+     {
+      "path": "entries/00000000000000000000000000000002.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "a.pack",
+       "sourcePath": "$SRC/a.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000002",
+       "size": 10,
+       "createdAt": 1700000000001,
+       "lastUsed": 1700000000001
+      },
+      "text": "{\"sourceName\":\"a.pack\",\"sourcePath\":\"$SRC/a.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000002\",\"size\":10,\"createdAt\":1700000000001,\"lastUsed\":1700000000001}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000002.pack",
+      "size": 10,
+      "readOnly": true,
+      "firstByte": 7
+     }
+    ]
+   }
+  },
+  {
+   "name": "budget evicts from the least recently used end and skips pinned entries",
+   "budgetBytes": 25,
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 10,
+     "unpinAfter": true
+    },
+    {
+     "at": 1700000001000,
+     "op": "commit",
+     "key": "00000000000000000000000000000002",
+     "sourceName": "b.pack",
+     "sourcePath": "$SRC/b.pack",
+     "profile": "p",
+     "bytes": 10,
+     "unpinAfter": true
+    },
+    {
+     "at": 1700000002000,
+     "op": "commit",
+     "key": "00000000000000000000000000000003",
+     "sourceName": "c.pack",
+     "sourcePath": "$SRC/c.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "listEntries"
+    },
+    {
+     "op": "getInfo"
+    },
+    {
+     "at": 1700000003000,
+     "op": "commit",
+     "key": "00000000000000000000000000000004",
+     "sourceName": "d.pack",
+     "sourcePath": "$SRC/d.pack",
+     "profile": "p",
+     "bytes": 10
+    },
+    {
+     "op": "listEntries"
+    }
+   ],
+   "expect": {
+    "name": "budget evicts from the least recently used end and skips pinned entries",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack"
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000003.pack"
+      }
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "b.pack",
+        "sourcePath": "$SRC/b.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000002",
+        "size": 10,
+        "createdAt": 1700000001000,
+        "lastUsed": 1700000001000
+       },
+       {
+        "sourceName": "c.pack",
+        "sourcePath": "$SRC/c.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000003",
+        "size": 10,
+        "createdAt": 1700000002000,
+        "lastUsed": 1700000002000
+       }
+      ]
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 20,
+       "entryCount": 2,
+       "hasContents": true
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000004.pack"
+      }
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "c.pack",
+        "sourcePath": "$SRC/c.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000003",
+        "size": 10,
+        "createdAt": 1700000002000,
+        "lastUsed": 1700000002000
+       },
+       {
+        "sourceName": "d.pack",
+        "sourcePath": "$SRC/d.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000004",
+        "size": 10,
+        "createdAt": 1700000003000,
+        "lastUsed": 1700000003000
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000003.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "c.pack",
+       "sourcePath": "$SRC/c.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000003",
+       "size": 10,
+       "createdAt": 1700000002000,
+       "lastUsed": 1700000002000
+      },
+      "text": "{\"sourceName\":\"c.pack\",\"sourcePath\":\"$SRC/c.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000003\",\"size\":10,\"createdAt\":1700000002000,\"lastUsed\":1700000002000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000003.pack",
+      "size": 10,
+      "readOnly": true,
+      "firstByte": 7
+     },
+     {
+      "path": "entries/00000000000000000000000000000004.json",
+      "size": 222,
+      "readOnly": false,
+      "json": {
+       "sourceName": "d.pack",
+       "sourcePath": "$SRC/d.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000004",
+       "size": 10,
+       "createdAt": 1700000003000,
+       "lastUsed": 1700000003000
+      },
+      "text": "{\"sourceName\":\"d.pack\",\"sourcePath\":\"$SRC/d.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000004\",\"size\":10,\"createdAt\":1700000003000,\"lastUsed\":1700000003000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000004.pack",
+      "size": 10,
+      "readOnly": true,
+      "firstByte": 7
+     }
+    ]
+   }
+  },
+  {
+   "name": "cleanTemp removes only files older than 15 minutes, directories included",
+   "steps": [
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "tmp/old.bin",
+     "text": "old"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "tmp/young.bin",
+     "text": "young"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "tmp/olddir/inner.bin",
+     "text": "inner"
+    },
+    {
+     "op": "setMtime",
+     "area": "root",
+     "path": "tmp/old.bin",
+     "mtimeMs": 1699999099999
+    },
+    {
+     "op": "setMtime",
+     "area": "root",
+     "path": "tmp/young.bin",
+     "mtimeMs": 1699999100000
+    },
+    {
+     "op": "setMtime",
+     "area": "root",
+     "path": "tmp/olddir",
+     "mtimeMs": 1699998800000
+    },
+    {
+     "op": "cleanTemp"
+    },
+    {
+     "op": "files"
+    },
+    {
+     "at": 1700000000001,
+     "op": "cleanTemp",
+     "olderThanMs": 0
+    },
+    {
+     "op": "files"
+    }
+   ],
+   "expect": {
+    "name": "cleanTemp removes only files older than 15 minutes, directories included",
+    "results": [
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "setMtime",
+      "result": null
+     },
+     {
+      "op": "setMtime",
+      "result": null
+     },
+     {
+      "op": "setMtime",
+      "result": null
+     },
+     {
+      "op": "cleanTemp",
+      "result": null
+     },
+     {
+      "op": "files",
+      "result": [
+       {
+        "path": "tmp/young.bin",
+        "size": 5,
+        "readOnly": false,
+        "text": "young"
+       }
+      ]
+     },
+     {
+      "op": "cleanTemp",
+      "result": null
+     },
+     {
+      "op": "files",
+      "result": []
+     }
+    ],
+    "files": []
+   }
+  },
+  {
+   "name": "cleanTemp creates the temp directory",
+   "steps": [
+    {
+     "op": "cleanTemp"
+    },
+    {
+     "op": "getInfo"
+    }
+   ],
+   "expect": {
+    "name": "cleanTemp creates the temp directory",
+    "results": [
+     {
+      "op": "cleanTemp",
+      "result": null
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 0,
+       "entryCount": 0,
+       "hasContents": false
+      }
+     }
+    ],
+    "files": []
+   }
+  },
+  {
+   "name": "getInfo counts entries, size and a lone report; clear removes everything",
+   "steps": [
+    {
+     "op": "getInfo"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "reports/x.pack.report.txt",
+     "text": "r"
+    },
+    {
+     "op": "getInfo"
+    },
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 123
+    },
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000002",
+     "sourceName": "b.pack",
+     "sourcePath": "$SRC/b.pack",
+     "profile": "p",
+     "bytes": 77
+    },
+    {
+     "op": "getInfo"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "host-cache/scan.bin",
+     "text": "scan"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "logs/a.pack.host.log",
+     "text": "log"
+    },
+    {
+     "op": "clear"
+    },
+    {
+     "op": "getInfo"
+    }
+   ],
+   "expect": {
+    "name": "getInfo counts entries, size and a lone report; clear removes everything",
+    "results": [
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 0,
+       "entryCount": 0,
+       "hasContents": false
+      }
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 0,
+       "entryCount": 0,
+       "hasContents": true
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000002.pack"
+      }
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 200,
+       "entryCount": 2,
+       "hasContents": true
+      }
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "clear",
+      "result": null
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 0,
+       "entryCount": 0,
+       "hasContents": false
+      }
+     }
+    ],
+    "files": []
+   }
+  },
+  {
+   "name": "listEntries skips unreadable, unsafe and non-entry json files",
+   "steps": [
+    {
+     "op": "commit",
+     "key": "00000000000000000000000000000001",
+     "sourceName": "a.pack",
+     "sourcePath": "$SRC/a.pack",
+     "profile": "p",
+     "bytes": 5
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/broken.json",
+     "text": "{not json"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/00000000000000000000000000000009.failed.json",
+     "text": "{\"key\":\"00000000000000000000000000000009\",\"message\":\"m\",\"createdAt\":1}"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/unsafe.json",
+     "text": "{\"key\":\"UNSAFE\",\"size\":1}"
+    },
+    {
+     "op": "writeFile",
+     "area": "root",
+     "path": "entries/readme.txt",
+     "text": "x"
+    },
+    {
+     "op": "listEntries"
+    },
+    {
+     "op": "getInfo"
+    }
+   ],
+   "expect": {
+    "name": "listEntries skips unreadable, unsafe and non-entry json files",
+    "results": [
+     {
+      "op": "commit",
+      "result": {
+       "packPath": "$ROOT/entries/00000000000000000000000000000001.pack"
+      }
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "listEntries",
+      "result": [
+       {
+        "sourceName": "a.pack",
+        "sourcePath": "$SRC/a.pack",
+        "profile": "p",
+        "key": "00000000000000000000000000000001",
+        "size": 5,
+        "createdAt": 1700000000000,
+        "lastUsed": 1700000000000
+       }
+      ]
+     },
+     {
+      "op": "getInfo",
+      "result": {
+       "size": 5,
+       "entryCount": 1,
+       "hasContents": true
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000001.json",
+      "size": 221,
+      "readOnly": false,
+      "json": {
+       "sourceName": "a.pack",
+       "sourcePath": "$SRC/a.pack",
+       "profile": "p",
+       "key": "00000000000000000000000000000001",
+       "size": 5,
+       "createdAt": 1700000000000,
+       "lastUsed": 1700000000000
+      },
+      "text": "{\"sourceName\":\"a.pack\",\"sourcePath\":\"$SRC/a.pack\",\"profile\":\"p\",\"key\":\"00000000000000000000000000000001\",\"size\":5,\"createdAt\":1700000000000,\"lastUsed\":1700000000000}"
+     },
+     {
+      "path": "entries/00000000000000000000000000000001.pack",
+      "size": 5,
+      "readOnly": true,
+      "firstByte": 7
+     },
+     {
+      "path": "entries/00000000000000000000000000000009.failed.json",
+      "size": 70,
+      "readOnly": false,
+      "json": {
+       "key": "00000000000000000000000000000009",
+       "message": "m",
+       "createdAt": 1
+      },
+      "text": "{\"key\":\"00000000000000000000000000000009\",\"message\":\"m\",\"createdAt\":1}"
+     },
+     {
+      "path": "entries/broken.json",
+      "size": 9,
+      "readOnly": false,
+      "text": "{not json"
+     },
+     {
+      "path": "entries/readme.txt",
+      "size": 1,
+      "readOnly": false,
+      "text": "x"
+     },
+     {
+      "path": "entries/unsafe.json",
+      "size": 25,
+      "readOnly": false,
+      "json": {
+       "key": "UNSAFE",
+       "size": 1
+      },
+      "text": "{\"key\":\"UNSAFE\",\"size\":1}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "removeLegacyUserDataCache removes the old folder once",
+   "steps": [
+    {
+     "op": "removeLegacy"
+    },
+    {
+     "op": "writeFile",
+     "area": "src",
+     "path": "userdata/workshop-optimizer/entries/x.pack",
+     "text": "x"
+    },
+    {
+     "op": "removeLegacy"
+    },
+    {
+     "op": "removeLegacy"
+    }
+   ],
+   "expect": {
+    "name": "removeLegacyUserDataCache removes the old folder once",
+    "results": [
+     {
+      "op": "removeLegacy",
+      "result": false
+     },
+     {
+      "op": "writeFile",
+      "result": null
+     },
+     {
+      "op": "removeLegacy",
+      "result": true
+     },
+     {
+      "op": "removeLegacy",
+      "result": false
+     }
+    ],
+    "files": []
+   }
+  },
+  {
+   "name": "ensureDirectories layout is created by the first write",
+   "steps": [
+    {
+     "op": "recordFailure",
+     "key": "00000000000000000000000000000001",
+     "message": "m"
+    }
+   ],
+   "expect": {
+    "name": "ensureDirectories layout is created by the first write",
+    "results": [
+     {
+      "op": "recordFailure",
+      "result": null
+     }
+    ],
+    "files": [
+     {
+      "path": "entries/00000000000000000000000000000001.failed.json",
+      "size": 82,
+      "readOnly": false,
+      "json": {
+       "key": "00000000000000000000000000000001",
+       "message": "m",
+       "createdAt": 1700000000000
+      },
+      "text": "{\"key\":\"00000000000000000000000000000001\",\"message\":\"m\",\"createdAt\":1700000000000}"
+     }
+    ]
+   }
+  }
+ ]
+}

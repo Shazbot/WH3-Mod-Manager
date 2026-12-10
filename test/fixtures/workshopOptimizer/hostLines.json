@@ -1,0 +1,2479 @@
+{
+ "description": "Host line grammar. Numbers whose double matters are JS String(n) texts. `expect: null` means undefined (not a host line / no versions).",
+ "versions": [
+  {
+   "raw": "0.6.0+abc123 output=1 scan=1 check=1",
+   "expect": {
+    "hostVersion": "0.6.0+abc123",
+    "outputVersion": "1",
+    "scanVersion": "1",
+    "checkVersion": "1"
+   }
+  },
+  {
+   "raw": "0.6.0+abc123 output=1 scan=1",
+   "expect": {
+    "hostVersion": "0.6.0+abc123",
+    "outputVersion": "1",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "  0.7.1  output=12   scan=3 check=2  ",
+   "expect": {
+    "hostVersion": "0.7.1",
+    "outputVersion": "12",
+    "scanVersion": "3",
+    "checkVersion": "2"
+   }
+  },
+  {
+   "raw": "output=5 scan=6",
+   "expect": {
+    "hostVersion": "output=5",
+    "outputVersion": "5",
+    "scanVersion": "6"
+   }
+  },
+  {
+   "raw": "0.6.0 scan=1",
+   "expect": null
+  },
+  {
+   "raw": "0.6.0 output=1",
+   "expect": null
+  },
+  {
+   "raw": "0.6.0 xoutput=1 scan=1",
+   "expect": null
+  },
+  {
+   "raw": "0.6.0 output=1 xscan=1",
+   "expect": null
+  },
+  {
+   "raw": "0.6.0 output=1 scan=1 check=",
+   "expect": {
+    "hostVersion": "0.6.0",
+    "outputVersion": "1",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "0.6.0 output=1 scan=1 check=x",
+   "expect": {
+    "hostVersion": "0.6.0",
+    "outputVersion": "1",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "0.6.0 output=007 scan=0 check=00",
+   "expect": {
+    "hostVersion": "0.6.0",
+    "outputVersion": "7",
+    "scanVersion": "0",
+    "checkVersion": "0"
+   }
+  },
+  {
+   "raw": "0.6.0 output=99999999999999999999 scan=1",
+   "expect": {
+    "hostVersion": "0.6.0",
+    "outputVersion": "100000000000000000000",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "0.6.0 output=1 scan=2 output=9",
+   "expect": {
+    "hostVersion": "0.6.0",
+    "outputVersion": "1",
+    "scanVersion": "2"
+   }
+  },
+  {
+   "raw": "0.6.0+abc\toutput=1\tscan=1",
+   "expect": {
+    "hostVersion": "0.6.0+abc",
+    "outputVersion": "1",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "",
+   "expect": null
+  },
+  {
+   "raw": "   ",
+   "expect": null
+  },
+  {
+   "raw": "WH3AssetHost 0.6.0 output=1 scan=1 check=3",
+   "expect": {
+    "hostVersion": "WH3AssetHost",
+    "outputVersion": "1",
+    "scanVersion": "1",
+    "checkVersion": "3"
+   }
+  },
+  {
+   "raw": "version: output=1,scan=1",
+   "expect": {
+    "hostVersion": "version:",
+    "outputVersion": "1",
+    "scanVersion": "1"
+   }
+  },
+  {
+   "raw": "üñî output=2 scan=2",
+   "expect": {
+    "hostVersion": "üñî",
+    "outputVersion": "2",
+    "scanVersion": "2"
+   }
+  }
+ ],
+ "lines": [
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"Loading source pack\",\"item\":\"a.pack\",\"current\":1,\"total\":2}",
+   "expect": {
+    "type": "progress",
+    "stage": "Loading source pack",
+    "item": "a.pack",
+    "current": 1,
+    "total": 2
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"S\",\"item\":null,\"current\":0,\"total\":0}",
+   "expect": {
+    "type": "progress",
+    "stage": "S",
+    "item": null,
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"S\",\"item\":5,\"current\":\"7\",\"total\":\"9\"}",
+   "expect": {
+    "type": "progress",
+    "stage": "S",
+    "item": null,
+    "current": 7,
+    "total": 9
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"S\",\"current\":\"abc\",\"total\":null}",
+   "expect": {
+    "type": "progress",
+    "stage": "S",
+    "item": null,
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"item\":\"no stage\"}",
+   "expect": {
+    "type": "progress",
+    "stage": "",
+    "item": "no stage",
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":42,\"current\":-3,\"total\":1.5}",
+   "expect": {
+    "type": "progress",
+    "stage": "42",
+    "item": null,
+    "current": -3,
+    "total": 1.5
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"S\",\"current\":1e+21,\"total\":1e+21}",
+   "expect": {
+    "type": "progress",
+    "stage": "S",
+    "item": null,
+    "current": 1e+21,
+    "total": 1e+21
+   }
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"S\",\"current\":true,\"total\":[]}",
+   "expect": {
+    "type": "progress",
+    "stage": "S",
+    "item": null,
+    "current": 1,
+    "total": 0
+   }
+  },
+  {
+   "raw": "  {\"type\":\"progress\",\"stage\":\"padded\"}\r",
+   "expect": {
+    "type": "progress",
+    "stage": "padded",
+    "item": null,
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "\t{\"type\":\"progress\",\"stage\":\"tabbed\"}  ",
+   "expect": {
+    "type": "progress",
+    "stage": "tabbed",
+    "item": null,
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}",
+   "expect": {
+    "type": "result",
+    "status": "succeeded",
+    "outputPackPath": "o.pack",
+    "reportPath": "r.txt"
+   }
+  },
+  {
+   "raw": "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\",\"elapsedSeconds\":1.25,\"warnings\":[\"w1\",\"w2\"],\"hostVersion\":\"0.6.0+x\",\"outputVersion\":3,\"consumerPacks\":[{\"path\":\"c.pack\",\"relevant\":true,\"reasons\":{\"frozenFiles\":1,\"usedFiles\":2,\"dbMentions\":3,\"undecodableTables\":0,\"vanillaOverridesReached\":4}}],\"summary\":{\"sourceBytes\":1000,\"outputBytes\":400,\"textureBytesSaved\":100,\"drawCallsEliminated\":12.4,\"mergedModelsGenerated\":3}}",
+   "expect": {
+    "type": "result",
+    "status": "succeeded",
+    "outputPackPath": "o.pack",
+    "reportPath": "r.txt",
+    "elapsedSeconds": 1.25,
+    "warnings": [
+     "w1",
+     "w2"
+    ],
+    "hostVersion": "0.6.0+x",
+    "outputVersion": 3,
+    "consumerPacks": [
+     {
+      "path": "c.pack",
+      "relevant": true,
+      "reasons": {
+       "frozenFiles": 1,
+       "usedFiles": 2,
+       "dbMentions": 3,
+       "undecodableTables": 0,
+       "vanillaOverridesReached": 4
+      }
+     }
+    ],
+    "summary": {
+     "sourceBytes": 1000,
+     "outputBytes": 400,
+     "textureBytesSaved": 100,
+     "drawCallsEliminated": 12.4,
+     "mergedModelsGenerated": 3
+    }
+   }
+  },
+  {
+   "raw": "{\"type\":\"result\",\"status\":\"cancelled\"}",
+   "expect": {
+    "type": "result",
+    "status": "cancelled"
+   }
+  },
+  {
+   "raw": "{\"type\":\"result\",\"extra\":{\"nested\":[1,2,{\"a\":null}]}}",
+   "expect": {
+    "type": "result",
+    "extra": {
+     "nested": [
+      1,
+      2,
+      {
+       "a": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "raw": "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":false,\"reasons\":{}}]}",
+   "expect": {
+    "type": "probe",
+    "hostVersion": "t",
+    "consumers": [
+     {
+      "path": "a.pack",
+      "relevant": false,
+      "reasons": {}
+     }
+    ]
+   }
+  },
+  {
+   "raw": "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[],\"sources\":[{\"sourcePackPath\":\"s.pack\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":true,\"reasons\":{}}]}],\"packsScanned\":4,\"scanCacheHits\":2,\"scanSeconds\":0.5,\"outputVersion\":3,\"scanVersion\":2}",
+   "expect": {
+    "type": "probe",
+    "hostVersion": "t",
+    "consumers": [],
+    "sources": [
+     {
+      "sourcePackPath": "s.pack",
+      "consumers": [
+       {
+        "path": "a.pack",
+        "relevant": true,
+        "reasons": {}
+       }
+      ]
+     }
+    ],
+    "packsScanned": 4,
+    "scanCacheHits": 2,
+    "scanSeconds": 0.5,
+    "outputVersion": 3,
+    "scanVersion": 2
+   }
+  },
+  {
+   "raw": "{\"type\":\"error\",\"message\":\"boom\",\"exceptionType\":\"System.Exception\"}",
+   "expect": {
+    "type": "error",
+    "message": "boom",
+    "exceptionType": "System.Exception"
+   }
+  },
+  {
+   "raw": "{\"type\":\"error\"}",
+   "expect": {
+    "type": "error"
+   }
+  },
+  {
+   "raw": "{\"type\":\"check\",\"status\":\"succeeded\",\"hostVersion\":\"0.6.0\",\"findings\":[{\"severity\":\"error\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"m\",\"path\":\"p\",\"relatedPaths\":[\"a\",2,null],\"relatedCount\":9,\"details\":\"d\",\"usedByGame\":true},{\"severity\":\"fatal\",\"code\":1,\"category\":null,\"path\":false,\"relatedPaths\":\"x\",\"relatedCount\":\"3\",\"details\":5,\"usedByGame\":\"yes\"},{\"severity\":\"warning\"}],\"summary\":{\"errors\":1,\"warnings\":\"2\",\"infos\":9007199254740991,\"byCode\":{\"A\":1,\"B\":\"x\",\"C\":null},\"byCategory\":[1,2],\"findingsUsed\":1,\"usageKnown\":true,\"vmdsUsed\":2},\"reportPath\":\"c.txt\",\"elapsedSeconds\":2.5,\"vmdCount\":1,\"wsModelCount\":\"2\",\"rigidCount\":3,\"materialCount\":null}",
+   "expect": {
+    "type": "check",
+    "status": "succeeded",
+    "hostVersion": "0.6.0",
+    "findings": [
+     {
+      "severity": "error",
+      "code": "MissingTexture",
+      "category": "Textures",
+      "message": "m",
+      "path": "p",
+      "relatedPaths": [
+       "a",
+       "2",
+       "null"
+      ],
+      "relatedCount": 9,
+      "details": "d",
+      "usedByGame": true
+     },
+     {
+      "severity": "info",
+      "code": "1",
+      "category": "",
+      "message": "",
+      "path": "false",
+      "relatedPaths": [],
+      "relatedCount": 0,
+      "details": null,
+      "usedByGame": null
+     },
+     {
+      "severity": "warning",
+      "code": "",
+      "category": "",
+      "message": "",
+      "path": "",
+      "relatedPaths": [],
+      "relatedCount": 0,
+      "details": null,
+      "usedByGame": null
+     }
+    ],
+    "summary": {
+     "errors": 1,
+     "warnings": 0,
+     "infos": 9007199254740991,
+     "byCode": {
+      "A": 1,
+      "B": 0,
+      "C": 0
+     },
+     "byCategory": {
+      "0": 1,
+      "1": 2
+     },
+     "findingsUsed": 1,
+     "findingsUnused": 0,
+     "findingsUnknown": 0,
+     "usageKnown": true,
+     "vmdsUsed": 2,
+     "vmdsUnused": 0
+    },
+    "reportPath": "c.txt",
+    "elapsedSeconds": 2.5,
+    "vmdCount": 1,
+    "wsModelCount": 0,
+    "rigidCount": 3,
+    "materialCount": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"check\"}",
+   "expect": {
+    "type": "check",
+    "status": "",
+    "findings": [],
+    "summary": {
+     "errors": 0,
+     "warnings": 0,
+     "infos": 0,
+     "byCode": {},
+     "byCategory": {},
+     "findingsUsed": 0,
+     "findingsUnused": 0,
+     "findingsUnknown": 0,
+     "usageKnown": false,
+     "vmdsUsed": 0,
+     "vmdsUnused": 0
+    },
+    "reportPath": "",
+    "vmdCount": 0,
+    "wsModelCount": 0,
+    "rigidCount": 0,
+    "materialCount": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"check\",\"status\":\"cancelled\",\"findings\":\"none\",\"summary\":null,\"elapsedSeconds\":\"2\",\"usageKnown\":1}",
+   "expect": {
+    "type": "check",
+    "status": "cancelled",
+    "findings": [],
+    "summary": {
+     "errors": 0,
+     "warnings": 0,
+     "infos": 0,
+     "byCode": {},
+     "byCategory": {},
+     "findingsUsed": 0,
+     "findingsUnused": 0,
+     "findingsUnknown": 0,
+     "usageKnown": false,
+     "vmdsUsed": 0,
+     "vmdsUnused": 0
+    },
+    "reportPath": "",
+    "vmdCount": 0,
+    "wsModelCount": 0,
+    "rigidCount": 0,
+    "materialCount": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"check\",\"summary\":{\"usageKnown\":\"true\",\"byCode\":\"x\"},\"reportPath\":12}",
+   "expect": {
+    "type": "check",
+    "status": "",
+    "findings": [],
+    "summary": {
+     "errors": 0,
+     "warnings": 0,
+     "infos": 0,
+     "byCode": {},
+     "byCategory": {},
+     "findingsUsed": 0,
+     "findingsUnused": 0,
+     "findingsUnknown": 0,
+     "usageKnown": false,
+     "vmdsUsed": 0,
+     "vmdsUnused": 0
+    },
+    "reportPath": "12",
+    "vmdCount": 0,
+    "wsModelCount": 0,
+    "rigidCount": 0,
+    "materialCount": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"mystery\",\"a\":1}",
+   "expect": null
+  },
+  {
+   "raw": "{\"stage\":\"no type\"}",
+   "expect": null
+  },
+  {
+   "raw": "{\"type\":null}",
+   "expect": null
+  },
+  {
+   "raw": "{not json",
+   "expect": null
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"cut",
+   "expect": null
+  },
+  {
+   "raw": "[]",
+   "expect": null
+  },
+  {
+   "raw": "[1,2]",
+   "expect": null
+  },
+  {
+   "raw": "\"string\"",
+   "expect": null
+  },
+  {
+   "raw": "42",
+   "expect": null
+  },
+  {
+   "raw": "plain text line",
+   "expect": null
+  },
+  {
+   "raw": "0.6.0+abc output=1 scan=1",
+   "expect": null
+  },
+  {
+   "raw": "",
+   "expect": null
+  },
+  {
+   "raw": "   ",
+   "expect": null
+  },
+  {
+   "raw": "{}",
+   "expect": null
+  },
+  {
+   "raw": "{\"type\":\"progress\",\"stage\":\"dup\",\"stage\":\"last\"}",
+   "expect": {
+    "type": "progress",
+    "stage": "last",
+    "item": null,
+    "current": 0,
+    "total": 0
+   }
+  },
+  {
+   "raw": "{\"type\":\"result\",\"outputPackPath\":\"\\u00fc\\ud83d\\ude00.pack\",\"reportPath\":\"r\"}",
+   "expect": {
+    "type": "result",
+    "outputPackPath": "ü😀.pack",
+    "reportPath": "r"
+   }
+  }
+ ],
+ "collector": [
+  {
+   "name": "aborted wins over everything",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}"
+   ],
+   "code": 0,
+   "aborted": true,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "exit code 3 is canceled",
+   "lines": [],
+   "code": 3,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "exit code 3 beats a result",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}"
+   ],
+   "code": 3,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "result status cancelled with exit 0",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"cancelled\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "check status cancelled with exit 0",
+   "lines": [
+    "{\"type\":\"check\",\"status\":\"cancelled\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "result status cancelled with exit 1",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"cancelled\"}"
+   ],
+   "code": 1,
+   "expect": {
+    "outcome": {
+     "kind": "canceled"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "result with exit 0",
+   "lines": [
+    "{\"type\":\"progress\",\"stage\":\"Loading source pack\"}",
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "result",
+     "result": {
+      "type": "result",
+      "status": "succeeded",
+      "outputPackPath": "o.pack",
+      "reportPath": "r.txt"
+     }
+    },
+    "progress": [
+     {
+      "stage": "Loading source pack",
+      "item": null,
+      "current": "0",
+      "total": "0"
+     }
+    ]
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "full result with exit 0",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\",\"elapsedSeconds\":1.25,\"warnings\":[\"w1\",\"w2\"],\"hostVersion\":\"0.6.0+x\",\"outputVersion\":3,\"consumerPacks\":[{\"path\":\"c.pack\",\"relevant\":true,\"reasons\":{\"frozenFiles\":1,\"usedFiles\":2,\"dbMentions\":3,\"undecodableTables\":0,\"vanillaOverridesReached\":4}}],\"summary\":{\"sourceBytes\":1000,\"outputBytes\":400,\"textureBytesSaved\":100,\"drawCallsEliminated\":12.4,\"mergedModelsGenerated\":3}}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "result",
+     "result": {
+      "type": "result",
+      "status": "succeeded",
+      "outputPackPath": "o.pack",
+      "reportPath": "r.txt",
+      "elapsedSeconds": 1.25,
+      "warnings": [
+       "w1",
+       "w2"
+      ],
+      "hostVersion": "0.6.0+x",
+      "outputVersion": 3,
+      "consumerPacks": [
+       {
+        "path": "c.pack",
+        "relevant": true,
+        "reasons": {
+         "frozenFiles": 1,
+         "usedFiles": 2,
+         "dbMentions": 3,
+         "undecodableTables": 0,
+         "vanillaOverridesReached": 4
+        }
+       }
+      ],
+      "summary": {
+       "sourceBytes": 1000,
+       "outputBytes": 400,
+       "textureBytesSaved": 100,
+       "drawCallsEliminated": 12.4,
+       "mergedModelsGenerated": 3
+      }
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "probe with exit 0",
+   "lines": [
+    "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":false,\"reasons\":{}}]}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "probe",
+     "probe": {
+      "type": "probe",
+      "hostVersion": "t",
+      "consumers": [
+       {
+        "path": "a.pack",
+        "relevant": false,
+        "reasons": {}
+       }
+      ]
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (probe)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "check with exit 0",
+   "lines": [
+    "{\"type\":\"check\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "check",
+     "check": {
+      "type": "check",
+      "status": "",
+      "findings": [],
+      "summary": {
+       "errors": 0,
+       "warnings": 0,
+       "infos": 0,
+       "byCode": {},
+       "byCategory": {},
+       "findingsUsed": 0,
+       "findingsUnused": 0,
+       "findingsUnknown": 0,
+       "usageKnown": false,
+       "vmdsUsed": 0,
+       "vmdsUnused": 0
+      },
+      "reportPath": "",
+      "vmdCount": 0,
+      "wsModelCount": 0,
+      "rigidCount": 0,
+      "materialCount": 0
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (check)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "check beats probe beats result",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}",
+    "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":false,\"reasons\":{}}]}",
+    "{\"type\":\"check\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "check",
+     "check": {
+      "type": "check",
+      "status": "",
+      "findings": [],
+      "summary": {
+       "errors": 0,
+       "warnings": 0,
+       "infos": 0,
+       "byCode": {},
+       "byCategory": {},
+       "findingsUsed": 0,
+       "findingsUnused": 0,
+       "findingsUnknown": 0,
+       "usageKnown": false,
+       "vmdsUsed": 0,
+       "vmdsUnused": 0
+      },
+      "reportPath": "",
+      "vmdCount": 0,
+      "wsModelCount": 0,
+      "rigidCount": 0,
+      "materialCount": 0
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (check)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "probe beats result",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}",
+    "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":false,\"reasons\":{}}]}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "probe",
+     "probe": {
+      "type": "probe",
+      "hostVersion": "t",
+      "consumers": [
+       {
+        "path": "a.pack",
+        "relevant": false,
+        "reasons": {}
+       }
+      ]
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (probe)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "last result wins",
+   "lines": [
+    "{\"type\":\"result\",\"outputPackPath\":\"first\"}",
+    "{\"type\":\"result\",\"outputPackPath\":\"second\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "result",
+     "result": {
+      "type": "result",
+      "outputPackPath": "second"
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "version text from the runner, exit 0",
+   "lines": [],
+   "versionText": "0.6.0+abc output=1 scan=1 check=2",
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "version",
+     "text": "0.6.0+abc output=1 scan=1 check=2"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (version)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "version text from a plain stdout line",
+   "lines": [
+    "0.6.0+abc output=1 scan=1"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "version",
+     "text": "0.6.0+abc output=1 scan=1"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (version)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "last unparsed line wins as version text",
+   "lines": [
+    "first",
+    "second  "
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "version",
+     "text": "second"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (version)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "malformed json line becomes version text",
+   "lines": [
+    "{not json"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "version",
+     "text": "{not json"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (version)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "unknown type becomes version text",
+   "lines": [
+    "{\"type\":\"mystery\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "version",
+     "text": "{\"type\":\"mystery\"}"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (version)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "blank lines are ignored",
+   "lines": [
+    "",
+    "   ",
+    "\t"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "ok"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (ok)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "nothing printed, exit 0",
+   "lines": [],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "ok"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (ok)",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "error line with exit 0 and no result",
+   "lines": [
+    "{\"type\":\"error\"}"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "ok"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "unexpected host answer (ok)"
+  },
+  {
+   "name": "error line with exit 1",
+   "lines": [
+    "{\"type\":\"progress\",\"stage\":\"Loading source pack\"}",
+    "{\"type\":\"error\"}"
+   ],
+   "code": 1,
+   "stderrTail": "ignored stderr",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 1,
+     "message": "ignored stderr",
+     "stderr": "ignored stderr"
+    },
+    "progress": [
+     {
+      "stage": "Loading source pack",
+      "item": null,
+      "current": "0",
+      "total": "0"
+     }
+    ]
+   },
+   "optimizerMarkerToday": "ignored stderr"
+  },
+  {
+   "name": "error line with an empty message falls back to stderr",
+   "lines": [
+    "{\"type\":\"error\",\"message\":\"\"}"
+   ],
+   "code": 1,
+   "stderrTail": "line1\nline2\n",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 1,
+     "message": "line1 line2",
+     "stderr": "line1\nline2\n"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "line1 line2"
+  },
+  {
+   "name": "stderr's last three lines joined by a space",
+   "lines": [],
+   "code": 1,
+   "stderrTail": "a\nb\nc\nd\ne\n",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 1,
+     "message": "c d e",
+     "stderr": "a\nb\nc\nd\ne\n"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "c d e",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "stderr with two lines and surrounding whitespace",
+   "lines": [],
+   "code": 2,
+   "stderrTail": "  \nfirst\nsecond  \n\n",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 2,
+     "message": "first second",
+     "stderr": "  \nfirst\nsecond  \n\n"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "first second",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "stderr with CRLF line endings",
+   "lines": [],
+   "code": 1,
+   "stderrTail": "a\r\nb\r\nc\r\n",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 1,
+     "message": "a\r b\r c",
+     "stderr": "a\r\nb\r\nc\r\n"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "a\r b\r c",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "no stderr: exit code message",
+   "lines": [],
+   "code": 7,
+   "stderrTail": "",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 7,
+     "message": "exit code 7",
+     "stderr": ""
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "exit code 7",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "whitespace-only stderr",
+   "lines": [],
+   "code": 9,
+   "stderrTail": " \n \n",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 9,
+     "message": "exit code 9",
+     "stderr": " \n \n"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "exit code 9",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "killed host: no exit code",
+   "lines": [],
+   "code": null,
+   "stderrTail": "",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": null,
+     "message": "exit code null",
+     "stderr": ""
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "exit code null",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "killed host with stderr",
+   "lines": [
+    "{\"type\":\"progress\",\"stage\":\"Loading source pack\"}"
+   ],
+   "code": null,
+   "stderrTail": "terminated",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": null,
+     "message": "terminated",
+     "stderr": "terminated"
+    },
+    "progress": [
+     {
+      "stage": "Loading source pack",
+      "item": null,
+      "current": "0",
+      "total": "0"
+     }
+    ]
+   },
+   "optimizerMarkerToday": "terminated",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "result line but exit 1",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}"
+   ],
+   "code": 1,
+   "stderrTail": "crashed after result",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 1,
+     "message": "crashed after result",
+     "stderr": "crashed after result"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "crashed after result",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "probe line but exit 2 (host too old style)",
+   "lines": [
+    "{\"type\":\"probe\",\"hostVersion\":\"t\",\"consumers\":[{\"path\":\"a.pack\",\"relevant\":false,\"reasons\":{}}]}"
+   ],
+   "code": 2,
+   "stderrTail": "Unknown action 'check'. Usage: ...",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 2,
+     "message": "Unknown action 'check'. Usage: ...",
+     "stderr": "Unknown action 'check'. Usage: ..."
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "Unknown action 'check'. Usage: ...",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "exit 2 with usage text",
+   "lines": [],
+   "code": 2,
+   "stderrTail": "Usage: WH3AssetHost optimize --request <file>",
+   "expect": {
+    "outcome": {
+     "kind": "failed",
+     "exitCode": 2,
+     "message": "Usage: WH3AssetHost optimize --request <file>",
+     "stderr": "Usage: WH3AssetHost optimize --request <file>"
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": "Usage: WH3AssetHost optimize --request <file>",
+   "changesIn": "D-FAILMARK"
+  },
+  {
+   "name": "progress consumer that throws never stops the run",
+   "lines": [
+    "{\"type\":\"progress\",\"stage\":\"A\"}",
+    "{\"type\":\"progress\",\"stage\":\"B\"}",
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}"
+   ],
+   "code": 0,
+   "progressThrows": true,
+   "expect": {
+    "outcome": {
+     "kind": "result",
+     "result": {
+      "type": "result",
+      "status": "succeeded",
+      "outputPackPath": "o.pack",
+      "reportPath": "r.txt"
+     }
+    },
+    "progress": [
+     {
+      "stage": "A",
+      "item": null,
+      "current": "0",
+      "total": "0"
+     },
+     {
+      "stage": "B",
+      "item": null,
+      "current": "0",
+      "total": "0"
+     }
+    ]
+   },
+   "optimizerMarkerToday": null
+  },
+  {
+   "name": "line with CRLF",
+   "lines": [
+    "{\"type\":\"result\",\"status\":\"succeeded\",\"outputPackPath\":\"o.pack\",\"reportPath\":\"r.txt\"}\r"
+   ],
+   "code": 0,
+   "expect": {
+    "outcome": {
+     "kind": "result",
+     "result": {
+      "type": "result",
+      "status": "succeeded",
+      "outputPackPath": "o.pack",
+      "reportPath": "r.txt"
+     }
+    },
+    "progress": []
+   },
+   "optimizerMarkerToday": null
+  }
+ ],
+ "progress": [
+  {
+   "name": "in-order stages with partial progress",
+   "check": false,
+   "stages": [
+    [
+     "Loading source pack",
+     0,
+     0
+    ],
+    [
+     "Validating VMD roots",
+     0,
+     258
+    ],
+    [
+     "Validating VMD roots",
+     129,
+     258
+    ],
+    [
+     "Validating VMD roots",
+     258,
+     258
+    ],
+    [
+     "Resolving unit categories",
+     1,
+     3
+    ],
+    [
+     "Resolving unit categories",
+     3,
+     3
+    ]
+   ],
+   "expectFractions": [
+    "0",
+    "0.0051768766177739435",
+    "0.006471095772217429",
+    "0.007765314926660915",
+    "0.03336209375898764",
+    "0.08455565142364109"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "unknown stage holds the last value",
+   "check": false,
+   "stages": [
+    [
+     "Loading source pack",
+     1,
+     1
+    ],
+    [
+     "Never heard of it",
+     5,
+     10
+    ],
+    [
+     "Auditing LODs",
+     1,
+     2
+    ]
+   ],
+   "expectFractions": [
+    "0.0051768766177739435",
+    "0.0051768766177739435",
+    "0.11691113028472824"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "a stage that goes back is ignored",
+   "check": false,
+   "stages": [
+    [
+     "Auditing LODs",
+     1,
+     2
+    ],
+    [
+     "Loading source pack",
+     1,
+     1
+    ],
+    [
+     "Auditing LODs",
+     2,
+     2
+    ],
+    [
+     "Validating VMD roots",
+     1,
+     1
+    ]
+   ],
+   "expectFractions": [
+    "0.11691113028472824",
+    "0.11691113028472824",
+    "0.11691113028472824",
+    "0.11691113028472824"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "second occurrence uses the #2 entry",
+   "check": false,
+   "stages": [
+    [
+     "Pruning unused assets",
+     1,
+     2
+    ],
+    [
+     "Finding unused assets",
+     1,
+     2
+    ],
+    [
+     "Checking retained references",
+     1,
+     2
+    ],
+    [
+     "Pruning unused assets",
+     1,
+     2
+    ],
+    [
+     "Texture downscale analysis",
+     1,
+     2
+    ],
+    [
+     "Texture downscale analysis",
+     2,
+     2
+    ]
+   ],
+   "expectFractions": [
+    "0.8891285591026747",
+    "0.8917169974115617",
+    "0.8999137187230372",
+    "0.9081104400345126",
+    "0.9081104400345126",
+    "0.9081104400345126"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "third occurrence has no band and holds",
+   "check": false,
+   "stages": [
+    [
+     "Pruning unused assets",
+     0,
+     1
+    ],
+    [
+     "Auditing LODs",
+     0,
+     1
+    ],
+    [
+     "Pruning unused assets",
+     0,
+     1
+    ],
+    [
+     "Auditing LODs",
+     0,
+     1
+    ],
+    [
+     "Pruning unused assets",
+     1,
+     1
+    ]
+   ],
+   "expectFractions": [
+    "0.8878343399482314",
+    "0.8878343399482314",
+    "0.9068162208800691",
+    "0.9068162208800691",
+    "0.9068162208800691"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "current beyond total, negative current and zero total clamp",
+   "check": false,
+   "stages": [
+    [
+     "Loading source pack",
+     9,
+     3
+    ],
+    [
+     "Validating VMD roots",
+     -4,
+     5
+    ],
+    [
+     "Resolving unit categories",
+     3,
+     0
+    ],
+    [
+     "Selecting atlas VMD population",
+     1,
+     -1
+    ],
+    [
+     "Scanning source dependencies",
+     0.5,
+     4
+    ]
+   ],
+   "expectFractions": [
+    "0.0051768766177739435",
+    "0.0051768766177739435",
+    "0.007765314926660915",
+    "0.08455565142364109",
+    "0.08843830888697156"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "same stage repeated keeps the highest value",
+   "check": false,
+   "stages": [
+    [
+     "Optimizing geometry",
+     3,
+     4
+    ],
+    [
+     "Optimizing geometry",
+     1,
+     4
+    ],
+    [
+     "Optimizing geometry",
+     4,
+     4
+    ]
+   ],
+   "expectFractions": [
+    "0.7713546160483177",
+    "0.7713546160483177",
+    "0.7808455565142366"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  },
+  {
+   "name": "check table in order",
+   "check": true,
+   "stages": [
+    [
+     "Loading source pack",
+     0,
+     0
+    ],
+    [
+     "Validating VMD roots",
+     1,
+     2
+    ],
+    [
+     "Indexing WSModels",
+     1,
+     1
+    ],
+    [
+     "Resolving unit categories",
+     1,
+     4
+    ],
+    [
+     "Auditing LODs",
+     1,
+     2
+    ],
+    [
+     "Auditing bone weights",
+     1,
+     1
+    ],
+    [
+     "Collecting findings",
+     1,
+     1
+    ],
+    [
+     "Pruning unused assets",
+     1,
+     1
+    ]
+   ],
+   "expectFractions": [
+    "0",
+    "0.0278969957081545",
+    "0.03433476394849785",
+    "0.12553648068669526",
+    "0.5751072961373389",
+    "0.9957081545064377",
+    "1",
+    "1"
+   ],
+   "expectFinish": "1",
+   "expectAfterFinish": "1"
+  }
+ ],
+ "stageTables": {
+  "optimize": [
+   {
+    "name": "Loading source pack",
+    "seconds": "0.6"
+   },
+   {
+    "name": "Validating VMD roots",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Resolving unit categories",
+    "seconds": "8.9"
+   },
+   {
+    "name": "Selecting atlas VMD population",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Scanning source dependencies",
+    "seconds": "1.2"
+   },
+   {
+    "name": "Copying source pack",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Auditing LODs",
+    "seconds": "3.9"
+   },
+   {
+    "name": "Asset checks: reading materials",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Asset checks: comparing textures",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Asset checks: decoding alpha",
+    "seconds": "2.9"
+   },
+   {
+    "name": "Asset checks: comparing rigid parts",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Auditing bone weights",
+    "seconds": "0.6"
+   },
+   {
+    "name": "Indexing WSModels",
+    "seconds": "3.4"
+   },
+   {
+    "name": "Analyzing structural mesh merges",
+    "seconds": "0.5"
+   },
+   {
+    "name": "Texture downscale early estimate",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Texture downscale analysis",
+    "seconds": "1.1"
+   },
+   {
+    "name": "Vanilla texture coverage",
+    "seconds": "4.6"
+   },
+   {
+    "name": "Per-unit texture repack estimate",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Analyzing cross-rigid merges",
+    "seconds": "43.8"
+   },
+   {
+    "name": "Emitting cross-rigid merges",
+    "seconds": "2.3"
+   },
+   {
+    "name": "Shared texture repack",
+    "seconds": "8.3"
+   },
+   {
+    "name": "Merging compatible mesh parts",
+    "seconds": "1.6"
+   },
+   {
+    "name": "Optimizing geometry",
+    "seconds": "4.4"
+   },
+   {
+    "name": "Serializing modified rigids",
+    "seconds": "10.1"
+   },
+   {
+    "name": "Serializing modified WSModels",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Serializing modified VMDs",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Replacing modified assets",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Scanning rewritten dependencies",
+    "seconds": "1.4"
+   },
+   {
+    "name": "Pruning unused assets",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Finding unused assets",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Checking retained references",
+    "seconds": "1.6"
+   },
+   {
+    "name": "Pruning unused assets#2",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Texture downscale analysis#2",
+    "seconds": "1.3"
+   },
+   {
+    "name": "Downscaling textures",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Exact texture compaction",
+    "seconds": "1.5"
+   },
+   {
+    "name": "Compacting textures",
+    "seconds": "1.1"
+   },
+   {
+    "name": "Validating output",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Validating modified VMDs",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Validating modified rigids",
+    "seconds": "0.4"
+   },
+   {
+    "name": "Validating WSModels",
+    "seconds": "0.4"
+   },
+   {
+    "name": "Validating generated materials",
+    "seconds": "1.2"
+   },
+   {
+    "name": "Saving output pack",
+    "seconds": "3.7"
+   }
+  ],
+  "check": [
+   {
+    "name": "Loading source pack",
+    "seconds": "0.6"
+   },
+   {
+    "name": "Validating VMD roots",
+    "seconds": "0.1"
+   },
+   {
+    "name": "Indexing WSModels",
+    "seconds": "0.1"
+   },
+   {
+    "name": "Resolving unit categories",
+    "seconds": "8.5"
+   },
+   {
+    "name": "Indexing mesh dependencies",
+    "seconds": "0.2"
+   },
+   {
+    "name": "Auditing LODs",
+    "seconds": "7.8"
+   },
+   {
+    "name": "Asset checks: reading materials",
+    "seconds": "0.3"
+   },
+   {
+    "name": "Asset checks: comparing textures",
+    "seconds": "0.6"
+   },
+   {
+    "name": "Asset checks: decoding alpha",
+    "seconds": "3.3"
+   },
+   {
+    "name": "Auditing bone weights",
+    "seconds": "1.7"
+   },
+   {
+    "name": "Collecting findings",
+    "seconds": "0.1"
+   }
+  ]
+ },
+ "stageBands": {
+  "optimize": [
+   {
+    "name": "Loading source pack",
+    "start": "0",
+    "end": "0.0051768766177739435"
+   },
+   {
+    "name": "Validating VMD roots",
+    "start": "0.0051768766177739435",
+    "end": "0.007765314926660915"
+   },
+   {
+    "name": "Resolving unit categories",
+    "start": "0.007765314926660915",
+    "end": "0.08455565142364109"
+   },
+   {
+    "name": "Selecting atlas VMD population",
+    "start": "0.08455565142364109",
+    "end": "0.08714408973252807"
+   },
+   {
+    "name": "Scanning source dependencies",
+    "start": "0.08714408973252807",
+    "end": "0.09749784296807595"
+   },
+   {
+    "name": "Copying source pack",
+    "start": "0.09749784296807595",
+    "end": "0.10008628127696294"
+   },
+   {
+    "name": "Auditing LODs",
+    "start": "0.10008628127696294",
+    "end": "0.13373597929249356"
+   },
+   {
+    "name": "Asset checks: reading materials",
+    "start": "0.13373597929249356",
+    "end": "0.13632441760138056"
+   },
+   {
+    "name": "Asset checks: comparing textures",
+    "start": "0.13632441760138056",
+    "end": "0.1389128559102675"
+   },
+   {
+    "name": "Asset checks: decoding alpha",
+    "start": "0.1389128559102675",
+    "end": "0.16393442622950824"
+   },
+   {
+    "name": "Asset checks: comparing rigid parts",
+    "start": "0.16393442622950824",
+    "end": "0.1665228645383952"
+   },
+   {
+    "name": "Auditing bone weights",
+    "start": "0.1665228645383952",
+    "end": "0.17169974115616915"
+   },
+   {
+    "name": "Indexing WSModels",
+    "start": "0.17169974115616915",
+    "end": "0.20103537532355484"
+   },
+   {
+    "name": "Analyzing structural mesh merges",
+    "start": "0.20103537532355484",
+    "end": "0.2053494391716998"
+   },
+   {
+    "name": "Texture downscale early estimate",
+    "start": "0.2053494391716998",
+    "end": "0.20793787748058676"
+   },
+   {
+    "name": "Texture downscale analysis",
+    "start": "0.20793787748058676",
+    "end": "0.21742881794650568"
+   },
+   {
+    "name": "Vanilla texture coverage",
+    "start": "0.21742881794650568",
+    "end": "0.25711820534943924"
+   },
+   {
+    "name": "Per-unit texture repack estimate",
+    "start": "0.25711820534943924",
+    "end": "0.25970664365832624"
+   },
+   {
+    "name": "Analyzing cross-rigid merges",
+    "start": "0.25970664365832624",
+    "end": "0.6376186367558242"
+   },
+   {
+    "name": "Emitting cross-rigid merges",
+    "start": "0.6376186367558242",
+    "end": "0.6574633304572909"
+   },
+   {
+    "name": "Shared texture repack",
+    "start": "0.6574633304572909",
+    "end": "0.7290767903364971"
+   },
+   {
+    "name": "Merging compatible mesh parts",
+    "start": "0.7290767903364971",
+    "end": "0.7428817946505609"
+   },
+   {
+    "name": "Optimizing geometry",
+    "start": "0.7428817946505609",
+    "end": "0.7808455565142366"
+   },
+   {
+    "name": "Serializing modified rigids",
+    "start": "0.7808455565142366",
+    "end": "0.8679896462467646"
+   },
+   {
+    "name": "Serializing modified WSModels",
+    "start": "0.8679896462467646",
+    "end": "0.8705780845556516"
+   },
+   {
+    "name": "Serializing modified VMDs",
+    "start": "0.8705780845556516",
+    "end": "0.8731665228645384"
+   },
+   {
+    "name": "Replacing modified assets",
+    "start": "0.8731665228645384",
+    "end": "0.8757549611734254"
+   },
+   {
+    "name": "Scanning rewritten dependencies",
+    "start": "0.8757549611734254",
+    "end": "0.8878343399482314"
+   },
+   {
+    "name": "Pruning unused assets",
+    "start": "0.8878343399482314",
+    "end": "0.8904227782571182"
+   },
+   {
+    "name": "Finding unused assets",
+    "start": "0.8904227782571182",
+    "end": "0.8930112165660052"
+   },
+   {
+    "name": "Checking retained references",
+    "start": "0.8930112165660052",
+    "end": "0.9068162208800691"
+   },
+   {
+    "name": "Pruning unused assets#2",
+    "start": "0.9068162208800691",
+    "end": "0.909404659188956"
+   },
+   {
+    "name": "Texture downscale analysis#2",
+    "start": "0.909404659188956",
+    "end": "0.9206212251941328"
+   },
+   {
+    "name": "Downscaling textures",
+    "start": "0.9206212251941328",
+    "end": "0.9232096635030198"
+   },
+   {
+    "name": "Exact texture compaction",
+    "start": "0.9232096635030198",
+    "end": "0.9361518550474547"
+   },
+   {
+    "name": "Compacting textures",
+    "start": "0.9361518550474547",
+    "end": "0.9456427955133735"
+   },
+   {
+    "name": "Validating output",
+    "start": "0.9456427955133735",
+    "end": "0.9482312338222605"
+   },
+   {
+    "name": "Validating modified VMDs",
+    "start": "0.9482312338222605",
+    "end": "0.9508196721311474"
+   },
+   {
+    "name": "Validating modified rigids",
+    "start": "0.9508196721311474",
+    "end": "0.9542709232096634"
+   },
+   {
+    "name": "Validating WSModels",
+    "start": "0.9542709232096634",
+    "end": "0.9577221742881794"
+   },
+   {
+    "name": "Validating generated materials",
+    "start": "0.9577221742881794",
+    "end": "0.9680759275237273"
+   },
+   {
+    "name": "Saving output pack",
+    "start": "0.9680759275237273",
+    "end": "1"
+   }
+  ]
+ },
+ "replay": {
+  "file": "test/fixtures/optimizerHostStdout.jsonl",
+  "lineCount": 412,
+  "kinds": {
+   "progress": 411,
+   "result": 1
+  },
+  "progressFractions": [
+   "0",
+   "0.0051768766177739435",
+   "0.007765314926660915",
+   "0.007765314926660915",
+   "0.08629475841242454",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.08714408973252807",
+   "0.09749784296807595",
+   "0.10008628127696294",
+   "0.100281919056123",
+   "0.10399903686016418",
+   "0.10693360354756509",
+   "0.10732487910588523",
+   "0.10908561911832577",
+   "0.11025944579328614",
+   "0.11084635913076633",
+   "0.11162891024740658",
+   "0.11221582358488677",
+   "0.11241146136404682",
+   "0.1145634769348075",
+   "0.11632421694724807",
+   "0.11730240584304838",
+   "0.11828059473884868",
+   "0.11945442141380905",
+   "0.12062824808876943",
+   "0.12297590143869017",
+   "0.12414972811365053",
+   "0.12493227923029078",
+   "0.12551919256777097",
+   "0.12669301924273133",
+   "0.12884503481349202",
+   "0.1294319481509722",
+   "0.13060577482593258",
+   "0.13177960150089293",
+   "0.13217087705921307",
+   "0.13236651483837314",
+   "0.13373597929249356",
+   "0.13373912060112086",
+   "0.13503962237281894",
+   "0.13632441760138056",
+   "0.1363387978142077",
+   "0.13774805867126838",
+   "0.1383088869715272",
+   "0.1389128559102675",
+   "0.13905918088289465",
+   "0.14022978066391176",
+   "0.14169303039018313",
+   "0.1422783302806917",
+   "0.14286363017120024",
+   "0.14374158000696308",
+   "0.14388790497959023",
+   "0.1456438046511159",
+   "0.14739970432264154",
+   "0.14783867924052296",
+   "0.1479850042131501",
+   "0.14813132918577726",
+   "0.14900927902154007",
+   "0.1506188537204386",
+   "0.15178945350145573",
+   "0.15369167814560852",
+   "0.1554475778171342",
+   "0.15705715251603272",
+   "0.15837407726967698",
+   "0.1596910020233212",
+   "0.16217852655798257",
+   "0.16393442622950824",
+   "0.1665228645383952",
+   "0.16654090243601813",
+   "0.1668836224908533",
+   "0.16767728998626116",
+   "0.16863329856027517",
+   "0.16944500395330594",
+   "0.17038297462969704",
+   "0.17150132428231718",
+   "0.17169974115616915",
+   "0.17175416719358544",
+   "0.20103537532355484",
+   "0.2010448152882116",
+   "0.20158289327364765",
+   "0.20248912988069778",
+   "0.20365968549813754",
+   "0.20470752157503927",
+   "0.2053494391716998",
+   "0.2053494391716998",
+   "0.20795974600700592",
+   "0.20839711653538928",
+   "0.21014659864892274",
+   "0.21189608076245617",
+   "0.2136455628759896",
+   "0.21517635972533136",
+   "0.21714452710305648",
+   "0.21736321236724818",
+   "0.21742881794650568",
+   "0.21742881794650568",
+   "0.21752242499226732",
+   "0.21845849544988366",
+   "0.21939456590750003",
+   "0.22033063636511638",
+   "0.2222027772803491",
+   "0.2240749181955818",
+   "0.22501098865319819",
+   "0.22688312956843087",
+   "0.22875527048366362",
+   "0.22969134094127996",
+   "0.23156348185651268",
+   "0.2334356227717454",
+   "0.23530776368697812",
+   "0.23717990460221083",
+   "0.23905204551744352",
+   "0.24092418643267627",
+   "0.24279632734790896",
+   "0.2446684682631417",
+   "0.2465406091783744",
+   "0.2484127500936071",
+   "0.2502848910088398",
+   "0.25215703192407257",
+   "0.2549652432969216",
+   "0.25590131375453795",
+   "0.25683738421215435",
+   "0.25711820534943924",
+   "0.25711820534943924",
+   "0.25791010200101655",
+   "0.25970664365832624",
+   "0.2619038064088931",
+   "0.31024138692136377",
+   "0.3541846419327007",
+   "0.35857896743383444",
+   "0.3695647811866687",
+   "0.3761562694383692",
+   "0.3783534321889361",
+   "0.38055059493950294",
+   "0.38714208319120347",
+   "0.39593073419347086",
+   "0.40911371069687197",
+   "0.422296687200273",
+   "0.4398739892048078",
+   "0.4442683147059415",
+   "0.45745129120934264",
+   "0.4618456167104763",
+   "0.4640427794610431",
+   "0.46843710496217683",
+   "0.47283143046331055",
+   "0.49040873246784533",
+   "0.5035917089712465",
+   "0.5211690109757812",
+   "0.5233661737263481",
+   "0.525563336476915",
+   "0.5299576619780486",
+   "0.5343519874791822",
+   "0.5387463129803161",
+   "0.5409434757308829",
+   "0.5453378012320166",
+   "0.5475349639825834",
+   "0.5519292894837171",
+   "0.5541264522342839",
+   "0.567309428737685",
+   "0.5717037542388188",
+   "0.5804924052410861",
+   "0.5870838934927867",
+   "0.5936753817444873",
+   "0.5980697072456209",
+   "0.6046611954973214",
+   "0.6200413347512894",
+   "0.62663282300299",
+   "0.6376186367558242",
+   "0.6380500431406387",
+   "0.6393442622950821",
+   "0.6415012942191546",
+   "0.6453839516824851",
+   "0.646246764452114",
+   "0.6527178602243314",
+   "0.6535806729939605",
+   "0.6548748921484039",
+   "0.6574633304572909",
+   "0.6574633304572909",
+   "0.657942350255814",
+   "0.6584213700543371",
+   "0.6586608799535987",
+   "0.6589003898528603",
+   "0.6608164690469527",
+   "0.6612954888454758",
+   "0.6615349987447374",
+   "0.6627325482410452",
+   "0.6632115680395683",
+   "0.6668042165284916",
+   "0.7290767903364971",
+   "0.7291069982233988",
+   "0.7292882455448088",
+   "0.7304361452470723",
+   "0.7317350843838442",
+   "0.7331850629551244",
+   "0.7336079733717478",
+   "0.7337288049193544",
+   "0.7339100522407646",
+   "0.7339704680145679",
+   "0.7340610916752729",
+   "0.73653813840121",
+   "0.7379277011986868",
+   "0.739468303430672",
+   "0.7417641028351991",
+   "0.7428817946505609",
+   "0.7431132810033882",
+   "0.7435762537090428",
+   "0.7440392264146973",
+   "0.744502199120352",
+   "0.7454281445316612",
+   "0.7458911172373157",
+   "0.7470485490014521",
+   "0.7479744944127613",
+   "0.749363412529725",
+   "0.7502893579410342",
+   "0.7512153033523434",
+   "0.7523727351164798",
+   "0.753298680527789",
+   "0.7539931395862709",
+   "0.7551505713504073",
+   "0.7563080031145438",
+   "0.7572339485258529",
+   "0.7583913802899894",
+   "0.7593173257012986",
+   "0.760474757465435",
+   "0.7614007028767442",
+   "0.7623266482880533",
+   "0.7630211073465352",
+   "0.7634840800521898",
+   "0.7641785391106717",
+   "0.7651044845219809",
+   "0.7662619162861173",
+   "0.7669563753445992",
+   "0.7683452934615629",
+   "0.7695027252256994",
+   "0.7706601569898358",
+   "0.7720490751067995",
+   "0.7729750205181087",
+   "0.7743639386350725",
+   "0.7755213703992089",
+   "0.7762158294576907",
+   "0.7766788021633454",
+   "0.7780677202803091",
+   "0.7796881247501002",
+   "0.7808455565142366",
+   "0.7808455565142366",
+   "0.7808455565142366",
+   "0.7808455565142366",
+   "0.7808811982687284",
+   "0.780952481777712",
+   "0.7809881235322039",
+   "0.7810594070411876",
+   "0.7810594070411876",
+   "0.7811306905501713",
+   "0.7812019740591549",
+   "0.7812019740591549",
+   "0.7812732575681386",
+   "0.7813088993226304",
+   "0.7813445410771223",
+   "0.7814158245861059",
+   "0.7815227498495814",
+   "0.7815583916040733",
+   "0.7817366003765324",
+   "0.7818435256400079",
+   "0.7818791673944997",
+   "0.7819148091489916",
+   "0.7819860926579753",
+   "0.7820930179214507",
+   "0.7821999431849261",
+   "0.782235584939418",
+   "0.7822712266939098",
+   "0.7823068684484017",
+   "0.7824850772208608",
+   "0.7825920024843364",
+   "0.78266328599332",
+   "0.7827345695023037",
+   "0.7828414947657791",
+   "0.782877136520271",
+   "0.7829840617837465",
+   "0.7830553452927301",
+   "0.7831622705562057",
+   "0.7831979123106975",
+   "0.7832335540651894",
+   "0.7832691958196811",
+   "0.7833404793286648",
+   "0.7833761210831567",
+   "0.7834117628376485",
+   "0.7834474045921402",
+   "0.7835899716101076",
+   "0.7837325386280749",
+   "0.7837681803825668",
+   "0.7838394638915505",
+   "0.7839107474005341",
+   "0.7840176726640096",
+   "0.7840889561729932",
+   "0.7841602396819769",
+   "0.7841958814364688",
+   "0.7843384484544361",
+   "0.7845522989813871",
+   "0.7846948659993543",
+   "0.7847305077538462",
+   "0.7848017912628299",
+   "0.7848374330173217",
+   "0.7850156417897809",
+   "0.7851225670532563",
+   "0.7853007758257156",
+   "0.785407701089191",
+   "0.785407701089191",
+   "0.7854789845981747",
+   "0.7855146263526666",
+   "0.785621551616142",
+   "0.7857641186341093",
+   "0.7858710438975849",
+   "0.7859779691610603",
+   "0.7861205361790277",
+   "0.7862274614425031",
+   "0.786263103196995",
+   "0.7862987449514868",
+   "0.7863343867059787",
+   "0.7864056702149623",
+   "0.7864056702149623",
+   "0.7864413119694541",
+   "0.786476953723946",
+   "0.7865482372329297",
+   "0.7865838789874214",
+   "0.7866195207419133",
+   "0.7866551624964051",
+   "0.8681643261326404",
+   "0.8709232096635031",
+   "0.8731665228645384",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8757549611734254",
+   "0.8878343399482314",
+   "0.8904231856927092",
+   "0.8930112165660052",
+   "0.8930133895558233",
+   "0.8973593691919208",
+   "0.897902616646433",
+   "0.8984458641009452",
+   "0.8990977610463599",
+   "0.899641008500872",
+   "0.9001842559553842",
+   "0.9009448023917013",
+   "0.9014337251007623",
+   "0.9014880498462134",
+   "0.9017596735734696",
+   "0.901868323064372",
+   "0.9019769725552744",
+   "0.9068162208800691",
+   "0.909404659188956",
+   "0.909404659188956",
+   "0.9094305634984368",
+   "0.9102076927828601",
+   "0.9122800375413224",
+   "0.9143523822997845",
+   "0.916165683963439",
+   "0.9174608994374779",
+   "0.9197922872907479",
+   "0.9205694165751712",
+   "0.9206212251941328",
+   "0.9209910020954024",
+   "0.9232096635030198",
+   "0.9232096635030198",
+   "0.9361696616899798",
+   "0.936490181255433",
+   "0.9390721444215836",
+   "0.9394460839146123",
+   "0.9403542226833962",
+   "0.9417075275153096",
+   "0.9420102404382376",
+   "0.9430252190621726",
+   "0.9441114242562083",
+   "0.9445922036043881",
+   "0.9456427955133735",
+   "0.9456427955133735",
+   "0.948232454783727",
+   "0.9508196721311474",
+   "0.9508407163450407",
+   "0.9516824849007763",
+   "0.952524253456512",
+   "0.9534712430817146",
+   "0.9541867463540898",
+   "0.9542709232096634",
+   "0.9542923595517661",
+   "0.9551498132358693",
+   "0.9560287032620753",
+   "0.9569504659724863",
+   "0.9577221742881794",
+   "0.9581363244176013",
+   "0.9680759275237273",
+   "0.9680759275237273"
+  ],
+  "beforeFinish": "0.9680759275237273",
+  "finish": "1",
+  "outcomeKind": "result"
+ }
+}

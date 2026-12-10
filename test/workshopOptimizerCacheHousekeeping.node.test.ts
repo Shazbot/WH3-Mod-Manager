@@ -3,11 +3,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  OPTIMIZER_CACHE_EXPIRY_MS,
-  WorkshopOptimizerCache,
-  formatHousekeepingLine,
-} from "../src/workshopModOptimizer/cache";
+import { OPTIMIZER_CACHE_EXPIRY_MS, formatHousekeepingLine } from "../src/workshopModOptimizer/cache";
+import { makeTestCache, type TestOptimizerCache } from "./helpers/workshopOptimizer/cacheHarness";
 import { scheduleStartupHousekeeping } from "../src/workshopModOptimizer/housekeepingSchedule";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,14 +22,14 @@ const key = (n: number) => n.toString(16).padStart(32, "0");
 
 describe("optimizer cache housekeeping", () => {
   let offset = 0;
-  let cache: WorkshopOptimizerCache;
+  let cache: TestOptimizerCache;
   let sources: string;
   const now = () => Date.now() + offset;
 
   beforeEach(() => {
     offset = 0;
     sources = tempDirectory();
-    cache = new WorkshopOptimizerCache({ root: tempDirectory(), now });
+    cache = makeTestCache({ root: tempDirectory(), now });
   });
 
   /** Adds an entry for a source pack that exists on disk unless `missing`. */
@@ -169,7 +166,7 @@ describe("optimizer cache housekeeping", () => {
   });
 
   it("still holds the per-source cap and the size budget", async () => {
-    cache = new WorkshopOptimizerCache({ root: tempDirectory(), now, budgetBytes: 25 });
+    cache = makeTestCache({ root: tempDirectory(), now, budgetBytes: 25 });
     await add(1, "a.pack", { bytes: 10 });
     offset += 1000;
     await add(2, "a.pack", { bytes: 10 });
@@ -187,13 +184,13 @@ describe("optimizer cache housekeeping", () => {
 
   it("prunes older entries for the same source across profiles", async () => {
     const root = tempDirectory();
-    cache = new WorkshopOptimizerCache({ root, now, maxEntriesPerSource: 2 });
+    cache = makeTestCache({ root, now, maxEntriesPerSource: 2 });
     await add(1, "a.pack", { profile: "old" });
     offset += 1000;
     await add(2, "a.pack", { profile: "new" });
     expect(await keys()).toEqual([key(1), key(2)]);
 
-    cache = new WorkshopOptimizerCache({ root, now });
+    cache = makeTestCache({ root, now });
     await cache.housekeep();
     expect(await keys()).toEqual([key(2)]);
   });

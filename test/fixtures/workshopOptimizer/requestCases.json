@@ -1,0 +1,256 @@
+{
+ "description": "Request JSON texts as written to the request file (JSON.stringify, no whitespace). Paths in $CACHE are placeholders; <uuid> is a random v4. `args` are the host arguments with the request file as $REQUEST.",
+ "optimizer": [
+  {
+   "scenario": "a single mod has no other mods: narrow key without a probe, then restored from the cache",
+   "calls": [
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[],\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "batch probe for two mods, narrow keys, results, then an alias hit without a probe",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\aaa.pack\",\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\bbb.pack\",\"C:\\\\ws\\\\unit_two.pack\",\"C:\\\\ws\\\\zzz.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\unit_two.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\aaa.pack\",\"C:\\\\ws\\\\bbb.pack\",\"C:\\\\ws\\\\unit_two.pack\",\"C:\\\\ws\\\\zzz.pack\"],\"sourceLoadOrderIndex\":1,\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_two.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\aaa.pack\",\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\bbb.pack\",\"C:\\\\ws\\\\zzz.pack\"],\"sourceLoadOrderIndex\":3,\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_two.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_two.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "dependency packs by workshop id, by name and in reverse: requests carry them and keys include them",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\base.pack\",\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\by_name.pack\",\"C:\\\\ws\\\\reverse.pack\",\"C:\\\\ws\\\\unrelated.pack\",\"C:\\\\ws\\\\disabled_dep.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\unit_one.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\base.pack\",\"C:\\\\ws\\\\by_name.pack\",\"C:\\\\ws\\\\reverse.pack\",\"C:\\\\ws\\\\unrelated.pack\",\"C:\\\\ws\\\\disabled_dep.pack\"],\"sourceLoadOrderIndex\":1,\"dependencyPackPaths\":[\"C:\\\\ws\\\\base.pack\",\"C:\\\\ws\\\\reverse.pack\"],\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "dependency packs by pack name (case-insensitive) and the requires-source name rule",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit_One.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\Unit_One.pack\",\"C:\\\\ws\\\\by_name.pack\",\"C:\\\\ws\\\\later.pack\",\"C:\\\\ws\\\\other.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\Unit_One.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit_One.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\by_name.pack\",\"C:\\\\ws\\\\later.pack\",\"C:\\\\ws\\\\other.pack\"],\"sourceLoadOrderIndex\":0,\"dependencyPackPaths\":[\"C:\\\\ws\\\\by_name.pack\",\"C:\\\\ws\\\\later.pack\"],\"outputPackPath\":\"$CACHE/tmp/<uuid>-Unit_One.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-Unit_One.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "options, rigid compression off, schema path, parent pid and low priority",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST",
+      "--parent-pid",
+      "4242"
+     ],
+     "lowPriority": true,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"dbSchemaPath\":\"K:\\\\app\\\\schema\\\\schema_wh3.json.zst\",\"consumerPackPaths\":[\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\rel.pack\",\"C:\\\\ws\\\\other.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\unit_one.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST",
+      "--parent-pid",
+      "4242"
+     ],
+     "lowPriority": true,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"dbSchemaPath\":\"K:\\\\app\\\\schema\\\\schema_wh3.json.zst\",\"consumerPackPaths\":[\"C:\\\\ws\\\\rel.pack\",\"C:\\\\ws\\\\other.pack\"],\"sourceLoadOrderIndex\":0,\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":true,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":false,\"atlasAllVmds\":true,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":true,\"armyScope\":\"culture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "an unreadable pack is not a consumer",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\a.pack\",\"C:\\\\ws\\\\unit_one.pack\",\"C:\\\\ws\\\\z.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\unit_one.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\a.pack\",\"C:\\\\ws\\\\z.pack\"],\"sourceLoadOrderIndex\":1,\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "a mod outside the load order: every enabled pack loads before it",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_x.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\a.pack\",\"C:\\\\ws\\\\b.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\unit_x.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\unit_x.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\a.pack\",\"C:\\\\ws\\\\b.pack\"],\"sourceLoadOrderIndex\":2,\"outputPackPath\":\"$CACHE/tmp/<uuid>-unit_x.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-unit_x.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "paths with forward slashes and upper case keep the sent path but share the key",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:/WS/Unit_One.pack\",\"consumerPackPaths\":[\"C:/WS/Unit_One.pack\",\"C:\\\\ws\\\\Other.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:/WS/Unit_One.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:/WS/Unit_One.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\Other.pack\"],\"sourceLoadOrderIndex\":0,\"outputPackPath\":\"$CACHE/tmp/<uuid>-Unit_One.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-Unit_One.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  },
+  {
+   "scenario": "unicode mod names and hash-sensitive characters in the host log",
+   "calls": [
+    {
+     "kind": "probe",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\ünï_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\ünï_one.pack\",\"C:\\\\ws\\\\日本語.pack\"],\"probeOnly\":true,\"probeSources\":[\"C:\\\\ws\\\\ünï_one.pack\"],\"cacheDirectory\":\"$CACHE/host-cache\"}"
+    },
+    {
+     "kind": "optimize",
+     "args": [
+      "optimize",
+      "--request",
+      "$REQUEST"
+     ],
+     "lowPriority": false,
+     "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\userdata\\\\vanilla-pack-files-cache.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\ünï_one.pack\",\"consumerPackPaths\":[\"C:\\\\ws\\\\日本語.pack\"],\"sourceLoadOrderIndex\":0,\"outputPackPath\":\"$CACHE/tmp/<uuid>-ünï_one.pack\",\"reportPath\":\"$CACHE/tmp/<uuid>-ünï_one.pack.report.txt\",\"cacheDirectory\":\"$CACHE/host-cache\",\"options\":{\"mergeCompatibleMeshes\":true,\"shareAtlasesAcrossVmds\":true,\"optimizeGeometry\":true,\"lodAwareAtlasPlanning\":true,\"crossRigidMerges\":true,\"buildAtlases\":false,\"downscaleTextures\":true,\"sharedTextureRepack\":true,\"compactTextures\":true,\"dropUnreadAlpha\":true,\"remakeEditorLods\":true,\"pruneDeadFiles\":true,\"switchOpaqueAlphaShaders\":true,\"compressRigidModels\":true,\"atlasAllVmds\":false,\"scoreAllGameUnits\":false,\"crossRigidOnly\":false,\"reportDiagnostics\":false,\"armyScope\":\"subculture\",\"siblingScope\":\"model\"}}"
+    }
+   ]
+  }
+ ],
+ "check": [
+  {
+   "input": {},
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\"}"
+  },
+  {
+   "input": {
+    "schema": "K:\\s\\schema.zst",
+    "deps": [
+     "C:\\a.pack",
+     "C:/b.pack"
+    ]
+   },
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\",\"dbSchemaPath\":\"K:\\\\s\\\\schema.zst\",\"dependencyPackPaths\":[\"C:\\\\a.pack\",\"C:/b.pack\"]}"
+  },
+  {
+   "input": {
+    "deps": []
+   },
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\"}"
+  }
+ ]
+}

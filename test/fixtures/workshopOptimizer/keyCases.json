@@ -1,0 +1,1025 @@
+{
+ "description": "Cache keys: sha256(JSON text).hex[0..32]. mtimeMs inputs are the unrounded doubles, Math.round is applied before hashing. exactJson/narrowJson are the hashed texts.",
+ "cases": [
+  {
+   "name": "audit example",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Ünï.pack ",
+     "size": 123,
+     "mtimeMs": 1700000000123.5
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 2,
+     "mtimeMs": 2.5,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"ünï.pack \",\"size\":123,\"mtimeMs\":1700000000124},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true],[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "exactKey": "5a0bb03462a0eb8dca01fa7c141ca4f3",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"ünï.pack \",\"size\":123,\"mtimeMs\":1700000000124},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "narrowKey": "4d3c4f44a9d08a9e7a3397975a2b9e82"
+  },
+  {
+   "name": "empty consumers",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [],
+   "narrowSubset": [],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[]}",
+   "exactKey": "ee4f1753c112ce94581e25660f74b92a",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[]}",
+   "narrowKey": "a9965d19faa55e01249c042d6dac900d"
+  },
+  {
+   "name": "all consumers relevant, after and before",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\one.pack",
+     "size": 10,
+     "mtimeMs": 1000,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\two.pack",
+     "size": 20,
+     "mtimeMs": 2000,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\one.pack\",10,1000,true],[\"c:\\\\w\\\\two.pack\",20,2000,false]]}",
+   "exactKey": "74690f8cf6e9605cb23d079618a81571",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\one.pack\",10,1000,true],[\"c:\\\\w\\\\two.pack\",20,2000,false]]}",
+   "narrowKey": "600968dc26f00ecb7a0d04f8933cdcff"
+  },
+  {
+   "name": "consumer order is part of the key",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\two.pack",
+     "size": 20,
+     "mtimeMs": 2000,
+     "beforeSource": false
+    },
+    {
+     "path": "C:\\w\\one.pack",
+     "size": 10,
+     "mtimeMs": 1000,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\two.pack\",20,2000,false],[\"c:\\\\w\\\\one.pack\",10,1000,true]]}",
+   "exactKey": "d180bcc8da599fd51711929779ae4ad0",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\two.pack\",20,2000,false],[\"c:\\\\w\\\\one.pack\",10,1000,true]]}",
+   "narrowKey": "8a72ae53f89516f01a36cdb6aae41451"
+  },
+  {
+   "name": "slash and backslash paths hash alike",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/Workshop/Sub/a.pack",
+     "size": 5,
+     "mtimeMs": 50,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\Workshop\\Sub\\a.pack",
+     "size": 5,
+     "mtimeMs": 50,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\workshop\\\\sub\\\\a.pack\",5,50,true],[\"c:\\\\workshop\\\\sub\\\\a.pack\",5,50,true]]}",
+   "exactKey": "fef8c75d9811719f08da8bde5ed44bc4",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\workshop\\\\sub\\\\a.pack\",5,50,true],[\"c:\\\\workshop\\\\sub\\\\a.pack\",5,50,true]]}",
+   "narrowKey": "c2f4ac5265b6233b4d9a7f3e0abd82aa"
+  },
+  {
+   "name": "upper-case names",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "UPPER CASE Name.PACK",
+     "size": 1,
+     "mtimeMs": 10
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "D:\\MODS\\UPPER.PACK",
+     "size": 1,
+     "mtimeMs": 10,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"upper case name.pack\",\"size\":1,\"mtimeMs\":10},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"d:\\\\mods\\\\upper.pack\",1,10,false]]}",
+   "exactKey": "54a0875227234e0428ee2aa3c421f128",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"upper case name.pack\",\"size\":1,\"mtimeMs\":10},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"d:\\\\mods\\\\upper.pack\",1,10,false]]}",
+   "narrowKey": "8c57394142551f6e3745a06bbfe09e72"
+  },
+  {
+   "name": "non-ascii names, sigma and U+2028",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "ΟΔΥΣΣΕΥΣ   ünï ß İ.pack",
+     "size": 7,
+     "mtimeMs": 77
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\ΑΣ ünï .pack",
+     "size": 3,
+     "mtimeMs": 33,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\日本語.pack",
+     "size": 4,
+     "mtimeMs": 44,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"οδυσσευς   ünï ß i̇.pack\",\"size\":7,\"mtimeMs\":77},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\ας ünï .pack\",3,33,true],[\"c:\\\\w\\\\日本語.pack\",4,44,false]]}",
+   "exactKey": "7c382a29f820f51e9951dc07e56d86c1",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"οδυσσευς   ünï ß i̇.pack\",\"size\":7,\"mtimeMs\":77},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\ας ünï .pack\",3,33,true],[\"c:\\\\w\\\\日本語.pack\",4,44,false]]}",
+   "narrowKey": "b7bd1911156376facc1e48518d8cc9c9"
+  },
+  {
+   "name": "control character U+0001 and DEL in names",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "a\u0001bc.pack",
+     "size": 1,
+     "mtimeMs": 1
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\x\u0001y.pack",
+     "size": 1,
+     "mtimeMs": 1,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\qr.pack",
+     "size": 1,
+     "mtimeMs": 1,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"a\\u0001bc.pack\",\"size\":1,\"mtimeMs\":1},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\x\\u0001y.pack\",1,1,true],[\"c:\\\\w\\\\qr.pack\",1,1,true]]}",
+   "exactKey": "4e51eea86f1d4fdba594ceb102b6801a",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"a\\u0001bc.pack\",\"size\":1,\"mtimeMs\":1},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\x\\u0001y.pack\",1,1,true],[\"c:\\\\w\\\\qr.pack\",1,1,true]]}",
+   "narrowKey": "4b70f369e72e043d5b29147587c4f0e8"
+  },
+  {
+   "name": "quote, backslash and other escapes in names",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "q\"uote\\back\tt\nn\rr\bb\ff.pack",
+     "size": 1,
+     "mtimeMs": 1
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\\"q\".pack",
+     "size": 1,
+     "mtimeMs": 1,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"q\\\"uote\\\\back\\tt\\nn\\rr\\bb\\ff.pack\",\"size\":1,\"mtimeMs\":1},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\\\\"q\\\".pack\",1,1,true]]}",
+   "exactKey": "0987f4ac2b4331db22cc08cb5d333680",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"q\\\"uote\\\\back\\tt\\nn\\rr\\bb\\ff.pack\",\"size\":1,\"mtimeMs\":1},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\\\\"q\\\".pack\",1,1,true]]}",
+   "narrowKey": "4227c6cef28959c884f08e0b21745051"
+  },
+  {
+   "name": "mtime x.5 rounds up",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "m.pack",
+     "size": 1,
+     "mtimeMs": 1700000000000.5
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\a.pack",
+     "size": 1,
+     "mtimeMs": 2.5,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 1,
+     "mtimeMs": 3.5,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000001},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,3,true],[\"c:\\\\w\\\\b.pack\",1,4,true]]}",
+   "exactKey": "efe8df52d854e45a0b1da8460fabf560",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000001},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,3,true],[\"c:\\\\w\\\\b.pack\",1,4,true]]}",
+   "narrowKey": "2424514b854891604dacd30950322398"
+  },
+  {
+   "name": "mtime just below .5",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "m.pack",
+     "size": 1,
+     "mtimeMs": 1700000000000.4998
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\a.pack",
+     "size": 1,
+     "mtimeMs": 4.4999999,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 1,
+     "mtimeMs": 1700000000000.4998,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,4,true],[\"c:\\\\w\\\\b.pack\",1,1700000000000,false]]}",
+   "exactKey": "ef18c246eb5f004ffb2b0d23aa2269f2",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,4,true],[\"c:\\\\w\\\\b.pack\",1,1700000000000,false]]}",
+   "narrowKey": "65ab451ccec21b8169653fb4b413f43e"
+  },
+  {
+   "name": "mtime just above .5",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "m.pack",
+     "size": 1,
+     "mtimeMs": 1700000000000.5002
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\a.pack",
+     "size": 1,
+     "mtimeMs": 4.5000001,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 1,
+     "mtimeMs": 1700000000000.5002,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000001},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,5,true],[\"c:\\\\w\\\\b.pack\",1,1700000000001,false]]}",
+   "exactKey": "2bf572643974849db6c24bc6c9e8e774",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":1700000000001},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,5,true],[\"c:\\\\w\\\\b.pack\",1,1700000000001,false]]}",
+   "narrowKey": "a2676b14691d479ae994b9230e3dbb6f"
+  },
+  {
+   "name": "mtime near zero and the round-half edge",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "m.pack",
+     "size": 1,
+     "mtimeMs": 0.49999999999999994
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\a.pack",
+     "size": 1,
+     "mtimeMs": 0,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 1,
+     "mtimeMs": 0.5,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":0},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,0,true],[\"c:\\\\w\\\\b.pack\",1,1,true]]}",
+   "exactKey": "48ab3d6a06072ec215eccf2700276fc9",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"m.pack\",\"size\":1,\"mtimeMs\":0},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,0,true],[\"c:\\\\w\\\\b.pack\",1,1,true]]}",
+   "narrowKey": "970fbe1ee27b82788338007ce841b3e7"
+  },
+  {
+   "name": "large sizes above 2^32 and near 2^53",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "big.pack",
+     "size": 4294967301,
+     "mtimeMs": 1700000000000
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\huge.pack",
+     "size": 9007199254740991,
+     "mtimeMs": 1700000000001,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\mid.pack",
+     "size": 4294967296,
+     "mtimeMs": 8640000000000000,
+     "beforeSource": false
+    },
+    {
+     "path": "C:\\w\\edge.pack",
+     "size": 4294967295,
+     "mtimeMs": 9007199254740991,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1,
+    2
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"big.pack\",\"size\":4294967301,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\huge.pack\",9007199254740991,1700000000001,true],[\"c:\\\\w\\\\mid.pack\",4294967296,8640000000000000,false],[\"c:\\\\w\\\\edge.pack\",4294967295,9007199254740991,false]]}",
+   "exactKey": "f0521c50e817f922194dd61aef56aa3e",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"big.pack\",\"size\":4294967301,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\huge.pack\",9007199254740991,1700000000001,true],[\"c:\\\\w\\\\mid.pack\",4294967296,8640000000000000,false],[\"c:\\\\w\\\\edge.pack\",4294967295,9007199254740991,false]]}",
+   "narrowKey": "ce33e4a1f16b3ea75642216795ebcd5c"
+  },
+  {
+   "name": "outputVersion 0 and scanVersion 0",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 0,
+    "scanVersion": 0,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 2,
+     "mtimeMs": 2.5,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":0,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":0,\"consumers\":[[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "exactKey": "23c78d7c542d522572a67fd8da9ee4fe",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":0,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "narrowKey": "9deaa912145ff89a8f52dc4a8aa03bf0"
+  },
+  {
+   "name": "every option off its default",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": false,
+     "shareAtlasesAcrossVmds": false,
+     "optimizeGeometry": false,
+     "lodAwareAtlasPlanning": false,
+     "crossRigidMerges": false,
+     "buildAtlases": true,
+     "downscaleTextures": false,
+     "sharedTextureRepack": false,
+     "compactTextures": false,
+     "dropUnreadAlpha": false,
+     "remakeEditorLods": false,
+     "pruneDeadFiles": false,
+     "switchOpaqueAlphaShaders": false,
+     "compressRigidModels": false,
+     "atlasAllVmds": true,
+     "scoreAllGameUnits": true,
+     "crossRigidOnly": true,
+     "reportDiagnostics": true,
+     "armyScope": "culture",
+     "siblingScope": "pack"
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 2,
+     "mtimeMs": 2.5,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"atlasAllVmds\":true,\"buildAtlases\":true,\"compactTextures\":false,\"compressRigidModels\":false,\"crossRigidMerges\":false,\"crossRigidOnly\":true,\"downscaleTextures\":false,\"dropUnreadAlpha\":false,\"lodAwareAtlasPlanning\":false,\"mergeCompatibleMeshes\":false,\"optimizeGeometry\":false,\"pruneDeadFiles\":false,\"remakeEditorLods\":false,\"reportDiagnostics\":true,\"scoreAllGameUnits\":true,\"shareAtlasesAcrossVmds\":false,\"sharedTextureRepack\":false,\"siblingScope\":\"pack\",\"switchOpaqueAlphaShaders\":false},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true],[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "exactKey": "32d1de4ed08620bd405d288882da25de",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"atlasAllVmds\":true,\"buildAtlases\":true,\"compactTextures\":false,\"compressRigidModels\":false,\"crossRigidMerges\":false,\"crossRigidOnly\":true,\"downscaleTextures\":false,\"dropUnreadAlpha\":false,\"lodAwareAtlasPlanning\":false,\"mergeCompatibleMeshes\":false,\"optimizeGeometry\":false,\"pruneDeadFiles\":false,\"remakeEditorLods\":false,\"reportDiagnostics\":true,\"scoreAllGameUnits\":true,\"shareAtlasesAcrossVmds\":false,\"sharedTextureRepack\":false,\"siblingScope\":\"pack\",\"switchOpaqueAlphaShaders\":false},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "narrowKey": "97496144be19c18671ec04eace59ff01"
+  },
+  {
+   "name": "rigid compression off, defaults",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": false
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":false,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "exactKey": "1dc27a2d4d063e432cf3a67a8709767a",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":false,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "narrowKey": "78bb2273065f6d46edc67e6eb7e7f533"
+  },
+  {
+   "name": "one non-default string option",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true,
+     "armyScope": "culture"
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "exactKey": "9f284e48353509618ac7a4a7a764bdf1",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "narrowKey": "eade1892bcb313c374713f45e9951588"
+  },
+  {
+   "name": "all 20 option names inserted in reverse order sort back",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "siblingScope": "pack",
+     "armyScope": "culture",
+     "reportDiagnostics": true,
+     "crossRigidOnly": true,
+     "scoreAllGameUnits": true,
+     "atlasAllVmds": true,
+     "compressRigidModels": true,
+     "switchOpaqueAlphaShaders": false,
+     "pruneDeadFiles": false,
+     "remakeEditorLods": false,
+     "dropUnreadAlpha": false,
+     "compactTextures": false,
+     "sharedTextureRepack": false,
+     "downscaleTextures": false,
+     "buildAtlases": true,
+     "crossRigidMerges": false,
+     "lodAwareAtlasPlanning": false,
+     "optimizeGeometry": false,
+     "shareAtlasesAcrossVmds": false,
+     "mergeCompatibleMeshes": false
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "gggggggggggggggggggggggggggggggg",
+    "schemaDigest": "none"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    }
+   ],
+   "narrowSubset": [
+    0
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"atlasAllVmds\":true,\"buildAtlases\":true,\"compactTextures\":false,\"compressRigidModels\":true,\"crossRigidMerges\":false,\"crossRigidOnly\":true,\"downscaleTextures\":false,\"dropUnreadAlpha\":false,\"lodAwareAtlasPlanning\":false,\"mergeCompatibleMeshes\":false,\"optimizeGeometry\":false,\"pruneDeadFiles\":false,\"remakeEditorLods\":false,\"reportDiagnostics\":true,\"scoreAllGameUnits\":true,\"shareAtlasesAcrossVmds\":false,\"sharedTextureRepack\":false,\"siblingScope\":\"pack\",\"switchOpaqueAlphaShaders\":false},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "exactKey": "909d68ce4ffa597eb1c8687af7db2ac0",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"armyScope\":\"culture\",\"atlasAllVmds\":true,\"buildAtlases\":true,\"compactTextures\":false,\"compressRigidModels\":true,\"crossRigidMerges\":false,\"crossRigidOnly\":true,\"downscaleTextures\":false,\"dropUnreadAlpha\":false,\"lodAwareAtlasPlanning\":false,\"mergeCompatibleMeshes\":false,\"optimizeGeometry\":false,\"pruneDeadFiles\":false,\"remakeEditorLods\":false,\"reportDiagnostics\":true,\"scoreAllGameUnits\":true,\"shareAtlasesAcrossVmds\":false,\"sharedTextureRepack\":false,\"siblingScope\":\"pack\",\"switchOpaqueAlphaShaders\":false},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"gggggggggggggggggggggggggggggggg\",\"schema\":\"none\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true]]}",
+   "narrowKey": "d3794bdda3e97e8bbb0e5b33464d114d"
+  },
+  {
+   "name": "schema digest and game identity are plain strings",
+   "base": {
+    "profile": "wh3-visual-v1",
+    "options": {
+     "mergeCompatibleMeshes": true,
+     "shareAtlasesAcrossVmds": true,
+     "optimizeGeometry": true,
+     "lodAwareAtlasPlanning": true,
+     "crossRigidMerges": true,
+     "buildAtlases": false,
+     "downscaleTextures": true,
+     "sharedTextureRepack": true,
+     "compactTextures": true,
+     "dropUnreadAlpha": true,
+     "remakeEditorLods": true,
+     "pruneDeadFiles": true,
+     "switchOpaqueAlphaShaders": true,
+     "compressRigidModels": true
+    },
+    "source": {
+     "name": "Mod.pack",
+     "size": 1000,
+     "mtimeMs": 1700000000000.25
+    },
+    "outputVersion": 3,
+    "scanVersion": 2,
+    "gameIdentity": "c01437b61f5e3e371982a7c770989b8e",
+    "schemaDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "consumers": [
+    {
+     "path": "C:/W/A.pack",
+     "size": 1,
+     "mtimeMs": 1.5,
+     "beforeSource": true
+    },
+    {
+     "path": "C:\\w\\b.pack",
+     "size": 2,
+     "mtimeMs": 2.5,
+     "beforeSource": false
+    }
+   ],
+   "narrowSubset": [
+    0,
+    1
+   ],
+   "exactJson": "{\"kind\":\"exact\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"c01437b61f5e3e371982a7c770989b8e\",\"schema\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scan\":2,\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true],[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "exactKey": "e724ffa6e814e960b5d04f61750b5c19",
+   "narrowJson": "{\"kind\":\"narrow\",\"profile\":\"wh3-visual-v1\",\"options\":{\"buildAtlases\":false,\"compactTextures\":true,\"compressRigidModels\":true,\"crossRigidMerges\":true,\"downscaleTextures\":true,\"dropUnreadAlpha\":true,\"lodAwareAtlasPlanning\":true,\"mergeCompatibleMeshes\":true,\"optimizeGeometry\":true,\"pruneDeadFiles\":true,\"remakeEditorLods\":true,\"shareAtlasesAcrossVmds\":true,\"sharedTextureRepack\":true,\"switchOpaqueAlphaShaders\":true},\"source\":{\"name\":\"mod.pack\",\"size\":1000,\"mtimeMs\":1700000000000},\"output\":3,\"game\":\"c01437b61f5e3e371982a7c770989b8e\",\"schema\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"consumers\":[[\"c:\\\\w\\\\a.pack\",1,2,true],[\"c:\\\\w\\\\b.pack\",2,3,false]]}",
+   "narrowKey": "e9feb8629877defceb02168849270d58"
+  }
+ ]
+}

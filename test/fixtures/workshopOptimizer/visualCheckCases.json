@@ -1,0 +1,2037 @@
+{
+ "description": "Visual asset check. `generatedAt` is the injected clock. Report file names, request texts and every failure code. HOST_MISSING for an off addon is TS wiring (S20-2), not a host case.",
+ "requiredHostCheckVersion": 2,
+ "reportNames": [
+  {
+   "input": "C:\\Mods\\Foo.pack",
+   "name": "Foo.55c8e9b8.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\Foo.PACK",
+   "name": "Foo.55c8e9b8.check.txt"
+  },
+  {
+   "input": "c:/mods/foo.pack",
+   "name": "foo.55c8e9b8.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\..\\Mods\\Foo.pack",
+   "name": "Foo.55c8e9b8.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\Sub\\Foo.pack",
+   "name": "Foo.4ffe7192.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\no_extension",
+   "name": "no_extension.d1dbee86.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\a<b>c:d\"e|f?g*h.pack",
+   "name": "a_b_c_d_e_f_g_h.d53bf4db.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\tab\there\u0001ctl.pack",
+   "name": "tab_here_ctl.64e2e632.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\Ünï Çödé.pack",
+   "name": "Ünï Çödé.d304fbab.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\日本語.pack",
+   "name": "日本語.ee7e2ab8.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\dots...pack",
+   "name": "dots...3e518c10.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\.pack",
+   "name": ".6c110c1b.check.txt"
+  },
+  {
+   "input": "C:\\Mods\\a.pack.pack",
+   "name": "a.pack.7e255029.check.txt"
+  },
+  {
+   "input": "\\\\server\\share\\mod.pack",
+   "name": "mod.f9b23bb7.check.txt"
+  },
+  {
+   "input": "D:\\x\\UPPER.Pack",
+   "name": "UPPER.195d527c.check.txt"
+  },
+  {
+   "input": "rel\\path\\mod.pack",
+   "name": "mod.44ca1284.check.txt"
+  },
+  {
+   "input": "mod.pack",
+   "name": "mod.339d4378.check.txt"
+  }
+ ],
+ "requests": [
+  {
+   "input": {},
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\"}"
+  },
+  {
+   "input": {
+    "schema": "K:\\s\\schema.zst",
+    "deps": [
+     "C:\\a.pack",
+     "C:/b.pack"
+    ]
+   },
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\",\"dbSchemaPath\":\"K:\\\\s\\\\schema.zst\",\"dependencyPackPaths\":[\"C:\\\\a.pack\",\"C:/b.pack\"]}"
+  },
+  {
+   "input": {
+    "deps": []
+   },
+   "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\x.pack\",\"reportPath\":\"K:\\\\ud\\\\reports\\\\x.check.txt\",\"cacheDirectory\":\"K:\\\\ud\\\\host-cache\"}"
+  }
+ ],
+ "cases": [
+  {
+   "name": "host missing: HOST_MISSING with the path",
+   "hostExists": false,
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_MISSING",
+     "message": "WH3AssetHost.exe was not found at '$HOST/WH3AssetHost.exe'."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [],
+    "tree": []
+   }
+  },
+  {
+   "name": "version canceled",
+   "host": {
+    "version": {
+     "abort": "signal"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "canceled"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "canceled"
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "version query fails: could not be queried",
+   "host": {
+    "version": {
+     "exitCode": 1,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"no\"}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "The installed WH3AssetHost could not be queried for its version."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "failed",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"no\"}"
+      ]
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "version without output=/scan=: could not be queried",
+   "host": {
+    "version": {
+     "versionText": "0.6.0 nothing"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "The installed WH3AssetHost could not be queried for its version."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "version without check=: does not support",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+old output=1 scan=1"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "The installed WH3AssetHost (0.6.0+old) does not support the visual asset check."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "check=1 is too old",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+old output=1 scan=1 check=1"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "The installed WH3AssetHost (0.6.0+old) does not support the visual asset check."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "check=3 is accepted",
+   "host": {
+    "version": {
+     "versionText": "0.7.0 output=2 scan=2 check=3"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"check\",\"status\":\"succeeded\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "done",
+     "report": {
+      "modName": "Unit One.pack",
+      "modPath": "C:\\ws\\Unit One.pack",
+      "generatedAt": 1700000123456,
+      "elapsedSeconds": 4.5,
+      "hostVersion": "0.6.0+c",
+      "summary": {
+       "errors": 0,
+       "warnings": 1,
+       "infos": 0,
+       "byCode": {
+        "MissingTexture": 1
+       },
+       "byCategory": {
+        "Textures": 1
+       },
+       "findingsUsed": 0,
+       "findingsUnused": 1,
+       "findingsUnknown": 0,
+       "usageKnown": true,
+       "vmdsUsed": 1,
+       "vmdsUnused": 0
+      },
+      "findings": [
+       {
+        "severity": "warning",
+        "code": "MissingTexture",
+        "category": "Textures",
+        "message": "texture missing",
+        "path": "a/b.dds",
+        "relatedPaths": [
+         "x"
+        ],
+        "relatedCount": 1,
+        "details": "d",
+        "usedByGame": false
+       }
+      ],
+      "reportPath": "R",
+      "vmdCount": 3,
+      "wsModelCount": 2,
+      "rigidCount": 5,
+      "materialCount": 7
+     }
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "check",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"check\",\"status\":\"succeeded\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "vanilla index fails: INDEX_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    }
+   },
+   "indexFails": "vanilla index failed",
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "INDEX_FAILED",
+     "message": "vanilla index failed"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "aborted while the index was ensured",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    }
+   },
+   "abortDuringIndex": true,
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "canceled"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "done: full report, progress events, request without schema or dependencies",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"progress\",\"stage\":\"Loading source pack\",\"item\":\"Unit One.pack\",\"current\":0,\"total\":0}",
+      "{\"type\":\"progress\",\"stage\":\"Validating VMD roots\",\"item\":null,\"current\":1,\"total\":2}",
+      "{\"type\":\"progress\",\"stage\":\"Resolving unit categories\",\"item\":null,\"current\":2,\"total\":4}",
+      "{\"type\":\"progress\",\"stage\":\"Collecting findings\",\"item\":null,\"current\":1,\"total\":1}",
+      "{\"type\":\"progress\",\"stage\":\"Unknown check stage\",\"item\":null,\"current\":1,\"total\":1}",
+      "{\"type\":\"check\",\"status\":\"succeeded\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+     ],
+     "leaveOptimizing": true
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "done",
+     "report": {
+      "modName": "Unit One.pack",
+      "modPath": "C:\\ws\\Unit One.pack",
+      "generatedAt": 1700000123456,
+      "elapsedSeconds": 4.5,
+      "hostVersion": "0.6.0+c",
+      "summary": {
+       "errors": 0,
+       "warnings": 1,
+       "infos": 0,
+       "byCode": {
+        "MissingTexture": 1
+       },
+       "byCategory": {
+        "Textures": 1
+       },
+       "findingsUsed": 0,
+       "findingsUnused": 1,
+       "findingsUnknown": 0,
+       "usageKnown": true,
+       "vmdsUsed": 1,
+       "vmdsUnused": 0
+      },
+      "findings": [
+       {
+        "severity": "warning",
+        "code": "MissingTexture",
+        "category": "Textures",
+        "message": "texture missing",
+        "path": "a/b.dds",
+        "relatedPaths": [
+         "x"
+        ],
+        "relatedCount": 1,
+        "details": "d",
+        "usedByGame": false
+       }
+      ],
+      "reportPath": "R",
+      "vmdCount": 3,
+      "wsModelCount": 2,
+      "rigidCount": 5,
+      "materialCount": 7
+     }
+    },
+    "progress": [
+     {
+      "stage": "Loading source pack",
+      "item": "Unit One.pack",
+      "fraction": "0"
+     },
+     {
+      "stage": "Validating VMD roots",
+      "item": null,
+      "fraction": "0.0278969957081545"
+     },
+     {
+      "stage": "Resolving unit categories",
+      "item": null,
+      "fraction": "0.2167381974248927"
+     },
+     {
+      "stage": "Collecting findings",
+      "item": null,
+      "fraction": "1"
+     },
+     {
+      "stage": "Unknown check stage",
+      "item": null,
+      "fraction": "1"
+     }
+    ],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "check",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"progress\",\"stage\":\"Loading source pack\",\"item\":\"Unit One.pack\",\"current\":0,\"total\":0}",
+       "{\"type\":\"progress\",\"stage\":\"Validating VMD roots\",\"item\":null,\"current\":1,\"total\":2}",
+       "{\"type\":\"progress\",\"stage\":\"Resolving unit categories\",\"item\":null,\"current\":2,\"total\":4}",
+       "{\"type\":\"progress\",\"stage\":\"Collecting findings\",\"item\":null,\"current\":1,\"total\":1}",
+       "{\"type\":\"progress\",\"stage\":\"Unknown check stage\",\"item\":null,\"current\":1,\"total\":1}",
+       "{\"type\":\"check\",\"status\":\"succeeded\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "done: schema, parent pid and dependency packs are sent; missing optional fields default",
+   "dbSchemaPath": "K:\\app\\schema\\schema_wh3.json.zst",
+   "parentProcessId": 777,
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"check\",\"status\":\"succeeded\",\"findings\":[],\"summary\":{\"usageKnown\":false}}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "dependencyPackPaths": [
+    "C:\\ws\\base.pack",
+    "C:/ws/other.pack"
+   ],
+   "expect": {
+    "outcome": {
+     "status": "done",
+     "report": {
+      "modName": "Unit One.pack",
+      "modPath": "C:\\ws\\Unit One.pack",
+      "generatedAt": 1700000123456,
+      "elapsedSeconds": 0,
+      "summary": {
+       "errors": 0,
+       "warnings": 0,
+       "infos": 0,
+       "byCode": {},
+       "byCategory": {},
+       "findingsUsed": 0,
+       "findingsUnused": 0,
+       "findingsUnknown": 0,
+       "usageKnown": false,
+       "vmdsUsed": 0,
+       "vmdsUnused": 0
+      },
+      "findings": [],
+      "reportPath": "",
+      "vmdCount": 0,
+      "wsModelCount": 0,
+      "rigidCount": 0,
+      "materialCount": 0
+     }
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST",
+       "--parent-pid",
+       "777"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "check",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE",
+       "dbSchemaPath": "K:\\app\\schema\\schema_wh3.json.zst",
+       "dependencyPackPaths": [
+        "C:\\ws\\base.pack",
+        "C:/ws/other.pack"
+       ]
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\",\"dbSchemaPath\":\"K:\\\\app\\\\schema\\\\schema_wh3.json.zst\",\"dependencyPackPaths\":[\"C:\\\\ws\\\\base.pack\",\"C:/ws/other.pack\"]}",
+      "lines": [
+       "{\"type\":\"check\",\"status\":\"succeeded\",\"findings\":[],\"summary\":{\"usageKnown\":false}}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "done: check line with odd values is normalised",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"check\",\"status\":5,\"findings\":[{\"severity\":\"x\",\"relatedPaths\":\"no\"},\"junk\"],\"summary\":{\"warnings\":\"3\",\"byCode\":[1]},\"elapsedSeconds\":\"1\",\"vmdCount\":null}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "done",
+     "report": {
+      "modName": "Unit One.pack",
+      "modPath": "C:\\ws\\Unit One.pack",
+      "generatedAt": 1700000123456,
+      "elapsedSeconds": 0,
+      "summary": {
+       "errors": 0,
+       "warnings": 0,
+       "infos": 0,
+       "byCode": {
+        "0": 1
+       },
+       "byCategory": {},
+       "findingsUsed": 0,
+       "findingsUnused": 0,
+       "findingsUnknown": 0,
+       "usageKnown": false,
+       "vmdsUsed": 0,
+       "vmdsUnused": 0
+      },
+      "findings": [
+       {
+        "severity": "info",
+        "code": "",
+        "category": "",
+        "message": "",
+        "path": "",
+        "relatedPaths": [],
+        "relatedCount": 0,
+        "details": null,
+        "usedByGame": null
+       },
+       {
+        "severity": "info",
+        "code": "",
+        "category": "",
+        "message": "",
+        "path": "",
+        "relatedPaths": [],
+        "relatedCount": 0,
+        "details": null,
+        "usedByGame": null
+       }
+      ],
+      "reportPath": "",
+      "vmdCount": 0,
+      "wsModelCount": 0,
+      "rigidCount": 0,
+      "materialCount": 0
+     }
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "check",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"check\",\"status\":5,\"findings\":[{\"severity\":\"x\",\"relatedPaths\":\"no\"},\"junk\"],\"summary\":{\"warnings\":\"3\",\"byCode\":[1]},\"elapsedSeconds\":\"1\",\"vmdCount\":null}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 1 with an error line: HOST_FAILED and a log line",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 1,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"check exploded\"}"
+     ],
+     "stderr": "stderr text"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "check exploded"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 1): check exploded"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"check exploded\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 1 without any message: exit code message",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 1,
+     "lines": [],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "exit code 1"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 1): exit code 1"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": []
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "killed host (no exit code): HOST_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": null,
+     "lines": [],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "exit code null"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit null): exit code null"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": []
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 with a usage message: HOST_TOO_OLD",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"Usage: WH3AssetHost optimize ...\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "Usage: WH3AssetHost optimize ..."
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): Usage: WH3AssetHost optimize ..."
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"Usage: WH3AssetHost optimize ...\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 unknown action: HOST_TOO_OLD",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"Unknown action 'check'\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "Unknown action 'check'"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): Unknown action 'check'"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"Unknown action 'check'\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 invalid arguments: HOST_TOO_OLD",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"Invalid arguments\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "Invalid arguments"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): Invalid arguments"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"Invalid arguments\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 invalidarguments (no space): HOST_TOO_OLD",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"invalidarguments\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "invalidarguments"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): invalidarguments"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"invalidarguments\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 with --pack in stderr only: HOST_TOO_OLD",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"bad\"}"
+     ],
+     "stderr": "expected --pack <file>"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_TOO_OLD",
+     "message": "bad"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): bad"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"bad\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 2 with an unrelated message: HOST_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 2,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"request file missing\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "request file missing"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 2): request file missing"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"request file missing\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 1 with a usage message: HOST_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 1,
+     "lines": [
+      "{\"type\":\"error\",\"message\":\"usage: something\"}"
+     ],
+     "stderr": ""
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "usage: something"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit 1): usage: something"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"error\",\"message\":\"usage: something\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 3: canceled",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "exitCode": 3
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "canceled"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "canceled",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": []
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "check status cancelled with exit 0: canceled",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"check\",\"status\":\"cancelled\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "canceled"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "canceled",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"check\",\"status\":\"cancelled\",\"hostVersion\":\"0.6.0+c\",\"findings\":[{\"severity\":\"warning\",\"code\":\"MissingTexture\",\"category\":\"Textures\",\"message\":\"texture missing\",\"path\":\"a/b.dds\",\"relatedPaths\":[\"x\"],\"relatedCount\":1,\"details\":\"d\",\"usedByGame\":false}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0,\"byCode\":{\"MissingTexture\":1},\"byCategory\":{\"Textures\":1},\"findingsUsed\":0,\"findingsUnused\":1,\"findingsUnknown\":0,\"usageKnown\":true,\"vmdsUsed\":1,\"vmdsUnused\":0},\"reportPath\":\"R\",\"elapsedSeconds\":4.5,\"vmdCount\":3,\"wsModelCount\":2,\"rigidCount\":5,\"materialCount\":7}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "aborted during the check: canceled",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "abort": "signal"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "canceled"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "canceled",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}"
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "exit 0 with a result line only: no check result",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "lines": [
+      "{\"type\":\"result\",\"status\":\"succeeded\"}"
+     ]
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "The host finished without reporting a check result."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "result",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": [
+       "{\"type\":\"result\",\"status\":\"succeeded\"}"
+      ]
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit 0 with nothing printed: no check result",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "The host finished without reporting a check result."
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "ok",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}",
+      "lines": []
+     }
+    ],
+    "tree": [
+     {
+      "path": "reports/Unit One.71d9e06b.check.txt",
+      "size": 12,
+      "readOnly": false,
+      "text": "check report"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the runner throws: HOST_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "throws": "runner exploded"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "runner exploded"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "throws: runner exploded",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}"
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "spawn error: HOST_FAILED",
+   "host": {
+    "version": {
+     "versionText": "0.6.0+c output=1 scan=1 check=2"
+    },
+    "check": {
+     "spawnError": "spawn WH3AssetHost.exe ENOENT"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "spawn WH3AssetHost.exe ENOENT"
+    },
+    "progress": [],
+    "log": [
+     "check of Unit One.pack failed (exit null): spawn WH3AssetHost.exe ENOENT"
+    ],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "version",
+      "lines": []
+     },
+     {
+      "kind": "check",
+      "args": [
+       "check",
+       "--request",
+       "$REQUEST"
+      ],
+      "lowPriority": true,
+      "signalAborted": false,
+      "outcome": "failed",
+      "request": {
+       "schemaVersion": 1,
+       "gameDirectory": "K:\\game\\data",
+       "vanillaFileIndexPath": "K:\\ud\\vanilla.bin",
+       "sourcePackPath": "C:\\ws\\Unit One.pack",
+       "reportPath": "$REPORTS/Unit One.71d9e06b.check.txt",
+       "cacheDirectory": "$HOSTCACHE"
+      },
+      "requestText": "{\"schemaVersion\":1,\"gameDirectory\":\"K:\\\\game\\\\data\",\"vanillaFileIndexPath\":\"K:\\\\ud\\\\vanilla.bin\",\"sourcePackPath\":\"C:\\\\ws\\\\Unit One.pack\",\"reportPath\":\"$REPORTS/Unit One.71d9e06b.check.txt\",\"cacheDirectory\":\"$HOSTCACHE\"}"
+     }
+    ],
+    "tree": []
+   }
+  },
+  {
+   "name": "version runner throws: HOST_FAILED",
+   "host": {
+    "version": {
+     "throws": "version runner exploded"
+    }
+   },
+   "mod": {
+    "name": "Unit One.pack",
+    "path": "C:\\ws\\Unit One.pack"
+   },
+   "expect": {
+    "outcome": {
+     "status": "failed",
+     "code": "HOST_FAILED",
+     "message": "version runner exploded"
+    },
+    "progress": [],
+    "log": [],
+    "hostCalls": [
+     {
+      "kind": "version",
+      "args": [
+       "--version"
+      ],
+      "lowPriority": false,
+      "signalAborted": false,
+      "outcome": "throws: version runner exploded"
+     }
+    ],
+    "tree": []
+   }
+  }
+ ],
+ "addonOff": {
+  "source": "audit section 7 / plan-16 decision 4 (S20-2 wiring); the TS code at 8c182c1a has no addon-off path",
+  "response": {
+   "success": false,
+   "code": "HOST_MISSING"
+  },
+  "state": {
+   "state": "failed",
+   "code": "HOST_MISSING",
+   "message": "The native backend is unavailable (<reason>); the visual asset check needs it."
+  }
+ }
+}
