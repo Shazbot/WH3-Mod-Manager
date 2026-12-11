@@ -1,0 +1,28 @@
+{
+  "eligibilityBands": [
+    { "bytes": 4095, "maximumRatioPercent": null },
+    { "bytes": 4096, "maximumRatioPercent": 85 },
+    { "bytes": 65535, "maximumRatioPercent": 85 },
+    { "bytes": 65536, "maximumRatioPercent": 92 },
+    { "bytes": 1048575, "maximumRatioPercent": 92 },
+    { "bytes": 1048576, "maximumRatioPercent": 95 },
+    { "bytes": 104857600, "maximumRatioPercent": 95 },
+    { "bytes": 104857601, "maximumRatioPercent": 97 }
+  ],
+  "rigidModelMinimumBytes": 262144,
+  "largeFileSampleThresholdBytes": 104857600,
+  "largeFileSampleBytes": 4194304,
+  "compressedPackSha256": "2187ddbff2b94a8329327bc3bd776cd72f8b006849c4c7bb89536b8c9d7dae5e",
+  "decisions": [
+    { "fileName": "already.foo", "status": "skipped", "skipReason": "alreadyCompressed" },
+    { "fileName": "audio\u005csong.wem", "status": "skipped", "skipReason": "guardrailNeverCompress" },
+    { "fileName": "audio\u005csong.bnk", "status": "skipped", "skipReason": "guardrailNeverCompress" },
+    { "fileName": "video\u005cclip.ca_vp8", "status": "skipped", "skipReason": "guardrailNeverCompress" },
+    { "fileName": "reserved.rpfm_reserved", "status": "skipped", "skipReason": "guardrailNeverCompress" },
+    { "fileName": "vanilla.van", "status": "skipped", "skipReason": "vanillaExtensionIs100PercentNone" },
+    { "fileName": "small.foo", "status": "skipped", "skipReason": "belowMinimumSize" },
+    { "fileName": "tiny.rigid_model_v2", "status": "skipped", "skipReason": "belowRigidModelMinimumSize" },
+    { "fileName": "accepted.foo", "status": "accepted", "skipReason": null, "selectedCodec": "LZ4" }
+  ],
+  "counts": { "fileCount": 9, "testedCount": 1, "skippedCount": 8, "acceptedCount": 1, "errorCount": 0 }
+}

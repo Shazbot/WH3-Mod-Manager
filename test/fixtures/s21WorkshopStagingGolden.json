@@ -1,0 +1,115 @@
+{
+  "result": {
+    "destinationPath": "$ROOT\\game\\whmm_copied_mods",
+    "manifestPath": "$ROOT\\game\\whmm_copied_mods\\.whmm-staging-manifest.json",
+    "entries": [
+      {
+        "name": "alpha.pack",
+        "sourcePath": "$ROOT\\workshop\\alpha.pack",
+        "destinationPath": "$ROOT\\game\\whmm_copied_mods\\alpha.pack",
+        "sourceSize": 5,
+        "sourceMtimeMs": 1767323045000,
+        "sourceFingerprint": { "size": 5, "mtimeMs": 1767323045000 },
+        "action": "copy"
+      },
+      {
+        "name": "beta.pack",
+        "sourcePath": "$ROOT\\workshop\\beta.pack",
+        "destinationPath": "$ROOT\\game\\whmm_copied_mods\\beta.pack",
+        "sourceSize": 7,
+        "sourceMtimeMs": 1767323045123.456,
+        "sourceFingerprint": { "size": 7, "mtimeMs": 1767323045123.456 },
+        "action": "copy"
+      }
+    ],
+    "stagedModNames": ["alpha.pack", "beta.pack"],
+    "requiredBytes": 12,
+    "availableBytes": 1000,
+    "reclaimableBytes": 0,
+    "staleOutputPaths": [],
+    "recreateDestination": false,
+    "mode": "copy",
+    "compressMods": false,
+    "includeRigidModelV2": false,
+    "compressionWarnings": [],
+    "changedEntries": [
+      {
+        "name": "alpha.pack",
+        "sourcePath": "$ROOT\\workshop\\alpha.pack",
+        "destinationPath": "$ROOT\\game\\whmm_copied_mods\\alpha.pack",
+        "sourceSize": 5,
+        "sourceMtimeMs": 1767323045000,
+        "sourceFingerprint": { "size": 5, "mtimeMs": 1767323045000 },
+        "action": "copy"
+      },
+      {
+        "name": "beta.pack",
+        "sourcePath": "$ROOT\\workshop\\beta.pack",
+        "destinationPath": "$ROOT\\game\\whmm_copied_mods\\beta.pack",
+        "sourceSize": 7,
+        "sourceMtimeMs": 1767323045123.456,
+        "sourceFingerprint": { "size": 7, "mtimeMs": 1767323045123.456 },
+        "action": "copy"
+      }
+    ],
+    "compressionResults": [],
+    "optimizerResults": []
+  },
+  "manifest": {
+    "version": 1,
+    "policy": {
+      "id": "workshop-mod-staging-v2",
+      "mode": "copy",
+      "compressMods": false,
+      "includeRigidModelV2": false
+    },
+    "entries": {
+      "alpha.pack": {
+        "name": "alpha.pack",
+        "sourcePath": "$ROOT\\workshop\\alpha.pack",
+        "sourceFingerprint": { "size": 5, "mtimeMs": 1767323045000 },
+        "destinationFingerprint": { "size": 5, "mtimeMs": 1767323045000 },
+        "compressed": false,
+        "compressionStatus": "notRequested"
+      },
+      "beta.pack": {
+        "name": "beta.pack",
+        "sourcePath": "$ROOT\\workshop\\beta.pack",
+        "sourceFingerprint": { "size": 7, "mtimeMs": 1767323045123.456 },
+        "destinationFingerprint": { "size": 7, "mtimeMs": 1767323045123.456 },
+        "compressed": false,
+        "compressionStatus": "notRequested"
+      }
+    }
+  },
+  "stagingFiles": [".whmm-staging-manifest.json", "alpha.pack", "beta.pack"],
+  "progress": [
+    { "phase": "planning", "current": 0, "total": 2, "message": "Planning 2 Workshop mod(s)" },
+    { "phase": "copying", "current": 0, "total": 2, "modName": "alpha.pack", "message": "Copying alpha.pack", "fraction": 0, "modsDone": 0, "modsTotal": 2 },
+    { "phase": "copying", "current": 0, "total": 2, "modName": "alpha.pack", "bytesCopied": 5, "totalBytes": 5, "fraction": 0.5, "modsDone": 0, "modsTotal": 2 },
+    { "phase": "checkpointing", "current": 1, "total": 2, "message": "Saving Workshop staging checkpoint", "fraction": 0.5, "modsDone": 1, "modsTotal": 2 },
+    { "phase": "copying", "current": 1, "total": 2, "modName": "alpha.pack", "fraction": 0.5, "modsDone": 1, "modsTotal": 2 },
+    { "phase": "copying", "current": 1, "total": 2, "modName": "beta.pack", "message": "Copying beta.pack", "fraction": 0.5, "modsDone": 1, "modsTotal": 2 },
+    { "phase": "copying", "current": 1, "total": 2, "modName": "beta.pack", "bytesCopied": 7, "totalBytes": 7, "fraction": 1, "modsDone": 1, "modsTotal": 2 },
+    { "phase": "checkpointing", "current": 2, "total": 2, "message": "Saving Workshop staging checkpoint", "fraction": 1, "modsDone": 2, "modsTotal": 2 },
+    { "phase": "copying", "current": 2, "total": 2, "modName": "beta.pack", "fraction": 1, "modsDone": 2, "modsTotal": 2 },
+    { "phase": "completed", "current": 2, "total": 2, "message": "Workshop mod staging complete" }
+  ],
+  "optimizerSkip": {
+    "phases": ["planning", "planning", "planning", "copying", "optimizing", "copying", "compressing", "checkpointing", "copying", "completed"],
+    "optimizerStatuses": ["skipped"],
+    "compressionStatuses": ["noEligibleFiles"],
+    "compressionCalls": 1,
+    "manifestCompressionStatus": "noEligibleFiles",
+    "manifestOptimizerKey": null,
+    "stagedBytes": "unchanged"
+  },
+  "cancel": {
+    "code": "CANCELED",
+    "phases": ["planning", "copying", "copying", "canceled"],
+    "sourceBytes": "cancel-me",
+    "stagedExists": false,
+    "manifestExists": false,
+    "temporaryFiles": []
+  }
+}

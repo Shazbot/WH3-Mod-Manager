@@ -1,0 +1,26 @@
+{
+  "replacementFailure": {
+    "error": "Injected final replacement failure",
+    "sourceRestored": true,
+    "backupContainsOriginal": true,
+    "temporaryFiles": []
+  },
+  "temporaryCreationFailure": {
+    "error": "Injected temporary creation failure",
+    "sourceRestored": true,
+    "temporaryFiles": [],
+    "backupFiles": []
+  },
+  "rollbackRenameFallback": {
+    "error": "Injected replacement blocked",
+    "sourceRestored": true,
+    "rollbackFiles": [],
+    "temporaryFiles": []
+  },
+  "rollbackPreservedAfterRestoreFailure": {
+    "errorPrefix": "Failed to replace ",
+    "targetAbsent": true,
+    "rollbackCount": 1,
+    "temporaryFiles": []
+  }
+}

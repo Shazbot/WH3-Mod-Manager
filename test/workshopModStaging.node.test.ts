@@ -132,6 +132,38 @@ describe("Workshop mod staging", () => {
     expect(changedPlan.requiredBytes).toBe(Buffer.byteLength("alpha-updated"));
   });
 
+  it("reuses only a fingerprint-matching legacy copy folder in plain copy mode", async () => {
+    const gameFolder = makeDirectory();
+    const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
+    const destinationPath = path.join(gameFolder, WORKSHOP_MOD_STAGING_FOLDER);
+    fs.mkdirSync(destinationPath, { recursive: true });
+    const stagedPath = path.join(destinationPath, "alpha.pack");
+    fs.copyFileSync(sourcePath, stagedPath);
+    const sourceStat = fs.statSync(sourcePath);
+    fs.utimesSync(stagedPath, sourceStat.atime, sourceStat.mtime);
+
+    const legacyCopyPlan = await buildWorkshopStagingPlan({
+      gameFolder,
+      mode: "copy",
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 0,
+    });
+    const compressedPolicyPlan = await buildWorkshopStagingPlan({
+      gameFolder,
+      mode: "copy",
+      compressMods: true,
+      workshopMods: [{ name: "alpha.pack", path: sourcePath, isEnabled: true }],
+      getFreeBytes: async () => 100,
+    });
+
+    expect(legacyCopyPlan.entries[0].action).toBe("unchanged");
+    expect(legacyCopyPlan.requiredBytes).toBe(0);
+    expect(compressedPolicyPlan.entries[0].action).toBe("copy");
+    expect(fs.existsSync(path.join(destinationPath, WORKSHOP_MOD_STAGING_MANIFEST_FILENAME))).toBe(false);
+    expect(fs.readFileSync(sourcePath, "utf8")).toBe("alpha");
+    expect(fs.readFileSync(stagedPath, "utf8")).toBe("alpha");
+  });
+
   it("compresses only the staged copy and reuses its manifest on the next launch", async () => {
     const gameFolder = makeDirectory();
     const sourcePath = writeSourceMod(makeDirectory(), "alpha.pack", "alpha");
