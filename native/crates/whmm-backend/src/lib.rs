@@ -35,6 +35,7 @@ mod native_patch_templates;
 mod native_patches;
 mod native_patches_protocol;
 mod pack_headers;
+mod pack_compression;
 mod customizable_mods;
 pub mod mod_files;
 mod mod_file_actions;

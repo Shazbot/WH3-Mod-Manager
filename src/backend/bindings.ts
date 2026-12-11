@@ -55,6 +55,35 @@ export type AmendedSchemaField = {
 	isKey?: boolean | null,
 };
 
+export type AnalysisArgs = {
+	packs: string[],
+	csvPath: string,
+};
+
+export type AnalysisProgress = {
+	phase: string,
+	packIndex: number | null,
+	packCount: number | null,
+	fileIndex?: number | null,
+	fileCount?: number | null,
+	packPath?: string | null,
+	packName?: string | null,
+	fileName?: string | null,
+	testedCount?: number | null,
+	skippedCount?: number | null,
+	errorCount?: number | null,
+	acceptedCount?: number | null,
+	message?: string | null,
+};
+
+export type AnalysisResult = {
+	status: string,
+	packs: PackAnalysis[],
+	overall: Overall,
+	requestedPackCount?: number | null,
+	error?: string | null,
+};
+
 export type AncillariesBuildArgs = {
 	/**  Game id (`wh3`, `wh2`, ...). */
 	game: string,
@@ -604,6 +633,10 @@ export type AutoUnlock = {
 	skillLevel: number | null,
 };
 
+export type BackupOptions = {
+	dir: string,
+};
+
 export type BonusData = {
 	key: string,
 	compareKey: string,
@@ -978,6 +1011,14 @@ export type BuildingsUpgradeEdge = {
 
 export type CheckType = "Files" | "TableKeys" | "MissingKeys";
 
+export type CodecResult = {
+	codec: string,
+	ratioPercent?: number | null,
+	ratio?: number | null,
+	compressedBytes?: number | null,
+	error?: string | null,
+};
+
 export type ColumnKind = "strings" | "numbers" | "i64Strings";
 
 /**  Error of every backend command. Crosses the wire as JSON `{ "code": "...", "message": "..." }`. */
@@ -1019,6 +1060,25 @@ export type CompatProgress = {
 	firstPackName: string,
 	secondPackName: string,
 	type: CheckType,
+};
+
+export type CompressArgs = {
+	packPath: string,
+	includeRigidModelV2: boolean,
+	allowNoEligible: boolean,
+	backup: BackupOptions | null,
+	outputPath: string | null,
+	csvPath: string,
+};
+
+export type CompressResult = {
+	success: boolean,
+	packPath?: string | null,
+	backupPath?: string | null,
+	originalSize?: number | null,
+	compressedSize?: number | null,
+	compressedFileCount?: number | null,
+	error?: string | null,
 };
 
 export type ConfigCopyArgs = {
@@ -1562,6 +1622,26 @@ export type ExplosionData = {
 
 export type ExtraModListLine = { kind: "directory"; pathUnits: number[] } | { kind: "mod"; nameUnits: number[] };
 
+export type FileAnalysis = {
+	fileName: string,
+	extension: string,
+	storedBytes: number | null,
+	originalBytes?: number | null,
+	existingMethod: string,
+	status: string,
+	selectedCodec?: string | null,
+	selectedRatioPercent?: number | null,
+	selectedRatio?: number | null,
+	lz4?: CodecResult | null,
+	zstd?: CodecResult | null,
+	savingsBytes?: number | null,
+	noVanillaPrecedent?: boolean | null,
+	isRigidModelV2?: boolean | null,
+	warning?: string | null,
+	skipReason?: string | null,
+	error?: string | null,
+};
+
 export type FileAnalysisError = {
 	msg: string,
 	lineNum?: number | null,
@@ -2022,6 +2102,11 @@ export type MetadataResult = {
 	isDirectory: boolean,
 	isLink: boolean,
 	linkTargetUnits: number[] | null,
+};
+
+export type MethodStats = {
+	count: number | null,
+	storedBytes: number | null,
 };
 
 /**  `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one. */
@@ -2524,6 +2609,25 @@ export type OptionPackFlags = {
 	autoStartNewCampaign: boolean,
 };
 
+export type Overall = {
+	currentSize: number | null,
+	projectedSize: number | null,
+	bytesSaved: number | null,
+	wholePackPercentSaved: number | null,
+	projectedSizeIncludingRigidModelV2: number | null,
+	wholePackPercentSavedIncludingRigidModelV2: number | null,
+	packCount: number | null,
+	analyzedPackCount: number | null,
+	testedCount: number | null,
+	skippedCount: number | null,
+	errorCount: number | null,
+	acceptedCount: number | null,
+	sampledRejectedCount: number | null,
+	existing: { [key in string]: MethodStats },
+	existingCounts: { [key in string]: number | null },
+	existingStoredBytes: { [key in string]: number | null },
+};
+
 /**  A cell as produced by the launch overwrite viewer. */
 export type OverwriteCell = string | boolean;
 
@@ -2555,6 +2659,32 @@ export type OverwriteRowRule = {
 	overwriteData: OverwriteCell | null,
 };
 
+export type PackAnalysis = {
+	packPath: string,
+	packName: string,
+	currentSize: number | null,
+	projectedSize: number | null,
+	bytesSaved: number | null,
+	wholePackPercentSaved: number | null,
+	projectedSizeIncludingRigidModelV2: number | null,
+	wholePackPercentSavedIncludingRigidModelV2: number | null,
+	fileCount: number | null,
+	testedCount: number | null,
+	skippedCount: number | null,
+	errorCount: number | null,
+	acceptedCount: number | null,
+	sampledRejectedCount: number | null,
+	existing: { [key in string]: MethodStats },
+	existingCounts: { [key in string]: number | null },
+	existingStoredBytes: { [key in string]: number | null },
+	topWins: FileAnalysis[],
+	rigidModelV2Wins: FileAnalysis[],
+	fileResults: FileAnalysis[],
+	warnings: string[],
+	errors: string[],
+	success: boolean,
+};
+
 export type PackClosed = {
 	/**  Whether the pack was open. */
 	closed: boolean,
@@ -2573,6 +2703,11 @@ export type PackCollisions = {
 	/**  Packs that could not be read; they are checked as empty packs, like the TypeScript loader does. */
 	loadWarnings: string[],
 };
+
+/**  File-level progress from pack compression analysis, mirroring the renderer's existing payload. */
+export type PackCompressionProgress = {
+	requestId: string | null,
+} & AnalysisProgress;
 
 export type PackCreateEmptyArgs = {
 	path: string,
@@ -5514,6 +5649,8 @@ export const COMMAND_NAMES = [
   "native_patches_protocol_run",
   "native_status",
   "pack_close",
+  "pack_compression_analyze",
+  "pack_compression_compress",
   "pack_create_empty",
   "pack_discard",
   "pack_files_list",
@@ -5732,6 +5869,8 @@ export interface Commands {
   nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
+  packCompressionAnalyze(args: AnalysisArgs, requestId?: string): Promise<AnalysisResult>;
+  packCompressionCompress(args: CompressArgs, requestId?: string): Promise<CompressResult>;
   packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
   packDiscard(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
@@ -6028,6 +6167,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
   packClose: async (args, requestId) =>
     JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
+  packCompressionAnalyze: async (args, requestId) =>
+    JSON.parse(await transport("pack_compression_analyze", JSON.stringify(args), requestId)) as AnalysisResult,
+  packCompressionCompress: async (args, requestId) =>
+    JSON.parse(await transport("pack_compression_compress", JSON.stringify(args), requestId)) as CompressResult,
   packCreateEmpty: async (args, requestId) =>
     JSON.parse(await transport("pack_create_empty", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
   packDiscard: async (args, requestId) =>
@@ -6309,6 +6452,7 @@ export const EVENT_NAMES = [
   "global_search_results",
   "native_patches_attempt",
   "native_patches_skipped",
+  "pack_compression_progress",
   "steam_download_wait_update",
   "steam_worker_message",
   "steam_worker_protocol_error",
@@ -6341,6 +6485,7 @@ export interface BackendEvents {
   global_search_results: GlobalSearchResultsEvent;
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
+  pack_compression_progress: PackCompressionProgress;
   steam_download_wait_update: SteamDownloadWaitUpdate;
   steam_worker_message: SteamWorkerMessage;
   steam_worker_protocol_error: SteamWorkerProtocolError;

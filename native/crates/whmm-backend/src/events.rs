@@ -42,6 +42,12 @@ impl BackendEvent for WorkshopStagingCopyProgress {
     const NAME: &'static str = "workshop_staging_copy_progress";
 }
 
+/// File-level progress from pack compression analysis, mirroring the renderer's existing payload.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackCompressionProgress { pub request_id: Option<String>, #[serde(flatten)] pub progress: crate::pack_compression::policy::AnalysisProgress }
+impl BackendEvent for PackCompressionProgress { const NAME: &'static str = "pack_compression_progress"; }
+
 /// Progress from a native vanilla pack index build; warm disk or registry hits emit no progress event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -107,6 +113,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<DevTick>(),
         info::<crate::flows::FlowsLaunchProgress>(),
         info::<WorkshopStagingCopyProgress>(),
+        info::<PackCompressionProgress>(),
         info::<VanillaPackIndexBuildProgress>(),
         info::<VanillaDbCacheBuildProgress>(),
         info::<VanillaPackFilesCacheProgress>(),

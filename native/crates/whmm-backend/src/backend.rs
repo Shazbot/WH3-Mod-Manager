@@ -73,6 +73,8 @@ pub(crate) struct Shared {
     pub(crate) asset_host_manager: crate::asset_host_manager::AssetHostManager,
     /// Open Workshop optimizer runs (S20-1b), scoped to this backend instance.
     pub(crate) workshop_optimizer: crate::workshop_optimizer::optimizer::OptimizerHandles,
+    /// Analysis results for pack compression, scoped to this backend instance (S21-1a).
+    pub(crate) pack_compression: crate::pack_compression::cache::AnalysisCache,
     // App state / more caches / open packs go here.
 }
 
@@ -131,6 +133,7 @@ impl Backend {
                 uv_helper_sessions: Default::default(),
                 asset_host_manager,
                 workshop_optimizer: Default::default(),
+                pack_compression: Default::default(),
             }),
         }
     }
@@ -195,6 +198,7 @@ impl Backend {
         shared.visuals_sessions.clear();
         shared.visuals_dds.clear();
         shared.uv_helper_sessions.clear();
+        shared.pack_compression.clear();
     }
 
     /// Requests cancellation of an in-flight request. Unknown ids are ignored.
