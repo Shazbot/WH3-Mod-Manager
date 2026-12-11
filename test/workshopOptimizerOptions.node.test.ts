@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildNarrowKey } from "../src/workshopModOptimizer/cacheKey";
+import { buildNarrowKey } from "./helpers/legacyOptimizer/cacheKey";
 import {
   buildCacheOptions,
   buildHostOptions,
   WORKSHOP_OPTIMIZER_HOST_OPTIONS,
-} from "../src/workshopModOptimizer/hostRunner";
+} from "./helpers/legacyOptimizer/hostRunner";
 import {
   DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS,
   getWorkshopOptimizerOptionUnavailableReason,

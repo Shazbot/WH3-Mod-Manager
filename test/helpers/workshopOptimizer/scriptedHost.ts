@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import type { HostRunOutcome, runHost } from "../../../src/workshopModOptimizer/hostRunner";
+import type { HostRunOutcome, runHost } from "../legacyOptimizer/hostRunner";
 import type { OptimizerModules } from "./modules";
 
 /**

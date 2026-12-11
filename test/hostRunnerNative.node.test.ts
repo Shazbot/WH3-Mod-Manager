@@ -10,12 +10,12 @@ import {
   type HostChildProcess,
   type HostRunOutcome,
   type RunHostOptions,
-} from "../src/workshopModOptimizer/hostRunner";
+} from "./helpers/legacyOptimizer/hostRunner";
 import {
   assetHostNative,
   runHostNative,
   type AssetHostNativeCommands,
-} from "../src/workshopModOptimizer/hostRunnerNative";
+} from "./helpers/legacyOptimizer/hostRunnerNative";
 
 type Scenario = { stdout: string; stderr?: string; code: number | null };
 

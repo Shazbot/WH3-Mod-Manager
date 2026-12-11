@@ -14,14 +14,14 @@ import {
   parseHostLine,
   parseHostVersionLine,
   runHost,
-} from "../src/workshopModOptimizer/hostRunner";
-import type { runHost as RunHost } from "../src/workshopModOptimizer/hostRunner";
+} from "./helpers/legacyOptimizer/hostRunner";
+import type { runHost as RunHost } from "./helpers/legacyOptimizer/hostRunner";
 import {
   buildCheckRequest,
   checkReportFileNameFor,
   dependencyPacksOf,
   runVisualAssetCheck,
-} from "../src/workshopModOptimizer/visualCheck";
+} from "./helpers/legacyOptimizer/visualCheck";
 
 import { createVisualCheckHarness } from "./helpers/workshopOptimizer/visualCheckHarness";
 
@@ -80,7 +80,7 @@ const fakeChild = () => {
   const child = {
     stdout,
     stderr,
-    on: (event: string, listener: (...args: never[]) => void) => emitter.on(event, listener),
+    on: (event: string, listener: (...args: any[]) => void) => emitter.on(event, listener),
     kill: () => {
       emitter.emit("exit", null, "SIGTERM");
       return true;

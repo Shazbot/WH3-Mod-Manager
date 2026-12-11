@@ -377,7 +377,7 @@ import {
   type WorkshopStagingResult,
 } from "./utility/workshopModStaging";
 import { makeWorkshopStagingProgressEvent } from "./utility/workshopStagingProgressEvent";
-import { WORKSHOP_OPTIMIZER_PROFILE_ID } from "./workshopModOptimizer/hostRunner";
+import { WORKSHOP_OPTIMIZER_PROFILE_ID } from "./workshopModOptimizer/options";
 import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/options";
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
@@ -398,8 +398,7 @@ import {
   emptyPackCollisions,
 } from "./backend/compatCheck";
 import { buildOptimizerLaunchLog } from "./workshopModOptimizer/logFormat";
-import type { WorkshopModOptimizer } from "./workshopModOptimizer/optimizer";
-import { packHasOptimizableVisuals } from "./workshopModOptimizer/packInspection";
+import { packHasOptimizableVisuals } from "./workshopModOptimizer/runtime";
 import {
   type CustomFolderStaging,
   comparableDirectory,
@@ -415,15 +414,17 @@ import {
   updateOptimizerBackground,
 } from "./workshopModOptimizer/backgroundRuntime";
 import {
+  computeNativeGameIdentity as computeGameIdentity,
   createWorkshopModOptimizer,
   getWorkshopOptimizerCache,
+  formatOptimizerHousekeepingLine,
+  isWorkshopOptimizerNativeAvailable,
   removeLegacyOptimizerCacheOnce,
+  resetWorkshopOptimizerSessions,
 } from "./workshopModOptimizer/runtime";
-import { computeGameIdentity } from "./workshopModOptimizer/packInspection";
 import { formatSavedBytes, totalOptimizations } from "./workshopModOptimizer/summary";
 import { type OptimizerRunReport, buildOptimizerRunReport } from "./workshopModOptimizer/runReport";
 import { loadOptimizerRunReport, saveOptimizerRunReport } from "./workshopModOptimizer/runReportStore";
-import { formatHousekeepingLine } from "./workshopModOptimizer/cache";
 import { scheduleStartupHousekeeping } from "./workshopModOptimizer/housekeepingSchedule";
 import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
 import { packFileContains } from "./utility/packSearch";
@@ -2171,6 +2172,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const changed = sessionKeyKnown ? sessionKey !== lastSessionKey : newGame !== appData.currentGame;
       if (!sessionKey || changed) {
         await resetVisualsSessions();
+        await resetWorkshopOptimizerSessions();
         // The backend's sessions are gone, so the slim map must not keep ids it can no longer answer for.
         unitViewerSessions.clear();
       }
@@ -9652,7 +9654,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mods: Mod[];
     realDataPackNames: Set<string>;
     stagedCustomFolders: CustomFolderStaging | undefined;
-    optimizer: WorkshopModOptimizer;
+    optimizer: NonNullable<ReturnType<typeof createWorkshopModOptimizer>>;
     result: { optimizerResults: WorkshopStagingOptimizerOutcome[] };
     userSkipped: boolean;
   }) => {
@@ -9746,10 +9748,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     !!activeWorkshopStagingRun || appData.isWH3Running || getOptimizerBackground()?.getStatus().state === "running";
   let housekeepingRunning = false;
   /**
-   * Keeps the optimizer cache bounded (see `WorkshopOptimizerCache.housekeep`). Fire and forget: it never
+   * Keeps the optimizer cache bounded through the Rust backend. Fire and forget: it never
    * blocks startup or the UI, never runs while the cache is in use, and never throws.
    */
   const runOptimizerHousekeeping = async (afterJob = false): Promise<void> => {
+    if (!isWorkshopOptimizerNativeAvailable()) return;
     if (housekeepingRunning || (!afterJob && isOptimizerCacheBusy())) return;
     const gamePath = appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath;
     if (!gamePath || appData.currentGame !== "wh3" || !fs.existsSync(gamePath)) return;
@@ -9757,7 +9760,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       const cache = getWorkshopOptimizerCache(gamePath);
       if (!fs.existsSync(cache.root)) return;
-      const line = formatHousekeepingLine(await cache.housekeep());
+      const line = formatOptimizerHousekeepingLine(await cache.housekeep());
       if (line) console.log(line);
     } catch (error) {
       console.warn("Optimizer cache housekeeping failed:", error);
@@ -9784,8 +9787,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // game's packs changes.
   let lastGameIdentity: string | undefined;
   const checkGameIdentity = async () => {
+    if (!isWorkshopOptimizerNativeAvailable()) return;
     try {
-      const identity = await computeGameIdentity(getVanillaPackPathsInLoadOrder());
+      const identity = await computeGameIdentity();
       if (lastGameIdentity !== undefined && identity !== lastGameIdentity) optimizerGameChanged();
       lastGameIdentity = identity;
     } catch {
@@ -10037,6 +10041,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             });
           } finally {
             if (workshopOptimizer) background?.setLaunchActive(false);
+            await workshopOptimizer?.close().catch((error) => console.warn("Could not close the workshop optimizer session:", error));
           }
           for (const warning of workshopOptimizer?.warnings ?? []) {
             workshopStagingResult.compressionWarnings.push(warning);

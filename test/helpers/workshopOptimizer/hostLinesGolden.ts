@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import type { HostRunOutcome } from "../../../src/workshopModOptimizer/hostRunner";
+import type { HostRunOutcome } from "../legacyOptimizer/hostRunner";
 import type { OptimizerModules } from "./modules";
 
 const FIXTURE_JSONL = path.join(__dirname, "..", "..", "fixtures", "optimizerHostStdout.jsonl");
@@ -128,12 +128,9 @@ const lineRows: string[] = [
   `{"type":"result","outputPackPath":"\\u00fc\\ud83d\\ude00.pack","reportPath":"r"}`,
 ];
 
-export const stageTable = (modules: OptimizerModules) => {
+export const stageTable = () => {
   // The tables are module-private (the check table is exported); read them from the module source.
-  const file =
-    modules.name === "production"
-      ? path.join(__dirname, "..", "..", "..", "src", "workshopModOptimizer", "hostRunner.ts")
-      : path.join(__dirname, "..", "legacyOptimizer", "hostRunner.ts");
+  const file = path.join(__dirname, "..", "legacyOptimizer", "hostRunner.ts");
   const source = fs.readFileSync(file, "utf8");
   const table = (marker: string) => {
     const start = source.indexOf(marker);
@@ -349,7 +346,7 @@ export const generateHostLines = (modules: OptimizerModules) => {
   }
   const replayOutcome = replayCollector.outcome(0, false, "");
 
-  const tables = stageTable(modules);
+  const tables = stageTable();
   const bands = (stages: { name: string }[], check: boolean) => {
     const walker = new hr.HostProgressTracker(check ? hr.CHECK_STAGE_SECONDS : undefined);
     const seen = new Map<string, number>();

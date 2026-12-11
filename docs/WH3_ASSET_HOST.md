@@ -7,7 +7,7 @@ This document describes the contract between WHMM and the host. It covers both s
 | Side                       | Where                                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WHMM client, pipe mode | `src/wh3AssetHostIpcNative.ts` (Electron adapter), `native/crates/whmm-backend/src/asset_host_manager/` (native lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (Rust transport), `src/wh3AssetHostIpc.ts` and `src/wh3AssetHostClient.ts` (Node fallback) |
-| WHMM client, one-shot mode | `src/workshopModOptimizer/hostRunner.ts` (process runner, stdout parser), `optimizer.ts` (optimize), `visualCheck.ts` (check)                                                                                                      |
+| WHMM client, one-shot mode | Rust `workshop_optimizer_*` and `workshop_visual_check_run` backend commands, called by `src/workshopModOptimizer/nativeOptimizer.ts`                                                                                                      |
 | Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
 | Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
 
@@ -367,7 +367,7 @@ Texture atlas consolidation and cross-rigid merging are implemented in `Editors.
 
 ### How WHMM drives `optimize`
 
-`WorkshopOptimizer` in `src/workshopModOptimizer/optimizer.ts` does the following:
+The Rust workshop optimizer session, called by the TypeScript main adapter, does the following:
 
 1. **Probe the host once per run** with `optimize --check-dds` and `--version`. If either fails, or the version line is missing `output=`/`scan=`, the run falls back to plain copies and shows a warning.
 2. **Batch probe** (`probeOnly` + `probeSources`) for every mod with visual assets and no cached answer. This finds which consumers are relevant, so the cache key can ignore unrelated mods.
@@ -375,7 +375,7 @@ Texture atlas consolidation and cross-rigid merging are implemented in `Editors.
 
 Request files go in the optimizer cache's temp folder and are deleted after the run.
 
-Every one-shot run goes through `runHost` (`hostRunner.ts`). With the Rust addon loaded, the backend's `asset_host_run` command spawns the host (no console window, below-normal priority for background jobs), streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. Otherwise, or with `WHMM_ASSET_HOST_RUNNER=node`, Node's `child_process` does the same. Both feed the same classification. Serve mode is not run this way.
+Every one-shot run goes through Rust's `asset_host_run` implementation, which spawns the host without a console window, uses below-normal priority for background jobs, streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. The optimizer's line classification, progress, cache and visual-check behavior also run in Rust. `WHMM_ASSET_HOST_RUNNER=node` remains for the Asset Host manager's pipe-mode path; it does not select a Node one-shot optimizer fallback. If the addon is unavailable, staging copies without optimization and visual check returns `HOST_MISSING`.
 
 ## Versioning
 
@@ -392,12 +392,12 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 
 ## Changing the contract
 
-1. Change the host in the fork (`Tools/WH3AssetHost/`). For pipe mode, keep `AssetHostProtocol.cs` and `src/wh3AssetHostClient.ts` types in sync. For one-shot mode, keep `Optimize/OptimizeRequest.cs`/`CheckRequest.cs` and `hostRunner.ts`/`visualCheck.ts` in sync.
+1. Change the host in the fork (`Tools/WH3AssetHost/`). For pipe mode, keep `AssetHostProtocol.cs` and `src/wh3AssetHostClient.ts` types in sync. For one-shot mode, keep `Optimize/OptimizeRequest.cs`/`CheckRequest.cs` and the Rust optimizer/visual-check implementation in sync.
 2. Decide which version signal changes (see above).
 3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`.
 4. Run the targeted WHMM tests:
    - pipe mode: `test/wh3AssetHostProtocol.node.test.ts`, `test/wh3AssetHostClient.node.test.ts`, `test/wh3AssetHostNativeAdapter.node.test.ts`, `test/wh3AssetHostNativeIpc.node.test.ts`, `test/wh3AssetHostIpc.node.test.ts`, `test/wh3AssetHostPacks.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
-   - one-shot mode: `test/workshopModOptimizer.node.test.ts`, with fixture `test/fixtures/optimizerHostStdout.jsonl`
+   - one-shot mode: Rust optimizer decision/request tests plus `test/workshopOptimizerNativeAdapter.node.test.ts`; the frozen TypeScript oracle stays under `test/helpers/legacyOptimizer/`.
 
    Both clients take injectable `spawnProcess`/`connectPipe` (pipe) or `spawnProcess`/`runHost` (one-shot), so these tests do not need the real exe.
 

@@ -30,6 +30,8 @@ export const resetOpeners = () => {
  */
 export const shellOpenBackendMock = () => ({
   command: (name: string, argsJson: string): Promise<string> => {
+    // Startup cache migration is unrelated to these shell contracts; a false result means no old cache existed.
+    if (name === "workshop_optimizer_cache_remove_legacy") return Promise.resolve("false");
     if (name !== "shell_open") return Promise.reject(new Error(`Unexpected backend command: ${name}`));
     const { kind, target } = JSON.parse(argsJson) as {
       kind: "path" | "reveal" | "url";

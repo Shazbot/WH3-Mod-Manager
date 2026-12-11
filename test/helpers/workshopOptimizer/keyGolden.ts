@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { OptimizerKeyBase, KeyedConsumer } from "../../../src/workshopModOptimizer/cacheKey";
+import type { OptimizerKeyBase, KeyedConsumer } from "../legacyOptimizer/cacheKey";
 import { DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS, type WorkshopOptimizerOptions } from "../../../src/workshopModOptimizer/options";
 import type { OptimizerModules } from "./modules";
 

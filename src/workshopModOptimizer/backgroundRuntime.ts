@@ -5,8 +5,7 @@ import { type SelectionMod, comparableDirectory, selectCustomFolderStaging } fro
 import { buildOptimizerRunReport, type OptimizerRunReport } from "./runReport";
 import { type BackgroundJob, type BackgroundPass, type BackgroundStatus, BackgroundOptimizer } from "./background";
 import { formatOptimizerLogLine } from "./logFormat";
-import { packHasOptimizableVisuals } from "./packInspection";
-import { createWorkshopModOptimizer, getWorkshopOptimizerCache, removeLegacyOptimizerCacheOnce } from "./runtime";
+import { createWorkshopModOptimizer, getWorkshopOptimizerCache, packHasOptimizableVisuals, removeLegacyOptimizerCacheOnce } from "./runtime";
 import type { WorkshopStagingOptimizerMod, WorkshopStagingOptimizerOutcome } from "../utility/workshopModStaging";
 import { normalizeWorkshopOptimizerOptions, type WorkshopOptimizerOptions } from "./options";
 
@@ -110,91 +109,103 @@ const planPass = async (payload: BackgroundModsPayload, signal: AbortSignal): Pr
     }
   }
 
-  await optimizer.prepare(candidates, signal);
-  const jobs: BackgroundPass["jobs"] = [];
-  let considered = 0;
-  const cachedPlans: BackgroundJob[] = [];
-  for (const mod of candidates) {
-    if (signal.aborted) break;
-    const plan = await optimizer.plan(mod, signal);
-    if (!plan) continue;
-    considered++;
-    if (plan.cached) cachedPlans.push({ mod, plan });
-    else jobs.push({ mod, plan });
-  }
+  try {
+    await optimizer.prepare(candidates, signal);
+    const jobs: BackgroundPass["jobs"] = [];
+    let considered = 0;
+    const cachedPlans: BackgroundJob[] = [];
+    for (const mod of candidates) {
+      if (signal.aborted) break;
+      const plan = await optimizer.plan(mod, signal);
+      if (!plan) continue;
+      considered++;
+      if (plan.cached) cachedPlans.push({ mod, plan });
+      else jobs.push({ mod, plan });
+    }
 
-  const byPath = new Map(payload.mods.map((mod) => [mod.path, mod] as const));
-  const outcomes: WorkshopStagingOptimizerOutcome[] = [];
-  const cachedMods = cachedPlans;
-  let finished = !signal.aborted;
-  return {
-    jobs,
-    considered,
-    release: async () => {
-      cache.unpinAll();
-      await cache.evict();
-      if (!finished || !hooks?.onRunReport || outcomes.length + cachedMods.length === 0) return;
-      for (const { mod, plan } of cachedMods) {
-        const result = await optimizer
-          .produce(mod, plan, {
-            signal,
-            compress: async () => ({
-              name: mod.name,
-              status: "noEligibleFiles",
-              success: true,
-              compressedFileCount: 0,
-              warnings: [],
+    const byPath = new Map(payload.mods.map((mod) => [mod.path, mod] as const));
+    const outcomes: WorkshopStagingOptimizerOutcome[] = [];
+    const cachedMods = cachedPlans;
+    let finished = !signal.aborted;
+    return {
+      jobs,
+      considered,
+      release: async () => {
+        try {
+          if (!finished || !hooks?.onRunReport || outcomes.length + cachedMods.length === 0) return;
+          for (const { mod, plan } of cachedMods) {
+            const result = await optimizer
+              .produce(mod, plan, {
+                signal,
+                compress: async () => ({
+                  name: mod.name,
+                  status: "noEligibleFiles",
+                  success: true,
+                  compressedFileCount: 0,
+                  warnings: [],
+                }),
+                onProgress: () => undefined,
+              })
+              .catch(() => undefined);
+            if (result?.status === "ready") outcomes.push({ name: mod.name, status: "restored", summary: result.summary });
+          }
+          hooks.onRunReport(
+            buildOptimizerRunReport({
+              game: appData.currentGame,
+              mods: payload.mods,
+              dataPackNames,
+              stagedDirectories: new Set(folders.mods.map((mod) => comparableDirectory(mod.modDirectory))),
+              comparableDirectory,
+              recordFor: (path) => optimizer.getRecord(path),
+              outcomes,
+              userSkipped: false,
             }),
-            onProgress: () => undefined,
-          })
-          .catch(() => undefined);
-        if (result?.status === "ready") outcomes.push({ name: mod.name, status: "restored", summary: result.summary });
-      }
-      hooks.onRunReport(
-        buildOptimizerRunReport({
-          game: appData.currentGame,
-          mods: payload.mods,
-          dataPackNames,
-          stagedDirectories: new Set(folders.mods.map((mod) => comparableDirectory(mod.modDirectory))),
-          comparableDirectory,
-          recordFor: (path) => optimizer.getRecord(path),
-          outcomes,
-          userSkipped: false,
-        }),
-      );
-    },
-    produce: async (mod, plan, context) => {
-      const result = await optimizer.produce(mod, plan, context);
-      if (result.status === "ready") {
-        outcomes.push({ name: mod.name, status: result.fromCache ? "restored" : "optimized", summary: result.summary });
-      } else if (result.status === "failed") {
-        outcomes.push({ name: mod.name, status: "failed", message: result.message });
-      } else finished = false;
-      if (context.signal?.aborted) finished = false;
-      return result;
-    },
-    describe: (job, result) => {
-      const source = byPath.get(job.mod.path);
-      return (
-        "Optimizer (background): " +
-        formatOptimizerLogLine({
-          pack: job.mod.name,
-          source: source ? (sourceLabel(source) as "workshop" | "custom folder" | "data") : "workshop",
-          status:
-            result.status === "ready"
-              ? result.fromCache
-                ? "restored"
-                : "optimized"
-              : result.status === "failed"
-                ? "failed"
-                : "skipped",
-          failureMessage: result.status === "failed" ? result.message : undefined,
-          record: optimizer.getRecord(job.mod.path),
-        }) +
-        (result.status === "stopped" ? " (stopped; it restarts when the background pass runs again)" : "")
-      );
-    },
-  };
+          );
+        } finally {
+          try { await cache.unpinAll(); }
+          catch (error) { console.warn("Could not unpin workshop optimizer cache entries:", error); }
+          try { await cache.evict(); }
+          catch (error) { console.warn("Could not evict workshop optimizer cache entries:", error); }
+          try { await optimizer.close(); }
+          catch (error) { console.warn("Could not close workshop optimizer session:", error); }
+        }
+      },
+      produce: async (mod, plan, context) => {
+        const result = await optimizer.produce(mod, plan, context);
+        if (result.status === "ready") {
+          outcomes.push({ name: mod.name, status: result.fromCache ? "restored" : "optimized", summary: result.summary });
+        } else if (result.status === "failed") {
+          outcomes.push({ name: mod.name, status: "failed", message: result.message });
+        } else finished = false;
+        if (context.signal?.aborted) finished = false;
+        return result;
+      },
+      describe: (job, result) => {
+        const source = byPath.get(job.mod.path);
+        return (
+          "Optimizer (background): " +
+          formatOptimizerLogLine({
+            pack: job.mod.name,
+            source: source ? (sourceLabel(source) as "workshop" | "custom folder" | "data") : "workshop",
+            status:
+              result.status === "ready"
+                ? result.fromCache
+                  ? "restored"
+                  : "optimized"
+                : result.status === "failed"
+                  ? "failed"
+                  : "skipped",
+            failureMessage: result.status === "failed" ? result.message : undefined,
+            record: optimizer.getRecord(job.mod.path),
+          }) +
+          (result.status === "stopped" ? " (stopped; it restarts when the background pass runs again)" : "")
+        );
+      },
+    };
+  } catch (error) {
+    await optimizer.close().catch(() => undefined);
+    throw error;
+  }
 };
 
 export const initOptimizerBackground = (newHooks: Hooks): BackgroundOptimizer<BackgroundModsPayload> => {

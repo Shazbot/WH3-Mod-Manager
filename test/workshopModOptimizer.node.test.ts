@@ -6,15 +6,15 @@ import { PassThrough } from "node:stream";
 import * as crypto from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WorkshopOptimizerCache } from "../src/workshopModOptimizer/cache";
-import { type OptimizerKeyBase, buildExactKey, buildNarrowKey } from "../src/workshopModOptimizer/cacheKey";
+import { WorkshopOptimizerCache } from "./helpers/legacyOptimizer/cache";
+import { type OptimizerKeyBase, buildExactKey, buildNarrowKey } from "./helpers/legacyOptimizer/cacheKey";
 import {
   type HostChildProcess,
   type HostRunOutcome,
   HostProgressTracker,
   parseHostLine,
   runHost,
-} from "../src/workshopModOptimizer/hostRunner";
+} from "./helpers/legacyOptimizer/hostRunner";
 import { stageWorkshopMods, WORKSHOP_MOD_STAGING_FOLDER } from "../src/utility/workshopModStaging";
 import { workshopStagingNative } from "../src/utility/workshopStagingNative";
 import { createStagingHarness, newCalls, type FakeHostCalls } from "./helpers/workshopOptimizer/stagingHarness";

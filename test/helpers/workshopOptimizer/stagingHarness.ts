@@ -2,9 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { stageWorkshopMods } from "../../../src/utility/workshopModStaging";
-import { WorkshopOptimizerCache } from "../../../src/workshopModOptimizer/cache";
-import type { HostRunOutcome, runHost } from "../../../src/workshopModOptimizer/hostRunner";
-import { WorkshopModOptimizer } from "../../../src/workshopModOptimizer/optimizer";
+import { WorkshopOptimizerCache } from "../legacyOptimizer/cache";
+import type { HostRunOutcome, runHost } from "../legacyOptimizer/hostRunner";
+import { WorkshopModOptimizer } from "../legacyOptimizer/optimizer";
 
 /**
  * Shared fake host and optimizer factory for the surviving optimizer tests. S20-2 swaps `createOptimizer`

@@ -9,15 +9,15 @@ vi.mock("../src/native/zstd", () => ({
 }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 
-import { WorkshopOptimizerCache } from "../src/workshopModOptimizer/cache";
-import { runHost as realRunHost } from "../src/workshopModOptimizer/hostRunner";
+import { WorkshopOptimizerCache } from "./helpers/legacyOptimizer/cache";
+import { runHost as realRunHost } from "./helpers/legacyOptimizer/hostRunner";
 import { buildOptimizerLaunchLog } from "../src/workshopModOptimizer/logFormat";
-import { WorkshopModOptimizer } from "../src/workshopModOptimizer/optimizer";
+import { WorkshopModOptimizer } from "./helpers/legacyOptimizer/optimizer";
 import {
   computeGameIdentity,
   hashFileSha256,
   packHasOptimizableVisuals,
-} from "../src/workshopModOptimizer/packInspection";
+} from "./helpers/legacyOptimizer/packInspection";
 import { comparableDirectory, selectCustomFolderStaging } from "../src/workshopModOptimizer/stagingSelection";
 import {
   WORKSHOP_OPTIMIZED_MODS_FOLDER,

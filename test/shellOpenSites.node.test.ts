@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   windowOpenHandler: undefined as undefined | ((details: { url: string }) => { action: string }),
   clipboardWrite: undefined as unknown as (text: string) => Promise<void>,
   visualCheck: { reportPath: "" },
+  nativeAvailable: false,
 }));
 
 vi.mock("electron", async () => {
@@ -124,19 +125,23 @@ vi.mock("electron-squirrel-startup", () => ({ default: false }));
 vi.mock("../src/appControl/server", () => ({ startAppControlServer: () => undefined }));
 vi.mock("../src/native/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
 // G and H: a finished check without running the AssetHost.
-vi.mock("../src/workshopModOptimizer/visualCheck", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/workshopModOptimizer/visualCheck")>();
+vi.mock("../src/workshopModOptimizer/nativeOptimizer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/workshopModOptimizer/nativeOptimizer")>();
   return {
     ...actual,
-    runVisualAssetCheck: async () => ({
+    runNativeVisualAssetCheck: async () => ({
       status: "done",
       report: { reportPath: state.visualCheck.reportPath, modPath: "C:\\mods\\a.pack", modName: "a.pack" },
     }),
   };
 });
-vi.mock("../src/wh3AssetHostIpc", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/wh3AssetHostIpc")>();
+vi.mock("../src/wh3AssetHostSetup", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/wh3AssetHostSetup")>();
   return { ...actual, resolveWh3AssetHostExecutablePath: () => "C:\\host\\WH3AssetHost.exe" };
+});
+vi.mock("../src/native/loader", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/native/loader")>();
+  return { ...actual, getNativeBinding: () => (state.nativeAvailable ? {} : undefined) };
 });
 vi.mock("../src/vanillaPackFilesCache", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/vanillaPackFilesCache")>();
@@ -332,6 +337,7 @@ describe("F openWorkshopOptimizerReport", () => {
 
 describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder", () => {
   const finishCheck = async () => {
+    state.nativeAvailable = true;
     state.visualCheck.reportPath = path.join(ROOT, "check-report.txt");
     fs.writeFileSync(state.visualCheck.reportPath, "r");
     await loaded.call("startVisualAssetCheck", { name: "a.pack", path: "C:\\mods\\a.pack" });
@@ -348,6 +354,19 @@ describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder"
     expect(await loaded.call("showVisualAssetCheckReportInFolder")).toEqual(missing);
     expect(openers.openPath).not.toHaveBeenCalled();
     expect(openers.showItemInFolder).not.toHaveBeenCalled();
+  });
+
+  it("returns addon-off HOST_MISSING immediately and publishes failed state", async () => {
+    state.nativeAvailable = false;
+    try {
+      expect(await loaded.call("startVisualAssetCheck", { name: "a.pack", path: "C:\\mods\\a.pack" })).toEqual({
+        success: false,
+        code: "HOST_MISSING",
+      });
+      expect(await loaded.call("getVisualAssetCheckState")).toMatchObject({ state: "failed", code: "HOST_MISSING" });
+    } finally {
+      state.nativeAvailable = true;
+    }
   });
 
   it("G opens the report; H reveals it; an open error string is answered", async () => {

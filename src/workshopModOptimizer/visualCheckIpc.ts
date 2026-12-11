@@ -1,39 +1,19 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
+import { createHash } from "node:crypto";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { openPathNative, showItemInFolderNative } from "../backend/shellOpen";
 
 import appData from "../appData";
 import { getVanillaPackFilesCachePath } from "../vanillaPackFilesCache";
-import { ensureWh3AssetHostVanillaCache } from "../wh3AssetHostVanillaCache";
-import { resolveWh3AssetHostExecutablePath } from "../wh3AssetHostIpc";
-import { getBundledSchemaPath } from "./runtime";
-import {
-  type VisualCheckFailureCode,
-  type VisualCheckEnabledMod,
-  type VisualCheckMod,
-  type VisualCheckReport,
-  type VisualCheckDeps,
-  checkReportFileNameFor,
-  dependencyPacksOf,
-  runVisualAssetCheck,
-} from "./visualCheck";
+import { resolveWh3AssetHostExecutablePath } from "../wh3AssetHostSetup";
+import { dependencyRelatedMods } from "./dependencyPacks";
+import { sortByNameAndLoadOrder } from "../modSortingHelpers";
+import { getNativeUnavailableReason, isWorkshopOptimizerNativeAvailable } from "./runtime";
+import { runNativeVisualAssetCheck } from "./nativeOptimizer";
+import type { VisualAssetCheckState, VisualCheckEnabledMod, VisualCheckFailureCode, VisualCheckMod, VisualCheckReport } from "./visualCheckTypes";
 
-/**
- * The state of the (single) visual asset check, as the renderer sees it. The main process owns the
- * run; the renderer starts, cancels, dismisses and reads the state, and gets every change pushed.
- */
-export type VisualAssetCheckState =
-  | { state: "idle" }
-  | { state: "running"; modName: string; modPath: string; stage?: string; item?: string; fraction: number }
-  | { state: "done"; report: VisualCheckReport }
-  | {
-      state: "failed";
-      modName: string;
-      modPath: string;
-      code: VisualCheckFailureCode | "BUSY" | "NO_GAME";
-      message: string;
-    };
+export type { VisualAssetCheckState, VisualCheckEnabledMod, VisualCheckFailureCode, VisualCheckFinding, VisualCheckMod, VisualCheckReport } from "./visualCheckTypes";
 
 export const VISUAL_CHECK_FOLDER = "visual-asset-checks";
 
@@ -49,6 +29,17 @@ export const getVisualCheckDirectories = (userDataFolder: string) => {
 };
 
 const isPackPath = (path: unknown): path is string => typeof path === "string" && /\.pack$/i.test(path);
+
+const checkReportFileNameFor = (packPath: string) => {
+  const hash = createHash("sha1").update(nodePath.win32.normalize(packPath).toLowerCase()).digest("hex").slice(0, 8);
+  const name = nodePath.win32.basename(packPath).replace(/\.pack$/i, "").replace(/[<>:"/\\|?*]/g, "_").replace(/\p{Cc}/gu, "_");
+  return `${name}.${hash}.check.txt`;
+};
+
+const dependencyPacksOf = (mod: VisualCheckMod, enabledMods: VisualCheckEnabledMod[] | undefined): string[] => {
+  const ordered = sortByNameAndLoadOrder((enabledMods ?? []).filter((item) => isPackPath(item?.path)));
+  return dependencyRelatedMods(mod, ordered).filter((other) => fs.existsSync(other.path)).map((other) => other.path);
+};
 
 let current: VisualAssetCheckState = { state: "idle" };
 let controller: AbortController | undefined;
@@ -88,43 +79,31 @@ export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
         });
         return { success: false, code: "NO_GAME" as const };
       }
-
-      let hostExecutablePath: string;
-      try {
-        hostExecutablePath = resolveWh3AssetHostExecutablePath();
-      } catch (error) {
-        publish({
-          state: "failed",
-          modName: mod.name,
-          modPath: mod.path,
-          code: "HOST_MISSING",
-          message: error instanceof Error ? error.message : String(error),
-        });
+      if (!isWorkshopOptimizerNativeAvailable()) {
+        const message = `The native backend is unavailable (${getNativeUnavailableReason() ?? "unknown reason"}); the visual asset check needs it.`;
+        publish({ state: "failed", modName: mod.name, modPath: mod.path, code: "HOST_MISSING", message });
         return { success: false, code: "HOST_MISSING" as const };
       }
-
+      let hostExecutablePath: string;
+      try { hostExecutablePath = resolveWh3AssetHostExecutablePath(); }
+      catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        publish({ state: "failed", modName: mod.name, modPath: mod.path, code: "HOST_MISSING", message });
+        return { success: false, code: "HOST_MISSING" as const };
+      }
       const directories = getVisualCheckDirectories(app.getPath("userData"));
-      const deps: VisualCheckDeps = {
-        hostExecutablePath,
-        vanillaFileIndexPath,
-        gameDataFolder: dataFolder,
-        reportsDirectory: directories.reports,
-        tempDirectory: directories.temp,
-        hostCacheDirectory: directories.hostCache,
-        dbSchemaPath: fs.existsSync(getBundledSchemaPath()) ? getBundledSchemaPath() : undefined,
-        ensureVanillaIndex: async () => {
-          await ensureWh3AssetHostVanillaCache();
-        },
-        parentProcessId: process.pid,
-        log: (message) => console.log(`[visual-check] ${message}`),
-      };
 
       const run = new AbortController();
       controller = run;
       publish({ state: "running", modName: mod.name, modPath: mod.path, fraction: 0 });
       let lastPublished = 0;
       // Runs in the background of this handler: the renderer follows it through the pushed state.
-      void runVisualAssetCheck(deps, mod, {
+      void runNativeVisualAssetCheck(mod, {
+        dataFolder,
+        hostExecutablePath,
+        reportsDirectory: directories.reports,
+        tempDirectory: directories.temp,
+        hostCacheDirectory: directories.hostCache,
         signal: run.signal,
         dependencyPackPaths: dependencyPacksOf(mod, enabledMods),
         onProgress: (progress) => {
@@ -142,13 +121,13 @@ export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
         },
       })
         .then((outcome) => {
-          if (outcome.status === "done") publish({ state: "done", report: outcome.report });
+          if (outcome.status === "done") publish({ state: "done", report: outcome.report as VisualCheckReport });
           else if (outcome.status === "failed") {
             publish({
               state: "failed",
               modName: mod.name,
               modPath: mod.path,
-              code: outcome.code,
+              code: outcome.code as VisualCheckFailureCode,
               message: outcome.message,
             });
           } else publish({ state: "idle" });

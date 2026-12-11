@@ -1,4 +1,4 @@
-import type { OptimizerSummary } from "./cache";
+import type { WorkshopStagingOptimizerSummary as OptimizerSummary } from "../utility/workshopModStaging";
 
 /**
  * The savings of a launch's optimized mods, for one short line ("2 mods optimized: -336 MB, ~145 fewer

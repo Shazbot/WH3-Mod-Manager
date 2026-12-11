@@ -1,4 +1,4 @@
-import { WorkshopOptimizerCache, type OptimizerCacheOptions } from "../../../src/workshopModOptimizer/cache";
+import { WorkshopOptimizerCache, type OptimizerCacheOptions } from "../legacyOptimizer/cache";
 
 /** The cache factory of the surviving cache tests; S20-2 swaps it for the backend command fake. */
 export type TestOptimizerCache = WorkshopOptimizerCache;

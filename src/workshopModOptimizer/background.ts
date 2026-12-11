@@ -4,7 +4,14 @@ import type {
   WorkshopStagingOptimizerPlan,
   WorkshopStagingOptimizerResult,
 } from "../utility/workshopModStaging";
-import type { OptimizerBackgroundJoin } from "./optimizer";
+
+export interface OptimizerBackgroundJoin {
+  joinOrPreempt(
+    key: string,
+    onProgress: (progress: { stage: string; fraction: number }) => void,
+    signal?: AbortSignal,
+  ): Promise<"joined" | "preempted" | "none">;
+}
 
 /**
  * Optimizes the enabled mods in the background so a launch finds the results in the cache.
@@ -370,21 +377,35 @@ export class BackgroundOptimizer<Snapshot> implements OptimizerBackgroundJoin {
     onProgress: (progress: { stage: string; fraction: number }) => void,
     signal?: AbortSignal,
   ): Promise<"joined" | "preempted" | "none"> {
+    if (signal?.aborted) return "none";
     const running = this.running;
     if (!running) return "none";
+    const waitForFinish = async (): Promise<void> => {
+      if (!signal) {
+        await running.done;
+      } else if (!signal.aborted) {
+        let abort!: () => void;
+        const stopped = new Promise<void>((resolve) => {
+          abort = resolve;
+          signal.addEventListener("abort", abort, { once: true });
+        });
+        try {
+          await Promise.race([running.done, stopped]);
+        } finally {
+          signal.removeEventListener("abort", abort);
+        }
+      }
+    };
     if (running.key !== key) {
       running.controller.abort();
-      await running.done;
+      await waitForFinish();
       return "preempted";
     }
 
     if (running.last) onProgress(running.last);
     running.listeners.add(onProgress);
-    const stop = signal
-      ? new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }))
-      : undefined;
     try {
-      await (stop ? Promise.race([running.done, stop]) : running.done);
+      await waitForFinish();
     } finally {
       running.listeners.delete(onProgress);
     }

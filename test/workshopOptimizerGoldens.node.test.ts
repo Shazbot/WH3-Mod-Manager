@@ -18,8 +18,8 @@ import {
 /**
  * Goldens of the Workshop optimizer's TS behaviour at 8c182c1a: keys, cache operations, housekeeping, host lines,
  * request JSON, prepare/plan/produce decisions and the visual check. `WHMM_UPDATE_GOLDENS=1` rewrites the fixtures
- * in `test/fixtures/workshopOptimizer/` from the production code; the plain run compares the production code and the
- * frozen copies in `test/helpers/legacyOptimizer/` (the oracle that outlives the production files) against them.
+ * in `test/fixtures/workshopOptimizer/` from the frozen copies in `test/helpers/legacyOptimizer/` (the oracle that
+ * outlives the production files) against them.
  * The Rust tests read the same files.
  */
 
@@ -101,11 +101,11 @@ const runDecisions = (modules: OptimizerModules) => {
   return promise;
 };
 
-const targets = updateGoldens() ? [productionModules] : [productionModules, legacyModules];
+const targets = [legacyModules];
 
 if (updateGoldens()) {
   describe("workshop optimizer goldens: update", () => {
-    it("rewrites the fixtures from the production code", async () => {
+    it("rewrites the fixtures from the frozen TypeScript oracle", async () => {
       for (const [name, generate] of Object.entries(generators)) {
         writeFixture(name, plain(await generate(productionModules)));
       }

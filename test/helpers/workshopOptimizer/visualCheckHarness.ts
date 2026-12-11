@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import type { HostRunOutcome, runHost as RunHost } from "../../../src/workshopModOptimizer/hostRunner";
+import type { HostRunOutcome, runHost as RunHost } from "../legacyOptimizer/hostRunner";
 
 /**
  * Deps and fake host of the visual-check tests. S20-2 swaps these deps for the backend command fake

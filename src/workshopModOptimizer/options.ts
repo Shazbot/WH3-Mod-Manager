@@ -1,4 +1,5 @@
 /** Saved optimize-request fields. Compression follows WHMM's existing rigid compression setting. */
+export const WORKSHOP_OPTIMIZER_PROFILE_ID = "wh3-visual-v1";
 export const DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS = {
   mergeCompatibleMeshes: true,
   shareAtlasesAcrossVmds: true,

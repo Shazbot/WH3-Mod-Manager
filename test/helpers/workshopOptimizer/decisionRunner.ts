@@ -157,7 +157,7 @@ export const runDecisionScenario = async (modules: OptimizerModules, scenario: D
         ...(mod.dependencyPacks ? { dependencyPacks: mod.dependencyPacks } : {}),
       };
     });
-    let background: import("../../../src/workshopModOptimizer/optimizer").OptimizerBackgroundJoin | undefined;
+    let background: import("../legacyOptimizer/optimizer").OptimizerBackgroundJoin | undefined;
     const optimizer = new modules.optimizer.WorkshopModOptimizer({
       cache,
       hostExecutablePath: hostPath,
