@@ -759,3 +759,30 @@ Windows, installed WH3, the 14 profiling mods, Node 24.14.0, K: game drive, OS f
 No row is slower. The warm icon burst is cheap because the 53 misses no longer walk every pack through a pack read; a DDS mask still pays a DDS to PNG encode on every hit (warm 8.4 ms per request against 110 on Node).
 
 Live handler run (same harness, one fresh graph): catalog 4,568 units in 35 groups; Karl Franz details gave 7 icons, all served 200; the roster prewarm resolved 395 of 470; the 200-icon burst gave 147 x 200 and 53 x 404 and the 50-mask burst 44 x 200 and 6 x 404, every 200 with `image/png` and `public, max-age=31536000, immutable`, every PNG mask decoding at its DDS header's size; 16 distinct large DDS files (144.7 MB stored, past the 64 MiB cap) were served 200 and the oldest two and newest two re-requested still answered 200 (eviction is not observable through the addon; the Rust tests assert it); a third catalog expired the first session (protocol 404, details and prewarm `Unit Viewer session expired`) while the second and third answered; a same-game and same-folder `setCurrentGame` kept the session (200), switching to rome2 expired it (404 and the expired strings) and stayed expired after switching back, and a new catalog worked.
+
+## S20: Workshop optimizer and cache
+
+Windows, Node 24.14.0, release addon SHA-256 `292ba0a0545e45fb64fb8eb61f2f29b8f3fd3d1eb0ac9cc7f4f531750cc24af9`, WH3AssetHost `0.6.0+9e57c82ac81b` (`output=57 scan=2 check=2`). The S20-A TypeScript baseline is at `8c182c1a` and uses the same machine and real game/Workshop data. The Rust harness used the in-process `NativeBackend` command API. Rust timings are from five warm requests in one Windows Node process and include the backend command and addon boundary. The TypeScript reference numbers are the five-warm-run medians from the baseline document.
+
+| Measurement | TypeScript S20-A | Rust S20-3 | Scope |
+|---|---:|---:|---|
+| Game identity | 15.0 ms | 6.10 ms | 271 vanilla packs, digest matched `c01437b61f5e3e371982a7c770989b8e` |
+| Optimizable-pack inspection | 198.6 ms | 71.56 ms | 378 Workshop packs, 211 optimizable in both runs, one batched Rust command |
+| `buildExactKey` × 1,000 | 96.1 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases |
+| `buildNarrowKey` × 1,000 | 16.3 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases |
+| Housekeeping, synthetic 300-entry cache | 662.7 ms | 145.47 ms | Both had 300 entries/reports, 500 aliases, one failure marker, and no removals. Rust used existing Workshop files as source paths |
+| Cache info, synthetic 300-entry cache | 391.5 ms | 25.33 ms | Same synthetic counts. Rust read 300 metadata files in the release addon |
+
+Identity, inspection, cache info and housekeeping took less time in the Rust run. The S20-A synthetic cache generator was unavailable. The Rust benchmark used 301 existing Workshop source paths and generated cache files and reports in ten fresh temp roots. In the fake-host timing, TypeScript recorded 44 ms on a miss and 257 ms on a hit with stat and inspection supplied from memory. The Rust debug fixture test recorded 225.7 ms on a miss and 193.4 ms on a hit with fixture-pack reads. The figures include different I/O costs.
+
+The guarded real-host pass used three small read-only Workshop packs, with all cache, WVFC user data, request, report and output paths under `%TEMP%\whmm-s20-3-<uuid>` through the explicit test/live cache-root override. Two results were ready. The host reported an input failure on the remaining pack.
+
+| Input | Source bytes | First result | Repeat result | Output bytes |
+|---|---:|---|---|---:|
+| `!ZC_GREENSKIN_RESKIN.pack` | 22,320 | ready, 15.39 s | cache hit, 6.51 ms | 7,962 |
+| `!@seb_wh3_realistic_flight.pack` | 44,048 | failed, 964 ms | `cached-failure` | — |
+| `!ZC_EMPIRE_RESKIN.pack` | 268,647 | ready, 14.68 s | cache hit, 9.52 ms | 71,414 |
+
+The realistic-flight pack's one VMD could not be parsed by WH3AssetHost (`PackTextureAtlasBatchService.ProcessCore`, exit 1). Rust wrote the expected host log and failure marker from the host error line. The repeat plan reported `cached-failure`. The headless CLI checked the greenskin output `bfadacfb43af5ab68244ffda8da4de87` and the Empire `reportDiagnostics=true` variant `6520186edaf56155e7c7983aec8f0242` with `--no-cache --full-payloads` against their exact source packs. The first-pass Empire artifact (`1ae1…`) had already been evicted by the one-entry-per-source policy, so the diagnostics variant was the remaining Empire output available to validate. Both checked outputs had `validationComplete=true`, `added=0`, `resolved=0` and `regressed=false`, with the existing `INVALID_XML` findings unchanged (two for greenskin and four for empire). The validator reported `valid=false` and each command returned exit 5.
+
+A separate cancellation run canceled the greenskin optimization at its first progress event (`Loading source pack`). The command returned `CANCELLED` in 908 ms. The two cache entries (79,376 bytes total) were unchanged, the optimizer temp directory was empty, and no failure marker was created for the canceled key. A visual check of the greenskin pack completed in 5.55 s and wrote its report to the isolated temp root with 19 errors and 11 warnings (17 `MissingReference`, 2 `MalformedVariantMesh`, 11 `UnusableVariantMesh`). The in-process harness reaped the host child on completion. Launch-time behavior remains on the desktop checklist.
