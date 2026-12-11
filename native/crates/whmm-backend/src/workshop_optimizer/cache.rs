@@ -507,7 +507,7 @@ impl WorkshopOptimizerCache {
         self.entries_directory().join(format!("{key}.failed.json"))
     }
 
-    fn now(&self) -> f64 {
+    pub(crate) fn now(&self) -> f64 {
         (self.now)()
     }
 

@@ -2468,6 +2468,55 @@ export type OpenVariant = {
 	choiceIndex: number,
 };
 
+export type OptimizerFailureMarker = {
+	message: string,
+	createdAt: number | null,
+};
+
+export type OptimizerLoadOrderItem = {
+	name: string,
+	pathUnits: number[],
+	workshopId: string | null,
+	reqModIdToName: ([string, string])[] | null,
+	dependencyPacks: string[] | null,
+};
+
+export type OptimizerMod = {
+	name: string,
+	pathUnits: number[],
+	size: number | null,
+	mtimeMs: number | null,
+};
+
+export type OptimizerModRecord = {
+	path: string,
+	keyKind?: string | null,
+	probeSeconds?: number | null,
+	probeBatchSize?: number | null,
+	joinedBackground?: boolean | null,
+	relevantConsumers: string[],
+	probeError?: string | null,
+	skipReason?: string | null,
+	failureMarker?: OptimizerFailureMarker | null,
+	seconds?: number | null,
+	exitCode?: number | null,
+	hostLogPath?: string | null,
+};
+
+export type OptimizerPlanValue = {
+	planId: string,
+	key: string,
+	cached: boolean,
+};
+
+export type OptimizerSummary = {
+	sourceBytes: number | null,
+	outputBytes: number | null,
+	textureBytesSaved: number | null,
+	drawCallsEliminated: number | null,
+	mergedModelsGenerated: number | null,
+};
+
 export type OptionPackFlags = {
 	skipIntroMovies: boolean,
 	scriptLogging: boolean,
@@ -4750,6 +4799,47 @@ export type ViewField = {
 
 export type ViewFieldValue = number | null | string;
 
+export type VisualCheckFinding = {
+	severity: string,
+	code: string,
+	category: string,
+	message: string,
+	path: string,
+	relatedPaths: string[],
+	relatedCount: number | null,
+	details?: string | null,
+	usedByGame?: boolean | null,
+};
+
+export type VisualCheckReport = {
+	modName: string,
+	modPath: string,
+	generatedAt: number | null,
+	elapsedSeconds: number | null,
+	hostVersion?: string | null,
+	summary: VisualCheckSummary,
+	findings: VisualCheckFinding[],
+	reportPath: string,
+	vmdCount: number | null,
+	wsModelCount: number | null,
+	rigidCount: number | null,
+	materialCount: number | null,
+};
+
+export type VisualCheckSummary = {
+	errors: number | null,
+	warnings: number | null,
+	infos: number | null,
+	byCode: { [key in string]: number | null },
+	byCategory: { [key in string]: number | null },
+	findingsUsed: number | null,
+	findingsUnused: number | null,
+	findingsUnknown: number | null,
+	usageKnown: boolean,
+	vmdsUsed: number | null,
+	vmdsUnused: number | null,
+};
+
 export type VisualsDdsPreviewArgs = {
 	sessionId: string,
 	/**  The path as the URL carried it (any spelling; normalized here). */
@@ -5039,6 +5129,162 @@ export type WindowsProcessRunning = {
 	running: boolean | null,
 };
 
+export type WorkshopOptimizerCacheArgs = {
+	gameFolderUnits: number[],
+	cacheRootUnits: number[] | null,
+};
+
+export type WorkshopOptimizerCacheInfo = {
+	size: number | null,
+	entryCount: number | null,
+	hasContents: boolean,
+};
+
+export type WorkshopOptimizerCloseResult = {
+	records: OptimizerModRecord[],
+	warnings: string[],
+};
+
+export type WorkshopOptimizerEvictResult = {
+	removedKeys: string[],
+};
+
+export type WorkshopOptimizerGameIdentityArgs = {
+	dataFolderUnits: number[],
+	packNames: string[],
+};
+
+export type WorkshopOptimizerHandleArgs = {
+	handleId: string,
+};
+
+export type WorkshopOptimizerHousekeepResult = {
+	removed: { [key in string]: WorkshopOptimizerRemovedCount },
+	skipped: number | null,
+};
+
+export type WorkshopOptimizerInspectArgs = {
+	pathsUnits: number[][],
+};
+
+export type WorkshopOptimizerLegacyArgs = {
+	userDataUnits: number[],
+};
+
+export type WorkshopOptimizerOpenArgs = {
+	handleId: string,
+	gameFolderUnits: number[],
+	cacheRootUnits: number[] | null,
+	dataFolderUnits: number[],
+	hostExeUnits: number[],
+	schemaPathUnits: number[] | null,
+	userDataUnits: number[],
+	game: string,
+	vanillaPackNames: string[],
+	wvfcGeneration: number | null,
+	options: WorkshopOptimizerOptions,
+	compressRigidModels: boolean,
+	lowPriority: boolean,
+	parentPid: number | null,
+	loadOrder: OptimizerLoadOrderItem[],
+};
+
+export type WorkshopOptimizerOpenResult = {
+	ok: boolean,
+};
+
+/**  `WorkshopOptimizerOptions` (the saved optimizer options, `options.ts`). */
+export type WorkshopOptimizerOptions = {
+	mergeCompatibleMeshes: boolean,
+	shareAtlasesAcrossVmds: boolean,
+	optimizeGeometry: boolean,
+	atlasAllVmds: boolean,
+	scoreAllGameUnits: boolean,
+	lodAwareAtlasPlanning: boolean,
+	crossRigidOnly: boolean,
+	crossRigidMerges: boolean,
+	buildAtlases: boolean,
+	downscaleTextures: boolean,
+	sharedTextureRepack: boolean,
+	compactTextures: boolean,
+	dropUnreadAlpha: boolean,
+	remakeEditorLods: boolean,
+	pruneDeadFiles: boolean,
+	switchOpaqueAlphaShaders: boolean,
+	reportDiagnostics: boolean,
+	/**  `subculture` or `culture`. */
+	armyScope: string,
+	/**  `model` or `pack`. */
+	siblingScope: string,
+};
+
+export type WorkshopOptimizerPlanArgs = {
+	handleId: string,
+	mod: OptimizerMod,
+};
+
+export type WorkshopOptimizerPlanIdArgs = {
+	handleId: string,
+	mod: OptimizerMod,
+	planId: string,
+};
+
+export type WorkshopOptimizerPlanResult = {
+	plan: OptimizerPlanValue | null,
+	logLines: string[],
+	warnings: string[],
+	record: OptimizerModRecord,
+};
+
+export type WorkshopOptimizerPrepareArgs = {
+	handleId: string,
+	mods: OptimizerMod[],
+};
+
+export type WorkshopOptimizerProduceArgs = {
+	handleId: string,
+	mod: OptimizerMod,
+	planId: string,
+	afterJoin: boolean,
+};
+
+export type WorkshopOptimizerProduceEnvelope = {
+	result: WorkshopOptimizerProduceResult,
+	record: OptimizerModRecord,
+	logLines: string[],
+	warnings: string[],
+};
+
+export type WorkshopOptimizerProduceResult = { status: "ready"; packPathUnits: number[]; fromCache: boolean; reportPathUnits?: number[] | null; warnings: string[]; summary?: OptimizerSummary | null } | { status: "skipped" } | { status: "failed"; message: string; warnings: string[] };
+
+export type WorkshopOptimizerProgress = {
+	requestId: string,
+	stage: string,
+	item?: string | null,
+	fraction?: number | null,
+	fromCache?: boolean | null,
+};
+
+export type WorkshopOptimizerRemovedCount = {
+	count: number | null,
+	bytes: number | null,
+};
+
+export type WorkshopOptimizerResetArgs = Record<string, never>;
+
+export type WorkshopOptimizerRestoreResult = {
+	result: WorkshopOptimizerProduceResult | null,
+	record: OptimizerModRecord,
+	logLines: string[],
+	warnings: string[],
+};
+
+export type WorkshopOptimizerSnapshot = {
+	logLines: string[],
+	warnings: string[],
+	records: OptimizerModRecord[],
+};
+
 /**  Byte progress from a streamed Workshop staging copy. The request id scopes both event delivery and cancellation. */
 export type WorkshopStagingCopyProgress = {
 	requestId: string | null,
@@ -5056,6 +5302,33 @@ export type WorkshopSubscriptionSeconds = {
 	workshopId: string,
 	/**  Finite seconds; TypeScript multiplies by 1000 to preserve JS overflow behavior. */
 	subscribedSeconds: number | null,
+};
+
+export type WorkshopVisualCheckProgress = {
+	requestId: string,
+	stage: string,
+	item?: string | null,
+	fraction: number | null,
+};
+
+export type WorkshopVisualCheckResult = { status: "done"; report: VisualCheckReport } | { status: "failed"; code: string; message: string } | { status: "canceled" };
+
+export type WorkshopVisualCheckRunArgs = {
+	hostExeUnits: number[],
+	dataFolderUnits: number[],
+	schemaPathUnits: number[] | null,
+	userDataUnits: number[],
+	vanillaFileIndexPathUnits?: number[] | null,
+	reportsDirUnits: number[],
+	tempDirUnits: number[],
+	hostCacheDirUnits: number[],
+	game: string,
+	vanillaPackNames: string[],
+	wvfcGeneration: number | null,
+	modName: string,
+	modPathUnits: number[],
+	dependencyPackPathsUnits: number[][],
+	parentPid: number | null,
 };
 
 export type WriteCopyPackArgs = {
@@ -5330,6 +5603,21 @@ export const COMMAND_NAMES = [
   "visuals_units",
   "visuals_vmd_catalog",
   "watch_start",
+  "workshop_optimizer_cache_clear",
+  "workshop_optimizer_cache_evict",
+  "workshop_optimizer_cache_housekeep",
+  "workshop_optimizer_cache_info",
+  "workshop_optimizer_cache_remove_legacy",
+  "workshop_optimizer_cache_unpin_all",
+  "workshop_optimizer_close",
+  "workshop_optimizer_game_identity",
+  "workshop_optimizer_inspect",
+  "workshop_optimizer_open",
+  "workshop_optimizer_plan",
+  "workshop_optimizer_prepare",
+  "workshop_optimizer_produce",
+  "workshop_optimizer_reset",
+  "workshop_optimizer_restore",
   "workshop_staging_cleanup_root",
   "workshop_staging_copy",
   "workshop_staging_create_directory",
@@ -5342,6 +5630,7 @@ export const COMMAND_NAMES = [
   "workshop_staging_reclaimable_size",
   "workshop_staging_remove_entry",
   "workshop_staging_write_text",
+  "workshop_visual_check_run",
 ] as const;
 
 /** The commands that take and return buffers: call them through `commandWithBuffers` only. */
@@ -5530,6 +5819,21 @@ export interface Commands {
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
   visualsVmdCatalog(args: VisualsVmdCatalogArgs, requestId?: string): Promise<VisualsVmdCatalogResult>;
   watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
+  workshopOptimizerCacheClear(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<boolean>;
+  workshopOptimizerCacheEvict(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerEvictResult>;
+  workshopOptimizerCacheHousekeep(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerHousekeepResult>;
+  workshopOptimizerCacheInfo(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerCacheInfo>;
+  workshopOptimizerCacheRemoveLegacy(args: WorkshopOptimizerLegacyArgs, requestId?: string): Promise<boolean>;
+  workshopOptimizerCacheUnpinAll(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<null>;
+  workshopOptimizerClose(args: WorkshopOptimizerHandleArgs, requestId?: string): Promise<WorkshopOptimizerCloseResult>;
+  workshopOptimizerGameIdentity(args: WorkshopOptimizerGameIdentityArgs, requestId?: string): Promise<string>;
+  workshopOptimizerInspect(args: WorkshopOptimizerInspectArgs, requestId?: string): Promise<boolean[]>;
+  workshopOptimizerOpen(args: WorkshopOptimizerOpenArgs, requestId?: string): Promise<WorkshopOptimizerOpenResult>;
+  workshopOptimizerPlan(args: WorkshopOptimizerPlanArgs, requestId?: string): Promise<WorkshopOptimizerPlanResult>;
+  workshopOptimizerPrepare(args: WorkshopOptimizerPrepareArgs, requestId?: string): Promise<WorkshopOptimizerSnapshot>;
+  workshopOptimizerProduce(args: WorkshopOptimizerProduceArgs, requestId?: string): Promise<WorkshopOptimizerProduceEnvelope>;
+  workshopOptimizerReset(args: WorkshopOptimizerResetArgs, requestId?: string): Promise<null>;
+  workshopOptimizerRestore(args: WorkshopOptimizerPlanIdArgs, requestId?: string): Promise<WorkshopOptimizerRestoreResult>;
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingCopy(args: CopyArgs, requestId?: string): Promise<CopyResult>;
   workshopStagingCreateDirectory(args: PathArgs, requestId?: string): Promise<null>;
@@ -5542,6 +5846,7 @@ export interface Commands {
   workshopStagingReclaimableSize(args: PathArgs, requestId?: string): Promise<number | null>;
   workshopStagingRemoveEntry(args: PathArgs, requestId?: string): Promise<null>;
   workshopStagingWriteText(args: WriteTextArgs, requestId?: string): Promise<null>;
+  workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -5897,6 +6202,36 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("visuals_vmd_catalog", JSON.stringify(args), requestId)) as VisualsVmdCatalogResult,
   watchStart: async (args, requestId) =>
     JSON.parse(await transport("watch_start", JSON.stringify(args), requestId)) as WatchStartResult,
+  workshopOptimizerCacheClear: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_clear", JSON.stringify(args), requestId)) as boolean,
+  workshopOptimizerCacheEvict: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_evict", JSON.stringify(args), requestId)) as WorkshopOptimizerEvictResult,
+  workshopOptimizerCacheHousekeep: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_housekeep", JSON.stringify(args), requestId)) as WorkshopOptimizerHousekeepResult,
+  workshopOptimizerCacheInfo: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_info", JSON.stringify(args), requestId)) as WorkshopOptimizerCacheInfo,
+  workshopOptimizerCacheRemoveLegacy: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_remove_legacy", JSON.stringify(args), requestId)) as boolean,
+  workshopOptimizerCacheUnpinAll: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_cache_unpin_all", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerClose: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_close", JSON.stringify(args), requestId)) as WorkshopOptimizerCloseResult,
+  workshopOptimizerGameIdentity: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_game_identity", JSON.stringify(args), requestId)) as string,
+  workshopOptimizerInspect: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_inspect", JSON.stringify(args), requestId)) as boolean[],
+  workshopOptimizerOpen: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_open", JSON.stringify(args), requestId)) as WorkshopOptimizerOpenResult,
+  workshopOptimizerPlan: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_plan", JSON.stringify(args), requestId)) as WorkshopOptimizerPlanResult,
+  workshopOptimizerPrepare: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_prepare", JSON.stringify(args), requestId)) as WorkshopOptimizerSnapshot,
+  workshopOptimizerProduce: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_produce", JSON.stringify(args), requestId)) as WorkshopOptimizerProduceEnvelope,
+  workshopOptimizerReset: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_reset", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerRestore: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_restore", JSON.stringify(args), requestId)) as WorkshopOptimizerRestoreResult,
   workshopStagingCleanupRoot: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as boolean,
   workshopStagingCopy: async (args, requestId) =>
@@ -5921,6 +6256,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_remove_entry", JSON.stringify(args), requestId)) as null,
   workshopStagingWriteText: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_write_text", JSON.stringify(args), requestId)) as null,
+  workshopVisualCheckRun: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_run", JSON.stringify(args), requestId)) as WorkshopVisualCheckResult,
 });
 
 export interface BufferCommands {
@@ -5981,7 +6318,9 @@ export const EVENT_NAMES = [
   "watch_error",
   "watch_events",
   "watch_ready",
+  "workshop_optimizer_progress",
   "workshop_staging_copy_progress",
+  "workshop_visual_check_progress",
 ] as const;
 
 export interface BackendEvents {
@@ -6011,5 +6350,7 @@ export interface BackendEvents {
   watch_error: WatchError;
   watch_events: WatchEvents;
   watch_ready: WatchReady;
+  workshop_optimizer_progress: WorkshopOptimizerProgress;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
+  workshop_visual_check_progress: WorkshopVisualCheckProgress;
 }

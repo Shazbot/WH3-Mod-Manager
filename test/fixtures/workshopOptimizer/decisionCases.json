@@ -5032,6 +5032,13 @@
      "mod": "unit_one.pack"
     }
    ],
+   "changesIn": [
+    {
+     "decision": "D-FAILMARK",
+     "step": 2,
+     "note": "runner errors without a host error line do not create a failure marker"
+    }
+   ],
    "expect": {
     "steps": [
      {
@@ -5244,6 +5251,13 @@
     {
      "call": "produce",
      "mod": "unit_one.pack"
+    }
+   ],
+   "changesIn": [
+    {
+     "decision": "D-FAILMARK",
+     "step": 2,
+     "note": "spawn errors do not create a failure marker"
     }
    ],
    "expect": {
@@ -6375,6 +6389,13 @@
      "call": "produce",
      "mod": "unit_one.pack",
      "preAbort": "skip"
+    }
+   ],
+   "changesIn": [
+    {
+     "decision": "D-SKIP-JOIN",
+     "step": 1,
+     "note": "pre-aborted skip completes before host spawn"
     }
    ],
    "expect": {

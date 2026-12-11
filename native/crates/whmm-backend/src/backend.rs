@@ -71,6 +71,8 @@ pub(crate) struct Shared {
     pub(crate) uv_helper_sessions: crate::visuals_session::UvHelperSessions,
     /// The WH3AssetHost lifecycle, decision relay and Visuals/Unit Painter operations (S16).
     pub(crate) asset_host_manager: crate::asset_host_manager::AssetHostManager,
+    /// Open Workshop optimizer runs (S20-1b), scoped to this backend instance.
+    pub(crate) workshop_optimizer: crate::workshop_optimizer::optimizer::OptimizerHandles,
     // App state / more caches / open packs go here.
 }
 
@@ -128,6 +130,7 @@ impl Backend {
                 visuals_dds: Default::default(),
                 uv_helper_sessions: Default::default(),
                 asset_host_manager,
+                workshop_optimizer: Default::default(),
             }),
         }
     }
@@ -362,6 +365,25 @@ pub struct CommandContext {
 }
 
 impl CommandContext {
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
+        Self::for_test_with_sink(Arc::new(crate::events::NullSink))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test_with_sink(sink: Arc<dyn crate::events::EventSink>) -> Self {
+        let backend = Backend::new("test", sink);
+        Self { backend, request_id: Some("test-request".into()), token: CancelToken::new() }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test_on_backend(backend: Backend, request_id: impl Into<String>) -> Self {
+        Self { backend, request_id: Some(request_id.into()), token: CancelToken::new() }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cancel_for_test(&self) { self.token.cancel(); }
+
     pub fn backend(&self) -> &Backend {
         &self.backend
     }

@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+use serde::Deserialize;
 use whmm_core::js::number_to_string;
 use whmm_core::json::{Json, JsonObject};
 
@@ -50,7 +51,8 @@ pub(crate) const WORKSHOP_OPTIMIZER_HOST_OPTIONS: [(&str, bool); 14] = [
 ];
 
 /// `WorkshopOptimizerOptions` (the saved optimizer options, `options.ts`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct WorkshopOptimizerOptions {
     pub merge_compatible_meshes: bool,
     pub share_atlases_across_vmds: bool,
