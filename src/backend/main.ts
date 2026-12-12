@@ -20,12 +20,13 @@ export type BackendEventListener = (name: string, payloadJson: string) => void;
 
 const eventListeners = new Set<BackendEventListener>();
 /** Events main-process code consumes itself (`getCompatData`'s, `runGlobalSearch`'s and `executeDBDuplication`'s progress); they are not sent to windows. */
-const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
+export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "compat_progress",
   "global_search_progress",
   "global_search_results",
   "db_clone_progress",
   "workshop_staging_copy_progress",
+  "pack_compression_progress",
   "flows_launch_progress",
   "native_patches_skipped",
   "native_patches_attempt",

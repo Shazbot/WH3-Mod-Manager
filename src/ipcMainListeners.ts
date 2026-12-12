@@ -430,14 +430,14 @@ import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess"
 import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
-  analyzeCompressionPacks,
-  compressAnalyzedPack,
   type CompressionAnalysisProgress,
   type CompressionAnalysisRequest,
   type CompressionAnalysisResult,
   type CompressPackRequest,
   type CompressPackResponse,
 } from "./compressionAnalysis";
+import { createCompressionAnalysisEventListener } from "./backend/compressionAnalysis";
+import { requireNativeBinding } from "./native/loader";
 import hash from "object-hash";
 import { Md10K } from "react-icons/md";
 import { join } from "path";
@@ -627,7 +627,7 @@ const readSaveForMap = async (filePath: string) => {
 };
 
 const dbDuplicationCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
-const compressionAnalysisCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
+const compressionAnalysisCancelStateByWebContentsId = new Map<number, { canceled: boolean; requestId: string }>();
 const compressionPackPathsInProgress = new Set<string>();
 interface ActiveWorkshopStagingRun {
   runId: string;
@@ -716,10 +716,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     async ({ subtype, subtypeIndex }: { subtype: string; subtypeIndex: number }) =>
       requestSkillsTreeJson(subtype, subtypeIndex),
   );
-  let vanillaCompressionCsv: string | undefined;
+  let vanillaCompressionCsvPath: string | undefined;
   let vanillaCompressionCsvLoaded = false;
-  const getVanillaCompressionCsv = (): string | undefined => {
-    if (vanillaCompressionCsvLoaded) return vanillaCompressionCsv;
+  const getVanillaCompressionCsvPath = (): string => {
+    if (vanillaCompressionCsvLoaded) return vanillaCompressionCsvPath ?? "";
     const candidates = [
       nodePath.resolve(process.cwd(), "scripts/out/vanilla-pack-compression-by-extension.csv"),
       nodePath.resolve(__dirname, "../scripts/out/vanilla-pack-compression-by-extension.csv"),
@@ -730,16 +730,18 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     ].filter((candidate): candidate is string => !!candidate);
     for (const candidate of candidates) {
       try {
-        vanillaCompressionCsv = fs.readFileSync(candidate, "utf8");
+        // Verify the exact candidate the legacy resolver would read, but pass its path to Rust.
+        fs.readFileSync(candidate, "utf8");
+        vanillaCompressionCsvPath = candidate;
         vanillaCompressionCsvLoaded = true;
-        return vanillaCompressionCsv;
+        return candidate;
       } catch {
         // Try the next development/packaged location.
       }
     }
     // Cache the miss too; a packaged resource cannot appear while this process is running.
     vanillaCompressionCsvLoaded = true;
-    return undefined;
+    return "";
   };
   const checkWorkshopStagingCleanupOnStartup = async (
     config: Pick<ConfigForRenderer, "currentGame" | "cleanUpWorkshopModStagingAfterGameExit" | "appFolderPaths">,
@@ -4859,7 +4861,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("cancelCompressionAnalysis", (event) => {
     const state = compressionAnalysisCancelStateByWebContentsId.get(event.sender.id);
-    if (state) state.canceled = true;
+    if (state) {
+      state.canceled = true;
+      try {
+        getMainBackend().cancel(state.requestId);
+      } catch {
+        // The addon may not be available yet; the watchdog repeats this after registration.
+      }
+    }
   });
   ipcMain.handle(
     "startCompressionAnalysis",
@@ -4909,7 +4918,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       if (packPaths.length === 0) return { accepted: false, reason: "noEnabledMods" };
 
-      const cancelState = { canceled: false };
+      const requestId = randomUUID();
+      const cancelState = { canceled: false, requestId };
       compressionAnalysisCancelStateByWebContentsId.set(webContentsId, cancelState);
       const sendProgress = (progress: CompressionAnalysisProgress) => {
         if (event.sender.isDestroyed()) return;
@@ -4919,17 +4929,33 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           // The renderer may close between the destroyed check and send.
         }
       };
+      const events = createCompressionAnalysisEventListener(requestId, sendProgress);
+      const unsubscribe = subscribeBackendEvents(events.listener);
+      const cancelBackend = () => {
+        cancelState.canceled = true;
+        try {
+          getMainBackend().cancel(requestId);
+        } catch {
+          // The addon may not be available yet; the watchdog repeats this after registration.
+        }
+      };
+      const onDestroyed = () => cancelBackend();
+      event.sender.once("destroyed", onDestroyed);
+      const cancelWatchdog = setInterval(() => {
+        if (cancelState.canceled || event.sender.isDestroyed()) cancelBackend();
+      }, 100);
+      let nativeStarted = false;
       try {
-        const result: CompressionAnalysisResult = await analyzeCompressionPacks(packPaths, {
-          isCanceled: () => cancelState.canceled || event.sender.isDestroyed(),
-          onProgress: sendProgress,
-          vanillaCsv: getVanillaCompressionCsv(),
-        });
-        return { accepted: true, result };
-      } catch (error) {
-        return {
-          accepted: true,
-          result: {
+        let result: CompressionAnalysisResult;
+        try {
+          requireNativeBinding("Compression analysis");
+          nativeStarted = true;
+          result = (await createMainCommands().packCompressionAnalyze(
+            { packs: packPaths, csvPath: getVanillaCompressionCsvPath() },
+            requestId,
+          )) as unknown as CompressionAnalysisResult;
+        } catch (error) {
+          result = {
             status: "error",
             packs: [],
             overall: {
@@ -4957,9 +4983,26 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             },
             requestedPackCount: requestedPackPaths.length,
             error: error instanceof Error ? error.message : String(error),
-          },
-        };
+          };
+        }
+        if (nativeStarted && result.status !== "error") {
+          await events.waitForTerminal(40);
+          events.ensureTerminal({
+            phase: result.status === "canceled" ? "canceled" : result.status === "completed" ? "complete" : "error",
+            packIndex: result.packs.length,
+            packCount: result.requestedPackCount ?? packPaths.length,
+            errorCount: result.overall.errorCount,
+            testedCount: result.overall.testedCount,
+            skippedCount: result.overall.skippedCount,
+            acceptedCount: result.overall.acceptedCount,
+            ...(result.error ? { message: result.error } : {}),
+          });
+        }
+        return { accepted: true, result };
       } finally {
+        clearInterval(cancelWatchdog);
+        event.sender.removeListener("destroyed", onDestroyed);
+        unsubscribe();
         if (compressionAnalysisCancelStateByWebContentsId.get(webContentsId) === cancelState) {
           compressionAnalysisCancelStateByWebContentsId.delete(webContentsId);
         }
@@ -4981,28 +5024,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     compressionPackPathsInProgress.add(normalizedPackPath);
 
     try {
-      // Analyze again in the main process so renderer data can never choose unsafe files/codecs.
-      const analysisResult = await analyzeCompressionPacks([packPath], {
-        vanillaCsv: getVanillaCompressionCsv(),
+      requireNativeBinding("Compression analysis");
+      const result = await createMainCommands().packCompressionCompress({
+        packPath,
+        includeRigidModelV2,
+        allowNoEligible: options.allowNoEligible === true,
+        backup: options.outputPath ? null : { dir: nodePath.join(gameFolder, "whmm_backups") },
+        outputPath: options.outputPath ?? null,
+        csvPath: getVanillaCompressionCsvPath(),
       });
-      const analysis = analysisResult.packs[0];
-      if (!analysis || !analysis.success) {
-        return { success: false, error: analysis?.errors[0] || analysisResult.error || "Pack analysis failed." };
-      }
-      const hasEligibleFiles =
-        analysis.acceptedCount > 0 || (includeRigidModelV2 && analysis.rigidModelV2Wins.length > 0);
-      if (!hasEligibleFiles && options.allowNoEligible) {
-        return {
-          success: true,
-          packPath: options.outputPath ?? packPath,
-          originalSize: analysis.currentSize,
-          compressedSize: analysis.currentSize,
-          compressedFileCount: 0,
-        };
-      }
-      return await compressAnalyzedPack(packPath, analysis, gameFolder, includeRigidModelV2, {
-        outputPath: options.outputPath,
-      });
+      return result as CompressPackResponse;
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     } finally {
