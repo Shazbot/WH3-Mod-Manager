@@ -61,7 +61,12 @@ const NAMES = [
   "OWNED_INDIRECT",
 ];
 
-export function buildMiniCampaignSave(): Buffer {
+export interface MiniCampaignSaveOptions {
+  /** [current, max] soldiers of unit 568 (default 80, 80); the read reports `current / max * 100` as its health. */
+  swordsmenSoldiers?: [number, number];
+}
+
+export function buildMiniCampaignSave(options: MiniCampaignSaveOptions = {}): Buffer {
   const strings: string[] = [];
   const A = (text: string) => {
     let id = strings.indexOf(text);
@@ -189,7 +194,7 @@ export function buildMiniCampaignSave(): Buffer {
             rec("UNITS_ARRAY", [
               unit(569, "emp_cha_karl", 3216, 3216, 122, 0, 0),
               unit(567, "emp_halberdiers", 90, 90, 0, 700, 1),
-              unit(568, "emp_swordsmen", 80, 80, 0, 1234, 2),
+              unit(568, "emp_swordsmen", ...(options.swordsmenSoldiers ?? [80, 80]), 0, 1234, 2),
             ]),
           ]),
         ]),

@@ -1,0 +1,47 @@
+{
+  "startpos-only": {
+    "written": true,
+    "size": 4167,
+    "sha256": "68c491be3209a77d7793a4ea001ca3268820f311d53e8f20e3eb8d384db9af57"
+  },
+  "startpos-tiny": {
+    "written": true,
+    "size": 72,
+    "sha256": "c1f67a5c5eab5aea461e7b48ad16e2199b238e57eea5b8a6a472908646b672b2"
+  },
+  "startpos-large": {
+    "written": true,
+    "size": 300071,
+    "sha256": "3a22ae45fc1ddbe4282011c2afca6cd7c3c5e7b0d7eaa1051ca4f4bb81151f06"
+  },
+  "empty-startpos-only": {
+    "written": true,
+    "size": 71,
+    "sha256": "8c0ae1bc6a2e0d573d549a9afa5ec3c3938d22dd8795244dcc5109ac84bd1924"
+  },
+  "none-only": {
+    "written": false,
+    "size": null,
+    "sha256": null
+  },
+  "startpos-with-intro-and-logging": {
+    "written": true,
+    "size": 8000,
+    "sha256": "5374325b76a5d23ab895ee87a00a5185761534cc2f797758be4b9a6e9947a4c5"
+  },
+  "empty-startpos-with-intro": {
+    "written": true,
+    "size": 3868,
+    "sha256": "82b48f7cd966102b6ca1eea626bea3508298246eb501d03099915c3841c39501"
+  },
+  "none-with-intro": {
+    "written": true,
+    "size": 3825,
+    "sha256": "d36603f7c55ec0a95d2be214cbbb5facd8820a935a9738de8e4a77f7e88e7eb4"
+  },
+  "startpos-with-auto-new-campaign": {
+    "written": true,
+    "size": 7740,
+    "sha256": "646cdb19463f934b711414d67b050b75e5d0b62e0b543acac627c4efdb80f735"
+  }
+}

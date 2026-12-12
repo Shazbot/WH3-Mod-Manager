@@ -1,0 +1,887 @@
+{
+  "keyCases": [
+    {
+      "id": "realistic-fractional",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1794248028522.7976,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "mixer_abys_kingdom_of_abyssants",
+          "mixer_zzz"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1794248028522.7976,\"wh3_main_combi\",[\"mixer_abys_kingdom_of_abyssants\",\"mixer_zzz\"]]",
+      "sha256": "0df8ff014307daf033ca0110f9a6d93ca8f0a96bb7c0d6260a19faf9ec0bad04"
+    },
+    {
+      "id": "integer-lcl",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1700000000000,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a",
+          "b"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1700000000000,\"wh3_main_combi\",[\"a\",\"b\"]]",
+      "sha256": "919b81a3fc9a6bd016c2fd263ac7b19a4c62b7a2434afed016e7f12772994a62"
+    },
+    {
+      "id": "unset-uses-fractional-mtime",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "mtimeMs": 1700000000123.4568,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1700000000123.4568,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "ee319793582ca9257d0d7240e1c389a44f7bacf5f5f79251d300e5e2a45989ba"
+    },
+    {
+      "id": "null-uses-integer-mtime",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": null,
+        "mtimeMs": 1700000000123,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1700000000123,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "d3056906f5ba0aaa7df0cc67bda06727008a35c5b36f05800226c299610022bc"
+    },
+    {
+      "id": "zero-lcl-is-not-nullish",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 0,
+        "mtimeMs": 5,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,0,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "f1d84547cc19ac770cb07788946276fb4cbdf122c5cdeaa1bddf96213ab1d5c8"
+    },
+    {
+      "id": "negative-zero-lcl",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 0,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,0,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "f1d84547cc19ac770cb07788946276fb4cbdf122c5cdeaa1bddf96213ab1d5c8"
+    },
+    {
+      "id": "exponent-1e21",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1e+21,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1e+21,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "682d53b0237899f0cb0a2e4b9736adc7460c5c188d741abe1f96141b527eec55"
+    },
+    {
+      "id": "exponent-1e-7",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1e-7,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1e-7,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "5c2dfb59098bef1718541fa3fb6b1470879db49f7d100a6378bf6c826e33542d"
+    },
+    {
+      "id": "plain-1e-6",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 0.000001,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,0.000001,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "3b8166baaf32dec8184efd4d85b1a1d2f81b1517b17af44c1c9f71b5b3b51de8"
+    },
+    {
+      "id": "exponent-1.5e-7",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1.5e-7,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1.5e-7,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "432a52e783ceb06a1c50c4b4b9d3e1ebad2f7d38724f54246e95445337a4e911"
+    },
+    {
+      "id": "large-integer-1.2345678901234568e20",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 123456789012345680000,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,123456789012345680000,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "7739151a62b7283836ca81e5b7dc4092d7ec6904792288c728433c1acce85e79"
+    },
+    {
+      "id": "size-zero",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 0,
+        "lastChangedLocal": 1794248028522.7976,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",0,1794248028522.7976,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "a52ba5ff28188fe2182c5bd7e8b33690eee8e56594c69e19047a4d8da99cf71a"
+    },
+    {
+      "id": "path-escapes",
+      "input": {
+        "path": "C:\\Mods\\é\"q \t\u0001\\ü.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1794248028522.7976,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "a"
+        ]
+      },
+      "json": "[1,1,\"C:\\\\Mods\\\\é\\\"q \\t\\u0001\\\\ü.pack\",27618367,1794248028522.7976,\"wh3_main_combi\",[\"a\"]]",
+      "sha256": "0ae6463e8937a248190db183d5262455ae9260ca28093cfb16e11ca98aaf46d3"
+    },
+    {
+      "id": "keys-non-ascii-utf16-order",
+      "input": {
+        "path": "K:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data\\!b_mixer.pack",
+        "size": 27618367,
+        "lastChangedLocal": 1794248028522.7976,
+        "mtimeMs": 1794248028522.7976,
+        "keys": [
+          "Ab",
+          "Zed",
+          "_x",
+          "faction_04",
+          "zed",
+          "ß",
+          "É",
+          "é",
+          "𝒜x",
+          "～z",
+          "q\"b\\c"
+        ]
+      },
+      "json": "[1,1,\"K:\\\\SteamLibrary\\\\steamapps\\\\common\\\\Total War WARHAMMER III\\\\data\\\\!b_mixer.pack\",27618367,1794248028522.7976,\"wh3_main_combi\",[\"Ab\",\"Zed\",\"_x\",\"faction_04\",\"zed\",\"ß\",\"É\",\"é\",\"𝒜x\",\"～z\",\"q\\\"b\\\\c\"]]",
+      "sha256": "c28b2109c6beddcdcfbf1178ecd93916dfaa202aa2c6ecce2b00cc7880e49716"
+    }
+  ],
+  "scenarios": {
+    "no-mixer": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "override-before": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "toast:info:Not removing unused factions: ovr.pack overrides Mixer's startpos"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "override-before-forward-slash-case": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "toast:info:Not removing unused factions: ovr.pack overrides Mixer's startpos"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "override-first-of-two": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "toast:info:Not removing unused factions: ovr1.pack overrides Mixer's startpos"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "override-after-mixer": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "override-flag-false-file-present": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "override-flag-true-no-file": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "override-pack-unreadable": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "error:Failed to trim Mixer startpos: Invalid pack <ROOT>\\mods\\ovr.pack: header is truncated (17 bytes)",
+            "toast:warning:Couldn't trim Mixer startpos; launching with Mixer's original"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "zero-mixer-keys": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: no factions_tables keys read from !b_mixer.pack; skipping"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "no-keys-left": {
+      "built": false,
+      "keyTemplate": null,
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 2 Mixer factions, 0 unused"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "used-by-mods-before-and-after-and-vanilla": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5223,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_07",
+          "faction_08"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 5 Mixer factions, 2 unused",
+            "toast:info:Removing 2 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 2 factions, kept 0 region owners"
+          ],
+          "sha256": "a7bd6c6a582351ae6b5da55a148ec867a1a47f93f63410b00633a9b70863a640",
+          "size": 3520
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "mixer-name-case-and-duplicate-keys": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!B_MIXER.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_08",
+          "faction_09"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 2 Mixer factions, 2 unused",
+            "toast:info:Removing 2 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 2 factions, kept 0 region owners"
+          ],
+          "sha256": "6e714332bd19e37ca0b85dc0ff8a86b97bfa46abccdd52d420770a7c00510abc",
+          "size": 3540
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "removal-non-ascii-utf16-order": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        6523,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "Ab",
+          "Zed",
+          "_x",
+          "faction_04",
+          "faction_05",
+          "zed",
+          "É",
+          "ß",
+          "é",
+          "𝒜x",
+          "～z"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 11 Mixer factions, 11 unused",
+            "toast:info:Removing 11 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 2 factions, kept 0 region owners"
+          ],
+          "sha256": "130864ff2b6b3d2f3f4837db2507c2e414acd3c3c541eb91d1370ca7203ac6c4",
+          "size": 3524
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "last-changed-local-fractional": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        1794248028522.7976,
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "last-changed-local-integer": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        1700000000000,
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "last-changed-local-null-uses-stat-mtime": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "last-changed-local-unset-uses-stat-mtime": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "mixer-entry-forward-slash-case": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "mixer-without-startpos-entry": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        852,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "error:Failed to trim Mixer startpos: !b_mixer.pack has no campaigns\\wh3_main_combi\\startpos.esf",
+            "toast:warning:Couldn't trim Mixer startpos; launching with Mixer's original"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": []
+    },
+    "all-keys-own-regions": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_00",
+          "faction_01",
+          "faction_02",
+          "faction_03"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "error:Failed to trim Mixer startpos: No removable factions remain after keeping region owners.",
+            "toast:warning:Couldn't trim Mixer startpos; launching with Mixer's original"
+          ],
+          "sha256": null,
+          "size": null
+        }
+      ],
+      "cacheDirAfter": [
+        "keep.esf"
+      ]
+    },
+    "build-then-hit": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        },
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "concurrent-callers-share-one-build": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf"
+      ]
+    },
+    "prune-keeps-two-newest-others": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf",
+        "e4.esf",
+        "e5.esf",
+        "note.txt",
+        "x.tmp",
+        "y.input"
+      ]
+    },
+    "prune-ties-keep-name-order": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf",
+        "n.esf",
+        "t1.esf"
+      ]
+    },
+    "prune-none-needed": {
+      "built": true,
+      "keyTemplate": [
+        1,
+        1,
+        "<ROOT>\\mods\\!b_mixer.pack",
+        5028,
+        "<MTIME_MS>",
+        "wh3_main_combi",
+        [
+          "faction_04",
+          "faction_05",
+          "faction_06",
+          "faction_07"
+        ]
+      ],
+      "runs": [
+        {
+          "events": [
+            "log:Mixer startpos: 4 Mixer factions, 4 unused",
+            "toast:info:Removing 4 unused Mixer factions (first time takes ~15 s)",
+            "log:Mixer startpos: removed 4 factions, kept 0 region owners"
+          ],
+          "sha256": "f1b0235c8911aaf99cd04c4d2aed39d41bebcde9a3d43e7836361685a387c356",
+          "size": 2966
+        }
+      ],
+      "cacheDirAfter": [
+        "<KEY>.esf",
+        "e1.esf"
+      ]
+    }
+  }
+}
